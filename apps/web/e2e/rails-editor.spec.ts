@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
-import { editorReady } from './helpers';
+import { editorReady, seedClassicEditor } from './helpers';
 import {
   badge,
   divider,
@@ -28,21 +28,23 @@ test.describe('the rails board as the document', () => {
 
   test('edit, add a station, undo, save, reopen, export', async ({ page }) => {
     const errors = trackErrors(page);
+    // from the classic editor, which is what a person who turned the engines off has
+    await seedClassicEditor(page);
     await page.goto('/app');
     await editorReady(page);
 
-    // both switches on, through Settings: how a person turns the workspace on
+    // both switches on, through Settings: how a person who chose the classic editor gets the workspace back
     await menu(page, 'Edit').click();
     await page.getByRole('menuitem', { name: 'Settings…' }).click();
-    await page.getByLabel('Engine: NURBS (experimental)').check();
-    await page.getByLabel('Rails engine (experimental)').check();
+    await page.getByLabel('NURBS engine').check();
+    await page.getByLabel('Rails engine').check();
     await page.getByRole('button', { name: 'Apply' }).click();
 
     // a template, converted into the rails board
     await menu(page, 'File').click();
     await page.getByRole('menuitem', { name: 'Funboard', exact: true }).click();
     await expect(badge(page)).toHaveAttribute('data-engine', 'rails', { timeout: 60_000 });
-    await expect(badge(page)).toHaveText('NURBS (experimental) — editing');
+    await expect(badge(page)).toHaveText('NURBS — editing');
 
     // the workspace, in place of the view tabs, opening on the outline
     await expect(list(page)).toBeVisible();

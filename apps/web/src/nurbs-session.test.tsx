@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 /**
- * Turning the experimental engine off ends its worker and drops its caches; leaving the
+ * Turning the NURBS engine off ends its worker and drops its caches; leaving the
  * 3D pane (an unmount) does not. The layer is rendered for real over a fake client, so
  * the shared viewer, its registration and the hook are exercised together.
  */

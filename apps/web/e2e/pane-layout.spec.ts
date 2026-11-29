@@ -1,5 +1,10 @@
 import { expect, test, type Page } from '@playwright/test';
-import { editorReady } from './helpers';
+import { editorReady, seedClassicEditor } from './helpers';
+
+// The maximized panes are the classic editor's tabbed layout.
+test.beforeEach(async ({ page }) => {
+  await seedClassicEditor(page);
+});
 
 /**
  * A maximized pane must fill the height it is given.

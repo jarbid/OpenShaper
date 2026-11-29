@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { expect, test, type ConsoleMessage, type Page } from '@playwright/test';
+import { seedClassicEditor } from './helpers';
 
 /**
  * Collect console errors + uncaught page errors for the lifetime of a test so we
@@ -50,6 +51,14 @@ test.describe('OpenShaper editor', () => {
     await expect(page.getByText('Loading…')).toHaveCount(0);
 
     expect(errors).toEqual([]);
+  });
+});
+
+// The view tabs, the 3D toolbar and the panes are the classic editor's; the default editor is the
+// workspace (workspace.spec.ts).
+test.describe('OpenShaper classic editor', () => {
+  test.beforeEach(async ({ page }) => {
+    await seedClassicEditor(page);
   });
 
   test('switches through all five views via tab buttons and number keys', async ({ page }) => {

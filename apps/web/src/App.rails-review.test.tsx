@@ -4,6 +4,10 @@
  * misreport it. Tests marked `it.skip` describe behaviour `App.tsx` does not have yet; each says what
  * change makes it pass.
  *
+ * The engines are the default editor. Every test here starts as a person who chose the classic editor would
+ * (`pinClassicEditor`), which is what "the engines are off" means; the tests that are about the engines'
+ * editor turn them on first (`enginesOn`, or Settings).
+ *
  * Lives in its own file: the stores are module singletons and these tests need the pristine
  * "no board loaded yet" state `App` sees on a first visit.
  */
@@ -23,6 +27,7 @@ import { clearSession, loadSession, saveSession } from './session-store';
 import { DEFAULT_SETTINGS, loadSettings, saveSettings } from './settings';
 import { clearSharedPayload, extractSharedFragment } from './share-bootstrap';
 import { activeStore, boardStore, railsStore, sectionStore } from './store';
+import { pinClassicEditor } from './test/classic-editor';
 import swallowDoc from './templates/swallow-shortboard.board?raw';
 import { resetSectionEngine } from './use-section-engine';
 
@@ -49,6 +54,7 @@ beforeAll(async () => {
 
 beforeEach(async () => {
   localStorage.clear();
+  pinClassicEditor();
   await clearSession();
   clearSharedPayload();
   window.history.replaceState(null, '', '/app');
@@ -78,11 +84,11 @@ function saveText(): string {
   return getRecentBoards()[0]!.boardJson;
 }
 
-/** Turn "Rails engine (experimental)" on or off through Settings. */
+/** Turn "Rails engine" on or off through Settings. */
 function setRailsSwitch(on: boolean): void {
   fireEvent.click(screen.getByRole('menuitem', { name: 'Edit' }));
   fireEvent.click(screen.getByRole('menuitem', { name: 'Settings…' }));
-  const box = screen.getByLabelText('Rails engine (experimental)') as HTMLInputElement;
+  const box = screen.getByLabelText('Rails engine') as HTMLInputElement;
   if (box.checked !== on) fireEvent.click(box);
   fireEvent.click(screen.getByRole('button', { name: 'Apply' }));
 }

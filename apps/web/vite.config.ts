@@ -93,7 +93,11 @@ export default defineConfig({
       },
       injectManifest: {
         // An allowlist: nothing is precached unless it is named here. Marketing
-        // HTML and the ~2.7 MB of guide images are excluded by omission.
+        // HTML and the ~2.7 MB of guide images are excluded by omission. The NURBS
+        // engine's worker and core (`assets/nurbs-*.js`, ~0.7 MB) are in: the engine
+        // is the default editor, and without them a first visit that goes offline
+        // opens the tabbed layout with the engine "refusing" the board
+        // (tools/precache-guard.ts requires them).
         globPatterns: [
           'assets/**/*.{js,css,woff2}',
           'app/index.html',
@@ -107,22 +111,7 @@ export default defineConfig({
           'favicon.svg',
           'icons/*.png',
         ],
-        globIgnores: [
-          '**/*.map',
-          'images/**',
-          'og-cover.*',
-          'sitemap.xml',
-          'robots.txt',
-          // The experimental NURBS viewer's worker and synchronous-fallback core
-          // (~0.6 MB): fetched only when the engine flag is on, so a user who never
-          // enables it does not download them, not even into the precache. The small
-          // layer chunk (`assets/nurbs-layer-*.js`, ~12 KB) IS precached: with the flag
-          // saved, the editor lazy-imports it on every load, and it must be there
-          // offline. (Without the worker and core the viewer reports that the
-          // conversion could not run and the classic view stays.)
-          'assets/nurbs-core-*.js',
-          'assets/nurbs-worker-*.js',
-        ],
+        globIgnores: ['**/*.map', 'images/**', 'og-cover.*', 'sitemap.xml', 'robots.txt'],
         // The three.js chunk exceeds the 2 MiB default, and an over-size entry is
         // dropped with only a warning — which would silently break the editor offline.
         maximumFileSizeToCacheInBytes: 8 * 1024 * 1024,

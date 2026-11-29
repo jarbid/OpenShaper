@@ -39,9 +39,10 @@ const APP_PATH = /^\/app(?:\/|$)/;
 // routing it through the `sw` alias above makes the build fail.
 precacheAndRoute((self as unknown as ServiceWorkerGlobalScope).__WB_MANIFEST);
 
-// The experimental NURBS engine's compute chunks (~0.6 MB) are not precached, so a user who never turns
-// the engine on does not download them. They are cached at their first use instead: a session whose NURBS
-// board is reopened offline can revive it (docs/design/m2-review.md R1). Content-hashed, so CacheFirst is safe.
+// The NURBS engine's compute chunks are precached with the rest of the editor (it is the default editor),
+// and the precache route above answers for them. This route is for the chunk a page from before an update
+// still asks for under its old name: cached at its first use, so a session whose NURBS board is reopened
+// offline can revive it (docs/design/m2-review.md R1). Content-hashed, so CacheFirst is safe.
 registerRoute(
   ({ url }) =>
     url.origin === sw.location.origin &&

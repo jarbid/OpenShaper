@@ -1,5 +1,5 @@
 import { expect, test, type BrowserContext, type Page } from '@playwright/test';
-import { editorReady, openSection } from './helpers';
+import { editorReady, openSection, seedClassicEditor } from './helpers';
 
 /**
  * The full share round-trip, in a real browser: make a link from a modified
@@ -28,71 +28,90 @@ async function copyShareLink(page: Page, context: BrowserContext): Promise<strin
   return page.evaluate(() => navigator.clipboard.readText());
 }
 
-test('a modified board round-trips through a link into a clean browser', async ({
-  page,
-  context,
-  browser,
-}) => {
-  await page.goto('/app');
-  await editorReady(page);
+// Sender and recipient have the same editor: the default (nothing saved: the workspace) and the classic
+// editor (the tabbed layout), which is a choice saved in Settings and so is seeded for both.
+for (const editor of ['default', 'classic'] as const) {
+  test(`a modified board round-trips through a link into a clean browser, in the ${editor} editor`, async ({
+    page,
+    context,
+    browser,
+  }) => {
+    if (editor === 'classic') await seedClassicEditor(page);
+    await page.goto('/app');
+    await editorReady(page);
 
-  // Modify the board so what arrives cannot be mistaken for the bundled sample.
-  // The sidebar is visible at this viewport, and Resize is one of its collapsed
-  // sections — open it the way a user would before reaching for the field.
-  await openSection(page, 'Resize');
-  await page.getByLabel('Length').first().fill('2100');
-  await page.getByRole('button', { name: 'Apply' }).click();
-  // Resize lives in the Shape tab and the headline in Specs, so checking the result is
-  // a tab away — the strip's own readout is what keeps the number visible in between.
-  await expect(page.getByRole('complementary', { name: 'Board panels' })).toContainText('2100');
-  await page.getByRole('tab', { name: 'Specs' }).click();
-  await expect(headlineBox(page)).toContainText('2100');
+    // Modify the board so what arrives cannot be mistaken for the bundled sample.
+    // The sidebar is visible at this viewport, and Resize is one of its collapsed
+    // sections — open it the way a user would before reaching for the field.
+    await openSection(page, 'Resize');
+    await page.getByLabel('Length').first().fill('2100');
+    await page.getByRole('button', { name: 'Apply' }).click();
+    // Resize lives in the Shape tab and the headline in Specs, so checking the result is
+    // a tab away — the strip's own readout is what keeps the number visible in between.
+    await expect(page.getByRole('complementary', { name: 'Board panels' })).toContainText('2100');
+    await page.getByRole('tab', { name: 'Specs' }).click();
+    await expect(headlineBox(page)).toContainText('2100');
 
-  // Name it — the dialog offers the fields when the board has none.
-  await page.getByRole('button', { name: 'Share board' }).click();
-  await page.getByLabel('Board model').fill('Round Trip');
-  await page.getByLabel('Board designer').fill('E2E');
-  await page.getByRole('button', { name: 'Cancel' }).click();
+    // Name it — the dialog offers the fields when the board has none.
+    await page.getByRole('button', { name: 'Share board' }).click();
+    await page.getByLabel('Board model').fill('Round Trip');
+    await page.getByLabel('Board designer').fill('E2E');
+    await page.getByRole('button', { name: 'Cancel' }).click();
 
-  const sent = await headline(page);
-  const link = await copyShareLink(page, context);
-  expect(link).toContain('/app#board=v1.');
+    const sent = await headline(page);
+    const link = await copyShareLink(page, context);
+    expect(link).toContain('/app#board=v1.');
 
-  // --- the recipient: a context with no IndexedDB, no localStorage, nothing.
-  const fresh = await browser.newContext();
-  const theirPage = await fresh.newPage();
-  await theirPage.goto(link);
-  await editorReady(theirPage);
+    // --- the recipient: a context with no IndexedDB, no localStorage, nothing.
+    const fresh = await browser.newContext();
+    const theirPage = await fresh.newPage();
+    if (editor === 'classic') await seedClassicEditor(theirPage);
+    await theirPage.goto(link);
+    await editorReady(theirPage);
 
-  // Same board.
-  await expect.poll(() => headline(theirPage), { timeout: 10_000 }).toBe(sent);
+    // Same board.
+    await expect.poll(() => headline(theirPage), { timeout: 10_000 }).toBe(sent);
 
-  // Same Board Info, in the sidebar's own fields.
-  await openSection(theirPage, 'Board info');
-  await expect(theirPage.getByLabel(/^model$/i)).toHaveValue('Round Trip');
-  await expect(theirPage.getByLabel(/^designer$/i)).toHaveValue('E2E');
+    // Same Board Info, in the sidebar's own fields.
+    await openSection(theirPage, 'Board info');
+    await expect(theirPage.getByLabel(/^model$/i)).toHaveValue('Round Trip');
+    await expect(theirPage.getByLabel(/^designer$/i)).toHaveValue('E2E');
 
-  // Told what they got.
-  await expect(theirPage.getByText(/Shared board opened as an editable copy/)).toBeVisible();
+    // Told what they got.
+    await expect(theirPage.getByText(/Shared board opened as an editable copy/)).toBeVisible();
 
-  // Quad view, and a clean address bar — no board in the URL for analytics,
-  // the referrer or a screenshot to pick up.
-  const quad = theirPage
-    .getByRole('group', { name: 'Views' })
-    .getByRole('button', { name: 'Quad' });
-  await expect(quad).toHaveClass(/secondary/);
-  expect(theirPage.url()).not.toContain('board=');
-  expect(new URL(theirPage.url()).hash).toBe('');
+    // Where the recipient lands: the classic editor in its Quad view, the default editor in the workspace.
+    if (editor === 'classic') {
+      const quad = theirPage
+        .getByRole('group', { name: 'Views' })
+        .getByRole('button', { name: 'Quad' });
+      await expect(quad).toHaveClass(/secondary/);
+    } else {
+      await expect(theirPage.getByRole('navigation', { name: 'Design steps' })).toBeVisible({
+        timeout: 60_000,
+      });
+    }
+    // A clean address bar — no board in the URL for analytics, the referrer or a screenshot to pick up.
+    expect(theirPage.url()).not.toContain('board=');
+    expect(new URL(theirPage.url()).hash).toBe('');
 
-  // And it is a working copy, not a read-only view.
-  await theirPage
-    .getByRole('group', { name: 'Views' })
-    .getByRole('button', { name: 'Outline' })
-    .click();
-  await expect(theirPage.locator('canvas').first()).toBeVisible();
+    // And it is a working copy, not a read-only view.
+    if (editor === 'classic') {
+      await theirPage
+        .getByRole('group', { name: 'Views' })
+        .getByRole('button', { name: 'Outline' })
+        .click();
+    } else {
+      await theirPage
+        .getByRole('navigation', { name: 'Design steps' })
+        .getByRole('button', { name: 'Outline', exact: true })
+        .click();
+    }
+    await expect(theirPage.locator('canvas').first()).toBeVisible();
 
-  await fresh.close();
-});
+    await fresh.close();
+  });
+}
 
 test('an unrelated fragment and the query string survive the strip', async ({ page, context }) => {
   await page.goto('/app');

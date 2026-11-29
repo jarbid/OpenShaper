@@ -1,13 +1,14 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 /**
- * Keeps the experimental NURBS viewer's chunks (its layer, worker and fallback core,
- * about 0.6 MB with board2 and geom) out of everyone's page load.
+ * Keeps the NURBS viewer's chunks (its layer, worker and fallback core, about 0.7 MB with
+ * board2 and geom) out of every prerendered page's load.
  *
  * vite-react-ssg writes a `<link rel="modulepreload">` into each prerendered page for
  * every lazy chunk the page's modules can reach, transitively. The editor shell
- * reaches the NURBS layer through a dynamic import behind the engine flag, so without
- * this a user who never enables the flag would still download the viewer. The chunks
- * are fetched when the flag is on, by the dynamic import and the worker URL.
+ * reaches the NURBS layer through a dynamic import behind the engine setting, so without
+ * this a visitor who only reads the guides would still download the viewer. The chunks
+ * are fetched when the editor opens with the engine on (the default), by the dynamic
+ * import and the worker URL.
  *
  * Pure functions over HTML, so they are unit-tested without a build; the build runs
  * {@link stripNurbsPreloads} on every page and {@link assertNoNurbsPreloads} on the

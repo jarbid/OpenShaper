@@ -233,34 +233,35 @@ export function SettingsDialog({ settings, onSave, onClose }: SettingsDialogProp
             </p>
           </SettingsGroup>
 
-          {/* --- Experimental --- */}
-          <SettingsGroup title="Experimental">
+          {/* --- Editor --- */}
+          <SettingsGroup title="Editor">
             <CheckboxRow
               id="setting-nurbs-engine"
-              label="Engine: NURBS (experimental)"
+              label="NURBS engine"
               value={draft.nurbsEngine}
               onChange={(v) => set('nurbsEngine', v)}
             />
             <p className="text-xs text-muted-foreground">
-              Converts the open board to NURBS curves and sections and shows its NURBS surface in
-              the 3D view, updated as you edit. You can edit the outline, rocker, deck and
-              cross-sections, and add, move and delete stations. Saving, sharing and the autosave
-              write the NURBS board itself (a version 3 <code>.board</code> file), with both halves,
-              the tail and the bottom features. STL, DXF, PDF 1:1 and STEP exports are made from the
-              NURBS board itself; rail bands and the legacy <code>.brd</code> still use its classic
-              projection, without the bottom features or the smooth blend between stations. Turn it
-              off to return to the classic board you opened. You can also open the editor with{' '}
-              <code>?engine=nurbs</code> to turn it on for one session.
+              The editor. It converts the open board to NURBS curves and sections, edits those, and
+              shows the NURBS surface in the 3D view, updated as you edit. Saving, sharing and the
+              autosave write the NURBS board itself, with both halves, the tail and the bottom
+              features. STL, DXF, PDF 1:1 and STEP exports are made from the NURBS board itself;
+              rail bands and the legacy <code>.brd</code> still use its classic projection, without
+              the bottom features or the smooth blend between stations. Turn it off for the classic
+              editor, which edits the classic board in the tabbed layout. You can also open the
+              editor with <code>?engine=nurbs</code> to turn it on for one session.
             </p>
             <CheckboxRow
               id="setting-rails-engine"
-              label="Rails engine (experimental)"
+              label="Rails engine"
               value={draft.surfaceEngine === 'rails'}
               onChange={(v) => set('surfaceEngine', v ? 'rails' : 'sections')}
             />
             <p className="text-xs text-muted-foreground">
-              Builds the 3D model with the new trim-and-blend engine. STEP export still uses the
-              current engine.
+              With the NURBS engine on, builds the board with the trim-and-blend engine and opens
+              the workspace: the design list, the 3D board, the drawing and the panel. A phone keeps
+              the view tabs. Turn it off to build with the sections engine in the tabbed layout;
+              STEP export of a sections board always uses the sections engine.
             </p>
           </SettingsGroup>
 

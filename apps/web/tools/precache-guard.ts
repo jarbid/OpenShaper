@@ -112,15 +112,20 @@ export function assertEditorPrecache(entries: readonly PrecacheEntry[]): void {
     problems.push('no CSS entries — the assets glob probably matched nothing');
   }
 
-  // The experimental NURBS layer is lazy-imported on every load once the setting is
-  // saved: missing from the precache, the editor fails to load offline (the rejected
-  // import reaches the route error screen). Its heavy worker and core stay out.
+  // The NURBS and rails engines are the default editor. The layer is lazy-imported on every
+  // load: missing from the precache, the editor fails to load offline (the rejected import
+  // reaches the route error screen). The worker and core are what opens a board in the
+  // engine: missing, a first visit that goes offline opens the tabbed layout with the engine
+  // refusing the board.
   if (countMatching(/^assets\/nurbs-layer-[^/]+\.js$/) < 1) {
     problems.push('the small NURBS layer chunk (assets/nurbs-layer-*.js) must be precached');
   }
-  const heavyNurbs = urls.filter((u) => /^assets\/nurbs-(core|worker)-[^/]+\.js$/.test(u));
-  if (heavyNurbs.length > 0) {
-    problems.push(`the NURBS worker and core must not be precached: ${heavyNurbs.join(', ')}`);
+  for (const chunk of ['worker', 'core']) {
+    if (countMatching(new RegExp(`^assets/nurbs-${chunk}-[^/]+\\.js$`)) < 1) {
+      problems.push(
+        `the NURBS engine ${chunk} chunk (assets/nurbs-${chunk}-*.js) must be precached: the default editor needs it offline`,
+      );
+    }
   }
 
   // --- forbidden ---

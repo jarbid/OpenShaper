@@ -1,5 +1,6 @@
 import { expect, test, type ConsoleMessage, type Page } from '@playwright/test';
 import { openSection } from '../e2e/helpers';
+import { SECTIONS_SETTINGS } from '../src/test/classic-editor';
 
 /**
  * Offline behaviour of the /app editor.
@@ -55,19 +56,68 @@ test.describe('offline editor', () => {
   });
 
   /**
-   * "Engine: NURBS (experimental)" is a persisted setting, so with it saved the editor
-   * lazy-imports the NURBS layer on every load. The small layer chunk is precached; the
-   * heavy worker and core are not. Offline, the editor must still load and the layer show
-   * its badge.
-   * (Before the layer chunk was precached, the rejected import reached the route error
-   * screen and the canvas never appeared.)
+   * The default editor, as a person gets it from a first visit: nothing saved, so the app opens in the
+   * workspace on the rails engine, which needs the engine's worker and core. They have to be in a cache
+   * once the first visit is over, and a reload with no network has to open the same editor, not the
+   * tabbed layout the app falls back to when the engine cannot load.
+   *
+   * The cache is read first, because Chromium's offline emulation does not always reach a worker's script
+   * fetch: a reload that finds its engine over the network anyway would pass this test without the
+   * engine being there offline.
    */
-  test('the editor loads offline with the experimental NURBS engine saved', async ({
+  test('the default editor opens offline after a first visit, with its engine', async ({
     page,
     context,
   }) => {
     await warmServiceWorker(page);
-    await page.evaluate(() => localStorage.setItem('bs.settings', '{"nurbsEngine":true}'));
+    const errors = trackErrors(page);
+    // the first visit, online: the engine converts the sample board and the workspace shows
+    const steps = page.getByRole('navigation', { name: 'Design steps' });
+    await expect(steps).toBeVisible({ timeout: 60_000 });
+    await expect(page.getByTestId('nurbs-badge')).toHaveAttribute('data-engine', 'rails', {
+      timeout: 60_000,
+    });
+
+    // the engine's two chunks are in a cache, whichever the service worker put them in
+    const cached = await page.evaluate(async () => {
+      const urls: string[] = [];
+      for (const name of await caches.keys()) {
+        for (const request of await (await caches.open(name)).keys()) urls.push(request.url);
+      }
+      return ['nurbs-core', 'nurbs-worker', 'nurbs-layer'].map(
+        (chunk) => urls.filter((u) => new RegExp(`/assets/${chunk}-[^/]+\\.js$`).test(u)).length,
+      );
+    });
+    expect(cached, 'cached copies of the engine core, worker and layer').toEqual([1, 1, 1]);
+
+    await context.setOffline(true);
+    await page.reload();
+    await expect(steps).toBeVisible({ timeout: 60_000 });
+    await expect(page.getByTestId('nurbs-badge')).toHaveAttribute('data-engine', 'rails', {
+      timeout: 60_000,
+    });
+    await expect(page.getByTestId('nurbs-unavailable')).toHaveCount(0);
+    await expect(page.getByText(/Something didn't load/)).toHaveCount(0);
+    await expect(page.getByText(/Volume/i).first()).toBeVisible();
+    expect(errors).toEqual([]);
+  });
+
+  /**
+   * The NURBS engine is a persisted setting, so with it saved the editor lazy-imports the NURBS layer
+   * on every load. The small layer chunk is precached. Offline, the editor must still load and the layer
+   * show its badge. Here with the sections engine, whose tabbed layout has the 3D tab this opens.
+   * (Before the layer chunk was precached, the rejected import reached the route error
+   * screen and the canvas never appeared.)
+   */
+  test('the editor loads offline with the NURBS engine saved, on the sections engine', async ({
+    page,
+    context,
+  }) => {
+    await warmServiceWorker(page);
+    await page.evaluate(
+      (blob) => localStorage.setItem('bs.settings', JSON.stringify(blob)),
+      SECTIONS_SETTINGS,
+    );
     await context.setOffline(true);
     await page.reload();
 
@@ -88,15 +138,18 @@ test.describe('offline editor', () => {
 
   /**
    * M2 review R1: a session's NURBS document must survive a reload in which the NURBS chunks cannot be
-   * loaded (offline, or a stale app shell). They are cached at first use, not precached; here the cache is
-   * emptied as well, so they are really unavailable. The document is kept, and the notice says so.
+   * loaded (offline, or a stale app shell). They are precached; here every copy the service worker holds is
+   * replaced, so they are really unavailable. The document is kept, and the notice says so.
    */
   test('a session NURBS document is kept when the NURBS chunks cannot load', async ({
     page,
     context,
   }) => {
     await warmServiceWorker(page);
-    await page.evaluate(() => localStorage.setItem('bs.settings', '{"nurbsEngine":true}'));
+    await page.evaluate(
+      (blob) => localStorage.setItem('bs.settings', JSON.stringify(blob)),
+      SECTIONS_SETTINGS,
+    );
     await page.reload();
     await page.locator('canvas').first().waitFor();
     const sessionText = () =>
@@ -122,20 +175,25 @@ test.describe('offline editor', () => {
     await expect.poll(sessionText, { timeout: 60_000 }).not.toBeNull();
     const before = await sessionText();
 
-    // The chunks become unavailable: what the service worker holds for them is replaced by something
-    // that is not a script, which stands for a 404 after a deploy or a miss offline (Chromium's offline
-    // emulation does not always reach the fetches behind a cached module).
+    // The chunks become unavailable: every copy the service worker holds for them (the precache's, and
+    // the first-use cache's if it has one) is replaced by something that is not a script, which stands
+    // for a 404 after a deploy or a miss offline (Chromium's offline emulation does not always reach the
+    // fetches behind a cached module).
     const replaced = await page.evaluate(async () => {
-      const urls = performance
-        .getEntriesByType('resource')
-        .map((e) => e.name)
-        .filter((n) => /\/assets\/nurbs-(core|worker)-[^/]+\.js$/.test(n));
-      await caches.delete('nurbs-chunks');
-      const cache = await caches.open('nurbs-chunks');
-      for (const u of urls) {
-        await cache.put(u, new Response('gone', { headers: { 'content-type': 'text/plain' } }));
+      const chunk = /\/assets\/nurbs-(core|worker)-[^/?]+\.js/;
+      let count = 0;
+      for (const name of await caches.keys()) {
+        const cache = await caches.open(name);
+        for (const request of await cache.keys()) {
+          if (!chunk.test(request.url)) continue;
+          await cache.put(
+            request,
+            new Response('gone', { headers: { 'content-type': 'text/plain' } }),
+          );
+          count++;
+        }
       }
-      return urls.length;
+      return count;
     });
     expect(replaced).toBeGreaterThan(0);
     await context.setOffline(true);
@@ -297,9 +355,13 @@ test.describe('offline editor', () => {
     // Both module workers must be precached or the editor loses live specs / 3D offline.
     expect(cached.some((p) => /specs-worker/.test(p))).toBe(true);
     expect(cached.some((p) => /tessellate\.worker/.test(p))).toBe(true);
-    // The NURBS layer (small) is precached for a saved engine setting; its worker and
-    // core (~0.6 MB) are fetched only by a user who turns the engine on.
-    expect(cached.some((p) => /\/assets\/nurbs-layer-/.test(p))).toBe(true);
-    expect(cached.filter((p) => /\/assets\/nurbs-(core|worker)-/.test(p))).toEqual([]);
+    // The NURBS engine is the default editor: its layer, worker and core (~0.7 MB) are precached, or
+    // a first visit that goes offline has the tabbed layout and no engine.
+    for (const chunk of ['layer', 'worker', 'core']) {
+      expect(
+        cached.filter((p) => new RegExp(`/assets/nurbs-${chunk}-`).test(p)),
+        `the NURBS ${chunk} chunk`,
+      ).toHaveLength(1);
+    }
   });
 });

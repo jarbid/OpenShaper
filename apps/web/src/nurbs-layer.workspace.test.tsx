@@ -130,7 +130,7 @@ describe('the workspace layer', () => {
     const badge = screen.getByTestId('nurbs-badge');
     expect(badge.className).toBe('sr-only');
     expect(badge.getAttribute('aria-hidden')).toBe('true');
-    expect(badge.textContent).toBe('NURBS (experimental) — read-only');
+    expect(badge.textContent).toBe('NURBS — read-only');
     expect(Object.fromEntries([...badge.attributes].map((a) => [a.name, a.value]))).toMatchObject({
       'data-phase': 'ready',
       'data-showing': 'nurbs',

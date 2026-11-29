@@ -243,7 +243,7 @@ when it lands. Status is as of 2026-11-20.
 | 5   | **Deck and bottom shapes**        | Named deck shapes with a crown dial; bottom contours in the Bottom step; Edit curve; the station strip                                                                                                                | A shape applied and then edited as a curve stays the shaper's                                                          | Built behind the two experimental switches: the Deck step (Flat and Domed with a crown, the station strip, Edit curve) and the Bottom step (contours with a depth and a run, the bottom seen from below, Edit curve)                   |
 | 6   | **Tail and corners**              | The tail picker; a radius handle on every corner, in the plan and on the board                                                                                                                                        | Every tail in the picker gives a closed board at every size in the gallery                                             | The Tail step is built behind the two experimental switches: six shapes, a tail width and a radius handle on every corner. Wings, and a handle on the board in 3D, are not built                                                       |
 | 7   | **A new board**                   | The gallery of types, then a size                                                                                                                                                                                     | Each type opens at the smallest and largest size it allows                                                             | Built behind the two experimental switches: File, New board… asks for a kind of board and then its size. The five named boards stay in the File menu until the old layout goes                                                         |
-| 8   | **The old engine goes**           | Nothing visible                                                                                                                                                                                                       | Nothing imports the chord frame, the notch zone, the caps or the section editor                                        | Not started. The switches go and the rails engine becomes the default here                                                                                                                                                             |
+| 8   | **The old engine goes**           | Nothing visible                                                                                                                                                                                                       | Nothing imports the chord frame, the notch zone, the caps or the section editor                                        | Not started. The rails engine is the default since 2026-11-28 (settings version 3); the switches and the old editor go here                                                                                                            |
 
 Slices 1 and 2 touched different code and were built side by side. Slice 3 comes before the
 rails so that the rail map and panel are built once, in their final place.
@@ -253,11 +253,12 @@ rails so that the rail map and panel are built once, in their final place.
 - **The workspace is built beside the old layout, not in place of it.** It is a new
   component, shown instead of the main area only while a rails board is the document and the
   screen is not a phone. `AppShell`, `View` and the old views stay until the old path is
-  deleted, because the classic engine is still the default and `View` is held by the
-  shortcuts, the phone tier, the docs coverage test, the end-to-end specs and the pixel
-  scripts. Decision 14's "replaces" therefore takes effect with slice 8, and `AppShell` is
-  decomposed then. To see the workspace: Settings, turn on the NURBS engine and the rails
-  engine.
+  deleted, because the classic editor is kept (it is the two switches off in Settings, and a
+  phone shows its layout) and `View` is held by the shortcuts, the phone tier, the docs
+  coverage test, the end-to-end specs and the pixel scripts. Decision 14's "replaces"
+  therefore takes effect with slice 8, and `AppShell` is decomposed then. The workspace is the
+  editor a profile opens in since 2026-11-28: both switches are on by default, and a profile
+  saved before moved to them once (settings version 3).
 - **Slice 3 is built in three parts**: (a) the workspace, over today's editors and sidebar;
   (b) the one Look control; (c) a tap on the board chooses a step. All three are in; what
   is left of slice 3 is the plan's step-driven looks (below).
@@ -522,7 +523,7 @@ From the workspace:
   - A guide turned off is not repainted until something else repaints: `Guides3D` is mounted
     conditionally and removing it asks for no frame under on-demand rendering. The tabbed
     layout's Stringer button has it too.
-  - The details popover still speaks of "NURBS" and "Rails (experimental)".
+  - The details popover still speaks of "NURBS" and "Rails".
 - Neither layout meets the 50 ms input-to-frame budget for the 3D board on the machine it was
   measured on (software rendering, shared cores): 30 ms in the workspace against 27 in
   Split. Re-measure on a machine with a GPU before flipping the default.

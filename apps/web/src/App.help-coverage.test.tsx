@@ -25,7 +25,8 @@ import { commandHelp, commandHelpId, HELP_TEXT } from './help-text';
 import { recordRecentBoard } from './recent-boards';
 import sampleBrd from './sample-board.brd?raw';
 import { loadSettings } from './settings';
-import { BOARD_TEMPLATES } from './templates';
+import { BOARD_TEMPLATES, NURBS_TEMPLATES } from './templates';
+import { pinClassicEditor } from './test/classic-editor';
 import { setTier } from './test/viewport';
 
 vi.mock('@openshaper/render3d', () => ({ Board3DView: () => null }));
@@ -88,8 +89,20 @@ beforeEach(() => {
   });
 });
 
-describe('every menu command can be found and explained', () => {
+/**
+ * The two menus a person can have: the default editor's (the NURBS and rails engines: File lists New board…
+ * and the five boards of the NURBS model) and the classic editor's (the three classic boards). Both are
+ * checked, since the classic editor stays a switch away in Settings. `starter` is what the palette puts
+ * first for that word: the gallery's New board… where it exists, else the first template.
+ */
+const EDITORS = [
+  { name: 'the default editor', choose: () => {}, starter: 'File: New board…' },
+  { name: 'the classic editor', choose: pinClassicEditor, starter: 'File: Shortboard' },
+] as const;
+
+describe.each(EDITORS)('every menu command can be found and explained in $name', ({ choose }) => {
   it('has a help entry with a description and a docs route', async () => {
+    choose();
     recordRecentBoard('A board from last week', '{}');
     render(<App />);
     await ready();
@@ -129,6 +142,7 @@ describe('every menu command can be found and explained', () => {
     // else under a group needs its own entry, even if a separator goes missing.
     const dataLabels = new Set<string>([
       ...BOARD_TEMPLATES.map((t) => t.name),
+      ...NURBS_TEMPLATES.map((t) => t.name),
       'A board from last week',
       ...LENGTH_UNITS.map((u) => u.label),
     ]);
@@ -152,7 +166,8 @@ describe('the help in the app', () => {
     return screen.getByPlaceholderText(/command/i);
   };
 
-  it('finds commands in the palette by their synonyms', async () => {
+  it.each(EDITORS)('finds commands in the palette by their synonyms in $name', async (editor) => {
+    editor.choose();
     render(<App />);
     await ready();
 
@@ -165,7 +180,7 @@ describe('the help in the app', () => {
     expect(top('scale')).toBe('Board: Resize…');
     expect(top('litres')).toBe('View: Volume distribution');
     expect(top('tuck')).toBe('View: Apex height');
-    expect(top('starter')).toBe('File: Shortboard');
+    expect(top('starter')).toBe(editor.starter);
     expect(top('zebra')).toBe('View: Curvature comb');
     // The description is under the name.
     fireEvent.change(input, { target: { value: 'scale' } });

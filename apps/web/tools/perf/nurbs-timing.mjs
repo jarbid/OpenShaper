@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 /**
- * Timings of the experimental NURBS engine, in Chromium, against the production build
- * (docs/design/m1-model.md §3, docs/design/m2-editor.md §6 step 1).
+ * Timings of the NURBS engine on the section model, in Chromium, against the production build
+ * (docs/design/m1-model.md §3, docs/design/m2-editor.md §6 step 1). The classic editor is saved before
+ * each page loads (classic-editor.mjs), so `?engine=nurbs` and the Settings switch turn on the sections
+ * engine, as they did before the rails engine was the default.
  *
  * Three measurements:
  *
@@ -10,8 +12,8 @@
  *     and until the NURBS board is editable (the badge says "editing": the file was
  *     converted into the section store). Also the worker's own build / mesh times. The `.board`
  *     files in the list are saved NURBS documents (step 5): they open with no conversion.
- *  2. **Engine switch**: with the engine off and the 3D view open, turn "Engine: NURBS
- *     (experimental)" on in Settings and time until the NURBS hull is on screen and the
+ *  2. **Engine switch**: with the engine off and the 3D view open, turn "NURBS engine"
+ *     on in Settings and time until the NURBS hull is on screen and the
  *     board is editable. This includes fetching the lazy layer chunk and starting the worker.
  *  3. **Drag**: with the engine on and the quad view (2D outline + 3D) open, so the
  *     panes edit the section store, drag the shortboard's wide outline knot (the edit that
@@ -38,6 +40,7 @@ import { readdirSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from '@playwright/test';
+import { pinClassicEditor } from './classic-editor.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const REPO = resolve(HERE, '../../../..');
@@ -112,6 +115,7 @@ const newPage = async (browser) => {
     viewport: { width: 1440, height: 900 },
     serviceWorkers: 'block',
   });
+  await pinClassicEditor(context);
   await context.addInitScript(recorder);
   const page = await context.newPage();
   const errors = [];
@@ -244,7 +248,7 @@ async function measureSwitch(browser) {
     await page.waitForLoadState('networkidle');
     await page.getByRole('menubar').getByRole('menuitem', { name: 'Edit', exact: true }).click();
     await page.getByRole('menuitem', { name: 'Settings…' }).click();
-    await page.getByLabel('Engine: NURBS (experimental)').check();
+    await page.getByLabel('NURBS engine').check();
     const t0 = Date.now();
     await page.getByRole('button', { name: 'Apply' }).click();
     await waitSurface(page, 0);

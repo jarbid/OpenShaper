@@ -27,10 +27,16 @@ describe('engineFromSearch', () => {
 });
 
 describe('nurbsEngineOn', () => {
-  it('is on from either the setting or the URL, and off by default', () => {
+  it('is on from either the setting or the URL, and off when neither says so', () => {
     expect(nurbsEngineOn(false, '')).toBe(false);
     expect(nurbsEngineOn(true, '')).toBe(true);
     expect(nurbsEngineOn(false, '?engine=nurbs')).toBe(true);
     expect(nurbsEngineOn(true, '?engine=nurbs')).toBe(true);
+  });
+
+  it('is never turned off by the URL: the classic editor is chosen in Settings', () => {
+    expect(nurbsEngineOn(true, '?engine=classic')).toBe(true);
+    expect(nurbsEngineOn(true, '?engine=off')).toBe(true);
+    expect(nurbsEngineOn(false, '?engine=classic')).toBe(false);
   });
 });

@@ -1,12 +1,16 @@
 import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
-import { editorReady, openSection } from './helpers';
+import { editorReady, openSection, seedClassicEditor, seedSectionsEngine } from './helpers';
 
 /**
- * Files, templates and session for the NURBS engine (docs/design/m2-editor.md §5, step 5): a template
- * edited and reloaded comes back as the same document, a classic `.brd` opened with the engine on is
- * converted and saved as a version 3 file, and a version 3 file opened with the engine off asks how.
- * "The same document" is checked on the saved file's text, byte for byte.
+ * Files, templates and session for the NURBS engine on the section model (docs/design/m2-editor.md §5,
+ * step 5): a template edited and reloaded comes back as the same document, a classic `.brd` opened with the
+ * engine on is converted and saved as a version 3 file, and a version 3 file opened with the engine off asks
+ * how. "The same document" is checked on the saved file's text, byte for byte.
+ *
+ * These are the section model's files, so the first two seed the sections engine (`seedSectionsEngine`): the
+ * default editor saves a rails board (`"model": "rails"`), whose round trip is rails-editor.spec.ts's and
+ * `App.rails-files.test.tsx`'s.
  */
 const menu = (page: Page, name: string) =>
   page.getByRole('menubar').getByRole('menuitem', { name, exact: true });
@@ -27,6 +31,7 @@ test.describe('NURBS files', () => {
   test.setTimeout(120_000);
 
   test('a template, edited and reloaded, is the same document', async ({ page }) => {
+    await seedSectionsEngine(page);
     await page.goto('/app?engine=nurbs');
     await editorReady(page);
     await page.keyboard.press('1');
@@ -61,6 +66,7 @@ test.describe('NURBS files', () => {
   test('a .brd opened with the engine on is converted and saved as a version 3 file', async ({
     page,
   }) => {
+    await seedSectionsEngine(page);
     await page.goto('/app?engine=nurbs');
     await editorReady(page);
     await expect(badge(page)).toHaveAttribute('data-source', 'doc', { timeout: 30_000 });
@@ -99,6 +105,8 @@ test.describe('NURBS files', () => {
           buffer: Buffer.from(file),
         });
 
+    // the engine off: the classic editor, which is what the prompt is for
+    await seedClassicEditor(page);
     await page.goto('/app');
     await editorReady(page);
     await pick();

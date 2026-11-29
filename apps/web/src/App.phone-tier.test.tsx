@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from './App';
+import { pinClassicEditor } from './test/classic-editor';
 import { setTier } from './test/viewport';
 import { loadViewState, saveViewState, DEFAULT_VIEW_STATE } from './view-state';
 
@@ -20,6 +21,8 @@ const tabNames = () => tabs().map((b) => b.textContent);
 describe('the phone tier drops quad', () => {
   beforeEach(() => {
     localStorage.clear();
+    // The view tabs of every tier are the classic editor's; a phone with the defaults is in App.workspace.test.tsx.
+    pinClassicEditor();
   });
 
   it('offers no Quad tab on a phone, in either orientation', () => {

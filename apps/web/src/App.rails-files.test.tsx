@@ -5,6 +5,10 @@
  * autosave stores it and a restored session brings it back; a share link carries it both ways; a sections
  * file opened with the rails switch on arrives converted.
  *
+ * The engines are the default editor. Every test here starts as a person who chose the classic editor would
+ * (`pinClassicEditor`), which is what "the engines are off" means; the tests that are about the engines'
+ * editor save their own settings.
+ *
  * Lives in its own file: the stores are module singletons and these tests need the pristine
  * "no board loaded yet" state `App` sees on a first visit.
  */
@@ -22,6 +26,7 @@ import { ShareDialog } from './ShareDialog';
 import { loadSettings, saveSettings, DEFAULT_SETTINGS } from './settings';
 import { clearSharedPayload, extractSharedFragment } from './share-bootstrap';
 import { activeStore, boardStore, railsStore, sectionStore } from './store';
+import { pinClassicEditor } from './test/classic-editor';
 import swallowDoc from './templates/swallow-shortboard.board?raw';
 import { resetSectionEngine } from './use-section-engine';
 
@@ -48,6 +53,7 @@ beforeAll(async () => {
 
 beforeEach(async () => {
   localStorage.clear();
+  pinClassicEditor();
   await clearSession();
   clearSharedPayload();
   window.history.replaceState(null, '', '/app');

@@ -68,6 +68,16 @@ and enough JS/CSS are there, exactly one `static-loader-data-manifest-*.json` is
 included, and that no marketing HTML, guide image, or stray raster snuck in — plus a
 12 MB budget. `tools/precache-guard.test.ts` covers each failure mode.
 
+The NURBS engine's three chunks (`nurbs-layer`, `nurbs-worker`, `nurbs-core`, about
+0.7 MB together, 240 KB gzipped) are in the precache and the guard requires them. The
+NURBS and rails engines are the default editor: the layer is imported on every load,
+and the worker and core are what opens a board in it. Left out (as they were while
+the engine was an opt-in setting), a first visit that goes offline opens the tabbed
+layout with the engine refusing the board, because the worker's script is fetched
+before the service worker controls the page on that visit and so is never cached
+at first use. `e2e-offline` opens the default editor offline after a first visit and
+reads the caches for the three chunks.
+
 Note the transform runs twice: vite-plugin-pwa runs once at `closeBundle`, before
 prerendering, when `dist/app/index.html` does not exist yet; `vite-react-ssg` then
 calls `generateSW()` again afterwards. Only the second, complete pass is asserted.

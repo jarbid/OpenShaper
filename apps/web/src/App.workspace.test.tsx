@@ -2,7 +2,8 @@
 /**
  * The workspace in the whole app: with the NURBS and rails switches on and a rails board open, the main area
  * is the design list over the board and the drawing, not the view tabs; with the rails engine off, or on a
- * phone, the tabs and the views are as they always were.
+ * phone, the tabs and the views are as they always were. The switches are on in the defaults, so a profile
+ * with nothing saved opens in the workspace (a phone, in the tabs with the rails engine).
  *
  * Lives in its own file: the stores are module singletons and these tests need the pristine "no board loaded
  * yet" state `App` sees on a first visit.
@@ -20,6 +21,7 @@ import { clearSession } from './session-store';
 import { DEFAULT_SETTINGS, saveSettings } from './settings';
 import { clearSharedPayload } from './share-bootstrap';
 import { activeStore, boardStore, railsStore, sectionStore } from './store';
+import { pinClassicEditor } from './test/classic-editor';
 import { drawDecksAsSlabs } from './test/rails-board';
 import { setTier } from './test/viewport';
 import { resetSectionEngine } from './use-section-engine';
@@ -95,6 +97,30 @@ const current = () =>
 const sidebar = () => within(screen.getByRole('complementary', { name: 'Board panels' }));
 const heading = (name: string | RegExp) => screen.getByRole('heading', { name });
 const tab = (name: string) => screen.getByRole('tab', { name });
+
+describe('with nothing saved: the defaults', () => {
+  it('open the workspace on a rails board made from the sample board', async () => {
+    setTier('desktop');
+    render(<App />);
+    await editorReady();
+    await waitFor(() => expect(activeStore.target).toBe(railsStore), { timeout: 30_000 });
+    await screen.findByRole('navigation', { name: 'Design steps' });
+    expect(views()).toBeNull();
+    expect(railsStore.getState().doc).not.toBeNull();
+    // nothing was saved by opening: the choice is the defaults, not a stored one
+    expect(localStorage.getItem('bs.settings')).toBeNull();
+  }, 60_000);
+
+  it('give a phone the view tabs with the rails engine, since the workspace is not for a phone', async () => {
+    setTier('phone');
+    render(<App />);
+    await editorReady();
+    await waitFor(() => expect(activeStore.target).toBe(railsStore), { timeout: 30_000 });
+    expect(screen.getByRole('group', { name: 'Views' })).toBeTruthy();
+    expect(screen.queryByRole('navigation', { name: 'Design steps' })).toBeNull();
+    expect(screen.getByRole('dialog', { name: 'Board panels' })).toBeTruthy();
+  }, 60_000);
+});
 
 describe('with the NURBS and rails engines on and a rails board open', () => {
   it('shows the workspace in place of the view tabs', async () => {
@@ -395,7 +421,7 @@ describe('the Look and Show controls', () => {
     expect(badge.getAttribute('aria-hidden')).toBe('true');
     expect(badge.getAttribute('data-phase')).toBeTruthy();
     expect(screen.getByTestId('nurbs-layer')).toBeTruthy();
-    expect(screen.queryAllByText(/NURBS \(experimental\)/)).toEqual([badge]);
+    expect(screen.queryAllByText(/^NURBS — (editing|read-only)$/)).toEqual([badge]);
     expect(screen.queryByRole('group', { name: 'Engine shown in the 3D view' })).toBeNull();
     expect(screen.queryByTestId('nurbs-test-board')).toBeNull();
     expect(screen.queryByText('Test board')).toBeNull();
@@ -510,6 +536,7 @@ describe('with the rails engine off', () => {
   });
 
   it('shows the classic layout with the engines off altogether', async () => {
+    pinClassicEditor();
     render(<App />);
     await editorReady();
     expect(screen.getByRole('group', { name: 'Views' })).toBeTruthy();

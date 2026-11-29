@@ -1,5 +1,10 @@
 import { expect, test, type Page } from '@playwright/test';
-import { editorReady } from './helpers';
+import { editorReady, seedClassicEditor } from './helpers';
+
+// The view tab strip is the classic editor's tabbed layout.
+test.beforeEach(async ({ page }) => {
+  await seedClassicEditor(page);
+});
 
 /**
  * Every view tab must be reachable, not merely rendered.

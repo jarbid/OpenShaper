@@ -103,7 +103,7 @@ export default function DocsEditing() {
         { id: 'tail-step', label: 'The Tail step: shapes, width and corners' },
         { id: 'guides', label: 'Guides in 3D' },
         { id: 'analysis', label: 'Surface analysis in 3D' },
-        { id: 'nurbs', label: 'Experimental NURBS engine' },
+        { id: 'nurbs', label: 'The NURBS engine' },
         { id: 'board-shape', label: 'Asymmetric boards & tail types (NURBS)' },
         { id: 'bottom-features', label: 'Bottom features (NURBS)' },
         { id: 'points', label: 'Control points & tangents' },
@@ -118,6 +118,12 @@ export default function DocsEditing() {
       ]}
     >
       <Section id="views" title="The views">
+        <p>
+          The view tabs are the classic editor&rsquo;s layout, and a phone&rsquo;s. On a tablet or
+          larger the editor opens as the <a href="#workspace">workspace</a> instead, which draws the
+          same curves in its drawing; the classic editor is one switch away in{' '}
+          <em>Settings &rsaquo; Editor</em>. These are the views:
+        </p>
         <Terms>
           <Term name="Outline">
             The plan shape, seen from above. Mirrored about the stringer, so you edit one half and
@@ -197,14 +203,16 @@ export default function DocsEditing() {
           tabbed layout: only the arrangement changes.
         </p>
         <p>
-          <strong>Turning it on.</strong> The workspace belongs to the experimental rails board. In{' '}
-          <em>Settings &rsaquo; Experimental</em> turn on both{' '}
-          <strong>Engine: NURBS (experimental)</strong> and{' '}
-          <strong>Rails engine (experimental)</strong>: the open board becomes a rails board and the
-          workspace opens. Opening a rails board file, or a share link to one, turns both on for you
-          and says so in a notice; a share link&rsquo;s notice also says the board is an editable
-          copy. With the rails engine off nothing about the editor changes, and a phone always keeps
-          the view tabs: the workspace is for a tablet or larger.
+          <strong>The classic editor.</strong> The workspace is the editor you open: the board you
+          open becomes a rails board and the workspace shows it. It is made by two switches in{' '}
+          <em>Settings &rsaquo; Editor</em>, <strong>NURBS engine</strong> and{' '}
+          <strong>Rails engine</strong>, both on until you turn them off. Turn both off for the
+          classic editor, the view tabs and the classic board of <a href="#views">The views</a>;
+          turn off only the rails engine for the NURBS sections engine in the same tabbed layout.
+          What you choose is remembered. Opening a rails board file, or a share link to one, turns
+          both on for you and says so in a notice; a share link&rsquo;s notice also says the board
+          is an editable copy. A phone always keeps the view tabs, with the rails engine: the
+          workspace is for a tablet or larger.
         </p>
         <p>
           <strong>Look and Show.</strong> Over the board, two buttons. <strong>Look</strong> says
@@ -882,20 +890,20 @@ export default function DocsEditing() {
         </p>
         <Terms>
           <Term name="Patches">
-            With the rails engine (Settings &rsaquo; Experimental), the board painted by its parts,
-            still lit so it reads as a solid: the deck and the bottom each in a light, quiet grey
-            (the deck the lighter), the tail&rsquo;s straight edge and the corners in their own
-            colours, and the rail in a colour for each rail key along the board, blending from one
-            to the next. Thin dark lines mark where one part ends and the next begins: along both
-            edges of the rail, along its apex, and across it where the outline passes from one
-            stretch to the next, at a corner or a tail&rsquo;s straight edge. The half of the rail
-            below the apex, the tuck, is a little darker than the half above it. A key along the
-            bottom of the 3D view names each colour, the rail&rsquo;s zones as Rail zone 1, Rail
-            zone 2 and so on from the tail; its Key button folds it, and the choice is remembered.
-            Tap the board to choose the patch under the pointer: it is lit, the rest goes a little
-            quieter, a part of the rail also turns its two edge lines white, and the 3D view says
-            what it is, in your display unit. Dragging to orbit does not choose; Escape, or a tap on
-            the background, clears the choice.
+            With the rails engine (on unless you turned it off in Settings &rsaquo; Editor), the
+            board painted by its parts, still lit so it reads as a solid: the deck and the bottom
+            each in a light, quiet grey (the deck the lighter), the tail&rsquo;s straight edge and
+            the corners in their own colours, and the rail in a colour for each rail key along the
+            board, blending from one to the next. Thin dark lines mark where one part ends and the
+            next begins: along both edges of the rail, along its apex, and across it where the
+            outline passes from one stretch to the next, at a corner or a tail&rsquo;s straight
+            edge. The half of the rail below the apex, the tuck, is a little darker than the half
+            above it. A key along the bottom of the 3D view names each colour, the rail&rsquo;s
+            zones as Rail zone 1, Rail zone 2 and so on from the tail; its Key button folds it, and
+            the choice is remembered. Tap the board to choose the patch under the pointer: it is
+            lit, the rest goes a little quieter, a part of the rail also turns its two edge lines
+            white, and the 3D view says what it is, in your display unit. Dragging to orbit does not
+            choose; Escape, or a tap on the background, clears the choice.
           </Term>
           <Term name="Zebra">
             Stripes, as if a striped room were reflected in a glossed board. Stripes that run on
@@ -965,12 +973,14 @@ export default function DocsEditing() {
         </p>
       </Section>
 
-      <Section id="nurbs" title="Experimental NURBS engine">
+      <Section id="nurbs" title="The NURBS engine">
         <p>
-          <strong>Engine: NURBS (experimental)</strong> is an opt-in preview of a new surface model.
-          Turn it on in <em>Settings &rsaquo; Experimental</em>, or open the editor with{' '}
-          <code>?engine=nurbs</code> to try it for one session. It is off by default, and with it
-          off nothing about the editor changes.
+          The <strong>NURBS engine</strong> is the surface model the editor is built on, and it is
+          on by default. With the <strong>Rails engine</strong> on as well, the editor is the{' '}
+          <a href="#workspace">workspace</a>. Both are switches in <em>Settings &rsaquo; Editor</em>
+          . Turn the NURBS engine off for the classic editor, or open the editor with{' '}
+          <code>?engine=nurbs</code> to use the NURBS engine for one session whatever the setting
+          says.
         </p>
         <p>
           With it on, the open board is converted to NURBS curves and sections, and the editors edit
@@ -990,13 +1000,13 @@ export default function DocsEditing() {
           or ignored.
         </p>
         <p>
-          In the tabbed layout a <strong>NURBS (experimental) &mdash; editing</strong> badge sits
-          over the 3D view, with a <strong>Classic / NURBS</strong> switch to compare the same board
-          on both, and an <strong>i</strong> button that lists the volume, how closely the stations
-          were fitted and any warnings. A <strong>Test board</strong> menu shows one of the NURBS
-          model&rsquo;s own test boards (swallow, fish, asymmetric, analytic) on its own; your board
-          is untouched. The <a href="#workspace">workspace</a> draws none of these: it has one
-          engine, and one quiet status line in their place.
+          In the tabbed layout a <strong>NURBS &mdash; editing</strong> badge sits over the 3D view,
+          with a <strong>Classic / NURBS</strong> switch to compare the same board on both, and an{' '}
+          <strong>i</strong> button that lists the volume, how closely the stations were fitted and
+          any warnings. A <strong>Test board</strong> menu shows one of the NURBS model&rsquo;s own
+          test boards (swallow, fish, asymmetric, analytic) on its own; your board is untouched. The{' '}
+          <a href="#workspace">workspace</a> draws none of these: it has one engine, and one quiet
+          status line in their place.
         </p>
         <p>
           Saving, sharing and the autosave write the NURBS board itself (see{' '}

@@ -48,13 +48,18 @@ describe('the editing page', () => {
     expect(terms.slice(DESIGN_STEPS.length)).toEqual(PANEL_ENTRIES.map((p) => p.label));
   });
 
-  it('says how to turn it on: both experimental switches, by their names in Settings', () => {
+  it('says where the classic editor is: both switches, by their names in Settings, with a phone as it is', () => {
     page(<DocsEditing />);
     const section = document.getElementById('workspace')!;
-    expect(section.textContent).toContain('Engine: NURBS (experimental)');
-    expect(section.textContent).toContain('Rails engine (experimental)');
-    expect(section.textContent).toContain('Settings');
-    expect(section.textContent).toMatch(/phone/i);
+    const text = section.textContent!;
+    // the two switches as the Settings dialog labels them, in the group it puts them in
+    expect(text).toContain('Settings › Editor');
+    expect(text).toContain('NURBS engine');
+    expect(text).toContain('Rails engine');
+    expect(text).toMatch(/Turn both off for the classic editor/);
+    expect(text).toMatch(/phone always keeps the view tabs, with the rails engine/);
+    // the workspace is the editor, not a preview
+    expect(document.body.textContent).not.toMatch(/experimental/i);
   });
 
   it('names every look of the Look menu, the light, and everything in Show, as the menus read them', () => {

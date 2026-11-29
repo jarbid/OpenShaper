@@ -14,6 +14,7 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from './App';
+import { pinClassicEditor } from './test/classic-editor';
 import { boardStore } from './store';
 import { setTier } from './test/viewport';
 
@@ -59,6 +60,8 @@ function runFromPalette(opener: HTMLElement, open: () => void) {
 
 beforeEach(() => {
   localStorage.clear();
+  // The Shape tab and the bottom sheet are the classic editor's tabbed layout.
+  pinClassicEditor();
 });
 
 describe('Board ▸ Resize… on the desktop', () => {

@@ -63,6 +63,32 @@ describe('<SettingsDialog />', () => {
     expect(saved.outlineColor).toBe(DEFAULT_SETTINGS.outlineColor);
   });
 
+  it('names the NURBS engine as the editor, on until it is turned off for the classic editor', () => {
+    const onSave = vi.fn();
+    renderDialog({ settings: DEFAULT_SETTINGS, onSave, onClose: vi.fn() });
+    const box = screen.getByLabelText('NURBS engine') as HTMLInputElement;
+    expect(box.checked).toBe(true);
+    expect(screen.getByText(/^The editor\./).textContent).toMatch(
+      /Turn it off for the classic editor, which edits the classic board in the tabbed layout/,
+    );
+    fireEvent.click(box);
+    fireEvent.click(screen.getByText(/apply/i));
+    expect(onSave.mock.calls[0]![0]).toMatchObject({ nurbsEngine: false });
+  });
+
+  it('puts both engine switches back on with Reset to defaults, for a person who chose the classic editor', () => {
+    const onSave = vi.fn();
+    renderDialog({
+      settings: { ...DEFAULT_SETTINGS, nurbsEngine: false, surfaceEngine: 'sections' },
+      onSave,
+      onClose: vi.fn(),
+    });
+    expect((screen.getByLabelText('NURBS engine') as HTMLInputElement).checked).toBe(false);
+    fireEvent.click(screen.getByText(/reset to defaults/i));
+    fireEvent.click(screen.getByText(/apply/i));
+    expect(onSave.mock.calls[0]![0]).toMatchObject({ nurbsEngine: true, surfaceEngine: 'rails' });
+  });
+
   it('closes when the backdrop is clicked', () => {
     const onClose = vi.fn();
     const { container } = renderDialog({

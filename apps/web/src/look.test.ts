@@ -79,7 +79,7 @@ describe('the groups', () => {
   });
 
   it('are the rows of the view’s own tables, not a copy of them', () => {
-    // Patches and the surface modes are the analysis rows, bar "No analysis" and the experimental check
+    // Patches and the surface modes are the analysis rows, bar "No analysis" and the NURBS engine's own check
     const rows = ANALYSIS_3D.filter((o) => o.value !== 'none' && !o.nurbs);
     expect(LOOKS.filter((l) => l.group !== 'realistic').map((l) => [l.analysis, l.label])).toEqual(
       rows.map((o) => [o.value, o.label]),

@@ -8,6 +8,10 @@
  * its Deck step. Every test first moves the station to the tail's first, so that a board which only kept
  * the station it was given would show it.
  *
+ * The engines are the default editor. Every test here starts as a person who chose the classic editor would
+ * (`pinClassicEditor`), which is what "the engines are off" means; the tests that are about the engines'
+ * editor turn them on first (`enginesOn`).
+ *
  * Lives in its own file: the stores are module singletons and these tests need the pristine "no board
  * loaded yet" state `App` sees on a first visit.
  */
@@ -32,6 +36,7 @@ import { clearSession, saveSession } from './session-store';
 import { DEFAULT_SETTINGS, saveSettings } from './settings';
 import { clearSharedPayload, extractSharedFragment } from './share-bootstrap';
 import { activeStore, boardStore, railsStore, sectionStore } from './store';
+import { pinClassicEditor } from './test/classic-editor';
 import { resetSectionEngine } from './use-section-engine';
 
 vi.mock('@openshaper/render3d', () => ({
@@ -52,6 +57,7 @@ beforeAll(async () => {
 
 beforeEach(async () => {
   localStorage.clear();
+  pinClassicEditor();
   await clearSession();
   clearSharedPayload();
   window.history.replaceState(null, '', '/app');
@@ -230,7 +236,7 @@ describe('a rails board that arrives opens on the station nearest its middle', (
     expect(station().at).toBe(2);
     fireEvent.click(screen.getByRole('menuitem', { name: 'Edit' }));
     fireEvent.click(screen.getByRole('menuitem', { name: 'Settings…' }));
-    for (const label of ['Engine: NURBS (experimental)', 'Rails engine (experimental)']) {
+    for (const label of ['NURBS engine', 'Rails engine']) {
       const box = screen.getByLabelText(label) as HTMLInputElement;
       if (!box.checked) fireEvent.click(box);
     }

@@ -12,6 +12,7 @@ import { getRockerAtPos, getThicknessAtPos } from '@openshaper/kernel';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from './App';
 import { boardStore } from './store';
+import { pinClassicEditor } from './test/classic-editor';
 import { openSection } from './test/sidebar';
 
 /**
@@ -52,6 +53,8 @@ vi.mock('@openshaper/render2d', async (importOriginal) => {
 
 beforeEach(() => {
   localStorage.clear();
+  // The rocker pane is the classic editor's: the default editor replaces its panes with the workspace.
+  pinClassicEditor();
   stale.apex = null;
 });
 

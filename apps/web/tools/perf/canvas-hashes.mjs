@@ -9,6 +9,9 @@
  * outline's widest knot → hover the rocker pane (scrub probe) → outline,
  * cross-section and rocker views.
  *
+ * The classic editor is what it hashes: the engines' editor (the workspace) is the app's default, so the
+ * classic choice is saved before the page loads (classic-editor.mjs).
+ *
  * Usage (after `pnpm build`): node tools/perf/canvas-hashes.mjs [port]
  * PW_CHROMIUM overrides the browser binary.
  */
@@ -17,6 +20,7 @@ import { createHash } from 'node:crypto';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from '@playwright/test';
+import { pinClassicEditor } from './classic-editor.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const PORT = Number(process.argv[2] ?? 4181);
@@ -49,6 +53,7 @@ try {
     deviceScaleFactor: 2,
     serviceWorkers: 'block',
   });
+  await pinClassicEditor(context);
   const page = await context.newPage();
   await page.goto(`http://localhost:${PORT}/app`);
   await page.locator('canvas').first().waitFor();

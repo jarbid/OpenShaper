@@ -1,6 +1,11 @@
 import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
-import { editorReady, openSection } from './helpers';
+import { editorReady, openSection, seedClassicEditor } from './helpers';
+
+// Reference points are in the classic editor's 2D views only.
+test.beforeEach(async ({ page }) => {
+  await seedClassicEditor(page);
+});
 
 const menu = (page: Page, name: string) =>
   page.getByRole('menubar').getByRole('menuitem', { name, exact: true });

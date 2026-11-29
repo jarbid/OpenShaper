@@ -7,8 +7,11 @@ import { readStored, writeStored } from './persisted';
 
 const STORAGE_KEY = 'bs.settings';
 
-/** Bump this when the shape of EditorSettings changes in a breaking way. */
-export const SETTINGS_VERSION = 2;
+/**
+ * Bump this when the shape of EditorSettings changes in a breaking way, or when a default changes
+ * under a saved blob (`migrateSettings` says what each version did).
+ */
+export const SETTINGS_VERSION = 3;
 
 export interface EditorSettings {
   /** Schema version — used to migrate old blobs. */
@@ -44,15 +47,19 @@ export interface EditorSettings {
    */
   showTips: boolean;
   /**
-   * "Engine: NURBS (experimental)": convert the open board to the NURBS section model and
-   * edit that (outline, rocker, deck and cross-sections), with its surface
-   * in the 3D view. Off by default; `?engine=nurbs` turns it on for a session without
-   * changing this (see nurbs-flag.ts).
+   * The NURBS engine, the first of the two switches that make the editor: convert the open board
+   * to the NURBS section model and edit that (outline, rocker, deck and cross-sections), with its
+   * surface in the 3D view. On by default. Off is the classic editor: the classic board and its
+   * loft in the tabbed layout (Quad, Outline, Rocker, Cross-section, 3D, Split). `?engine=nurbs`
+   * turns it on for a session without changing this (see nurbs-flag.ts).
    */
   nurbsEngine: boolean;
   /**
-   * "Rails engine (experimental)": with the NURBS engine on, build the 3D model with the trim-and-blend
-   * surface engine instead of the sections engine. STEP export always uses the sections engine.
+   * The rails engine, the second switch: with the NURBS engine on, the board is a rails board, built
+   * by the trim-and-blend surface engine, and a screen wider than a phone shows the workspace
+   * (workspace/RailsWorkspace.tsx). On by default. Off, the sections engine builds a sections board in
+   * the tabbed layout; a rails board is always built and exported by the rails engine, and a sections
+   * board's STEP export always uses the sections engine. It means nothing with the NURBS engine off.
    */
   surfaceEngine: 'sections' | 'rails';
 }
@@ -82,18 +89,38 @@ export const DEFAULT_SETTINGS: EditorSettings = {
   adjustCrossSectionThickness: true,
   // Explain controls until the user has learned them and turns it off.
   showTips: true,
-  // The experimental NURBS viewer is opt-in.
-  nurbsEngine: false,
-  // The sections engine builds the model until the rails engine is chosen.
-  surfaceEngine: 'sections',
+  // The editor is the NURBS engine with the rails engine: the workspace opens on a rails board.
+  // The classic editor is these two switched off, in Settings.
+  nurbsEngine: true,
+  surfaceEngine: 'rails',
 };
+
+/** The settings version that made the NURBS and rails engines the default editor (see `migrateSettings`). */
+const ENGINES_DEFAULT_VERSION = 3;
 
 /**
  * Bring any persisted blob up to the current version, filling in missing keys
  * from defaults. The original blob is never mutated.
+ *
+ * Version 3 made the NURBS and rails engines the default editor. A saved blob is a full dump of the
+ * settings, so a blob from before holds `nurbsEngine: false` and `surfaceEngine: 'sections'` whether
+ * the person chose them or never touched them, and nothing in it says which. Every blob below
+ * version 3 (a blob with no version is the oldest) therefore takes the new default for those two
+ * settings, once, and keeps everything else it saved. That includes the NURBS engine on with the
+ * rails engine off: the sections engine on its own has no workspace, and it was the step before the
+ * rails engine, which replaces it, so it moves to the rails engine too. All of these stay a switch
+ * away in Settings. From version 3 on a blob holds a choice, and what was saved stands: the person who
+ * went back to the classic editor stays there.
  */
 export function migrateSettings(blob: EditorSettings): EditorSettings {
-  return { ...DEFAULT_SETTINGS, ...blob, version: SETTINGS_VERSION };
+  const settled = { ...DEFAULT_SETTINGS, ...blob, version: SETTINGS_VERSION };
+  const from = typeof blob.version === 'number' ? blob.version : 0;
+  if (from >= ENGINES_DEFAULT_VERSION) return settled;
+  return {
+    ...settled,
+    nurbsEngine: DEFAULT_SETTINGS.nurbsEngine,
+    surfaceEngine: DEFAULT_SETTINGS.surfaceEngine,
+  };
 }
 
 /**

@@ -45,7 +45,7 @@ export function NurbsOpenPrompt({ name, onTurnOn, onOpenCopy, onCancel }: NurbsO
             ) : (
               'This file is'
             )}{' '}
-            a NURBS board. The NURBS engine is experimental and is turned off.
+            a NURBS board, and the NURBS engine is turned off.
           </p>
           <p className="text-muted-foreground">
             <strong>Turn on and open</strong> saves the setting and opens the board in the NURBS

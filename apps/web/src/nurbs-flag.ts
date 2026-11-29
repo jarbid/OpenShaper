@@ -1,12 +1,16 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 /**
- * The experimental-engine flag: "Engine: NURBS (experimental)".
+ * The NURBS engine flag: the NURBS engine is the editor, with the rails engine on top of it.
  *
- * Off by default. It is on when the user has turned it on in Settings (persisted with
- * the other editor settings, `EditorSettings.nurbsEngine`) or when the page was opened
- * with `?engine=nurbs`, which turns it on for that session only and is never written
- * back to the settings. With it on the editors edit the NURBS section store
- * (docs/design/m2-editor.md); saving and exporting still use the classic board.
+ * It is on by default. It is on when the person has it on in Settings (persisted with the other editor
+ * settings, `EditorSettings.nurbsEngine`) or when the page was opened with `?engine=nurbs`, which turns it
+ * on for that session only and is never written back to the settings: for a person who chose the classic
+ * editor, a way to open the other one without changing the choice (the engine that builds it, rails or
+ * sections, is the saved `surfaceEngine`). There is no query for the other direction: the places that turn
+ * the engine on (opening a NURBS or rails board, the prompt that offers it) save the setting, which a
+ * session override of the classic editor would have to outrank, so the classic editor is chosen in Settings.
+ * With the engine on the editors edit the NURBS section store (docs/design/m2-editor.md); saving and
+ * exporting write the NURBS board.
  */
 import { useSyncExternalStore } from 'react';
 

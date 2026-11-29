@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 /**
- * The "Rails engine (experimental)" setting: off by default, remembered, one checkbox in the settings
- * dialog's Experimental group, and carried to the worker with each request as `JobOptions.engine`.
+ * The "Rails engine" setting: on by default (a blob saved before that moves to it once), remembered, one
+ * checkbox in the settings dialog's Editor group, and carried to the worker with each request as
+ * `JobOptions.engine`.
  */
 import type { BezierBoard } from '@openshaper/kernel';
 import { fireEvent, render, screen } from '@testing-library/react';
@@ -25,40 +26,45 @@ const renderDialog = (onSave = vi.fn()) => {
 };
 
 describe('the setting', () => {
-  it('is the sections engine by default, and when storage holds older settings', () => {
-    expect(DEFAULT_SETTINGS.surfaceEngine).toBe('sections');
-    expect(loadSettings().surfaceEngine).toBe('sections');
+  it('is the rails engine by default, and when storage holds settings from before it was', () => {
+    expect(DEFAULT_SETTINGS.surfaceEngine).toBe('rails');
+    expect(loadSettings().surfaceEngine).toBe('rails');
     localStorage.setItem('bs.settings', JSON.stringify({ version: 2, nurbsEngine: true }));
-    expect(loadSettings().surfaceEngine).toBe('sections');
+    expect(loadSettings().surfaceEngine).toBe('rails');
   });
 
-  it('is remembered', () => {
+  it('is remembered, either way', () => {
+    saveSettings({ ...DEFAULT_SETTINGS, surfaceEngine: 'sections' });
+    expect(loadSettings().surfaceEngine).toBe('sections');
     saveSettings({ ...DEFAULT_SETTINGS, surfaceEngine: 'rails' });
     expect(loadSettings().surfaceEngine).toBe('rails');
   });
 });
 
 describe('the control', () => {
-  it('is labelled, described, and off until it is turned on', () => {
+  it('is labelled, described, and on until it is turned off', () => {
     renderDialog();
-    const box = screen.getByLabelText('Rails engine (experimental)') as HTMLInputElement;
-    expect(box.checked).toBe(false);
+    const box = screen.getByLabelText('Rails engine') as HTMLInputElement;
+    expect(box.checked).toBe(true);
     expect(
       screen.getByText(
-        'Builds the 3D model with the new trim-and-blend engine. STEP export still uses the current engine.',
+        /builds the board with the trim-and-blend engine and opens the workspace.*sections engine in the tabbed layout; STEP export of a sections board always uses the sections engine\./,
       ),
     ).toBeTruthy();
+    // in the group named for what it is, not for how new it is
+    expect(screen.getByText('Editor').tagName).toBe('LEGEND');
+    expect(screen.queryByText(/experimental/i)).toBeNull();
   });
 
-  it('saves the rails engine when turned on, and the sections engine when turned off again', () => {
+  it('saves the sections engine when turned off, and the rails engine when turned on again', () => {
     const onSave = renderDialog();
-    const box = screen.getByLabelText('Rails engine (experimental)');
+    const box = screen.getByLabelText('Rails engine');
     fireEvent.click(box);
     fireEvent.click(screen.getByText(/apply/i));
-    expect(onSave.mock.calls[0]![0].surfaceEngine).toBe('rails');
+    expect(onSave.mock.calls[0]![0].surfaceEngine).toBe('sections');
     fireEvent.click(box);
     fireEvent.click(screen.getByText(/apply/i));
-    expect(onSave.mock.calls[1]![0].surfaceEngine).toBe('sections');
+    expect(onSave.mock.calls[1]![0].surfaceEngine).toBe('rails');
   });
 });
 

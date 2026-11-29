@@ -13,7 +13,7 @@
  *   to Patches, and a Look does not carry them.
  *
  * Every look is a row of the tables in `view3d-settings.ts` (the analysis modes and the
- * materials); nothing here repeats their names. "Deviation from classic" is the experimental
+ * materials); nothing here repeats their names. "Deviation from classic" is the NURBS
  * engine's own check against the classic surface, so no look offers it: a saved one reads as the
  * realistic look its material implies, and stays in the stored settings until a look is chosen.
  *
@@ -101,7 +101,7 @@ const SHAPING: readonly Look[] = ANALYSIS_3D.filter((row) => row.patches).map((r
 
 /**
  * Surface: every analysis row that is not "No analysis" (the realistic looks), not Patches and not
- * the experimental engine's own check.
+ * the NURBS engine's own check.
  */
 const SURFACE: readonly Look[] = ANALYSIS_3D.filter(
   (row) => row.value !== 'none' && !row.patches && !row.nurbs,
@@ -183,7 +183,7 @@ export interface LookAvailability {
 /** Shown on Patches, listed disabled, where the surface has no patches. */
 export const PATCHES_UNAVAILABLE: AnalysisBlock = {
   reason:
-    'Patches paints the rails engine’s surface by its parts. Turn on Rails engine (experimental) in Settings to use it.',
+    'Patches paints the rails engine’s surface by its parts. Turn on Rails engine in Settings to use it.',
   short: 'needs the rails engine',
 };
 

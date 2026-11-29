@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from './App';
+import { pinClassicEditor } from './test/classic-editor';
 import { setTier } from './test/viewport';
 import { DEFAULT_VIEW_STATE, loadViewState, saveViewState } from './view-state';
 
@@ -26,6 +27,8 @@ const panes = () => [picker('Top').value, picker('Bottom').value];
 describe('the split view tab', () => {
   beforeEach(() => {
     localStorage.clear();
+    // The Split tab is the classic editor's tabbed layout (the default editor has the workspace).
+    pinClassicEditor();
   });
 
   it('is offered on a desktop', () => {
@@ -72,6 +75,8 @@ describe('the split view tab', () => {
 describe('choosing what each half shows', () => {
   beforeEach(() => {
     localStorage.clear();
+    // The Split tab is the classic editor's tabbed layout (the default editor has the workspace).
+    pinClassicEditor();
     setTier('desktop');
   });
 

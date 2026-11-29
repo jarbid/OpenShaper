@@ -23,6 +23,8 @@ function validManifest(): PrecacheEntry[] {
     { url: 'assets/tessellate.worker-DYN.js', revision: null, size: 16_000 },
     { url: 'assets/EditorPage-DQk.js', revision: null, size: 2_000 },
     { url: 'assets/nurbs-layer-DO1.js', revision: null, size: 12_000 },
+    { url: 'assets/nurbs-worker-DFC.js', revision: null, size: 400_000 },
+    { url: 'assets/nurbs-core-pC1.js', revision: null, size: 285_000 },
     { url: 'icons/icon-192.png', revision: 'mno', size: 6_000 },
     // Post-rewrite form: the guard runs after rewriteAppShellUrl in vite.config.ts.
     { url: 'docs', revision: 'd0' },
@@ -87,10 +89,13 @@ describe('assertEditorPrecache', () => {
     expect(messageOf(() => assertEditorPrecache(entries))).toMatch(/NURBS layer chunk/);
   });
 
-  it('rejects the heavy NURBS worker and core in the precache', () => {
-    for (const name of ['nurbs-core-pC1.js', 'nurbs-worker-DFC.js']) {
-      const entries = [...validManifest(), { url: `assets/${name}`, revision: null }];
-      expect(messageOf(() => assertEditorPrecache(entries))).toMatch(/worker and core/);
+  it('rejects a manifest without the NURBS engine worker or core (the default editor would have no engine offline)', () => {
+    for (const chunk of ['worker', 'core']) {
+      const entries = validManifest().filter((e) => !e.url.includes(`nurbs-${chunk}-`));
+      expect(entries.length).toBe(validManifest().length - 1);
+      expect(messageOf(() => assertEditorPrecache(entries))).toMatch(
+        new RegExp(`NURBS engine ${chunk} chunk`),
+      );
     }
   });
 

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 /**
- * The experimental NURBS viewer's state machine (docs/design/m1-model.md §3): which
+ * The NURBS viewer's state machine (docs/design/m1-model.md §3): which
  * board is converted, when, and what the 3D view may show of it. Plain TypeScript with
  * an injectable client, clock and timers, so the protocol (supersession, ladder reuse)
  * is testable without React or a worker.

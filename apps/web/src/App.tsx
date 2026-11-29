@@ -204,7 +204,7 @@ const Board3DView = lazy(() =>
   import('@openshaper/render3d').then((m) => ({ default: m.Board3DView })),
 );
 
-// The experimental NURBS viewer: its own chunk, fetched only with the engine flag on
+// The NURBS viewer: its own chunk, fetched only with the engine on (the default; the classic editor never loads it)
 // (and it starts its own worker, which carries board2 and geom).
 const NurbsLayer = lazy(() => import('./nurbs-layer'));
 
@@ -835,7 +835,7 @@ function AppShell() {
   );
   const [pdf1to1, setPdf1to1] = useState<Pdf1to1Settings>(() => loadPdf1to1());
   const [settings, setSettings] = useState<EditorSettings>(() => loadSettings());
-  // "Engine: NURBS (experimental)": the saved setting, or `?engine=nurbs` this session.
+  // The NURBS engine: the saved setting (on by default), or `?engine=nurbs` this session.
   const engineParam = useEngineParam();
   const nurbsEngine = settings.nurbsEngine || engineParam;
   nurbsOnRef.current = nurbsEngine;

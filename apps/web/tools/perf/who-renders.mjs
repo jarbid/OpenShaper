@@ -9,14 +9,19 @@
  * Env: BASE (dev server URL), VIEW (view key before dragging, default '2' =
  * outline), TOP (rows to print), PW_CHROMIUM (browser binary). Counts are
  * `renderer:Component` averaged per move (renderer 1 = react-dom, 2 = R3F).
+ *
+ * The drag is in the classic editor's outline view, so the classic choice is saved before the page loads
+ * (classic-editor.mjs): the engines' editor (the workspace) is the app's default.
  */
 import { chromium } from '@playwright/test';
+import { pinClassicEditor } from './classic-editor.mjs';
 const BASE = process.env.BASE ?? 'http://localhost:5173';
 const VIEW = process.env.VIEW ?? '2';
 const b = await chromium.launch(
   process.env.PW_CHROMIUM ? { executablePath: process.env.PW_CHROMIUM } : {},
 );
 const ctx = await b.newContext({ viewport: { width: 1440, height: 900 } });
+await pinClassicEditor(ctx);
 await ctx.addInitScript(() => {
   const counts = {};
   window.__counts = counts;

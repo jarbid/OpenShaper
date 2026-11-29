@@ -17,6 +17,7 @@ import sampleBrd from './sample-board.brd?raw';
 import { clearSession, saveSession } from './session-store';
 import { loadSettings, saveSettings } from './settings';
 import { boardStore, sectionStore } from './store';
+import { pinClassicEditor } from './test/classic-editor';
 import swallowDoc from './templates/swallow-shortboard.board?raw';
 import { currentSections, resetSectionEngine } from './use-section-engine';
 
@@ -76,7 +77,8 @@ describe('<App /> session restore', () => {
     const classic = () => writeBoardJson(parseBrd(sampleBrd).board, { model: 'Classic one' });
 
     it('restores both documents with the engine on, and does not convert over the document', async () => {
-      saveSettings({ ...loadSettings(), nurbsEngine: true });
+      // the sections engine: the NURBS engine on, the rails engine off
+      saveSettings({ ...loadSettings(), nurbsEngine: true, surfaceEngine: 'sections' });
       await saveSession({ boardJson: classic(), sectionsJson: swallowDoc });
 
       render(<App />);
@@ -94,6 +96,7 @@ describe('<App /> session restore', () => {
     }, 60_000);
 
     it('holds the document with the engine off, ready to be written back and to be revived', async () => {
+      pinClassicEditor();
       await saveSession({ boardJson: classic(), sectionsJson: swallowDoc });
 
       render(<App />);

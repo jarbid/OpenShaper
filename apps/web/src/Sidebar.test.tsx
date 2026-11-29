@@ -11,6 +11,7 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from './App';
+import { pinClassicEditor } from './test/classic-editor';
 import { SIDEBAR_TABS } from './sidebar-sections';
 import { openSection, openTabFor } from './test/sidebar';
 import { setTier } from './test/viewport';
@@ -27,6 +28,8 @@ const view = (name: string) => screen.getByRole('button', { name });
 
 beforeEach(() => {
   localStorage.clear();
+  // The sidebar's relevance per view is the classic editor's tabbed layout; the workspace chooses by step.
+  pinClassicEditor();
   setTier('desktop');
 });
 

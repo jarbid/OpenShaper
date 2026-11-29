@@ -50,7 +50,7 @@ export const ANALYSIS_3D: {
   label: string;
   exact?: true;
   ghost?: true;
-  /** Only offered while the experimental NURBS engine is on. */
+  /** Only offered while the NURBS engine is on. */
   nurbs?: true;
   /** Only offered for a surface that has patches (the rails engine's). */
   patches?: true;
@@ -157,7 +157,7 @@ export const NURBS_DEVIATION_NO_SURFACE =
 
 /**
  * The analysis mode actually in force: "Deviation from classic" exists only with the
- * experimental NURBS engine on, and "Patches" only for a surface that has them (`patches`, the
+ * NURBS engine on, and "Patches" only for a surface that has them (`patches`, the
  * rails engine), so a saved choice of either is ignored (not erased) while it is not offered.
  */
 export const effectiveAnalysis = (

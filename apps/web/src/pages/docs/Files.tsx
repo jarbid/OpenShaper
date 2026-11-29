@@ -26,7 +26,7 @@ export default function DocsFiles() {
         { id: 'templates', label: 'Starter templates' },
         { id: 'new-board', label: 'A new board' },
         { id: 'saving', label: 'Saving & opening' },
-        { id: 'nurbs-files', label: 'NURBS boards (experimental)' },
+        { id: 'nurbs-files', label: 'NURBS boards' },
         { id: 'share', label: 'Sharing a link' },
         { id: 'import', label: 'Importing from other tools' },
         { id: 'warnings', label: 'Import warnings' },
@@ -37,10 +37,11 @@ export default function DocsFiles() {
       <Section id="templates" title="Starter templates">
         <p>
           Three boards to start from, each real geometry rather than an approximation — inherited
-          from BoardCAD, which OpenShaper descends from. With the experimental NURBS engine on, the
-          New menu lists the same three already converted to NURBS, and two more with a concave
-          tail. With the rails engine on as well, File → New board… is the way to start a board
-          (next section), and the five stay in the File menu below it.
+          from BoardCAD, which OpenShaper descends from. With the NURBS engine on (it is, unless you
+          turned it off in Settings), the New menu lists the same three already converted to NURBS,
+          and two more with a concave tail. With the rails engine on as well, File → New board… is
+          the way to start a board (next section), and the five stay in the File menu below it. In
+          the classic editor, with both engines off, the menu lists the three.
         </p>
         <Terms>
           {TEMPLATE_NAMES.map((name) => (
@@ -108,14 +109,16 @@ export default function DocsFiles() {
         </p>
       </Section>
 
-      <Section id="nurbs-files" title="NURBS boards (experimental)">
+      <Section id="nurbs-files" title="NURBS boards">
         <p>
-          With <strong>Engine: NURBS (experimental)</strong> on (see{' '}
-          <Link to="/docs/editing#nurbs">Editing</Link>), Save writes the NURBS board itself: a{' '}
-          <code>.board</code> file of version 3. It holds both halves of an asymmetric board, the
-          tail type and the bottom features, which the classic format cannot, and opening it gives
-          the same board back, to the last digit. The file is plain JSON, like the classic one, and
-          opening a <code>.board</code> file tells the two kinds apart by their version.
+          With the <strong>NURBS engine</strong> on, as it is by default (see{' '}
+          <Link to="/docs/editing#nurbs">Editing</Link>), Save writes the NURBS board itself, a{' '}
+          <code>.board</code> file: a rails board&rsquo;s own model, or, with the rails engine off,
+          a section board&rsquo;s file of version 3. It holds both halves of an asymmetric board,
+          the tail type and the bottom features, which the classic format cannot, and opening it
+          gives the same board back, to the last digit. The file is plain JSON, like the classic
+          one, and opening a <code>.board</code> file tells the kinds apart by their model and
+          version.
         </p>
         <Terms>
           <Term name="Opening a classic file">

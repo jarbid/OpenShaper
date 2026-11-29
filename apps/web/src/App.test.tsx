@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { getMaxWidthPos, splineLengthToX, splineXAtLength } from '@openshaper/kernel';
 import { App } from './App';
+import { pinClassicEditor } from './test/classic-editor';
 import { fmtLen, lengthUnitByKey } from './format';
 import { boardStore } from './store';
 import { STORAGE_KEY } from './recent-boards';
@@ -14,6 +15,8 @@ vi.mock('@openshaper/render3d', () => ({ Board3DView: () => null }));
 describe('<App /> smoke', () => {
   beforeEach(() => {
     localStorage.clear();
+    // The view tabs and the four quad panes are the classic editor's tabbed layout.
+    pinClassicEditor();
   });
 
   it('mounts the shell, loads the sample board, and shows the editor chrome', async () => {

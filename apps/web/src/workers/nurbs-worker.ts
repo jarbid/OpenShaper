@@ -10,7 +10,7 @@
  * (`nurbs-client.ts`).
  *
  * Instantiated lazily by the client with `new Worker(new URL(...), { type: 'module' })`,
- * so a user who never turns the experimental engine on never downloads it.
+ * so a person who turns the engine off (the classic editor) never downloads it.
  */
 import {
   convertAndMesh,

@@ -3,7 +3,7 @@ import { expect, type ConsoleMessage, type Locator, type Page } from '@playwrigh
 import { editorReady } from './helpers';
 
 /**
- * What the two workspace specs share: both experimental switches on before the app loads, a Funboard converted
+ * What the two workspace specs share: both engine switches on before the app loads, a Funboard converted
  * into the rails board, the design list, the drawing, and the helpers that drag a control point and read what
  * the 3D model has been rebuilt for.
  */
@@ -64,7 +64,9 @@ export const rebuilt = (page: Page, since: number) =>
 
 /**
  * Have the NURBS and rails engines on before the app loads (as turning them on in Settings would), once per
- * browser context, with whatever else the test wants stored (`bs.viewState`, say).
+ * browser context, with whatever else the test wants stored (`bs.viewState`, say). They are the defaults, so
+ * this changes nothing for a profile with nothing saved; it says which editor the spec is about, and keeps
+ * it so if the defaults ever move.
  */
 export async function seedSwitches(page: Page, extra: Record<string, string> = {}): Promise<void> {
   await page.addInitScript((more) => {

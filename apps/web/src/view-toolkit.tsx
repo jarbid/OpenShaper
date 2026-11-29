@@ -384,7 +384,7 @@ export function ThreeDControls({
    * disabled with the reason, like the exact modes.
    */
   ghostUnavailable?: AnalysisBlock | null;
-  /** The experimental NURBS engine is on: also offer "Deviation from classic". */
+  /** The NURBS engine is on: also offer "Deviation from classic". */
   nurbsEngine?: boolean;
   /** The surface has patches (the rails engine): also offer the Patches look. */
   patches?: boolean;

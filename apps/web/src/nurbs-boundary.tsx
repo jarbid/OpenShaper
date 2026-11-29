@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 /**
- * A local error boundary around the experimental NURBS layer (docs/design/board2.md,
+ * A local error boundary around the NURBS layer (docs/design/board2.md,
  * "V1 viewer"). The layer is a lazy chunk behind a setting that persists, so a
  * browser that is offline, or a deploy that removed the old hashed chunk, would
  * otherwise reject the dynamic import into the route's error screen and the whole

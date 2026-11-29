@@ -1,6 +1,7 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from './App';
+import { pinClassicEditor } from './test/classic-editor';
 import { boardStore } from './store';
 
 vi.mock('@openshaper/render3d', () => ({ Board3DView: () => null }));
@@ -47,6 +48,8 @@ describe('cross-section station controls', () => {
       removeItem: (key: string) => values.delete(key),
       setItem: (key: string, value: string) => values.set(key, value),
     });
+    // The cross-section pane is the classic editor's: the default editor replaces its panes with the workspace.
+    pinClassicEditor();
   });
 
   it('edits the current station from the cross-section pane header, in display units', async () => {

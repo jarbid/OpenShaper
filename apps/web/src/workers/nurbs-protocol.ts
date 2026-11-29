@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 /**
- * Messages between the app and the NURBS worker (the experimental engine's viewer;
+ * Messages between the app and the NURBS worker (the NURBS engine's viewer;
  * docs/design/m1-model.md §3, docs/design/m2-editor.md §4). Type-only: the main chunk
  * imports this module, and `import type` of board2 costs it nothing at run time.
  *

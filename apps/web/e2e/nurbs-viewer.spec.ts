@@ -1,14 +1,15 @@
 import { readFileSync } from 'node:fs';
 import { expect, test, type ConsoleMessage, type Page } from '@playwright/test';
-import { editorReady, openSection } from './helpers';
+import { editorReady, openSection, seedClassicEditor, seedSectionsEngine } from './helpers';
 
 /**
- * The experimental NURBS engine on the section model (docs/design/m1-model.md §3,
- * docs/design/m2-editor.md §6 step 1): with `?engine=nurbs` the open board is converted
- * in a worker and the editors edit the NURBS document (outline, rocker and deck); the 3D
- * view shows its surface under an "editing" badge and updates it on every edit, explains
- * a board it refuses (the classic editors stay), and offers board2's test boards; without
- * the flag the app has none of it.
+ * The NURBS engine on the section model (docs/design/m1-model.md §3, docs/design/m2-editor.md §6
+ * step 1), which is the NURBS engine on and the rails engine off (`seedSectionsEngine`): the open
+ * board is converted in a worker and the editors edit the NURBS document (outline, rocker and
+ * deck); the 3D view shows its surface under an "editing" badge and updates it on every edit,
+ * explains a board it refuses (the classic editors stay), and offers board2's test boards; with
+ * the engine off (the classic editor) the app has none of it. The default editor, the workspace
+ * on the rails engine, is workspace.spec.ts's.
  */
 function trackErrors(page: Page): string[] {
   const errors: string[] = [];
@@ -27,13 +28,14 @@ const open3D = async (page: Page) => {
 const updateCount = async (page: Page): Promise<number> =>
   Number((await page.getByTestId('nurbs-badge').getAttribute('data-update')) ?? 0);
 
-test.describe('NURBS viewer, flag on', () => {
+test.describe('NURBS viewer, engine on (sections)', () => {
   test.setTimeout(120_000);
 
   test('shows the NURBS hull of the sample board with the badge and a rendered canvas', async ({
     page,
   }) => {
     const errors = trackErrors(page);
+    await seedSectionsEngine(page);
     await page.goto('/app?engine=nurbs');
     await open3D(page);
 
@@ -41,7 +43,7 @@ test.describe('NURBS viewer, flag on', () => {
     await expect(badge).toHaveAttribute('data-phase', 'ready', { timeout: 30_000 });
     await expect(badge).toHaveAttribute('data-showing', 'nurbs');
     // The open board was converted into the section store, which the editors now edit.
-    await expect(badge).toHaveText('NURBS (experimental) — editing', { timeout: 30_000 });
+    await expect(badge).toHaveText('NURBS — editing', { timeout: 30_000 });
     await expect(badge).toHaveAttribute('data-source', 'doc');
     await expect(page.getByTestId('nurbs-status')).toHaveText('Showing the NURBS surface');
 
@@ -75,6 +77,7 @@ test.describe('NURBS viewer, flag on', () => {
 
   test('an edit updates the NURBS surface at once, with no quiet period', async ({ page }) => {
     const errors = trackErrors(page);
+    await seedSectionsEngine(page);
     await page.goto('/app?engine=nurbs');
     await editorReady(page);
     await page.keyboard.press('1'); // quad: the outline editor beside the 3D view
@@ -128,13 +131,14 @@ test.describe('NURBS viewer, flag on', () => {
   }) => {
     const errors = trackErrors(page);
     // Started with the engine off, so the Settings toggle (not the URL) decides.
+    await seedClassicEditor(page);
     await page.goto('/app');
     await editorReady(page);
     await page.keyboard.press('1');
     const setEngine = async (on: boolean) => {
       await page.getByRole('menubar').getByRole('menuitem', { name: 'Edit', exact: true }).click();
       await page.getByRole('menuitem', { name: 'Settings…' }).click();
-      const toggle = page.getByLabel('Engine: NURBS (experimental)');
+      const toggle = page.getByLabel('NURBS engine');
       await (on ? toggle.check() : toggle.uncheck());
       await page.getByRole('button', { name: 'Apply' }).click();
     };
@@ -200,6 +204,7 @@ test.describe('NURBS viewer, flag on', () => {
 
   test('select a station, drag the rail in the cross-section view, undo', async ({ page }) => {
     const errors = trackErrors(page);
+    await seedSectionsEngine(page);
     await page.goto('/app?engine=nurbs');
     await editorReady(page);
     await page.keyboard.press('1'); // quad: outline, cross-section, rocker, 3D
@@ -261,6 +266,7 @@ test.describe('NURBS viewer, flag on', () => {
     page,
   }) => {
     const errors = trackErrors(page);
+    await seedSectionsEngine(page);
     await page.goto('/app?engine=nurbs');
     await editorReady(page);
     await page.keyboard.press('1'); // quad: outline first
@@ -318,6 +324,7 @@ test.describe('NURBS viewer, flag on', () => {
 
   test('add a double concave, change its depth, 3D follows, undo', async ({ page }) => {
     const errors = trackErrors(page);
+    await seedSectionsEngine(page);
     await page.goto('/app?engine=nurbs');
     await editorReady(page);
     await page.keyboard.press('1'); // quad: outline, cross-section, rocker, 3D
@@ -359,6 +366,7 @@ test.describe('NURBS viewer, flag on', () => {
     page,
   }) => {
     const errors = trackErrors(page);
+    await seedSectionsEngine(page);
     await page.goto('/app?engine=nurbs');
     await open3D(page);
     const badge = page.getByTestId('nurbs-badge');
@@ -391,6 +399,7 @@ test.describe('NURBS viewer, flag on', () => {
     page,
   }) => {
     const errors = trackErrors(page);
+    await seedSectionsEngine(page);
     await page.goto('/app?engine=nurbs');
     await open3D(page);
     const badge = page.getByTestId('nurbs-badge');
@@ -436,6 +445,7 @@ test.describe('NURBS viewer, layer chunk unavailable', () => {
     page,
   }) => {
     await page.route(/nurbs-layer/, (route) => route.abort());
+    await seedSectionsEngine(page);
     await page.goto('/app?engine=nurbs');
     await open3D(page);
     await expect(page.getByTestId('nurbs-unavailable')).toHaveText(
@@ -447,11 +457,12 @@ test.describe('NURBS viewer, layer chunk unavailable', () => {
   });
 });
 
-test.describe('NURBS viewer, flag off', () => {
-  test('the default app has no NURBS UI and no NURBS code requests', async ({ page }) => {
+test.describe('NURBS viewer, engine off (the classic editor)', () => {
+  test('the classic editor has no NURBS UI and no NURBS code requests', async ({ page }) => {
     const errors = trackErrors(page);
     const requests: string[] = [];
     page.on('request', (r) => requests.push(r.url()));
+    await seedClassicEditor(page);
     await page.goto('/app');
     await open3D(page);
     await page.waitForTimeout(1500);
@@ -472,13 +483,15 @@ test.describe('NURBS viewer, flag off', () => {
     ).toEqual([]);
     expect(errors).toEqual([]);
   });
+});
 
-  test('Settings offers the engine toggle, off by default', async ({ page }) => {
+test.describe('NURBS engine setting', () => {
+  test('Settings offers the engine toggle, on by default', async ({ page }) => {
     await page.goto('/app');
     await editorReady(page);
     await page.getByRole('menubar').getByRole('menuitem', { name: 'Edit', exact: true }).click();
     await page.getByRole('menuitem', { name: 'Settings…' }).click();
-    const box = page.getByLabel('Engine: NURBS (experimental)');
-    await expect(box).not.toBeChecked();
+    const box = page.getByLabel('NURBS engine');
+    await expect(box).toBeChecked();
   });
 });

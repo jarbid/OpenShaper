@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 /**
- * The experimental NURBS viewer's layer over the 3D pane (docs/design/m1-model.md §3): it
+ * The NURBS viewer's layer over the 3D pane (docs/design/m1-model.md §3): it
  * feeds the live board to the viewer, hands the 3D view the NURBS surface when there is
  * one, and draws the badge, the Classic / NURBS toggle, the test-board picker, the
  * status line and the "i" popover.
@@ -11,8 +11,8 @@
  * scripts that read its attributes; a Classic choice or a test board kept from the tabbed layout
  * is ignored there, not erased.
  *
- * Loaded lazily (`ThreeDPane` in App.tsx) and only with the engine flag on, so none
- * of this, nor the worker it starts, is downloaded otherwise.
+ * Loaded lazily (`ThreeDPane` in App.tsx) and only with the engine on (it is on by default), so none
+ * of this, nor the worker it starts, is downloaded in the classic editor.
  */
 import type { BoardDoc, RailsBoard } from '@openshaper/board2';
 import { isExactAnalysis, type Board3DViewProps, type ExternalSurface } from '@openshaper/render3d';
@@ -173,7 +173,7 @@ function InfoPanel({
             {summary.engine === 'rails' && (
               <>
                 <dt>Engine</dt>
-                <dd>Rails (experimental)</dd>
+                <dd>Rails</dd>
               </>
             )}
             {conversion && (
@@ -275,7 +275,7 @@ function Badge({
           : 'rounded-md border border-amber-500/60 bg-card/90 px-2 py-1 font-medium text-amber-300 shadow-lg'
       }
     >
-      {docMode ? 'NURBS (experimental) — editing' : 'NURBS (experimental) — read-only'}
+      {docMode ? 'NURBS — editing' : 'NURBS — read-only'}
     </span>
   );
 }

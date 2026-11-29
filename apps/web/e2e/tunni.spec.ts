@@ -1,5 +1,10 @@
 import { expect, test } from '@playwright/test';
-import { editorReady } from './helpers';
+import { editorReady, seedClassicEditor } from './helpers';
+
+// The Tunni controls are toggled in the classic editor's 2D views.
+test.beforeEach(async ({ page }) => {
+  await seedClassicEditor(page);
+});
 
 for (const view of ['Outline', 'Rocker', 'Cross-section']) {
   test(`Tunni controls can be toggled from the ${view} context menu`, async ({ page }) => {

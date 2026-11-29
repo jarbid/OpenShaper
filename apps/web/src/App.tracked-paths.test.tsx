@@ -8,6 +8,7 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from './App';
+import { pinClassicEditor } from './test/classic-editor';
 import { track } from './analytics';
 import { openSection } from './test/sidebar';
 
@@ -37,6 +38,9 @@ describe('Ctrl+S (P11)', () => {
 });
 
 describe('sidebar overlay toggles (P12)', () => {
+  // The sidebar's Analysis tab, as the tabbed layout shows it for the views.
+  beforeEach(pinClassicEditor);
+
   it('report overlay_toggled like the View menu', async () => {
     render(<App />);
     await screen.findAllByText(/\d+\.\dL/);

@@ -1,5 +1,42 @@
 import type { Page } from '@playwright/test';
 import { SIDEBAR_SECTIONS, tabById } from '../src/sidebar-sections';
+import { CLASSIC_SETTINGS, SECTIONS_SETTINGS } from '../src/test/classic-editor';
+
+/**
+ * Save a person's choice of editor before the app loads, once per browser context: a spec that changes a
+ * setting in the app and reloads keeps what the app saved. `extra` is whatever else the spec wants stored
+ * (`bs.viewState`, say), written with it.
+ */
+async function seedSettings(
+  page: Page,
+  settings: object,
+  extra: Record<string, string>,
+): Promise<void> {
+  await page.addInitScript(
+    ({ blob, more }) => {
+      if (localStorage.getItem('bs.settings')) return;
+      localStorage.setItem('bs.settings', JSON.stringify(blob));
+      for (const [k, v] of Object.entries(more)) localStorage.setItem(k, v);
+    },
+    { blob: settings, more: extra },
+  );
+}
+
+/**
+ * Open the classic editor: the classic board in the tabbed layout (Quad, Outline, Rocker, Cross-section, 3D,
+ * Split), which is both engine switches saved off. The editor opens on the NURBS and rails engines (the
+ * workspace) when nothing is saved, so a spec about the classic editor's view tabs, panes or sidebar calls
+ * this before `page.goto`. A spec that says nothing runs on the default and is about the app in general.
+ */
+export const seedClassicEditor = (page: Page, extra: Record<string, string> = {}) =>
+  seedSettings(page, CLASSIC_SETTINGS, extra);
+
+/**
+ * Open the NURBS engine on the section model: the NURBS engine on and the rails engine off, in the tabbed
+ * layout, with the Classic / NURBS chips and the test boards. For the specs of that model.
+ */
+export const seedSectionsEngine = (page: Page, extra: Record<string, string> = {}) =>
+  seedSettings(page, SECTIONS_SETTINGS, extra);
 
 /**
  * Wait for the editor to be usable.

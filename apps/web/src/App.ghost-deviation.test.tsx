@@ -15,6 +15,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from './App';
 import { fmtSmallLen, lengthUnitByKey } from './format';
 import sampleBrd from './sample-board.brd?raw';
+import { pinClassicEditor } from './test/classic-editor';
 import { GHOST_DEVIATION_NO_GHOST } from './view3d-settings';
 
 vi.mock('@openshaper/render3d', () => ({
@@ -58,6 +59,8 @@ const fileIo = await import('./file-io');
 
 beforeEach(() => {
   localStorage.clear();
+  // The 3D toolbar's analysis select is the classic editor's: the workspace has the Look menu instead.
+  pinClassicEditor();
   vi.mocked(fileIo.openBoardFile).mockResolvedValue({
     board: parseBrd(sampleBrd).board,
     meta: {},

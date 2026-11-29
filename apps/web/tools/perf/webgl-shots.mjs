@@ -9,6 +9,9 @@
  * Each step waits for the tessellation worker and a few frames before the shot.
  * Run it twice on one build first: software WebGL should be deterministic here.
  *
+ * The classic editor is what it shoots: the engines' editor (the workspace) is the app's default, so the
+ * classic choice is saved before the page loads (classic-editor.mjs).
+ *
  * Usage (after `pnpm build`): node tools/perf/webgl-shots.mjs [port] [--save dir]
  * PW_CHROMIUM overrides the browser binary.
  */
@@ -18,6 +21,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from '@playwright/test';
+import { pinClassicEditor } from './classic-editor.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const args = process.argv.slice(2);
@@ -53,6 +57,7 @@ try {
     viewport: { width: 1440, height: 900 },
     serviceWorkers: 'block',
   });
+  await pinClassicEditor(context);
   const page = await context.newPage();
   await page.goto(`http://localhost:${PORT}/app`);
   await page.locator('canvas').first().waitFor();

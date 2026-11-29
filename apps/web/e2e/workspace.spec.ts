@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { expect, test, type Page } from '@playwright/test';
-import { editorReady } from './helpers';
+import { editorReady, seedSectionsEngine } from './helpers';
 import {
   badge,
   board3d,
@@ -504,10 +504,7 @@ test.describe('the Look and Show controls', () => {
     page,
   }) => {
     // the NURBS engine alone: the tabbed layout, with its engine chips over the 3D pane
-    await page.addInitScript(() => {
-      if (localStorage.getItem('bs.settings')) return;
-      localStorage.setItem('bs.settings', JSON.stringify({ version: 2, nurbsEngine: true }));
-    });
+    await seedSectionsEngine(page);
     await page.goto('/app');
     await editorReady(page);
     await expect(badge(page)).toHaveAttribute('data-phase', 'ready', { timeout: 60_000 });
@@ -517,7 +514,7 @@ test.describe('the Look and Show controls', () => {
     // then the rails engine, through Settings, and a rails board: the workspace opens
     await menu(page, 'Edit').click();
     await page.getByRole('menuitem', { name: 'Settings…' }).click();
-    await page.getByLabel('Rails engine (experimental)').check();
+    await page.getByLabel('Rails engine').check();
     await page.getByRole('button', { name: 'Apply' }).click();
     await menu(page, 'File').click();
     await page.getByRole('menuitem', { name: 'Funboard', exact: true }).click();

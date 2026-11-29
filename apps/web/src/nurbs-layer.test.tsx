@@ -96,7 +96,7 @@ describe('NurbsLayer', () => {
     mount(f.viewer, onSurface);
     expect(f.inputs.at(-1)).toMatchObject({ enabled: true, testBoard: null, wantCurvature: false });
     const badge = screen.getByTestId('nurbs-badge');
-    expect(badge.textContent).toContain('NURBS (experimental) — read-only');
+    expect(badge.textContent).toContain('NURBS — read-only');
     expect(badge.getAttribute('data-update')).toBe('7');
     expect(badge.getAttribute('data-round-trip-ms')).toBe('21');
     expect(badge.getAttribute('data-worker-ms')).toBe('13.4');

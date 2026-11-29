@@ -15,23 +15,34 @@
  *  - memory (forced GC before each reading): JS heap and ArrayBuffer backing
  *    stores before/after that drag plus 40 separate small drags (40 undo steps).
  *
+ * The editor measured: the drag, idle and memory steps drive the classic editor's tabbed layout, so the
+ * classic choice is saved before each page loads (classic-editor.mjs) and the numbers stay comparable
+ * with earlier runs. The app opens in the NURBS and rails engines' editor (the workspace) when nothing is
+ * saved; `PERF_EDITOR=default` leaves the profile empty and measures that first load only: the load figures
+ * above, then when the rails engine has the board, when the workspace is showing, whether the view tabs
+ * showed first, the main-thread blocks over 50 ms until the page settles, and the script bytes fetched.
+ * (Against a build whose default is the classic editor it measures that, with no engine or workspace.)
+ *
  * Usage (after `pnpm build`):
  *   node tools/perf/browser-perf.mjs [--runs 3] [--profile desktop|mobile] [--json out.json]
- * Serves dist/ itself via tools/serve-dist.mjs on port 4178.
+ * Serves dist/ itself via tools/serve-dist.mjs on port 4178 (PERF_PORT overrides it).
  */
 import { spawn } from 'node:child_process';
 import { writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from '@playwright/test';
+import { pinClassicEditor } from './classic-editor.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
-const PORT = 4178;
+const PORT = Number(process.env.PERF_PORT) || 4178;
 const BASE = `http://localhost:${PORT}`;
 const args = process.argv.slice(2);
 const RUNS = Number(args[args.indexOf('--runs') + 1] || 3) || 3;
 const JSON_OUT = args.includes('--json') ? args[args.indexOf('--json') + 1] : null;
 const ONLY = args.includes('--profile') ? args[args.indexOf('--profile') + 1] : null;
+
+const DEFAULT_EDITOR = process.env.PERF_EDITOR === 'default';
 
 const DRAG_MOVES = 60;
 const HISTORY_EDITS = 40;
@@ -45,6 +56,19 @@ const PROFILES = {
     network: { latency: 150, downloadThroughput: 200_000, uploadThroughput: 93_750 },
     touch: true,
   },
+};
+
+/** Runs before any page script: keeps every long task (a main-thread block over 50 ms) of the page's life. */
+const longTaskProbe = () => {
+  window.__longTasks = [];
+  try {
+    new PerformanceObserver((list) => {
+      for (const e of list.getEntries())
+        window.__longTasks.push({ at: e.startTime, ms: e.duration });
+    }).observe({ type: 'longtask', buffered: true });
+  } catch {
+    // no long-task entries in this browser: the figures below say 0
+  }
 };
 
 /**
@@ -283,6 +307,54 @@ async function nudge(page, cdp, touch, from, dx, dy, steps = 5) {
   await nextFrames(page);
 }
 
+/**
+ * What the first load of the editor the app opens in does after the canvas is sized (`t0` is when the load
+ * began): whether the classic view tabs showed first, when the rails engine had converted the board (the 3D
+ * layer's badge says `rails`), when the workspace's design list was showing, the long tasks and the script
+ * bytes fetched by the time the network is quiet. A build that is not the engines' editor has neither the
+ * engine nor the list, and says null.
+ */
+async function firstLoad(page, t0, waits) {
+  const tabsAtReady = await page.evaluate(
+    () => !!document.querySelector('[role=group][aria-label=Views]'),
+  );
+  // Both are watched at once, so each is stamped when it appears, not when the other was seen.
+  const watch = (selector, timeout) =>
+    page.waitForSelector(selector, { state: 'attached', timeout }).then(
+      () => Date.now() - t0,
+      () => null,
+    );
+  const [railsReadyMs, workspaceReadyMs] = await Promise.all([
+    watch('[data-testid="nurbs-badge"][data-engine="rails"]', waits.rails),
+    watch('nav[aria-label="Design steps"]', waits.workspace),
+  ]);
+  await page.waitForLoadState('networkidle');
+  await page.waitForTimeout(1500);
+  const settled = await page.evaluate(() => {
+    const tasks = window.__longTasks ?? [];
+    // each script once: a worker's script is requested again by every worker that starts from it
+    const byUrl = new Map();
+    for (const r of performance.getEntriesByType('resource')) {
+      if (r.name.endsWith('.js'))
+        byUrl.set(r.name, (r.encodedBodySize || r.transferSize || 0) / 1024);
+    }
+    const scripts = [...byUrl].map(([url, kb]) => ({ name: url.split('/').pop(), kb }));
+    const engine = scripts.filter((s) => /nurbs-(core|worker|layer|client)/.test(s.name));
+    return {
+      longTasks: {
+        count: tasks.length,
+        maxMs: Math.round(Math.max(0, ...tasks.map((t) => t.ms))),
+        totalMs: Math.round(tasks.reduce((a, t) => a + t.ms, 0)),
+      },
+      jsKBSettled: Math.round(scripts.reduce((a, s) => a + s.kb, 0) * 10) / 10,
+      engineJsKB: Math.round(engine.reduce((a, s) => a + s.kb, 0) * 10) / 10,
+      engineChunks: engine.map((s) => s.name),
+      tabsAtSettled: !!document.querySelector('[role=group][aria-label=Views]'),
+    };
+  });
+  return { tabsAtReady, railsReadyMs, workspaceReadyMs, ...settled };
+}
+
 async function runProfile(browser, name, profile) {
   const context = await browser.newContext({
     viewport: profile.viewport,
@@ -292,6 +364,8 @@ async function runProfile(browser, name, profile) {
     serviceWorkers: 'block',
   });
   await context.addInitScript(reactProbe);
+  if (DEFAULT_EDITOR) await context.addInitScript(longTaskProbe);
+  else await pinClassicEditor(context);
   const page = await context.newPage();
   const cdp = await context.newCDPSession(page);
   await cdp.send('Performance.enable');
@@ -326,6 +400,30 @@ async function runProfile(browser, name, profile) {
   });
   const reject = page.getByRole('button', { name: 'Reject' });
   if (await reject.isVisible().catch(() => false)) await reject.click();
+
+  // --- the default editor: the first load only (its panes are not the classic ones the steps below drive) ---
+  if (DEFAULT_EDITOR) {
+    // A phone keeps the view tabs, so its workspace is not waited for, and the 3D layer that says when the
+    // rails engine has the board (its badge) is not mounted until the 3D tab is opened.
+    const first = await firstLoad(
+      page,
+      t0,
+      profile.touch ? { rails: 100, workspace: 100 } : { rails: 30_000, workspace: 15_000 },
+    );
+    await context.close();
+    return {
+      profile: name,
+      editor: 'default',
+      load: {
+        fcpMs: r1(load.fcp),
+        domContentLoadedMs: r1(load.dcl),
+        loadMs: r1(load.load),
+        editorReadyMs: ready,
+        jsKB: r1(load.jsKB),
+      },
+      ...first,
+    };
+  }
 
   // --- idle: main-thread busy share over 3 s with the 3D view shown, untouched ---
   // Wait for the network to go quiet first: the 3D view is a lazy chunk (~860 KB),

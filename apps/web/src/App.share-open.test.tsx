@@ -27,6 +27,7 @@ import { clearSharedPayload, extractSharedFragment, peekSharedPayload } from './
 import { getRecentBoards } from './recent-boards';
 import { loadTraceVisibility } from './trace-visibility';
 import { boardStore } from './store';
+import { pinClassicEditor } from './test/classic-editor';
 import { openSection } from './test/sidebar';
 import { saveViewState, DEFAULT_VIEW_STATE } from './view-state';
 
@@ -240,6 +241,8 @@ describe('what adoption resets', () => {
   });
 
   it('opens in Quad view even when the recipient last used another tab', async () => {
+    // The view tabs belong to the classic editor's tabbed layout.
+    pinClassicEditor();
     // Quad is the default, so without a stored non-quad view this would pass
     // whether or not adoption sets it.
     saveViewState({ ...DEFAULT_VIEW_STATE, view: 'outline' });

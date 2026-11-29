@@ -1,5 +1,10 @@
 import { expect, test, type Page } from '@playwright/test';
-import { editorReady } from './helpers';
+import { editorReady, seedClassicEditor } from './helpers';
+
+// The panes that turn the board are the classic editor's tabbed layout.
+test.beforeEach(async ({ page }) => {
+  await seedClassicEditor(page);
+});
 
 /**
  * The board is drawn nose-up where that fits it larger.
