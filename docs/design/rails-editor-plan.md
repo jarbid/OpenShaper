@@ -496,6 +496,21 @@ From the Tail step:
   ends, or a taller pane under touch would fix it.
 - The old Board shape section still duplicates the tail choice in the Shape tab until the old sidebar goes.
 
+From making the new editor the default (2026-11-28):
+
+- For about 0.6 s on every load the tabbed layout shows, with the engine chips and "Converting to NURBS
+  - classic shown meanwhile", before the workspace appears. A neutral skeleton while the engine
+    converts (and a fall back to the tabs after a timeout) is the fix; it needs a pending state in
+    `App.tsx`.
+- The engine's worker and core are now precached, because a first visit that went offline had no
+  editor: the precache is 79 entries and 4,040 KiB (+675 KiB), and a first visit downloads about 696 KiB
+  raw (248 KiB gzipped) more than the classic default did, phones included. Under the production headers
+  the install reads them from the HTTP cache and does not fetch them twice.
+- A person whose editor changed under them has no one-time notice that the old one is in Settings,
+  Editor. Workspace sessions report an empty `views_used` in analytics, since only the view tabs feed it.
+- The Tauri shell now runs the engine by default and was not exercised. The 3D budget is still to be
+  re-measured on a machine with a GPU, as the plan asks before a default flip.
+
 From the Patches look:
 
 - Against the page it was modelled on, the app's canvas is dark, so the light deck sits on
