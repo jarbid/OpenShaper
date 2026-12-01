@@ -48,6 +48,11 @@ export interface Look {
   readonly needs?: LookNeed;
   /** One plain sentence on what it shows. */
   readonly hint: string;
+  /**
+   * The same, for a layout where a tap on the board chooses nothing (the view-only layout): the
+   * hint without what it says about tapping. Equal to `hint` for a look that says nothing of it.
+   */
+  readonly viewOnlyHint: string;
 }
 
 export interface LookGroup {
@@ -56,9 +61,11 @@ export interface LookGroup {
   readonly looks: readonly Look[];
 }
 
+const PATCHES_SHOWS =
+  'The board painted by its parts: the deck, the bottom, each rail zone and each corner.';
+
 const HINTS: Readonly<Record<string, string>> = {
-  patches:
-    'The board painted by its parts: the deck, the bottom, each rail zone and each corner. Tap it to choose one.',
+  patches: `${PATCHES_SHOWS} Tap it to choose one.`,
   zebra:
     'Stripes, as if a striped room were reflected in the board. Stripes that run on smoothly mean a smooth surface; a kink is a crease.',
   'mean-curvature':
@@ -77,6 +84,15 @@ const HINTS: Readonly<Record<string, string>> = {
 
 const hintFor = (id: string): string => HINTS[id] ?? '';
 
+/** The hints of the looks that say something about tapping, without it. */
+const VIEW_ONLY_HINTS: Readonly<Record<string, string>> = { patches: PATCHES_SHOWS };
+
+/** A look's two hints: `hint`, and the one for a layout where a tap chooses nothing. */
+const hintsFor = (id: string): Pick<Look, 'hint' | 'viewOnlyHint'> => ({
+  hint: hintFor(id),
+  viewOnlyHint: VIEW_ONLY_HINTS[id] ?? hintFor(id),
+});
+
 type AnalysisRow = (typeof ANALYSIS_3D)[number];
 
 const needOf = (row: AnalysisRow): LookNeed | undefined =>
@@ -90,7 +106,7 @@ const analysisLook = (group: LookGroupId, row: AnalysisRow): Look => {
     label: row.label,
     analysis: row.value,
     ...(needs ? { needs } : {}),
-    hint: hintFor(row.value),
+    ...hintsFor(row.value),
   };
 };
 
@@ -114,7 +130,7 @@ const REALISTIC: readonly Look[] = MATERIAL_3D.map((m) => ({
   label: m.label,
   analysis: 'none' as const,
   material: m.value,
-  hint: hintFor(m.value),
+  ...hintsFor(m.value),
 }));
 
 export const LOOK_GROUPS: readonly LookGroup[] = [

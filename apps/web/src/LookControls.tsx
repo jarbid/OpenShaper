@@ -77,10 +77,12 @@ function LookMenu({
   settings,
   onChange,
   available,
+  viewOnly,
 }: {
   settings: View3DSettings;
   onChange: (patch: Partial<View3DSettings>) => void;
   available: LookAvailability;
+  viewOnly: boolean;
 }) {
   const look = lookOf(settings);
   const picker = useRef<HTMLInputElement>(null);
@@ -121,7 +123,7 @@ function LookMenu({
                 role="menuitemradio"
                 checked={l === look}
                 blocked={lookBlock(l, available)}
-                hint={l.hint}
+                hint={viewOnly ? l.viewOnlyHint : l.hint}
                 leading={<Swatch background={swatchFor(l, settings.color)} />}
                 onSelect={() => onChange(lookPatch(l))}
               >
@@ -260,6 +262,7 @@ interface LooksProps {
   exact: AnalysisBlock | null;
   ghost: AnalysisBlock | null;
   patches: boolean;
+  viewOnly: boolean;
 }
 
 const Looks = memo(function Looks({
@@ -269,6 +272,7 @@ const Looks = memo(function Looks({
   exact,
   ghost,
   patches,
+  viewOnly,
 }: LooksProps) {
   const available = useMemo<LookAvailability>(
     () => ({ exact, ghost, patches }),
@@ -282,7 +286,7 @@ const Looks = memo(function Looks({
       data-testid="workspace-looks"
       className="flex flex-wrap items-center justify-end gap-1"
     >
-      <LookMenu settings={settings} onChange={onChange} available={available} />
+      <LookMenu settings={settings} onChange={onChange} available={available} viewOnly={viewOnly} />
       {lookHasBand(look, available) && (
         <DeviationBandControl
           band={settings.deviationBand}
@@ -320,6 +324,8 @@ export interface WorkspaceLooksProps {
   ghostUnavailable?: AnalysisBlock | null;
   /** The surface has patches (the rails engine's): Patches can be chosen. */
   patches?: boolean;
+  /** The board is only looked at (the view-only layout): the hints say nothing of tapping it to choose. */
+  viewOnly?: boolean;
 }
 
 /** Look and Show for the workspace's 3D pane. Renders again only when a setting or what a look needs changes. */
@@ -330,6 +336,7 @@ export function WorkspaceLooks({
   exactUnavailable = null,
   ghostUnavailable = null,
   patches = false,
+  viewOnly = false,
 }: WorkspaceLooksProps) {
   const latest = useRef(onChange);
   useLayoutEffect(() => {
@@ -346,6 +353,7 @@ export function WorkspaceLooks({
       exact={exact}
       ghost={ghost}
       patches={patches}
+      viewOnly={viewOnly}
     />
   );
 }

@@ -299,6 +299,7 @@ function QuietLayer({
   elapsed,
   infoOpen,
   onInfo,
+  viewOnly,
 }: {
   state: ViewerState;
   units: LengthUnit;
@@ -308,6 +309,7 @@ function QuietLayer({
   elapsed: number;
   infoOpen: boolean;
   onInfo: (open: boolean) => void;
+  viewOnly: boolean;
 }) {
   const warnings = state.issues.filter((i) => i.severity === 'warning').length;
   const hasDetails = !!(state.model || state.error || state.issues.length);
@@ -317,7 +319,8 @@ function QuietLayer({
   const detail =
     warnings > 0 ? `${warnings} warning${warnings === 1 ? '' : 's'}` : refused ? 'Details' : '';
   const line = workspaceStatusText(state, elapsed);
-  const tapHint = analysis === 'patches' && !!surface?.patch;
+  // what a tap does is a line of its own, and only where a tap chooses something
+  const tapHint = !viewOnly && analysis === 'patches' && !!surface?.patch;
   const legendInCorner = isExactAnalysis(analysis) || analysis === 'ghost-deviation';
   return (
     <div
@@ -385,6 +388,11 @@ export interface NurbsLayerProps {
    * choice and the test board kept in the browser do not apply, and the chips give way to a quiet line.
    */
   workspace?: boolean;
+  /**
+   * With `workspace`, the board is only looked at (the view-only layout): a tap on it chooses nothing, so
+   * the line does not say what a tap does.
+   */
+  viewOnly?: boolean;
 }
 
 export default function NurbsLayer({
@@ -395,6 +403,7 @@ export default function NurbsLayer({
   onSurface,
   viewer: injected,
   workspace = false,
+  viewOnly = false,
 }: NurbsLayerProps) {
   const viewer = injected ?? sharedViewer();
   const state = useSyncExternalStore(viewer.subscribe, viewer.getState, viewer.getState);
@@ -497,6 +506,7 @@ export default function NurbsLayer({
         elapsed={elapsed}
         infoOpen={infoOpen}
         onInfo={setInfoOpen}
+        viewOnly={viewOnly}
       />
     );
   }
