@@ -2,7 +2,7 @@
 
 Status: **study**, read-only on the engine. **Retired:** the prototype that was in
 `packages/board2/src/tailproto/` and its study runs were removed from the tree. They are intact
-at the tag `archive/pre-one-model`; check it out to rerun them. The numbers below were recorded from that code
+at the tag `archive/pre-one-model` (commit `aaeb4d1`); check it out to rerun them. The numbers below were recorded from that code
 (see `docs/design/one-model-plan.md`). Frame as everywhere: cm, **tail at x = 0**, nose toward +x.
 
 ## Recommendation

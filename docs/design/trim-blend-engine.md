@@ -164,7 +164,7 @@ All under `packages/board2/src/trim/`.
 | `convert.ts`                   | `convertSections(doc)`: a sections document to a rails board, from the document alone                                                                                                              |
 | `test-support/panel-fit.ts`    | Test only: how far a mesh's flat panel triangles are off the panels, and their longest plan edge                                                                                                   |
 | `test-support/measure.ts`      | Test only: the two-sided gap between a mesh slice and a section polyline, the distance from a point to a segment, the thickness of a closed mesh through a plan point                              |
-| `test-support/native-study.ts` | Retired (at the tag `archive/pre-one-model`). Test only: a study board put through the rails engine and held against today's engine                                                                |
+| `test-support/native-study.ts` | Retired (at the tag `archive/pre-one-model`, commit `aaeb4d1`). Test only: a study board put through the rails engine and held against today's engine                                              |
 | `native.measure.test.ts`       | Retired (at the tag `archive/pre-one-model`). The gate of this step, run on demand: `TRIM_STUDY=1 TRIM_OUT=<dir> pnpm --filter @openshaper/board2 exec vitest run src/trim/native.measure.test.ts` |
 | `grid.measure.test.ts`         | Retired (at the tag `archive/pre-one-model`). The panel grid study, run on demand: `TRIM_STUDY=1 TRIM_OUT=<dir> pnpm --filter @openshaper/board2 exec vitest run src/trim/grid.measure.test.ts`    |
 

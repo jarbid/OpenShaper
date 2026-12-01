@@ -2,7 +2,7 @@
 
 Status: **study**, read-only on the engine. **Retired:** the prototype that was in
 `packages/board2/src/railproto/` (`forward.ts`, `panel.ts` and three `*.measure.test.ts` files)
-was removed from the tree. It is intact at the tag `archive/pre-one-model`; check it out to rerun the studies. The
+was removed from the tree. It is intact at the tag `archive/pre-one-model` (commit `aaeb4d1`); check it out to rerun the studies. The
 numbers below were recorded from that code (see `docs/design/one-model-plan.md`). It follows `docs/design/rail-laws-test.md` and reuses its boards, its dense set and
 its yardstick. Frame as everywhere: cm, **tail at x = 0**, nose toward +x.
 
