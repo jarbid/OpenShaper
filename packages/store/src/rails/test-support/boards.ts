@@ -1,34 +1,17 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 /**
- * Test-only: rails boards converted from the section store's test documents (a mirror golden
- * shortboard, an asymmetric board, a swallow and a fish), and the engine's verdict on a document:
- * whether `buildRails` accepts it and its mesh is closed.
+ * Test-only: the made rails boards (the golden BoardCAD shortboard as `mirror`, an asymmetric
+ * board, a swallow and a fish), read from their frozen fixtures (`fixtures/`), and the engine's
+ * verdict on a document: whether `buildRails` accepts it and its mesh is closed.
  */
 import type { RailsBoard } from '@openshaper/board2';
-import { buildRails, convertSections, meshRails } from '@openshaper/board2';
-import { asymmetricBoard, fishBoard, swallowBoard } from '@openshaper/board2/testing';
-import { goldenDoc } from '../../sections/test-support/docs';
+import { buildRails, meshRails } from '@openshaper/board2';
+import { MADE_NAMES, fixtureBoard } from './fixtures';
 
-const cache = new Map<string, RailsBoard>();
-
-function converted(name: string, make: () => Parameters<typeof convertSections>[0]): RailsBoard {
-  let b = cache.get(name);
-  if (b === undefined) {
-    const r = convertSections(make());
-    if (!r.ok) throw new Error(`${name}: ${r.issues.map((i) => i.message).join('; ')}`);
-    b = r.value.board;
-    cache.set(name, b);
-  }
-  return b;
-}
-
-/** The test boards, by name: each call returns the same converted object. */
-export const railsBoards: readonly [string, () => RailsBoard][] = [
-  ['mirror', () => converted('mirror', () => goldenDoc('shortboard'))],
-  ['asymmetric', () => converted('asymmetric', asymmetricBoard)],
-  ['swallow', () => converted('swallow', swallowBoard)],
-  ['fish', () => converted('fish', fishBoard)],
-];
+/** The test boards, by name: each call returns the same object. */
+export const railsBoards: readonly [string, () => RailsBoard][] = MADE_NAMES.map(
+  (name): [string, () => RailsBoard] => [name, () => fixtureBoard(name)],
+);
 
 export const railsBoard = (name: string): RailsBoard => railsBoards.find(([n]) => n === name)![1]();
 
