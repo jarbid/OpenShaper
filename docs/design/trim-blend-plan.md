@@ -182,12 +182,12 @@ still the sketch's invented foil, and there is no STEP. Those are steps 2 and 6.
 Real boards now go through the kernel and are measured against the current engine. Nothing
 in the engine or the app imports the new code yet.
 
-| File                     | What it holds                                                                                                                                                    |
-| ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `station.ts`             | The rail of one section: `fitHalf`, `sectionRail`, `panelCurve`, `builtWidth`, `recipeGap`                                                                       |
-| `solid.ts` (additions)   | `withLeastThickness`; the mesh options for strip rows and least thickness; the panels as built on the mesh; the rule that a rail wall is never shorter than 1 mm |
-| `test-support/bridge.ts` | Test only: `boardLoop`, `notchFreeTwin`, `boardPanels`, `railKeysAt`, `placeKeys`, `railsAlong`, `boardRails`                                                    |
-| `bridge.measure.test.ts` | The measurement, run on demand: `TRIM_STUDY=1 TRIM_OUT=<dir> pnpm --filter @openshaper/board2 exec vitest run src/trim/bridge.measure.test.ts`                   |
+| File                     | What it holds                                                                                                                                                                                                              |
+| ------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `station.ts`             | The rail of one section: `fitHalf`, `sectionRail`, `panelCurve`, `builtWidth`, `recipeGap`                                                                                                                                 |
+| `solid.ts` (additions)   | `withLeastThickness`; the mesh options for strip rows and least thickness; the panels as built on the mesh; the rule that a rail wall is never shorter than 1 mm                                                           |
+| `test-support/bridge.ts` | Retired (at the tag `archive/pre-one-model`; only `notchFreeTwin` remains, in `test-support/notch-free.ts`). Test only: `boardLoop`, `notchFreeTwin`, `boardPanels`, `railKeysAt`, `placeKeys`, `railsAlong`, `boardRails` |
+| `bridge.measure.test.ts` | Retired (at the tag `archive/pre-one-model`). The measurement, run on demand: `TRIM_STUDY=1 TRIM_OUT=<dir> pnpm --filter @openshaper/board2 exec vitest run src/trim/bridge.measure.test.ts`                               |
 
 Its new numbers live in `TRIM` in `params.ts`.
 

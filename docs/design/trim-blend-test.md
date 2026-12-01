@@ -1,8 +1,9 @@
 # Trim and blend: does it describe real boards?
 
-Status: **study**, read-only on the engine. Prototype in `packages/board2/src/railproto/`
-(`forward.ts`, `panel.ts` and three `*.measure.test.ts` files; nothing in the engine imports
-them). It follows `docs/design/rail-laws-test.md` and reuses its boards, its dense set and
+Status: **study**, read-only on the engine. **Retired:** the prototype that was in
+`packages/board2/src/railproto/` (`forward.ts`, `panel.ts` and three `*.measure.test.ts` files)
+was removed from the tree. It is intact at the tag `archive/pre-one-model`; check it out to rerun the studies. The
+numbers below were recorded from that code (see `docs/design/one-model-plan.md`). It follows `docs/design/rail-laws-test.md` and reuses its boards, its dense set and
 its yardstick. Frame as everywhere: cm, **tail at x = 0**, nose toward +x.
 
 ## Verdict
@@ -168,6 +169,8 @@ what is left. At the stations the conversion error is then stage 1's, 0.26 mm at
   known.
 
 ## Reproducing it
+
+Check out the tag `archive/pre-one-model` first: the files named below are no longer on the branch.
 
 ```sh
 export TRIM_STUDY=1 TRIM_OUT=/some/dir/outside/the/repo

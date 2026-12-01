@@ -1,8 +1,9 @@
 # Tail model: how the NURBS engine should hold concave tails
 
-Status: **study**, read-only on the engine. Prototype in `packages/board2/src/tailproto/`
-(scratch; nothing in the engine imports it). Frame as everywhere: cm, **tail at x = 0**,
-nose toward +x.
+Status: **study**, read-only on the engine. **Retired:** the prototype that was in
+`packages/board2/src/tailproto/` and its study runs were removed from the tree. They are intact
+at the tag `archive/pre-one-model`; check it out to rerun them. The numbers below were recorded from that code
+(see `docs/design/one-model-plan.md`). Frame as everywhere: cm, **tail at x = 0**, nose toward +x.
 
 ## Recommendation
 
@@ -66,8 +67,8 @@ Everything downstream — the evaluator, the live mesh, the STEP fit, the valida
 `notch-chord-angle` sampling, `probe.ts` — then runs on the alternative map with no further
 change, which is why real STEP numbers were affordable.
 
-The study runs are `*.measure.test.ts` under `tailproto/`, kept out of the package's suite
-by `TAIL_STUDY`:
+The study runs were `*.measure.test.ts` under `tailproto/` (at the tag `archive/pre-one-model`), kept out of the
+package's suite by `TAIL_STUDY`:
 
 ```sh
 TAIL_STUDY=1 pnpm --filter @openshaper/board2 exec vitest run src/tailproto --silent=false

@@ -10,7 +10,7 @@ import { asymmetricBoard, fishBoard, swallowBoard } from '../testing';
 import { TRIM } from '../params';
 import type { BoardDoc } from '../types';
 import { defaultCorners, filledOutline, halfWidthOf, loopDefOf, loopOf } from './outline';
-import { notchFreeTwin } from './test-support/bridge';
+import { notchFreeTwin } from './test-support/notch-free';
 
 /** Sample count, perimeter and position-weighted sums of x and y of each board's loop, as first built. */
 const PINNED: Record<string, { n: number; perimeter: number; sx: number; sy: number }> = {

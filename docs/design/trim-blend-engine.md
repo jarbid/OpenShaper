@@ -150,23 +150,23 @@ outline edit, 20 ms in draft. Today's is 15 ms.
 
 All under `packages/board2/src/trim/`.
 
-| File                           | What it holds                                                                                                                                                         |
-| ------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `board.ts`                     | The types: `RailsBoard`, `RailsStation`, `StationCurves`, `RailKey`, `RailsCorners`                                                                                   |
-| `along.ts`                     | The blend along the board: the quintic through stations, as `sections.ts` blends a control point                                                                      |
-| `loft.ts`                      | The panels: `buildLoft`, `loftPanels`, the stringer tables                                                                                                            |
-| `keys.ts`                      | Rail keys to laws: `railsAlong`, `lawsFromKeys` (out of the bridge)                                                                                                   |
-| `outline.ts`                   | The outline to a loop definition with its radii, and the half width with a notch filled in (out of the bridge)                                                        |
-| `relief.ts`                    | Bottom features as a relief                                                                                                                                           |
-| `native.ts`                    | `BuiltRails`, `buildRails`, `meshRails`                                                                                                                               |
-| `curvature.ts`                 | Principal curvatures at the mesh's vertices, from its exact normals                                                                                                   |
-| `probe.ts`                     | `probeRails`, `apexRails`, `halfWidthRails`: the lofted panels to the band edge, then the rail built in the section's plane                                           |
-| `convert.ts`                   | `convertSections(doc)`: a sections document to a rails board, from the document alone                                                                                 |
-| `test-support/panel-fit.ts`    | Test only: how far a mesh's flat panel triangles are off the panels, and their longest plan edge                                                                      |
-| `test-support/measure.ts`      | Test only: the two-sided gap between a mesh slice and a section polyline, the distance from a point to a segment, the thickness of a closed mesh through a plan point |
-| `test-support/native-study.ts` | Test only: a study board put through the rails engine and held against today's engine                                                                                 |
-| `native.measure.test.ts`       | The gate of this step, run on demand: `TRIM_STUDY=1 TRIM_OUT=<dir> pnpm --filter @openshaper/board2 exec vitest run src/trim/native.measure.test.ts`                  |
-| `grid.measure.test.ts`         | The panel grid study, run on demand: `TRIM_STUDY=1 TRIM_OUT=<dir> pnpm --filter @openshaper/board2 exec vitest run src/trim/grid.measure.test.ts`                     |
+| File                           | What it holds                                                                                                                                                                                      |
+| ------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `board.ts`                     | The types: `RailsBoard`, `RailsStation`, `StationCurves`, `RailKey`, `RailsCorners`                                                                                                                |
+| `along.ts`                     | The blend along the board: the quintic through stations, as `sections.ts` blends a control point                                                                                                   |
+| `loft.ts`                      | The panels: `buildLoft`, `loftPanels`, the stringer tables                                                                                                                                         |
+| `keys.ts`                      | Rail keys to laws: `railsAlong`, `lawsFromKeys` (out of the bridge)                                                                                                                                |
+| `outline.ts`                   | The outline to a loop definition with its radii, and the half width with a notch filled in (out of the bridge)                                                                                     |
+| `relief.ts`                    | Bottom features as a relief                                                                                                                                                                        |
+| `native.ts`                    | `BuiltRails`, `buildRails`, `meshRails`                                                                                                                                                            |
+| `curvature.ts`                 | Principal curvatures at the mesh's vertices, from its exact normals                                                                                                                                |
+| `probe.ts`                     | `probeRails`, `apexRails`, `halfWidthRails`: the lofted panels to the band edge, then the rail built in the section's plane                                                                        |
+| `convert.ts`                   | `convertSections(doc)`: a sections document to a rails board, from the document alone                                                                                                              |
+| `test-support/panel-fit.ts`    | Test only: how far a mesh's flat panel triangles are off the panels, and their longest plan edge                                                                                                   |
+| `test-support/measure.ts`      | Test only: the two-sided gap between a mesh slice and a section polyline, the distance from a point to a segment, the thickness of a closed mesh through a plan point                              |
+| `test-support/native-study.ts` | Retired (at the tag `archive/pre-one-model`). Test only: a study board put through the rails engine and held against today's engine                                                                |
+| `native.measure.test.ts`       | Retired (at the tag `archive/pre-one-model`). The gate of this step, run on demand: `TRIM_STUDY=1 TRIM_OUT=<dir> pnpm --filter @openshaper/board2 exec vitest run src/trim/native.measure.test.ts` |
+| `grid.measure.test.ts`         | Retired (at the tag `archive/pre-one-model`). The panel grid study, run on demand: `TRIM_STUDY=1 TRIM_OUT=<dir> pnpm --filter @openshaper/board2 exec vitest run src/trim/grid.measure.test.ts`    |
 
 `fit-chain.ts` and `sections-reader.ts` were only needed to follow the old surface between
 stations, which a clean conversion does not do, so they were not built.
@@ -378,8 +378,9 @@ the tuck. On a board whose channels reach the band edge, the rail's wall and ape
 deck vertex are identical to the same board without features, and the bottom's normal and the
 tuck's first-row normal agree within 0.07 degrees.
 
-**Tests.** Under `src/trim` there are 14 test files; 11 run and pass (194 tests) and 3, the
-measurement files, are skipped unless `TRIM_STUDY=1`. The main ones pin:
+**Tests.** Under `src/trim` there were 14 test files; 11 ran and passed (194 tests) and 3, the
+measurement files, were skipped unless `TRIM_STUDY=1`. (A count recorded at the time: the
+`native` and `grid` studies have since been retired and are at the tag `archive/pre-one-model`.) The main ones pin:
 
 - `along.test.ts`: the blend equals `sections.ts`'s; it passes through the station values, holds the ends, and is continuous in value, slope and second derivative.
 - `loft.test.ts`: the loft is each station's curve at its x, holds the end curves, is C1 across the stringer, has gradients that match the heights' derivatives, and blends two domes into a dome.

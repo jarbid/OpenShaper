@@ -1,8 +1,9 @@
 # Rail laws: can four numbers reproduce a real rail?
 
-Status: **study**, read-only on the engine. Prototype in `packages/board2/src/railproto/`
-(scratch; nothing in the engine imports it). Frame as everywhere: cm, **tail at x = 0**,
-nose toward +x.
+Status: **study**, read-only on the engine. **Retired:** the prototype that was in
+`packages/board2/src/railproto/` and its study runs were removed from the tree. They are intact
+at the tag `archive/pre-one-model`; check it out to rerun them. The numbers below were recorded from that code
+(see `docs/design/one-model-plan.md`). Frame as everywhere: cm, **tail at x = 0**, nose toward +x.
 
 ## Verdict
 
@@ -115,8 +116,8 @@ model sample's distance back to that stretch of section, so a conic that bulges 
 of the data is caught too. Distances are point-to-segment, exact.
 
 Two bugs in this yardstick were found and fixed during the study, both of which inflated the
-numbers; `packages/board2/src/railproto/rail-geom.test.ts` now pins it, and is the one part
-of the prototype that runs in the package suite.
+numbers; `packages/board2/src/railproto/rail-geom.test.ts` pinned it, and was the one part
+of the prototype that ran in the package suite. It went with the prototype and is at the tag `archive/pre-one-model`.
 
 - The nearest-point search marched from the previous sample's answer, which is the natural
   thing to do when two ordered arcs nearly coincide. It is wrong on a section with a hard

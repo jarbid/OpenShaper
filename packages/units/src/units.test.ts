@@ -17,7 +17,6 @@ import {
   SQUARECENTIMETER_PR_METER,
   SQUAREMETER,
   Unit,
-  UnitSettings,
   convertAreaToUnit,
   convertCombinedStringToValue,
   convertDensityToUnit,
@@ -317,29 +316,5 @@ describe('round-trips: parse then format', () => {
       const reparsed = convertInputStringToInternalLengthUnit(formatted);
       expect(reparsed).toBeCloseTo(cm, 6);
     }
-  });
-});
-
-describe('UnitSettings (legacy stateful wrapper)', () => {
-  it('defaults to inches and applies state to conversions', () => {
-    const s = new UnitSettings();
-    expect(s.getCurrentUnit()).toBe(Unit.INCHES);
-    expect(s.convertLengthToCurrentUnit(1.5 * INCH, false)).toBe('1 1/2"');
-
-    s.setCurrentUnit(Unit.CENTIMETERS);
-    expect(s.convertLengthToCurrentUnit(12.345, false)).toBe('12.35 cm');
-
-    s.setFractionAccuracy(8);
-    s.setCurrentUnit(Unit.INCHES);
-    expect(s.convertLengthToCurrentUnit((1 + 3 / 16) * INCH, false)).toBe('1 1/8"');
-
-    s.setNrOfDecimals(1);
-    s.setCurrentUnit(Unit.INCHES_DECIMAL);
-    expect(s.convertLengthToCurrentUnit(6 * INCH, false)).toBe('6.0"');
-  });
-
-  it('parse wrappers use the selected unit', () => {
-    const s = new UnitSettings(Unit.CENTIMETERS);
-    expect(s.convertInputStringToInternalLengthUnit('10')).toBeCloseTo(10, 10);
   });
 });
