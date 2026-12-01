@@ -38,6 +38,10 @@ export function useMediaQuery(query: string, initial = false): boolean {
 
 const SHORT_VIEWPORT = '(max-height: 480px)';
 
+// 639.98, not 640: Tailwind's `sm` is `min-width: 640px`, so at exactly 640px a
+// `max-width: 640px` query and `sm:` styles would both apply.
+const NARROW_VIEWPORT = '(max-width: 639.98px)';
+
 /** True at the editor's desktop tier (Tailwind `lg`, ≥ 1024px). */
 export function useIsDesktop(): boolean {
   return useMediaQuery('(min-width: 1024px)');
@@ -52,9 +56,26 @@ export function useIsDesktop(): boolean {
  * enough to pass a width test but far too short for a column of stacked panes.
  */
 export function useIsPhone(): boolean {
-  // 639.98, not 640: Tailwind's `sm` is `min-width: 640px`, so at exactly 640px a
-  // `max-width: 640px` phone query and `sm:` styles would both apply.
-  return useMediaQuery(`(max-width: 639.98px), ${SHORT_VIEWPORT}`);
+  return useMediaQuery(`${NARROW_VIEWPORT}, ${SHORT_VIEWPORT}`);
+}
+
+/**
+ * True where a rails board is shown and not edited: the view-only layout
+ * (`workspace/ViewOnlyWorkspace.tsx`), which is the board, its looks and its specs.
+ *
+ * This is the one place that says which screens those are, so the answer changes in one
+ * line. Today it is the width test alone, which is narrower than {@link useIsPhone} on
+ * purpose: a screen that is wide but short (a phone held sideways, or a desktop window
+ * dragged short) is a phone to `useIsPhone` and keeps the view tabs, which edit. Taking
+ * editing away from a screen is a larger step than giving it a different layout, so the
+ * height arm is left out.
+ *
+ * What the width alone cannot tell apart: a phone from a desktop window dragged narrower
+ * than 640px (both get this layout), and a phone held sideways from a desktop window
+ * dragged short (both keep the view tabs).
+ */
+export function useViewOnlyLayout(): boolean {
+  return useMediaQuery(NARROW_VIEWPORT);
 }
 
 /**
