@@ -6,7 +6,15 @@ Every number is marked **M** (measured here, by the commands given), **D** (take
 
 ## Summary
 
-_Stage 2 is written below stage 1; this summary is completed when stage 2 is._
+**Verdict: Way 1, as specified, does not hold on these boards.** The surface cannot yet be built exactly from today's document within the plan's limits. Each failure names a definition that would have to change first, and each of those is an owner decision. Way 2 is the next thing to try on the same boards, and stage 2 ends by saying what it would need.
+
+**Stage 2 (the Shortboard's panels).** Measured: they can be built from `geom` operations plus a B-spline product (written and oracle-tested in the study), and they reproduce the stations to 0.002 mm, C2 along the board. Three things fail:
+
+- **The fit is still there.** The document's rocker, deck and outline are parametric chains, not B-splines in x, and the outline is vertical at both ends. The product form needs them fitted: 64 intervals give 0.08 mm in the body and 0.55 mm at the end stations.
+- **The stations do not correspond.** They have different knot structures, and blending them at equal parameter folds the cross-curves near the wall. The bottom's knot lines read up to 180° and the deck's best case misses G1 by 0.58°.
+- **Size and speed.** 3,300 to 10,600 control points per panel, and 0.7 to 2.8 s per warm build for both panels. The targets are 2,000 control points for the whole board and 10 ms.
+
+The best variant, the local quintic on C1-timed stations, is within 0.41 mm (deck) and 0.07 mm (bottom) of today's loft in the body. The difference is explained by the equal-t blend.
 
 **Stage 1 (the rail strip).** As the kernel builds it, the strip is **not** a rational B-spline along the loop. Across, at each of its 716 to 1,063 loop samples, it is an exact rational quadratic (a conic). Along, it exists only at those samples, with the view mesh linear between them. Its control polygon depends on the laws through six things that are not rational: the loop's unit normal, the panel read at an offset plan point (an inverse of a parametric panel), the soft minimum and Gaussian smoothing of the local feature size, three clamps (`bandMin`, `bandHard`, `edgeShort`/`wallMin`), `tan` of an angle, and the relief's quintic fade. The nearest strip that is exact by construction is the same conic built in the board's section plane x = const, standing on the panel's band-edge iso-curve. Its weights are `(1−ρ, ρ, 1−ρ)` times the panels' cross-derivatives, which makes the tangent shoulder and the apex rational with no change of shape.
 
@@ -194,3 +202,149 @@ Two costs are structural, and they are the owner's to weigh:
 - **The ends.** The tips cannot use the section plane at all.
 
 Way 1's rail is possible. It is not "a conic blend, exactly a rational quadratic" for free. Next-best exact definition, sketched and not built: keep the strip's three control rows as the primary data. The deck's last row of control points and the strip's first row are made collinear by construction, and the recipe numbers become offsets of those rows. Then the strip's degree is the panel's, G1 holds by the shared rows rather than by a rational shoulder, and band, hardness and apex become control-polygon quantities. That redefines the recipe, an owner decision.
+
+## Stage 2: the panels, on the Shortboard
+
+### Question
+
+Can the Shortboard's deck and bottom panels be built as exact B-spline skins from its document, with `geom`'s operations only? How do they compare with the kernel's loft on deviation, control points, degree, warm build time, continuity and the reach of one station edit? The plan's success criteria for Way 1 are:
+
+- at most 2,000 control points (1,000 without channels);
+- at most 10 ms warm;
+- G1 within 0.05° at every joint;
+- within 0.5 mm of the loft, or the difference explained;
+- no holes at the tips.
+
+### Method
+
+- **Board.** `shortboard` (= `mirror` geometry), plus side only (it is a mirror board). It has five stations, at x = 0.95, 30.48, 92.71, 157.48 and 185.35 cm.
+- **Construction** (`study/test-support/panels.ts`). A panel is `S(t, v) = (X(v), W(v)·U(t, v), R(v) + T(v)·V(t, v))`.
+  - `v` runs along the board, affine in x between the end stations. `t` runs across along the station curves.
+  - Each station chain (a cubic Bézier chain in normalised (u, v)) becomes one exact clamped cubic B-spline (`chainCurve`). There are two variants:
+    - even knot intervals (the chain's own parameter);
+    - "C1", with knot intervals re-timed so every smooth knot is C1, and the spare knots removed.
+  - The curves are made compatible (`makeCompatible`) and then blended along v in one of two ways:
+    - "skin": `skinCurves`, global cubic, with `params` = the stations' normalised x;
+    - "quintic": the kernel's own local C2 quintic of `trim/along.ts`, applied to each control coordinate and written as an exact degree-5 B-spline with triple knots (`hermiteQuintic`).
+  - `Y = W·U` and `Z = R + T·V` are exact B-spline products and sums (`productCurve`, `sumCurves`: Bernstein products on the union of the breakpoints, then every knot their continuity does not need removed with `removeKnot`). These are not in `geom`; they are written in the study's test-support, held to oracles in `bspline-ops.test.ts` (6 tests, pass), and are candidates for `geom`.
+  - **W, R and T are not B-splines in x** in the document (finding 1 below). They are each replaced by a cubic interpolant at n + 1 even x (`interpolateCurve`), with n = 64. This is a fit, and its error is reported as its own row.
+- **Reference.** The kernel's panels as the mesh holds them (`trimMeshOf(...).panels`, the lofted height fields held to the least thickness), inside the kernel's own band-edge loops (the feet of `railStrips` at every loop sample). Distance is `|Δz| / √(1 + |∇z|²)`, the normal distance to first order.
+  - Exact panel to kernel: 81 even t at every x from 5 cm to L − 5 cm in steps of 0.5 cm, off the stations (the construction used the stations only).
+  - Kernel to exact panel: 81 even fractions of the half width at the same x; the exact panel's t is found by 50 bisections on its iso-curve.
+  - At the three body stations: a sanity check, which should read ≈ 0.
+- **Continuity** (`geom/continuity.ts` `knotContinuity`, `study/test-support/compare.ts`):
+  - every interior knot line along x, read on 79 iso-curves;
+  - every interior knot line across t, read on 41 iso-curves off the stations, split into lines that are corner knots of some station chain ("crease", designed) and the rest ("smooth");
+  - the stringer: the angle between the normal at t = 0 and its mirror image.
+- **Timing.** Warm: 5 warm-up runs, then 30 timed runs; median and 95th percentile; both panels. Two figures: the whole document-to-surfaces path, and the panels with the fits held (a station edit).
+- **Reach.** Station 2 (x = 92.71): its deck knot 1 raised by 0.02 in v, about 1.2 mm. The panels are rebuilt and the max |Δz| at equal (t, v) is reported per station interval. The kernel loft's reach for the same edit is measured at equal (x, y).
+- **Command:** `COMPILE_STUDY=1 COMPILE_OUT=<dir> pnpm --filter @openshaper/board2 exec vitest run src/study/panels.measure.test.ts`. It takes about 13 minutes, almost all of it in the timing loops. It writes `stage2.md`.
+
+### Numbers (M)
+
+**Table 2.1: W, R and T as cubic interpolants in x.** Max error in mm against the document, read at 4,000 points off the samples.
+
+| Intervals | W, all stations |     R |     T | W, body | R, body | T, body |
+| --------: | --------------: | ----: | ----: | ------: | ------: | ------: |
+|         8 |           6.264 | 1.805 | 0.904 |   6.264 |   1.805 |   0.904 |
+|        16 |           2.671 | 0.337 | 0.131 |   2.484 |   0.337 |   0.131 |
+|        32 |           1.118 | 0.045 | 0.013 |   0.416 |   0.044 |   0.007 |
+|        64 |           0.554 | 0.005 | 0.002 |   0.080 |   0.002 |   0.001 |
+|       128 |           0.327 | 0.000 | 0.000 |   0.003 |   0.000 |   0.000 |
+
+**Table 2.2: the panels.** "Build ms" is the median and p95 of the whole path, then of the panels only. Deviations are max / p99 / mean in mm. "(356 off)" counts kernel points whose half width the exact panel's iso-curve never reaches.
+
+| Variant    | Panel  | Control points    | Degree (across, along) | Build ms                     | Exact → kernel        | At stations | Kernel → exact                  | Worst at x, t |
+| ---------- | ------ | ----------------- | ---------------------- | ---------------------------- | --------------------- | ----------- | ------------------------------- | ------------- |
+| skin       | deck   | 13 × 254 = 3,302  | 3, 6                   | 697 / 745; 693 / 800         | 1.902 / 1.801 / 0.381 | 0.000       | 1.847 / 1.448 / 0.178 (356 off) | 56.5, 0.47    |
+| skin       | bottom | 13 × 255 = 3,315  | 3, 6                   | (both panels)                | 0.443 / 0.383 / 0.084 | 0.002       | 0.443 / 0.381 / 0.056 (356 off) | 112.5, 0.29   |
+| skin C1    | deck   | 27 × 255 = 6,885  | 3, 6                   | 1,448 / 1,543; 1,453 / 1,545 | 1.577 / 1.369 / 0.254 | 0.000       | 1.584 / 1.261 / 0.220 (356 off) | 55.0, 0.88    |
+| skin C1    | bottom | 26 × 255 = 6,630  | 3, 6                   |                              | 0.429 / 0.338 / 0.068 | 0.001       | 0.436 / 0.296 / 0.052 (356 off) | 65.0, 0.93    |
+| quintic    | deck   | 13 × 393 = 5,109  | 3, 8                   | 1,335 / 1,441; 1,382 / 1,493 | 1.053 / 0.898 / 0.231 | 0.000       | 1.053 / 0.835 / 0.168           | 67.5, 0.34    |
+| quintic    | bottom | 13 × 392 = 5,096  | 3, 8                   |                              | 0.104 / 0.075 / 0.016 | 0.002       | 0.104 / 0.082 / 0.015           | 17.5, 0.28    |
+| quintic C1 | deck   | 27 × 392 = 10,584 | 3, 8                   | 2,755 / 2,916; 2,787 / 2,947 | 0.407 / 0.346 / 0.074 | 0.000       | 0.405 / 0.336 / 0.067           | 55.0, 0.72    |
+| quintic C1 | bottom | 26 × 392 = 10,192 | 3, 8                   |                              | 0.067 / 0.030 / 0.007 | 0.001       | 0.067 / 0.029 / 0.007           | 62.5, 0.93    |
+
+Over these points the least thickness changes the kernel's panels by at most 0.035 mm, so it is not the source of any of these differences.
+
+**Table 2.3: continuity.** "Smooth" and "crease" lines across t are counted per surface. Angles are the max tangent angle at the knot (G1); jumps are the max curvature jump in 1/cm (G2).
+
+| Variant    | Panel  | Lines along x (G1°, G2) | Smooth lines across t (G1°, G2) | Crease lines across t (G1°) | Stringer G1° |
+| ---------- | ------ | ----------------------- | ------------------------------- | --------------------------- | ------------ |
+| skin       | deck   | 62: 0, 0                | 1: 156, 5.5                     | 2: 24.2                     | 0            |
+| skin       | bottom | 62: 0, 0                | 1: 180, 5.7e4                   | 2: 177.2                    | 0            |
+| skin C1    | deck   | 62: 0, 0                | 5: **0.227**, 2.0               | 4: 2.0                      | 0            |
+| skin C1    | bottom | 62: 0, 0                | 5: 179, 2.2e5                   | 3: 47.7                     | 0            |
+| quintic    | deck   | 64: 6e-13, 6e-14        | 1: 7.6, 3.5                     | 2: 148.8                    | 0            |
+| quintic    | bottom | 64: 6e-13, 6e-14        | 1: 9.6, 5.1                     | 2: 177.4                    | 0            |
+| quintic C1 | deck   | 64: 6e-13, 6e-14        | 5: **0.582**, 3.6               | 4: 2.3                      | 0            |
+| quintic C1 | bottom | 64: 6e-13, 6e-14        | 5: 180, 3.6e4                   | 3: 172.5                    | 0            |
+
+The panel-to-rail joint was **not measured**: no exact strip was built on these panels (stage 1 gives its degree). Tips and holes were not measured (stage 3).
+
+**Table 2.4: reach of one station edit.** Station 2 (x = 92.71), deck knot 1 raised by 0.02 in v. Max |Δz| in mm per station interval.
+
+| Blend       | 0.95–30.5 | 30.5–92.7 | 92.7–157.5 | 157.5–185.4 |
+| ----------- | --------: | --------: | ---------: | ----------: |
+| skin C1     |     0.063 |     1.192 |      1.192 |       0.043 |
+| quintic C1  |     0.114 |     1.192 |      1.192 |       0.061 |
+| kernel loft |     0.097 |     1.192 |      1.255 |       0.068 |
+
+### Findings
+
+1. **The hypothesis's premise does not hold for the document.** Rocker, deck and outline are parametric cubic chains whose handles are not at thirds in x. As functions of x they are not polynomial: each inverts a cubic x(s). The outline is also vertical at the tail and the nose, so w(x) behaves like a square root there. The loft never had them as B-splines either: it tabulates R, T and w at 0.1 cm with Hermite cubics and finite-difference slopes for w (`loft.ts`). An exact W·U product therefore needs one of two changes:
+   - explicit-in-x rocker and deck, which is a constraint on their handles and an editor change;
+   - the outline's own parameter along the board, with R and T explicit in x composed in (degree about 9; not built).
+
+   Otherwise it is a fit. At 64 intervals the fit is within 0.08 mm in the body but 0.55 mm at the end stations, and its knots are what drive the count (item 3).
+
+2. **Equal-t blending of these stations is the wrong correspondence.** The five station curves have two or three segments, with corner knots at different u: the bottom's tucked edge at u = 0.93 to 0.98, and the deck's at 0.91 to 0.96. Blending at equal t pairs a wall-side segment of one station with panel interior of the next. Between stations this folds the cross-curves near the wall:
+   - G1 angles up to 180° on the bottom's knot lines, and curvature jumps of 1e4 to 1e5 per cm;
+   - 356 kernel points whose half width the exact deck's iso-curve never reaches in the skin variants.
+
+   It is also where the deviation peaks (t 0.7 to 0.9 on the C1 variants). Today's loft blends at equal u, so it never meets this. The best variant (quintic C1) is within 0.41 mm (deck) and 0.07 mm (bottom) of the loft in the body, which passes the 0.5 mm criterion with the difference explained (equal t against equal u). Its smooth knot lines still miss G1 by up to 0.58° on the deck, against a 0.05° target. The bottom's knot lines are folded outright. Making the stations compatible in structure (the same segment count with corresponding knots, the tucked edge as one shared knot) is a precondition, not an option. That is a constraint on the Deck and Bottom editing steps.
+
+3. **Count and time are an order of magnitude off.** 3,300 to 10,600 control points per panel, against at most 2,000 for the whole board. The along-board count (254 to 393) is about four times the 64 fit intervals: a degree-6 or degree-8 product keeps C2 at every W knot, so each knot costs 4 to 6 control rows. Re-timing for C1 doubles the across count (13 to 27), because station knots no longer coincide. Build is 0.7 to 2.8 s warm for both panels, against 10 ms. The study's code is not optimised (`makeCompatible` over 50 to 60 curves, knot removal one knot at a time). A factor of 100 is not credible from that alone while the counts stay where they are.
+4. **What held.**
+   - The along-board joints are exact: C2, with G1 and G2 at rounding.
+   - The stringer is G1 at 0° (the chains are flat at u = 0).
+   - The panels reproduce the stations exactly (≤ 0.002 mm).
+   - Locality is no worse than today's: one edit at the middle station moves the two neighbouring intervals by its full size and the outer two by 0.04 to 0.11 mm, for both blends and for the kernel loft alike. With five stations, the global skin is effectively as local as the quintic. It may not be on a board with more stations; this was not measured.
+
+### Kernel-math note (as `CLAUDE.md` asks) for the construction tested
+
+- **Formulation:** above.
+- **Continuity:**
+  - C2 along x for both blends, the product keeping C2 at every factor's knot;
+  - across t, C0 at station corners and C1 (C1 variant) or G1-at-stations (even variant) elsewhere, measured to fail G1 between stations where the stations' knot structures differ;
+  - G1 at the stringer by symmetry, since the chains are flat at u = 0.
+- **Nose and tail:** not built. The panels span the end stations (0.95 to 185.35 cm) only, and the tips are stage 3.
+- **Apex:** the panels run to the wall (u = 1) and are not ended on the band edge; the iso-curve band edge of stage 1 was not built.
+- **Assumptions:**
+  - The plus side alone (a mirror board).
+  - U rises with t (violated between stations by the fold, item 2).
+  - W, R and T are replaced by interpolants.
+- **Known failure modes:**
+  - the fold of equal-t blending across stations of different structure;
+  - degree 6 to 8 along x before any strip (stage 1 adds 12 to 24 more);
+  - control-point growth from the W, R and T knots.
+
+### Verdict (stage 2)
+
+On the Shortboard, Way 1 as specified does not hold. The panels can be built from `geom` operations plus a B-spline product, and they reproduce the stations exactly with C2 along the board. Three things fail:
+
+- **The fit is still there.** The document's rocker, deck and outline are not B-splines in x, so the product form needs them fitted (64 intervals for 0.08 mm in the body, 0.55 mm at the end stations).
+- **The station curves do not correspond.** Blending them at equal parameter folds the surface near the wall wherever their knot structures differ. The best variant is within 0.41 mm of the loft but misses G1 by 0.58° on the deck and folds on the bottom.
+- **Size and speed are off by an order of magnitude.** 3,300 to 10,600 control points per panel and 0.7 to 2.8 s per build, against 2,000 for the whole board and 10 ms.
+
+None of the failures is a numerical accident. Each one names a definition that would have to change:
+
+- explicit-in-x rocker and deck, or the outline's parameter along the board;
+- stations with one shared knot structure;
+- fewer, coarser along-board knots, which means a different way of carrying the outline than a fitted W(x).
+
+For the plan:
+
+- **The decision.** Way 1 is not ready to be chosen. It becomes testable again only after those three redefinitions, each an owner decision that changes the Deck and Bottom steps and the meaning of the rocker and outline handles.
+- **Way 2.** To try Way 2 on the same boards: `approximateSurface` with fairness (`geom/fit`, `geom/solver`), fitted to the loft's own height fields over the band-edge region. Its knots are chosen for the tolerance, not inherited from W(x). It would be measured on the same table: control points, deviation in both directions, warm solve time, and G1 at the stringer and at the band edge. It needs the owner's exception under principle 2.
+- **Stations against fields.** Item 2 is an argument for fields (crown(x) and the like), or for stations with one fixed structure, over free-form stations.
