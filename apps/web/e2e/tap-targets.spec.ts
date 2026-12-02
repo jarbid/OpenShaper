@@ -66,6 +66,12 @@ const ALLOWLIST: Allowed[] = [
     why: 'Native checkboxes. The box cannot be grown with padding — it IS the control — so the floor lives on the wrapping label, which is the whole clickable row.',
   },
   {
+    name: /^(File|Edit|View|Board|Export|Help)$/,
+    tag: /^button\[button\]$/,
+    floor: HARD_FLOOR,
+    why: 'The menubar\u2019s items, 32px tall under touch too. A screen 640px wide or more shows them, so a phone held sideways does, as a tablet and a desktop window do, in every layout; a phone held upright has the palette button instead. They clear WCAG\u2019s 24px minimum and miss the 44px floor everywhere, because the design system\u2019s Menu has no coarse-pointer height: growing them is a change for every touch screen, written up as P48 in PROPOSALS.md.',
+  },
+  {
     name: /^Board colour$/,
     tag: /^input\[color\]$/,
     floor: 0,
@@ -220,79 +226,87 @@ test.describe('touch targets on a phone', () => {
 
   /**
    * The default editor's phone: the board with its Look and Show, its specs, and one line. Nothing in it edits, so
-   * the survey is of what is left: the header, the two menus, the headline and its unit picker, the readout.
+   * the survey is of what is left: the header, the two menus, the headline and its unit picker, the readout. Held
+   * sideways it is the same layout on a short screen (844 x 390), with its line beside the title and its rows closer.
    */
-  test.describe('in the view-only layout', () => {
-    test.setTimeout(120_000);
+  for (const { name, viewport } of [
+    { name: 'in the view-only layout', viewport: { width: 360, height: 780 } },
+    { name: 'in the view-only layout, held sideways', viewport: { width: 844, height: 390 } },
+  ]) {
+    test.describe(name, () => {
+      test.use({ viewport });
+      test.setTimeout(120_000);
 
-    async function openViewOnly(page: Page) {
-      await page.goto('/app');
-      await editorReady(page);
-      await expect(page.getByTestId('view-only-layout')).toBeVisible({ timeout: 60_000 });
-    }
-
-    test('meet the floor, with the specs shut and then open', async ({ page }) => {
-      await openViewOnly(page);
-      const shut = await targets(page);
-      expect(
-        shut.length,
-        'nothing interactive found — the survey is not looking at the layout',
-      ).toBeGreaterThan(5);
-      // the two menus, the headline that opens the readout, and the unit picker are in the survey
-      for (const name of [/^Look/, /^Show$/, /^Display units$/]) {
-        expect(
-          shut.some((t) => name.test(t.name)),
-          String(name),
-        ).toBe(true);
+      async function openViewOnly(page: Page) {
+        await page.goto('/app');
+        await editorReady(page);
+        await expect(page.getByTestId('view-only-layout')).toBeVisible({ timeout: 60_000 });
       }
-      expect(undersized(shut), 'view-only, specs shut: under the touch floor').toEqual([]);
-      expect(offscreen(shut), 'view-only, specs shut: rendered off the edge').toEqual([]);
 
-      await page.getByRole('region', { name: 'Specs' }).getByRole('button').first().tap();
-      await expect(page.getByRole('button', { name: 'Copy dimensions' })).toBeVisible();
-      const open = await targets(page);
-      expect(
-        open.some((t) => /Copy dimensions/.test(t.name)),
-        'the readout did not open',
-      ).toBe(true);
-      expect(undersized(open), 'view-only, specs open: under the touch floor').toEqual([]);
-      expect(offscreen(open), 'view-only, specs open: rendered off the edge').toEqual([]);
-    });
-
-    test('meet the floor in the Look and Show menus, in every row', async ({ page }) => {
-      await openViewOnly(page);
-      for (const name of ['Look', 'Show'] as const) {
-        await page.getByRole('button', { name: new RegExp(`^${name}`) }).tap();
-        await expect(page.getByRole('menu', { name })).toBeVisible();
-        const all = await targets(page);
+      test('meet the floor, with the specs shut and then open', async ({ page }) => {
+        await openViewOnly(page);
+        const shut = await targets(page);
         expect(
-          all.some((t) => t.tag.startsWith('button') && /^(Patches|Stringer)/.test(t.name)),
-          `the ${name} menu did not open`,
-        ).toBe(true);
-        expect(undersized(all), `${name} menu: under the touch floor`).toEqual([]);
-        expect(offscreen(all), `${name} menu: rendered off the edge of the screen`).toEqual([]);
-        await page.keyboard.press('Escape');
-      }
-    });
+          shut.length,
+          'nothing interactive found — the survey is not looking at the layout',
+        ).toBeGreaterThan(5);
+        // the two menus, the headline that opens the readout, and the unit picker are in the survey
+        for (const name of [/^Look/, /^Show$/, /^Display units$/]) {
+          expect(
+            shut.some((t) => name.test(t.name)),
+            String(name),
+          ).toBe(true);
+        }
+        expect(undersized(shut), 'view-only, specs shut: under the touch floor').toEqual([]);
+        expect(offscreen(shut), 'view-only, specs shut: rendered off the edge').toEqual([]);
 
-    test('do not zoom iOS when its pickers take focus', async ({ page }) => {
-      await openViewOnly(page);
-      await page.getByRole('region', { name: 'Specs' }).getByRole('button').first().tap();
-      await expect(page.getByLabel('Longitudinal measurement axis')).toBeVisible();
-      const small = await page.evaluate(() =>
-        ([...document.querySelectorAll('input, select, textarea')] as HTMLElement[])
-          .filter(
-            (el) =>
-              el.getBoundingClientRect().height > 1 && (el as HTMLInputElement).type !== 'checkbox',
-          )
-          .map((el) => ({
-            font: parseFloat(getComputedStyle(el).fontSize),
-            name: (el.getAttribute('aria-label') ?? el.tagName).trim(),
-          }))
-          .filter((f) => f.font < 16)
-          .map((f) => `${f.name} at ${f.font}px`),
-      );
-      expect(small, 'fields below the 16px iOS focus-zoom threshold').toEqual([]);
+        await page.getByRole('region', { name: 'Specs' }).getByRole('button').first().tap();
+        await expect(page.getByRole('button', { name: 'Copy dimensions' })).toBeVisible();
+        const open = await targets(page);
+        expect(
+          open.some((t) => /Copy dimensions/.test(t.name)),
+          'the readout did not open',
+        ).toBe(true);
+        expect(undersized(open), 'view-only, specs open: under the touch floor').toEqual([]);
+        expect(offscreen(open), 'view-only, specs open: rendered off the edge').toEqual([]);
+      });
+
+      test('meet the floor in the Look and Show menus, in every row', async ({ page }) => {
+        await openViewOnly(page);
+        for (const name of ['Look', 'Show'] as const) {
+          await page.getByRole('button', { name: new RegExp(`^${name}`) }).tap();
+          await expect(page.getByRole('menu', { name })).toBeVisible();
+          const all = await targets(page);
+          expect(
+            all.some((t) => t.tag.startsWith('button') && /^(Patches|Stringer)/.test(t.name)),
+            `the ${name} menu did not open`,
+          ).toBe(true);
+          expect(undersized(all), `${name} menu: under the touch floor`).toEqual([]);
+          expect(offscreen(all), `${name} menu: rendered off the edge of the screen`).toEqual([]);
+          await page.keyboard.press('Escape');
+        }
+      });
+
+      test('do not zoom iOS when its pickers take focus', async ({ page }) => {
+        await openViewOnly(page);
+        await page.getByRole('region', { name: 'Specs' }).getByRole('button').first().tap();
+        await expect(page.getByLabel('Longitudinal measurement axis')).toBeVisible();
+        const small = await page.evaluate(() =>
+          ([...document.querySelectorAll('input, select, textarea')] as HTMLElement[])
+            .filter(
+              (el) =>
+                el.getBoundingClientRect().height > 1 &&
+                (el as HTMLInputElement).type !== 'checkbox',
+            )
+            .map((el) => ({
+              font: parseFloat(getComputedStyle(el).fontSize),
+              name: (el.getAttribute('aria-label') ?? el.tagName).trim(),
+            }))
+            .filter((f) => f.font < 16)
+            .map((f) => `${f.name} at ${f.font}px`),
+        );
+        expect(small, 'fields below the 16px iOS focus-zoom threshold').toEqual([]);
+      });
     });
-  });
+  }
 });
