@@ -647,3 +647,71 @@ COMPILE_STUDY=1 pnpm --filter @openshaper/board2 exec vitest run -c vitest.occt.
   - **Global motion of sites** under an outline edit.
   - **A stall** once the net is as fine along the loop as the kernel's samples allow.
   - No clamp, smoothing pass or second fit hides any of them.
+
+### 6b. The other boards: swallow, asymmetric, funboard
+
+#### Method
+
+- **Settings.** The Shortboard's, unchanged: part `refine` with `FIT_BOARD=<name> FIT_VARIANTS='["G1"]' FIT_TARGETS='[0.01]' FIT_BEND=1e-6 FIT_GRID=1`, then part `kernel`.
+- **Scope.** One target (0.1 mm), G1, with G2 fitted on the same knots. The plus half only.
+- **Outputs.** In `scratchpad/fitwork/out6b`. Region definitions as in 6a.
+
+#### Table 6.7: the kernel's own steps (M; angle in degrees, curvature step in 1/cm)
+
+| Board      | Deck band edge, body: max / median | Bottom band edge, body | Apex, body | Last-key tangent step | Panel crease lines inside the band edge (deck; bottom) |
+| ---------- | ---------------------------------- | ---------------------- | ---------- | --------------------- | ------------------------------------------------------ |
+| swallow    | 38.5 / 0.18                        | 6.2 / 0.12             | 7.7 / 0.10 | 1.92 (x 11), 1.32 (x 160) | 0.29; 0.25 degrees                                  |
+| asymmetric | 0.58 / 0.17                        | 0.40 / 0.11            | 4.4 / 0.03 | 1.59 (x 20), 1.00 (x 165) | 0.26; **8.25 degrees** (channel lips, x 115.9, y 19.7) |
+| funboard   | 3.6 / 0.15                         | 4.2 / 0.99             | 4.7 / 0.19 | 1.35 (x 226.06)           | 1.19; 1.91 degrees (bottom near the stringer, x 28.1) |
+
+- G1 at every band edge and at the apex: ≤ 2.4e-3 degrees on all three.
+- Stringers: swallow and funboard smooth (≤ 4e-3 degrees). The asymmetric board's plus half is smooth too (6e-5 degrees, curvature step 0.02 to 0.03).
+- `bandMin` is active on 0 (swallow), 0 (asymmetric) and 7 of 445 (funboard) half samples.
+- Every board's laws are held flat past both end keys, a 1.0 to 1.9 degree kink along x.
+
+#### Swallow (notch, vee, concave)
+
+- **Monotonicity, checked first (M).** Along the plus half, the deck band edge's x runs from 183.9 at the nose down to 0.38 at the tail corner (sample 358). It then rises again to 10.94 at the notch bottom (sample 402) along the notch wall. **It is not monotone, so pairing stringer points by x folds along the notch wall.** By the brief's rule the notch needs its own patch.
+- **Fitted anyway, through the Shortboard's layout,** to show where it breaks:
+  - 3,306 controls per half (76 s spans × v spans 8, 7, 8, 9); stalled at a data residual of 2.73 mm at x 11.1, the notch bottom.
+  - Held out: body p99 0.023 mm, but max 1.0 mm. Keys 1.76 / 1.61 (p99), band edge 2.55 / 1.67, apex 1.60 / 1.57, all at x 7.7 to 11.1, the notch. Ends 0.79 / 0.36, stringer 0.024.
+  - The G1 net's deck band edge curvature jump reaches 3,440 1/cm in the body.
+  - G2 on the same knots: up to 1.2 to 1.3 mm from G1 near the tuck and bottom band edge.
+- **Outside the notch the net behaves as on the Shortboard.**
+- **Not built: the notch patch.** One possibility is a four-sided patch between the notch wall's band edge, the tail corner and the iso at the notch bottom's x. Its seam with the half net would be an s-iso: the same B-spline by construction if the notch patch takes the net's v basis.
+
+#### Asymmetric (channels: lips as creases)
+
+- **Layout.** The halves differ, so the Shortboard layout's mirror constraint at the stringer does not describe this board. Two half nets with their own loop parameters cannot share one stringer B-spline: the deck and the bottom stringer points of a sample sit at different x. That pairing is a design decision, and it was not made.
+- **The plus half, fitted to measure the channels** (the stringer is smooth here: 6e-5 degrees, so the mirror rows cost nothing measurable):
+  - 4,028 controls (68 s spans × v spans 8, 7, 10, 22); stalled at 0.49 mm.
+  - Held out: body 2.9 mm (p99 0.64), keys 2.3, band edge 0.26, apex 0.063, stringer 0.009, ends 0.47.
+  - The misses sit at x 114 to 131, y 17 to 18: the channel lips.
+- **Why the lips cannot be creases in this layout.** The channels are two 0.8 cm grooves, up to 3 mm deep, 3 cm in from the rail, over x 70 to 150. They follow the outline. A panel iso is a fixed *y-fraction* of the band edge's half width, so a lip is not an iso-line of the net, and no knot line, simple or multiple, can carry it. The refinement spent 22 bottom spans and still misses by 2.9 mm.
+  - Lips as true edges need the panel's across parameter to be the distance in from the band edge (or the lips as their own patch boundaries).
+  - That is a layout change. It also asks which parameter the channel feature is defined in, an intent question.
+- G2 on the same knots adds at most 0.07 mm (bottom).
+
+#### Funboard (the board whose STEP fit once ran 780 s)
+
+- **The Shortboard's settings unchanged.** 2,320 controls per half (72 s spans × v spans 5, 6, 6, 6). Refinement 3.4 s, last solve 0.77 s, kernel evaluation 11 ms. Stalled at a data residual of 0.23 mm at x 41.6, y 0.
+- **Held out (max / p99, mm):**
+  - body 0.130 / 0.062;
+  - keys 0.121 / 0.072;
+  - band edge 0.090 / 0.057;
+  - apex 0.049 / 0.024;
+  - stringer 0.005 kernel → net, 0.098 net → kernel;
+  - **ends 0.055 / 0.039**, better than the Shortboard's. Its pin tail is 1.2 cm thick, and `bandMin` is active on only 7 samples.
+- **The body maximum** sits at x 30 to 42 on the bottom near the stringer, where the bottom panel's crease line (1.91 degrees at y ≈ 0) runs: again the kernel's own kink.
+- **G2 on the same knots** costs at most 0.08 mm (near the bottom band edge 0.076). Held out at the band edge 0.14 and apex 0.058.
+- **G1 seam curvature in the net**: 27 to 30 1/cm at the band edges in the body, against the kernel's 3.6 to 4.2.
+- **No run took minutes.** The whole refinement and measurement took about a minute (**M**), against the 780 s (**D**) once taken by today's STEP fit.
+
+#### Verdict (6b)
+
+- **The funboard behaves like the Shortboard and better at its ends:** 2.3k per half for about 0.13 mm (body) and 0.06 mm (ends), with the kernel's panel creases again setting the body's maximum.
+- **The swallow and the asymmetric board each break the layout at one designed feature, and each break is a layout decision for the owner:**
+  - the notch needs its own patch;
+  - channel lips need an across parameter in which they are iso-lines;
+  - two different halves need a shared stringer parameter.
+- None of these is a limit of the least-squares fit itself.
