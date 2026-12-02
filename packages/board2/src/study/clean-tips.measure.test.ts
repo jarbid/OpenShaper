@@ -25,7 +25,14 @@ import { describe, expect, it } from 'vitest';
 import { linePointsOf } from './test-support/clean-net';
 import { runProbe } from './test-support/clean-probe';
 import type { ContourKind, KChoice, Probe, ProbeOptions } from './test-support/clean-probe';
-import { bezierPanel, columnSpread, foldScan, rangesOf } from './test-support/clean-tips';
+import {
+  bezierBlend,
+  bezierPanel,
+  columnSpread,
+  fairCap,
+  foldScan,
+  rangesOf,
+} from './test-support/clean-tips';
 
 const study = describe.skipIf(process.env.COMPILE_STUDY !== '1');
 const PART = process.env.TIPS_PART ?? 'folds';
@@ -48,6 +55,52 @@ const base = (): ProbeOptions => ({
   contours: env('CLEAN_CONTOURS', 'lines') as ContourKind,
 });
 
+/** Tip caps applied after the build: columns taken over at the nose and at the tail. */
+const CAPS: Record<
+  string,
+  {
+    readonly base: string;
+    readonly nose: number;
+    readonly tail: number;
+    readonly stringers?: 'exact' | 'heights';
+    /** Sample holds per cap instead of exact lines. */
+    readonly holds?: number;
+    /** Cap extents in s instead of column counts: the nose cap up to `noseS`, the tail cap from `tailS`. */
+    readonly noseS?: number;
+    readonly tailS?: number;
+  }
+> = {
+  'cap s 0.05/0.97 holds 12': {
+    base: 'paper',
+    nose: 0,
+    tail: 0,
+    noseS: 0.05,
+    tailS: 0.97,
+    holds: 12,
+  },
+  'cap s 0.05/0.78 holds 12': {
+    base: 'paper',
+    nose: 0,
+    tail: 0,
+    noseS: 0.05,
+    tailS: 0.78,
+    holds: 12,
+  },
+  'cap s 0.05/0.78 exact': { base: 'paper', nose: 0, tail: 0, noseS: 0.05, tailS: 0.78 },
+  'cap 14/16 heights': { base: 'paper', nose: 14, tail: 16, stringers: 'heights' },
+  'cap 14/18 heights': { base: 'paper', nose: 14, tail: 18, stringers: 'heights' },
+  'cap 10/8 heights': { base: 'paper', nose: 10, tail: 8, stringers: 'heights' },
+  'cap 14/8 heights': { base: 'paper', nose: 14, tail: 8, stringers: 'heights' },
+  'cap 14/26 heights': { base: 'paper', nose: 14, tail: 26, stringers: 'heights' },
+  'cap 8/0 on paper': { base: 'paper', nose: 8, tail: 0 },
+  'cap 14/0 on paper': { base: 'paper', nose: 14, tail: 0 },
+  'cap 20/0 on paper': { base: 'paper', nose: 20, tail: 0 },
+  'cap 14/8 on paper': { base: 'paper', nose: 14, tail: 8 },
+  'cap 14/14 on paper': { base: 'paper', nose: 14, tail: 14 },
+  'cap 14/20 on paper': { base: 'paper', nose: 14, tail: 20 },
+  'cap 14/26 on paper': { base: 'paper', nose: 14, tail: 26 },
+};
+
 /** The tip constructions compared, by name. */
 const VARIANTS: Record<string, Partial<ProbeOptions>> = {
   paper: {},
@@ -59,6 +112,30 @@ const VARIANTS: Record<string, Partial<ProbeOptions>> = {
   'bezier 0.5+edgeSpeed': { panelAt: bezierPanel(0.5), edgeSpeed: true },
   'bezier 0.5 r1+edgeSpeed': { panelAt: bezierPanel(0.5, 1), edgeSpeed: true },
   'paper+edgeSpeed': { edgeSpeed: true },
+  'spindle nose': { spindle: [0] },
+  'spindle nose, blend': { spindle: [0], panelAt: bezierBlend },
+  'spindle nose, blend+tipPoles': { spindle: [0], panelAt: bezierBlend, tipPoles: true },
+  'blend+tipPoles': { panelAt: bezierBlend, tipPoles: true },
+  'spindle both': { spindle: [0, 1] },
+  'paper rail x3': { railScale: 3 },
+  'bezier 0.5+tipPoles rail x2': { panelAt: bezierPanel(0.5), tipPoles: true, railScale: 2 },
+  'bezier 0.5+tipPoles rail x3': { panelAt: bezierPanel(0.5), tipPoles: true, railScale: 3 },
+  'bezier 0.5+tipPoles rail x5': { panelAt: bezierPanel(0.5), tipPoles: true, railScale: 5 },
+  'bezier 0.5 r1 rail x3': { panelAt: bezierPanel(0.5, 1), railScale: 3 },
+  'spindle nose taper 1, blend+tipPoles': {
+    spindle: [0],
+    taperNose: 1,
+    panelAt: bezierBlend,
+    tipPoles: true,
+  },
+  'spindle nose taper 2, blend+tipPoles': {
+    spindle: [0],
+    taperNose: 2,
+    panelAt: bezierBlend,
+    tipPoles: true,
+  },
+  'blend+tipPoles tuck x0.3': { panelAt: bezierBlend, tipPoles: true, tuckScale: 0.3 },
+  'bezier 0.5 r1 tuck x0.3': { panelAt: bezierPanel(0.5, 1), tuckScale: 0.3 },
 };
 
 const DEG = 180 / Math.PI;
@@ -222,6 +299,15 @@ study('clean model: the tips', () => {
       const p = runProbe({ ...base(), ...VARIANTS[env('TIPS_VARIANT', 'paper')]! });
       const v = vOf(p);
       const r = rangesOf(v.be, v.apex, v.te, v.end)[Number(env('TIPS_RANGE', '2'))]!;
+      // TIPS_CAP='[nose, tail]' (columns, sampled holds 12) caps the net first
+      const capCols = JSON.parse(env('TIPS_CAP', '[0,0]')) as [number, number];
+      if (capCols[0] + capCols[1] > 0)
+        (p as { net: NurbsSurface }).net = fairCap(p.net, {
+          nose: capCols[0],
+          tail: capCols[1],
+          vApex: v.apex,
+          holds: 12,
+        });
       const lines: string[] = [];
       for (const s of JSON.parse(env('TIPS_S', '[0.95]')) as number[]) {
         lines.push(`s ${s} (${r.name}):`);
@@ -383,9 +469,38 @@ study('clean model: the tips', () => {
         '| --- | --- | --- | --- | ---: | ---: | ---: |',
       ];
       for (const name of names) {
-        const p = runProbe({ ...base(), ...VARIANTS[name]! });
+        const cap = CAPS[name];
+        const p = runProbe({ ...base(), ...VARIANTS[cap ? cap.base : name]! });
         const v = vOf(p);
-        const S = p.net;
+        const t0 = performance.now();
+        // a cap given in s takes every column whose span starts inside it
+        const kn = p.K.knots;
+        const nK = p.K.count;
+        let nose = cap?.nose ?? 0;
+        let tail = cap?.tail ?? 0;
+        if (cap?.noseS !== undefined) {
+          nose = 0;
+          while (nose < nK && kn[nose + 1]! < cap.noseS) nose++;
+        }
+        if (cap?.tailS !== undefined) {
+          tail = 0;
+          while (tail < nK && kn[nK - tail + 2]! > cap.tailS) tail++;
+        }
+        const S = cap
+          ? fairCap(p.net, {
+              nose,
+              tail,
+              ...(cap.holds !== undefined ? { holds: cap.holds } : {}),
+              vApex: v.apex,
+              ...(cap.stringers ? { stringers: cap.stringers } : {}),
+            })
+          : p.net;
+        const capMs = performance.now() - t0;
+        if (cap)
+          emit(
+            file,
+            `${name}: ${nose} and ${tail} columns, cap seams at s ${nose > 0 ? kn[nose + 1]!.toFixed(4) : '-'} (nose) and ${tail > 0 ? kn[nK - tail + 2]!.toFixed(4) : '-'} (tail); cap solve (factor and solve, cold) ${capMs.toFixed(0)} ms\n`,
+          );
         for (const r of foldScan(S, rangesOf(v.be, v.apex, v.te, v.end))) {
           const reach = `${Number.isNaN(r.noseReach) ? '-' : r.noseReach.toExponential(2)} / ${Number.isNaN(r.tailReach) ? '-' : r.tailReach.toFixed(5)}`;
           rows.push(

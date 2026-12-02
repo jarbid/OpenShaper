@@ -14,8 +14,20 @@
  * deck, positive on the bottom, as the net is oriented): a sample of the wrong sign is a fold
  * in plan. Samples where `|Su x Sv|` is below 1e-14 (a pole, exactly) are skipped and counted.
  */
-import { createScratch, isoCurve, surfaceEvalGridInto, curvePoint } from '@openshaper/geom';
-import type { NurbsSurface } from '@openshaper/geom';
+import {
+  createScratch,
+  curveDerivatives,
+  curvePoint,
+  makeCurve,
+  isoCurve,
+  makeDofMap,
+  prepareFairSolver,
+  solveFairInto,
+  surfaceEvalGridInto,
+  surfaceFromHomogeneous,
+  surfacePoint,
+} from '@openshaper/geom';
+import type { DofRule, LinearConstraint, NurbsSurface } from '@openshaper/geom';
 import type { PanelAt } from './clean-net';
 
 /** The fold test's s grid: uniform plus geometric runs toward both tips, ascending. */
@@ -209,4 +221,210 @@ export function bezierPanel(mu: number, r = 0): PanelAt {
     out[0] = (a + b) * cx + c * qx;
     out[1] = b * cy + c * qy;
   };
+}
+
+/**
+ * The Bezier panel with `tau = qy (1 + nx) / 2`: half the panel's width in the body (the
+ * paper's straight line at even spacing), the whole width where the normal points along +x
+ * (a square tail's edge: the panel's columns there sweep quarter-ellipses, not one line), and
+ * of third order in s where it points along -x (a pointed nose, so the stringer point leaves
+ * the tip at zero speed, as the paper's rule does).
+ */
+export const bezierBlend: PanelAt = (qx, qy, nx, ny, g, out) => {
+  const tau = 0.5 * qy * (1 + nx);
+  const cx = qx + tau * nx;
+  const cy = qy + tau * ny;
+  const a = (1 - g) * (1 - g);
+  const b = 2 * g * (1 - g);
+  const c = g * g;
+  out[0] = (a + b) * cx + c * qx;
+  out[1] = b * cy + c * qy;
+};
+
+/** Options of {@link fairCap}. */
+export interface CapOptions {
+  /** Columns taken over by the cap at the nose (0, 1, ...) and at the tail (the last ones). */
+  readonly nose: number;
+  readonly tail: number;
+  /** v of the apex line (the outline). */
+  readonly vApex: number;
+  /**
+   * How the outline and the stringer lines are kept in the cap: `'exact'` (default) holds
+   * every cap column's apex point (the outline's control point and the apex height), its
+   * plan derivative across (zero: vertical) and its two stringer control points, so the lines
+   * stay exactly the design's; a number holds them at that many sample s per cap instead.
+   */
+  readonly holds?: 'exact' | number;
+  /**
+   * With `holds: 'exact'`, what of the stringer lines is held in the cap: `'exact'` (default)
+   * their control points, or `'heights'` their heights only, their x then faired with the rest.
+   */
+  readonly stringers?: 'exact' | 'heights';
+}
+
+/**
+ * Tip caps inside the one net: the first `nose` and last `tail` columns of `S` are not built
+ * from the lines but faired by `geom` (least bending energy of the surface's shape), with the
+ * body's columns fixed. Because the cap's columns are columns of the same C2 net, the seam
+ * between a cap and the body is C2 (so G2) whatever the cap's control points are.
+ *
+ * Kept in the cap: the outline as the apex line, its height, and the sheet vertical there (the
+ * outline stays the silhouette), and the deck and bottom stringer lines, all held at `holds`
+ * sample s per cap (their values on `S`, which carries them exactly). The mirror conditions are
+ * exact, as DOF rules: on each stringer row and on each tip column the control points sit in
+ * the plane y = 0 and their neighbours inward differ from them along y only (the sheet meets
+ * its mirror square, G1), and the tip column's second derivative along s has no y part (G2).
+ * Every other line (contours, band and tuck edges, rail lines) is not held in the cap: there
+ * the sheet is the smoothest one that meets the rest.
+ */
+export function fairCap(S: NurbsSurface, o: CapOptions): NurbsSurface {
+  const nu = S.u.count;
+  const nv = S.v.count;
+  const cp = (i: number, j: number): number => i * nv + j;
+  const inCap = (i: number): boolean => i < o.nose || i >= nu - o.tail;
+  const rules: DofRule[] = [];
+  const exact = o.holds === undefined || o.holds === 'exact';
+  // y and z (heights only) or every coordinate of a stringer control point
+  const holdStringer = (c: number): DofRule =>
+    o.stringers === 'heights' ? { kind: 'fixAxes', cp: c, axes: 6 } : { kind: 'fix', cp: c };
+  const Y = { x: 0, y: 1, z: 0 };
+  const tipCols = [
+    ...(o.nose > 0 ? [[0, 1] as const] : []),
+    ...(o.tail > 0 ? [[nu - 1, nu - 2] as const] : []),
+  ];
+  const tipOf = (i: number): readonly [number, number] | undefined =>
+    tipCols.find(([t, n]) => i === t || i === n);
+  for (let i = 0; i < nu; i++) {
+    for (let j = 0; j < nv; j++) {
+      const c = cp(i, j);
+      if (!inCap(i)) {
+        rules.push({ kind: 'fix', cp: c });
+        continue;
+      }
+      const edgeRow = j === 0 ? 0 : j === nv - 1 ? nv - 1 : -1;
+      const nextRow = j === 1 ? 0 : j === nv - 2 ? nv - 1 : -1;
+      const tip = tipOf(i);
+      const onTipCol = tip !== undefined && i === tip[0];
+      const nextTipCol = tip !== undefined && i === tip[1];
+      if ((edgeRow >= 0 || nextRow >= 0) && (onTipCol || nextTipCol)) {
+        // a corner where a stringer row meets a tip column: the four points collapse onto the
+        // corner point, but for the inner one, which moves off it along y
+        const corner = cp(tip![0], edgeRow >= 0 ? edgeRow : nextRow);
+        if (c === corner)
+          rules.push(exact ? { kind: 'fix', cp: c } : { kind: 'fixAxes', cp: c, axes: 2 });
+        else if (edgeRow >= 0 || onTipCol) rules.push({ kind: 'copy', cp: c, master: corner });
+        else rules.push({ kind: 'offsetFrom', cp: c, master: corner, dirs: [Y] });
+      } else if (edgeRow >= 0 && exact) rules.push(holdStringer(c));
+      else if (edgeRow >= 0 || onTipCol) rules.push({ kind: 'fixAxes', cp: c, axes: 2 });
+      else if (nextRow >= 0)
+        rules.push({ kind: 'offsetFrom', cp: c, master: cp(i, nextRow), dirs: [Y] });
+      else if (nextTipCol)
+        rules.push({ kind: 'offsetFrom', cp: c, master: cp(tip![0], j), dirs: [Y] });
+    }
+  }
+  const constraints: LinearConstraint[] = [];
+  // the value each constraint carries (zero for the derivative conditions)
+  const held: { x: number; y: number; z: number }[] = [];
+  const zero = { x: 0, y: 0, z: 0 };
+  const holds = typeof o.holds === 'number' ? o.holds : 0;
+  const vEnd = S.v.domain[1];
+  const sNose = S.u.knots[o.nose + 1]!;
+  const sTail = S.u.knots[nu - o.tail + 2]!;
+  const spans: [number, number][] = [];
+  if (o.nose > 0) spans.push([0, sNose]);
+  if (o.tail > 0) spans.push([sTail, 1]);
+  if (exact) {
+    // the across basis's values and first derivatives at the apex, by evaluating unit rows
+    const w0 = new Float64Array(nv);
+    const w1 = new Float64Array(nv);
+    for (let j = 0; j < nv; j++) {
+      const e = new Float64Array(nv);
+      e[j] = 1;
+      const unit = makeCurve({ dim: 1, basis: S.v, points: e });
+      const d = curveDerivatives(unit, o.vApex, 1) as unknown as number[];
+      w0[j] = d[0]!;
+      w1[j] = d[1]!;
+    }
+    for (let i = 0; i < nu; i++) {
+      if (!inCap(i)) continue;
+      // the column's apex point on the target, which is the outline's control point and the apex height
+      let ax = 0;
+      let ay = 0;
+      let az = 0;
+      for (let j = 0; j < nv; j++) {
+        const h = S.cw[4 * cp(i, j) + 3]!;
+        ax += w0[j]! * (S.cw[4 * cp(i, j)]! / h);
+        ay += w0[j]! * (S.cw[4 * cp(i, j) + 1]! / h);
+        az += w0[j]! * (S.cw[4 * cp(i, j) + 2]! / h);
+      }
+      const row = (w: Float64Array, axis: 0 | 1 | 2, rhs: number): void => {
+        const terms = [];
+        for (let j = 0; j < nv; j++)
+          if (w[j] !== 0) terms.push({ cp: cp(i, j), axis, coeff: w[j]! });
+        constraints.push({ kind: 'raw', terms, rhs });
+        held.push({ x: rhs, y: 0, z: 0 });
+      };
+      row(w0, 0, ax);
+      row(w0, 1, ay);
+      row(w0, 2, az);
+      row(w1, 0, 0);
+      row(w1, 1, 0);
+    }
+  }
+  for (const [a, b] of spans) {
+    if (exact) break;
+    for (let k = 0; k <= holds; k++) {
+      const s = a + ((b - a) * k) / holds;
+      for (const v of [0, o.vApex, vEnd]) {
+        const P = surfacePoint(S, s, v);
+        constraints.push({ kind: 'point', uv: { u: s, v }, value: P });
+        held.push(P);
+      }
+      // vertical at the apex: no plan part of the derivative across
+      constraints.push({
+        kind: 'derivative',
+        uv: { u: s, v: o.vApex },
+        du: 0,
+        dv: 1,
+        value: zero,
+        axes: 3,
+      });
+      held.push(zero);
+    }
+  }
+  // G2 with the mirror at each tip column: no y part of the second derivative along s
+  const kv = S.v.knots;
+  for (const [t] of tipCols) {
+    const u = t === 0 ? 0 : 1;
+    for (let j = 0; j < nv; j++) {
+      const g = (kv[j + 1]! + kv[j + 2]! + kv[j + 3]!) / 3;
+      constraints.push({
+        kind: 'derivative',
+        uv: { u, v: g },
+        du: 2,
+        dv: 0,
+        value: zero,
+        axes: 2,
+      });
+      held.push(zero);
+    }
+  }
+  const dof = makeDofMap(S, rules);
+  const r = prepareFairSolver({
+    target: S,
+    dof,
+    fairness: { bend: 1, on: 'shape' },
+    stiffness: 0,
+    constraints,
+  });
+  if (!r.ok) throw new Error(`cap solver: ${r.issues.map((i) => i.message).join('; ')}`);
+  const values = new Float64Array(3 * constraints.length);
+  held.forEach((P, k) => {
+    values[3 * k] = P.x;
+    values[3 * k + 1] = P.y;
+    values[3 * k + 2] = P.z;
+  });
+  const cw = new Float64Array(S.cw.length);
+  solveFairInto(r.value, values, cw);
+  return surfaceFromHomogeneous({ u: S.u, v: S.v, cw });
 }

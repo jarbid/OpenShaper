@@ -365,11 +365,7 @@ function columnOf(b: Builder, i: number): void {
     extra = 2;
     solver = A.edgeSolver;
   }
-  const rep = solveFairInto(
-    solver,
-    v.subarray(0, 3 * (A.ncons + extra)),
-    b.col,
-  );
+  const rep = solveFairInto(solver, v.subarray(0, 3 * (A.ncons + extra)), b.col);
   if (rep.constraintResidual > b.residual) b.residual = rep.constraintResidual;
   b.cw.set(b.col, i * b.col.length);
 }

@@ -313,7 +313,16 @@ export function fitOutline(
   return r.value.curve;
 }
 
-/** A 1D law: adaptive to `tol` (knots == null) or on `knots`; flat at both crossings. */
+/** A law's value at a tip crossing, and whether its slope along s is zero there. */
+export interface LawEnd {
+  readonly value: number;
+  readonly flat: boolean;
+}
+
+/**
+ * A 1D law: adaptive to `tol` (knots == null) or on `knots`; flat at both crossings with the
+ * data's own end values, unless `pin` gives an end its value and slope rule.
+ */
 export function fitLaw(
   values: Float64Array,
   t: Today,
@@ -321,16 +330,20 @@ export function fitLaw(
   knots: ClampedBasis | null,
   tol: number,
   ends: 'flat' | 'zero' = 'flat',
+  pin?: Readonly<Partial<Record<0 | 1, LawEnd>>>,
 ): NurbsCurve<1> {
   const last = t.s.length - 1;
   const v0 = ends === 'zero' ? 0 : values[0]!;
   const v1 = ends === 'zero' ? 0 : values[last]!;
+  // each end: a value, and flat unless `pin` says otherwise
+  const end0: LawEnd = pin?.[0] ?? { value: v0, flat: true };
+  const end1: LawEnd = pin?.[1] ?? { value: v1, flat: true };
   const constraints: CurveConstraint<1>[] = [
-    { kind: 'point', t: 0, value: v0 },
-    { kind: 'point', t: 1, value: v1 },
-    { kind: 'derivative', t: 0, order: 1, value: 0 },
-    { kind: 'derivative', t: 1, order: 1, value: 0 },
+    { kind: 'point', t: 0, value: end0.value },
+    { kind: 'point', t: 1, value: end1.value },
   ];
+  if (end0.flat) constraints.push({ kind: 'derivative', t: 0, order: 1, value: 0 });
+  if (end1.flat) constraints.push({ kind: 'derivative', t: 1, order: 1, value: 0 });
   const r = approximateCurve(pick(values, entries), 1, {
     params: pick(t.s, entries),
     constraints,
