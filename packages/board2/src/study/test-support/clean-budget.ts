@@ -1,0 +1,27 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+/**
+ * Test-only: the one tolerance budget of the clean-model probe (docs/design/clean-model.md,
+ * section 7). Every tolerance the probe uses is here, in cm unless stated, so the budget can be
+ * read, and argued with, in one place.
+ *
+ * The budget runs end to end:
+ *
+ * - **Import.** Each design curve is fitted once, from today's board, to `curveFit` (a length) or
+ *   `lawFit` (a dimensionless number: a conic's rho, the apex fraction, a slope, a contour
+ *   drop). A dimensionless law's tolerance is chosen so that its effect on the surface is under
+ *   `curveFit`: a rho or an apex fraction off by 1e-3 moves a rail point by at most about 1e-3
+ *   times the rail's height or band (under 3 cm), so 0.03 mm.
+ * - **Construction.** Exact: the across solve meets its lines to the solver's own constraint
+ *   tolerance (geom's `DEFAULT_TOLERANCES.constraint`), far below anything here.
+ * - **Continuity.** The plan's target for a seam that is not a designed crease: a tangent angle
+ *   of at most `g1Degrees`; curvature jumps are reported, not judged.
+ */
+
+export const CLEAN_BUDGET = {
+  /** Fit of a length-valued design curve (the outline, a height law, the band), cm: 0.05 mm. */
+  curveFit: 0.005,
+  /** Fit of a dimensionless law (rho, apex, slope, contour drop). */
+  lawFit: 1e-3,
+  /** The largest tangent angle at a seam that is not a designed crease, degrees (one-model-plan.md, section 7). */
+  g1Degrees: 0.05,
+} as const;
