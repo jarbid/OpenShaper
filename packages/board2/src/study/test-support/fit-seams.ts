@@ -11,8 +11,8 @@
  *   between the net's normal there and the mirrored normal, and the jump between the cross
  *   iso's curvature vector and its mirror, which is twice its y part.
  *
- * Iso-curves within `poleGap` of a tip are skipped: the panel ranges collapse to a point there
- * (a pole), where neither measure is defined.
+ * The panel ranges collapse to a point at the tips (a pole), where neither measure is defined:
+ * such readings are counted as degenerate, and the caller reads the body and the ends apart.
  */
 import { isoCurve, knotContinuity, surfaceDerivatives } from '@openshaper/geom';
 import type { NurbsSurface } from '@openshaper/geom';
@@ -34,7 +34,7 @@ export function acrossSeams(
   S: NurbsSurface,
   lines: readonly { readonly name: string; readonly v: number }[],
   n: number,
-  poleGap: number,
+  sRange: readonly [number, number],
 ): SeamReading[] {
   return lines.map(({ name, v }) => {
     let angle = 0;
@@ -42,7 +42,7 @@ export function acrossSeams(
     let degenerate = 0;
     let count = 0;
     for (let j = 0; j <= n; j++) {
-      const s = poleGap + ((1 - 2 * poleGap) * j) / n;
+      const s = sRange[0] + ((sRange[1] - sRange[0]) * j) / n;
       const c = knotContinuity(isoCurve(S, 'u', s), v);
       if (c.degenerate) {
         degenerate++;

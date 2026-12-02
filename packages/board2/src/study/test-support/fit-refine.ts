@@ -61,6 +61,8 @@ export interface Refined {
   readonly why: 'met' | 'budget' | 'stalled' | 'passes';
   /** At the last pass: s spans marked, s spans refused (too few isos), v spans marked, iso fits that failed. */
   readonly marks: readonly number[];
+  /** s bisections each across range asked for (its point was the span's worst miss). */
+  readonly demand: readonly number[];
 }
 
 /** Index of the span of `b`'s distinct breaks `br` holding `t`. */
@@ -97,6 +99,7 @@ export function refineNet(layout: HalfLayout, d: SiteData, opts: RefineOptions):
   });
   const mult = opts.variant === 'G1' ? 2 : 1;
   let marks: number[] = [0, 0, 0, 0];
+  const demand = [0, 0, 0, 0];
   for (let pass = 0; ; pass++) {
     const no: NetOptions = {
       variant: opts.variant,
@@ -147,8 +150,8 @@ export function refineNet(layout: HalfLayout, d: SiteData, opts: RefineOptions):
       vSpans: vFracs.map((f) => f.length + 1),
     });
     const limit = opts.share * opts.target;
-    if (worst <= limit) return { net, opts: no, passes, why: 'met', marks };
-    if (pass + 1 >= opts.maxPasses) return { net, opts: no, passes, why: 'passes', marks };
+    if (worst <= limit) return { net, opts: no, passes, why: 'met', marks, demand };
+    if (pass + 1 >= opts.maxPasses) return { net, opts: no, passes, why: 'passes', marks, demand };
     // across floor per (iso, v span)
     const vBasisNow = vBasis(layout, vFracs, mult);
     const floor = new Float64Array(n);
@@ -191,10 +194,19 @@ export function refineNet(layout: HalfLayout, d: SiteData, opts: RefineOptions):
     marks = [0, 0, 0, failedIsos];
     const markS = new Set<number>();
     const markV = new Set<number>();
+    // which range holds the worst miss of each marked s span
+    const spanWorst = new Map<number, [number, number]>();
     for (let q = 0; q < n; q++) {
       if (dist[q]! <= limit) continue;
       if (floor[q]! >= 0.5 * dist[q]!) markV.add(spanOf(vBr, uv[2 * q + 1]!));
-      else markS.add(spanOf(sBr, uv[2 * q]!));
+      else {
+        const sp = spanOf(sBr, uv[2 * q]!);
+        markS.add(sp);
+        const v = uv[2 * q + 1]!;
+        let r = 0;
+        while (r + 1 < RANGES && v >= layout.breaks[r + 1]!) r++;
+        if (dist[q]! > (spanWorst.get(sp)?.[0] ?? 0)) spanWorst.set(sp, [dist[q]!, r]);
+      }
     }
     // bisect: s spans that keep `minIsos` isos in each half
     const nextS = [...sBreaks];
@@ -209,6 +221,7 @@ export function refineNet(layout: HalfLayout, d: SiteData, opts: RefineOptions):
         nextS.push(m);
         did = true;
         marks[0]!++;
+        demand[spanWorst.get(sp)![1]]!++;
       } else marks[1]!++;
     }
     const nextV = vFracs.map((f) => [...f]);
@@ -222,13 +235,13 @@ export function refineNet(layout: HalfLayout, d: SiteData, opts: RefineOptions):
       did = true;
       marks[2]!++;
     }
-    if (!did) return { net, opts: no, passes, why: 'stalled', marks };
+    if (!did) return { net, opts: no, passes, why: 'stalled', marks, demand };
     nextS.sort((x, y) => x - y);
     nextV.forEach((f) => f.sort((x, y) => x - y));
     const u = sBasis(nextS, opts.features, mult);
     const v = vBasis(layout, nextV, mult);
     if (u.count * v.count > opts.maxControls)
-      return { net, opts: no, passes, why: 'budget', marks };
+      return { net, opts: no, passes, why: 'budget', marks, demand };
     sBreaks = nextS;
     vFracs = nextV;
   }

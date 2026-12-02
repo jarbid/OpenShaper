@@ -41,7 +41,11 @@ export interface Kernel {
 /** Cell side (cm) of the triangle index: about the strips' width, so a query reads few cells. */
 export const INDEX_CELL = 1;
 
-export function kernelOf(board: RailsBoard): Kernel {
+/**
+ * A board as the kernel builds it. With `index` false the view mesh's triangle index is not
+ * built (it is only for distances to the mesh) and reading it throws.
+ */
+export function kernelOf(board: RailsBoard, index = true): Kernel {
   const r = buildRails(board);
   if (!r.ok) throw new Error(r.issues.map((i) => i.message).join('; '));
   const built = r.value;
@@ -53,7 +57,13 @@ export function kernelOf(board: RailsBoard): Kernel {
     built,
     mesh,
     strips: railStrips(mesh.panels),
-    index: triangleIndex(mesh.positions, mesh.indices, INDEX_CELL),
+    index: index
+      ? triangleIndex(mesh.positions, mesh.indices, INDEX_CELL)
+      : {
+          distance: () => {
+            throw new Error('kernelOf: built without its triangle index');
+          },
+        },
     length: built.xiMax - built.xiMin,
     plus,
     minus,

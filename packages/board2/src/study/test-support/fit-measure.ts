@@ -35,6 +35,9 @@ export const REGIONS = ['body', 'keys', 'band edge', 'apex', 'stringer', 'ends']
 export type Region = (typeof REGIONS)[number];
 
 /** cm: the ends, the seams' neighbourhood, the stringer's, a key's. */
+/** cm: a projection farther than this is rechecked by brute force. */
+const RECHECK = 0.02;
+
 export const NEAR = { end: 5, seam: 0.3, stringer: 0.5, key: 2 } as const;
 
 /** Count, max, 99th percentile and root mean square of a set of distances (cm). */
@@ -63,6 +66,8 @@ export interface RegionStats {
   readonly netToKernel: Readonly<Record<Region, Dev>>;
   /** Projections that did not converge (counted as far). */
   readonly failed: number;
+  /** Projections a brute-force search improved on. */
+  readonly rechecked: number;
   /** Where each direction's largest distance is: [distance, x, y, z] per region. */
   readonly worst: Readonly<Record<'kernelToNet' | 'netToKernel', Record<Region, number[]>>>;
 }
@@ -262,6 +267,34 @@ export function measureNet(
     return { z, scale: 1 / Math.hypot(1, gx, gy) };
   };
   let failed = 0;
+  let rechecked = 0;
+  /**
+   * A projection that reports more than `RECHECK` cm is checked by brute force over the whole
+   * width of the net, 0.02 either side of its s, on a 41 x 801 grid: near a pole Newton can stop
+   * on the wrong sheet. The smaller distance is kept.
+   */
+  const recheck = (P: Float64Array, uvOut: Float64Array, d: Float64Array): void => {
+    const vEnd = breaks[4]!;
+    for (let q = 0; q < d.length; q++) {
+      if (!(d[q]! > RECHECK)) continue;
+      const s0 = uvOut[2 * q]!;
+      let best = d[q]!;
+      for (let a = 0; a <= 40; a++) {
+        const s = Math.min(1, Math.max(0, s0 - 0.02 + (0.04 * a) / 40));
+        for (let b = 0; b <= 800; b++) {
+          const p = surfacePoint(S, s, (vEnd * b) / 800);
+          best = Math.min(
+            best,
+            Math.hypot(p.x - P[3 * q]!, p.y - P[3 * q + 1]!, p.z - P[3 * q + 2]!),
+          );
+        }
+      }
+      if (best < d[q]!) {
+        d[q] = best;
+        rechecked++;
+      }
+    }
+  };
   const empty = (): Record<Region, number[]> =>
     Object.fromEntries(REGIONS.map((r) => [r, [0, 0, 0, 0]])) as Record<Region, number[]>;
   const worst = { kernelToNet: empty(), netToKernel: empty() };
@@ -308,6 +341,7 @@ export function measureNet(
     const outUV = new Float64Array(2 * n);
     const outD = new Float64Array(n);
     failed += projectPointsToSurfaceInto(S, P, outUV, outD, { seeds });
+    recheck(P, outUV, outD);
     for (let q = 0; q < n; q++) {
       k2n[meta[q]!].push(outD[q]!);
       note('kernelToNet', meta[q]!, outD[q]!, P[3 * q]!, P[3 * q + 1]!, P[3 * q + 2]!);
@@ -348,6 +382,7 @@ export function measureNet(
     const outUV = new Float64Array(2 * n);
     const outD = new Float64Array(n);
     failed += projectPointsToSurfaceInto(S, P, outUV, outD, { seeds: Float64Array.from(seeds) });
+    recheck(P, outUV, outD);
     for (let q = 0; q < n; q++) {
       k2n[meta[q]!].push(outD[q]!);
       note('kernelToNet', meta[q]!, outD[q]!, P[3 * q]!, P[3 * q + 1]!, P[3 * q + 2]!);
@@ -395,5 +430,5 @@ export function measureNet(
   }
   const out = (m: Record<Region, number[]>): Record<Region, Dev> =>
     Object.fromEntries(REGIONS.map((r) => [r, devOf(m[r])])) as Record<Region, Dev>;
-  return { kernelToNet: out(k2n), netToKernel: out(n2k), failed, worst };
+  return { kernelToNet: out(k2n), netToKernel: out(n2k), failed, rechecked, worst };
 }
