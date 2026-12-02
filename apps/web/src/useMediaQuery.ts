@@ -64,11 +64,11 @@ export function useIsPhone(): boolean {
  * (`workspace/ViewOnlyWorkspace.tsx`), which is the board, its looks and its specs.
  *
  * This is the one place that says which screens those are, so the answer changes in one
- * line. Today it is the width test alone, which is narrower than {@link useIsPhone} on
- * purpose: a screen that is wide but short (a phone held sideways, or a desktop window
- * dragged short) is a phone to `useIsPhone` and keeps the view tabs, which edit. Taking
- * editing away from a screen is a larger step than giving it a different layout, so the
- * height arm is left out.
+ * line. It is the width test alone, which is narrower than {@link useIsPhone} on purpose:
+ * a screen that is wide but short (a phone held sideways, or a desktop window dragged
+ * short) is a phone to `useIsPhone` and keeps the view tabs, which edit. Taking editing
+ * away from a screen is a larger step than giving it a different layout, so the height arm
+ * is left out.
  *
  * What the width alone cannot tell apart: a phone from a desktop window dragged narrower
  * than 640px (both get this layout), and a phone held sideways from a desktop window
