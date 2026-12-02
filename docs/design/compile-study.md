@@ -358,23 +358,37 @@ Every number is marked **M** (measured here), **D** (from a document) or **A** (
 
 ### Summary
 
-**Verdict: on mirror boards the Patches can be the model by a fit, at about 0.05 mm in the body and 0.2 mm at the tips, with 1.8k to 2.3k control points per half. The plan's targets are not met.**
+**Verdict: on mirror boards the Patches can be the model by a fit. At the owner's smoothness bar (G2 except designed creases) the net is about 1.5k control points per half (3.1k for a board), 0.10 to 0.15 mm from today's loft on the rail, and 0.5 to 0.9 mm from it at the tips. The plan's targets (300 to 800 points, 0.02 to 0.05 mm) are not met.**
 
-- **The 0.02 mm held-out maximum is not reached** on any board at any size tried (up to 4.2k per half, 8.3k for the board). In the body the 99th percentile is 0.008 to 0.014 mm. What is not met:
-  - **The maximum is capped by the kernel itself.** Its panels carry crease lines inside the band edge: the station chains' corners, a slope step of up to 1.0 to 1.9 degrees within 0.01 cm. They hold a smooth net 0.05 to 0.13 mm off.
-  - **The kernel exists along the loop only at its samples.** The net cannot resolve the loop more finely than the 1.07 cm between the samples the fit uses.
-- **The ends stay at about 0.2 mm (shortboard).** The panel ranges collapse to a pole at each tip, and the kernel's tip limits (lfs-limited band, the `bandMin` floor) change faster along the loop than the samples resolve.
-- **G2 costs 0.1 to 0.15 mm on the shortboard's rail and does not fall to zero.** Measured on the same knots as G1: about 0.10 to 0.15 mm at the apex and in the blends, and 0.02 to 0.03 mm at the band edges. Its held-out maximum is 0.12 to 0.14 mm at the band edge and apex, against 0.06 and 0.03 for G1. The cost is the kernel's own curvature steps (up to 3 to 5 1/cm in the body, 14 to 23 at the ends) being smoothed. The funboard's cost is smaller: 0.05 to 0.08 mm.
-- **Size: 3.6k to 4.6k control points for a mirror board** (two half nets), against today's STEP fit at 9.9k (**M**; 7.9k to 12.3k **D**) for 0.13 to 0.19 mm by the same distance tool. The plan's 300 to 800 (**A**, the framework's estimate) is off by a factor of 5 to 6.
-- **Time: about 0.5 s per solve at 1.8k control points**, more as the net grows, and the factor is rebuilt every time. An edit costs about 60 ms of kernel build, 6 to 8 ms of kernel evaluation and 470 to 510 ms of fit. That is 17 times the 30 ms drag budget, unoptimised. `geom` cannot reuse a factor when only the data change.
-- **Locality is the kernel's, not better.** A station or band key moves controls across the same span the loft itself moves. An outline edit re-samples the whole loop, so every site slides and every control moves. A small edit gives a proportionally small change (net change / kernel change 0.99 to 1.04).
-- **STEP is exact from the net, with no second fit.** OpenCascade reads it as one valid closed solid: 352 kB, no tolerance growth.
-- **What breaks.**
-  - **The swallow's notch.** The half-loop's band edge is not monotone in x along the notch wall, so the stringer pairing folds there: 1.6 to 2.6 mm. The notch needs its own patch, as the brief anticipated.
-  - **The asymmetric board.** It is not fitted: two halves with different loop parameters cannot share one stringer B-spline in this layout.
-  - **Creases.** None was designed on the boards fitted. The kernel's undesigned kinks are smoothed: the panel crease lines, and the laws held flat past the last key (a 0.9 to 1.9 degree tangent step along x).
+The G1 net is the better fit and the worse surface. It reaches 0.05 mm in the body with 1.8k control points per half (a third of today's STEP fit's count, at a third of its error), but its band-edge curvature jumps are 6 to 30 times today's loft's own (27 to 129 1/cm against 3.9 to 4.6), and no position number shows them. It does not meet the bar. The G2 net does.
 
-**Principle 2.** Under Way 2 the net is the one surface every view, spec and export reads, and the analytic loft becomes the compiler's input. The cost is that the model is 0.05 to 0.2 mm (G1) or 0.1 to 0.5 mm (G2) away from the loft the editor's numbers describe, and the distance is decided by the fit, not by construction. It is an exception the owner has to grant. Its size is set less by the fit than by three things in today's kernel:
+**The G2 net (M, shortboard, on the 0.1 mm G1 knots, 1,530 controls per half)** held out: body 0.127 mm (p99 0.017), band edge 0.141, apex 0.130, keys 0.056, **ends 0.88 (p99 0.47)**. On the 0.02 mm knots (3,723 per half) body 0.112, band edge 0.124, apex 0.112, ends 0.53. The cost falls slowly with knot density and does not reach zero; the G2 net's own refinement stalls at 3.4k to 4.7k per half with the same figures, and at 4.7k its body rippled to 0.55 mm. The funboard's cost is smaller: 0.05 to 0.08 mm (G2 on the G1 knots).
+
+**What the fit cannot reach, and why.**
+
+- **The 0.02 mm held-out maximum is not reached** on any board at any size tried (up to 4.2k per half, 8.3k for the board). In the body the 99th percentile is 0.008 to 0.014 mm. The maximum is capped by the kernel itself:
+  - its panels carry crease lines inside the band edge (the station chains' corners), a slope step of up to 1.0 to 1.9 degrees within 0.01 cm, which hold a smooth net 0.05 to 0.13 mm off;
+  - the kernel exists along the loop only at its samples, so the net cannot resolve the loop more finely than the 1.07 cm between the samples the fit uses.
+- **The ends.** The panel ranges collapse to a pole at each tip, and the kernel's tip limits (the lfs-limited band, the `bandMin` floor) change faster along the loop than the samples resolve. The G1 net holds the shortboard's ends at about 0.2 mm (0.42 at one tail-tip point), the G2 net at 0.5 to 0.9 mm, the funboard's at 0.06 mm (its pin tail is 1.2 cm thick).
+- **Size against today's STEP fit** (M, same distance tool): 9.9k control points for 0.13 to 0.19 mm (D: 7.9k to 12.3k across boards). The plan's 300 to 800 (A, the framework's estimate) is not reached: 3.1k for a board at G2 and 3.6k to 4.6k at G1 are about 4 to 6 times its upper figure.
+
+**Time (M): about 0.5 s per solve at 1.8k control points, because `geom` rebuilds the factor on every call.** An edit measured here takes about 570 ms: 58 to 68 ms of kernel build and mesh (the harness's; the data sites need only the panels and the strip places, so a minimal path is cheaper, and it was not measured), 6 to 8 ms of kernel evaluation and 470 to 510 ms of fit. That is about 19 times the 30 ms drag budget with `geom` as it is. A re-solve with new data on a cached factor (two banded triangular solves per coordinate) is what would meet the budget; it is **assumed (A), not measured**, because `geom` does not expose it. The 570 ms measures `geom` today. It is not a verdict on the route.
+
+**Locality is the kernel's, not better.** A station or band key moves controls across the same span the loft itself moves. An outline edit re-samples the whole loop, so every site slides and every control moves. A small edit gives a proportionally small change (net change over kernel change 0.99 to 1.04).
+
+**STEP is exact from the net, with no second fit.** OpenCascade reads it as one valid closed solid: 352 kB, no tolerance growth.
+
+**What every patch route pays, whatever the intent model.** None of these is a limit of a fit; each is a layout decision (6b):
+
+- the swallow's notch needs its own patch (the half-loop's band edge is not monotone in x along the notch wall, so the stringer pairing folds there by 1.6 to 2.6 mm);
+- the asymmetric board's channel lips are iso-lines only if the across parameter is the distance in from the band edge (only its plus half was fitted, at 4,028 controls; it stalled at 0.49 mm with a body maximum of 2.9 mm at the lips), and its two halves, with different loop parameters, cannot share one stringer B-spline without a design decision;
+- today's boards carry kinks nobody designed (next point). Any G2 model departs from them by 0.05 to 0.15 mm, once. A clean intent model pays that at import. A fit keeps paying it, because the loft stays the definition of the intent.
+
+**Today's kinks, visible in the Zebra look now (M).** On every board the laws are held flat past the last key, so they are only C0 there (a 0.9 to 1.9 degree tangent step along x). The station chains' corners leave crease lines inside the panels: up to 1.03 degrees on the shortboard's deck and 1.78 on its bottom, 8.25 degrees at the asymmetric board's channel lips. Neither is designed, and neither is changed here: a change is kernel math and goes through the kernel-math process.
+
+**What separates the routes (not settled by these numbers):** the per-edit path (a re-fit, against exact construction); whether the loft stays as the compiler's input or goes; principle 2; and the cost of changing the document and the editor's steps.
+
+**Principle 2.** Under Way 2 the net is the one surface every view, spec and export reads, and the analytic loft becomes the compiler's input. The cost is that the model is 0.05 to 0.2 mm (G1) or 0.1 to 0.9 mm (G2) away from the loft the editor's numbers describe, and the distance is decided by the fit, not by construction. It is an exception the owner has to grant. Its size is set less by the fit than by three things in today's kernel:
 
 - the crease lines inside the panels;
 - the sampled loop;

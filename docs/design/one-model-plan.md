@@ -19,6 +19,17 @@ Prepared 2026-11-30 on `experiment/nurbs-overhaul` at `aaeb4d1`. **Phase 0 (sect
 >
 > **To confirm, in these words, before Phase 2:** under Way 2 the analytic loft becomes the compiler's input and no view, spec or export reads it; the fitted patches are the one surface definition, and the fit residual is part of the model. That is how "the patches are the model" sits with principle 2, and it is the owner's call, not yet made.
 
+> **Update 2026-12-02: stage 6 (the least-squares fit) is in** (`docs/design/compile-study.md`, "Stage 6"; the studies are in `packages/board2/src/study/`). **Way 2 works as an approximation and does not, by itself, meet the owner's bar.** Measured on the Shortboard, the funboard and the swallow, and on the asymmetric board's plus half:
+>
+> - **At G2, the owner's bar:** about 1.5k control points per half (3.1k for a board), 0.10 to 0.15 mm from today's loft on the rail, and 0.5 to 0.9 mm at the tips. **At G1** 1.8k per half reach 0.05 mm in the body, but the net's seam curvature jumps are 6 to 30 times today's loft's own, so it fails "measured smoothness". The plan's 300 to 800 points and 0.02 to 0.05 mm are not met, and 0.02 mm is not reached at any size.
+> - **A floor under both:** today's own kinks (the laws are only C0 past the last key; crease lines inside the panels, up to 1.8 degrees, and 8.25 at the asymmetric board's channel lips) hold any smooth net 0.05 to 0.13 mm off. They are visible in the Zebra look now. Changing them is kernel math, and has not been asked for.
+> - **Edits:** about 570 ms with `geom` as it is (it rebuilds its factor on every call). A re-solve on a cached factor that would meet 30 ms is assumed, not measured.
+> - **STEP** from the net is exact, with no second fit: OpenCascade reads one valid closed solid.
+> - **What every patch route pays**, not only a fit: the swallow's notch needs its own patch; channel lips need an across parameter measured in from the band edge; two different halves need a shared stringer parameter.
+> - **What separates the routes:** the per-edit path (a re-fit against exact construction), whether the loft stays as the compiler's input, principle 2, and the cost of changing the document and the editor's steps. The clean-model route (exact construction on a new intent model, today's boards brought in by one fit) is **not measured**. The example board's 144 points are no evidence for real boards, and the import fit is that route's main risk; stage 6's G2 numbers are the best proxy for its cost.
+>
+> **The question for the owner:** are you willing to change the document model and rebuild the Deck, Bottom and Rails steps? **Yes:** the next measurement is a clean-model spike on real boards, judged by the import deviation, the edit time and a G2 inspector. **No:** it is Way 2 at G2, and the next measurement is a cached-factor re-solve in `geom`.
+
 ## 1. The short version
 
 1. **Make the surface one exact NURBS B-rep, built by construction from the design intent. Nothing fitted, nothing sampled.** Mesh, volume, specs, sections, STEP and the analysis views all read it. This is how pro CAD works, and it is the only reading that satisfies `.claude/CLAUDE.md` principle 2 (one surface definition) without an exception. A two-part study confirms it before the engine is touched (section 4). _(2026-12-02: the study did not confirm it on today's document; see the update above.)_
@@ -99,11 +110,11 @@ _Kernel-math note (as `CLAUDE.md` requires)._ Formulation: above. Continuity: C2
 
 **Table 3: the ways against the constraints** (M = measured, A = asserted by a document, ? = unknown).
 
-|       | Principle 2          | At most 30 ms                           | Exact STEP  | Accuracy              | Control points   |
-| ----- | -------------------- | --------------------------------------- | ----------- | --------------------- | ---------------- |
-| Way 1 | Yes, by construction | ? (a skin is a few small banded solves) | Yes, no fit | Exact by construction | ? (study)        |
-| Way 2 | Needs your exception | ? (A: one factored solve per drag)      | A: yes      | A: 0.02 to 0.05 mm    | A: 300 to 800    |
-| Way 3 | Needs your exception | M: yes except long boards               | No, a fit   | M: 0.4 mm             | M: 7.9k to 12.3k |
+|       | Principle 2                                               | At most 30 ms                                                       | Exact STEP                          | Accuracy                                                          | Control points                                             |
+| ----- | --------------------------------------------------------- | ------------------------------------------------------------------- | ----------------------------------- | ----------------------------------------------------------------- | ---------------------------------------------------------- |
+| Way 1 | Yes, by construction                                      | ? (a skin is a few small banded solves)                             | Yes, no fit                         | Exact by construction                                             | ? (study)                                                  |
+| Way 2 | Needs your exception (M: the loft becomes compiler input) | M: 570 ms with `geom` as it is; A: one cached-factor solve per drag | M: yes, from the net, no second fit | M: 0.10 to 0.15 mm at G2 (0.05 mm body at G1); tips 0.2 to 0.9 mm | M: 1.5k per half at G2 (3.1k a board); 1.8k per half at G1 |
+| Way 3 | Needs your exception                                      | M: yes except long boards                                           | No, a fit                           | M: 0.4 mm                                                         | M: 7.9k to 12.3k                                           |
 
 **The study (two parts, no UI, no format change).** _Part 1, measurement:_ build three boards (a shortboard, the Funboard, the channels board) the Way 1 and Way 2 ways in a worktree, with `geom` pieces. Report build time per edit, control points, G1 and G2 along every edge by `continuity.ts`, the difference from today's loft (the surfaces must agree to 0.5 mm or the difference is explained), behaviour at a notch and a pin tail, and a STEP the OpenCascade check reads. Success for Way 1: at most 2,000 control points (1,000 without channels), at most 10 ms warm, G1 within 0.05 degrees at every joint, no holes at the tips. _Part 2, paper:_ what crown(x) and rocker-plus-contours would mean for the file format, the converter from stations, and the Deck and Bottom steps (it sizes decision 3 below).
 
@@ -163,13 +174,13 @@ Every slice leaves the branch green and is proved by lint, typecheck, `turbo run
 
 ## 9. Decisions that are yours
 
-1. **The surface definition.** Way 1, exact construction; Way 2, the framework's fit; or Way 3, as built. The study's stages 1 and 2 do not support Way 1 on today's document, and they tie this decision to the intent model (stations against fields, the meaning of `band` and `tuck`), so it is now one decision with that one. It gates Phase 2 only.
+1. **The surface definition.** Way 1, exact construction; Way 2, the framework's fit; or Way 3, as built. The study's stages 1 and 2 do not support Way 1 on today's document, and they tie this decision to the intent model (stations against fields, the meaning of `band` and `tuck`), so it is now one decision with that one. Stage 6 has measured Way 2 (see the update at the top): it works at about 0.1 to 0.15 mm and 1.5k control points per half at G2, with the edit speed still unmeasured, and the clean-model route is the one not measured. **The question that settles which measurement comes next: are you willing to change the document model and rebuild the Deck, Bottom and Rails steps?** It gates Phase 2 only.
 2. **`.brd` export.** Drop it and keep the import (recommended: it needs a sampled classic board, which is the fourth representation); or keep it as a labelled legacy export, which keeps the classic projection alive. This gates slice 1b's last step.
 3. **Licence and wording.** Keep GPL-3.0-or-later and let me draft the `NOTICE.md` rewrite and new copy for your approval (recommended); or take it further with advice outside this project. This gates any edit to `NOTICE.md`, `README.md`, marketing and help text; nothing else.
 
 Deferred: how far creases go, a delta layer, a machine profile. Stations against fields is no longer separable from decision 1 (see the update at the top).
 
-**Next, unless the owner says otherwise:** the stage 6 measurement of the study (the constrained least-squares fit of today's loft on the same boards, which is the only route that changes no document; the owner chose to measure it first), and the owner's decision on the view-only layout's predicate (slice 1a is built; the tabbed layout's removal depends on that decision). Stages 3 to 5 of the study (tips and notch, the other boards and STEP, the paper on fields) wait for the owner's say. Pushing the archive tag also waits for one.
+**Next, unless the owner says otherwise:** the owner's answer to the question in decision 1 (it decides the next measurement: a clean-model spike, or a cached-factor re-solve in `geom`), and the owner's decision on the view-only layout's predicate (slice 1a is built; the tabbed layout's removal depends on that decision). Stages 3 to 5 of the study (tips and notch, the other boards and STEP, the paper on fields) wait for the owner's say, though stage 6 has already covered the other boards and a STEP. Pushing the archive tag also waits for one.
 
 ## 10. Method and limits
 
