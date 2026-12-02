@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 /**
  * The workspace in the whole app: with the NURBS and rails switches on and a rails board open, the main area
- * is the design list over the board and the drawing, not the view tabs; with the rails engine off, or on a
- * phone, the tabs and the views are as they always were. The switches are on in the defaults, so a profile
- * with nothing saved opens in the workspace (a phone, in the tabs with the rails engine).
+ * is the design list over the board and the drawing, not the view tabs; with the rails engine off the tabs
+ * and the views are as they always were, and on a phone the board is shown and not edited
+ * (`App.view-only.test.tsx` is that layout). The switches are on in the defaults, so a profile with nothing
+ * saved opens in the workspace (a phone, in the view-only layout).
  *
  * Lives in its own file: the stores are module singletons and these tests need the pristine "no board loaded
  * yet" state `App` sees on a first visit.
@@ -111,14 +112,15 @@ describe('with nothing saved: the defaults', () => {
     expect(localStorage.getItem('bs.settings')).toBeNull();
   }, 60_000);
 
-  it('give a phone the view tabs with the rails engine, since the workspace is not for a phone', async () => {
+  it('give a phone the view-only layout, since the workspace is not for a phone and a phone does not edit', async () => {
     setTier('phone');
     render(<App />);
     await editorReady();
     await waitFor(() => expect(activeStore.target).toBe(railsStore), { timeout: 30_000 });
-    expect(screen.getByRole('group', { name: 'Views' })).toBeTruthy();
+    expect(await screen.findByTestId('view-only-layout')).toBeTruthy();
+    expect(screen.queryByRole('group', { name: 'Views' })).toBeNull();
     expect(screen.queryByRole('navigation', { name: 'Design steps' })).toBeNull();
-    expect(screen.getByRole('dialog', { name: 'Board panels' })).toBeTruthy();
+    expect(screen.queryByRole('dialog', { name: 'Board panels' })).toBeNull();
   }, 60_000);
 });
 
@@ -545,18 +547,19 @@ describe('with the rails engine off', () => {
 });
 
 describe('on a phone', () => {
-  it('keeps the view tabs, the views and the sheet for a rails board', async () => {
+  it('shows the board and not the view tabs, the views or the sheet, for a rails board', async () => {
     setTier('phone');
     saveSettings({ ...DEFAULT_SETTINGS, nurbsEngine: true, surfaceEngine: 'rails' });
     render(<App />);
     await editorReady();
     openFile(railsFile);
     await waitFor(() => expect(activeStore.target).toBe(railsStore));
-    expect(screen.getByRole('group', { name: 'Views' })).toBeTruthy();
+    expect(await screen.findByTestId('view-only-layout')).toBeTruthy();
+    expect(views()).toBeNull();
     expect(screen.queryByRole('navigation', { name: 'Design steps' })).toBeNull();
     press('3');
-    expect(heading('Rocker (deck + bottom)')).toBeTruthy();
-    expect(screen.getByRole('dialog', { name: 'Board panels' })).toBeTruthy();
+    expect(screen.queryByRole('heading', { name: 'Rocker (deck + bottom)' })).toBeNull();
+    expect(screen.queryByRole('dialog', { name: 'Board panels' })).toBeNull();
   });
 
   it('gets the workspace back, on the step it had, when the window grows', async () => {
@@ -564,9 +567,11 @@ describe('on a phone', () => {
     fireEvent.click(entry('Rails'));
     act(() => setTier('phone'));
     expect(screen.queryByRole('navigation', { name: 'Design steps' })).toBeNull();
-    expect(screen.getByRole('group', { name: 'Views' })).toBeTruthy();
+    expect(views()).toBeNull();
+    expect(screen.getByTestId('view-only-layout')).toBeTruthy();
     act(() => setTier('tablet'));
     expect(views()).toBeNull();
+    expect(screen.queryByTestId('view-only-layout')).toBeNull();
     expect(current()).toEqual(['Rails']);
   });
 });

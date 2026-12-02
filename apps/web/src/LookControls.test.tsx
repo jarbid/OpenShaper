@@ -125,6 +125,24 @@ describe('the Look menu', () => {
     expect(realistic.getByRole('menuitem', { name: 'Board colour' })).toBeTruthy();
   });
 
+  it('describes Patches as a tap chooses a part, and in the view-only layout without that', () => {
+    const patchesHint = () =>
+      within(lookMenu()).getByRole('menuitemradio', { name: 'Patches' }).getAttribute('title');
+    const normal = setup();
+    fireEvent.click(lookButton());
+    expect(patchesHint()).toMatch(/Tap it to choose one/);
+    normal.unmount();
+
+    setup({}, { viewOnly: true });
+    fireEvent.click(lookButton());
+    expect(patchesHint()).toMatch(/painted by its parts/);
+    expect(patchesHint()).not.toMatch(/tap/i);
+    // every other row says what it always did
+    expect(
+      within(lookMenu()).getByRole('menuitemradio', { name: 'Zebra' }).getAttribute('title'),
+    ).toMatch(/Stripes/);
+  });
+
   it('marks the current look, and the current light, and no other', () => {
     setup({ analysis: 'zebra', lighting: 'shaping-bay' });
     fireEvent.click(lookButton());
