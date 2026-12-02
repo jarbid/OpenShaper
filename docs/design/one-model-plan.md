@@ -2,9 +2,17 @@
 
 Prepared 2026-11-30 on `experiment/nurbs-overhaul` at `aaeb4d1`. **Phase 0 (section 6) was done on 2026-12-01; everything after it is still a plan.** The measurements below are from `aaeb4d1`. The plan answers three asks: ways to reach pro-level surface modelling, a simpler and faster geometry model, and cutting the BoardCAD link.
 
+> **Update 2026-12-02: stages 1 and 2 of the compile study are in** (`docs/design/compile-study.md`, with the studies in `packages/board2/src/study/`). **Way 1, as specified below, does not hold on today's document.** Each failure names something that would have to change first.
+>
+> - **The curves.** The deck, bottom and outline are free-form parametric chains, not B-splines in x, and the outline is vertical at both tips. An exact product form needs them fitted (64 intervals: 0.08 mm in the body, 0.55 mm at the end stations). The Shortboard's panels then cost 3,300 to 10,600 control points each, against 2,000 for the whole board, and 0.7 to 2.8 s to build (study code, not optimised: the control-point count is the firmer figure).
+> - **The stations.** Their curves have different knot structures, so blending them at equal parameter folds the bottom near the tucked edges (172 to 180 degrees) and misses G1 on the deck by up to 0.58 degrees. Today's loft blends at equal u and never meets this.
+> - **The rail.** As the kernel builds it, the strip is exact across (a conic) and not along the loop: it reaches the recipe through a unit normal, a height-field inverse, a soft minimum and clamps. An exact strip exists in the section plane, at along-board degree 18 to 24 and undefined at the tips, and it changes what `band` and `tuck` mean (measured across the board, not square to the outline).
+>
+> What this changes. Exactness is cheap when the model is built for it (an example board with absolute-centimetre laws and one shared section profile came to 144 control points per half and about 1 ms; it had no tips, no rail ring and one section family, so it proves the arithmetic, not feasibility on real boards) and too expensive when retrofitted to today's free-form chains. So **the surface definition (decision 1) and the intent model (stations against fields, design curves that are B-splines with one knot structure, the meaning of `band` and `tuck`) are one decision, not two.** Phase 2 is not ready. Phases 0 and 1 and the continuity inspector are unaffected. The study has not tried Way 2; the next measurement is the constrained least-squares fit of today's loft, with fairness, on the same boards. The text below is the plan as written on 2026-11-30 and is kept for the record.
+
 ## 1. The short version
 
-1. **Make the surface one exact NURBS B-rep, built by construction from the design intent. Nothing fitted, nothing sampled.** Mesh, volume, specs, sections, STEP and the analysis views all read it. This is how pro CAD works, and it is the only reading that satisfies `.claude/CLAUDE.md` principle 2 (one surface definition) without an exception. A two-part study confirms it before the engine is touched (section 4).
+1. **Make the surface one exact NURBS B-rep, built by construction from the design intent. Nothing fitted, nothing sampled.** Mesh, volume, specs, sections, STEP and the analysis views all read it. This is how pro CAD works, and it is the only reading that satisfies `.claude/CLAUDE.md` principle 2 (one surface definition) without an exception. A two-part study confirms it before the engine is touched (section 4). _(2026-12-02: the study did not confirm it on today's document; see the update above.)_
 2. **Collapse to one pipeline first, then swap the surface underneath it.** About 20k lines of "old layers", and an as-yet-unsplit part of 22k lines of web code the new editor does not reach, are there because three generations of the board model are still in the repo. Removing them is decision-light and makes the surface swap small and measurable.
 3. **BoardCAD becomes an importer and nothing else.** The link has four strands that need different handling: code and model, files, licence, and wording (section 5). Only the first needs no decision from you.
 4. **Pro features come after, ordered by value per line:** a continuity inspector (small, the code exists and nothing calls it), creases, more contours and tails, then the question of fields against stations (section 4, table 3).
@@ -62,7 +70,7 @@ Method and limits are in section 10. Lines are TypeScript lines, tests and bench
 
 All three ways can sit behind the same reader boundary (section 6), so the choice can be made on evidence.
 
-**Way 1, recommended: the surface is built exactly from the intent.** Every ingredient of the deck and bottom panel is a B-spline, so the panel is one:
+**Way 1, recommended on 2026-11-30 (not supported on today's document by the study of 2026-12-02): the surface is built exactly from the intent.** Every ingredient of the deck and bottom panel is a B-spline, so the panel is one:
 
 `S(x, t) = ( x,  w(x)·U(x, t),  R(x) + T(x)·V(x, t) )`
 
@@ -146,13 +154,13 @@ Every slice leaves the branch green and is proved by lint, typecheck, `turbo run
 
 ## 9. Decisions that are yours
 
-1. **The surface definition.** Way 1, exact construction (recommended, the study confirms it); Way 2, the framework's fit; or Way 3, as built. This gates Phase 2 only.
+1. **The surface definition.** Way 1, exact construction; Way 2, the framework's fit; or Way 3, as built. The study's stages 1 and 2 do not support Way 1 on today's document, and they tie this decision to the intent model (stations against fields, the meaning of `band` and `tuck`), so it is now one decision with that one. It gates Phase 2 only.
 2. **`.brd` export.** Drop it and keep the import (recommended: it needs a sampled classic board, which is the fourth representation); or keep it as a labelled legacy export, which keeps the classic projection alive. This gates slice 1b's last step.
 3. **Licence and wording.** Keep GPL-3.0-or-later and let me draft the `NOTICE.md` rewrite and new copy for your approval (recommended); or take it further with advice outside this project. This gates any edit to `NOTICE.md`, `README.md`, marketing and help text; nothing else.
 
-Deferred until the study reports: stations against fields, how far creases go, a delta layer, a machine profile.
+Deferred: how far creases go, a delta layer, a machine profile. Stations against fields is no longer separable from decision 1 (see the update at the top).
 
-**Next, unless the owner says otherwise:** slice 1a (the view-only phone layout), which the tabbed layout's removal depends on, and the compile study, which needs no UI. Both wait for a go. Pushing the archive tag also waits for one.
+**Next, unless the owner says otherwise:** slice 1a (the view-only phone layout, under way), and a stage 6 of the study: the constrained least-squares fit of today's loft on the same boards, which is the only route that changes no document. Stages 3 to 5 of the study (tips and notch, the other boards and STEP, the paper on fields) wait for the owner's say. Pushing the archive tag also waits for one.
 
 ## 10. Method and limits
 
