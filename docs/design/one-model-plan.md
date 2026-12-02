@@ -16,6 +16,8 @@ Prepared 2026-11-30 on `experiment/nurbs-overhaul` at `aaeb4d1`. **Phase 0 (sect
 > - **Measure the fit first.** Nothing changes in the editor until the least-squares fit of today's surface has been measured on the same boards (control points against deviation at 0.1, 0.05 and 0.02 mm; stage 6 of the compile study). The exact route (redefining the design curves) stays the other candidate; the owner chooses with the numbers.
 > - **Smoothness bar: G2 except designed creases.** No curvature step at any seam or along the rail, except at a hard edge the shaper designed (a hard rail edge, a notch edge). The rail's keyed laws, today monotone cubics that let curvature step at a key, would have to be smoother.
 > - **Priorities, all four:** an exact STEP for CNC, measured smoothness (a G1/G2 inspector on every seam), real creases (vee crest, chines, channel lips as true edges), and fast edits (drag to pixels within 30 ms, long boards included).
+>
+> **To confirm, in these words, before Phase 2:** under Way 2 the analytic loft becomes the compiler's input and no view, spec or export reads it; the fitted patches are the one surface definition, and the fit residual is part of the model. That is how "the patches are the model" sits with principle 2, and it is the owner's call, not yet made.
 
 ## 1. The short version
 
