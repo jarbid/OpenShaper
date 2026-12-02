@@ -285,12 +285,14 @@ function timePart(p: Probe, file: string, title: string): void {
 
 function netPart(p: Probe, file: string): void {
   const S = p.net;
-  const m = measureNet(p.layout, p.k, S, p.seeds.points, p.seeds.uv, p.heldSamples, {
-    grid: 1,
-    stripSteps: 16,
-    netSteps: 12,
-  });
-  emit(file, regionTable('import cost: today -> clean net', m));
+  if (env('CLEAN_MEASURE', '1') === '1') {
+    const m = measureNet(p.layout, p.k, S, p.seeds.points, p.seeds.uv, p.heldSamples, {
+      grid: 1,
+      stripSteps: 16,
+      netSteps: 12,
+    });
+    emit(file, regionTable('import cost: today -> clean net', m));
+  }
   constructionChecks(p, file);
   seamChecks(p, file);
   railChecks(p, file);

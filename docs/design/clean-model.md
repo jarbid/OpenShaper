@@ -245,7 +245,46 @@ That is about 9,000 lines whose write paths change, in a workspace of 9.7k and a
 
 ## 7. Kernel-math note
 
-Formulation, continuity class, nose, tail, stringer and apex, assumptions, failure modes, one tolerance budget.
+Written to `.claude/CLAUDE.md`'s "Changing kernel math". The probe's code is `packages/board2/src/study/test-support/clean-net.ts` (the rules and the solve) and `clean-curves.ts` (the import fits).
+
+**In one paragraph, for the owner to say back.** Each half of the board is one bicubic B-spline sheet. Along the board its columns follow the outline's control points; across, each column is the smoothest cubic through a fixed list of points (the stringer, the contour lines, the band edge, the rail's conic points, the apex, the tuck's, the bottom's) that stands square to the stringer at both ends and vertical at the apex. Every one of those points is computed from that column's own design numbers by a closed formula. Because the same smoothing is applied to every column, and the smoothing is linear, each design line lies on the sheet exactly, all the way along. Because the sheet is one B-spline with single knots, it is curvature-continuous everywhere, so every seam is G2 without being checked into place.
+
+**Formulation.** With `N_i(s)` the cubic B-spline basis on `K` and `M_j(v)` the across basis, the half net is
+
+`N(s, v) = Σ_i Σ_j N_i(s) M_j(v) P_ij`, with `P_i• = A · L_i + 0`,
+
+where `L_i` stacks the column's line points (rules 2 to 4 of section 2, closed-form in column `i`'s control values and its outline normal) and `A` is the linear map "least `∫ |c''(v)|² dv` subject to `c(v_l) = L_il` for every line `l`, `c'(v) ∥ y` at both stringers and `c'(v_apex) ∥ z`". `A` is computed once per board (`prepareFairSolver`, factor of the constrained system) and applied per column (`solveFairInto`). Since `A` is linear and the same for every column, `N(s, v_l) = Σ_i N_i(s) L_il`: line `l`, exactly.
+
+**Continuity class.**
+
+- Along `s`: C2 (cubic, simple knots), so G2 along the rail through every key and zone end. A triple knot (C0) only where a corner is designed hard.
+- Across `v`: C2 (cubic, simple knots at every line), so the band edges, the apex and the tuck edge are G2 seams. A designed crease is a repeated knot at its line (G1 at double, C0 at triple), or the column split into two solves that share the crease line.
+- The stringer: `N_v ∥ y` at v = 0 and the last v (a constraint of `A`), so the half meets its mirror at G1; a surface that meets its mirror square has the same second fundamental form on both sides (the mixed term `M = -<N_v, n_s>` is zero because `N_v` is along y and `n_s` has no y part), so G2 follows. A vee is the same construction with the bottom stringer's tangent condition dropped (C0 crease).
+- The tip crossings: the outline crosses the stringer square and the first two (and last two) columns share the tip's normal and the laws are flat there, so `N_s ∥ y` along the rail's part of each tip edge.
+
+**Nose and tail.** The deck and bottom panels collapse to a point at each tip (the band edge meets the stringer there): a pole. The rail wraps round the tip with the outline. G1 at a pole is not given by the construction; the probe measures how the normals round each pole behave (section 9).
+
+**Stringer.** Above. Two different halves need one shared stringer line, so one `K` for both halves (section 1).
+
+**Apex.** The apex line is the outline in plan, exactly (`N(s, v_apex)` has the outline's control points), and the sheet is vertical there, so the outline is the plan silhouette as long as no other part of the rail stands outside it. That is a property of the data, not of the construction: a fair cubic can bulge past a tight turn. The probe measures it.
+
+**Assumptions.**
+
+- A mirror board (the probe); an asymmetric board shares `K` and the stringer lines.
+- The band edge's x is monotone along each half (fails at a notch, which then needs its own net).
+- The line `v` are frozen per board: a very large edit of the rail's proportions does not re-space them.
+- Every law is flat at the tip crossings (mirror symmetry).
+- Bands and tucks small enough that the panel lines do not cross: the rules have no clamp, so a law that puts the band edge past the stringer makes a folded board. The editor must refuse such a value; the geometry does not hide it.
+
+**Known failure modes.**
+
+- **Overshoot across** where the lines' spacing changes fast (a tight rail beside a wide panel): the smoothest cubic through the points can ripple between them. Measured, not damped.
+- **A bulge of the rail outside the outline** near a tight turn (above).
+- **Poles at the tips** (above).
+- **Outline control polygon turning fast** (a tight corner): the polygon's normal changes fast from column to column, so band and tuck, set along it, are less like "square to the outline" there (section 9 measures it).
+- **Knot vector shared by everything**: a fine corner in the outline puts columns along the whole width of the board.
+
+**One tolerance budget**, in one named file: `packages/board2/src/study/test-support/clean-budget.ts` (`CLEAN_BUDGET`): a length-valued design curve is fitted at import to 0.05 mm, a dimensionless law to 1e-3 (under 0.03 mm on the surface), and a seam that is not a designed crease must hold G1 within 0.05 degrees. The construction itself adds nothing: the across solve meets its lines to geom's constraint tolerance (measured below 1e-12 cm).
 
 ## 8. Risks and unknowns
 
