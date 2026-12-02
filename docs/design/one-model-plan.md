@@ -112,7 +112,7 @@ Every slice leaves the branch green and is proved by lint, typecheck, `turbo run
 
 **Phase 1: one pipeline.** Order is fixed by dependencies.
 
-- 1a. **Phones.** The view-only workspace layout you chose. The tabbed layout cannot go before this.
+- 1a. **Phones. Built on branch `rails-phone`, awaiting review (2026-12-02).** The view-only layout you chose: the board, its Look and Show menus and its specs, and no editing, for a rails board on a screen narrower than 640px (`workspace/ViewOnlyWorkspace.tsx`; what was built and chosen is in `rails-editor-plan.md`, "A phone shows the board, its looks and its specs"). It is keyed on one named width-only predicate, `useViewOnlyLayout()`, so a phone held sideways and a desktop window dragged short keep the tabbed layout and its editing; which screens should lose editing is yours to decide (the plan's "Not decided"). The tabbed layout cannot go before this is merged and that is decided.
 - 1b. **The reader boundary.** One narrow surface interface (specs, sections, outline, rocker, probes, mesh, STEP). Re-point each reader of the classic projection to it, one at a time. Then delete `store/rails/project.ts`.
 - 1c. **Importers.** The readers produce a plain legacy type inside `io`; the converter moves there from `board2/classic`.
 - 1d. **Delete the classic editor**: tabbed layout and Settings switches (settings version 4), Sidebar and panes, reference points (decided), the classic 3D mesh path, the sections-engine UI and worker support, the classic store and sections store, `render2d`'s classic editing (the viewport and hit helpers the slices use stay).
@@ -152,7 +152,7 @@ Every slice leaves the branch green and is proved by lint, typecheck, `turbo run
 
 Deferred until the study reports: stations against fields, how far creases go, a delta layer, a machine profile.
 
-**Next, unless the owner says otherwise:** slice 1a (the view-only phone layout), which the tabbed layout's removal depends on, and the compile study, which needs no UI. Both wait for a go. Pushing the archive tag also waits for one.
+**Next, unless the owner says otherwise:** the review of slice 1a (the view-only phone layout, built) and the decision on its predicate, which the tabbed layout's removal depends on, and the compile study, which needs no UI. Both wait for a go. Pushing the archive tag also waits for one.
 
 ## 10. Method and limits
 

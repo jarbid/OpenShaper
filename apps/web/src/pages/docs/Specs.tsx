@@ -46,7 +46,8 @@ export default function DocsSpecs() {
           To scale a finished design to new dimensions, choose <strong>Board ▸ Resize…</strong>, or
           open the command palette (<code>{shortcutKeys('command-palette')}</code>, or the menu
           button on a phone) and type <code>resize</code> or <code>scale</code>. It opens the Resize
-          section of the sidebar&apos;s Shape tab, with the cursor in the first field.
+          section of the sidebar&apos;s Shape tab, with the cursor in the first field. A screen
+          narrower than 640px shows the board and does not edit it, so Resize is not offered there.
         </p>
         <Terms>
           <Term name="Length, Width, Thickness">

@@ -55,7 +55,9 @@ export default function DocsShortcuts() {
     >
       <p className="text-muted-foreground">
         On Windows and Linux, ⌘ means Ctrl. Bindings without a modifier are ignored while you are
-        typing in a text field.
+        typing in a text field. On a screen narrower than 640px, which shows the board and does not
+        edit it (<Link to="/docs/editing#workspace-phone">on a phone</Link>), only Save and the
+        command palette have keys.
       </p>
 
       {GROUPS.map((group) => {
