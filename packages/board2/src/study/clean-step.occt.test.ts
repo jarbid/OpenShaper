@@ -120,7 +120,7 @@ study('clean model: STEP from the constructed net', () => {
   it('shortboard: written and read back by OCCT', () => {
     const p = runProbe({
       board: 'shortboard',
-      gs: [0.25, 0.5, 0.75],
+      gs: JSON.parse(process.env.CLEAN_GS ?? '[0.25, 0.5, 0.75]') as number[],
       railTs: [0.25, 0.5, 0.75],
       tuckTs: [0.25, 0.5, 0.75],
       k: 'outline',

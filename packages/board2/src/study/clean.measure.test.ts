@@ -465,6 +465,7 @@ const tipOrBody = (x: number, L: number): 'tips' | 'body' => (x < 5 || x > L - 5
 
 function railChecks(p: Probe, file: string): void {
   const S = p.net;
+  const vEnd = p.across.lines[p.across.lines.length - 1]!.v;
   const L = p.k.length;
   const vBe = p.across.lines[p.across.bandEdge]!.v;
   const vTe = p.across.lines[p.across.tuckEdge]!.v;
@@ -518,7 +519,8 @@ function railChecks(p: Probe, file: string): void {
     const mx = t.y / l;
     const my = -t.x / l;
     for (let q = 0; q <= 80; q++) {
-      const v = vBe + ((vTe - vBe) * q) / 80;
+      // the whole column, stringer to stringer
+      const v = (vEnd * q) / 80;
       const P = surfacePoint(S, s, v);
       const out = (P.x - o.x) * mx + (P.y - o.y) * my;
       if (out > over) {
@@ -530,6 +532,6 @@ function railChecks(p: Probe, file: string): void {
   emit(
     file,
     `Outline as silhouette: the largest distance of any rail point outside the outline curve, along its outward normal, ` +
-      `over 4,001 s x 81 v between the band and tuck edges: ${mm(over)} mm at s ${overAt.toFixed(4)} (apex at v ${vApex.toFixed(3)})\n`,
+      `over 4,001 s x 81 v across the whole column: ${mm(over)} mm at s ${overAt.toFixed(4)} (apex at v ${vApex.toFixed(3)})\n`,
   );
 }
