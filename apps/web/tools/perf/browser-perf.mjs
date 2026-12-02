@@ -403,12 +403,13 @@ async function runProfile(browser, name, profile) {
 
   // --- the default editor: the first load only (its panes are not the classic ones the steps below drive) ---
   if (DEFAULT_EDITOR) {
-    // A phone keeps the view tabs, so its workspace is not waited for, and the 3D layer that says when the
-    // rails engine has the board (its badge) is not mounted until the 3D tab is opened.
+    // A phone shows the board and its specs and does not edit (the view-only layout), so there is no design
+    // list to wait for; the 3D layer, whose badge says when the rails engine has the board, is mounted there
+    // from the start, as in the workspace.
     const first = await firstLoad(
       page,
       t0,
-      profile.touch ? { rails: 100, workspace: 100 } : { rails: 30_000, workspace: 15_000 },
+      profile.touch ? { rails: 30_000, workspace: 100 } : { rails: 30_000, workspace: 15_000 },
     );
     await context.close();
     return {

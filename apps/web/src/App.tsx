@@ -156,7 +156,13 @@ import { clampSectionIndex } from './section-index';
 import { VIEW_KEYS } from './shortcuts';
 import { useKeyboardShortcuts } from './use-keyboard-shortcuts';
 import { useSettledBoard } from './use-settled-board';
-import { isShortViewport, useIsDesktop, useIsPhone, useIsShortViewport } from './useMediaQuery';
+import {
+  isShortViewport,
+  useIsDesktop,
+  useIsPhone,
+  useIsShortViewport,
+  useViewOnlyLayout,
+} from './useMediaQuery';
 import { specsFromMesh } from './nurbs-specs';
 import { useMeshSpecs } from './use-mesh-specs';
 import { useSpecsWorker } from './use-specs-worker';
@@ -170,6 +176,9 @@ import { StepPanelSlot } from './workspace/StepPanelSlot';
 import { TailStep } from './workspace/TailStep';
 import { stepById, type StepCurve, type StepId } from './workspace/steps';
 import { claimPatchesDefault, setWorkspaceStep } from './workspace/use-step';
+import { tidyMenu } from './workspace/view-only';
+import { ViewOnlySpecs } from './workspace/ViewOnlySpecs';
+import { ViewOnlyWorkspace } from './workspace/ViewOnlyWorkspace';
 import {
   EditorPane,
   faceSizeFor,
@@ -230,21 +239,25 @@ const ThreeDPane = memo(function ThreeDPane({
   nurbsEngine,
   surfaceEngine,
   workspace,
+  viewOnly,
   ...props
 }: Board3DViewProps & {
   units: LengthUnit;
   nurbsEngine: boolean;
   surfaceEngine: NurbsEngine;
-  /** The workspace is showing this pane: its layer is the quiet one. */
+  /** The workspace (or the view-only layout) is showing this pane: its layer is the quiet one. */
   workspace: boolean;
+  /** The board is only looked at: a tap on it chooses nothing, and nothing is lit as chosen. */
+  viewOnly: boolean;
 }) {
   const [analysisStatus, setAnalysisStatus] = useState<AnalysisStatus>(ANALYSIS_IDLE);
   // The NURBS surface for the board on screen, from the (lazy) NURBS layer; always
   // null with the engine flag off.
   const [surface, setSurface] = useState<ExternalSurface | null>(null);
   const dropSurface = useCallback(() => setSurface(null), []);
-  // The Patches look's zones, selection and tap callback (nothing with another look).
-  const patchLook = usePatchLook(props.analysis, nurbsEngine ? surface : null);
+  // The Patches look's zones, selection and tap callback (nothing with another look; where the board is only
+  // looked at, the zones alone).
+  const patchLook = usePatchLook(props.analysis, nurbsEngine ? surface : null, viewOnly);
   return (
     <div className="relative h-full w-full">
       <Suspense
@@ -273,6 +286,7 @@ const ThreeDPane = memo(function ThreeDPane({
               engine={surfaceEngine}
               onSurface={setSurface}
               workspace={workspace}
+              viewOnly={viewOnly}
             />
           </Suspense>
         </NurbsBoundary>
@@ -596,6 +610,7 @@ function AppShell() {
   // Narrower (or shorter) still is the phone tier, which drops quad entirely.
   const isDesktop = useIsDesktop();
   const isPhone = useIsPhone();
+  const viewOnly = useViewOnlyLayout();
   // Read from the switch itself, not from the engines: the switch is pointed in a layout effect, and
   // the cross-section tab's station targets must only exist once the rails store is the one it reads.
   const railsActive = useSyncExternalStore(
@@ -603,8 +618,13 @@ function AppShell() {
     () => activeStore.target === railsStore,
   );
   // With a rails board as the document the main area is the workspace (workspace/RailsWorkspace.tsx), not the
-  // view tabs and their panes. A phone keeps the tabs and the sheet.
-  const workspaceOn = railsActive && !isPhone;
+  // view tabs and their panes. On a screen narrow enough for `useViewOnlyLayout` it is the view-only layout
+  // (workspace/ViewOnlyWorkspace.tsx): the board, its looks and its specs, and no editing. Any other phone
+  // (wide but short) keeps the tabs and the sheet. The two are never both on, whatever that predicate says.
+  const viewOnlyOn = railsActive && viewOnly;
+  const workspaceOn = railsActive && !isPhone && !viewOnly;
+  // Both show the board the workspace's way: its quiet 3D layer, its three-quarter view and its Patches default.
+  const workspaceBoard = workspaceOn || viewOnlyOn;
   const isShort = useIsShortViewport();
   const tier = { isPhone, isDesktop };
   const view = isViewAvailable(pickedView, tier) ? pickedView : FALLBACK_VIEW;
@@ -619,11 +639,12 @@ function AppShell() {
   // render does not re-persist what it just restored.
   const sidebarViews: View | readonly View[] = view === 'split' ? [split.top, split.bottom] : view;
   useEffect(() => {
-    // In the workspace the step decides what the sidebar opens (workspace/sidebar-for-step.ts).
-    if (workspaceOn) return;
+    // In the workspace the step decides what the sidebar opens (workspace/sidebar-for-step.ts), and in the
+    // view-only layout there is no sidebar to open.
+    if (workspaceBoard) return;
     setSidebar((s) => applyViewChange(s, sidebarViews));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [view, split.top, split.bottom, workspaceOn]);
+  }, [view, split.top, split.bottom, workspaceBoard]);
 
   // Which editors get used is invisible to autocapture — the panes are
   // canvases. Recorded once per session per view (markView dedupes) so the
@@ -655,8 +676,9 @@ function AppShell() {
     if (isShort && sheetSnap === 'peek') setSheetSnap('closed');
   }
   // The sheet is fixed over the viewport bottom whenever it is mounted, so the
-  // view area must reserve its peek height — and reclaim it when it is closed.
-  const sheetOpen = !isDesktop && sheetSnap !== 'closed';
+  // view area must reserve its peek height — and reclaim it when it is closed. The view-only
+  // layout has no sheet: its specs are in the layout, not over it.
+  const sheetOpen = !isDesktop && !viewOnlyOn && sheetSnap !== 'closed';
   // "Showing panels" means more than the peek readout — at `peek` the button's
   // job is still to reveal them, so it opens rather than closes.
   const panelsShowing = sheetSnap === 'half' || sheetSnap === 'full';
@@ -666,16 +688,19 @@ function AppShell() {
     [],
   );
 
-  // Publish the sheet's footprint so fixed elements outside this tree (the toast
-  // stack, the consent banner) can sit clear of it — and reclaim the space when
-  // it closes.
+  // Publish the footprint of what is at the bottom of the screen so fixed elements
+  // outside this tree (the toast stack, the consent banner) can sit clear of it — and
+  // reclaim the space when it closes. That is the sheet, or in the view-only layout its
+  // specs and its note, which are laid out in the page and not over it: without the
+  // inset the banner covers the specs until the visitor has answered it.
+  const bottomInset = sheetOpen || viewOnlyOn;
   useEffect(() => {
     const root = document.documentElement;
-    root.style.setProperty('--os-sheet-inset', sheetOpen ? '7rem' : '0px');
+    root.style.setProperty('--os-sheet-inset', bottomInset ? '7rem' : '0px');
     return () => {
       root.style.removeProperty('--os-sheet-inset');
     };
-  }, [sheetOpen]);
+  }, [bottomInset]);
   const [csIndex, setCsIndex] = useState(1);
   // How many shared boards have been presented (`presentSharedBoard`): each opens on its middle station.
   const [sharedCount, setSharedCount] = useState(0);
@@ -737,13 +762,14 @@ function AppShell() {
     liveViewState.current = { ...liveViewState.current, view3d };
     scheduleViewSave();
   }, [view3d, scheduleViewSave]);
-  // The first time the workspace is entered the board wears the Patches look, unless a look was chosen already.
-  // Once, ever (it is recorded): a later choice of another look, or of none, is never overridden.
+  // The first time the workspace (or the view-only layout, which shows the board the same way) is entered the
+  // board wears the Patches look, unless a look was chosen already. Once, ever (it is recorded): a later choice
+  // of another look, or of none, is never overridden.
   useEffect(() => {
-    if (workspaceOn && claimPatchesDefault()) {
+    if (workspaceBoard && claimPatchesDefault()) {
       setView3d((s) => (s.analysis === 'none' ? { ...s, analysis: 'patches' } : s));
     }
-  }, [workspaceOn]);
+  }, [workspaceBoard]);
   // Which curve of a rails board's station the cross-section tab edits, remembered with the view state.
   const [railsCurve, setRailsCurve] = useState<RailsCurve>(
     bootViewState.current.railsCurve ?? 'deck',
@@ -931,6 +957,7 @@ function AppShell() {
     setView: selectView,
     setStep: setWorkspaceStep,
     workspace: workspaceOn,
+    viewOnly: viewOnlyOn,
     setCsIndex,
     onSave: saveFromShortcut,
     onCommandPalette: togglePalette,
@@ -1795,7 +1822,13 @@ function AppShell() {
 
   const interp = board?.interpolationType ?? 'controlPoint';
 
-  const fileMenu: MenuItem[] = [
+  // Where the board is only looked at (the view-only layout) the commands that edit it, and those that act on a
+  // drawing it does not have, are left out of the menus, and so out of the command palette, which is built from
+  // them. What is left is tidied: a separator or a label with nothing beside it goes.
+  const whenEditable = (items: MenuItem[]): MenuItem[] => (viewOnlyOn ? [] : items);
+  const tidy = (items: MenuItem[]): MenuItem[] => (viewOnlyOn ? tidyMenu(items) : items);
+
+  const fileMenu: MenuItem[] = tidy([
     { kind: 'label', label: 'New' },
     // With the NURBS and rails engines on, the gallery: a kind of board, then its size. The named templates
     // stay below it, as the end-to-end specs and the perf scripts open a board through them.
@@ -1857,8 +1890,11 @@ function AppShell() {
           { kind: 'separator' } as MenuItem,
         ] satisfies MenuItem[])
       : []),
-    { kind: 'action', label: 'Load trace image…', onSelect: () => openTracePicker('outline') },
-  ];
+    // a trace image is laid under a 2D drawing
+    ...whenEditable([
+      { kind: 'action', label: 'Load trace image…', onSelect: () => openTracePicker('outline') },
+    ]),
+  ]);
 
   // STEP cannot describe a concave (swallow / fish) tail yet, so the item is
   // disabled with the reason rather than silently emitting a solid with the notch
@@ -1992,102 +2028,107 @@ function AppShell() {
     },
   ];
 
-  const editMenu: MenuItem[] = [
-    {
-      kind: 'action',
-      label: 'Undo',
-      shortcut: 'Ctrl Z',
-      disabled: !canUndo,
-      onSelect: () => activeStore.getState().undo(),
-    },
-    {
-      kind: 'action',
-      label: 'Redo',
-      shortcut: 'Ctrl Y',
-      disabled: !canRedo,
-      onSelect: () => activeStore.getState().redo(),
-    },
+  const editMenu: MenuItem[] = tidy([
+    ...whenEditable([
+      {
+        kind: 'action',
+        label: 'Undo',
+        shortcut: 'Ctrl Z',
+        disabled: !canUndo,
+        onSelect: () => activeStore.getState().undo(),
+      },
+      {
+        kind: 'action',
+        label: 'Redo',
+        shortcut: 'Ctrl Y',
+        disabled: !canRedo,
+        onSelect: () => activeStore.getState().redo(),
+      },
+    ]),
     { kind: 'separator' },
     {
       kind: 'action',
       label: 'Settings…',
       onSelect: () => setSettingsOpen(true),
     },
-  ];
+  ]);
 
-  const viewMenu: MenuItem[] = [
-    { kind: 'label', label: 'Overlays' },
-    {
-      kind: 'checkbox',
-      label: 'Grid & guides',
-      checked: overlayToggles.grid,
-      onSelect: () => toggleOverlay('grid'),
-    },
-    {
-      kind: 'checkbox',
-      label: 'Curvature comb',
-      checked: overlayToggles.comb,
-      onSelect: () => toggleOverlay('comb'),
-    },
-    {
-      kind: 'checkbox',
-      label: 'Center of mass',
-      checked: overlayToggles.com,
-      onSelect: () => toggleOverlay('com'),
-    },
-    {
-      kind: 'checkbox',
-      label: 'Volume distribution',
-      checked: overlayToggles.dist,
-      onSelect: () => toggleOverlay('dist'),
-    },
-    {
-      kind: 'checkbox',
-      label: 'Apex height',
-      checked: overlayToggles.apex,
-      onSelect: () => toggleOverlay('apex'),
-    },
-    {
-      kind: 'checkbox',
-      label: 'Tunni controls',
-      checked: overlayToggles.tunni,
-      onSelect: () => toggleOverlay('tunni'),
-    },
-    // Reference points belong to the classic document: with a NURBS or rails board open there are
-    // none to show or unlock, so neither item is offered.
-    ...(docOpen
-      ? []
-      : [
-          {
-            kind: 'checkbox' as const,
-            label: 'Reference points',
-            checked: refPointsShown,
-            onSelect: () => setRefPointsShown((on) => !on),
-          },
-          // Only meaningful while they are shown, so only offered then.
-          ...(refPointsShown
-            ? [
-                {
-                  kind: 'checkbox' as const,
-                  label: 'Unlock reference points',
-                  checked: refPointsUnlocked,
-                  onSelect: () => setRefPointsUnlocked((on) => !on),
-                },
-              ]
-            : []),
-        ]),
-    { kind: 'separator' },
-    { kind: 'label', label: 'Zoom' },
-    {
-      kind: 'action' as const,
-      label: 'Fit view',
-      onSelect: () => sendViewCmd('fit'),
-    },
-    {
-      kind: 'action' as const,
-      label: 'Life-size (1:1)',
-      onSelect: () => sendViewCmd('lifeSize'),
-    },
+  const viewMenu: MenuItem[] = tidy([
+    // the overlays and the zoom act on the 2D drawings
+    ...whenEditable([
+      { kind: 'label', label: 'Overlays' },
+      {
+        kind: 'checkbox',
+        label: 'Grid & guides',
+        checked: overlayToggles.grid,
+        onSelect: () => toggleOverlay('grid'),
+      },
+      {
+        kind: 'checkbox',
+        label: 'Curvature comb',
+        checked: overlayToggles.comb,
+        onSelect: () => toggleOverlay('comb'),
+      },
+      {
+        kind: 'checkbox',
+        label: 'Center of mass',
+        checked: overlayToggles.com,
+        onSelect: () => toggleOverlay('com'),
+      },
+      {
+        kind: 'checkbox',
+        label: 'Volume distribution',
+        checked: overlayToggles.dist,
+        onSelect: () => toggleOverlay('dist'),
+      },
+      {
+        kind: 'checkbox',
+        label: 'Apex height',
+        checked: overlayToggles.apex,
+        onSelect: () => toggleOverlay('apex'),
+      },
+      {
+        kind: 'checkbox',
+        label: 'Tunni controls',
+        checked: overlayToggles.tunni,
+        onSelect: () => toggleOverlay('tunni'),
+      },
+      // Reference points belong to the classic document: with a NURBS or rails board open there are
+      // none to show or unlock, so neither item is offered.
+      ...(docOpen
+        ? []
+        : [
+            {
+              kind: 'checkbox' as const,
+              label: 'Reference points',
+              checked: refPointsShown,
+              onSelect: () => setRefPointsShown((on) => !on),
+            },
+            // Only meaningful while they are shown, so only offered then.
+            ...(refPointsShown
+              ? [
+                  {
+                    kind: 'checkbox' as const,
+                    label: 'Unlock reference points',
+                    checked: refPointsUnlocked,
+                    onSelect: () => setRefPointsUnlocked((on) => !on),
+                  },
+                ]
+              : []),
+          ]),
+      { kind: 'separator' },
+      { kind: 'label', label: 'Zoom' },
+      {
+        kind: 'action' as const,
+        label: 'Fit view',
+        onSelect: () => sendViewCmd('fit'),
+      },
+      {
+        kind: 'action' as const,
+        label: 'Life-size (1:1)',
+        onSelect: () => sendViewCmd('lifeSize'),
+      },
+    ]),
     { kind: 'separator' },
     { kind: 'label', label: 'Units' },
     ...LENGTH_UNITS.map((u) => ({
@@ -2105,10 +2146,10 @@ function AppShell() {
         if (u.key !== unitKey) track('units_changed', { units: u.key, from: unitKey });
       },
     })),
-  ];
+  ]);
 
-  const boardMenu: MenuItem[] = [
-    { kind: 'action', label: 'Resize…', onSelect: openResize },
+  const boardMenu: MenuItem[] = tidy([
+    ...whenEditable([{ kind: 'action', label: 'Resize…', onSelect: openResize }]),
     { kind: 'separator' },
     ghost
       ? { kind: 'action', label: 'Clear ghost', onSelect: () => setGhost(null) }
@@ -2134,7 +2175,7 @@ function AppShell() {
             onSelect: () => activeStore.getState().setInterpolationType('sLinear'),
           },
         ] satisfies MenuItem[])),
-  ];
+  ]);
 
   const helpMenu: MenuItem[] = [
     {
@@ -2181,9 +2222,9 @@ function AppShell() {
     () => ({
       ...view3d,
       // the workspace has no "Deviation from classic" (it reads as the realistic look the material implies)
-      analysis: effectiveAnalysis(view3d.analysis, nurbsEngine && !workspaceOn, patchesOffered),
+      analysis: effectiveAnalysis(view3d.analysis, nurbsEngine && !workspaceBoard, patchesOffered),
     }),
-    [view3d, nurbsEngine, workspaceOn, patchesOffered],
+    [view3d, nurbsEngine, workspaceBoard, patchesOffered],
   );
   const exactUnavailable = exactAnalysisUnavailable(board);
   const ghostUnavailable = ghostDeviationUnavailable(ghost);
@@ -2205,7 +2246,8 @@ function AppShell() {
       units={units}
       nurbsEngine={nurbsEngine}
       surfaceEngine={settings.surfaceEngine}
-      workspace={workspaceOn}
+      workspace={workspaceBoard}
+      viewOnly={viewOnlyOn}
       targetFaceSize={faceSizeFor(view3d.meshQuality)}
       showStringer={view3d.showStringer}
       showSections={view3d.showSections}
@@ -2215,7 +2257,7 @@ function AppShell() {
       refTolerance={refTolerance}
       key={cameraEpoch}
       initialCamera={liveViewState.current.camera3d}
-      defaultView={workspaceOn ? 'threeQuarter' : 'side'}
+      defaultView={workspaceBoard ? 'threeQuarter' : 'side'}
       onCameraChange={onCameraChange}
     />
   );
@@ -2381,6 +2423,7 @@ function AppShell() {
       exactUnavailable={exactUnavailable}
       ghostUnavailable={ghostUnavailable}
       patches={patchesOffered}
+      viewOnly={viewOnlyOn}
     />
   );
 
@@ -2528,57 +2571,60 @@ function AppShell() {
         </div>
 
         {/* Row 2 — view tabs. The tabs scroll horizontally on narrow screens while the
-            unit selector and (mobile) Panels toggle stay pinned to the right. */}
-        <div
-          className={cn(
-            'flex h-11 min-w-0 flex-1 items-center gap-1 px-2',
-            isShort ? 'border-l border-border' : 'border-t border-border',
-          )}
-        >
-          {workspaceOn ? (
-            // the design list replaces the tabs; the spacer keeps the unit pickers at the right
-            <div className="min-w-0 flex-1" />
-          ) : (
-            <div
-              role="group"
-              aria-label="Views"
-              className="no-scrollbar flex min-w-0 flex-1 items-center gap-1 overflow-x-auto"
-            >
-              {views.map((v) => (
-                <Fragment key={v.view}>{tab(v.view, v.tabLabel)}</Fragment>
-              ))}
-            </div>
-          )}
-          {/* On a phone this row has no room for it — it moves into the sheet,
+            unit selector and (mobile) Panels toggle stay pinned to the right. The view-only
+            layout has none of the three: its unit picker is with its specs. */}
+        {!viewOnlyOn && (
+          <div
+            className={cn(
+              'flex h-11 min-w-0 flex-1 items-center gap-1 px-2',
+              isShort ? 'border-l border-border' : 'border-t border-border',
+            )}
+          >
+            {workspaceOn ? (
+              // the design list replaces the tabs; the spacer keeps the unit pickers at the right
+              <div className="min-w-0 flex-1" />
+            ) : (
+              <div
+                role="group"
+                aria-label="Views"
+                className="no-scrollbar flex min-w-0 flex-1 items-center gap-1 overflow-x-auto"
+              >
+                {views.map((v) => (
+                  <Fragment key={v.view}>{tab(v.view, v.tabLabel)}</Fragment>
+                ))}
+              </div>
+            )}
+            {/* On a phone this row has no room for it — it moves into the sheet,
               where the current unit stays visible next to the dimensions it
               formats. See `UnitSelect`. */}
-          {!isPhone && (
-            <div className="flex shrink-0 items-center gap-1">
-              <UnitSelect value={unitKey} onChange={setUnitKey} />
-              <MeasurementAxisSelect value={measurementAxis} onChange={setMeasurementAxis} />
-            </div>
-          )}
-          {/* Below lg the sidebar lives in a bottom sheet; this opens it. Gated on the
+            {!isPhone && (
+              <div className="flex shrink-0 items-center gap-1">
+                <UnitSelect value={unitKey} onChange={setUnitKey} />
+                <MeasurementAxisSelect value={measurementAxis} onChange={setMeasurementAxis} />
+              </div>
+            )}
+            {/* Below lg the sidebar lives in a bottom sheet; this opens it. Gated on the
               tier rather than `lg:hidden` so it is not merely invisible on desktop: it
               names the same action as the rail's own control, and two mounted buttons
               claiming it is one ambiguity for assistive tech and one for tests. */}
-          {!isDesktop && (
-            <HelpTooltip
-              label={panelsShowing ? 'Hide board panels' : 'Show board panels'}
-              helpId="toolbar:panels"
-            >
-              <Button
-                size="sm"
-                variant="ghost"
-                className="shrink-0"
-                aria-label={panelsShowing ? 'Hide board panels' : 'Show board panels'}
-                onClick={() => setSheetSnap(panelsShowing ? 'closed' : 'half')}
+            {!isDesktop && (
+              <HelpTooltip
+                label={panelsShowing ? 'Hide board panels' : 'Show board panels'}
+                helpId="toolbar:panels"
               >
-                <SlidersHorizontal className="size-4" />
-              </Button>
-            </HelpTooltip>
-          )}
-        </div>
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  className="shrink-0"
+                  aria-label={panelsShowing ? 'Hide board panels' : 'Show board panels'}
+                  onClick={() => setSheetSnap(panelsShowing ? 'closed' : 'half')}
+                >
+                  <SlidersHorizontal className="size-4" />
+                </Button>
+              </HelpTooltip>
+            )}
+          </div>
+        )}
 
         <LandscapeHint />
 
@@ -2612,7 +2658,23 @@ function AppShell() {
           view needs it, and a maximized pane was running 99px underneath. */}
       <div className={cn('flex min-h-0 flex-1 gap-3 p-3', sheetOpen && 'pb-28')}>
         <div className="min-h-0 min-w-0 flex-1">
-          {workspaceOn ? (
+          {viewOnlyOn ? (
+            <ViewOnlyWorkspace
+              board={threeDPane}
+              looks={workspaceLooks}
+              specs={
+                <ViewOnlySpecs
+                  specs={specs}
+                  units={units}
+                  longitudinal={longitudinal}
+                  sidebar={sidebar}
+                  onSidebarChange={setSidebar}
+                  onUnitChange={setUnitKey}
+                  onMeasurementAxisChange={setMeasurementAxis}
+                />
+              }
+            />
+          ) : workspaceOn ? (
             <RailsWorkspace
               board={threeDPane}
               looks={workspaceLooks}
@@ -2692,10 +2754,10 @@ function AppShell() {
         </div>
 
         {/* Desktop: sidebar beside the viewport. Compact: it moves into a bottom sheet. */}
-        {isDesktop && !workspaceOn && sidebarFor(true)}
+        {isDesktop && !workspaceOn && !viewOnlyOn && sidebarFor(true)}
       </div>
 
-      {!isDesktop && (
+      {!isDesktop && !viewOnlyOn && (
         <BottomSheet
           snap={sheetSnap}
           onSnapChange={setSheetSnap}

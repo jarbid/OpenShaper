@@ -254,7 +254,7 @@ rails so that the rail map and panel are built once, in their final place.
   component, shown instead of the main area only while a rails board is the document and the
   screen is not a phone. `AppShell`, `View` and the old views stay until the old path is
   deleted, because the classic editor is kept (it is the two switches off in Settings, and a
-  phone shows its layout) and `View` is held by the shortcuts, the phone tier, the docs
+  screen that is wide but short still shows its tabs) and `View` is held by the shortcuts, the phone tier, the docs
   coverage test, the end-to-end specs and the pixel scripts. Decision 14's "replaces"
   therefore takes effect with slice 8, and `AppShell` is decomposed then. The workspace is the
   editor a profile opens in since 2026-11-28: both switches are on by default, and a profile
@@ -361,6 +361,54 @@ rails so that the rail map and panel are built once, in their final place.
   builds a closed board at every width from about 4% of the board's width, and every shape builds
   closed at the least and greatest size of each gallery kind. A corner's radius is held between the
   engine's least arc and what the board can fit.
+- **A phone shows the board, its looks and its specs, and does not edit (2026-12-02; slice 1a of
+  `one-model-plan.md`).** The layout is `workspace/ViewOnlyWorkspace.tsx`: the workspace's 3D pane under
+  its Look and Show controls, the board's specs under it, and one line, "Editing needs a larger screen."
+  (kept in `workspace/view-only.ts`, which the docs page reads too). It is for a rails board only; the
+  classic editor, with the two switches off, keeps its own phone layout. What it has and leaves out:
+  - **Which screens: one named predicate, the width alone.** `useViewOnlyLayout()` in
+    `useMediaQuery.ts` is `(max-width: 639.98px)`, the width arm of the phone tier and not its height
+    arm, so a screen that is wide but short (a phone held sideways that is 640px or more wide that way,
+    which is most, or a desktop window 480px tall or less) keeps exactly what it had: the tabbed layout
+    with the rails engine, and its editing. The shell
+    reads it once (`viewOnlyOn = railsActive && viewOnly`, `workspaceOn = railsActive && !isPhone &&
+!viewOnly`, so the two layouts are never both on whatever the predicate says). What it can and cannot
+    tell apart is written up for the owner below, under "Not decided".
+  - **The board** is the workspace's `ThreeDPane`, with its quiet layer, its three-quarter view and its
+    first-open Patches default, and touch orbit and zoom as they are. A tap chooses nothing: the hook that
+    hands the view what the Patches look needs gives a board that is only looked at its zones (which are
+    its colours) and no selection and no tap callback (`usePatchLook(..., viewOnly)`), the status line does
+    not say what a tap does, and the Patches row of the Look menu has its hint without "Tap it to choose
+    one" (`Look.viewOnlyHint`).
+  - **The looks.** Every look and everything in Show is offered, none left out: they paint the one canvas
+    and need no room (the menus are portalled and scroll, the rows are 44 px under touch, and the colour
+    picker is the browser's). Deviation from ghost stays listed, disabled with its reason, and Board,
+    Open ghost… stays in the menus, since it is the only way to give that look a board to compare with.
+    Mesh quality stays: a phone is where Draft is for.
+  - **The specs** are the sidebar's own `SpecsSection` (now exported, with its "every pane edits the same
+    board" footnote switchable off), given the shell's `specs`: the settled board's integrals from the specs
+    worker, with the engine's mesh volume, area and centre of mass over them. That is the one place the
+    shell reads the classic projection for the specs, and the phone adds no reader: slice 1b re-points
+    that one. The headline (length, width, thickness, volume) is always in view with the display-unit
+    picker beside it; a tap opens the readout over the board (so the canvas is not resized), with the
+    measurement axis, which the wide point and the centre of mass depend on.
+  - **The menus** (and so the command palette, which is built from them) leave out, rather than disable,
+    what edits or acts on a drawing the screen does not have: Edit, Undo and Redo; Board, Resize…; File,
+    Load trace image…; View, the Overlays and the Zoom. A disabled row on a screen where nothing can be
+    edited is a question with no answer, and a tooltip saying why does not show under touch. Kept: New
+    board…, the starter templates, Open…, Save, Share…, the recent list, Settings (the way back to the
+    classic editor), the display units, Open and Clear ghost, all of Export and Help.
+  - **The keys.** Only Save and the command palette work (`VIEW_ONLY_SHORTCUTS`); the number keys would
+    otherwise change a view the layout does not show and be counted as one in `views_used`, and the undo
+    chords would change the board out of sight.
+  - **The rest of the shell** is as it was: the header, the dialogs, the notices. There is no second
+    header row (no tabs, no panels button, no unit picker: that is with the specs) and no bottom sheet;
+    the toasts and the consent banner sit above the specs, which take the sheet's place in
+    `--os-sheet-inset`.
+  - **In the data.** No analytics event, property or name changed; none carries the layout, the engine
+    or the screen tier. `session_summary.views_used` and `view_count` are empty for a phone with a rails
+    board, as they are for the workspace, because only the view tabs feed them, and `edits` is 0. The
+    `landscape_hint` events still fire for a portrait phone with a touch screen.
 
 ## Open items
 
@@ -445,7 +493,8 @@ From the new-board gallery:
   of one kind share one entry in the recent list, since the name is the kind's.
 - Offline, the dialog and the templates are precached but the engine's worker is not, so a fresh offline
   page cannot make a board: the same limit as a template opened from the File menu.
-- On a phone the size step is below five stacked cards; the phone layout is slice 8's.
+- On a phone the size step is below five stacked cards. A phone can make a board from the gallery and then
+  only views it.
 - The menubar's menu drops the focus when an item is chosen, so the gallery puts it back on the menu's
   button itself (`menu-trigger.ts`); the fix for every dialog is `PROPOSALS.md` P47.
 
@@ -510,6 +559,26 @@ From making the new editor the default (2026-11-28):
   Editor. Workspace sessions report an empty `views_used` in analytics, since only the view tabs feed it.
 - The Tauri shell now runs the engine by default and was not exercised. The 3D budget is still to be
   re-measured on a machine with a GPU, as the plan asks before a default flip.
+
+From the view-only phone layout (2026-12-02):
+
+- The predicate is the owner's to decide (below, "Not decided"). Until then a phone held sideways, where it
+  is 640px or more wide that way, is the tabbed layout with its editing, and the "Turn your phone
+  sideways for a bigger board" hint (`LandscapeHint`, unchanged) still invites a portrait phone to turn
+  into it. A small phone (568 x 320 held sideways) is narrow both ways, so turning it does not bring the
+  tabs, and the hint is then wrong for it.
+- For about 0.6 s on every load the shell is the tabbed layout, before the engine has made the rails board
+  (the open item under "From making the new editor the default"). On a phone that is now the whole layout
+  changing, and for that moment the board is the classic one and editable.
+- The ConsentBanner and toasts sit above the specs by the inset the sheet used; the banner covers the lower
+  part of the board until it is answered.
+- `tools/perf/browser-perf.mjs` measured the phone's first load with the view tabs (the engine's badge was
+  not mounted there until the 3D tab opened). It is mounted now, so its phone waits were pointed at it; the
+  script was not run for this slice.
+- A phone loads the engine's worker, as it did. It now also loads the 3D view's chunk (three.js, about 860 KB
+  raw by the note in `browser-perf.mjs`) and draws it on the first screen, where the tabs opened on the
+  outline, which needs neither. That is the board filling the main area, not a library added. The weight and
+  the draw cost on a real phone are not measured.
 
 From the Patches look:
 
@@ -581,6 +650,21 @@ From the tests:
   should be trimmed.
 
 ## Not decided
+
+- **Which screens do not edit (decided for now: the width alone).** `useViewOnlyLayout()` is
+  `(max-width: 639.98px)`. It tells a screen narrower than 640px from a wider one, and nothing else. It
+  cannot tell a phone from a desktop window dragged narrower than 640px: both lose editing, and widening
+  the window brings it back (or Settings, Editor, the two switches off, the classic editor). It cannot
+  tell a phone held sideways (844 x 390) from a desktop window dragged short (1280 x 480): both keep the
+  tabbed layout and its editing, which is what the phone tier gave them already. It cannot tell a small
+  phone held sideways (568 x 320, which is under 640px wide) from a narrow window either: both are
+  view-only, turned or not. The height arm (`max-height: 480px`, the phone tier's own) is what would put
+  the sideways phone in the view-only layout, and with it a desktop window 480px tall or less: a desktop
+  user who snaps a window to half a screen height would lose editing. Other inputs a rule could use are
+  the pointer (`(pointer: coarse)`) and the device itself; each decides a different set of screens, and
+  each is a choice for the owner. The three windows are pinned by tests (`App.view-only.test.tsx`,
+  `useMediaQuery.test.tsx`, `e2e/workspace.spec.ts`), which say what each gets now and change in the same
+  commit as the predicate.
 
 - **Rails on a notch's wall.** Rail keys are placed by distance along the board, so a notch's
   wall takes the rail of the outer rail beside it. A notch with its own rail needs keys

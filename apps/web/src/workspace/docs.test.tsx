@@ -12,6 +12,7 @@ import DocsEditing from '../pages/docs/Editing';
 import DocsShortcuts from '../pages/docs/Shortcuts';
 import { BUILT_IN_RAILS } from '@openshaper/store/rails';
 import { DESIGN_STEPS, PANEL_ENTRIES } from './steps';
+import { VIEW_ONLY_NOTE } from './view-only';
 import { LIGHTS, LOOK_GROUPS, LOOKS } from '../look';
 import { OVERLAYS, WIREFRAME } from '../show';
 import { QUALITY_3D } from '../view3d-settings';
@@ -48,7 +49,7 @@ describe('the editing page', () => {
     expect(terms.slice(DESIGN_STEPS.length)).toEqual(PANEL_ENTRIES.map((p) => p.label));
   });
 
-  it('says where the classic editor is: both switches, by their names in Settings, with a phone as it is', () => {
+  it('says where the classic editor is: both switches, by their names in Settings', () => {
     page(<DocsEditing />);
     const section = document.getElementById('workspace')!;
     const text = section.textContent!;
@@ -57,9 +58,36 @@ describe('the editing page', () => {
     expect(text).toContain('NURBS engine');
     expect(text).toContain('Rails engine');
     expect(text).toMatch(/Turn both off for the classic editor/);
-    expect(text).toMatch(/phone always keeps the view tabs, with the rails engine/);
     // the workspace is the editor, not a preview
     expect(document.body.textContent).not.toMatch(/experimental/i);
+  });
+
+  it('says what a phone shows: the board, its looks and its specs, and no editing, in the words the app uses', () => {
+    page(<DocsEditing />);
+    const phone = document.getElementById('workspace-phone')!;
+    expect(phone).not.toBeNull();
+    expect(document.getElementById('workspace')!.contains(phone)).toBe(true);
+    const text = phone.textContent!;
+    expect(text).toMatch(/narrower than 640px/);
+    expect(text).toContain('Look');
+    expect(text).toContain('Show');
+    expect(text).toMatch(/length, width, thickness and volume/);
+    expect(text).toMatch(/unit picker/);
+    // the line the app shows, read from where it is kept
+    expect(text).toContain(VIEW_ONLY_NOTE);
+    // what the menus leave out, and what they keep
+    for (const gone of ['Undo and Redo', 'Resize', 'Load trace image'])
+      expect(text).toContain(gone);
+    expect(text).toMatch(/only Save and the command palette work/);
+    // the width alone decides it: a screen 640px wide or more keeps the tabs, a phone held sideways among them
+    expect(text).toMatch(/Only the width decides this/);
+    expect(text).toMatch(/held sideways/);
+    // the old claim that a phone keeps the view tabs is gone from the workspace section
+    expect(document.getElementById('workspace')!.textContent).not.toMatch(
+      /phone always keeps the view tabs/,
+    );
+    // the views section sends a reader there
+    expect(document.querySelector('#views a[href="#workspace-phone"]')).not.toBeNull();
   });
 
   it('names every look of the Look menu, the light, and everything in Show, as the menus read them', () => {

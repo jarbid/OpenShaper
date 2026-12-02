@@ -96,6 +96,18 @@ describe('the groups', () => {
     for (const l of LOOKS) expect(l.hint.length, l.id).toBeGreaterThan(20);
   });
 
+  it('have a second sentence of help for a layout where a tap on the board chooses nothing', () => {
+    for (const l of LOOKS) expect(l.viewOnlyHint.length, l.id).toBeGreaterThan(20);
+    // only Patches speaks of tapping; the other hints are the same in both
+    const patches = LOOKS.find((l) => l.id === 'patches')!;
+    expect(patches.hint).toMatch(/Tap it to choose one/);
+    expect(patches.viewOnlyHint).not.toMatch(/tap/i);
+    expect(patches.hint.startsWith(patches.viewOnlyHint)).toBe(true);
+    for (const l of LOOKS.filter((x) => x.id !== 'patches')) {
+      expect(l.viewOnlyHint, l.id).toBe(l.hint);
+    }
+  });
+
   it('carry what each needs, from the flags of the analysis table', () => {
     const needs = Object.fromEntries(LOOKS.map((l) => [l.id, l.needs]));
     expect(needs).toMatchObject({

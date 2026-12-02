@@ -194,6 +194,19 @@ describe('the workspace layer', () => {
     expect(screen.queryByTestId('patch-readout')).toBeNull();
   });
 
+  it('says nothing of a tap in the view-only layout, where a tap chooses nothing, and keeps the rest of the line', () => {
+    mount(fakeViewer(ready([warning('tuck')])).viewer, {
+      workspace: true,
+      viewOnly: true,
+      analysis: 'patches',
+    });
+    expect(screen.queryByTestId('patch-readout')).toBeNull();
+    expect(screen.queryByText(/Tap the board/)).toBeNull();
+    // the build's own line and its "i" button are still there, for a board that was built with a warning
+    expect(screen.getByRole('button', { name: /Board build details/ })).toBeTruthy();
+    expect(screen.getByTestId('nurbs-badge')).toBeTruthy();
+  });
+
   it('says the board is being built, in a shaper’s words, once it takes a moment', () => {
     const converting = fakeViewer({ ...VIEWER_IDLE, phase: 'converting' });
     mount(converting.viewer, { workspace: true });

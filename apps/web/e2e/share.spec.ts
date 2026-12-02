@@ -181,6 +181,9 @@ test.describe('on a phone', () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
 
   test('naming a board survives typing', async ({ page }) => {
+    // the designer is set in the sheet's Board info, which is the classic editor's phone: the default editor's
+    // phone shows the board and edits nothing
+    await seedClassicEditor(page);
     await namingSurvivesTyping(page, true);
   });
 });

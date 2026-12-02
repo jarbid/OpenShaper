@@ -37,7 +37,11 @@ export default function DocsOverview() {
             shows all four at once, and the split view (<code>6</code>, desktop only) stacks any two
             of them full width; keys <code>1</code>–<code>6</code> switch between them. On phones
             the quad view is not offered — four panes in a phone's width leaves none of them usable
-            — so the editor opens on the outline and keys <code>2</code>–<code>5</code> switch.
+            — so the editor opens on the outline and keys <code>2</code>–<code>5</code> switch. This
+            is the tabbed layout: the classic editor&apos;s, and the default editor&apos;s on a
+            screen that is wide but short. With the default editor a phone held upright shows the
+            board, its Look and Show menus and its specs instead, and does not edit it (see{' '}
+            <Link to="/docs/editing#workspace-phone">on a phone</Link>).
           </Term>
           <Term name="The sidebar">
             Four tabs down its edge — Specs, Shape, Build and Reference — so the tool list is always

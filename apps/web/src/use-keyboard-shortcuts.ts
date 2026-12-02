@@ -4,6 +4,7 @@ import { isTextEntry, matches, SHORTCUTS, STEP_KEYS, VIEW_KEYS } from './shortcu
 import { activeStore } from './store';
 import type { View } from './view-toolkit';
 import type { StepId } from './workspace/steps';
+import { VIEW_ONLY_SHORTCUTS } from './workspace/view-only';
 
 /**
  * Global editor keyboard shortcuts.
@@ -16,12 +17,15 @@ import type { StepId } from './workspace/steps';
  * save and refreshes Open recent like the menu does.
  *
  * The number keys are the view tabs' while the tabbed layout shows and the workspace's design
- * steps while `workspace` is on; only the table's rows for the layout on screen are live.
+ * steps while `workspace` is on; only the table's rows for the layout on screen are live. In the
+ * view-only layout nothing is edited and there are no views or steps, so only the chords that are
+ * not about either (`VIEW_ONLY_SHORTCUTS`) are live.
  */
 export function useKeyboardShortcuts({
   setView,
   setStep,
   workspace = false,
+  viewOnly = false,
   setCsIndex,
   onSave,
   onCommandPalette,
@@ -33,6 +37,8 @@ export function useKeyboardShortcuts({
   setStep?: (step: StepId) => void;
   /** The workspace is showing: the number keys choose steps, not views. */
   workspace?: boolean;
+  /** The view-only layout is showing: only Save and the command palette are live. */
+  viewOnly?: boolean;
   setCsIndex: Dispatch<SetStateAction<number>>;
   /** Ctrl/Cmd+S. Pass a stable callback — the listener re-binds when it changes. */
   onSave: () => void;
@@ -147,6 +153,7 @@ export function useKeyboardShortcuts({
       // and `matches` rejects a bare `⌘Z` when Shift is held, so the two can't collide.
       const hit = SHORTCUTS.find((s) => matches(s, e, inField, isTextEntry(t), workspace));
       if (!hit) return;
+      if (viewOnly && !VIEW_ONLY_SHORTCUTS.has(hit.id)) return;
       // Behind an open dialog the board is not what the user is working on: only
       // Save, and the palette's own toggle (Ctrl/Cmd+K closes it), stay live.
       const modal = document.querySelector<HTMLElement>('[data-modal]');
@@ -162,5 +169,14 @@ export function useKeyboardShortcuts({
 
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [setView, setStep, workspace, setCsIndex, onSave, onCommandPalette, clearSectionFocus]);
+  }, [
+    setView,
+    setStep,
+    workspace,
+    viewOnly,
+    setCsIndex,
+    onSave,
+    onCommandPalette,
+    clearSectionFocus,
+  ]);
 }

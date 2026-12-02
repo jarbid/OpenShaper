@@ -84,6 +84,9 @@ One component tree, three layout tiers chosen in `App.tsx`:
   sheet; portrait panes draw the board nose-up (CSS-rotated canvas); a landscape phone
   starts with the sheet closed. Touch: long-press context menu, coarse-pointer hit sizes
   (`spline-editor-*.test.tsx`, `touch-floor.test.tsx`).
+- **View-only** (`useViewOnlyLayout`, `useMediaQuery.ts`: the width under 640px alone; a rails
+  board only): the board, its Look and Show and its specs, no editing
+  (`workspace/ViewOnlyWorkspace.tsx`). A screen that is wide but short is the Phone tier above.
 
 The sidebar's tabs and sections are data (`sidebar-sections.ts`, `SIZING` in
 `Sidebar.tsx`); see `docs/design/sidebar.md`.

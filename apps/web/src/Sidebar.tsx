@@ -841,18 +841,30 @@ function SpecBand({
   );
 }
 
-function SpecsSection({
+/**
+ * The spec readout: the dimensions headline, and the nose, centre, tail and overall bands.
+ *
+ * Exported for the view-only layout (`workspace/ViewOnlySpecs.tsx`), which shows the same readout of
+ * the same `specs` and so reads a board once, in the shell.
+ */
+export function SpecsSection({
   specs,
   units,
   longitudinal,
   sidebar,
   onSidebarChange,
+  footnote = true,
 }: {
   specs: BoardSpecs | null;
   units: LengthUnit;
   longitudinal: Longitudinal;
   sidebar: SidebarState;
   onSidebarChange: (next: SidebarState) => void;
+  /**
+   * The line under the readout on how it is kept current, which speaks of editing panes. A layout
+   * that does not edit leaves it out.
+   */
+  footnote?: boolean;
 }) {
   const interpolationType = useSyncExternalStore(
     activeStore.subscribe,
@@ -978,10 +990,12 @@ function SpecsSection({
           />
         </div>
       )}
-      <p className="pt-2 text-xs text-muted-foreground">
-        Live from the kernel — every pane edits the same board, so changes sync across views and the
-        specs update instantly.
-      </p>
+      {footnote && (
+        <p className="pt-2 text-xs text-muted-foreground">
+          Live from the kernel — every pane edits the same board, so changes sync across views and
+          the specs update instantly.
+        </p>
+      )}
     </div>
   );
 }

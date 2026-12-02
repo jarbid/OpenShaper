@@ -83,6 +83,25 @@ describe('usePatchLook', () => {
     expect(getRailChoice()).toBeNull();
   });
 
+  it('gives a board that is only looked at its zones and nothing to tap or light', () => {
+    const { result } = renderHook(() => usePatchLook('patches', HAS, true));
+    expect(result.current.railZones?.plus.map((z) => z.color)).toEqual(
+      RAIL_ZONE_COLORS.slice(0, 2),
+    );
+    expect(result.current.onPatchPick).toBeUndefined();
+    expect(result.current.patchSelection).toBeUndefined();
+    // what an earlier layout chose is not lit, and a pick made elsewhere does not reach it
+    act(() => chooseRail({ side: 'plus', zone: 1 }, 60));
+    act(() => setPatchPick(pick));
+    expect(result.current.patchSelection).toBeUndefined();
+    // the same hook with the board edited has the selection and the callback, so only the flag differs
+    const live = renderHook(() => usePatchLook('patches', HAS));
+    expect(live.result.current.onPatchPick).toBeDefined();
+    expect(live.result.current.patchSelection).toBeTruthy();
+    // and under another look there is nothing either way
+    expect(renderHook(() => usePatchLook('zebra', HAS, true)).result.current).toEqual({});
+  });
+
   it('has no zones with no rails board being edited', () => {
     showRails(null);
     const { result } = renderHook(() => usePatchLook('patches', HAS));
