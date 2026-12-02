@@ -16,8 +16,14 @@ Prepared 2026-11-30 on `experiment/nurbs-overhaul` at `aaeb4d1`. **Phase 0 (sect
 > - **Measure the fit first.** Nothing changes in the editor until the least-squares fit of today's surface has been measured on the same boards (control points against deviation at 0.1, 0.05 and 0.02 mm; stage 6 of the compile study). The exact route (redefining the design curves) stays the other candidate; the owner chooses with the numbers.
 > - **Smoothness bar: G2 except designed creases.** No curvature step at any seam or along the rail, except at a hard edge the shaper designed (a hard rail edge, a notch edge). The rail's keyed laws, today monotone cubics that let curvature step at a key, would have to be smoother.
 > - **Priorities, all four:** an exact STEP for CNC, measured smoothness (a G1/G2 inspector on every seam), real creases (vee crest, chines, channel lips as true edges), and fast edits (drag to pixels within 30 ms, long boards included).
+
+> **Owner decisions, 2026-12-02, after stage 6** (the owner's answer to the question below, spelling corrected):
 >
-> **To confirm, in these words, before Phase 2:** under Way 2 the analytic loft becomes the compiler's input and no view, spec or export reads it; the fitted patches are the one surface definition, and the fit residual is part of the model. That is how "the patches are the model" sits with principle 2, and it is the owner's call, not yet made.
+> - **No loft and then fit.** "no lofting and then fitting! the geometry engine we edit should be the geometry we export and measure from." Way 2 (the loft as the compiler's input, with a fitted net as the model) and Way 3 (as built, with the STEP fit) are both out. What is left is exact construction: the surface the editor edits is itself the NURBS the mesh, the specs, the measurements and the STEP read, with no second representation anywhere.
+> - **The Patches are the surfaces.** "the way the boards are visually represented in 'patches' view is how I want the board surfaces to be, clean surface geometry (top deck, rails, tail, fillet corners, etc)". The fillet corners are patches of the surface, not arcs on a loop.
+> - **Click a patch, reach its editor stays.** "I like the way in the 'patches' 3D view, you can click on a section of the board and it takes you to the relevant editor." Whatever the model becomes, that mapping from patch to step must survive.
+> - **Short screens count as phones.** A landscape phone and a desktop window 480 px tall or less get the view-only layout too (browser zoom counts toward the 480 px). With that, no screen shows the tabbed layout with a rails board, and slice 1d no longer waits on the phone predicate.
+> - **Not yet answered:** how today's boards enter the new model: a one-time conversion (a fit at import, with a deviation report like the BoardCAD importer's), or re-authoring the starter templates natively. "No fitting" may be meant to cover import too.
 
 > **Update 2026-12-02: stage 6 (the least-squares fit) is in** (`docs/design/compile-study.md`, "Stage 6"; the studies are in `packages/board2/src/study/`). **Way 2 works as an approximation and does not, by itself, meet the owner's bar.** Measured on the Shortboard, the funboard and the swallow, and on the asymmetric board's plus half:
 >
@@ -28,7 +34,7 @@ Prepared 2026-11-30 on `experiment/nurbs-overhaul` at `aaeb4d1`. **Phase 0 (sect
 > - **What every patch route pays**, not only a fit: the swallow's notch needs its own patch; channel lips need an across parameter measured in from the band edge; two different halves need a shared stringer parameter.
 > - **What separates the routes:** the per-edit path (a re-fit against exact construction), whether the loft stays as the compiler's input, principle 2, and the cost of changing the document and the editor's steps. The clean-model route (exact construction on a new intent model, today's boards brought in by one fit) is **not measured**. The example board's 144 points are no evidence for real boards, and the import fit is that route's main risk; stage 6's G2 numbers are the best proxy for its cost.
 >
-> **The question for the owner:** are you willing to change the document model and rebuild the Deck, Bottom and Rails steps? **Yes:** the next measurement is a clean-model spike on real boards, judged by the import deviation, the edit time and a G2 inspector. **No:** it is Way 2 at G2, and the next measurement is a cached-factor re-solve in `geom`.
+> **Answered, 2026-12-02 (see the decisions above):** no loft and then fit, so Way 2 is out. The next measurement is the paper on the clean patch model, with a bounded probe on the Shortboard; nothing changes in the editor.
 
 ## 1. The short version
 
@@ -37,7 +43,7 @@ Prepared 2026-11-30 on `experiment/nurbs-overhaul` at `aaeb4d1`. **Phase 0 (sect
 3. **BoardCAD becomes an importer and nothing else.** The link has four strands that need different handling: code and model, files, licence, and wording (section 5). Only the first needs no decision from you.
 4. **Pro features come after, ordered by value per line:** a continuity inspector (small, the code exists and nothing calls it), creases, more contours and tails, then the question of fields against stations (section 4, table 3).
 
-Three decisions gate the work (section 9). Everything in Phase 0 and most of Phase 1 needs none of them.
+Four decisions gate the work (section 9); decision 1 is resolved toward exact construction. Everything in Phase 0 and most of Phase 1 needs none of them.
 
 ## 2. What the repository is today (measured)
 
@@ -174,13 +180,14 @@ Every slice leaves the branch green and is proved by lint, typecheck, `turbo run
 
 ## 9. Decisions that are yours
 
-1. **The surface definition.** Way 1, exact construction; Way 2, the framework's fit; or Way 3, as built. The study's stages 1 and 2 do not support Way 1 on today's document, and they tie this decision to the intent model (stations against fields, the meaning of `band` and `tuck`), so it is now one decision with that one. Stage 6 has measured Way 2 (see the update at the top): it works at about 0.1 to 0.15 mm and 1.5k control points per half at G2, with the edit speed still unmeasured, and the clean-model route is the one not measured. **The question that settles which measurement comes next: are you willing to change the document model and rebuild the Deck, Bottom and Rails steps?** It gates Phase 2 only.
+1. **The surface definition. Resolved toward exact construction** by the owner's answer of 2026-12-02 (see the decisions at the top): the editor edits the geometry that is exported and measured. Way 2 and Way 3 are out. What is open is the intent model that makes exact construction possible (stations against fields, the meaning of `band` and `tuck`, fillet corners and the tail as designed patches) and how today's boards enter it (decision 4). It gates Phase 2 only.
 2. **`.brd` export.** Drop it and keep the import (recommended: it needs a sampled classic board, which is the fourth representation); or keep it as a labelled legacy export, which keeps the classic projection alive. This gates slice 1b's last step.
 3. **Licence and wording.** Keep GPL-3.0-or-later and let me draft the `NOTICE.md` rewrite and new copy for your approval (recommended); or take it further with advice outside this project. This gates any edit to `NOTICE.md`, `README.md`, marketing and help text; nothing else.
+4. **How today's boards enter the new model.** A one-time conversion, which is a fit at import with a deviation report like the BoardCAD importer's (the starter templates, the nine test boards and any saved `.board` file come in through it); or re-authoring the starter templates natively and leaving old files to an importer that says what it could not keep. "No fitting" may be meant to cover import too. This changes the scope of the paper on the clean patch model; it does not block starting it.
 
 Deferred: how far creases go, a delta layer, a machine profile. Stations against fields is no longer separable from decision 1 (see the update at the top).
 
-**Next, unless the owner says otherwise:** the owner's answer to the question in decision 1 (it decides the next measurement: a clean-model spike, or a cached-factor re-solve in `geom`), and the owner's decision on the view-only layout's predicate (slice 1a is built; the tabbed layout's removal depends on that decision). Stages 3 to 5 of the study (tips and notch, the other boards and STEP, the paper on fields) wait for the owner's say, though stage 6 has already covered the other boards and a STEP. Pushing the archive tag also waits for one.
+**Next, unless the owner says otherwise:** the paper on the clean patch model (`docs/design/clean-model.md`), with a bounded probe on the Shortboard and no change to the editor, and the phone predicate change (short screens count as phones; once it is in, no screen shows the tabbed layout with a rails board, so slice 1d no longer waits on that decision). The owner's answer to decision 4 shapes the paper's scope. Stages 3 to 5 of the compile study as first described are folded into the paper; stage 6 has covered the other boards and a STEP for the fit. Pushing the archive tag also waits for the owner.
 
 ## 10. Method and limits
 
