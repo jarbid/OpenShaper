@@ -41,13 +41,18 @@ interface Allowed {
    * entry meant only to cover native checkboxes.
    */
   tag?: RegExp;
+  /** Matched against whether the element is inside the application menubar, when given. */
+  inMenubar?: boolean;
   /** The lower bound this control is held to instead of {@link FLOOR}. */
   floor: number;
   why: string;
 }
 
 const matches = (a: Allowed, t: Target): boolean =>
-  (a.name?.test(t.name) ?? true) && (a.tag?.test(t.tag) ?? true) && (!!a.name || !!a.tag);
+  (a.name?.test(t.name) ?? true) &&
+  (a.tag?.test(t.tag) ?? true) &&
+  (a.inMenubar === undefined || a.inMenubar === t.inMenubar) &&
+  (!!a.name || !!a.tag);
 
 const ALLOWLIST: Allowed[] = [
   {
@@ -73,11 +78,26 @@ const ALLOWLIST: Allowed[] = [
   },
 ];
 
+/**
+ * The one exemption a survey asks for by name, so it holds nowhere else: only the survey of the view-only
+ * layout held sideways passes it. It exempts the application menubar's six triggers and nothing else (a
+ * button of that name outside the menubar is held to the floor), and only down to WCAG's 24px minimum.
+ */
+const MENUBAR_UNDER_TOUCH: Allowed = {
+  name: /^(File|Edit|View|Board|Export|Help)$/,
+  tag: /^button\[button\]$/,
+  inMenubar: true,
+  floor: HARD_FLOOR,
+  why: 'The menubar\u2019s triggers are 32px tall under touch too, because the design system\u2019s Menu fixes the trigger at h-8, takes no size from its caller and has no coarse-pointer size. A screen 640px wide or more shows the menubar, so a phone held sideways does, as a tablet and a touch laptop do; a phone held upright has the palette button instead. Growing them (pointer-coarse:h-11 and pointer-coarse:min-w-11 on the trigger, which this survey then passes without this exemption) is a change for every touch screen of that width, written up as P48 in PROPOSALS.md.',
+};
+
 interface Target {
   name: string;
   tag: string;
   w: number;
   h: number;
+  /** Whether the element is one of the application menubar's own (its File, Edit... triggers). */
+  inMenubar: boolean;
   /** How far the element's right edge runs past the viewport, in px. */
   overflow: number;
 }
@@ -98,6 +118,7 @@ async function targets(page: Page): Promise<Target[]> {
             (el.getAttribute('type') ? `[${el.getAttribute('type')}]` : ''),
           w: Math.round(box.width),
           h: Math.round(box.height),
+          inMenubar: el.closest('[role=menubar]') !== null,
           overflow: Math.round(Math.max(0, box.right - window.innerWidth)),
         };
       })
@@ -105,13 +126,17 @@ async function targets(page: Page): Promise<Target[]> {
   });
 }
 
-const floorFor = (t: Target): number => ALLOWLIST.find((a) => matches(a, t))?.floor ?? FLOOR;
+const floorFor = (t: Target, extra: Allowed[]): number =>
+  [...ALLOWLIST, ...extra].find((a) => matches(a, t))?.floor ?? FLOOR;
 
 const describeTarget = (t: Target) => `${t.w}x${t.h} ${t.tag} "${t.name || '(unnamed)'}"`;
 
-/** Controls smaller than the floor they are held to. */
-const undersized = (all: Target[]) =>
-  all.filter((t) => Math.min(t.w, t.h) < floorFor(t)).map(describeTarget);
+/**
+ * Controls smaller than the floor they are held to. `extra` is what a survey exempts for itself, over the
+ * allowlist above; a survey that passes none is held to it alone.
+ */
+const undersized = (all: Target[], extra: Allowed[] = []) =>
+  all.filter((t) => Math.min(t.w, t.h) < floorFor(t, extra)).map(describeTarget);
 
 /** Controls whose right edge is off the screen — present but unreachable. */
 const offscreen = (all: Target[]) =>
@@ -220,79 +245,101 @@ test.describe('touch targets on a phone', () => {
 
   /**
    * The default editor's phone: the board with its Look and Show, its specs, and one line. Nothing in it edits, so
-   * the survey is of what is left: the header, the two menus, the headline and its unit picker, the readout.
+   * the survey is of what is left: the header, the two menus, the headline and its unit picker, the readout. Held
+   * sideways it is the same layout on a short screen (844 x 390), with its line beside the title and its rows closer.
    */
-  test.describe('in the view-only layout', () => {
-    test.setTimeout(120_000);
+  const surveys: {
+    name: string;
+    viewport: { width: number; height: number };
+    exempt: Allowed[];
+  }[] = [
+    { name: 'in the view-only layout', viewport: { width: 360, height: 780 }, exempt: [] },
+    {
+      name: 'in the view-only layout, held sideways',
+      viewport: { width: 844, height: 390 },
+      // 844px wide shows the menubar, whose triggers are 32px tall (see MENUBAR_UNDER_TOUCH)
+      exempt: [MENUBAR_UNDER_TOUCH],
+    },
+  ];
+  for (const { name, viewport, exempt } of surveys) {
+    test.describe(name, () => {
+      test.use({ viewport });
+      test.setTimeout(120_000);
 
-    async function openViewOnly(page: Page) {
-      await page.goto('/app');
-      await editorReady(page);
-      await expect(page.getByTestId('view-only-layout')).toBeVisible({ timeout: 60_000 });
-    }
-
-    test('meet the floor, with the specs shut and then open', async ({ page }) => {
-      await openViewOnly(page);
-      const shut = await targets(page);
-      expect(
-        shut.length,
-        'nothing interactive found — the survey is not looking at the layout',
-      ).toBeGreaterThan(5);
-      // the two menus, the headline that opens the readout, and the unit picker are in the survey
-      for (const name of [/^Look/, /^Show$/, /^Display units$/]) {
-        expect(
-          shut.some((t) => name.test(t.name)),
-          String(name),
-        ).toBe(true);
+      async function openViewOnly(page: Page) {
+        await page.goto('/app');
+        await editorReady(page);
+        await expect(page.getByTestId('view-only-layout')).toBeVisible({ timeout: 60_000 });
       }
-      expect(undersized(shut), 'view-only, specs shut: under the touch floor').toEqual([]);
-      expect(offscreen(shut), 'view-only, specs shut: rendered off the edge').toEqual([]);
 
-      await page.getByRole('region', { name: 'Specs' }).getByRole('button').first().tap();
-      await expect(page.getByRole('button', { name: 'Copy dimensions' })).toBeVisible();
-      const open = await targets(page);
-      expect(
-        open.some((t) => /Copy dimensions/.test(t.name)),
-        'the readout did not open',
-      ).toBe(true);
-      expect(undersized(open), 'view-only, specs open: under the touch floor').toEqual([]);
-      expect(offscreen(open), 'view-only, specs open: rendered off the edge').toEqual([]);
-    });
-
-    test('meet the floor in the Look and Show menus, in every row', async ({ page }) => {
-      await openViewOnly(page);
-      for (const name of ['Look', 'Show'] as const) {
-        await page.getByRole('button', { name: new RegExp(`^${name}`) }).tap();
-        await expect(page.getByRole('menu', { name })).toBeVisible();
-        const all = await targets(page);
+      test('meet the floor, with the specs shut and then open', async ({ page }) => {
+        await openViewOnly(page);
+        const shut = await targets(page);
         expect(
-          all.some((t) => t.tag.startsWith('button') && /^(Patches|Stringer)/.test(t.name)),
-          `the ${name} menu did not open`,
-        ).toBe(true);
-        expect(undersized(all), `${name} menu: under the touch floor`).toEqual([]);
-        expect(offscreen(all), `${name} menu: rendered off the edge of the screen`).toEqual([]);
-        await page.keyboard.press('Escape');
-      }
-    });
+          shut.length,
+          'nothing interactive found — the survey is not looking at the layout',
+        ).toBeGreaterThan(5);
+        // the two menus, the headline that opens the readout, and the unit picker are in the survey
+        for (const name of [/^Look/, /^Show$/, /^Display units$/]) {
+          expect(
+            shut.some((t) => name.test(t.name)),
+            String(name),
+          ).toBe(true);
+        }
+        expect(undersized(shut, exempt), 'view-only, specs shut: under the touch floor').toEqual(
+          [],
+        );
+        expect(offscreen(shut), 'view-only, specs shut: rendered off the edge').toEqual([]);
 
-    test('do not zoom iOS when its pickers take focus', async ({ page }) => {
-      await openViewOnly(page);
-      await page.getByRole('region', { name: 'Specs' }).getByRole('button').first().tap();
-      await expect(page.getByLabel('Longitudinal measurement axis')).toBeVisible();
-      const small = await page.evaluate(() =>
-        ([...document.querySelectorAll('input, select, textarea')] as HTMLElement[])
-          .filter(
-            (el) =>
-              el.getBoundingClientRect().height > 1 && (el as HTMLInputElement).type !== 'checkbox',
-          )
-          .map((el) => ({
-            font: parseFloat(getComputedStyle(el).fontSize),
-            name: (el.getAttribute('aria-label') ?? el.tagName).trim(),
-          }))
-          .filter((f) => f.font < 16)
-          .map((f) => `${f.name} at ${f.font}px`),
-      );
-      expect(small, 'fields below the 16px iOS focus-zoom threshold').toEqual([]);
+        await page.getByRole('region', { name: 'Specs' }).getByRole('button').first().tap();
+        await expect(page.getByRole('button', { name: 'Copy dimensions' })).toBeVisible();
+        const open = await targets(page);
+        expect(
+          open.some((t) => /Copy dimensions/.test(t.name)),
+          'the readout did not open',
+        ).toBe(true);
+        expect(undersized(open, exempt), 'view-only, specs open: under the touch floor').toEqual(
+          [],
+        );
+        expect(offscreen(open), 'view-only, specs open: rendered off the edge').toEqual([]);
+      });
+
+      test('meet the floor in the Look and Show menus, in every row', async ({ page }) => {
+        await openViewOnly(page);
+        for (const name of ['Look', 'Show'] as const) {
+          await page.getByRole('button', { name: new RegExp(`^${name}`) }).tap();
+          await expect(page.getByRole('menu', { name })).toBeVisible();
+          const all = await targets(page);
+          expect(
+            all.some((t) => t.tag.startsWith('button') && /^(Patches|Stringer)/.test(t.name)),
+            `the ${name} menu did not open`,
+          ).toBe(true);
+          expect(undersized(all, exempt), `${name} menu: under the touch floor`).toEqual([]);
+          expect(offscreen(all), `${name} menu: rendered off the edge of the screen`).toEqual([]);
+          await page.keyboard.press('Escape');
+        }
+      });
+
+      test('do not zoom iOS when its pickers take focus', async ({ page }) => {
+        await openViewOnly(page);
+        await page.getByRole('region', { name: 'Specs' }).getByRole('button').first().tap();
+        await expect(page.getByLabel('Longitudinal measurement axis')).toBeVisible();
+        const small = await page.evaluate(() =>
+          ([...document.querySelectorAll('input, select, textarea')] as HTMLElement[])
+            .filter(
+              (el) =>
+                el.getBoundingClientRect().height > 1 &&
+                (el as HTMLInputElement).type !== 'checkbox',
+            )
+            .map((el) => ({
+              font: parseFloat(getComputedStyle(el).fontSize),
+              name: (el.getAttribute('aria-label') ?? el.tagName).trim(),
+            }))
+            .filter((f) => f.font < 16)
+            .map((f) => `${f.name} at ${f.font}px`),
+        );
+        expect(small, 'fields below the 16px iOS focus-zoom threshold').toEqual([]);
+      });
     });
-  });
+  }
 });

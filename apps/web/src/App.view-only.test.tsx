@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 /**
- * The view-only layout in the whole app: with a rails board open, a screen narrower than 640px shows the board, its
- * Look and Show menus and its specs, and no editing; a screen that is wide but short (a phone held sideways, or a
- * desktop window dragged short) keeps the view tabs and its editing exactly as before. Only the width decides it
- * (`useViewOnlyLayout`), so those two stay as they were whichever way the owner chooses later.
+ * The view-only layout in the whole app: with a rails board open, a phone-tier screen (narrower than 640px, or 480px
+ * tall or less: a portrait phone, a landscape phone, a desktop window dragged narrow or short) shows the board, its
+ * Look and Show menus and its specs, and no editing, and any other screen is the workspace. No screen shows the
+ * tabbed layout with a rails board: that layout is the classic editor's. Which screens are phones is one named
+ * predicate (`useViewOnlyLayout`), so the windows below are what it decides today.
  *
  * Its own file: the stores are module singletons and these tests need the pristine "no board loaded yet" state
  * `App` sees on a first visit.
@@ -238,7 +239,7 @@ describe('on a portrait phone (390 x 844)', () => {
     expect(views()).toBeNull();
   });
 
-  it('is the layout for a small phone held sideways (568 x 320) too, which is under 640px wide: turning it brings no tabs', async () => {
+  it('is the layout for a small phone held sideways (568 x 320) too, which is narrow and short: turned or not, it is this layout', async () => {
     await openRailsBoardAt(568, 320);
     expect(await screen.findByTestId('view-only-layout')).toBeTruthy();
     expect(views()).toBeNull();
@@ -263,77 +264,113 @@ describe('on a portrait phone (390 x 844)', () => {
 });
 
 /**
- * A screen that is short and not narrow is a phone to `useIsPhone` (a phone held sideways) or a desktop window
- * dragged short, and neither loses its editing: each has the tabs, the sidebar or the sheet, and the commands.
+ * A screen that is short and not narrow (a phone held sideways, a desktop window dragged short) is a phone too: the
+ * same layout as a narrow one, with the same board, looks, specs and note, and none of the commands that edit.
  */
 describe.each([
-  {
-    name: 'a landscape phone (844 x 390)',
-    width: 844,
-    height: 390,
-    tabs: ['Outline', 'Rocker', 'Cross-section', '3D'],
-  },
-  {
-    name: 'a short desktop window (1280 x 480)',
-    width: 1280,
-    height: 480,
-    tabs: ['Outline', 'Rocker', 'Cross-section', '3D', 'Split'],
-  },
-])('on $name', ({ width, height, tabs }) => {
-  it('is the tabbed layout with the rails engine, as it was: the view tabs, no view-only layout, no design list', async () => {
+  { name: 'a landscape phone (844 x 390)', width: 844, height: 390 },
+  { name: 'a short desktop window (1280 x 480)', width: 1280, height: 480 },
+])('on $name', ({ width, height }) => {
+  it('is the view-only layout: the board with its looks, the specs and the note, and none of the tabbed layout', async () => {
     await openRailsBoardAt(width, height);
-    await waitFor(() => expect(views()).toBeTruthy());
-    expect(
-      within(screen.getByRole('group', { name: 'Views' }))
-        .getAllByRole('button')
-        .map((b) => b.textContent),
-    ).toEqual(tabs);
-    expect(screen.queryByTestId('view-only-layout')).toBeNull();
+    const root = within(await screen.findByTestId('view-only-layout'));
+    expect(root.getByRole('heading', { name: '3D' })).toBeTruthy();
+    expect(root.getByRole('button', { name: /^Look/ })).toBeTruthy();
+    expect(root.getByRole('button', { name: 'Show' })).toBeTruthy();
+    expect(root.getByRole('region', { name: 'Specs' }).textContent).toMatch(
+      /\d+\.\d mm × \d+\.\d mm × \d+\.\d mm \d+\.\dL/,
+    );
+    expect(root.getByText(VIEW_ONLY_NOTE)).toBeTruthy();
+    // no view tabs (so no Outline, Rocker, Cross-section, 3D or Split), no design list, no sheet, no sidebar
+    expect(views()).toBeNull();
     expect(screen.queryByRole('navigation', { name: 'Design steps' })).toBeNull();
-    expect(screen.queryByText(VIEW_ONLY_NOTE)).toBeNull();
+    expect(screen.queryByRole('dialog', { name: 'Board panels' })).toBeNull();
+    expect(screen.queryByRole('complementary')).toBeNull();
+    expect(screen.queryByRole('button', { name: /board panels$/i })).toBeNull();
+    // the layout holds its own bottom (on a short screen the specs row alone, as its note is up beside the title),
+    // and what is fixed to the screen's bottom sits above it
+    expect(document.documentElement.style.getPropertyValue('--os-sheet-inset')).toBe('4.5rem');
   });
 
-  it('can edit: the editing commands are in the menus, and the keys choose the views', async () => {
+  it('puts the note beside the title and not under the specs: the board keeps the row it had', async () => {
     await openRailsBoardAt(width, height);
-    await waitFor(() => expect(views()).toBeTruthy());
-    expect(menuRows('Edit')).toEqual(['Undo', 'Redo', '---', 'Settings…']);
-    expect(menuRows('Board')).toContain('Resize…');
-    expect(menuRows('File')).toContain('Load trace image…');
-    expect(menuRows('View')).toEqual(
-      expect.arrayContaining(['Grid & guides', 'Curvature comb', 'Tunni controls', 'Fit view']),
+    const root = within(await screen.findByTestId('view-only-layout'));
+    const note = root.getByText(VIEW_ONLY_NOTE);
+    expect(note.closest('div.rounded-lg')).toBe(
+      root.getByRole('heading', { name: '3D' }).closest('div.rounded-lg'),
     );
-    press('3');
-    expect(screen.getByRole('heading', { name: 'Rocker (deck + bottom)' })).toBeTruthy();
+    expect(root.getByRole('region', { name: 'Specs' }).nextElementSibling).toBeNull();
   });
 
-  it('can reach its editing tools: Board, Resize… opens the Resize form', async () => {
+  it('cannot edit: the menus have none of the commands that edit, and no key edits or chooses a view', async () => {
+    const markView = vi.spyOn(metrics, 'markView');
     await openRailsBoardAt(width, height);
-    await waitFor(() => expect(views()).toBeTruthy());
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Board' }));
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Resize…' }));
-    expect(screen.getByRole('button', { name: 'Resize' }).getAttribute('aria-expanded')).toBe(
-      'true',
-    );
-    expect(screen.getByRole('textbox', { name: 'Length' })).toBeTruthy();
+    await screen.findByTestId('view-only-layout');
+    expect(menuRows('Edit')).toEqual(['Settings…']);
+    expect(menuRows('Board')).toEqual(['Open ghost…']);
+    expect(menuRows('File')).not.toContain('Load trace image…');
+    expect(menuRows('View')).toEqual(['mm', 'cm', 'in', 'ft·in']);
+    for (const key of ['1', '2', '3', '4', '5', '6', '7']) press(key);
+    press('z', { ctrlKey: true });
+    expect(markView).not.toHaveBeenCalled();
+    expect(railsStore.getState().past).toHaveLength(0);
+    expect(screen.queryByRole('heading', { name: 'Rocker (deck + bottom)' })).toBeNull();
+    markView.mockRestore();
+  });
+
+  it('cannot reach its editing tools: Board has no Resize…, the palette has none, and no Resize form is there', async () => {
+    await openRailsBoardAt(width, height);
+    await screen.findByTestId('view-only-layout');
+    expect(menuRows('Board')).not.toContain('Resize…');
+    expect(paletteCommands()).not.toContain('Board: Resize…');
+    expect(screen.queryByRole('button', { name: 'Resize' })).toBeNull();
+    expect(screen.queryByRole('textbox', { name: 'Length' })).toBeNull();
   });
 });
 
-describe('the narrow and the short, side by side', () => {
-  it('moves from the view-only layout to the tabs and back as the window is turned', async () => {
+describe('the narrow, the short and the large, side by side', () => {
+  it('stays the view-only layout as the window is turned or dragged short, and is the workspace on a desktop window', async () => {
     await openRailsBoardAt(390, 844);
     await screen.findByTestId('view-only-layout');
     act(() => setViewport(844, 390));
+    expect(
+      screen.getByTestId('view-only-layout'),
+      'turning the phone leaves the layout',
+    ).toBeTruthy();
+    expect(views()).toBeNull();
+    // a window 720px tall is the workspace: the design list, and no view-only layout, and no tabs
+    act(() => setViewport(1280, 720));
     expect(screen.queryByTestId('view-only-layout')).toBeNull();
-    expect(views()).toBeTruthy();
+    expect(screen.getByRole('navigation', { name: 'Design steps' })).toBeTruthy();
+    expect(views()).toBeNull();
+    // dragged to 480px tall it is a phone again, and loses the list and the editing commands
+    act(() => setViewport(1280, 480));
+    expect(screen.getByTestId('view-only-layout')).toBeTruthy();
+    expect(screen.queryByRole('navigation', { name: 'Design steps' })).toBeNull();
     act(() => setViewport(390, 844));
     expect(screen.getByTestId('view-only-layout')).toBeTruthy();
     expect(views()).toBeNull();
   });
 
-  it('keeps showing the invitation to turn a portrait phone, which leads to the tabs', async () => {
+  it('is the workspace on a desktop window of 1280 x 720: the design list, the editing commands, no note', async () => {
+    await openRailsBoardAt(1280, 720);
+    expect(await screen.findByRole('navigation', { name: 'Design steps' })).toBeTruthy();
+    expect(screen.queryByTestId('view-only-layout')).toBeNull();
+    expect(views()).toBeNull();
+    expect(screen.queryByText(VIEW_ONLY_NOTE)).toBeNull();
+    expect(menuRows('Edit')).toEqual(['Undo', 'Redo', '---', 'Settings…']);
+    expect(menuRows('Board')).toContain('Resize…');
+  });
+
+  it('keeps showing the invitation to turn a portrait phone, and turning it leaves the same layout', async () => {
     setPointer('coarse');
     await openRailsBoardAt(390, 844);
     await screen.findByTestId('view-only-layout');
     expect(screen.getByRole('status').textContent).toContain('Turn your phone sideways');
+    act(() => setViewport(844, 390));
+    // turned: the invitation is answered, and the board is still all there is
+    expect(screen.queryByRole('status')).toBeNull();
+    expect(screen.getByTestId('view-only-layout')).toBeTruthy();
+    expect(views()).toBeNull();
   });
 });

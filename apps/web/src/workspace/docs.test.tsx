@@ -9,7 +9,9 @@ import { render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { describe, expect, it, vi } from 'vitest';
 import DocsEditing from '../pages/docs/Editing';
+import DocsOverview from '../pages/docs/Overview';
 import DocsShortcuts from '../pages/docs/Shortcuts';
+import DocsSpecs from '../pages/docs/Specs';
 import { BUILT_IN_RAILS } from '@openshaper/store/rails';
 import { DESIGN_STEPS, PANEL_ENTRIES } from './steps';
 import { VIEW_ONLY_NOTE } from './view-only';
@@ -79,14 +81,27 @@ describe('the editing page', () => {
     for (const gone of ['Undo and Redo', 'Resize', 'Load trace image'])
       expect(text).toContain(gone);
     expect(text).toMatch(/only Save and the command palette work/);
-    // the width alone decides it: a screen 640px wide or more keeps the tabs, a phone held sideways among them
-    expect(text).toMatch(/Only the width decides this/);
-    expect(text).toMatch(/held sideways/);
-    // the old claim that a phone keeps the view tabs is gone from the workspace section
-    expect(document.getElementById('workspace')!.textContent).not.toMatch(
-      /phone always keeps the view tabs/,
-    );
-    // the views section sends a reader there
+    // which screens: the whole phone tier (narrow, or short), a phone held either way and a window dragged either way
+    expect(text).toMatch(/narrower than 640px, or 480px tall or less/);
+    expect(text).toMatch(/a phone held either way/);
+    expect(text).toMatch(/a desktop window dragged that narrow or that short/);
+    // where the line is on a short screen, and what brings the workspace back
+    expect(text).toMatch(/beside its title where the screen is short/);
+    expect(text).toMatch(/wider than 640px and taller than 480px edits in the workspace/);
+    // the browser's zoom counts toward both limits
+    expect(text).toMatch(/zoom counts toward both limits/);
+    expect(text).toMatch(/175 percent/);
+    // the old rule is gone from the page: the width alone, a short screen keeping the tabs and its editing
+    const everything = document.body.textContent!;
+    expect(everything).not.toMatch(/Only the width decides this/);
+    expect(everything).not.toMatch(/keeps the view tabs and edits/);
+    expect(everything).not.toMatch(/wide but short/);
+    expect(everything).not.toMatch(/also show where the workspace has no room/);
+    expect(everything).not.toMatch(/phone always keeps the view tabs/);
+    // the views section says the default editor has no tabs, and sends a reader there
+    const views = document.getElementById('views')!.textContent!;
+    expect(views).toMatch(/With the default editor there are no tabs/);
+    expect(views).toMatch(/480px tall or less/);
     expect(document.querySelector('#views a[href="#workspace-phone"]')).not.toBeNull();
   });
 
@@ -198,5 +213,37 @@ describe('the Rails step on the editing page', () => {
     page(<DocsEditing />);
     const text = document.getElementById('rails-step')!.textContent!;
     expect(text).not.toMatch(/rail keys?\b|\brecipe\b/i);
+  });
+});
+
+describe('the pages that say which screens do not edit', () => {
+  const PHONE_TIER = /narrower than 640px or 480px tall or less/;
+  // the rule as it was, and as the shortcuts page and the overview once wrote it
+  const OLD_RULE = /wide but short|narrower than 640px shows the board|screen narrower than 640px/;
+
+  it('say the phone tier on the shortcuts page: a phone-sized screen has only Save and the command palette', () => {
+    page(<DocsShortcuts />);
+    const text = document.body.textContent!;
+    expect(text).toMatch(/phone-sized screen, narrower than 640px or 480px tall or less/);
+    expect(text).toMatch(/only Save and the command palette have keys/);
+    expect(text).toMatch(/the screen is not phone-sized/);
+    expect(text).not.toMatch(OLD_RULE);
+  });
+
+  it("say it on the overview: the tabbed layout is the classic editor's, and a phone-sized screen shows the board", () => {
+    page(<DocsOverview />);
+    const text = document.body.textContent!;
+    expect(text).toMatch(/This is the tabbed layout: the classic editor's\./);
+    expect(text).toMatch(PHONE_TIER);
+    expect(text).not.toMatch(OLD_RULE);
+    expect(document.querySelector('a[href="/docs/editing#workspace-phone"]')).not.toBeNull();
+  });
+
+  it('say it on the specs page: Resize is not offered on a phone-sized screen', () => {
+    page(<DocsSpecs />);
+    const text = document.getElementById('resize')!.textContent!;
+    expect(text).toMatch(PHONE_TIER);
+    expect(text).toMatch(/Resize is not offered there/);
+    expect(text).not.toMatch(OLD_RULE);
   });
 });

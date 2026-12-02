@@ -26,8 +26,8 @@ import {
 /**
  * The workspace (apps/web/src/workspace): the design list, the keys, the divider, the tap on the board, and the
  * tablet and phone layouts. With the NURBS and rails switches on and a rails board open it replaces the view tabs;
- * `rails-editor.spec.ts` edits the board in it. On a screen narrower than 640px the board is shown and not
- * edited (the view-only layout); a screen that is wide but short keeps the view tabs.
+ * `rails-editor.spec.ts` edits the board in it. On a phone-sized screen (narrower than 640px, or 480px tall or
+ * less) the board is shown and not edited (the view-only layout); no screen shows the view tabs with a rails board.
  */
 test.describe('the workspace', () => {
   test.setTimeout(180_000);
@@ -503,7 +503,7 @@ test.describe('the Look and Show controls', () => {
     }
   });
 
-  test('ignore a Classic choice made in the tabbed layout, which that layout still keeps (a landscape phone has it)', async ({
+  test('ignore a Classic choice made in the tabbed layout, which that layout still keeps', async ({
     page,
   }) => {
     // the NURBS engine alone: the tabbed layout, with its engine chips over the 3D pane
@@ -529,9 +529,12 @@ test.describe('the Look and Show controls', () => {
     await expect(lookButton(page)).toHaveAttribute('data-look', 'patches');
     await expect(page.getByTestId('patch-readout')).toBeVisible();
 
-    // back in the tabbed layout (a short screen keeps it: a phone held sideways) the choice is still in force:
-    // it was not erased
-    await page.setViewportSize({ width: 844, height: 390 });
+    // back in the tabbed layout, which is the NURBS engine without the rails engine (no screen shows it with a
+    // rails board), the choice is still in force: it was not erased
+    await menu(page, 'Edit').click();
+    await page.getByRole('menuitem', { name: 'Settings…' }).click();
+    await page.getByLabel('Rails engine').uncheck();
+    await page.getByRole('button', { name: 'Apply' }).click();
     const tabs = page.getByRole('group', { name: 'Views' });
     await expect(tabs).toBeVisible();
     await tabs.getByRole('button', { name: '3D', exact: true }).click();
@@ -641,11 +644,12 @@ test.describe('the tablet and phone layouts', () => {
     await expect(list(page)).toHaveCount(0);
     await expect(page.getByRole('dialog', { name: 'Board panels' })).toHaveCount(0);
 
-    // turned sideways it is a short screen and not a narrow one: the tabs and the sheet it had
+    // turned sideways it is a short screen, and a phone too: the board alone, as upright
     await page.setViewportSize({ width: 844, height: 390 });
-    await expect(page.getByRole('group', { name: 'Views' })).toBeVisible();
-    await expect(page.getByTestId('view-only-layout')).toHaveCount(0);
+    await expect(page.getByTestId('view-only-layout')).toBeVisible();
+    await expect(page.getByRole('group', { name: 'Views' })).toHaveCount(0);
     await expect(list(page)).toHaveCount(0);
+    await expect(page.getByRole('dialog', { name: 'Board panels' })).toHaveCount(0);
 
     // and wide again: the workspace is back on the step it had
     await page.setViewportSize({ width: 1280, height: 800 });
@@ -858,14 +862,14 @@ test.describe('the phone layout: the board, its looks and its specs', () => {
 });
 
 /**
- * The screens that are a phone by their width, and the ones that are a phone only by their height. Only the
- * narrow ones lose editing (`useViewOnlyLayout` is the width alone): a phone held sideways, and a desktop
- * window dragged short, keep the view tabs and edit as they always did.
+ * The phone layout covers short screens too: a screen narrower than 640px, or 480px tall or less, shows the board
+ * and does not edit it, whatever the screen is: a portrait phone, a phone held sideways, a small one held sideways,
+ * a desktop window dragged short. Any other screen is the workspace.
  */
-test.describe('the phone layout follows the width alone: a landscape phone and a short desktop window edit', () => {
+test.describe('the phone layout covers short screens too', () => {
   test.setTimeout(180_000);
 
-  test('a portrait phone is view-only, a landscape phone and a short desktop window keep the tabs', async ({
+  test('a portrait phone, a landscape phone, a short desktop window and a small phone held sideways are view-only; a window 720px tall edits', async ({
     page,
   }) => {
     await seedSwitches(page);
@@ -873,49 +877,208 @@ test.describe('the phone layout follows the width alone: a landscape phone and a
     await page.goto('/app');
     await editorReady(page);
     await expect(viewOnly(page)).toBeVisible({ timeout: 60_000 });
+    await expect(badge(page)).toHaveAttribute('data-engine', 'rails', { timeout: 60_000 });
+
+    // wherever the screen is turned or dragged to, the same layout: the board, its looks, its specs and one line,
+    // and none of the tabs (so no Quad or Split), the sheet, the design list, the divider or the sidebar
+    for (const [width, height] of [
+      [844, 390],
+      [1280, 480],
+      [568, 320],
+      [390, 844],
+    ] as const) {
+      await page.setViewportSize({ width, height });
+      const at = `${width} x ${height}`;
+      await expect(viewOnly(page), at).toBeVisible();
+      await expect(page.getByRole('group', { name: 'Views' }), at).toHaveCount(0);
+      await expect(list(page), at).toHaveCount(0);
+      await expect(divider(page), at).toHaveCount(0);
+      await expect(page.getByRole('dialog', { name: 'Board panels' }), at).toHaveCount(0);
+      await expect(page.getByRole('complementary'), at).toHaveCount(0);
+      await expect(viewOnly(page).getByText(VIEW_ONLY_NOTE), at).toBeVisible();
+      await expect(viewOnly(page).getByRole('region', { name: 'Specs' }), at).toBeVisible();
+      await expect(lookButton(page), at).toBeVisible();
+      await expect(showButton(page), at).toBeVisible();
+      // the Patches key follows the screen as it is turned or dragged, as nobody has chosen: folded on a short one
+      await expect(
+        page.getByRole('button', {
+          name: height <= 480 ? 'Show the key to the patches' : 'Hide the key to the patches',
+        }),
+        at,
+      ).toBeVisible();
+      // no key edits or chooses a view
+      for (const key of ['2', '3', '4', 'Control+z']) await page.keyboard.press(key);
+      await expect(viewOnly(page), at).toBeVisible();
+      await expect(
+        page.getByRole('heading', { name: /Rocker|Outline|Cross-section/ }),
+        at,
+      ).toHaveCount(0);
+      // the menubar, where the screen is wide enough for it, has none of the commands that edit
+      if (width >= 640) {
+        await menu(page, 'Edit').click();
+        await expect(page.getByRole('menuitem', { name: 'Undo' }), at).toHaveCount(0);
+        await expect(page.getByRole('menuitem', { name: 'Settings…' }), at).toBeVisible();
+        await page.keyboard.press('Escape');
+        await menu(page, 'Board').click();
+        await expect(page.getByRole('menuitem', { name: 'Resize…' }), at).toHaveCount(0);
+        await page.keyboard.press('Escape');
+      }
+    }
+
+    // a desktop window 720px tall is the workspace, and edits: a drag makes Undo available
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await expect(list(page)).toBeVisible();
+    await expect(viewOnly(page)).toHaveCount(0);
     await expect(page.getByRole('group', { name: 'Views' })).toHaveCount(0);
-
-    // turned sideways: wide, and short. The tabs, with no Quad (it is for a bigger screen) and no Split (a desktop's),
-    // the sheet put away, and the commands that edit
-    await page.setViewportSize({ width: 844, height: 390 });
-    await expect(page.getByRole('group', { name: 'Views' })).toBeVisible();
-    await expect(viewOnly(page)).toHaveCount(0);
-    await expect(page.getByRole('group', { name: 'Views' }).getByRole('button')).toHaveText([
-      'Outline',
-      'Rocker',
-      'Cross-section',
-      '3D',
-    ]);
-    await menu(page, 'Board').click();
-    await expect(page.getByRole('menuitem', { name: 'Resize…' })).toBeVisible();
-    await page.keyboard.press('Escape');
-
-    // a desktop window dragged short: the same tabs with Split, the sidebar beside them, and a drag edits the board
-    await page.setViewportSize({ width: 1280, height: 480 });
-    await expect(viewOnly(page)).toHaveCount(0);
-    await expect(page.getByRole('group', { name: 'Views' }).getByRole('button')).toHaveText([
-      'Outline',
-      'Rocker',
-      'Cross-section',
-      '3D',
-      'Split',
-    ]);
-    await expect(page.getByRole('complementary', { name: 'Board panels' })).toBeVisible();
-    await expect(list(page)).toHaveCount(0);
-    await menu(page, 'Board').click();
-    await expect(page.getByRole('menuitem', { name: 'Resize…' })).toBeVisible();
-    await page.keyboard.press('Escape');
-
-    await page.keyboard.press('2');
     const hit = await selectPoint(page, [0.04, 0.97], [0.14, 0.9]);
     await drag(page, hit, -10);
     await menu(page, 'Edit').click();
     await expect(page.getByRole('menuitem', { name: 'Undo' })).toBeEnabled();
     await page.keyboard.press('Escape');
 
-    // and narrow again: the board alone, with the edit it holds still in the undo history and out of reach
-    await page.setViewportSize({ width: 390, height: 844 });
+    // dragged to 480px tall it is a phone: no editing, and the edit it made is out of reach, in the history
+    await page.setViewportSize({ width: 1280, height: 480 });
     await expect(viewOnly(page)).toBeVisible();
-    await expect(page.getByRole('group', { name: 'Views' })).toHaveCount(0);
+    await expect(list(page)).toHaveCount(0);
+    await menu(page, 'Edit').click();
+    await expect(page.getByRole('menuitem', { name: 'Undo' })).toHaveCount(0);
+    await page.keyboard.press('Escape');
+
+    // and 481px tall is the workspace again, with the edit still in its history
+    await page.setViewportSize({ width: 1280, height: 481 });
+    await expect(list(page)).toBeVisible();
+    await expect(viewOnly(page)).toHaveCount(0);
+    await menu(page, 'Edit').click();
+    await expect(page.getByRole('menuitem', { name: 'Undo' })).toBeEnabled();
+    await page.keyboard.press('Escape');
   });
+
+  /**
+   * What each short screen has to give the board. The canvas is the board's room: the yardstick is half of the
+   * screen's height, which a landscape phone and a short desktop window reach (54% and 64%). A small phone held
+   * sideways (568 x 320) cannot: the header (45px), the board's own header (61px under touch) and the specs row
+   * (46px) are 152px of its 320, and the canvas is what is left, 44%, so its floor is 40%.
+   */
+  for (const size of [
+    { name: 'a landscape phone', width: 844, height: 390, touch: true, share: 0.5, clear: true },
+    {
+      name: 'a short desktop window',
+      width: 1280,
+      height: 480,
+      touch: false,
+      share: 0.5,
+      clear: true,
+    },
+    // the 3D view's flip button (60px, 116px up from the pane's bottom) reaches 34px above a 142px pane and
+    // covers the lower half of Show here: a defect of the view (`packages/render3d`) that this does not hide
+    {
+      name: 'a small phone held sideways',
+      width: 568,
+      height: 320,
+      touch: true,
+      share: 0.4,
+      clear: false,
+    },
+  ]) {
+    test.describe(`on ${size.name} (${size.width} x ${size.height})`, () => {
+      test.use({
+        viewport: { width: size.width, height: size.height },
+        hasTouch: size.touch,
+        isMobile: size.touch,
+      });
+
+      test('gives the board its height, keeps the readout below the header and the consent banner above the specs', async ({
+        page,
+      }) => {
+        // a first visit: the consent banner is up, and nothing is answered
+        await seedSwitches(page);
+        await page.goto('/app');
+        await editorReady(page);
+        await expect(viewOnly(page)).toBeVisible({ timeout: 60_000 });
+        await expect(badge(page)).toHaveAttribute('data-engine', 'rails', { timeout: 60_000 });
+
+        // the board has the share of the screen the yardstick asks
+        const canvas = await board3dBox(page);
+        expect(canvas.height).toBeGreaterThanOrEqual(size.height * size.share);
+
+        // the note is beside the title, in the board's header, and not a row of its own under the specs
+        const header = (await viewOnly(page)
+          .getByRole('heading', { name: '3D' })
+          .locator('xpath=../..')
+          .boundingBox())!;
+        const note = viewOnly(page).getByText(VIEW_ONLY_NOTE);
+        await expect(note).toBeVisible();
+        const noteBox = (await note.boundingBox())!;
+        expect(noteBox.y).toBeGreaterThanOrEqual(header.y);
+        expect(noteBox.y + noteBox.height).toBeLessThanOrEqual(header.y + header.height);
+        expect(
+          await note.evaluate((el) => parseFloat(getComputedStyle(el).fontSize)),
+        ).toBeGreaterThanOrEqual(12);
+
+        // the Look and Show controls are all in the header, and where the view allows it nothing is drawn over
+        // them: a tap at the middle of each lands on it
+        for (const control of [lookButton(page), showButton(page)]) {
+          const box = (await control.boundingBox())!;
+          expect(box.y).toBeGreaterThanOrEqual(header.y);
+          expect(box.y + box.height).toBeLessThanOrEqual(header.y + header.height);
+          if (!size.clear) continue;
+          const landsOnIt = await control.evaluate(
+            (el, at) => el.contains(document.elementFromPoint(at.x, at.y)),
+            { x: box.x + box.width / 2, y: box.y + box.height / 2 },
+          );
+          expect(landsOnIt, 'something is drawn over the control').toBe(true);
+        }
+        // the Patches key starts folded on a short screen: it would cover the board
+        await expect(
+          page.getByRole('button', { name: 'Show the key to the patches' }),
+        ).toBeVisible();
+
+        // the headline is in view, whole, under the board
+        const specs = viewOnly(page).getByRole('region', { name: 'Specs' });
+        const headline = specs.getByRole('button').first();
+        const headlineBox = (await headline.boundingBox())!;
+        expect(headlineBox.y).toBeGreaterThanOrEqual(canvas.y + canvas.height);
+        expect(headlineBox.y + headlineBox.height).toBeLessThanOrEqual(size.height);
+        await expect(headline).toContainText(/\d+\.\d mm × \d+\.\d mm × \d+\.\d mm/);
+
+        // the readout opens over the board, inside its area, and does not reach the header
+        await headline.click();
+        await expect(page.getByRole('button', { name: 'Copy dimensions' })).toBeVisible();
+        const bodyId = await headline.getAttribute('aria-controls');
+        const body = (await page.locator(`[id="${bodyId}"]`).boundingBox())!;
+        expect(body.y, 'the readout covers the header').toBeGreaterThanOrEqual(
+          header.y + header.height,
+        );
+        expect(body.y + body.height, 'the readout covers the headline').toBeLessThanOrEqual(
+          headlineBox.y,
+        );
+        // the board keeps its size under it
+        const under = await board3dBox(page);
+        expect(under.height).toBeCloseTo(canvas.height, 0);
+        await headline.click();
+        await expect(page.getByRole('button', { name: 'Copy dimensions' })).toHaveCount(0);
+
+        // the consent banner sits above the specs and not over them, once it has slid into place
+        const banner = page.getByRole('region', { name: 'Analytics consent' });
+        await expect(banner).toBeVisible();
+        await expect
+          .poll(
+            async () => {
+              const box = (await banner.boundingBox())!;
+              return Math.round(box.y + box.height);
+            },
+            { timeout: 10_000 },
+          )
+          .toBeLessThanOrEqual(Math.round(headlineBox.y - 1));
+
+        // the screen is the layout and does not scroll
+        const overflow = await page.evaluate(() => ({
+          x: document.documentElement.scrollWidth - window.innerWidth,
+          y: document.documentElement.scrollHeight - window.innerHeight,
+        }));
+        expect(overflow.x).toBeLessThanOrEqual(0);
+        expect(overflow.y).toBeLessThanOrEqual(0);
+      });
+    });
+  }
 });

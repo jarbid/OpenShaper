@@ -42,6 +42,12 @@ const SHORT_VIEWPORT = '(max-height: 480px)';
 // `max-width: 640px` query and `sm:` styles would both apply.
 const NARROW_VIEWPORT = '(max-width: 639.98px)';
 
+/**
+ * The phone tier: narrower than 640px, or 480px tall or less. A comma is "or", so either limit
+ * is enough. Both limits are in CSS pixels, so browser zoom counts toward both.
+ */
+const PHONE_TIER = `${NARROW_VIEWPORT}, ${SHORT_VIEWPORT}`;
+
 /** True at the editor's desktop tier (Tailwind `lg`, ≥ 1024px). */
 export function useIsDesktop(): boolean {
   return useMediaQuery('(min-width: 1024px)');
@@ -56,7 +62,7 @@ export function useIsDesktop(): boolean {
  * enough to pass a width test but far too short for a column of stacked panes.
  */
 export function useIsPhone(): boolean {
-  return useMediaQuery(`${NARROW_VIEWPORT}, ${SHORT_VIEWPORT}`);
+  return useMediaQuery(PHONE_TIER);
 }
 
 /**
@@ -64,20 +70,21 @@ export function useIsPhone(): boolean {
  * (`workspace/ViewOnlyWorkspace.tsx`), which is the board, its looks and its specs.
  *
  * This is the one place that says which screens those are, so the answer changes in one
- * line. It is the width test alone, which is narrower than {@link useIsPhone} on purpose:
- * a screen that is wide but short (most phones held sideways, or a desktop window dragged
- * short) is a phone to `useIsPhone` and keeps the view tabs, which edit. Taking editing
- * away from a screen is a larger step than giving it a different layout, so the height arm
- * is left out.
+ * line. They are the whole phone tier, the same screens {@link useIsPhone} names: narrower
+ * than 640px, or 480px tall or less. A phone is view-only held either way, and so is a
+ * desktop window dragged narrow or short. The owner chose this on 2026-12-02: a screen that
+ * can only be told apart from a phone by its size is treated as one, and editing needs a
+ * larger screen. With it no screen shows the tabbed layout with a rails board; the tabbed
+ * layout is the classic editor's (Settings, with the two engine switches off).
  *
- * What the width alone cannot tell apart: a phone from a desktop window dragged narrower
- * than 640px (both get this layout), a phone held sideways from a desktop window dragged
- * short (both keep the view tabs), and a small phone held sideways (568 x 320 is under
- * 640px wide) from a narrow window: both get this layout, so turning that phone does not
- * bring the tabs.
+ * What a media query cannot tell apart: a phone from a desktop window dragged under 640px
+ * wide or to 480px tall, and a phone held sideways (844 x 390, or 568 x 320) from a desktop
+ * window that size. Widening or raising such a window brings the workspace back. Browser
+ * zoom counts toward both limits, because they are in CSS pixels: a laptop window zoomed to
+ * 175 percent can be 480px tall or less, and is then view-only.
  */
 export function useViewOnlyLayout(): boolean {
-  return useMediaQuery(NARROW_VIEWPORT);
+  return useMediaQuery(PHONE_TIER);
 }
 
 /**

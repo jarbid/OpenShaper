@@ -118,6 +118,18 @@ Latch it at pointer-down. Effort S · visible: bug case only.
 **P22 · ✅ Done (a0ec6a6) — Fins run ahead of the hull during a 3D drag.** Fins update synchronously, the hull
 waits for the worker. Effort M · visible: the transient misalignment goes away.
 
+**P48 · The menubar's items are 32 px tall under touch.** `Menu`'s trigger in
+`packages/ui/src/components/menu.tsx` is `h-8`, takes no size from its caller and has no coarse-pointer size,
+while its dropdown rows grow (`pointer-coarse:py-2.5`). A screen 640 px wide or more shows the menubar, so a
+phone held sideways (now the view-only layout) has six items under the 44 px floor, measured at 844 x 390
+(43 to 64 px wide, 32 px tall), and by its classes a tablet and a touch laptop do too; the survey in
+`e2e/tap-targets.spec.ts` lists them as an exception for that one layout, with this number. Fix:
+`pointer-coarse:h-11 pointer-coarse:min-w-11` on the trigger (the height of the header row, `h-11`; the
+width floor is for File, which is 43 px wide without it, and is the pattern the wordmark link has). Tried:
+with both, every trigger is at least 44 x 44 inside the 44 px row at 844 x 390 and the survey passes with
+the exemption removed; with the height alone it still flags File. Effort XS · risk low · visible: taller
+menubar buttons on touch screens 640 px wide or more.
+
 ## Files and formats (need `docs/specs/divergences.md` entries)
 
 **P23 · ✅ Done (fccc491) — `.brd` import drops all metadata** (model, designer, surfer, comments, fin type

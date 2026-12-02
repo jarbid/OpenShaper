@@ -30,8 +30,8 @@ const NOTES: Partial<Record<ShortcutGroup, ReactNode>> = {
   'Design steps': (
     <>
       Live only while the <Link to="/docs/editing#workspace">workspace</Link> is showing: a rails
-      board is open and the screen is not a phone. They choose the same steps as the design list on
-      the left of the editor.
+      board is open and the screen is not phone-sized. They choose the same steps as the design list
+      on the left of the editor.
     </>
   ),
   Nudging: (
@@ -55,9 +55,10 @@ export default function DocsShortcuts() {
     >
       <p className="text-muted-foreground">
         On Windows and Linux, ⌘ means Ctrl. Bindings without a modifier are ignored while you are
-        typing in a text field. On a screen narrower than 640px, which shows the board and does not
-        edit it (<Link to="/docs/editing#workspace-phone">on a phone</Link>), only Save and the
-        command palette have keys.
+        typing in a text field. On a phone-sized screen, narrower than 640px or 480px tall or less,
+        which shows the board and does not edit it (
+        <Link to="/docs/editing#workspace-phone">on a phone</Link>), only Save and the command
+        palette have keys.
       </p>
 
       {GROUPS.map((group) => {

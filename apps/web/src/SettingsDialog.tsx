@@ -259,8 +259,9 @@ export function SettingsDialog({ settings, onSave, onClose }: SettingsDialogProp
             />
             <p className="text-xs text-muted-foreground">
               With the NURBS engine on, builds the board with the trim-and-blend engine and opens
-              the workspace: the design list, the 3D board, the drawing and the panel. A phone keeps
-              the view tabs. Turn it off to build with the sections engine in the tabbed layout;
+              the workspace: the design list, the 3D board, the drawing and the panel. A phone-sized
+              screen, narrower than 640px or 480px tall or less, shows the board and its specs and
+              does not edit it. Turn it off to build with the sections engine in the tabbed layout;
               STEP export of a sections board always uses the sections engine.
             </p>
           </SettingsGroup>

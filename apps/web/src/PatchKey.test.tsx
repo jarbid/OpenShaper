@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { MAX_ZONES, PATCH_COLORS, RAIL_NO_ZONES_COLOR } from '@openshaper/render3d/patches';
 import { zonesAt } from './test/zones-at';
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { PATCH_KEY_STORAGE, PatchKey } from './PatchKey';
+import { setViewport } from './test/viewport';
 
 /** `#rrggbb` as the `rgb(r, g, b)` a style reads back as. */
 const rgb = (hex: string): string => {
@@ -103,6 +104,73 @@ describe('the key to the Patches look', () => {
     expect(items()).toHaveLength(7);
     fireEvent.click(screen.getByRole('button', { name: 'Hide the key to the patches' }));
     expect(screen.queryByRole('list')).toBeNull();
+  });
+
+  it('starts folded on a short screen, where it would cover the board, and open on any other', () => {
+    for (const [width, height] of [
+      [844, 390],
+      [1280, 480],
+      [568, 320],
+    ] as const) {
+      setViewport(width, height);
+      const short = render(<PatchKey zones={zones} />);
+      expect(screen.queryByRole('list'), `${width} x ${height}`).toBeNull();
+      expect(screen.getByRole('button', { name: 'Show the key to the patches' })).toBeTruthy();
+      short.unmount();
+    }
+    for (const [width, height] of [
+      [390, 844],
+      [1280, 481],
+      [1280, 720],
+    ] as const) {
+      setViewport(width, height);
+      const tall = render(<PatchKey zones={zones} />);
+      expect(items(), `${width} x ${height}`).toHaveLength(7);
+      tall.unmount();
+    }
+  });
+
+  it('keeps what was chosen on a short screen too: a key opened there starts open, and an unusable choice is folded', () => {
+    setViewport(568, 320);
+    localStorage.setItem(PATCH_KEY_STORAGE, 'true');
+    const opened = render(<PatchKey zones={zones} />);
+    expect(items()).toHaveLength(7);
+    opened.unmount();
+    localStorage.setItem(PATCH_KEY_STORAGE, '"maybe"');
+    render(<PatchKey zones={zones} />);
+    expect(screen.queryByRole('list')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Show the key to the patches' }));
+    expect(items()).toHaveLength(7);
+    expect(localStorage.getItem(PATCH_KEY_STORAGE)).toBe('true');
+  });
+
+  it('follows the screen when it is turned or resized, until the person has chosen: a turned phone does not keep it open', () => {
+    setViewport(320, 568);
+    render(<PatchKey zones={zones} />);
+    expect(items()).toHaveLength(7);
+    act(() => setViewport(568, 320));
+    expect(screen.queryByRole('list'), 'turned sideways: short, so folded').toBeNull();
+    act(() => setViewport(320, 568));
+    expect(items(), 'turned back: open again').toHaveLength(7);
+    // nothing was chosen by any of that: nothing is stored
+    expect(localStorage.getItem(PATCH_KEY_STORAGE)).toBeNull();
+
+    // folded by hand upright, it stays folded however the screen turns
+    fireEvent.click(screen.getByRole('button', { name: 'Hide the key to the patches' }));
+    act(() => setViewport(568, 320));
+    act(() => setViewport(320, 568));
+    expect(screen.queryByRole('list')).toBeNull();
+  });
+
+  it('stays open when it was opened by hand on a short screen, however the screen turns', () => {
+    setViewport(568, 320);
+    render(<PatchKey zones={zones} />);
+    expect(screen.queryByRole('list')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Show the key to the patches' }));
+    expect(items()).toHaveLength(7);
+    act(() => setViewport(320, 568));
+    act(() => setViewport(568, 320));
+    expect(items()).toHaveLength(7);
   });
 
   it('sits along the bottom edge, clear of the view cube, and takes the pointer only where it is drawn', () => {
