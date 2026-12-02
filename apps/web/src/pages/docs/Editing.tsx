@@ -120,13 +120,11 @@ export default function DocsEditing() {
     >
       <Section id="views" title="The views">
         <p>
-          The view tabs are the classic editor&rsquo;s layout. With the default editor they also
-          show where the workspace has no room but the screen is not narrow: a window 480px tall or
-          less, or a phone held sideways, which is 640px wide or more that way on most phones. The
-          tabs, and editing, are as they always were there. On a tablet or larger the editor opens
-          as the <a href="#workspace">workspace</a> instead, which draws the same curves in its
-          drawing; a screen narrower than 640px shows the board and its specs and does not edit it (
-          <a href="#workspace-phone">on a phone</a>). The classic editor is one switch away in{' '}
+          The view tabs are the classic editor&rsquo;s layout. With the default editor there are no
+          tabs: a tablet or larger opens the <a href="#workspace">workspace</a> instead, which draws
+          the same curves in its drawing, and a phone-sized screen, narrower than 640px or 480px
+          tall or less, shows the board and its specs and does not edit it (
+          <a href="#workspace-phone">on a phone</a>). The classic editor is in{' '}
           <em>Settings &rsaquo; Editor</em>. These are the views:
         </p>
         <Terms>
@@ -216,8 +214,8 @@ export default function DocsEditing() {
           turn off only the rails engine for the NURBS sections engine in the same tabbed layout.
           What you choose is remembered. Opening a rails board file, or a share link to one, turns
           both on for you and says so in a notice; a share link&rsquo;s notice also says the board
-          is an editable copy. The workspace is for a tablet or larger: a phone shows the board
-          instead, <a href="#workspace-phone">as described below</a>.
+          is an editable copy. The workspace is for a tablet or larger: a phone-sized screen shows
+          the board instead, <a href="#workspace-phone">as described below</a>.
         </p>
         <p>
           <strong>Look and Show.</strong> Over the board, two buttons. <strong>Look</strong> says
@@ -320,24 +318,25 @@ export default function DocsEditing() {
           raises the sheet. The board and the drawing stack as they do on a desktop.
         </p>
         <p id="workspace-phone">
-          <strong>On a phone.</strong> On a screen narrower than 640px a rails board is shown and
-          not edited. The board is in 3D under the same <strong>Look</strong> and{' '}
-          <strong>Show</strong> buttons, with everything they offer, and under it are the specs: the
-          length, width, thickness and volume, in your display unit, with the unit picker beside
-          them. Tap them for the whole readout, the bands of the Specs tab with the measurement
-          axis, which opens over the board; tap them again, or press Escape, to put it away. There
-          is no design list, no drawing and no panel, and a tap on the board chooses nothing. A line
-          under the board says &ldquo;{VIEW_ONLY_NOTE}&rdquo; The menus keep what opens, makes,
-          shares and exports a board: <em>File</em> (open, new board, save, share), <em>Export</em>,{' '}
+          <strong>On a phone.</strong> A rails board is shown and not edited on a phone-sized
+          screen: one narrower than 640px, or 480px tall or less. That is a phone held either way,
+          and a desktop window dragged that narrow or that short. The board is in 3D under the same{' '}
+          <strong>Look</strong> and <strong>Show</strong> buttons, with everything they offer, and
+          under it are the specs: the length, width, thickness and volume, in your display unit,
+          with the unit picker beside them. Tap them for the whole readout, the bands of the Specs
+          tab with the measurement axis, which opens over the board; tap them again, or press
+          Escape, to put it away. There is no design list, no drawing and no panel, and a tap on the
+          board chooses nothing. A line says &ldquo;{VIEW_ONLY_NOTE}&rdquo; under the board, or
+          beside its title where the screen is short. The menus keep what opens, makes, shares and
+          exports a board: <em>File</em> (open, new board, save, share), <em>Export</em>,{' '}
           <em>Help</em>, <em>Settings</em> and the display units, and the ghost for the Deviation
           from ghost look. They leave out what edits it or acts on a drawing the screen does not
           have: Undo and Redo, Resize, Load trace image, and the overlays and zoom of <em>View</em>.
-          Of the <Link to="/docs/shortcuts">keys</Link> only Save and the command palette work. Only
-          the width decides this. A screen 640px wide or more keeps the view tabs and edits, as
-          described under <a href="#views">The views</a>, however short it is: a phone held sideways
-          (most are wider than 640px that way) or a desktop window dragged short. A screen narrower
-          than 640px, a small phone held sideways or a desktop window dragged that narrow, shows the
-          board in this way until it is widened. The classic editor, in{' '}
+          Of the <Link to="/docs/shortcuts">keys</Link> only Save and the command palette work. A
+          window wider than 640px and taller than 480px edits in the workspace, so make it larger to
+          edit. The browser&rsquo;s zoom counts toward both limits, because they are measured in CSS
+          pixels: a laptop window zoomed in to 175 percent can be 480px tall or less, and zooming
+          out until it is taller brings the workspace back. The classic editor, in{' '}
           <em>Settings &rsaquo; Editor</em>, edits on a phone.
         </p>
       </Section>

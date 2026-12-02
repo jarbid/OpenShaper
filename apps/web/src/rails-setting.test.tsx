@@ -56,6 +56,15 @@ describe('the control', () => {
     expect(screen.queryByText(/experimental/i)).toBeNull();
   });
 
+  it('says what a phone-sized screen gets, and not that it keeps the view tabs', () => {
+    renderDialog();
+    const description = screen.getByText(/builds the board with the trim-and-blend engine/);
+    expect(description.textContent).toMatch(
+      /A phone-sized screen, narrower than 640px or 480px tall or less, shows the board and its specs and does not edit it\./,
+    );
+    expect(description.textContent).not.toMatch(/phone keeps the view tabs/);
+  });
+
   it('saves the sections engine when turned off, and the rails engine when turned on again', () => {
     const onSave = renderDialog();
     const box = screen.getByLabelText('Rails engine');
