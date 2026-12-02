@@ -27,6 +27,8 @@ import { interiorBreaks } from './bspline-ops';
 import { CLEAN_BUDGET } from './clean-budget';
 import { buildLoop } from '../../trim/loop';
 import { loopDefOf } from '../../trim/outline';
+import { PANEL_ALONG_Y } from './clean-net';
+import type { PanelAt } from './clean-net';
 import { isoOf } from './fit-layout';
 import type { HalfLayout } from './fit-layout';
 import type { Kernel } from './strip';
@@ -80,6 +82,7 @@ export function todayAlong(
   k: Kernel,
   gs: readonly number[],
   sOf: (x: number, y: number, s: number) => number = (_x, _y, s) => s,
+  panelAt: PanelAt = PANEL_ALONG_Y,
 ): Today {
   const panels = k.mesh.panels;
   const out = new Float64Array(6);
@@ -106,6 +109,22 @@ export function todayAlong(
     qd: [number, number];
     qb: [number, number];
   }
+  // a panel line's plan point at a sample, by the rule the net uses at a column; the normal is
+  // the unit vector from the outline point to the edge point
+  const xy: [number, number] = [0, 0];
+  const placeAt = (q: readonly [number, number], o: readonly [number, number], g: number) => {
+    const l = Math.hypot(q[0] - o[0], q[1] - o[1]);
+    panelAt(q[0], q[1], (q[0] - o[0]) / l, (q[1] - o[1]) / l, g, xy);
+    return xy;
+  };
+  const deckLine = (r: Row, g: number): number => {
+    const [x, y] = placeAt(r.qd, [r.ox, r.oy], g);
+    return deckAt(x, y);
+  };
+  const bottomLine = (r: Row, g: number): number => {
+    const [x, y] = placeAt(r.qb, [r.ox, r.oy], g);
+    return bottomAt(x, y);
+  };
   const rowOf = (i: number, s: number): Row => {
     const { place, section } = isoOf(k, i);
     const d = section.deck;
@@ -125,15 +144,20 @@ export function todayAlong(
         (b.tangent - b.z) / place.tuckWidth,
         d.z,
         b.z,
-        deckAt(d.qx, 0),
-        bottomAt(b.qx, 0),
+        0,
+        0,
       ],
       qd: [d.qx, d.qy],
       qb: [b.qx, b.qy],
     };
   };
+  const stringers = (r: Row): Row => {
+    r.law[9] = deckLine(r, 0);
+    r.law[10] = bottomLine(r, 0);
+    return r;
+  };
   const rows: Row[] = layout.samples.map((i) => {
-    const r = rowOf(i, 0);
+    const r = stringers(rowOf(i, 0));
     r.s = i === 0 ? 0 : sOf(r.ox, r.oy, layout.sOf.get(i)!);
     return r;
   });
@@ -151,8 +175,7 @@ export function todayAlong(
     qb: [lerp(ra.qb[0], rb.qb[0], f), 0],
   };
   // at a tip the band edges meet the stringer: their heights are the stringers'
-  end.law[9] = deckAt(end.qd[0], 0);
-  end.law[10] = bottomAt(end.qb[0], 0);
+  stringers(end);
   end.law[7] = end.law[9]!;
   end.law[8] = end.law[10]!;
   rows.push(end);
@@ -160,12 +183,8 @@ export function todayAlong(
   const laws = Object.fromEntries(
     LAW_NAMES.map((name, j) => [name, col((r) => r.law[j]!)]),
   ) as Record<LawName, Float64Array>;
-  const dropD = gs.map((g) =>
-    Float64Array.from(rows, (r) => r.law[9]! - deckAt(r.qd[0], g * r.qd[1])),
-  );
-  const riseB = gs.map((g) =>
-    Float64Array.from(rows, (r) => bottomAt(r.qb[0], g * r.qb[1]) - r.law[10]!),
-  );
+  const dropD = gs.map((g) => Float64Array.from(rows, (r) => r.law[9]! - deckLine(r, g)));
+  const riseB = gs.map((g) => Float64Array.from(rows, (r) => bottomLine(r, g) - r.law[10]!));
   return {
     s: col((r) => r.s),
     sample: Int32Array.from(rows, (r) => r.sample),

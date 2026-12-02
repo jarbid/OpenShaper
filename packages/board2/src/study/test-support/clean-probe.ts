@@ -30,7 +30,7 @@ import {
 } from './clean-curves';
 import type { LawName, Today } from './clean-curves';
 import { acrossOf, buildColumns, builderOf, controlsOf, netOf } from './clean-net';
-import type { Across, Builder, Design } from './clean-net';
+import type { Across, Builder, Design, PanelAt } from './clean-net';
 import { evenTaus, halfLayout, siteData } from './fit-layout';
 import type { HalfLayout, SiteData } from './fit-layout';
 import { kernelOf } from './strip';
@@ -53,6 +53,10 @@ export interface ProbeOptions {
   readonly spacing?: number;
   /** Law samples a span of `K` must hold at least (default 0: the laws' bending energy holds a sparse span). */
   readonly minData?: number;
+  /** The panel lines' plan rule (clean-net's `panelAt`; default the paper's). */
+  readonly panelAt?: PanelAt;
+  /** The tip columns' panels held to one point (clean-net's `tipPoles`). */
+  readonly tipPoles?: boolean;
 }
 
 /** One design curve's fit: its own adaptive control count and its held-out error on `K`. */
@@ -95,7 +99,7 @@ export function runProbe(o: ProbeOptions): Probe {
     taus: [evenTaus(4), ...[1, 2, 3].map(() => evenTaus(4).slice(1))],
   });
   const dense = denseOutline(k, o.spacing ?? 0.05);
-  const today = todayAlong(layout, k, o.gs, (x, y, sb) => dense.sAt(x, y, sb));
+  const today = todayAlong(layout, k, o.gs, (x, y, sb) => dense.sAt(x, y, sb), o.panelAt);
   const { fit, held } = fitEntries(today);
   const t0 = performance.now();
 
@@ -192,6 +196,8 @@ export function runProbe(o: ProbeOptions): Probe {
     contours,
     railTs: o.railTs,
     tuckTs: o.tuckTs,
+    ...(o.panelAt ? { panelAt: o.panelAt } : {}),
+    ...(o.tipPoles ? { tipPoles: true } : {}),
   };
   const t1 = performance.now();
   const across = acrossOf(layout.breaks, o.gs, o.railTs, o.tuckTs, o.bend ?? 1);

@@ -67,7 +67,34 @@ export interface Design {
   /** Conic parameters of the rail lines, strictly between 0 (band edge) and 1 (apex). */
   readonly railTs: readonly number[];
   readonly tuckTs: readonly number[];
+  /**
+   * Where a panel line sits in plan (rule 3), from the column's edge point `(qx, qy)` (band
+   * edge on the deck, tuck edge on the bottom), its inward normal `(nx, ny)` and the fraction
+   * `g` (0 the stringer, 1 the edge). Omitted: `(qx, g qy)`, the paper's rule.
+   */
+  readonly panelAt?: PanelAt;
+  /**
+   * Tip columns (the first and the last) solved with zero first and second derivatives across
+   * at the band edge and the tuck edge, so that their panel ranges are exactly one point.
+   */
+  readonly tipPoles?: boolean;
 }
+
+/** A panel line's plan point: `out = [x, y]`. */
+export type PanelAt = (
+  qx: number,
+  qy: number,
+  nx: number,
+  ny: number,
+  g: number,
+  out: [number, number],
+) => void;
+
+/** The paper's rule: the panel line at fraction `g` sits at `(qx, g qy)`. */
+export const PANEL_ALONG_Y: PanelAt = (qx, qy, _nx, _ny, g, out) => {
+  out[0] = qx;
+  out[1] = g * qy;
+};
 
 /** One line across: its name, range (0 deck, 1 deck rail, 2 tuck, 3 bottom) and v. */
 export interface Line {
@@ -87,6 +114,11 @@ export interface Across {
   readonly solver: FairSolver;
   /** Constraints: one point per line, then the two stringers' and the apex's tangents. */
   readonly ncons: number;
+  /**
+   * The tip columns' solve: the same constraints, then zero first and second derivatives at
+   * the band edge and at the tuck edge (four more, each with a zero value).
+   */
+  readonly tipSolver: FairSolver;
 }
 
 /**
@@ -135,22 +167,36 @@ export function acrossOf(
     { kind: 'tangentDirection', t: b4, direction: { x: 0, y: 1, z: 0 } },
     { kind: 'tangentDirection', t: b2, direction: { x: 0, y: 0, z: 1 } },
   ];
-  const r = prepareFairSolver({
-    target,
-    dof: makeDofMap(target, []),
-    fairness: { bend, on: 'shape', metric: 'parametric' },
-    stiffness: 0,
-    constraints,
-  });
-  if (!r.ok) throw new Error(`across solver: ${r.issues.map((i) => i.message).join('; ')}`);
+  const prepare = (cons: LinearConstraint[]): FairSolver => {
+    const r = prepareFairSolver({
+      target,
+      dof: makeDofMap(target, []),
+      fairness: { bend, on: 'shape', metric: 'parametric' },
+      stiffness: 0,
+      constraints: cons,
+    });
+    if (!r.ok) throw new Error(`across solver: ${r.issues.map((i) => i.message).join('; ')}`);
+    return r.value;
+  };
+  const zero = { x: 0, y: 0, z: 0 };
+  const vBe = lines[bandEdge]!.v;
+  const vTe = lines[tuckEdge]!.v;
+  const tipConstraints: LinearConstraint[] = [
+    ...constraints,
+    { kind: 'derivative', t: vBe, order: 1, value: zero },
+    { kind: 'derivative', t: vBe, order: 2, value: zero },
+    { kind: 'derivative', t: vTe, order: 1, value: zero },
+    { kind: 'derivative', t: vTe, order: 2, value: zero },
+  ];
   return {
     lines,
     bandEdge,
     apex,
     tuckEdge,
     basis,
-    solver: r.value,
+    solver: prepare(constraints),
     ncons: constraints.length,
+    tipSolver: prepare(tipConstraints),
   };
 }
 
@@ -175,7 +221,7 @@ export function builderOf(design: Design, across: Across): Builder {
     design,
     across,
     cw: new Float64Array(nu * nv * 4),
-    values: new Float64Array(3 * across.ncons),
+    values: new Float64Array(3 * (across.ncons + 4)),
     col: new Float64Array(nv * 4),
     normals: new Float64Array(2 * nu),
     residual: 0,
@@ -243,12 +289,18 @@ function columnOf(b: Builder, i: number): void {
     v[3 * c + 2] = z;
     c++;
   };
+  const at = d.panelAt ?? PANEL_ALONG_Y;
+  const xy: [number, number] = [0, 0];
   const dropD = (j: number): number =>
     d.contours.kind === 'lines' ? d.contours.dropD[j]![i]! : d.contours.deck[j]!(qx) * (zd - zqd);
   const riseB = (j: number): number =>
     d.contours.kind === 'lines' ? d.contours.riseB[j]![i]! : d.contours.bottom[j]!(px) * (zqb - zr);
-  put(qx, 0, zd);
-  d.gs.forEach((g, j) => put(qx, g * qy, zd - dropD(j)));
+  at(qx, qy, nx, ny, 0, xy);
+  put(xy[0], xy[1], zd);
+  d.gs.forEach((g, j) => {
+    at(qx, qy, nx, ny, g, xy);
+    put(xy[0], xy[1], zd - dropD(j));
+  });
   put(qx, qy, zqd);
   for (const t of d.railTs) {
     const [k0, k1, k2] = conic(t, L.rhoD[i]!);
@@ -260,11 +312,21 @@ function columnOf(b: Builder, i: number): void {
     put(ox + k0 * tuck * nx, oy + k0 * tuck * ny, k0 * zqb + k1 * tauB + k2 * za);
   }
   put(px, py, zqb);
-  for (let j = d.gs.length - 1; j >= 0; j--) put(px, d.gs[j]! * py, zr + riseB(j));
-  put(px, 0, zr);
-  // the tangent conditions carry no values
+  for (let j = d.gs.length - 1; j >= 0; j--) {
+    at(px, py, nx, ny, d.gs[j]!, xy);
+    put(xy[0], xy[1], zr + riseB(j));
+  }
+  at(px, py, nx, ny, 0, xy);
+  put(xy[0], xy[1], zr);
+  // the tangent and derivative conditions carry zero values
   for (let k = 3 * c; k < v.length; k++) v[k] = 0;
-  const rep = solveFairInto(b.across.solver, v, b.col);
+  const tip = d.tipPoles === true && (i === 0 || i === d.K.count - 1);
+  const solver = tip ? b.across.tipSolver : b.across.solver;
+  const rep = solveFairInto(
+    solver,
+    v.subarray(0, 3 * (tip ? b.across.ncons + 4 : b.across.ncons)),
+    b.col,
+  );
   if (rep.constraintResidual > b.residual) b.residual = rep.constraintResidual;
   b.cw.set(b.col, i * b.col.length);
 }
