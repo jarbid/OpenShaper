@@ -141,6 +141,28 @@ study('clean model probe', () => {
     3_600_000,
   );
 
+  it.runIf(PART === 'pole')(
+    'shortboard: the net near a tip, read across the deck panel',
+    () => {
+      const p = runProbe(options());
+      const vBe = p.across.lines[p.across.bandEdge]!.v;
+      for (const s of [0, 1e-3, 1e-2, 3e-2]) {
+        const row: string[] = [];
+        for (let j = 0; j <= 10; j++) {
+          const v = (vBe * j) / 10;
+          const P = surfacePoint(p.net, s, v);
+          const n = s > 0 ? normalAt(p.net, s, v) : [NaN, NaN, NaN];
+          row.push(
+            `v${j}: (${P.x.toFixed(3)}, ${P.y.toFixed(4)}, ${P.z.toFixed(4)}) nz ${n[2]!.toFixed(3)}`,
+          );
+        }
+        emit('clean-pole.md', `s ${s}: ${row.join('; ')}`);
+      }
+      expect(p.net.u.count).toBeGreaterThan(0);
+    },
+    600_000,
+  );
+
   it.runIf(PART === 'time')(
     'shortboard: build and per-edit times',
     () => {
@@ -397,6 +419,35 @@ function seamChecks(p: Probe, file: string): void {
   ] as const) {
     const sp = [1e-2, 1e-3, 1e-4].map((e) => poleSpread(S, at === 0 ? e : 1 - e, v0, v1));
     pole.push(`| ${name} | ${sp.map((x) => x.toFixed(3)).join(' | ')} |`);
+  }
+  // folds: where a panel's normal turns over (its z part changes sign across the panel)
+  for (const [name, v0, v1] of [
+    ['deck panel', 0, vBe],
+    ['bottom panel', vTe, vB4],
+  ] as const) {
+    let folded = 0;
+    let sLast = 0;
+    let sFirst = 1;
+    const N = 2000;
+    for (let q = 1; q < N; q++) {
+      const s = q / N;
+      let pos = 0;
+      let neg = 0;
+      for (let j = 1; j < 60; j++) {
+        const nz = normalAt(S, s, v0 + ((v1 - v0) * j) / 60)[2]!;
+        if (nz > 0) pos++;
+        else neg++;
+      }
+      if (pos > 0 && neg > 0) {
+        folded++;
+        // the fold's reach from each tip: the last folded s in the nose half, the first in the tail half
+        if (s < 0.5) sLast = Math.max(sLast, s);
+        else sFirst = Math.min(sFirst, s);
+      }
+    }
+    pole.push(
+      `| folds, ${name}: isos (of ${N - 1}) whose normal turns over across the panel | ${folded} | from the nose to s ${sLast.toFixed(4)} (band-edge x ${surfacePoint(S, sLast, v1).x.toFixed(1)}); from s ${sFirst.toFixed(4)} (x ${surfacePoint(S, sFirst, v1).x.toFixed(1)}) to the tail | |`,
+    );
   }
   emit(
     file,
