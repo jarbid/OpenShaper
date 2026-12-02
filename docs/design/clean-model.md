@@ -4,11 +4,46 @@ Prepared 2026-12-02 on branch `clean-model`, from `58cbfd2` of `experiment/nurbs
 
 Every number is marked **M** (measured here, by the command given), **D** (from a document) or **A** (assumed). Lengths are in mm unless stated; the engine works in cm.
 
-> **Status: sections 1 to 3 written; the probe and sections 4 to 10 follow.**
+> **Status: complete as a paper; the probe ran on the Shortboard. Verdict: the model holds in the body and folds at the tips (section 8).**
 
 ## Summary for the shaper (one page)
 
-_To be written last, from the sections below._
+**The model in words.** Each half of the board is one smooth sheet of control points. It runs along the outline from the nose to the tail, and across from the deck's centre line over the rail to the bottom's centre line. What you design is a short list of **lines that run the length of the board**: the outline (which is the apex line, exactly), the deck line and the rocker on the stringer, the band and tuck edges (the outline moved in by your band and tuck), the rail's conic lines (your hardness, tuck shape and apex), and a few contour lines across the deck and the bottom. The sheet passes through every line exactly; between them it is the smoothest surface that does. Nothing is lofted or fitted when you edit: the board the 3D view shows, the specs measure and the STEP file holds is that sheet.
+
+```
+ across ->  deck stringer | deck panel | band edge | deck rail | APEX = outline | tuck | tuck edge | bottom panel | bottom stringer
+ along  ->  nose crossing | nose corner | rail zones ... | tail corner | tail edge | tail crossing
+
+   s = 0 nose ------------------------------------------------------------ s = 1 tail
+   +----------------------------------------------------------------+  deck stringer (shared with the other half)
+   |  DECK PANEL            (a point at each tip)                   |
+   +================================================================+  band edge
+   |  DECK RAIL   | nose corner | zone | blend | zone | tail corner |
+   +================================================================+  apex: the outline, exactly
+   |  TUCK        | nose corner | zone | blend | zone | tail corner |
+   +================================================================+  tuck edge
+   |  BOTTOM PANEL          (a point at each tip)                   |
+   +----------------------------------------------------------------+  bottom stringer (shared)
+```
+
+**A tap on the board, and the step it opens** (unchanged from today):
+
+| Tap on                          | Opens          | And chooses                                       |
+| ------------------------------- | -------------- | ------------------------------------------------- |
+| Deck                            | Deck           | the nearest station                               |
+| Bottom                          | Bottom         | the contour under the tap                         |
+| A rail zone, a blend, the rail  | Rails          | that zone or blend                                |
+| The tail's edge                 | Tail           | the tail                                          |
+| A corner, tail half / nose half | Tail / Outline | that corner (now by its own stretch of the sheet) |
+| A fin                           | Fins           | that fin                                          |
+
+**What it costs** (Shortboard, measured): 2,232 control points per half (the plan hoped for 2,000 per board); a drag recomputes 1 to 3 columns in 1 to 3 ms, a station edit 24 columns in 7.5 ms; the whole board rebuilds in 5 ms. Every seam is G2 to rounding (today's step at the band edge is about 4 1/cm). OpenCascade reads the STEP as one valid closed solid, with no fit. Your outline is the board's outline to 1e-13 cm; the band you type is the band the board has to 0.002 mm in the body.
+
+**Old boards** come in by a one-time fit of the design curves (your answer allows it), with a report per region: the Shortboard comes within 0.15 mm in the body, 0.2 mm at the apex, 0.17 mm (p99) at the tips. Today's undesigned kinks (crease lines inside the deck and bottom, the rail laws' corners past the last key) are dropped on purpose. New templates are made natively.
+
+**What does not work yet.** Near both tips (the first 7 cm of the outline at the nose, the last 2.5 cm at the tail) the deck and bottom panels **fold over**: the sheet bends a corner there that a smooth curve overshoots. Three fixes are named (section 8); none is tested. **The model is not ready for the editor until one of them is.**
+
+**Not known:** the notch, channel lips and asymmetric boards (argued, not built); the view mesh's time; the other eight boards.
 
 ## 1. The model
 
@@ -323,7 +358,7 @@ where `L_i` stacks the column's line points (rules 2 to 4 of section 2, closed-f
 - The stringer: `N_v ∥ y` at v = 0 and the last v (a constraint of `A`), so the half meets its mirror at G1; a surface that meets its mirror square has the same second fundamental form on both sides (the mixed term `M = -<N_v, n_s>` is zero because `N_v` is along y and `n_s` has no y part), so G2 follows. A vee is the same construction with the bottom stringer's tangent condition dropped (C0 crease).
 - The tip crossings: the outline crosses the stringer square and the first two (and last two) columns share the tip's normal and the laws are flat there, so `N_s ∥ y` along the rail's part of each tip edge.
 
-**Nose and tail.** The deck and bottom panels collapse to a point at each tip (the band edge meets the stringer there): a pole. The rail wraps round the tip with the outline. G1 at a pole is not given by the construction; the probe measures how the normals round each pole behave (section 9).
+**Nose and tail.** The deck and bottom panels collapse to a point at each tip (the band edge meets the stringer there): a pole. The rail wraps round the tip with the outline. G1 at a pole is not given by the construction, and the probe found it fails: near both tips the panels fold (section 8, Table 9.5), because each column turns a corner in plan at the band edge there and the smoothest cubic overshoots it. This is the model's open defect.
 
 **Stringer.** Above. Two different halves need one shared stringer line, so one `K` for both halves (section 1).
 
