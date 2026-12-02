@@ -75,18 +75,22 @@ session-store (IndexedDB autosave of writeBoardJson) · file-io (save .brd/.boar
 
 ## Desktop vs mobile UI
 
-One component tree, three layout tiers chosen in `App.tsx`:
+One component tree, three layout tiers chosen in `App.tsx`, and a fourth layout for a rails board on the phone tier:
 
 - **Desktop (`lg`+)**: sidebar beside the viewport; views quad / outline / rocker /
   cross-section / 3D / split.
 - **Compact (below `lg`)**: the sidebar moves into a draggable bottom sheet; quad stacks vertically.
-- **Phone** (`useIsPhone`, `useMediaQuery.ts`): no quad view; unit selector moves into the
-  sheet; portrait panes draw the board nose-up (CSS-rotated canvas); a landscape phone
-  starts with the sheet closed. Touch: long-press context menu, coarse-pointer hit sizes
-  (`spline-editor-*.test.tsx`, `touch-floor.test.tsx`).
-- **View-only** (`useViewOnlyLayout`, `useMediaQuery.ts`: the width under 640px alone; a rails
-  board only): the board, its Look and Show and its specs, no editing
-  (`workspace/ViewOnlyWorkspace.tsx`). A screen that is wide but short is the Phone tier above.
+- **Phone** (`useIsPhone`, `useMediaQuery.ts`: narrower than 640px, or 480px tall or less): no
+  quad view; unit selector moves into the sheet; portrait panes draw the board nose-up
+  (CSS-rotated canvas); a landscape phone starts with the sheet closed. Touch: long-press
+  context menu, coarse-pointer hit sizes (`spline-editor-*.test.tsx`, `touch-floor.test.tsx`).
+  This is the classic editor's phone: a rails board on a phone-sized screen is the layout below.
+- **View-only** (`useViewOnlyLayout`, `useMediaQuery.ts`: the whole phone tier, read from the
+  same query as `useIsPhone`, so a phone held either way and a window dragged narrow or short
+  are both in it; a rails board only): the board, its Look and Show and its specs, no editing
+  (`workspace/ViewOnlyWorkspace.tsx`). No screen shows the tabbed layout with a rails board; the
+  workspace is its complement. On a short screen (`useIsShortViewport`) the layout is compact:
+  the note sits beside the title and the rows are closer.
 
 The sidebar's tabs and sections are data (`sidebar-sections.ts`, `SIZING` in
 `Sidebar.tsx`); see `docs/design/sidebar.md`.
