@@ -93,6 +93,12 @@ describe('the view-only layout', () => {
     expect(trackTier(useViewOnlyLayout).seen.at(-1)).toBe(true);
   });
 
+  it('cannot tell a small phone held sideways (568 x 320) from a narrow window: both are under 640px wide', () => {
+    setViewport(568, 320);
+    expect(trackTier(useViewOnlyLayout).seen.at(-1)).toBe(true);
+    expect(trackTier(useIsPhone).seen.at(-1)).toBe(true);
+  });
+
   it('is a width test and nothing else: a narrow window is view-only however tall or short', () => {
     for (const height of [300, 480, 481, 900, 2000]) {
       setViewport(390, height);

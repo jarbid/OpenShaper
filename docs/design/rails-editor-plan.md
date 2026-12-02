@@ -368,8 +368,9 @@ rails so that the rail map and panel are built once, in their final place.
   classic editor, with the two switches off, keeps its own phone layout. What it has and leaves out:
   - **Which screens: one named predicate, the width alone.** `useViewOnlyLayout()` in
     `useMediaQuery.ts` is `(max-width: 639.98px)`, the width arm of the phone tier and not its height
-    arm, so a screen that is wide but short (a phone held sideways, a desktop window dragged under 480px
-    tall) keeps exactly what it had: the tabbed layout with the rails engine, and its editing. The shell
+    arm, so a screen that is wide but short (a phone held sideways that is 640px or more wide that way,
+    which is most, or a desktop window 480px tall or less) keeps exactly what it had: the tabbed layout
+    with the rails engine, and its editing. The shell
     reads it once (`viewOnlyOn = railsActive && viewOnly`, `workspaceOn = railsActive && !isPhone &&
 !viewOnly`, so the two layouts are never both on whatever the predicate says). What it can and cannot
     tell apart is written up for the owner below, under "Not decided".
@@ -561,9 +562,11 @@ From making the new editor the default (2026-11-28):
 
 From the view-only phone layout (2026-12-02):
 
-- The predicate is the owner's to decide (below, "Not decided"). Until then a phone held sideways is the
-  tabbed layout with its editing, and the "Turn your phone sideways for a bigger board" hint
-  (`LandscapeHint`, unchanged) still invites a portrait phone to turn into it.
+- The predicate is the owner's to decide (below, "Not decided"). Until then a phone held sideways, where it
+  is 640px or more wide that way, is the tabbed layout with its editing, and the "Turn your phone
+  sideways for a bigger board" hint (`LandscapeHint`, unchanged) still invites a portrait phone to turn
+  into it. A small phone (568 x 320 held sideways) is narrow both ways, so turning it does not bring the
+  tabs, and the hint is then wrong for it.
 - For about 0.6 s on every load the shell is the tabbed layout, before the engine has made the rails board
   (the open item under "From making the new editor the default"). On a phone that is now the whole layout
   changing, and for that moment the board is the classic one and editable.
@@ -653,13 +656,15 @@ From the tests:
   cannot tell a phone from a desktop window dragged narrower than 640px: both lose editing, and widening
   the window brings it back (or Settings, Editor, the two switches off, the classic editor). It cannot
   tell a phone held sideways (844 x 390) from a desktop window dragged short (1280 x 480): both keep the
-  tabbed layout and its editing, which is what the phone tier gave them already. The height arm is what
-  would put the sideways phone in the view-only layout, and with it a short desktop window: a desktop user
-  who snaps a window to half a screen height would lose editing. A pointer test (`(pointer: coarse)`)
-  would spare the narrow and the short desktop window, and would not tell a phone from a touch laptop or
-  a tablet in a narrow split. The three windows are pinned by tests
-  (`App.view-only.test.tsx`, `useMediaQuery.test.tsx`, `e2e/workspace.spec.ts`), which say what each gets
-  today and change in the same commit as the predicate.
+  tabbed layout and its editing, which is what the phone tier gave them already. It cannot tell a small
+  phone held sideways (568 x 320, which is under 640px wide) from a narrow window either: both are
+  view-only, turned or not. The height arm (`max-height: 480px`, the phone tier's own) is what would put
+  the sideways phone in the view-only layout, and with it a desktop window 480px tall or less: a desktop
+  user who snaps a window to half a screen height would lose editing. Other inputs a rule could use are
+  the pointer (`(pointer: coarse)`) and the device itself; each decides a different set of screens, and
+  each is a choice for the owner. The three windows are pinned by tests (`App.view-only.test.tsx`,
+  `useMediaQuery.test.tsx`, `e2e/workspace.spec.ts`), which say what each gets now and change in the same
+  commit as the predicate.
 
 - **Rails on a notch's wall.** Rail keys are placed by distance along the board, so a notch's
   wall takes the rail of the outer rail beside it. A notch with its own rail needs keys

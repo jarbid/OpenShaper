@@ -121,13 +121,13 @@ export default function DocsEditing() {
       <Section id="views" title="The views">
         <p>
           The view tabs are the classic editor&rsquo;s layout. With the default editor they also
-          show on a screen that is wide but short, a phone held sideways or a window less than 480px
-          tall, where the workspace has no room: the tabs, and editing, are as they always were
-          there. On a tablet or larger the editor opens as the <a href="#workspace">workspace</a>{' '}
-          instead, which draws the same curves in its drawing; a screen narrower than 640px shows
-          the board and its specs and does not edit it (<a href="#workspace-phone">on a phone</a>).
-          The classic editor is one switch away in <em>Settings &rsaquo; Editor</em>. These are the
-          views:
+          show where the workspace has no room but the screen is not narrow: a window 480px tall or
+          less, or a phone held sideways, which is 640px wide or more that way on most phones. The
+          tabs, and editing, are as they always were there. On a tablet or larger the editor opens
+          as the <a href="#workspace">workspace</a> instead, which draws the same curves in its
+          drawing; a screen narrower than 640px shows the board and its specs and does not edit it (
+          <a href="#workspace-phone">on a phone</a>). The classic editor is one switch away in{' '}
+          <em>Settings &rsaquo; Editor</em>. These are the views:
         </p>
         <Terms>
           <Term name="Outline">
@@ -333,9 +333,11 @@ export default function DocsEditing() {
           from ghost look. They leave out what edits it or acts on a drawing the screen does not
           have: Undo and Redo, Resize, Load trace image, and the overlays and zoom of <em>View</em>.
           Of the <Link to="/docs/shortcuts">keys</Link> only Save and the command palette work. Only
-          the width decides this: a phone held sideways is wide, and shows the view tabs and edits
-          as described under <a href="#views">The views</a>, and a desktop window dragged narrower
-          than 640px shows the board in this way until it is widened. The classic editor, in{' '}
+          the width decides this. A screen 640px wide or more keeps the view tabs and edits, as
+          described under <a href="#views">The views</a>, however short it is: a phone held sideways
+          (most are wider than 640px that way) or a desktop window dragged short. A screen narrower
+          than 640px, a small phone held sideways or a desktop window dragged that narrow, shows the
+          board in this way until it is widened. The classic editor, in{' '}
           <em>Settings &rsaquo; Editor</em>, edits on a phone.
         </p>
       </Section>

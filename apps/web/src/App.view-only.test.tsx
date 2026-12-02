@@ -238,6 +238,12 @@ describe('on a portrait phone (390 x 844)', () => {
     expect(views()).toBeNull();
   });
 
+  it('is the layout for a small phone held sideways (568 x 320) too, which is under 640px wide: turning it brings no tabs', async () => {
+    await openRailsBoardAt(568, 320);
+    expect(await screen.findByTestId('view-only-layout')).toBeTruthy();
+    expect(views()).toBeNull();
+  });
+
   it('is the layout however short a narrow screen is', async () => {
     await openRailsBoardAt(390, 300);
     expect(await screen.findByTestId('view-only-layout')).toBeTruthy();

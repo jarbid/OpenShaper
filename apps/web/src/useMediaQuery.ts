@@ -65,14 +65,16 @@ export function useIsPhone(): boolean {
  *
  * This is the one place that says which screens those are, so the answer changes in one
  * line. It is the width test alone, which is narrower than {@link useIsPhone} on purpose:
- * a screen that is wide but short (a phone held sideways, or a desktop window dragged
+ * a screen that is wide but short (most phones held sideways, or a desktop window dragged
  * short) is a phone to `useIsPhone` and keeps the view tabs, which edit. Taking editing
  * away from a screen is a larger step than giving it a different layout, so the height arm
  * is left out.
  *
  * What the width alone cannot tell apart: a phone from a desktop window dragged narrower
- * than 640px (both get this layout), and a phone held sideways from a desktop window
- * dragged short (both keep the view tabs).
+ * than 640px (both get this layout), a phone held sideways from a desktop window dragged
+ * short (both keep the view tabs), and a small phone held sideways (568 x 320 is under
+ * 640px wide) from a narrow window: both get this layout, so turning that phone does not
+ * bring the tabs.
  */
 export function useViewOnlyLayout(): boolean {
   return useMediaQuery(NARROW_VIEWPORT);

@@ -79,7 +79,7 @@ describe('the editing page', () => {
     for (const gone of ['Undo and Redo', 'Resize', 'Load trace image'])
       expect(text).toContain(gone);
     expect(text).toMatch(/only Save and the command palette work/);
-    // the width alone decides it: a phone held sideways is not this layout
+    // the width alone decides it: a screen 640px wide or more keeps the tabs, a phone held sideways among them
     expect(text).toMatch(/Only the width decides this/);
     expect(text).toMatch(/held sideways/);
     // the old claim that a phone keeps the view tabs is gone from the workspace section

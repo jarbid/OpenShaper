@@ -66,6 +66,7 @@ const ALLOWLIST: Allowed[] = [
     why: 'Native checkboxes. The box cannot be grown with padding — it IS the control — so the floor lives on the wrapping label, which is the whole clickable row.',
   },
   {
+    name: /^Board colour$/,
     tag: /^input\[color\]$/,
     floor: 0,
     why: 'The browser\u2019s colour picker, which the Look menu opens from its Board colour row. The input is a 1px screen-reader-only element nobody can touch (hidden from the accessibility tree and out of the tab order); the row that opens it is the 44px target.',
