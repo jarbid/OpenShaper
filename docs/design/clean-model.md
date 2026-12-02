@@ -152,11 +152,96 @@ Control points, build time, the cost of each kind of edit, and what reaches the 
 
 ## 5. The document and the way in
 
-The file format sketch and the two ways today's boards come in.
+### The file (a sketch, not a decision)
+
+A board file holds the design curves and nothing derived from them. Every array of numbers is a list of control values on the one knot vector, so the file is small and the surface is rebuilt from it exactly.
+
+```
+{
+  "format": "openshaper", "model": "clean", "version": 1,
+  "meta": { ... }, "symmetry": "mirror",
+  "knots": [ ...interior knots of K in [0, 1]... ],        // one knot vector for the board
+  "outline": { "plus": [[x, y], ...] },                    // control points; "minus" when asymmetric
+  "rocker": [z, ...], "deck": [z, ...],                    // stringer heights, one per column
+  "rail":   { "plus": { "band": [...], "tuck": [...], "hardness": [...], "tuckShape": [...],
+                        "apex": [...], "deckEdge": { "height": [...], "slope": [...] },
+                        "bottomEdge": { "height": [...], "slope": [...] } } },
+  "contours": { "fractions": [0.25, 0.5, 0.75],
+                "deck":   [{ "x": 92.71, "drops": [...] }, ...],      // stations
+                "bottom": [{ "x": 92.71, "drops": [...] }, ...],
+                "features": [ ... vee, concave, channels as laws and extra lines ... ] },
+  "across": { "v": [ ...frozen v of every line... ] },
+  "creases": [ ... designed creases: which line or which s, and how hard ... ],
+  "fins": { ... }, "build": { ... }
+}
+```
+
+Keys stay possible: a law can be stored on a coarse subset of `K` (its keys) and refined onto `K` exactly when the board is built, so the rail map's zones and the contours' keys need not become 70 numbers each in the file or on the screen.
+
+### The way in: two options, both sized
+
+There is no route from today's document to this model without a fit, even for the outline: today's outline is a Bézier chain that is only G1 at its smooth knots and is rounded by arcs at its corners, and today's rocker and deck are functions of x, where the model needs them along the outline's `s`. So "no fitting" can hold for every board made in the new editor, and not for any board made before it.
+
+|                     | A. Convert at import, with a deviation report                                                                                                                                                                                                                                                                             | B. Re-author the templates; old files through the same converter, labelled                                                                                                                                                                 |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| What happens        | Every old `.board` file, the starter templates and the nine test boards are converted when opened: today's engine builds the board once, each design curve is fitted to it by itself (1D and 2D curve fits only, as the probe does), and a report says how far the new board is from the old one, per region              | The five starter templates are made again in the new editor (by hand, or from their parameters, `store/rails/deck-shapes.ts` and `tail-shapes.ts`) and ship as new files. Old files still open through the converter of A, with its report |
+| The fit             | One-time, per curve, never a surface                                                                                                                                                                                                                                                                                      | Only for old files                                                                                                                                                                                                                         |
+| What the owner sees | "Converted: within 0.05 mm in the body, 0.2 mm at the tips" (the probe's numbers, section 9) on opening an old file                                                                                                                                                                                                       | Templates that are exactly what the new editor makes; old files as in A                                                                                                                                                                    |
+| Code (A, estimated) | The converter: about 600 to 900 lines (the probe's fitting is about 500 lines of study code). It needs today's engine to read the old file: the loop, keys, stations, loft, strips (`trim/` about 4,000 of its 7,400 lines) stay, moved into `io` as a legacy reader                                                      | Same converter, plus the templates re-made (small if made from their parameters)                                                                                                                                                           |
+| What old files lose | The Bézier handles (they become B-spline control points); the stations' corner knots inside the panels (undesigned kinks of 1.0 to 1.8 degrees, stage 6, D); the laws' held-flat ends past the last key (C0 kinks of 0.9 to 1.9 degrees, D); the tips' soft limits; the band's exact meaning (control polygon, section 2) | The same, for old files only                                                                                                                                                                                                               |
+
+**Recommendation: B, with A's converter for old files.** Ship templates that the new model makes exactly, so a new board never carries an import cost, and keep one honest converter with a report for everything else. The legacy reader keeps part of today's engine alive in `io`; that is the price of opening old files at all, and the BoardCAD importers already work this way.
 
 ## 6. What goes and what comes
 
-Modules deleted and added (line counts), and the order of slices with a gate each.
+Production lines (tests and test support excluded), counted on this branch (M, `wc -l`).
+
+**Goes, or moves to the legacy reader.**
+
+| Module                                                                                                             | Lines | Fate                                                                           |
+| ------------------------------------------------------------------------------------------------------------------ | ----: | ------------------------------------------------------------------------------ |
+| `board2/src/trim/` loft, loop, keys, rails limits, station chains, along, relief, outline, probe, seams, curvature | 2,825 | Moved to `io` as the legacy reader (option A or B), not used by the new kernel |
+| `board2/src/trim/solid.ts` (grid-and-stitch mesh, strips, least thickness, `panelGap`)                             | 1,115 | Deleted: the mesh comes from `geom/mesh` on the net's faces                    |
+| `board2/src/trim/step.ts` (the STEP fitter)                                                                        | 1,857 | Deleted: STEP is the net's faces, written as they are                          |
+| `board2/src/trim/native.ts` (build orchestration)                                                                  |   823 | Rewritten around the net                                                       |
+| `board2/src/trim/doc.ts`, `board.ts`, `convert.ts`                                                                 |   876 | Replaced by the new document; `convert.ts` goes with the classic converter     |
+| `store/src/rails/project.ts` (the classic projection)                                                              |   326 | Goes in slice 1b in any case                                                   |
+| `apps/web/src/workers/nurbs-core.ts` (the engine calls)                                                            | 1,424 | Rewritten around the net (mesh, specs, STEP, patches)                          |
+
+**Comes.**
+
+| Module                              | Estimate (A) | What it is                                                                                                        |
+| ----------------------------------- | -----------: | ----------------------------------------------------------------------------------------------------------------- |
+| The document and its validation     |          500 | Section 5                                                                                                         |
+| The rules and the across solve      |          400 | `clean-net.ts` is 330 lines of study code                                                                         |
+| Faces, B-rep and STEP assembly      |          400 | Cut the net at its seams, assemble with `makeBrep`                                                                |
+| Patch lookup for the tap            |          150 | (s, v) to patch, stretch and refinement                                                                           |
+| The converter and its report        |   600 to 900 | Section 5                                                                                                         |
+| The tolerance budget                |           30 | One named file                                                                                                    |
+| Wired in, already written in `geom` |        0 new | Mesher 3,556; fair solver 3,051; fits 2,759; B-rep 1,830; STEP 1,277; continuity 1,288; plan 718; integration 688 |
+
+Net effect on the kernel: about 4,800 lines deleted or rewritten, about 2,000 to 2,500 added, and about 2,800 moved to the legacy reader.
+
+**The editor has to be rebuilt where it writes, not where it draws.** The Deck, Bottom, Rails and Tail steps were built on stations, keyed curves and corner radii. Their screens can mostly stay; every drag's write path changes, and some screens change meaning:
+
+| Step            | Today's code (lines)                                                                                  | What changes                                                                                                                                                                  |
+| --------------- | ----------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Outline, Tail   | `TailPanel` 431, `TailHandles` 384, `tail-handles` 343, `store/rails/tail-shapes` 974                 | Handles become the outline's control points; a corner radius becomes a fillet written into the outline's control points near the corner; tail shapes become outline templates |
+| Rocker and foil | (classic editors)                                                                                     | Control values along the outline's s, dragged up and down                                                                                                                     |
+| Deck            | `DeckPanel` 355, `DeckSlice` 265, `deck-slice` 147, `StationStrip` 416, `store/rails/deck-shapes` 561 | A station holds drops at fixed fractions, not a chain; the slice shows the true section of the net                                                                            |
+| Bottom          | `BottomPanel` 420, `BottomSlice` 364, `ContourPlan` 591, `store/rails/contours` 744                   | Contours become laws on bottom lines; channels add lines                                                                                                                      |
+| Rails           | `RailPanel` 909, `RailMap` 686, `RailSlice` 365, `store/rails/zones` 673                              | The map's zones become the laws' keys; the dials write law values; the edge height and slope are new numbers the panel must show                                              |
+
+That is about 9,000 lines whose write paths change, in a workspace of 9.7k and a rails store of 5.5k.
+
+### Order of slices, each with a gate
+
+1. **Kernel behind the reader boundary** (after one-model-plan slice 1b). The document, the rules, the net, its faces. Gate: analytic oracles (a board whose lines are straight and parallel gives planes and a ruled rail exactly; a board of revolution gives its known volume to 1e-6); every seam's G2 jump below rounding on the nine converted boards; OpenCascade reads the STEP as one valid closed solid.
+2. **Converter and report.** Gate: the nine boards and five templates convert; the per-region import table is within the thresholds the owner sets (section 10, question 3).
+3. **Mesh, specs and volume from the net** (`geom/mesh`, `geom/integrate`). Gate: volume against the oracles; the mesh's chordal tolerance; drag to pixels within 30 ms on the longboard (`browser-perf.mjs`, desktop and throttled phone).
+4. **Steps re-pointed**, one per sub-slice: Outline and Tail, Rocker, Rails, Deck, Bottom. Gate: `tap-step.test.tsx`'s table passes unchanged; each step's tests rewritten to the new write path.
+5. **The continuity inspector** on every seam. Gate: zero, to rounding, everywhere except designed creases, on the nine boards.
+6. **Delete** the loft, the grid mesher, the STEP fitter and `panelGap`. Gate: line counts; 2D and 3D canvas hashes unchanged for screens that should not change.
 
 ## 7. Kernel-math note
 
