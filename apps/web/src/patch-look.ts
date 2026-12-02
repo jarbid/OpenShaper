@@ -12,7 +12,9 @@
  * - {@link usePatchLook} gives the view the rail's zones (the rails board's, coloured by index), the
  *   selection, and the callback a tap reports to. Only while the look is on and the surface has
  *   patches; otherwise it gives nothing and clears the pick (the rail's choice stays: it is what the
- *   rail panel is editing). Escape clears the choice too, as does a tap on nothing.
+ *   rail panel is editing). Escape clears the choice too, as does a tap on nothing. For a board that
+ *   is only looked at it gives the zones, which are its colours, and no selection and no callback:
+ *   a tap chooses nothing and nothing is lit as chosen, whatever an earlier layout chose.
  */
 import type {
   Board3DViewProps,
@@ -96,11 +98,13 @@ const NONE: PatchLookProps = {};
 
 /**
  * The props for the 3D view for the look chosen: the zones, the selection and the tap callback
- * with the Patches look on a surface that has patches, nothing otherwise.
+ * with the Patches look on a surface that has patches, nothing otherwise. With `viewOnly` only the
+ * zones.
  */
 export function usePatchLook(
   analysis: Board3DViewProps['analysis'],
   surface: ExternalSurface | null,
+  viewOnly = false,
 ): PatchLookProps {
   const on = analysis === 'patches' && !!surface?.patch;
   const rails = useBoardRails();
@@ -133,7 +137,12 @@ export function usePatchLook(
   }, [choice, pick, both]);
 
   return useMemo(
-    () => (on ? { railZones: zones, patchSelection: selection, onPatchPick: pickOnBoard } : NONE),
-    [on, zones, selection],
+    () =>
+      !on
+        ? NONE
+        : viewOnly
+          ? { railZones: zones }
+          : { railZones: zones, patchSelection: selection, onPatchPick: pickOnBoard },
+    [on, viewOnly, zones, selection],
   );
 }

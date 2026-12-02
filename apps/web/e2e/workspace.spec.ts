@@ -7,6 +7,7 @@ import {
   chooseLook,
   currentStep,
   divider,
+  drag,
   entry,
   list,
   lookButton,
@@ -650,5 +651,260 @@ test.describe('the tablet and phone layouts', () => {
     await expect(list(page)).toBeVisible();
     await expect(page.getByRole('group', { name: 'Views' })).toHaveCount(0);
     expect(await currentStep(page)).toEqual(['Rails']);
+  });
+});
+
+/** The words under the board on a screen that does not edit (`workspace/view-only.ts`). */
+const VIEW_ONLY_NOTE = 'Editing needs a larger screen.';
+const viewOnly = (page: Page) => page.getByTestId('view-only-layout');
+
+test.describe('the phone layout: the board, its looks and its specs', () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+  test.setTimeout(180_000);
+
+  /** A phone with nothing saved: the sample board is converted into the rails board, and shown. */
+  async function openOnPhone(page: Page) {
+    await seedSwitches(page);
+    await page.goto('/app');
+    await editorReady(page);
+    await expect(viewOnly(page)).toBeVisible({ timeout: 60_000 });
+    await expect(badge(page)).toHaveAttribute('data-engine', 'rails', { timeout: 60_000 });
+  }
+
+  test('shows the board with its looks, the specs with their unit, and one line on editing, and nothing that edits', async ({
+    page,
+  }) => {
+    const errors = trackErrors(page);
+    await openOnPhone(page);
+
+    // the board fills the width, under its Look and Show
+    await expect(viewOnly(page).getByRole('heading', { name: '3D' })).toBeVisible();
+    await expect(lookButton(page)).toBeVisible();
+    await expect(showButton(page)).toBeVisible();
+    const canvas = (await board3d(page).boundingBox())!;
+    expect(canvas.width).toBeGreaterThan(330);
+    expect(canvas.height).toBeGreaterThan(300);
+    // the specs: the headline in the unit, with the volume, and the unit picker beside it
+    const specs = viewOnly(page).getByRole('region', { name: 'Specs' });
+    await expect(specs).toContainText(/\d+\.\d mm × \d+\.\d mm × \d+\.\d mm · \d+\.\dL/);
+    await expect(specs.getByLabel('Display units')).toBeVisible();
+    await expect(viewOnly(page).getByText(VIEW_ONLY_NOTE)).toBeVisible();
+
+    // nothing that edits: no tabs, no list, no drawing, no divider, no sheet, no panels button, no sidebar
+    await expect(page.getByRole('group', { name: 'Views' })).toHaveCount(0);
+    await expect(list(page)).toHaveCount(0);
+    await expect(divider(page)).toHaveCount(0);
+    await expect(page.getByRole('dialog', { name: 'Board panels' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: /board panels$/i })).toHaveCount(0);
+    await expect(page.getByRole('complementary')).toHaveCount(0);
+    await expect(page.locator('canvas')).toHaveCount(1);
+
+    // the screen is the layout and does not scroll
+    const overflow = await page.evaluate(() => ({
+      x: document.documentElement.scrollWidth - window.innerWidth,
+      y: document.documentElement.scrollHeight - window.innerHeight,
+    }));
+    expect(overflow.x).toBeLessThanOrEqual(0);
+    expect(overflow.y).toBeLessThanOrEqual(0);
+    expect(errors).toEqual([]);
+  });
+
+  test('has the unit picker beside the specs and the whole readout one tap below, in the unit chosen', async ({
+    page,
+  }) => {
+    await openOnPhone(page);
+    const specs = viewOnly(page).getByRole('region', { name: 'Specs' });
+    await expect(specs.getByRole('button', { name: 'Copy dimensions' })).toHaveCount(0);
+
+    await specs.getByRole('button').first().tap();
+    await expect(specs.getByRole('button', { name: 'Copy dimensions' })).toBeVisible();
+    await expect(specs.getByText('Volume')).toBeVisible();
+    // the readout is the sidebar's own: the bands, shut but for Overall, and no talk of editing panes
+    await expect(specs.getByRole('button', { name: 'Overall' })).toBeVisible();
+    await expect(specs.getByText(/every pane edits/)).toHaveCount(0);
+    // opened, it is scrolled inside itself and the board keeps most of the screen
+    const open = (await specs.boundingBox())!;
+    expect(open.height).toBeLessThan(844 * 0.6);
+    expect((await board3d(page).boundingBox())!.height).toBeGreaterThan(150);
+
+    // the unit: the headline, and every length of the readout, follow it
+    await specs.getByLabel('Display units').selectOption('in');
+    await expect(specs.getByRole('button').first()).toContainText(/^\d+( \d+\/\d+)?" × /);
+    await expect(specs.getByRole('button').first()).not.toContainText('mm');
+    await expect(specs.getByRole('button', { name: 'Copy dimensions' })).toContainText('"');
+    expect(await page.evaluate(() => localStorage.getItem('bs.lengthUnit'))).toBe('in');
+    await specs.getByLabel('Display units').selectOption('mm');
+    await expect(specs.getByRole('button', { name: 'Copy dimensions' })).toContainText('mm');
+    await specs.getByRole('button').first().tap();
+    await expect(specs.getByRole('button', { name: 'Copy dimensions' })).toHaveCount(0);
+  });
+
+  test('chooses a look by touch, and says nothing of tapping the board, which chooses nothing', async ({
+    page,
+  }) => {
+    await openOnPhone(page);
+    // the workspace's default look: Patches, the first time
+    await expect(lookButton(page)).toHaveAttribute('data-look', 'patches');
+
+    await lookButton(page).tap();
+    const menuLooks = await page
+      .getByRole('menu', { name: 'Look' })
+      .getByRole('menuitemradio')
+      .allInnerTexts();
+    expect(menuLooks.map((t) => t.trim())).toEqual(
+      expect.arrayContaining(['Patches', 'Zebra', 'Mean curvature', 'Slope', 'Matte']),
+    );
+    // Patches says what it paints and not that a tap chooses a part, as no tap does here
+    const patchesRow = page
+      .getByRole('menu', { name: 'Look' })
+      .getByRole('menuitemradio', { name: 'Patches', exact: true });
+    expect(await patchesRow.getAttribute('title')).toMatch(/painted by its parts/);
+    expect(await patchesRow.getAttribute('title')).not.toMatch(/tap/i);
+    await page
+      .getByRole('menu', { name: 'Look' })
+      .getByRole('menuitemradio', { name: 'Zebra' })
+      .tap();
+    await expect(lookButton(page)).toHaveAttribute('data-look', 'zebra');
+    await chooseLook(page, 'Patches');
+    await expect(lookButton(page)).toHaveAttribute('data-look', 'patches');
+
+    // the status line over the board says nothing about tapping it
+    await expect(page.getByText(/Tap the board/)).toHaveCount(0);
+    await expect(page.getByTestId('patch-readout')).toHaveCount(0);
+
+    // tap the board over its middle, where the deck is: nothing is said (that no pick is made is the hook's
+    // test, in patch-look.test.tsx; what a tap would choose is the workspace's, which is not here)
+    await page.waitForTimeout(2500);
+    const box = (await board3d(page).boundingBox())!;
+    for (const [fx, fy] of [
+      [0.5, 0.5],
+      [0.4, 0.45],
+      [0.6, 0.55],
+    ] as const) {
+      await page.touchscreen.tap(box.x + box.width * fx, box.y + box.height * fy);
+    }
+    await expect(page.getByTestId('patch-readout')).toHaveCount(0);
+    await expect(page.getByText(/Tap the board/)).toHaveCount(0);
+  });
+
+  test('keeps the menus of opening, sharing and exporting a board, and has none of the commands that edit', async ({
+    page,
+  }) => {
+    await openOnPhone(page);
+    await page.getByRole('button', { name: 'Menu and commands' }).tap();
+    const palette = page.getByRole('listbox');
+    const commands = await palette
+      .getByRole('option')
+      .evaluateAll((os) => os.map((o) => o.getAttribute('aria-label')));
+    expect(commands).toEqual(
+      expect.arrayContaining([
+        'File: Open…',
+        'File: New board…',
+        'File: Share…',
+        'File: Save',
+        'Export: STL',
+        'Export: PDF 1:1…',
+        'Edit: Settings…',
+      ]),
+    );
+    for (const gone of [
+      'Edit: Undo',
+      'Edit: Redo',
+      'Board: Resize…',
+      'File: Load trace image…',
+      'View: Grid & guides',
+      'View: Tunni controls',
+      'View: Fit view',
+    ]) {
+      expect(commands, gone).not.toContain(gone);
+    }
+
+    // a board is shared from the phone
+    await page.getByRole('option', { name: 'File: Share…' }).tap();
+    await expect(page.getByRole('heading', { name: 'Share board' })).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('heading', { name: 'Share board' })).toHaveCount(0);
+    // and made from the gallery
+    await page.getByRole('button', { name: 'Menu and commands' }).tap();
+    await page.getByRole('option', { name: 'File: New board…' }).tap();
+    await expect(page.getByRole('dialog', { name: /new board/i })).toBeVisible();
+  });
+
+  test('takes no key that edits or chooses a view, and still opens the command palette', async ({
+    page,
+  }) => {
+    await openOnPhone(page);
+    for (const key of ['1', '2', '3', '5', '6', '7', 'Control+z', 'Control+y', 'Delete']) {
+      await page.keyboard.press(key);
+    }
+    await expect(viewOnly(page)).toBeVisible();
+    await expect(page.getByRole('heading', { name: /Rocker|Outline|Cross-section/ })).toHaveCount(
+      0,
+    );
+    await page.keyboard.press('Control+k');
+    await expect(page.getByPlaceholder('Type a command…')).toBeVisible();
+  });
+});
+
+/**
+ * The screens that are a phone by their width, and the ones that are a phone only by their height. Only the
+ * narrow ones lose editing (`useViewOnlyLayout` is the width alone): a phone held sideways, and a desktop
+ * window dragged short, keep the view tabs and edit as they always did.
+ */
+test.describe('the phone layout follows the width alone: a landscape phone and a short desktop window edit', () => {
+  test.setTimeout(180_000);
+
+  test('a portrait phone is view-only, a landscape phone and a short desktop window keep the tabs', async ({
+    page,
+  }) => {
+    await seedSwitches(page);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto('/app');
+    await editorReady(page);
+    await expect(viewOnly(page)).toBeVisible({ timeout: 60_000 });
+    await expect(page.getByRole('group', { name: 'Views' })).toHaveCount(0);
+
+    // turned sideways: wide, and short. The tabs, with no Quad (it is for a bigger screen) and no Split (a desktop's),
+    // the sheet put away, and the commands that edit
+    await page.setViewportSize({ width: 844, height: 390 });
+    await expect(page.getByRole('group', { name: 'Views' })).toBeVisible();
+    await expect(viewOnly(page)).toHaveCount(0);
+    await expect(page.getByRole('group', { name: 'Views' }).getByRole('button')).toHaveText([
+      'Outline',
+      'Rocker',
+      'Cross-section',
+      '3D',
+    ]);
+    await menu(page, 'Board').click();
+    await expect(page.getByRole('menuitem', { name: 'Resize…' })).toBeVisible();
+    await page.keyboard.press('Escape');
+
+    // a desktop window dragged short: the same tabs with Split, the sidebar beside them, and a drag edits the board
+    await page.setViewportSize({ width: 1280, height: 480 });
+    await expect(viewOnly(page)).toHaveCount(0);
+    await expect(page.getByRole('group', { name: 'Views' }).getByRole('button')).toHaveText([
+      'Outline',
+      'Rocker',
+      'Cross-section',
+      '3D',
+      'Split',
+    ]);
+    await expect(page.getByRole('complementary', { name: 'Board panels' })).toBeVisible();
+    await expect(list(page)).toHaveCount(0);
+    await menu(page, 'Board').click();
+    await expect(page.getByRole('menuitem', { name: 'Resize…' })).toBeVisible();
+    await page.keyboard.press('Escape');
+
+    await page.keyboard.press('2');
+    const hit = await selectPoint(page, [0.04, 0.97], [0.14, 0.9]);
+    await drag(page, hit, -10);
+    await menu(page, 'Edit').click();
+    await expect(page.getByRole('menuitem', { name: 'Undo' })).toBeEnabled();
+    await page.keyboard.press('Escape');
+
+    // and narrow again: the board alone, with the edit it holds still in the undo history and out of reach
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expect(viewOnly(page)).toBeVisible();
+    await expect(page.getByRole('group', { name: 'Views' })).toHaveCount(0);
   });
 });

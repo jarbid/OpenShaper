@@ -255,10 +255,9 @@ const ThreeDPane = memo(function ThreeDPane({
   // null with the engine flag off.
   const [surface, setSurface] = useState<ExternalSurface | null>(null);
   const dropSurface = useCallback(() => setSurface(null), []);
-  // The Patches look's zones, selection and tap callback (nothing with another look). Where the board is only
-  // looked at it keeps the zones, which are its colours, and has no tap and no selection to show.
-  const livePatchLook = usePatchLook(props.analysis, nurbsEngine ? surface : null);
-  const patchLook = viewOnly ? { railZones: livePatchLook.railZones } : livePatchLook;
+  // The Patches look's zones, selection and tap callback (nothing with another look; where the board is only
+  // looked at, the zones alone).
+  const patchLook = usePatchLook(props.analysis, nurbsEngine ? surface : null, viewOnly);
   return (
     <div className="relative h-full w-full">
       <Suspense
@@ -689,16 +688,19 @@ function AppShell() {
     [],
   );
 
-  // Publish the sheet's footprint so fixed elements outside this tree (the toast
-  // stack, the consent banner) can sit clear of it — and reclaim the space when
-  // it closes.
+  // Publish the footprint of what is at the bottom of the screen so fixed elements
+  // outside this tree (the toast stack, the consent banner) can sit clear of it — and
+  // reclaim the space when it closes. That is the sheet, or in the view-only layout its
+  // specs and its note, which are laid out in the page and not over it: without the
+  // inset the banner covers the specs until the visitor has answered it.
+  const bottomInset = sheetOpen || viewOnlyOn;
   useEffect(() => {
     const root = document.documentElement;
-    root.style.setProperty('--os-sheet-inset', sheetOpen ? '7rem' : '0px');
+    root.style.setProperty('--os-sheet-inset', bottomInset ? '7rem' : '0px');
     return () => {
       root.style.removeProperty('--os-sheet-inset');
     };
-  }, [sheetOpen]);
+  }, [bottomInset]);
   const [csIndex, setCsIndex] = useState(1);
   // How many shared boards have been presented (`presentSharedBoard`): each opens on its middle station.
   const [sharedCount, setSharedCount] = useState(0);

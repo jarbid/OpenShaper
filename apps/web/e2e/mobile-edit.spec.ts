@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { editorReady } from './helpers';
+import { editorReady, seedClassicEditor } from './helpers';
 
 /**
  * Phone-sized editing. Two things used to conspire to make control points
@@ -11,11 +11,15 @@ import { editorReady } from './helpers';
  *
  * `isMobile` matters: it makes `pointer-coarse` match, which is what grows the
  * position editor's fields to the size that used to force the wrap.
+ *
+ * It is the classic editor's phone: its tabbed layout is the one a phone edits in. A phone with the default
+ * editor shows the board and does not edit it (`workspace.spec.ts`).
  */
 test.describe('editing on a phone-sized viewport', () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
 
   test('selecting a control point does not resize the canvas', async ({ page }) => {
+    await seedClassicEditor(page);
     await page.goto('/app');
     await editorReady(page);
     await page.keyboard.press('2'); // maximize the outline pane

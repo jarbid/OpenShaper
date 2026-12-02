@@ -136,9 +136,10 @@ describe('on a portrait phone (390 x 844)', () => {
     expect(screen.queryByRole('dialog', { name: 'Board panels' })).toBeNull();
     expect(screen.queryByRole('complementary')).toBeNull();
     expect(screen.queryByRole('button', { name: /board panels$/i })).toBeNull();
-    // the sheet's room is not reserved: nothing sits over the bottom of the screen
-    expect(document.documentElement.style.getPropertyValue('--os-sheet-inset')).toBe('0px');
+    // the layout holds its own bottom (the specs and the note), so no padding is kept back for a sheet over it;
+    // what is fixed to the bottom of the screen (the toasts, the consent banner) sits above it
     expect(layout().parentElement!.parentElement!.className).not.toContain('pb-28');
+    expect(document.documentElement.style.getPropertyValue('--os-sheet-inset')).toBe('7rem');
   });
 
   it('opens the whole readout on a tap of the headline, and the unit picker changes the unit', async () => {
