@@ -899,6 +899,13 @@ test.describe('the phone layout covers short screens too', () => {
       await expect(viewOnly(page).getByRole('region', { name: 'Specs' }), at).toBeVisible();
       await expect(lookButton(page), at).toBeVisible();
       await expect(showButton(page), at).toBeVisible();
+      // the Patches key follows the screen as it is turned or dragged, as nobody has chosen: folded on a short one
+      await expect(
+        page.getByRole('button', {
+          name: height <= 480 ? 'Show the key to the patches' : 'Hide the key to the patches',
+        }),
+        at,
+      ).toBeVisible();
       // no key edits or chooses a view
       for (const key of ['2', '3', '4', 'Control+z']) await page.keyboard.press(key);
       await expect(viewOnly(page), at).toBeVisible();
@@ -953,9 +960,25 @@ test.describe('the phone layout covers short screens too', () => {
    * (46px) are 152px of its 320, and the canvas is what is left, 44%, so its floor is 40%.
    */
   for (const size of [
-    { name: 'a landscape phone', width: 844, height: 390, touch: true, share: 0.5 },
-    { name: 'a short desktop window', width: 1280, height: 480, touch: false, share: 0.5 },
-    { name: 'a small phone held sideways', width: 568, height: 320, touch: true, share: 0.4 },
+    { name: 'a landscape phone', width: 844, height: 390, touch: true, share: 0.5, clear: true },
+    {
+      name: 'a short desktop window',
+      width: 1280,
+      height: 480,
+      touch: false,
+      share: 0.5,
+      clear: true,
+    },
+    // the 3D view's flip button (60px, 116px up from the pane's bottom) reaches 34px above a 142px pane and
+    // covers the lower half of Show here: a defect of the view (`packages/render3d`) that this does not hide
+    {
+      name: 'a small phone held sideways',
+      width: 568,
+      height: 320,
+      touch: true,
+      share: 0.4,
+      clear: false,
+    },
   ]) {
     test.describe(`on ${size.name} (${size.width} x ${size.height})`, () => {
       test.use({
@@ -992,11 +1015,18 @@ test.describe('the phone layout covers short screens too', () => {
           await note.evaluate((el) => parseFloat(getComputedStyle(el).fontSize)),
         ).toBeGreaterThanOrEqual(12);
 
-        // the Look and Show controls are all in the header, none covered by the readout opened below
+        // the Look and Show controls are all in the header, and where the view allows it nothing is drawn over
+        // them: a tap at the middle of each lands on it
         for (const control of [lookButton(page), showButton(page)]) {
           const box = (await control.boundingBox())!;
           expect(box.y).toBeGreaterThanOrEqual(header.y);
           expect(box.y + box.height).toBeLessThanOrEqual(header.y + header.height);
+          if (!size.clear) continue;
+          const landsOnIt = await control.evaluate(
+            (el, at) => el.contains(document.elementFromPoint(at.x, at.y)),
+            { x: box.x + box.width / 2, y: box.y + box.height / 2 },
+          );
+          expect(landsOnIt, 'something is drawn over the control').toBe(true);
         }
         // the Patches key starts folded on a short screen: it would cover the board
         await expect(

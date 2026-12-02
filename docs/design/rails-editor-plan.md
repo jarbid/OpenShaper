@@ -386,8 +386,9 @@ rails so that the rail map and panel are built once, in their final place.
     reached over the Look and Show header. Now the line about editing sits beside the title, in the
     board's header, and not in a row under the specs; the rows are closer (8px, not 12px, between them
     and from the edges); the bottom inset is the specs row alone (`--os-sheet-inset` 4.5rem, not 7rem), so
-    the consent banner covers less of the board; the Patches key starts folded until the person has
-    chosen (its two lines hid half the board at 568 x 320); and the readout is held inside the area the
+    the consent banner covers less of the board; the Patches key is folded on a short screen, and follows
+    the screen as it is turned, until the person has chosen (its two lines hid half the board at
+    568 x 320); and the readout is held inside the area the
     board is drawn in, whose height the layout publishes as `--os-board-room`, so it cannot reach the
     header at any height. The canvas is then 212px at 844 x 390 (54%), 307px at 1280 x 480 (64%) and
     142px at 568 x 320 (44%: the header, the board's own header under touch and the specs row are 152px of
@@ -603,7 +604,9 @@ From the view-only phone layout (2026-12-02):
 - On a pane shorter than 176px the 3D view's flip button (60px, 116px up from the pane's bottom edge, above
   the view cube) reaches above the pane. At 568 x 320 the pane is 142px, so the button reaches 34px into the
   board's header and covers the lower half of the Show button. It was so before this change at that size
-  (the width rule already made it view-only). The fix is in `packages/render3d`, not made.
+  (the width rule already made it view-only). The fix is in `packages/render3d`, not made;
+  `e2e/workspace.spec.ts` checks that nothing covers Look and Show at 844 x 390 and 1280 x 480, and
+  leaves 568 x 320 out, with the reason beside it.
 - The menubar's items are 32px tall under touch, and a screen 640px wide or more shows the menubar, so a
   phone held sideways has six items under the 44px floor (`e2e/tap-targets.spec.ts` lists them as an
   exception; the proposal is P48 in `PROPOSALS.md`). Everything else in the compact layout meets the floor.
