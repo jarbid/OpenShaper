@@ -288,39 +288,62 @@ export function halfLayout(k: Kernel, opts: LayoutOptions): HalfLayout {
 /** Even fractions `0, 1/n, …, 1`. */
 export const evenTaus = (n: number): number[] => Array.from({ length: n + 1 }, (_, j) => j / n);
 
+/** Fit data: points, their (s, v), and the blocks of points that share a sample. */
+export interface SiteData {
+  readonly points: Float64Array;
+  readonly uv: Float64Array;
+  /** Start of each sample's block of points, and the end: `starts.length` = blocks + 1. */
+  readonly starts: readonly number[];
+  /** Whether a block holds the strips' points too (else only the panels'). */
+  readonly full: readonly boolean[];
+  /** Time the kernel evaluation took (ms). */
+  readonly ms: number;
+}
+
 /**
- * The data of the samples `use` of a layout, evaluated on kernel `k` (the layout's own, or an
- * edited board's, at the layout's frozen native parameters): points and their (s, v), and the
- * time the kernel evaluation took (ms).
+ * The data of a layout's samples, evaluated on kernel `k` (the layout's own, or an edited
+ * board's, at the layout's frozen native parameters): every range at the samples `use`, and
+ * the panels only at the samples `panelsOnly` (the panels are analytic between the strips'
+ * samples; the strips are not).
  */
 export function siteData(
   layout: HalfLayout,
   k: Kernel,
   use: readonly number[],
-): { points: Float64Array; uv: Float64Array; ms: number } {
-  let n = 0;
-  for (let r = 0; r < RANGES; r++) n += layout.taus[r]!.length;
-  n *= use.length;
-  const points = new Float64Array(3 * n);
-  const uv = new Float64Array(2 * n);
+  panelsOnly: readonly number[] = [],
+): SiteData {
+  const all = [...use.map((i) => [i, 1] as const), ...panelsOnly.map((i) => [i, 0] as const)].sort(
+    (a, b) => a[0] - b[0],
+  );
+  const pts: number[] = [];
+  const uvs: number[] = [];
+  const starts: number[] = [];
+  const full: boolean[] = [];
   const p = new Float64Array(3);
   const t0 = performance.now();
-  let q = 0;
-  for (const i of use) {
+  for (const [i, f] of all) {
+    starts.push(uvs.length / 2);
+    full.push(f === 1);
     const iso = isoOf(k, i);
     const native = layout.native.get(i)!;
     const s = layout.sOf.get(i)!;
     for (let r = 0; r < RANGES; r++) {
+      if (f === 0 && (r === 1 || r === 2)) continue;
       const taus = layout.taus[r]!;
       const g = native[r]!;
       for (let j = 0; j < taus.length; j++) {
         nativePoint(k, iso, r, g[j]!, p);
-        points.set(p, 3 * q);
-        uv[2 * q] = s;
-        uv[2 * q + 1] = layout.breaks[r]! + taus[j]! * layout.widths[r]!;
-        q++;
+        pts.push(p[0]!, p[1]!, p[2]!);
+        uvs.push(s, layout.breaks[r]! + taus[j]! * layout.widths[r]!);
       }
     }
   }
-  return { points, uv, ms: performance.now() - t0 };
+  starts.push(uvs.length / 2);
+  return {
+    points: Float64Array.from(pts),
+    uv: Float64Array.from(uvs),
+    starts,
+    full,
+    ms: performance.now() - t0,
+  };
 }

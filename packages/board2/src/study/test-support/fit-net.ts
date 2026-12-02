@@ -33,17 +33,21 @@ export type Variant = 'G1' | 'G2';
 
 export interface NetOptions {
   readonly variant: Variant;
-  /** Even spans along s, before feature knots are added. */
-  readonly spansS: number;
-  /** Even spans within each across range. */
-  readonly spansV: readonly number[];
+  /** Plain interior breaks along s (simple knots). */
+  readonly sBreaks: readonly number[];
   /** Feature lines along s (in s), each a knot line: single (G2) or double (G1). */
   readonly features: readonly number[];
+  /** Interior breaks within each across range, as fractions of the range in (0, 1). */
+  readonly vFracs: readonly (readonly number[])[];
   /** Bending weight of the fit's fairness (0: none). */
   readonly bend: number;
   /** Which mirror edges are creases: the deck stringer, the bottom stringer. */
   readonly creases?: { readonly deck?: boolean; readonly bottom?: boolean };
 }
+
+/** `n` even spans as interior fractions `1/n, …, (n-1)/n`. */
+export const evenBreaks = (n: number): number[] =>
+  Array.from({ length: n - 1 }, (_, j) => (j + 1) / n);
 
 /** A knot vector from interior breaks with one multiplicity each; ends clamped. */
 function basisOf(
@@ -58,15 +62,17 @@ function basisOf(
 }
 
 /**
- * The s basis: `spans` even spans, with every feature line made a knot (of multiplicity
- * `mult`); an even break closer than a third of a span to a feature is dropped for it.
+ * The s basis: the plain breaks and every feature line as a knot (of multiplicity `mult`); a
+ * plain break closer than `1e-6` to a feature is the feature's.
  */
-export function sBasis(spans: number, features: readonly number[], mult: number): ClampedBasis {
-  const h = 1 / spans;
+export function sBasis(
+  breaks: readonly number[],
+  features: readonly number[],
+  mult: number,
+): ClampedBasis {
   const inner: { x: number; m: number }[] = features.map((x) => ({ x, m: mult }));
-  for (let j = 1; j < spans; j++) {
-    const x = j * h;
-    if (features.every((f) => Math.abs(f - x) > h / 3)) inner.push({ x, m: 1 });
+  for (const x of breaks) {
+    if (features.every((f) => Math.abs(f - x) > 1e-6)) inner.push({ x, m: 1 });
   }
   inner.sort((a, b) => a.x - b.x);
   return basisOf(
@@ -77,8 +83,12 @@ export function sBasis(spans: number, features: readonly number[], mult: number)
   );
 }
 
-/** The v basis: each range split into even spans; the range breaks get multiplicity `mult`. */
-export function vBasis(layout: HalfLayout, spans: readonly number[], mult: number): ClampedBasis {
+/** The v basis: each range with its interior breaks; the range breaks get multiplicity `mult`. */
+export function vBasis(
+  layout: HalfLayout,
+  fracs: readonly (readonly number[])[],
+  mult: number,
+): ClampedBasis {
   const inner: number[] = [];
   const mults: number[] = [];
   for (let r = 0; r < 4; r++) {
@@ -88,8 +98,8 @@ export function vBasis(layout: HalfLayout, spans: readonly number[], mult: numbe
       inner.push(a);
       mults.push(mult);
     }
-    for (let j = 1; j < spans[r]!; j++) {
-      inner.push(a + (j * w) / spans[r]!);
+    for (const f of fracs[r]!) {
+      inner.push(a + f * w);
       mults.push(1);
     }
   }
@@ -159,8 +169,8 @@ export function fitNet(
   opts: NetOptions,
 ): Net {
   const mult = opts.variant === 'G1' ? 2 : 1;
-  const u = sBasis(opts.spansS, opts.features, mult);
-  const v = vBasis(layout, opts.spansV, mult);
+  const u = sBasis(opts.sBreaks, opts.features, mult);
+  const v = vBasis(layout, opts.vFracs, mult);
   const constraints = mirrorConstraints(u, v, opts.variant, opts.creases);
   const fairness: FairnessWeights | undefined = opts.bend > 0 ? { bend: opts.bend } : undefined;
   const t0 = performance.now();

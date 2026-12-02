@@ -63,6 +63,8 @@ export interface RegionStats {
   readonly netToKernel: Readonly<Record<Region, Dev>>;
   /** Projections that did not converge (counted as far). */
   readonly failed: number;
+  /** Where each direction's largest distance is: [distance, x, y, z] per region. */
+  readonly worst: Readonly<Record<'kernelToNet' | 'netToKernel', Record<Region, number[]>>>;
 }
 
 export interface MeasureOptions {
@@ -260,6 +262,19 @@ export function measureNet(
     return { z, scale: 1 / Math.hypot(1, gx, gy) };
   };
   let failed = 0;
+  const empty = (): Record<Region, number[]> =>
+    Object.fromEntries(REGIONS.map((r) => [r, [0, 0, 0, 0]])) as Record<Region, number[]>;
+  const worst = { kernelToNet: empty(), netToKernel: empty() };
+  const note = (
+    dir: 'kernelToNet' | 'netToKernel',
+    g: Region,
+    d: number,
+    x: number,
+    y: number,
+    z: number,
+  ): void => {
+    if (d > worst[dir][g][0]!) worst[dir][g] = [d, x, y, z];
+  };
 
   // --- kernel to net: panels on a plan grid ---------------------------------------------------
   for (const which of [0, 1] as const) {
@@ -293,7 +308,10 @@ export function measureNet(
     const outUV = new Float64Array(2 * n);
     const outD = new Float64Array(n);
     failed += projectPointsToSurfaceInto(S, P, outUV, outD, { seeds });
-    for (let q = 0; q < n; q++) k2n[meta[q]!].push(outD[q]!);
+    for (let q = 0; q < n; q++) {
+      k2n[meta[q]!].push(outD[q]!);
+      note('kernelToNet', meta[q]!, outD[q]!, P[3 * q]!, P[3 * q + 1]!, P[3 * q + 2]!);
+    }
   }
 
   // --- kernel to net: strips at held-out samples -----------------------------------------------
@@ -330,20 +348,27 @@ export function measureNet(
     const outUV = new Float64Array(2 * n);
     const outD = new Float64Array(n);
     failed += projectPointsToSurfaceInto(S, P, outUV, outD, { seeds: Float64Array.from(seeds) });
-    for (let q = 0; q < n; q++) k2n[meta[q]!].push(outD[q]!);
+    for (let q = 0; q < n; q++) {
+      k2n[meta[q]!].push(outD[q]!);
+      note('kernelToNet', meta[q]!, outD[q]!, P[3 * q]!, P[3 * q + 1]!, P[3 * q + 2]!);
+    }
   }
 
   // --- net to kernel: held-out isos -------------------------------------------------------------
   for (const i of held) {
     const iso = isoOf(k, i);
     const s = layout.sOf.get(i)!;
+    // the panels are measured half way to the next sample: the fit may hold panel data at
+    // every sample, the strips only at the even ones
+    const next = layout.sOf.get(i + 1);
+    const sPanel = next === undefined ? s : 0.5 * (s + next);
     const poly = sectionPolyline(k, iso, 200);
     for (let r = 0; r < RANGES; r++) {
       for (let j = 0; j <= opts.netSteps; j++) {
         // across positions between the fit's own (offset by half a step)
         const f = Math.min(1, (j + 0.5) / (opts.netSteps + 1));
         const v = breaks[r]! + f * layout.widths[r]!;
-        const P = surfacePoint(S, s, v);
+        const P = surfacePoint(S, r === 0 || r === 3 ? sPanel : s, v);
         let d: number;
         let nearBand: boolean;
         let nearApex = false;
@@ -362,11 +387,13 @@ export function measureNet(
           nearApex =
             Math.hypot(P.x - iso.place.x, P.y - iso.place.y, P.z - iso.section.apex) < NEAR.seam;
         }
-        n2k[region(P.x, nearBand, nearApex, nearStringer)].push(d);
+        const g = region(P.x, nearBand, nearApex, nearStringer);
+        n2k[g].push(d);
+        note('netToKernel', g, d, P.x, P.y, P.z);
       }
     }
   }
   const out = (m: Record<Region, number[]>): Record<Region, Dev> =>
     Object.fromEntries(REGIONS.map((r) => [r, devOf(m[r])])) as Record<Region, Dev>;
-  return { kernelToNet: out(k2n), netToKernel: out(n2k), failed };
+  return { kernelToNet: out(k2n), netToKernel: out(n2k), failed, worst };
 }
