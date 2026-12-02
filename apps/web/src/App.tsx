@@ -618,11 +618,12 @@ function AppShell() {
     () => activeStore.target === railsStore,
   );
   // With a rails board as the document the main area is the workspace (workspace/RailsWorkspace.tsx), not the
-  // view tabs and their panes. On a screen narrow enough for `useViewOnlyLayout` it is the view-only layout
-  // (workspace/ViewOnlyWorkspace.tsx): the board, its looks and its specs, and no editing. Any other phone
-  // (wide but short) keeps the tabs and the sheet. The two are never both on, whatever that predicate says.
+  // view tabs and their panes, except on the phone tier (`useViewOnlyLayout`), where it is the view-only layout
+  // (workspace/ViewOnlyWorkspace.tsx): the board, its looks and its specs, and no editing. The two are
+  // complements, both read from `viewOnly`, so a rails board has exactly one of them whatever that predicate
+  // says: never both, and never the tabbed layout, which is for the classic board.
   const viewOnlyOn = railsActive && viewOnly;
-  const workspaceOn = railsActive && !isPhone && !viewOnly;
+  const workspaceOn = railsActive && !viewOnly;
   // Both show the board the workspace's way: its quiet 3D layer, its three-quarter view and its Patches default.
   const workspaceBoard = workspaceOn || viewOnlyOn;
   const isShort = useIsShortViewport();
