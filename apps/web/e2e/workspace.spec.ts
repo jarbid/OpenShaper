@@ -24,7 +24,8 @@ import {
 /**
  * The workspace (apps/web/src/workspace): the design list, the keys, the divider, the tap on the board, and the
  * tablet and phone layouts. With the NURBS and rails switches on and a rails board open it replaces the view tabs;
- * `rails-editor.spec.ts` edits the board in it.
+ * `rails-editor.spec.ts` edits the board in it. On a screen narrower than 640px the board is shown and not
+ * edited (the view-only layout); a screen that is wide but short keeps the view tabs.
  */
 test.describe('the workspace', () => {
   test.setTimeout(180_000);
@@ -500,7 +501,7 @@ test.describe('the Look and Show controls', () => {
     }
   });
 
-  test('ignore a Classic choice made in the tabbed layout, which that layout still keeps', async ({
+  test('ignore a Classic choice made in the tabbed layout, which that layout still keeps (a landscape phone has it)', async ({
     page,
   }) => {
     // the NURBS engine alone: the tabbed layout, with its engine chips over the 3D pane
@@ -526,8 +527,9 @@ test.describe('the Look and Show controls', () => {
     await expect(lookButton(page)).toHaveAttribute('data-look', 'patches');
     await expect(page.getByTestId('patch-readout')).toBeVisible();
 
-    // back in the tabbed layout (a phone keeps it) the choice is still in force: it was not erased
-    await page.setViewportSize({ width: 390, height: 844 });
+    // back in the tabbed layout (a short screen keeps it: a phone held sideways) the choice is still in force:
+    // it was not erased
+    await page.setViewportSize({ width: 844, height: 390 });
     const tabs = page.getByRole('group', { name: 'Views' });
     await expect(tabs).toBeVisible();
     await tabs.getByRole('button', { name: '3D', exact: true }).click();
@@ -617,7 +619,7 @@ test.describe('the tablet and phone layouts', () => {
     await expect(page.getByRole('button', { name: 'Hide board panels' })).toBeVisible();
   });
 
-  test('keeps the board mounted through a change of layout, and the view tabs return on a phone', async ({
+  test('keeps the board mounted through a change of layout, and a phone shows the board alone', async ({
     page,
   }) => {
     await open(page, 1280, 800);
@@ -630,9 +632,17 @@ test.describe('the tablet and phone layouts', () => {
     await expect(board3d(page)).toHaveAttribute('data-keep', 'same');
     expect(await currentStep(page)).toEqual(['Rails']);
 
-    // a phone keeps today's layout: the tabs, the sheet, no list
+    // a phone shows the board, its looks and its specs: no tabs, no sheet, no list
     await page.setViewportSize({ width: 390, height: 844 });
+    await expect(page.getByTestId('view-only-layout')).toBeVisible();
+    await expect(page.getByRole('group', { name: 'Views' })).toHaveCount(0);
+    await expect(list(page)).toHaveCount(0);
+    await expect(page.getByRole('dialog', { name: 'Board panels' })).toHaveCount(0);
+
+    // turned sideways it is a short screen and not a narrow one: the tabs and the sheet it had
+    await page.setViewportSize({ width: 844, height: 390 });
     await expect(page.getByRole('group', { name: 'Views' })).toBeVisible();
+    await expect(page.getByTestId('view-only-layout')).toHaveCount(0);
     await expect(list(page)).toHaveCount(0);
 
     // and wide again: the workspace is back on the step it had

@@ -1,6 +1,7 @@
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from './App';
+import { pinClassicEditor } from './test/classic-editor';
 import { setTier } from './test/viewport';
 
 vi.mock('@openshaper/render3d', () => ({ Board3DView: () => null }));
@@ -17,6 +18,8 @@ const panelsButton = () => screen.getByRole('button', { name: /board panels$/i }
 describe('the bottom sheet on a short viewport', () => {
   beforeEach(() => {
     localStorage.clear();
+    // the bottom sheet of the tabbed layout, whose phone is the classic editor's (the default editor's phone has none)
+    pinClassicEditor();
   });
 
   it('starts closed where height is scarcest', () => {
@@ -66,6 +69,8 @@ describe('the bottom sheet on a short viewport', () => {
 describe('turning the phone after load (P16)', () => {
   beforeEach(() => {
     localStorage.clear();
+    // the bottom sheet of the tabbed layout, whose phone is the classic editor's (the default editor's phone has none)
+    pinClassicEditor();
   });
 
   it('puts a peeking sheet away when the phone turns landscape', () => {
@@ -90,6 +95,8 @@ describe('turning the phone after load (P16)', () => {
 describe('a cancelled sheet drag (P15)', () => {
   beforeEach(() => {
     localStorage.clear();
+    // the bottom sheet of the tabbed layout, whose phone is the classic editor's (the default editor's phone has none)
+    pinClassicEditor();
   });
 
   it.each(['pointerCancel', 'lostPointerCapture'] as const)(
