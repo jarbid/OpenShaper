@@ -55,6 +55,30 @@ export const drawing = (page: Page) => page.locator('canvas').last();
 /** The 3D board's canvas. */
 export const board3d = (page: Page) => page.locator('canvas').first();
 
+/**
+ * The 3D canvas's box once it has its real size. A three.js canvas is its default 300 x 150 from the moment it
+ * is created until its first resize, and a busy page puts that resize off: a clip or a tap worked out from that
+ * box lands beside the board. This waits for a box that is not the default's and is the same twice in a row.
+ * (A canvas whose real size is the default's never settles: no layout of the app has one.)
+ */
+export async function board3dBox(page: Page) {
+  let last = '';
+  let box = (await board3d(page).boundingBox())!;
+  await expect
+    .poll(
+      async () => {
+        box = (await board3d(page).boundingBox())!;
+        const now = `${box.x},${box.y},${box.width},${box.height}`;
+        const settled = now === last && !(box.width === 300 && box.height === 150);
+        last = now;
+        return settled;
+      },
+      { timeout: 20_000, intervals: [100] },
+    )
+    .toBe(true);
+  return box;
+}
+
 export const updates = async (page: Page): Promise<number> =>
   Number((await badge(page).getAttribute('data-update')) ?? 0);
 

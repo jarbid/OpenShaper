@@ -4,6 +4,7 @@ import { editorReady, seedSectionsEngine } from './helpers';
 import {
   badge,
   board3d,
+  board3dBox,
   chooseLook,
   currentStep,
   divider,
@@ -284,7 +285,7 @@ test.describe('the workspace', () => {
 
 /** A hash of the middle of the board's canvas: clear of the key, the legend and the status line at its edges. */
 async function middleOfBoard(page: Page) {
-  const box = (await board3d(page).boundingBox())!;
+  const box = await board3dBox(page);
   return {
     x: box.x + box.width * 0.3,
     y: box.y + box.height * 0.3,
@@ -681,7 +682,7 @@ test.describe('the phone layout: the board, its looks and its specs', () => {
     await expect(viewOnly(page).getByRole('heading', { name: '3D' })).toBeVisible();
     await expect(lookButton(page)).toBeVisible();
     await expect(showButton(page)).toBeVisible();
-    const canvas = (await board3d(page).boundingBox())!;
+    const canvas = await board3dBox(page);
     expect(canvas.width).toBeGreaterThan(330);
     expect(canvas.height).toBeGreaterThan(300);
     // the specs: the headline in the unit, with the volume, and the unit picker beside it
