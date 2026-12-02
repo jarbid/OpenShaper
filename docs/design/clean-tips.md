@@ -161,7 +161,7 @@ Two facts about the Shortboard's own nose make it harder still:
 | T2 bezier 0.5+tipPoles | 169 175 174; **6.5 19 19**; 154 173 173; **4.0 0.8 2.8** | none                                          |             2,232 |               39 |
 | T4 bezier 0.5 r1       | 167 133 134; 7.2 7.3 7.4; 166 134 134; 3.2 0.9 0.0       | 50 places, worst 0.028 mm, s 0.0001 to 0.0026 |             2,232 |               10 |
 | T4 bezier 0.5 r2       | 177 128 130; 7.3 3.6 3.6; 180 131 133; 5.5 1.1 0.1       | 67, worst 0.049 mm, same stretch              |             2,232 |               10 |
-| T2, 9 fractions        | 21 76 81; 7.7 2.3 2.2; 91 180 180; 2.3 180 180           | none                                          |             2,480 |                  |
+| T2, 9 fractions        | 21 76 81; 7.7 2.3 2.2; 91 180 180; 2.3 180 180           | none                                          |             2,520 |                  |
 
 (The cold build times vary with what ran before in the same process; the paper's warm build of 5 ms, D, is unchanged by any of these rules, which only change closed formulas per column.)
 
