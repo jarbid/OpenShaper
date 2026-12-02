@@ -12,6 +12,7 @@ import { DEFAULT_SIDEBAR_STATE } from '../sidebar-sections';
 import { activeStore, boardStore } from '../store';
 import { key, showRails } from '../test/rails-board';
 import { ViewOnlySpecs, type ViewOnlySpecsProps } from './ViewOnlySpecs';
+import { BOARD_ROOM_VAR } from './ViewOnlyWorkspace';
 
 // The layout is only ever shown for a rails board, which is the active store: the readout then has no
 // classic interpolation model to offer.
@@ -128,6 +129,9 @@ describe('the readout', () => {
     expect(body.className).toContain('absolute');
     expect(body.className).toContain('bottom-full');
     expect(body.className).toContain('overflow-y-auto');
+    // it is at most 55% of the screen, and always inside the area the layout says the board has
+    expect(body.className).toContain('55vh');
+    expect(body.className).toContain(`var(${BOARD_ROOM_VAR},`);
     // the headline is the same button, in the same place, whether the readout is open or shut
     expect(toggle().textContent).toBe('1830.0 mm × 470.0 mm × 60.0 mm 30.5L');
   });

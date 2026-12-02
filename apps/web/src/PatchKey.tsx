@@ -4,6 +4,7 @@ import { ChevronDown, ChevronRight } from 'lucide-react';
 import { memo, useMemo, useState } from 'react';
 import { patchKeyEntries } from './patch-text';
 import { readStored, writeStored } from './persisted';
+import { isShortViewport } from './useMediaQuery';
 
 /** Where the key remembers whether it is open. */
 export const PATCH_KEY_STORAGE = 'bs.patchKey';
@@ -15,15 +16,20 @@ const LIST_ID = 'patch-key-list';
  * edge of the 3D pane where it leaves the board clear. Its right end stops short of the view cube
  * and its flip button (the pane's own controls sit in that corner), it wraps onto more lines in a
  * narrow pane, and one click folds it to a single button; whether it is open is remembered.
+ * It starts open, and folded on a short screen (`isShortViewport`) until the person has chosen: there
+ * it would cover the board (two lines of it hide half of a 142px-high view).
  *
  * The box takes the pointer only where it is drawn, so orbiting or tapping the board past it
  * still reaches the canvas. It is memoised on `zones` (the view's own, stable between edits), so a
  * drag does not render it.
  */
 export const PatchKey = memo(function PatchKey({ zones }: { zones: RailZones }) {
-  const [open, setOpen] = useState(() =>
-    readStored(PATCH_KEY_STORAGE, true, (v) => (typeof v === 'boolean' ? v : true)),
-  );
+  const [open, setOpen] = useState(() => {
+    const startsOpen = !isShortViewport();
+    return readStored(PATCH_KEY_STORAGE, startsOpen, (v) =>
+      typeof v === 'boolean' ? v : startsOpen,
+    );
+  });
   const entries = useMemo(() => patchKeyEntries(zones), [zones]);
   const toggle = () => {
     setOpen(!open);

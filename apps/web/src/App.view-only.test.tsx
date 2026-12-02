@@ -287,8 +287,19 @@ describe.each([
     expect(screen.queryByRole('dialog', { name: 'Board panels' })).toBeNull();
     expect(screen.queryByRole('complementary')).toBeNull();
     expect(screen.queryByRole('button', { name: /board panels$/i })).toBeNull();
-    // the layout holds its own bottom, and what is fixed to the screen's bottom sits above it
-    expect(document.documentElement.style.getPropertyValue('--os-sheet-inset')).toBe('7rem');
+    // the layout holds its own bottom (on a short screen the specs row alone, as its note is up beside the title),
+    // and what is fixed to the screen's bottom sits above it
+    expect(document.documentElement.style.getPropertyValue('--os-sheet-inset')).toBe('4.5rem');
+  });
+
+  it('puts the note beside the title and not under the specs: the board keeps the row it had', async () => {
+    await openRailsBoardAt(width, height);
+    const root = within(await screen.findByTestId('view-only-layout'));
+    const note = root.getByText(VIEW_ONLY_NOTE);
+    expect(note.closest('div.rounded-lg')).toBe(
+      root.getByRole('heading', { name: '3D' }).closest('div.rounded-lg'),
+    );
+    expect(root.getByRole('region', { name: 'Specs' }).nextElementSibling).toBeNull();
   });
 
   it('cannot edit: the menus have none of the commands that edit, and no key edits or chooses a view', async () => {

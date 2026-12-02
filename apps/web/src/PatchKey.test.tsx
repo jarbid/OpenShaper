@@ -4,6 +4,7 @@ import { zonesAt } from './test/zones-at';
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { PATCH_KEY_STORAGE, PatchKey } from './PatchKey';
+import { setViewport } from './test/viewport';
 
 /** `#rrggbb` as the `rgb(r, g, b)` a style reads back as. */
 const rgb = (hex: string): string => {
@@ -103,6 +104,44 @@ describe('the key to the Patches look', () => {
     expect(items()).toHaveLength(7);
     fireEvent.click(screen.getByRole('button', { name: 'Hide the key to the patches' }));
     expect(screen.queryByRole('list')).toBeNull();
+  });
+
+  it('starts folded on a short screen, where it would cover the board, and open on any other', () => {
+    for (const [width, height] of [
+      [844, 390],
+      [1280, 480],
+      [568, 320],
+    ] as const) {
+      setViewport(width, height);
+      const short = render(<PatchKey zones={zones} />);
+      expect(screen.queryByRole('list'), `${width} x ${height}`).toBeNull();
+      expect(screen.getByRole('button', { name: 'Show the key to the patches' })).toBeTruthy();
+      short.unmount();
+    }
+    for (const [width, height] of [
+      [390, 844],
+      [1280, 481],
+      [1280, 720],
+    ] as const) {
+      setViewport(width, height);
+      const tall = render(<PatchKey zones={zones} />);
+      expect(items(), `${width} x ${height}`).toHaveLength(7);
+      tall.unmount();
+    }
+  });
+
+  it('keeps what was chosen on a short screen too: a key opened there starts open, and an unusable choice is folded', () => {
+    setViewport(568, 320);
+    localStorage.setItem(PATCH_KEY_STORAGE, 'true');
+    const opened = render(<PatchKey zones={zones} />);
+    expect(items()).toHaveLength(7);
+    opened.unmount();
+    localStorage.setItem(PATCH_KEY_STORAGE, '"maybe"');
+    render(<PatchKey zones={zones} />);
+    expect(screen.queryByRole('list')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Show the key to the patches' }));
+    expect(items()).toHaveLength(7);
+    expect(localStorage.getItem(PATCH_KEY_STORAGE)).toBe('true');
   });
 
   it('sits along the bottom edge, clear of the view cube, and takes the pointer only where it is drawn', () => {

@@ -95,7 +95,10 @@ export const ViewOnlySpecs = memo(function ViewOnlySpecs({
       {open && (
         <div
           id={bodyId}
-          className="absolute inset-x-0 bottom-full z-20 mb-2 max-h-[55vh] space-y-2 overflow-y-auto overscroll-contain rounded-lg border border-border bg-card px-3 py-2 text-card-foreground shadow-lg"
+          // at most 55% of the screen, and always inside the area the board is drawn in (which the layout
+          // publishes in px): on a short screen that area is less than 55% of it, and a readout taller than
+          // it would cover the header above, with the Look and Show controls
+          className="absolute inset-x-0 bottom-full z-20 mb-2 max-h-[min(55vh,calc(var(--os-board-room,100vh)_-_0.5rem))] space-y-2 overflow-y-auto overscroll-contain rounded-lg border border-border bg-card px-3 py-2 text-card-foreground shadow-lg"
         >
           <div className="flex items-center justify-between gap-3 text-sm">
             <span className="text-muted-foreground">Measure along</span>

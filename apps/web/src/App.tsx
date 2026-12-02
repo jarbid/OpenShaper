@@ -693,11 +693,13 @@ function AppShell() {
   // outside this tree (the toast stack, the consent banner) can sit clear of it — and
   // reclaim the space when it closes. That is the sheet, or in the view-only layout its
   // specs and its note, which are laid out in the page and not over it: without the
-  // inset the banner covers the specs until the visitor has answered it.
-  const bottomInset = sheetOpen || viewOnlyOn;
+  // inset the banner covers the specs until the visitor has answered it. On a short screen
+  // the layout's note is up beside the title and its rows are closer, so what is at the
+  // bottom is the specs row alone, and the banner leaves the board that much more.
+  const bottomInset = viewOnlyOn && isShort ? '4.5rem' : sheetOpen || viewOnlyOn ? '7rem' : '0px';
   useEffect(() => {
     const root = document.documentElement;
-    root.style.setProperty('--os-sheet-inset', bottomInset ? '7rem' : '0px');
+    root.style.setProperty('--os-sheet-inset', bottomInset);
     return () => {
       root.style.removeProperty('--os-sheet-inset');
     };
@@ -2657,12 +2659,20 @@ function AppShell() {
       {/* pb clears the bottom sheet, which is fixed over the viewport bottom on
           compact layouts. It belongs here rather than on the quad column: every
           view needs it, and a maximized pane was running 99px underneath. */}
-      <div className={cn('flex min-h-0 flex-1 gap-3 p-3', sheetOpen && 'pb-28')}>
+      <div
+        className={cn(
+          'flex min-h-0 flex-1 gap-3 p-3',
+          sheetOpen && 'pb-28',
+          // closer to the edges where the board is short of height (the view-only layout's `compact`)
+          viewOnlyOn && isShort && 'p-2',
+        )}
+      >
         <div className="min-h-0 min-w-0 flex-1">
           {viewOnlyOn ? (
             <ViewOnlyWorkspace
               board={threeDPane}
               looks={workspaceLooks}
+              compact={isShort}
               specs={
                 <ViewOnlySpecs
                   specs={specs}
