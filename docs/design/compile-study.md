@@ -349,3 +349,369 @@ For the plan:
 - **The decision.** Way 1 is not ready to be chosen. It becomes testable again only after those three redefinitions, each an owner decision that changes the Deck and Bottom steps and the meaning of the rocker and outline handles.
 - **Way 2.** To try Way 2 on the same boards: `approximateSurface` with fairness (`geom/fit`, `geom/solver`), fitted to the loft's own height fields over the band-edge region. Its knots are chosen for the tolerance, not inherited from W(x). It would be measured on the same table: control points, deviation in both directions, warm solve time, and G1 at the stringer and at the band edge. It needs the owner's exception under principle 2.
 - **Stations against fields.** Item 2 is an argument for fields (crown(x) and the like), or for stations with one fixed structure, over free-form stations.
+
+## Stage 6: the least-squares fit
+
+Branch `compile-fit`, from `a5b9d7b` (stages 1 and 2 above). Way 2 of `one-model-plan.md` section 4 is measured here: today's analytic loft is the _input_, and a constrained, faired least-squares net is fitted to it on the engine's own patches, ends included. The question: how many control points and how much time does the net need for 0.1, 0.05 and 0.02 mm against the kernel, with what smoothness at every seam? Does an edit stay local and fast? What breaks?
+
+Every number is marked **M** (measured here), **D** (from a document) or **A** (assumed). Lengths are in mm unless stated. "Per half" means one half net; a mirror board's file holds two.
+
+### Summary
+
+**Verdict: on mirror boards the Patches can be the model by a fit, at about 0.05 mm in the body and 0.2 mm at the tips, with 1.8k to 2.3k control points per half. The plan's targets are not met.**
+
+- **The 0.02 mm held-out maximum is not reached** on any board at any size tried (up to 4.2k per half, 8.3k for the board). In the body the 99th percentile is 0.008 to 0.014 mm. What is not met:
+  - **The maximum is capped by the kernel itself.** Its panels carry crease lines inside the band edge: the station chains' corners, a slope step of up to 1.0 to 1.9 degrees within 0.01 cm. They hold a smooth net 0.05 to 0.13 mm off.
+  - **The kernel exists along the loop only at its samples.** The net cannot resolve the loop more finely than the 1.07 cm between the samples the fit uses.
+- **The ends stay at about 0.2 mm (shortboard).** The panel ranges collapse to a pole at each tip, and the kernel's tip limits (lfs-limited band, the `bandMin` floor) change faster along the loop than the samples resolve.
+- **G2 costs 0.1 to 0.15 mm on the shortboard's rail and does not fall to zero.** Measured on the same knots as G1: about 0.10 to 0.15 mm at the apex and in the blends, and 0.02 to 0.03 mm at the band edges. Its held-out maximum is 0.12 to 0.14 mm at the band edge and apex, against 0.06 and 0.03 for G1. The cost is the kernel's own curvature steps (up to 3 to 5 1/cm in the body, 14 to 23 at the ends) being smoothed. The funboard's cost is smaller: 0.05 to 0.08 mm.
+- **Size: 3.6k to 4.6k control points for a mirror board** (two half nets), against today's STEP fit at 9.9k (**M**; 7.9k to 12.3k **D**) for 0.13 to 0.19 mm by the same distance tool. The plan's 300 to 800 (**A**, the framework's estimate) is off by a factor of 5 to 6.
+- **Time: about 0.5 s per solve at 1.8k control points**, more as the net grows, and the factor is rebuilt every time. An edit costs about 60 ms of kernel build, 6 to 8 ms of kernel evaluation and 470 to 510 ms of fit. That is 17 times the 30 ms drag budget, unoptimised. `geom` cannot reuse a factor when only the data change.
+- **Locality is the kernel's, not better.** A station or band key moves controls across the same span the loft itself moves. An outline edit re-samples the whole loop, so every site slides and every control moves. A small edit gives a proportionally small change (net change / kernel change 0.99 to 1.04).
+- **STEP is exact from the net, with no second fit.** OpenCascade reads it as one valid closed solid: 352 kB, no tolerance growth.
+- **What breaks.**
+  - **The swallow's notch.** The half-loop's band edge is not monotone in x along the notch wall, so the stringer pairing folds there: 1.6 to 2.6 mm. The notch needs its own patch, as the brief anticipated.
+  - **The asymmetric board.** It is not fitted: two halves with different loop parameters cannot share one stringer B-spline in this layout.
+  - **Creases.** None was designed on the boards fitted. The kernel's undesigned kinks are smoothed: the panel crease lines, and the laws held flat past the last key (a 0.9 to 1.9 degree tangent step along x).
+
+**Principle 2.** Under Way 2 the net is the one surface every view, spec and export reads, and the analytic loft becomes the compiler's input. The cost is that the model is 0.05 to 0.2 mm (G1) or 0.1 to 0.5 mm (G2) away from the loft the editor's numbers describe, and the distance is decided by the fit, not by construction. It is an exception the owner has to grant. Its size is set less by the fit than by three things in today's kernel:
+
+- the crease lines inside the panels;
+- the sampled loop;
+- the tip limits.
+
+Removing them is the same redefinition stage 2 asked of Way 1.
+
+### 6a. The Shortboard
+
+#### Question
+
+How many control points and how much time does the net need for 0.1, 0.05 and 0.02 mm held out, per region, ends included? What smoothness does it have at every seam? How large are the kernel's own steps there, and what does G2 cost on top of G1?
+
+#### Method (enough to rerun)
+
+- **Command.** `COMPILE_STUDY=1 FIT_PART=<part> COMPILE_OUT=<dir> pnpm --filter @openshaper/board2 exec vitest run src/study/fit.measure.test.ts`.
+  - The parts are `kernel`, `refine`, `fair`, `edits` and `baseline`. `FIT_BOARD` picks the board (default `shortboard`).
+  - The runs here used `FIT_BEND=1e-6`, `FIT_PASSES=16`, and `FIT_GRID=0.5` (`1` for 6b and for the out6a4 rerun).
+  - Code: `study/test-support/fit-layout.ts`, `fit-net.ts`, `fit-refine.ts`, `fit-measure.ts`, `fit-seams.ts` and `fit-kernel.ts`.
+  - Run times: `refine` takes 1 to 3 min, the others under 1 min.
+- **Layout: one tensor-product bicubic net H(s, v) per half.**
+  - `s` is the outline loop's own arc length, from the nose's crossing of the stringer (sample 0, y = 0 exactly) to the tail's crossing, interpolated between built samples 373 and 374. The loop is regular at both tips, so no edge has the square-root speed that x has there. The band-edge loop's arc length would do as well. The loop's is used because the strips are exact at its samples.
+  - `v` runs across in four ranges, each one engine patch: deck panel (stringer to deck band edge), deck blend (band edge to apex, the kernel's conic `t`), tuck (apex to bottom band edge) and bottom panel.
+  - A panel's iso pairs the band edge with the stringer point at the same x. That needs the band edge's x to be monotone along the half. On the shortboard it turns once, by about 0.01 cm, at the nose's flat (**M**).
+  - The band edges and the apex are knot lines in v. The rail keys and loop piece ends are knot lines in s: four kept. The two at the nose's 0.3 cm flat are dropped (closer than 2.5 samples to the end).
+  - The rail zones, the corners and the tail edge are knot-bounded sub-rectangles of the net, which split exactly into faces by knot insertion. The tensor structure carries every s-knot across all four ranges.
+- **Continuity by knot multiplicity.**
+  - G1 variant: double knots (C1) at the seams and feature lines.
+  - G2 variant: simple knots (C2).
+  - The data parameters are speed-matched for this. Each range's width in v is the median of its arc length across. Per sample, a quintic map from the fixed site `tau` to the arc fraction has, at each seam, the harmonic mean of the two ranges' natural speeds, and zero second derivative at both ends. End slopes lie in [0, 2], and every map is monotone (**M**). At the poles the slope reaches 0.
+- **Mirror planes.** At the deck stringer, the bottom stringer, the nose crossing and the tail crossing, exact linear constraints are placed at the edge's Greville abscissae:
+  - y = 0;
+  - G1: the across derivative has no x or z part;
+  - G2: the second across derivative has no y part.
+    A crease would keep y = 0 only. No seam on the shortboard is a designed crease: its bottom stringer step is 0.014 degrees (**M**).
+- **Sites and data.**
+  - A site is (loop sample, native across parameter): the y-fraction for a panel, the conic `t` for a strip. Sites are frozen from the base board, so an edit changes only the right-hand side.
+  - The strips use the even samples: 187 isos, 16 points per blend.
+  - The panels use every sample (they are analytic everywhere): 24 points per range.
+  - In all, 24,310 points.
+- **The solve.** `geom`'s `approximateSurface` with `fairness: { bend }`, `constraints`, and fixed `uv`. No solver or basis code is in the study.
+- **Refinement** (`fit-refine.ts`). It is driven only by the fit's own data. Each pass:
+  1. Measure every data point's normal residual by projection onto the net.
+  2. Fit each sample's iso alone in the net's v basis (`approximateCurve`) to get the across floor.
+  3. Put a miss down to its v span if that floor is at least half of it, else to its s span, and bisect the marked spans. An s span is split only if each half keeps two strip isos.
+     The refinement stops at `0.5 × target`, at 6,000 controls, or when no marked span can be split ("stalled").
+- **Held-out truth.**
+  - Panels: a plan grid of 0.5 × 0.25 cm (1 × 0.5 cm in 6b and the out6a4 rerun) inside the band edge, read analytically from `TrimMesh.panels`, with the relief on the bottom. Kernel to net is the closest point by `projectPointsToSurfaceInto`, seeded at the nearest fit site. A projection over 0.2 mm is rechecked by brute force (41 × 801 grid). Net to kernel is the first-order normal distance to the height field, `|dz| / sqrt(1 + |grad z|^2)`, taken half way between samples.
+  - Strips: the odd samples only, where the kernel is exact. Kernel to net: 33 points per conic, projected. Net to kernel: the net's iso at the sample's s, measured in the sample's section plane (loop normal, z) against a 401-point polyline of the conics.
+  - The loop spacing of 0.54 cm (1.07 cm between fit isos) bounds what can be resolved along the loop.
+  - Never on fit points.
+- **Regions**, first match wins:
+  - ends: within 5 cm of either tip in x;
+  - band edge and apex: within 3 mm;
+  - stringer: within 5 mm, panel points only;
+  - keys: within 2 cm of a rail key's x;
+  - body: everything else.
+- **Kernel baseline** (`fit-kernel.ts`, part `kernel`). Central or one-sided finite differences with one Richardson step, on the kernel's own functions: `railStrips().point` at a place, and `Panels.both`.
+  - Band edges and apex: at every half sample, in the section plane.
+  - Stringer: y = 0+ against y = 0- every 1 cm.
+  - Rail keys: along x on the strip at t = 0, 0.1, …, 1. Outline from the built half width, laws straight from the keys; in the body the limits move the strip at most 0.014 mm (stage 1).
+  - Panel crease lines: the largest change of the slope angle across the board over 0.01 cm inside the band edge, every 4th sample.
+- **Seams of the net** (`fit-seams.ts`).
+  - The band edges and apex: `knotContinuity` on 201 v-isos in the body and 41 at each end.
+  - Feature lines: `knotContinuity` on 81 s-isos.
+  - Mirror edges: the normal against its mirror, and the cross curvature vector's y part times 2.
+
+#### Table 6.1: the kernel's own steps (M, shortboard half; angle in degrees, curvature step in 1/cm, max / p99 / median)
+
+| Seam                          | Where    | G1 step (max)                                          | Curvature step     | Curvature either side, max |
+| ----------------------------- | -------- | ------------------------------------------------------ | ------------------ | -------------------------- |
+| deck band edge                | body     | 1.1e-3                                                 | 4.60 / 3.73 / 0.14 | 4.34                       |
+| deck band edge                | ends     | 1.2e-2                                                 | 23.2               | 23.0                       |
+| bottom band edge              | body     | 1.7e-3                                                 | 3.93 / 2.70 / 1.17 | 2.64                       |
+| bottom band edge              | ends     | 5.6e-5                                                 | 14.5               | 13.6                       |
+| apex                          | body     | 2e-9                                                   | 3.15 / 2.61 / 0.36 | 7.42                       |
+| apex                          | ends     | 6e-9                                                   | 4.75               | 10.9                       |
+| deck stringer                 | every cm | 7e-4                                                   | 0                  | 0.09                       |
+| bottom stringer               | every cm | 0.014                                                  | 0                  | 2.33                       |
+| rail keys x 30.48, 92.71      | strips   | 4e-5                                                   | < 5e-4             | 0.007                      |
+| rail key x 157.48 (the last)  | strips   | **0.88**                                               | 0.92               | 0.89                       |
+| deck panel inside band edge   | body     | **1.03** (x 8.3, y 10.0); 28 of 83 sections over 0.1   |                    |                            |
+| bottom panel inside band edge | body     | **1.78** (x 144.4, y 17.0); 73 of 83 sections over 0.1 |                    |                            |
+
+- **Smoothness as designed.** The band edge is G1 by construction and steps in curvature, by 0.14 to 1.2 1/cm (median) in the body. The apex steps by 0.36 (median) to 3.2. The stringer is smooth.
+- **Two kinks that are not designed.**
+  - The monotone-cubic laws are _held flat past the last key_, so they are only C0 there, a 0.88 degree tangent step along x (1.3 to 1.9 degrees on the swallow and the funboard, Table 6.7).
+  - The panels carry the station chains' corner lines inside the trimmed region: on the bottom, a 3 mm wide shelf near the band edge at x ≈ 45 to 55 (slope -0.011, +0.010, 0.000, -0.010 over 0.4 cm).
+- The band or tuck is at `bandMin` on 10 of 374 half samples, all at the tail.
+
+#### Table 6.2: G1 refinement, held out (M, shortboard, per half)
+
+Max / p99 / rms in mm, kernel → net; net → kernel in brackets (max). The rows are the target the refinement was asked for. All three runs stalled: marked s spans could not be split within two strip isos per half span.
+
+| Target | Controls (s × v)   | v spans per range | Fit ms (last solve) | Refinement ms | Body                          | Keys          | Band edge             | Apex          | Stringer      | Ends                  |
+| ------ | ------------------ | ----------------- | ------------------: | ------------: | ----------------------------- | ------------- | --------------------- | ------------- | ------------- | --------------------- |
+| 0.1    | 1,815 (55 × 33)    | 6, 7, 8, 6        |                 507 |         4,194 | 0.047 / 0.014 / 0.004 (0.035) | 0.022 (0.023) | 0.057 / 0.040 (0.057) | 0.033 (0.033) | 0.007 (0.008) | 0.418 / 0.185 (0.216) |
+| 0.05   | 3,300 (68 s spans) | 9, 9, 11, 9       |               1,383 |         6,704 | 0.084 / 0.008 / 0.002 (0.067) | 0.030 (0.027) | 0.114 / 0.060 (0.102) | 0.023 (0.023) | 0.007 (0.006) | 0.225 / 0.173 (0.195) |
+| 0.02   | 4,158 (70 s spans) | 13, 12, 12, 11    |               2,503 |        11,573 | 0.093 / 0.008 / 0.003 (0.086) | 0.025 (0.028) | 0.090 / 0.053 (0.040) | 0.023 (0.023) | 0.007 (0.006) | 0.282 / 0.173 (0.186) |
+
+- **Fit data.** The fit's own data residual stops at 0.12 to 0.15 mm, always at the tips. Kernel evaluation of all 24,310 data points takes 8 to 9 ms.
+- **Body maximum.** It does not fall below 0.05 mm as the net grows, and gets slightly worse. Its worst points are at the panel crease lines: x 22 to 50 near the band edges, on the bottom shelf above.
+- **The ends' 0.42 mm** is one point at the tail tip (x 0.0, y 1.6). It stays after the brute-force recheck, which improved 5 to 9 projections per run.
+- **Projections.** 2 to 3 did not converge, all near a pole. They are counted at the distance they reported.
+- **s bisections asked for by each range** (0.1 mm run): deck 1, deck blend 14, tuck 0, bottom 13. That is how much of the s count each patch would need alone: the deck needs about 20 spans, but the tensor net gives it 48.
+
+#### Table 6.3: seam continuity of the nets (M, `knotContinuity`; G1 in degrees, G2 jump in 1/cm)
+
+| Seam                                | G1 net, 0.1 mm knots | G1 net, 0.02 mm knots | G2 net (any) |
+| ----------------------------------- | -------------------- | --------------------- | ------------ |
+| deck band edge, body                | 0; 27                | 0; 71                 | 0; 0         |
+| bottom band edge, body              | 1e-11; 67            | 2e-11; 129            | 0; ≤ 1e-10   |
+| apex, body                          | 0; 2.7               | 2e-11; 2.0            | 0; ≤ 4e-12   |
+| band edges, ends                    | 0; 560 to 1,690      | 0; 200 to 730         | 0; 0         |
+| rail keys                           | 0; 0.01 to 0.36      | 0; 0.008 to 0.35      | 0; 0         |
+| stringers (mirror)                  | 0; ≤ 1e-14           | 0; ≤ 1e-14            | 0; ≤ 1e-14   |
+| tips (mirror), 2 pole readings each | 0; ≤ 5e-7            | 0; ≤ 2e-7             | 0; ≤ 4e-7    |
+
+- **G1 holds everywhere by construction**, at rounding level.
+- **The G1 net's curvature at its band-edge seams is 6 to 30 times the kernel's own step** (27 to 129 against 3.9 to 4.6 in the body). The C1 knot leaves curvature free, and the position fit does not control it. Fairness up to 1e-3 does not change it (Table 6.5).
+  - This is a curvature ripple of a G1 fit that no position number shows.
+  - At the tips the panel ranges collapse to a pole, where `continuity.ts` cannot read (2 degenerate readings per tip edge).
+
+#### Table 6.4: what G2 costs, on the same knots (M, shortboard)
+
+The G2 net is fitted on the G1 net's knots with the double knots made simple. It is compared with the G1 net in the body: net points on a 400 × 200 grid, projected.
+
+| G1 knots of | Controls (G2) | Deck panel | Near deck band edge | Deck blend | Near apex |  Tuck | Near bottom band edge | Bottom panel |
+| ----------- | ------------: | ---------: | ------------------: | ---------: | --------: | ----: | --------------------: | -----------: |
+| 0.1 mm      |         1,530 |      0.019 |               0.032 |      0.138 |     0.147 | 0.145 |                 0.023 |        0.005 |
+| 0.02 mm     |         3,723 |      0.013 |               0.017 |      0.096 |     0.097 | 0.098 |                 0.026 |        0.029 |
+
+- **The G2 net held out on the 0.1 mm knots:** body 0.127 (p99 0.017), keys 0.056, band edge 0.141, apex 0.130, ends 0.88 / p99 0.47. On the 0.02 mm knots: body 0.112, band edge 0.124, apex 0.112, ends 0.53.
+- **The G2 nets' own refinement** stalled at 3.4k to 4.7k per half with the same figures. At 4.7k the body rippled to 0.55 mm (bottom, 19 v spans).
+- **The cost falls slowly with knot density (0.15 to 0.10 mm in the blends).** It does not plateau, but over this range it stays above the 0.05 and 0.02 targets.
+- **Where it comes from.** The cost is largest at the apex and in the blends, where the conic's curvature changes fastest and the kernel steps by up to 3 to 5 1/cm. The band edges cost 0.02 to 0.03 mm.
+- The deviation G2 imposes is what the owner's bar costs on this rail with these spans. It is separate from the approximation error, which Table 6.2 gives.
+
+#### Table 6.5: fairness (M, shortboard, the 0.1 mm G1 knots, 1,815 controls)
+
+Max held out, kernel→net / net→kernel, mm. The last column is the G2 jump of the G1 net at the deck band edge / apex / bottom band edge (1/cm).
+
+| bend | variant | fit ms | body        | keys        | band edge   | apex        | stringer | ends        | G1 net seam G2 jumps |
+| ---: | ------- | -----: | ----------- | ----------- | ----------- | ----------- | -------- | ----------- | -------------------- |
+|    0 | G1      |    532 | 0.041/0.035 | 0.020/0.020 | 0.057/0.039 | 0.033/0.033 | 0.006    | 0.364/0.206 | 27 / 2.7 / 67        |
+| 1e-6 | G1      |    535 | 0.041/0.035 | 0.020/0.020 | 0.057/0.039 | 0.033/0.033 | 0.006    | 0.364/0.206 | 27 / 2.7 / 67        |
+| 1e-4 | G1      |    498 | 0.041/0.035 | 0.020/0.020 | 0.058/0.040 | 0.033/0.033 | 0.006    | 0.192/0.202 | 27 / 2.7 / 66        |
+| 1e-3 | G1      |    596 | 0.041/0.035 | 0.020/0.020 | 0.065/0.044 | 0.033/0.033 | 0.006    | 0.310/0.201 | 27 / 2.6 / 58        |
+| 1e-2 | G1      |    515 | 0.041/0.035 | 0.020/0.020 | 0.101/0.075 | 0.034/0.034 | 0.002    | 0.220/0.271 | 26 / 2.0 / 35        |
+|    0 | G2      |    507 | 0.126/0.126 | 0.056/0.056 | 0.141/0.128 | 0.129/0.129 | 0.006    | 0.882/0.491 | 0                    |
+| 1e-2 | G2      |    489 | 0.126/0.124 | 0.056/0.056 | 0.175/0.162 | 0.129/0.129 | 0.002    | 0.547/0.490 | 0                    |
+
+- **`geom`'s fit fairness** (thin plate, one constant speed per direction from the box diagonal) changes nothing measurable up to 1e-3 on these knots. At 1e-2 it starts to cost at the band edge.
+- **It is still needed when spans are fine.** Without it, a 2.8k net (minIsos 2, earlier run) rippled to 3.7 mm held out between isos. With 1e-6 the same net read 0.08 mm.
+- **It does not tame the G1 seams' curvature.** One weight over ranges 25 to 100 times apart in width (deck 18.2 against blend 2.1 in v) cannot be right for both.
+- What would help is a per-range or seam-local curvature term, which `fairnessMatrixOf` does not offer in a fit.
+
+#### Table 6.6: the baseline, today's STEP fit, through the same distance (M, shortboard)
+
+`railsSolid(built)` gives:
+
+- 9,910 control points in 14 faces (6 splits): panels 27 × 57 and 19 × 15 (1,824), strips 8,086, across spans 2 and 5;
+- 944 ms;
+- its own reported deviation 0.391 mm.
+
+Kernel → STEP net (closest point): panels on a 0.5 × 0.25 cm grid; strips at every other sample, 17 points per conic, onto every strip face.
+
+| Face   | Body                  | Band edge             | Ends                  |
+| ------ | --------------------- | --------------------- | --------------------- |
+| deck   | 0.130 / 0.092 / 0.023 | 0.147 / 0.111 / 0.043 | 0.123 / 0.074 / 0.018 |
+| bottom | 0.078 / 0.032 / 0.008 | 0.144 / 0.084 / 0.040 | 0.140 / 0.123 / 0.033 |
+| strips | 0.143 / 0.071 / 0.014 | -                     | 0.190 / 0.097 / 0.021 |
+
+The STEP fit used the samples measured here, so these are not held out.
+
+**The gap, explained by measurement.**
+
+- **Knot placement along the loop is most of it.** Today's strips hold 8,086 of the 9,910 controls. That is about 8,086 / (5 + 8) ≈ 620 control columns along the loop, 310 per half, against 55 per half in the 0.1 mm G1 net for all four ranges at once. Today's strip refinement chases the kernel at the sample level, through the soft minimum, the Gaussian and the tip limits. The faired net does not.
+- **The panels' plan box.** Today's panels are height fields over a box (1,824 controls), partly trimmed away. The net's panel ranges need 9 rows across.
+- **Fairness is not the gap** (Table 6.5).
+- **The kernel's kinks** (Table 6.1) put a floor of about 0.05 to 0.13 mm under any smooth surface. Today's 0.4 mm target sits above it; 0.02 mm sits below it.
+- **The tips** cost both fits about 0.2 mm.
+
+**The plan's 300 to 800 points at 0.02 to 0.05 mm (A) is not reached.**
+
+- 3.6k (two halves of 1,815) gives 0.05 mm in the body and 0.2 at the ends.
+- 0.02 mm is not reached at 8.3k.
+
+By the brief's own rule, 0.02 mm cannot be reached under 5,000 control points on this board, so the sweep was not taken further.
+
+#### Verdict (6a)
+
+On the Shortboard a G1 net on the engine's own patches reaches 0.05 mm held out in the body with 1.8k control points per half, about 0.5 s per solve. That is a third of today's STEP fit's count, at a third of its error. It does not reach 0.02 mm anywhere at its maximum: the kernel's own panel crease lines and the sampled loop set the floor. The ends stay at about 0.2 mm. G1 holds exactly, but the net's curvature jumps at the band edges are 6 to 30 times the kernel's own. A G2 net is smooth by construction and costs about 0.1 to 0.15 mm at the apex and in the blends.
+
+**For the plan:**
+
+- Way 2 is viable at about 0.05 to 0.1 mm if the owner accepts G1 seams, or at about 0.15 mm with G2.
+- Both numbers are set by today's kernel rather than by the fit. A kernel that is G2 at the band edge and apex and has no interior panel creases would let the fit approach its approximation error, which falls as the spans shrink.
+- That is the same redefinition stage 2 asked of Way 1. Decision 1 therefore stays one decision with the intent model.
+
+### 6c. Edits (Shortboard)
+
+#### Method
+
+- **Command.** Part `edits`.
+- **Base net.** The 0.1 mm G1 refinement (1,815 controls, 55 × 33).
+- **The edits.** Each is applied to the document, the kernel is rebuilt, and it is evaluated at the frozen sites (same loop samples, same native parameters). The net is then refitted on the same knots and options.
+- **Times.** Median of 3 runs. "Build + mesh" is `buildRails` plus `trimMeshOf`; only the panels held to the least thickness are needed.
+- **"Kernel moved".** The largest change of a data point.
+- **Reach.** Controls that move more than 1 % and 0.1 % of the largest control move, and the x range of their positions.
+
+#### Table 6.8: edits (M)
+
+| Edit                                                | Loop samples | Build + mesh ms | Data eval ms | Fit ms (assembly + solve) | Kernel moved, max mm | Net moved, max mm | Controls > 1 % / > 0.1 % | x at 1 %      | x at 0.1 %   | Net / kernel |
+| --------------------------------------------------- | -----------: | --------------: | -----------: | ------------------------: | -------------------: | ----------------: | ------------------------ | ------------- | ------------ | -----------: |
+| station x 92.71, deck knot 1 +0.02 in v             |          747 |            68.1 |          8.1 |                       492 |                1.255 |             1.312 | 219 / 449 of 1,815       | 12.4 to 174.9 | 7.5 to 180.4 |         1.04 |
+| rail key x 30.48, band +2 mm                        |          747 |            61.4 |          8.1 |                       509 |                2.149 |             2.120 | 312 / 440                | 1.8 to 86.1   | 0 to 90.4    |         0.99 |
+| outline knot 2 (x 90.13), out 2 mm with its handles |          747 |            57.9 |          5.5 |                       472 |                2.055 |             2.056 | 1,670 / 1,799            | 0 to 187.8    | 0 to 188.0   |         1.00 |
+| rail key x 30.48, band +2 cm (large)                |          747 |            59.4 |          5.7 |                       496 |                 20.8 |              20.5 | 453 / 634                | 1.8 to 142.0  | 0 to 153.1   |         0.99 |
+
+- **Time is the solve.** About 500 ms against 60 ms of kernel build and 6 to 8 ms of evaluation, so the solve is the largest share by far. With the build (which a drag pays anyway) an edit takes about 570 ms, 19 times the 30 ms budget, unoptimised.
+- **The split between assembly and solve inside `approximateSurface` is not exposed** and was not measured.
+- **The factor.** `approximateSurface` (through `solveLsq`) assembles and factors H = AᵀWA + F on every call. `prepareFairSolver` reuses its factor, but only constraint _values_ may change between its solves; its data targets are fixed when it is prepared. **What `geom` would need is a re-solve with new data targets on a cached factor**, which is two banded triangular solves per coordinate plus the stored Schur step. That cost was not measured.
+- **Reach.** A station or band edit moves controls across the stations or keys either side, which is the loft's own reach (stage 2 measured the loft moving the neighbouring intervals by the full edit). The fit adds no reach and removes none.
+- **The outline edit moves every control.** The loop is re-sampled by arc length, so every site slides along the loop. The loop happened to keep 747 samples, so the matrix stayed the same, but the data moved everywhere. An outline edit is not local in this parameterisation; a site defined on the outline's own parameter would be.
+- **Small edits give proportional changes** (0.99 to 1.04).
+
+### 6d. STEP (Shortboard)
+
+#### Method
+
+```
+COMPILE_STUDY=1 pnpm --filter @openshaper/board2 exec vitest run -c vitest.occt.config.ts src/study/fit-step.occt.test.ts
+```
+
+- **The net.** The 0.1 mm G1 refinement, run here without feature lines: 1,925 controls per half (55 × 35), 3,850 in the file.
+- **The B-rep.** The plus net and its mirror are two faces sharing four edges: both stringers and both tip crossings, each the net's own boundary curve. They are assembled with `makeBrep` and `orientBrep` and written by `writeStep` (mm file, cm model). There is no second fit. It is read back with the repository's OpenCascade pattern.
+
+#### Results (M)
+
+- `checkBrep`: ok, largest edge gap 6e-14 cm.
+- File: 351,573 bytes, 3,840 entities, declared uncertainty 1e-5 mm, written in 194 ms.
+- OCCT:
+  - one solid and one shell, `isValid` true, 2 faces, 4 edges, 4 vertices;
+  - tolerance growth 3e-6 mm;
+  - a point inside is inside and one far away outside, so the shell closes;
+  - GProp 27.23 L against `massProperties`' 27.39 L (0.6 %, GProp being coarse on B-splines).
+
+**Verdict.** The fitted net is exact STEP as it stands, at 2 faces and 352 kB. Splitting it into the engine's patches as faces (knot insertion, `splitSurface`) was not done. The tip edges pass through the poles of the panel ranges, and OCCT accepted them as they are.
+
+### Kernel-math note (as `CLAUDE.md` asks) for the fit tested
+
+- **Formulation.** The minimiser of `Σ_k |H(s_k, v_k) − K_k|² + β ∫|H″|²` over a bicubic B-spline net H per half, subject to exact linear mirror-plane rows. The `K_k` are kernel points at frozen sites (loop sample, native across parameter), the parameters are speed-matched (above), and the knots are chosen by data-driven bisection.
+- **Continuity class.**
+  - G1 variant: C1 at band edges, apex, rail keys and piece ends, C2 elsewhere.
+  - G2 variant: C2 everywhere in the net.
+  - Mirror planes: G1 (G1 variant) or G2 (G2 variant) by the constraints, measured at ≤ 1e-14 in the body. Designed creases would be y = 0 only; none on the shortboard or funboard.
+- **Nose and tail.** The panel ranges collapse to a pole, where neither G1 nor G2 is defined or measured. The ends hold 0.2 to 0.4 mm on the shortboard and 0.06 on the funboard. The tail's crossing lies between built samples and is held only by the plane constraints.
+- **Stringer.** Exact y = 0 and G1/G2 by constraint.
+- **Apex.** A knot line. G1 keeps the kernel's curvature step free; G2 smooths it at 0.10 to 0.15 mm cost.
+- **Assumptions.**
+  - A mirror board.
+  - The band edge monotone in x along each half (fails on the swallow's notch wall).
+  - The loop starts on the stringer at the nose.
+  - Speed-matched parameters frozen from the base board.
+- **Known failure modes.**
+  - **Ripple between isos** with no fairness (3.7 mm held out at 2.8k).
+  - **G1 seam curvature excursions**, 6 to 30 times the kernel's.
+  - **The fold** where the stringer pairing is not monotone (the swallow's notch, 6b).
+  - **Global motion of sites** under an outline edit.
+  - **A stall** once the net is as fine along the loop as the kernel's samples allow.
+  - No clamp, smoothing pass or second fit hides any of them.
+
+### 6b. The other boards: swallow, asymmetric, funboard
+
+#### Method
+
+- **Settings.** The Shortboard's, unchanged: part `refine` with `FIT_BOARD=<name> FIT_VARIANTS='["G1"]' FIT_TARGETS='[0.01]' FIT_BEND=1e-6 FIT_GRID=1`, then part `kernel`.
+- **Scope.** One target (0.1 mm), G1, with G2 fitted on the same knots. The plus half only.
+- **Outputs.** In `scratchpad/fitwork/out6b`. Region definitions as in 6a.
+
+#### Table 6.7: the kernel's own steps (M; angle in degrees, curvature step in 1/cm)
+
+| Board      | Deck band edge, body: max / median | Bottom band edge, body | Apex, body | Last-key tangent step     | Panel crease lines inside the band edge (deck; bottom) |
+| ---------- | ---------------------------------- | ---------------------- | ---------- | ------------------------- | ------------------------------------------------------ |
+| swallow    | 38.5 / 0.18                        | 6.2 / 0.12             | 7.7 / 0.10 | 1.92 (x 11), 1.32 (x 160) | 0.29; 0.25 degrees                                     |
+| asymmetric | 0.58 / 0.17                        | 0.40 / 0.11            | 4.4 / 0.03 | 1.59 (x 20), 1.00 (x 165) | 0.26; **8.25 degrees** (channel lips, x 115.9, y 19.7) |
+| funboard   | 3.6 / 0.15                         | 4.2 / 0.99             | 4.7 / 0.19 | 1.35 (x 226.06)           | 1.19; 1.91 degrees (bottom near the stringer, x 28.1)  |
+
+- G1 at every band edge and at the apex: ≤ 2.4e-3 degrees on all three.
+- Stringers: swallow and funboard smooth (≤ 4e-3 degrees). The asymmetric board's plus half is smooth too (6e-5 degrees, curvature step 0.02 to 0.03).
+- `bandMin` is active on 0 (swallow), 0 (asymmetric) and 7 of 445 (funboard) half samples.
+- Every board's laws are held flat past both end keys, a 1.0 to 1.9 degree kink along x.
+
+#### Swallow (notch, vee, concave)
+
+- **Monotonicity, checked first (M).** Along the plus half, the deck band edge's x runs from 183.9 at the nose down to 0.38 at the tail corner (sample 358). It then rises again to 10.94 at the notch bottom (sample 402) along the notch wall. **It is not monotone, so pairing stringer points by x folds along the notch wall.** By the brief's rule the notch needs its own patch.
+- **Fitted anyway, through the Shortboard's layout,** to show where it breaks:
+  - 3,306 controls per half (76 s spans × v spans 8, 7, 8, 9); stalled at a data residual of 2.73 mm at x 11.1, the notch bottom.
+  - Held out: body p99 0.023 mm, but max 1.0 mm. Keys 1.76 / 1.61 (p99), band edge 2.55 / 1.67, apex 1.60 / 1.57, all at x 7.7 to 11.1, the notch. Ends 0.79 / 0.36, stringer 0.024.
+  - The G1 net's deck band edge curvature jump reaches 3,440 1/cm in the body.
+  - G2 on the same knots: up to 1.2 to 1.3 mm from G1 near the tuck and bottom band edge.
+- **Outside the notch the net behaves as on the Shortboard.**
+- **Not built: the notch patch.** One possibility is a four-sided patch between the notch wall's band edge, the tail corner and the iso at the notch bottom's x. Its seam with the half net would be an s-iso: the same B-spline by construction if the notch patch takes the net's v basis.
+
+#### Asymmetric (channels: lips as creases)
+
+- **Layout.** The halves differ, so the Shortboard layout's mirror constraint at the stringer does not describe this board. Two half nets with their own loop parameters cannot share one stringer B-spline: the deck and the bottom stringer points of a sample sit at different x. That pairing is a design decision, and it was not made.
+- **The plus half, fitted to measure the channels** (the stringer is smooth here: 6e-5 degrees, so the mirror rows cost nothing measurable):
+  - 4,028 controls (68 s spans × v spans 8, 7, 10, 22); stalled at 0.49 mm.
+  - Held out: body 2.9 mm (p99 0.64), keys 2.3, band edge 0.26, apex 0.063, stringer 0.009, ends 0.47.
+  - The misses sit at x 114 to 131, y 17 to 18: the channel lips.
+- **Why the lips cannot be creases in this layout.** The channels are two 0.8 cm grooves, up to 3 mm deep, 3 cm in from the rail, over x 70 to 150. They follow the outline. A panel iso is a fixed _y-fraction_ of the band edge's half width, so a lip is not an iso-line of the net, and no knot line, simple or multiple, can carry it. The refinement spent 22 bottom spans and still misses by 2.9 mm.
+  - Lips as true edges need the panel's across parameter to be the distance in from the band edge (or the lips as their own patch boundaries).
+  - That is a layout change. It also asks which parameter the channel feature is defined in, an intent question.
+- G2 on the same knots adds at most 0.07 mm (bottom).
+
+#### Funboard (the board whose STEP fit once ran 780 s)
+
+- **The Shortboard's settings unchanged.** 2,320 controls per half (72 s spans × v spans 5, 6, 6, 6). Refinement 3.4 s, last solve 0.77 s, kernel evaluation 11 ms. Stalled at a data residual of 0.23 mm at x 41.6, y 0.
+- **Held out (max / p99, mm):**
+  - body 0.130 / 0.062;
+  - keys 0.121 / 0.072;
+  - band edge 0.090 / 0.057;
+  - apex 0.049 / 0.024;
+  - stringer 0.005 kernel → net, 0.098 net → kernel;
+  - **ends 0.055 / 0.039**, better than the Shortboard's. Its pin tail is 1.2 cm thick, and `bandMin` is active on only 7 samples.
+- **The body maximum** sits at x 30 to 42 on the bottom near the stringer, where the bottom panel's crease line (1.91 degrees at y ≈ 0) runs: again the kernel's own kink.
+- **G2 on the same knots** costs at most 0.08 mm (near the bottom band edge 0.076). Held out at the band edge 0.14 and apex 0.058.
+- **G1 seam curvature in the net**: 27 to 30 1/cm at the band edges in the body, against the kernel's 3.6 to 4.2.
+- **No run took minutes.** The whole refinement and measurement took about a minute (**M**), against the 780 s (**D**) once taken by today's STEP fit.
+
+#### Verdict (6b)
+
+- **The funboard behaves like the Shortboard and better at its ends:** 2.3k per half for about 0.13 mm (body) and 0.06 mm (ends), with the kernel's panel creases again setting the body's maximum.
+- **The swallow and the asymmetric board each break the layout at one designed feature, and each break is a layout decision for the owner:**
+  - the notch needs its own patch;
+  - channel lips need an across parameter in which they are iso-lines;
+  - two different halves need a shared stringer parameter.
+- None of these is a limit of the least-squares fit itself.
