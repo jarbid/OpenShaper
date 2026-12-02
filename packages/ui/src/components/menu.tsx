@@ -337,6 +337,8 @@ export function Menu({ label, items }: { label: string; items: MenuItem[] }) {
         onPointerEnter={() => ctx && ctx.openId !== null && ctx.open(id)}
         className={cn(
           'h-8 rounded-md px-2.5 text-sm font-medium transition-colors hover:bg-accent hover:text-accent-foreground',
+          // 44px under touch, as the dropdown's rows are: the header row it sits in is 44px tall
+          'pointer-coarse:h-11 pointer-coarse:min-w-11',
           open && 'bg-accent text-accent-foreground',
         )}
       >

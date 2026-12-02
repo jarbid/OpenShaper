@@ -118,17 +118,25 @@ Latch it at pointer-down. Effort S · visible: bug case only.
 **P22 · ✅ Done (a0ec6a6) — Fins run ahead of the hull during a 3D drag.** Fins update synchronously, the hull
 waits for the worker. Effort M · visible: the transient misalignment goes away.
 
-**P48 · The menubar's items are 32 px tall under touch.** `Menu`'s trigger in
-`packages/ui/src/components/menu.tsx` is `h-8`, takes no size from its caller and has no coarse-pointer size,
-while its dropdown rows grow (`pointer-coarse:py-2.5`). A screen 640 px wide or more shows the menubar, so a
-phone held sideways (now the view-only layout) has six items under the 44 px floor, measured at 844 x 390
-(43 to 64 px wide, 32 px tall), and by its classes a tablet and a touch laptop do too; the survey in
-`e2e/tap-targets.spec.ts` lists them as an exception for that one layout, with this number. Fix:
-`pointer-coarse:h-11 pointer-coarse:min-w-11` on the trigger (the height of the header row, `h-11`; the
-width floor is for File, which is 43 px wide without it, and is the pattern the wordmark link has). Tried:
-with both, every trigger is at least 44 x 44 inside the 44 px row at 844 x 390 and the survey passes with
-the exemption removed; with the height alone it still flags File. Effort XS · risk low · visible: taller
-menubar buttons on touch screens 640 px wide or more.
+**P48 · ✅ Done (with the short-screens change) — The menubar's items were 32 px tall under touch.** `Menu`'s
+trigger in `packages/ui/src/components/menu.tsx` was `h-8` with no coarse-pointer size, while its dropdown rows
+grow. A screen 640 px wide or more shows the menubar, so a phone held sideways (now the view-only layout) had
+six items under the 44 px floor (43 to 64 px wide, 32 px tall at 844 x 390), and by its classes a tablet and a
+touch laptop did too. Fixed by `pointer-coarse:h-11 pointer-coarse:min-w-11` on the trigger (the height of the
+header row, `h-11`; the width floor is for File, which is 43 px wide without it): every trigger is at least
+44 x 44 inside the 44 px row at 844 x 390 and the survey in `e2e/tap-targets.spec.ts` passes with no exemption.
+Visible: taller menubar buttons on touch screens 640 px wide or more.
+
+**P49 · Retire the landscape hint.** "Turn your phone sideways for a bigger board" (`LandscapeHint.tsx`) was
+written for the tabbed editor. In the view-only layout the board is only 8 to 19 percent wider held sideways for
+most phones (320 x 568 to 568 x 320 is 8 percent narrower, so it is false for the smallest), and the hint costs
+a 57 px row on an upright phone's 844. Options: retire it (with its `landscape_hint` event, its tests and its
+docs line), or keep it and say nothing more. Effort S · visible: one row and one analytics event go.
+
+**P50 · The 3D view's flip button covers part of Show at 568 x 320.** The button (60 px, 116 px up from the
+pane's bottom) reaches 34 px above the 142 px-high pane on the smallest landscape phones and covers the lower half
+of the Show menu button. It was the same before the short-screens change. The fix is in `packages/render3d`
+(place the button from the pane's height). Effort S · visible: the button stays inside a short pane.
 
 ## Files and formats (need `docs/specs/divergences.md` entries)
 
