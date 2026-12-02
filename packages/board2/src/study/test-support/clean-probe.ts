@@ -57,6 +57,8 @@ export interface ProbeOptions {
   readonly panelAt?: PanelAt;
   /** The tip columns' panels held to one point (clean-net's `tipPoles`). */
   readonly tipPoles?: boolean;
+  /** Every column's speed at the band and tuck edges set by the panels (clean-net's `edgeSpeed`). */
+  readonly edgeSpeed?: boolean;
 }
 
 /** One design curve's fit: its own adaptive control count and its held-out error on `K`. */
@@ -198,6 +200,7 @@ export function runProbe(o: ProbeOptions): Probe {
     tuckTs: o.tuckTs,
     ...(o.panelAt ? { panelAt: o.panelAt } : {}),
     ...(o.tipPoles ? { tipPoles: true } : {}),
+    ...(o.edgeSpeed ? { edgeSpeed: true } : {}),
   };
   const t1 = performance.now();
   const across = acrossOf(layout.breaks, o.gs, o.railTs, o.tuckTs, o.bend ?? 1);

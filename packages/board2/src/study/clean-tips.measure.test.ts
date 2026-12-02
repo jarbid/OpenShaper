@@ -22,6 +22,7 @@ import {
 } from '@openshaper/geom';
 import type { NurbsSurface } from '@openshaper/geom';
 import { describe, expect, it } from 'vitest';
+import { linePointsOf } from './test-support/clean-net';
 import { runProbe } from './test-support/clean-probe';
 import type { ContourKind, KChoice, Probe, ProbeOptions } from './test-support/clean-probe';
 import { bezierPanel, columnSpread, foldScan, rangesOf } from './test-support/clean-tips';
@@ -55,6 +56,9 @@ const VARIANTS: Record<string, Partial<ProbeOptions>> = {
   'bezier 0.5+tipPoles': { panelAt: bezierPanel(0.5), tipPoles: true },
   'bezier 0.5 r1': { panelAt: bezierPanel(0.5, 1) },
   'bezier 0.5 r2': { panelAt: bezierPanel(0.5, 2) },
+  'bezier 0.5+edgeSpeed': { panelAt: bezierPanel(0.5), edgeSpeed: true },
+  'bezier 0.5 r1+edgeSpeed': { panelAt: bezierPanel(0.5, 1), edgeSpeed: true },
+  'paper+edgeSpeed': { edgeSpeed: true },
 };
 
 const DEG = 180 / Math.PI;
@@ -95,19 +99,26 @@ const vOf = (p: Probe) => {
 };
 
 /** Reversals of the stringer's x along s (it must fall from nose to tail), on 20,001 s. */
-function stringerReversals(S: NurbsSurface, v: number): { count: number; worst: number } {
+function stringerReversals(
+  S: NurbsSurface,
+  v: number,
+): { count: number; worst: number; first: number; last: number } {
   let prev = surfacePoint(S, 0, v).x;
   let count = 0;
   let worst = 0;
+  let first = NaN;
+  let last = NaN;
   for (let j = 1; j <= 20000; j++) {
     const x = surfacePoint(S, j / 20000, v).x;
     if (x > prev + 1e-12) {
+      if (count === 0) first = j / 20000;
+      last = j / 20000;
       count++;
       worst = Math.max(worst, x - prev);
     }
     prev = x;
   }
-  return { count, worst };
+  return { count, worst, first, last };
 }
 
 study('clean model: the tips', () => {
@@ -229,6 +240,129 @@ study('clean model: the tips', () => {
     600_000,
   );
 
+  it.runIf(PART === 'cells')(
+    'the deck panel in plan, cell by cell: the lines and the control net (TIPS_VARIANT)',
+    () => {
+      const p = runProbe({ ...base(), ...VARIANTS[env('TIPS_VARIANT', 'paper')]! });
+      const b = p.builder;
+      const n = p.design.K.count;
+      const nl = p.across.lines.length;
+      const nv = p.across.basis.count;
+      const be = p.across.bandEdge;
+      const L: Float64Array[] = [];
+      for (let i = 0; i < n; i++) {
+        const v = new Float64Array(b.values.length);
+        linePointsOf(b, i, v);
+        L.push(v);
+      }
+      // the control rows of the deck panel: those whose Greville abscissa is below the band edge
+      const kv = p.across.basis.knots;
+      const vBe = p.across.lines[be]!.v;
+      let rows = 0;
+      while (rows < nv && (kv[rows + 1]! + kv[rows + 2]! + kv[rows + 3]!) / 3 < vBe - 1e-12) rows++;
+      const cp = (i: number, r: number, c: number): number =>
+        b.cw[(i * nv + r) * 4 + c]! / b.cw[(i * nv + r) * 4 + 3]!;
+      // the sign of a plan cell: det(A(i+1, j) - A(i, j), A(i, j+1) - A(i, j)); the deck's is negative
+      const cell = (
+        get: (i: number, j: number, c: number) => number,
+        i: number,
+        j: number,
+      ): string => {
+        const ax = get(i + 1, j, 0) - get(i, j, 0);
+        const ay = get(i + 1, j, 1) - get(i, j, 1);
+        const bx = get(i, j + 1, 0) - get(i, j, 0);
+        const by = get(i, j + 1, 1) - get(i, j, 1);
+        const det = ax * by - ay * bx;
+        return det < 0 ? '.' : det > 0 ? 'X' : '0';
+      };
+      const out: string[] = [
+        `Deck panel cells in plan ('.' as oriented, 'X' turned over, '0' degenerate); lines 0..${be} (stringer to band edge), control rows 0..${rows}`,
+        '',
+        '| Columns | Lines (data) | Control net |',
+        '| --- | --- | --- |',
+      ];
+      const cols = [
+        ...Array.from({ length: 14 }, (_, i) => i),
+        ...Array.from({ length: 8 }, (_, i) => n - 9 + i),
+      ];
+      for (const i of cols) {
+        let a = '';
+        for (let j = 0; j < be; j++) a += cell((ii, jj, c) => L[ii]![3 * jj + c]!, i, j);
+        let c2 = '';
+        for (let r = 0; r < rows; r++) c2 += cell((ii, rr, c) => cp(ii, rr, c), i, r);
+        out.push(`| ${i}-${i + 1} | ${a} | ${c2} |`);
+      }
+      void nl;
+      emit('tips-cells.md', out.join('\n') + '\n');
+      expect(L.length).toBe(n);
+    },
+    600_000,
+  );
+
+  it.runIf(PART === 'diag')(
+    'at a fold: Su, Sv and the column chord; the outline radius at the tips (TIPS_VARIANT, TIPS_SV)',
+    () => {
+      const p = runProbe({ ...base(), ...VARIANTS[env('TIPS_VARIANT', 'paper')]! });
+      const S = p.net;
+      const lv = p.across.lines.map((l) => l.v);
+      const out: string[] = [];
+      for (const [s, v] of JSON.parse(env('TIPS_SV', '[[0.02,17.3]]')) as [number, number][]) {
+        const d = surfaceDerivatives(S, s, v, 1);
+        // the chord of the column between the lines on either side of v
+        let j = 0;
+        while (j + 1 < lv.length - 1 && lv[j + 1]! <= v) j++;
+        const a = surfacePoint(S, s, lv[j]!);
+        const b = surfacePoint(S, s, lv[j + 1]!);
+        const ch = [b.x - a.x, b.y - a.y, b.z - a.z];
+        const cl = Math.hypot(ch[0]!, ch[1]!, ch[2]!);
+        const along = (d.Sv.x * ch[0]! + d.Sv.y * ch[1]! + d.Sv.z * ch[2]!) / cl;
+        // Su against Su a little earlier in s: does a line run backwards?
+        const d0 = surfaceDerivatives(S, Math.max(0, s - 1e-3), v, 1);
+        const su =
+          (d.Su.x * d0.Su.x + d.Su.y * d0.Su.y + d.Su.z * d0.Su.z) /
+          (Math.hypot(d.Su.x, d.Su.y, d.Su.z) * Math.hypot(d0.Su.x, d0.Su.y, d0.Su.z));
+        const f = (q: { x: number; y: number; z: number }) =>
+          `(${q.x.toFixed(4)}, ${q.y.toFixed(4)}, ${q.z.toFixed(4)})`;
+        out.push(
+          `s ${s} v ${v} (between lines ${p.across.lines[j]!.name} and ${p.across.lines[j + 1]!.name}): Su ${f(d.Su)}, Sv ${f(d.Sv)}, chord ${f({ x: ch[0]!, y: ch[1]!, z: ch[2]! })} (${(10 * cl).toFixed(3)} mm); Sv along the chord ${along.toFixed(4)}; Su against Su at s - 1e-3: cos ${su.toFixed(3)}`,
+        );
+      }
+      {
+        // the band edge's speed across in the net, against the panel's last chord per unit v
+        const be = p.across.bandEdge;
+        const lv2 = p.across.lines;
+        const s0 = 0.5;
+        const d = surfaceDerivatives(S, s0, lv2[be]!.v, 1);
+        const a = surfacePoint(S, s0, lv2[be - 1]!.v);
+        const b = surfacePoint(S, s0, lv2[be]!.v);
+        const dv = lv2[be]!.v - lv2[be - 1]!.v;
+        out.push(
+          `s 0.5, band edge: Sv (${d.Sv.x.toFixed(4)}, ${d.Sv.y.toFixed(4)}, ${d.Sv.z.toFixed(4)}); panel chord / dv (${((b.x - a.x) / dv).toFixed(4)}, ${((b.y - a.y) / dv).toFixed(4)}, ${((b.z - a.z) / dv).toFixed(4)}); dv ${dv.toFixed(4)}`,
+        );
+      }
+      // the outline's radius of curvature, and the band and tuck, near each tip
+      out.push(
+        '',
+        '| s | From the tip (cm) | Outline radius (cm) | band (cm) | tuck (cm) |',
+        '| ---: | ---: | ---: | ---: | ---: |',
+      );
+      const L = p.layout.sEnd;
+      for (const a of [0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.75, 1, 1.5, 2, 3]) {
+        for (const s of [a / L, 1 - a / L]) {
+          const [, t, c] = curveDerivatives(p.O, s, 2) as { x: number; y: number }[];
+          const sp = Math.hypot(t!.x, t!.y);
+          const k = Math.abs(t!.x * c!.y - t!.y * c!.x) / sp ** 3;
+          out.push(
+            `| ${s.toFixed(5)} | ${a} | ${(1 / k).toFixed(3)} | ${curvePoint(p.laws.band, s).toFixed(3)} | ${curvePoint(p.laws.tuck, s).toFixed(3)} |`,
+          );
+        }
+      }
+      emit('tips-diag.md', out.join('\n') + '\n');
+      expect(out.length).toBeGreaterThan(0);
+    },
+    600_000,
+  );
+
   it.runIf(PART === 'folds')(
     'tip constructions: folds, poles, stringer order',
     () => {
@@ -245,8 +379,8 @@ study('clean model: the tips', () => {
         '| --- | --- | ---: | ---: | ---: | ---: | --- | --- |',
       ];
       const poles: string[] = [
-        '| Construction | Pole spread (deg) deck nose, deck tail, bottom nose, bottom tail at eps 1e-2 / 1e-4 / 1e-6 | Deck stringer x reversals (count, worst mm) | Bottom stringer | Controls | Build ms (cold) |',
-        '| --- | --- | --- | --- | ---: | ---: |',
+        '| Construction | Pole spread (deg) deck nose, deck tail, bottom nose, bottom tail at eps 1e-2 / 1e-4 / 1e-6 | Deck stringer x reversals (count, worst mm) | Bottom stringer | Controls | Build ms (cold) | Largest line residual (cm) |',
+        '| --- | --- | --- | --- | ---: | ---: | ---: |',
       ];
       for (const name of names) {
         const p = runProbe({ ...base(), ...VARIANTS[name]! });
@@ -265,7 +399,7 @@ study('clean model: the tips', () => {
         const ds = stringerReversals(S, 0);
         const bs = stringerReversals(S, v.end);
         poles.push(
-          `| ${name} | ${sp(0, 0, v.be)}; ${sp(1, 0, v.be)}; ${sp(0, v.te, v.end)}; ${sp(1, v.te, v.end)} | ${ds.count}, ${(10 * ds.worst).toFixed(3)} | ${bs.count}, ${(10 * bs.worst).toFixed(3)} | ${S.u.count * S.v.count} | ${(p.ms.across + p.ms.columns).toFixed(0)} |`,
+          `| ${name} | ${sp(0, 0, v.be)}; ${sp(1, 0, v.be)}; ${sp(0, v.te, v.end)}; ${sp(1, v.te, v.end)} | ${ds.count}, ${(10 * ds.worst).toFixed(3)}, s ${ds.first.toFixed(4)} to ${ds.last.toFixed(4)} | ${bs.count}, ${(10 * bs.worst).toFixed(3)}, s ${bs.first.toFixed(4)} to ${bs.last.toFixed(4)} | ${S.u.count * S.v.count} | ${(p.ms.across + p.ms.columns).toFixed(0)} | ${p.builder.residual.toExponential(1)} |`,
         );
       }
       emit(file, rows.join('\n') + '\n');
