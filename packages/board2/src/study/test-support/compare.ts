@@ -61,7 +61,9 @@ function kernelHeight(
 export function tAtY(iso: NurbsCurve<3>, y: number, steps: number): number | null {
   let lo = 0;
   let hi = 1;
-  if (y < curvePoint(iso, 0).y || y > curvePoint(iso, 1).y) return null;
+  // at the stringer a skinned panel's Y(0) can be a rounding above 0: y there is t = 0
+  if (y <= curvePoint(iso, 0).y) return 0;
+  if (y > curvePoint(iso, 1).y) return null;
   for (let k = 0; k < steps; k++) {
     const m = 0.5 * (lo + hi);
     if (curvePoint(iso, m).y < y) lo = m;
