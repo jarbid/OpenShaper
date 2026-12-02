@@ -262,9 +262,10 @@ test.describe('touch targets on a phone', () => {
       await openViewOnly(page);
       for (const name of ['Look', 'Show'] as const) {
         await page.getByRole('button', { name: new RegExp(`^${name}`) }).tap();
+        await expect(page.getByRole('menu', { name })).toBeVisible();
         const all = await targets(page);
         expect(
-          all.some((t) => t.tag === 'button' && /^(Patches|Guides|Stringer)/.test(t.name)),
+          all.some((t) => t.tag.startsWith('button') && /^(Patches|Stringer)/.test(t.name)),
           `the ${name} menu did not open`,
         ).toBe(true);
         expect(undersized(all), `${name} menu: under the touch floor`).toEqual([]);

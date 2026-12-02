@@ -120,7 +120,7 @@ describe('on a portrait phone (390 x 844)', () => {
     expect(inRoot.getByRole('button', { name: /^Look/ })).toBeTruthy();
     expect(inRoot.getByRole('button', { name: 'Show' })).toBeTruthy();
     const specs = inRoot.getByRole('region', { name: 'Specs' });
-    expect(specs.textContent).toMatch(/\d+\.\d mm × \d+\.\d mm × \d+\.\d mm · \d+\.\dL/);
+    expect(specs.textContent).toMatch(/\d+\.\d mm × \d+\.\d mm × \d+\.\d mm \d+\.\dL/);
     // one unit picker, which is the display unit
     expect(screen.getAllByLabelText('Display units')).toHaveLength(1);
     expect(inRoot.getByLabelText('Display units')).toBeTruthy();
@@ -150,7 +150,7 @@ describe('on a portrait phone (390 x 844)', () => {
     expect(specs.getByRole('button', { name: 'Copy dimensions' })).toBeTruthy();
     expect(specs.getByText('Volume')).toBeTruthy();
     fireEvent.change(specs.getByLabelText('Display units'), { target: { value: 'cm' } });
-    expect(specs.getAllByRole('button')[0]!.textContent).toMatch(/cm × .* cm × .* cm · /);
+    expect(specs.getAllByRole('button')[0]!.textContent).toMatch(/cm × .* cm × .* cm \d+\.\dL/);
     expect(localStorage.getItem('bs.lengthUnit')).toBe('cm');
   });
 

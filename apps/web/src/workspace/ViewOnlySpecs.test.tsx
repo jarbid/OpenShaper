@@ -72,7 +72,7 @@ function setup(props: Partial<ViewOnlySpecsProps> = {}) {
 describe('the headline', () => {
   it('is the length, width and thickness in the display unit, and the volume, with the readout shut', () => {
     const { toggle } = setup();
-    expect(toggle().textContent).toBe('1830.0 mm × 470.0 mm × 60.0 mm · 30.5L');
+    expect(toggle().textContent).toBe('1830.0 mm × 470.0 mm × 60.0 mm 30.5L');
     expect(toggle().getAttribute('aria-expanded')).toBe('false');
     // the readout is not mounted until it is asked for
     expect(screen.queryByRole('button', { name: 'Copy dimensions' })).toBeNull();
@@ -81,7 +81,7 @@ describe('the headline', () => {
 
   it('follows the unit', () => {
     const { toggle } = setup({ units: lengthUnitByKey('ftin') });
-    expect(toggle().textContent).toBe('6\'0" × 18 1/2" × 2 5/16" · 30.5L');
+    expect(toggle().textContent).toBe('6\'0" × 18 1/2" × 2 5/16" 30.5L');
   });
 
   it('says Specs, and nothing else, while the specs are being worked out', () => {
@@ -119,6 +119,34 @@ describe('the readout', () => {
     fireEvent.click(toggle());
     expect(toggle().getAttribute('aria-expanded')).toBe('false');
     expect(screen.queryByRole('button', { name: 'Copy dimensions' })).toBeNull();
+  });
+
+  it('opens over the board and does not push it: the readout is out of the flow, above the headline', () => {
+    const { toggle } = setup();
+    fireEvent.click(toggle());
+    const body = document.getElementById(toggle().getAttribute('aria-controls')!)!;
+    expect(body.className).toContain('absolute');
+    expect(body.className).toContain('bottom-full');
+    expect(body.className).toContain('overflow-y-auto');
+    // the headline is the same button, in the same place, whether the readout is open or shut
+    expect(toggle().textContent).toBe('1830.0 mm × 470.0 mm × 60.0 mm 30.5L');
+  });
+
+  it('is put away by Escape, which gives the focus back to the headline', () => {
+    const { toggle } = setup();
+    fireEvent.click(toggle());
+    const copy = screen.getByRole('button', { name: 'Copy dimensions' });
+    copy.focus();
+    fireEvent.keyDown(copy, { key: 'Escape' });
+    expect(toggle().getAttribute('aria-expanded')).toBe('false');
+    expect(document.activeElement).toBe(toggle());
+    expect(screen.queryByRole('button', { name: 'Copy dimensions' })).toBeNull();
+    // with it shut Escape is not this panel's: it goes on
+    const goesOn = vi.fn();
+    window.addEventListener('keydown', goesOn);
+    fireEvent.keyDown(toggle(), { key: 'Escape' });
+    window.removeEventListener('keydown', goesOn);
+    expect(goesOn).toHaveBeenCalledTimes(1);
   });
 
   it('says nothing about editing panes: the footnote is the sidebar’s', () => {

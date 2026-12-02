@@ -686,7 +686,7 @@ test.describe('the phone layout: the board, its looks and its specs', () => {
     expect(canvas.height).toBeGreaterThan(300);
     // the specs: the headline in the unit, with the volume, and the unit picker beside it
     const specs = viewOnly(page).getByRole('region', { name: 'Specs' });
-    await expect(specs).toContainText(/\d+\.\d mm × \d+\.\d mm × \d+\.\d mm · \d+\.\dL/);
+    await expect(specs).toContainText(/\d+\.\d mm × \d+\.\d mm × \d+\.\d mm\s+\d+\.\dL/);
     await expect(specs.getByLabel('Display units')).toBeVisible();
     await expect(viewOnly(page).getByText(VIEW_ONLY_NOTE)).toBeVisible();
 
@@ -709,12 +709,14 @@ test.describe('the phone layout: the board, its looks and its specs', () => {
     expect(errors).toEqual([]);
   });
 
-  test('has the unit picker beside the specs and the whole readout one tap below, in the unit chosen', async ({
+  test('has the unit picker beside the specs and the whole readout one tap away, over the board, in the unit chosen', async ({
     page,
   }) => {
     await openOnPhone(page);
     const specs = viewOnly(page).getByRole('region', { name: 'Specs' });
     await expect(specs.getByRole('button', { name: 'Copy dimensions' })).toHaveCount(0);
+    const board = (await board3d(page).boundingBox())!;
+    const headline = (await specs.getByRole('button').first().boundingBox())!;
 
     await specs.getByRole('button').first().tap();
     await expect(specs.getByRole('button', { name: 'Copy dimensions' })).toBeVisible();
@@ -722,10 +724,18 @@ test.describe('the phone layout: the board, its looks and its specs', () => {
     // the readout is the sidebar's own: the bands, shut but for Overall, and no talk of editing panes
     await expect(specs.getByRole('button', { name: 'Overall' })).toBeVisible();
     await expect(specs.getByText(/every pane edits/)).toHaveCount(0);
-    // opened, it is scrolled inside itself and the board keeps most of the screen
-    const open = (await specs.boundingBox())!;
-    expect(open.height).toBeLessThan(844 * 0.6);
-    expect((await board3d(page).boundingBox())!.height).toBeGreaterThan(150);
+    // it opens over the board: the board keeps its size and the headline stays where the finger was
+    const over = (await board3d(page).boundingBox())!;
+    expect(over.height).toBeCloseTo(board.height, 0);
+    expect(over.width).toBeCloseTo(board.width, 0);
+    const still = (await specs.getByRole('button').first().boundingBox())!;
+    expect(still.y).toBeCloseTo(headline.y, 0);
+    // and is held inside the screen, scrolled inside itself where it is long
+    const bodyId = await specs.getByRole('button').first().getAttribute('aria-controls');
+    const body = (await page.locator(`[id="${bodyId}"]`).boundingBox())!;
+    expect(body.y).toBeGreaterThanOrEqual(0);
+    expect(body.y + body.height).toBeLessThanOrEqual(headline.y + 1);
+    expect(body.height).toBeLessThan(844 * 0.6);
 
     // the unit: the headline, and every length of the readout, follow it
     await specs.getByLabel('Display units').selectOption('in');
