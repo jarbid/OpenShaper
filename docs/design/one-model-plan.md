@@ -23,7 +23,7 @@ Prepared 2026-11-30 on `experiment/nurbs-overhaul` at `aaeb4d1`. **Phase 0 (sect
 > - **The Patches are the surfaces.** "the way the boards are visually represented in 'patches' view is how I want the board surfaces to be, clean surface geometry (top deck, rails, tail, fillet corners, etc)". The fillet corners are patches of the surface, not arcs on a loop.
 > - **Click a patch, reach its editor stays.** "I like the way in the 'patches' 3D view, you can click on a section of the board and it takes you to the relevant editor." Whatever the model becomes, that mapping from patch to step must survive.
 > - **Short screens count as phones.** A landscape phone and a desktop window 480 px tall or less get the view-only layout too (browser zoom counts toward the 480 px). With that, no screen shows the tabbed layout with a rails board, and slice 1d no longer waits on the phone predicate.
-> - **Not yet answered:** how today's boards enter the new model: a one-time conversion (a fit at import, with a deviation report like the BoardCAD importer's), or re-authoring the starter templates natively. "No fitting" may be meant to cover import too.
+> - **How today's boards enter the new model: a fit at import is allowed, if it is the best-quality way.** "To convert an old board to the new model, can use a fit approach if it's the best quality way." The new model itself is never fitted (no loft and then fit, above); only an old board coming in may be, with a deviation report like the BoardCAD importer's. The paper compares the routes on quality and recommends the best: a one-time fit of the design curves, native re-authoring of the starter templates, or a mix.
 
 > **Update 2026-12-02: stage 6 (the least-squares fit) is in** (`docs/design/compile-study.md`, "Stage 6"; the studies are in `packages/board2/src/study/`). **Way 2 works as an approximation and does not, by itself, meet the owner's bar.** Measured on the Shortboard, the funboard and the swallow, and on the asymmetric board's plus half:
 >
@@ -43,7 +43,7 @@ Prepared 2026-11-30 on `experiment/nurbs-overhaul` at `aaeb4d1`. **Phase 0 (sect
 3. **BoardCAD becomes an importer and nothing else.** The link has four strands that need different handling: code and model, files, licence, and wording (section 5). Only the first needs no decision from you.
 4. **Pro features come after, ordered by value per line:** a continuity inspector (small, the code exists and nothing calls it), creases, more contours and tails, then the question of fields against stations (section 4, table 3).
 
-Four decisions gate the work (section 9); decision 1 is resolved toward exact construction. Everything in Phase 0 and most of Phase 1 needs none of them.
+Four decisions gate the work (section 9); decisions 1 and 4 are answered. Everything in Phase 0 and most of Phase 1 needs none of them.
 
 ## 2. What the repository is today (measured)
 
@@ -183,11 +183,11 @@ Every slice leaves the branch green and is proved by lint, typecheck, `turbo run
 1. **The surface definition. Resolved toward exact construction** by the owner's answer of 2026-12-02 (see the decisions at the top): the editor edits the geometry that is exported and measured. Way 2 and Way 3 are out. What is open is the intent model that makes exact construction possible (stations against fields, the meaning of `band` and `tuck`, fillet corners and the tail as designed patches) and how today's boards enter it (decision 4). It gates Phase 2 only.
 2. **`.brd` export.** Drop it and keep the import (recommended: it needs a sampled classic board, which is the fourth representation); or keep it as a labelled legacy export, which keeps the classic projection alive. This gates slice 1b's last step.
 3. **Licence and wording.** Keep GPL-3.0-or-later and let me draft the `NOTICE.md` rewrite and new copy for your approval (recommended); or take it further with advice outside this project. This gates any edit to `NOTICE.md`, `README.md`, marketing and help text; nothing else.
-4. **How today's boards enter the new model.** A one-time conversion, which is a fit at import with a deviation report like the BoardCAD importer's (the starter templates, the nine test boards and any saved `.board` file come in through it); or re-authoring the starter templates natively and leaving old files to an importer that says what it could not keep. "No fitting" may be meant to cover import too. This changes the scope of the paper on the clean patch model; it does not block starting it.
+4. **How today's boards enter the new model. Answered 2026-12-02:** a fit at import is allowed if it is the best-quality way (see the decisions at the top). What stays open is which route is the best quality, which the paper on the clean patch model recommends: a one-time fit of the design curves with a deviation report, native re-authoring of the starter templates, or a mix. The new model itself is never fitted.
 
 Deferred: how far creases go, a delta layer, a machine profile. Stations against fields is no longer separable from decision 1 (see the update at the top).
 
-**Next, unless the owner says otherwise:** the paper on the clean patch model (`docs/design/clean-model.md`), with a bounded probe on the Shortboard and no change to the editor, and the phone predicate change (short screens count as phones; once it is in, no screen shows the tabbed layout with a rails board, so slice 1d no longer waits on that decision). The owner's answer to decision 4 shapes the paper's scope. Stages 3 to 5 of the compile study as first described are folded into the paper; stage 6 has covered the other boards and a STEP for the fit. Pushing the archive tag also waits for the owner.
+**Next, unless the owner says otherwise:** the paper on the clean patch model (`docs/design/clean-model.md`), with a bounded probe on the Shortboard and no change to the editor, and the phone predicate change (short screens count as phones; once it is in, no screen shows the tabbed layout with a rails board, so slice 1d no longer waits on that decision). Stages 3 to 5 of the compile study as first described are folded into the paper; stage 6 has covered the other boards and a STEP for the fit. Pushing the archive tag also waits for the owner.
 
 ## 10. Method and limits
 
