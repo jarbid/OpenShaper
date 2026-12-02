@@ -349,6 +349,159 @@ where `L_i` stacks the column's line points (rules 2 to 4 of section 2, closed-f
 
 ## 8. Risks and unknowns
 
+**The negative first (stop rule).** On the Shortboard **the panels fold near both tips** (M, section 9, Table 9.5): within the first 7.4 cm of the outline from the nose (band edge x above 181.6) and its last 2.5 cm at the tail, the deck and bottom panels' normals turn over across the panel, and round each pole the normals spread by 157 to 180 degrees however close to the tip they are read. The construction is exact and G2 there (it is still one C2 net), but the surface is folded, so **"no folds, G1 at the tips" is not met by this model as specified**. It is not a fitting error and nothing hides it.
+
+The cause, read off the net (M, `CLEAN_PART=pole`): near a tip the outline's normal turns toward x, so each column bends a corner in plan at the band edge (the panel's lines run along y from the stringer, the rail's along the outline's normal). Rule 5 makes each coordinate of the column the smoothest cubic through its line points; a C2 cubic cannot turn that corner without overshooting, so x(v) dips by about 4 mm between the last panel lines and comes back, and the panel folds over. In the body the corner is under a few degrees and nothing folds; the import table and the seams hold there.
+
+What could fix it, cheapest first, none tried:
+
+1. **Panel lines placed on a smooth plan path**: leave the stringer along y and arrive at the band edge along the outline's normal (a quadratic arc in plan per column, a closed formula), so a column has no corner. Cheapest test: the same probe, the rule changed, the fold scan rerun (an hour).
+2. **Plan coordinates by control points, heights by interpolation**: build x and y of each column from the line positions as control points (no overshoot by the convex-hull property), and interpolate only heights. The lines would then be on the surface in height but not exactly in plan, which weakens "the lines are the design".
+3. **Tip patches**: stop the panels short of the tips and close each tip with its own patch (nose cap, tail cap) meeting the net at a G2 seam. Sure to work, at the price of an N-sided filling problem and more code (section 1's table).
+
+Until one of these is shown to remove the folds on the nine boards, the model is not ready for the editor.
+
+| Risk or unknown                                                      | Why it matters                                                              | Cheapest way to find out                                                                                             |
+| -------------------------------------------------------------------- | --------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| The tip folds (above)                                                | The surface is not a valid board within 2.5 to 7.4 cm of the tips           | Fix 1 in the probe, rerun the fold scan and the pole spread                                                          |
+| Control points: 2,232 per half, 2.2 times the plan's 2,000 per board | STEP size, mesh cost, slower than planned                                   | Coarser `K` (fewer outline knots at the corners) against the outline's 0.05 mm; count contour lines needed per board |
+| Contour lines needed: 7 to reach 0.15 mm in the body                 | Each line is a row; boards with channels and vees need more                 | Rerun the import table with 5, 7, 9 lines on the nine boards                                                         |
+| The view mesh and the 30 ms budget                                   | Only a grid was timed (9.5 ms whole board)                                  | Run `geom/mesh` on the faces; `browser-perf.mjs` on the longboard                                                    |
+| The notch (swallow)                                                  | Its own net, not built                                                      | A notch net in the probe: band edge along the notch wall, stringer behind the crotch                                 |
+| Channel lips and vees as creases                                     | Argued (lines placed from the outline, repeated knots), not measured        | The asymmetric board's plus half with lip lines and triple knots                                                     |
+| Two different halves                                                 | One `K` and shared stringer lines; not built                                | The asymmetric board with both halves on one `K`                                                                     |
+| Frozen line positions (v)                                            | A large rail change makes the across spacing poor (more overshoot)          | Sweep a band edit from 1 to 4 cm and rerun the fold scan                                                             |
+| A band or tuck law past the stringer                                 | No clamp: the board folds                                                   | An editor check on the laws, with a test                                                                             |
+| The control-polygon band at tight corners                            | 0.24 mm from the typed value at the tips (M), more on a pin tail            | Rerun the band table on the funboard and the swallow                                                                 |
+| OpenCascade's volume                                                 | GProp 1.9 % above ours (M); it was 0.6 % on stage 6's net                   | Volume by `geom/integrate` against the analytic oracles                                                              |
+| Station edits' reach                                                 | A station drag rebuilt 24 columns in the timing (A: between its neighbours) | Make the station blend local (today's quintic) and time it                                                           |
+| The owner's reading of handles as control points                     | The outline and rocker change how they are edited                           | Show the owner both presentations (question 4)                                                                       |
+
 ## 9. The probe (method and numbers)
 
+**Code** (study only, skipped unless `COMPILE_STUDY=1`): `packages/board2/src/study/clean.measure.test.ts`, `clean-step.occt.test.ts`, and `test-support/clean-budget.ts`, `clean-curves.ts`, `clean-net.ts`, `clean-probe.ts`. It reuses stage 6's layout and measure (`fit-layout.ts`, `fit-measure.ts`, `fit-seams.ts`). No solver, basis or least-squares code was written: the fits are `approximateCurve`, the across solve is `prepareFairSolver` / `solveFairInto`, the B-rep and STEP are `makeBrep` and `writeStep`.
+
+**Commands** (each writes its tables to `COMPILE_OUT`):
+
+```
+COMPILE_STUDY=1 CLEAN_PART=curves COMPILE_OUT=<dir> pnpm --filter @openshaper/board2 exec vitest run src/study/clean.measure.test.ts
+COMPILE_STUDY=1 CLEAN_PART=net    COMPILE_OUT=<dir> pnpm --filter @openshaper/board2 exec vitest run src/study/clean.measure.test.ts   # about 13 min; CLEAN_MEASURE=0 skips the import table (seconds)
+COMPILE_STUDY=1 CLEAN_PART=time   COMPILE_OUT=<dir> pnpm --filter @openshaper/board2 exec vitest run src/study/clean.measure.test.ts
+COMPILE_STUDY=1 CLEAN_PART=pole   pnpm --filter @openshaper/board2 exec vitest run src/study/clean.measure.test.ts
+COMPILE_STUDY=1 pnpm --filter @openshaper/board2 exec vitest run -c vitest.occt.config.ts src/study/clean-step.occt.test.ts
+```
+
+Options: `CLEAN_CONTOURS` (`stations` default, or `lines`), `CLEAN_GS` (contour fractions, default `[0.25, 0.5, 0.75]`; the probe's board uses `[0.2,0.4,0.6,0.7,0.8,0.9,0.95]`), `CLEAN_K` (`outline` default, `rail`, `all`), `CLEAN_RAIL` and `CLEAN_TUCK` (conic parameters, default `[0.25, 0.5, 0.75]`).
+
+### P1: the design curves, fitted one by one
+
+- **Board:** `studyBoard('shortboard')`, plus half.
+- **The outline** is fitted to the document's own rounded outline (`loopDefOf` of its chain and corner radii, resampled every 0.05 cm: 3,963 points on the half), even points fitted, odd points held out, measured both ways (each held-out point to the curve, the curve at its s to the polyline). Ends: on the stringer, crossing it square.
+- **Every law** is fitted to what today's kernel builds at its loop samples (`railPlace`, `strips.section`, the panels held to the least thickness): even samples and both tip crossings fitted, odd samples held out (187 fitted, 186 held). Flat at both crossings. A bending weight of 1e-12 (geom's scaled metric) keeps a span with few samples from swinging; 1e-6 was too strong (the conic's rho off by 0.009, M) and none let the outline swing by 258 mm between samples in a span with one sample (M).
+- **`K`** is the outline's own adaptive knot vector at 0.05 mm (72 columns); every other law is fitted on it and its own adaptive count is reported beside.
+
+**Table 9.1: the design curves** (M, `CLEAN_PART=curves`, probe's board; held-out max and p99 on `K`; lengths in cm, laws in their unit).
+
+| Design curve              | Tolerance | Own adaptive controls |  Held-out max on K |            p99 |    Worst at s |
+| ------------------------- | --------: | --------------------: | -----------------: | -------------: | ------------: |
+| outline (2D)              |  0.005 cm |                    72 | 0.047 mm both ways |       0.011 mm |         0.003 |
+| band                      |  0.005 cm |                    42 |           0.049 mm |       0.020 mm |         0.010 |
+| tuck                      |  0.005 cm |                    37 |           0.053 mm |       0.011 mm |         0.010 |
+| hardness (rho, deck)      |      1e-3 |                    16 |             1.8e-4 |         1.1e-4 |         0.976 |
+| tuck shape (rho)          |      1e-3 |                    21 |             6.7e-4 |         4.6e-4 |         0.976 |
+| apex                      |      1e-3 |                    22 |             4.0e-4 |         2.7e-4 |         0.976 |
+| deck edge slope           |      1e-3 |                    76 |          **0.140** |          0.113 |         0.981 |
+| bottom edge slope         |      1e-3 |                   105 |          **0.085** |          0.059 |         0.981 |
+| deck edge height          |  0.005 cm |                    44 |           0.072 mm |       0.055 mm |         0.010 |
+| bottom edge height        |  0.005 cm |                    41 |           0.226 mm |       0.112 mm |         0.010 |
+| deck line (stringer)      |  0.005 cm |                    36 |           0.203 mm |       0.102 mm |         0.010 |
+| rocker (stringer)         |  0.005 cm |                    42 |           0.227 mm |       0.112 mm |         0.010 |
+| deck drops, 7 fractions   |  0.005 cm |              14 to 37 |  0.002 to 0.113 mm | up to 0.051 mm |         0.010 |
+| bottom rises, 7 fractions |  0.005 cm |               9 to 22 |  0.022 to 0.041 mm | up to 0.038 mm | 0.98 to 0.997 |
+
+Every curve meets its budget in the body. The misses are at the tips (s within 0.01 of the nose, about 2 cm of outline, and after 0.976 at the tail), where today's laws are limited sample by sample (stage 6, D). The edge slopes are the worst: their own fits need 76 and 105 controls.
+
+### P2: the net, built exactly
+
+**Table 9.2: construction** (M, `CLEAN_PART=net`).
+
+| Check                                                                         | Result                                                        |
+| ----------------------------------------------------------------------------- | ------------------------------------------------------------- |
+| The column solves meet their lines                                            | largest residual 1.7e-13 cm                                   |
+| Independent of the bending weight (1 against 1e-3)                            | largest control-point difference 2.6e-12 cm                   |
+| The apex line is the outline curve, in plan                                   | largest distance 8.5e-14 cm over 2,001 s                      |
+| The outline is the plan silhouette (no rail point outside it, 4,001 s x 81 v) | 0.004 mm at s = 1 (the tail crossing); 0.000 with 3 fractions |
+| Build, cold: across factor; all 72 columns                                    | 18 to 26 ms; 35 to 42 ms                                      |
+
+### P3: measured held out, both directions
+
+**Table 9.3: the import cost, today's loft to the new net, per region** (M, `CLEAN_PART=net`, stage 6's `measureNet` unchanged: panels on a 1 x 0.5 cm plan grid inside the band edge and the strips at the 186 held-out samples, 16 points per conic, projected onto the net; the net at 13 across positions per range on the held-out isos, to today's panels by normal distance and to today's conics in the sample's section plane. Regions as stage 6: ends within 5 cm of a tip, band edge and apex within 3 mm, stringer within 5 mm, keys within 2 cm of a rail key's x. mm, max / p99 / rms today to net; max / p99 net to today.)
+
+| Region    | 3 fractions, `stations` (1,656)      | 3 fractions, `lines` (1,656)         | 7 fractions, `stations` (2,232)      | **7 fractions, `lines` (2,232)**         | Stage 6 G2 net, fitted (1,530, D) |
+| --------- | ------------------------------------ | ------------------------------------ | ------------------------------------ | ---------------------------------------- | --------------------------------- |
+| body      | 1.673 / 1.388 / 0.408; 1.662 / 1.300 | 1.528 / 1.242 / 0.329; 1.542 / 1.193 | 1.049 / 0.940 / 0.257; 1.047 / 0.891 | **0.146 / 0.071 / 0.016; 0.091 / 0.064** | 0.127 (p99 0.017)                 |
+| keys      | 1.555; 1.579                         | 1.532; 1.546                         | 0.109; 0.094                         | **0.107 / 0.066; 0.076**                 | 0.056                             |
+| band edge | 0.347; 0.149                         | 0.347; 0.150                         | 0.718 (p99 0.136); 0.068             | **0.719 (p99 0.124); 0.066**             | 0.141                             |
+| apex      | 0.195; 0.189                         | 0.195; 0.189                         | 0.195; 0.189                         | **0.195 / 0.130; 0.189**                 | 0.130                             |
+| stringer  | 0.005; 0.017                         | 0.002; 0.016                         | 0.008; 0.018                         | **0.003; 0.014**                         | -                                 |
+| ends      | 0.902 (p99 0.173); 0.405             | 0.911 (p99 0.173); 0.405             | 0.817 (p99 0.174); 0.200             | **0.815 (p99 0.174); 0.200 (p99 0.144)** | 0.88 (p99 0.47)                   |
+
+- The body's worst points with 3 fractions sit at y 17.8 to 18.8 (x 90 to 110), between the last contour line and the band edge, where today's deck turns down toward the rail: too few lines. With 7, the `stations` rule's worst is at x 125.5, y 14.3, between stations: the blend at equal fractions of the band edge against today's at equal fractions of the wall.
+- The band edge's 0.72 mm and the ends' 0.82 mm are at the nose (x 182.5 to 185.5), inside the fold of section 8; their p99 is 0.12 to 0.17 mm.
+- **The probe's board is within 0.15 mm in the body and 0.11 at the keys, 0.2 at the apex, 0.17 (p99) at the ends: the same size as stage 6's fitted G2 net, at 1.46 times its control points, and built, not fitted.**
+
+**Table 9.4: seams** (M, `knotContinuity` on 202 iso-curves in the body and 42 at each end per line; mirrors by the normal against its mirror and the cross curvature's y part, 401 points; every interior knot of `K` read on 31 isos across).
+
+| Seam                                                        | G1 (degrees)                | G2 jump (1/cm)              |
+| ----------------------------------------------------------- | --------------------------- | --------------------------- |
+| deck band edge, body / nose / tail                          | 3.9e-12 / 7.6e-12 / 1.2e-12 | 5.3e-13 / 2.2e-12 / 2.0e-12 |
+| apex, body / nose / tail                                    | 0 / 0 / 0                   | 1.4e-11 / 2.1e-11 / 2.1e-14 |
+| tuck edge, body / nose / tail                               | 0 / 0 / 0                   | 4.4e-13 / 1.4e-12 / 6.4e-13 |
+| every line across, body                                     | 7.4e-12                     | 1.4e-11                     |
+| every knot along s (68 knots, rail keys and zones included) | 2.1e-13                     | 4.8e-15                     |
+| mirror: deck stringer, bottom stringer                      | 0, 0                        | 6.1e-16, 1.1e-15            |
+| mirror: nose and tail crossings, rail part                  | 0, 0                        | 0, 2.8e-18                  |
+
+Against today's kernel (stage 6, D): band edges step by 3.9 to 4.6 1/cm, the apex by 3.2, the last rail key by 0.88 degrees. Every seam of the new net is G2 to rounding, by construction.
+
+**Table 9.5: tips** (M, `CLEAN_PART=net`; pole: the largest angle between normals across the panel at distance eps in s from the tip; folds: iso-curves, of 1,999, along which a panel's normal turns over).
+
+|                   | eps 1e-2 |  1e-3 |  1e-4 |
+| ----------------- | -------: | ----: | ----: |
+| deck pole, nose   |    180.0 | 176.7 | 180.0 |
+| deck pole, tail   |    157.2 | 179.8 | 180.0 |
+| bottom pole, nose |    180.0 | 176.2 | 179.9 |
+| bottom pole, tail |    178.4 | 179.8 | 180.0 |
+
+| Folds        | 3 fractions                                                       | 7 fractions                                       |
+| ------------ | ----------------------------------------------------------------- | ------------------------------------------------- |
+| deck panel   | 125 isos: nose to s 0.049 (band edge x 179.5); tail from s 0.9865 | 99: nose to s 0.037 (x 181.6); tail from s 0.9875 |
+| bottom panel | 112: nose to s 0.040 (x 181.1); tail from s 0.9840                | 95: nose to s 0.032 (x 182.5); tail from s 0.9845 |
+
+**Table 9.6: the band the shaper typed against the band the board has** (M; the band edge line on the net measured square to the outline curve by closest point, at the 186 held-out samples, mm).
+
+|                               | Body (167): max / p99 / median | Tips (20): max / median |
+| ----------------------------- | ------------------------------ | ----------------------- |
+| band, against the law (typed) | 0.002 / 0.002 / 0.001          | 0.240 / 0.002           |
+| band, against today           | 0.019 / 0.012 / 0.001          | 0.242 / 0.012           |
+| tuck, against the law (typed) | 0.002 / 0.002 / 0.001          | 0.239 / 0.001           |
+| tuck, against today           | 0.010 / 0.007 / 0.001          | 0.240 / 0.006           |
+
+The control-polygon band is the typed band to 0.002 mm wherever the outline is gentle; at the tips it differs by up to 0.24 mm. That is the whole of the loss in meaning (section 2).
+
+**STEP** (M, `clean-step.occt.test.ts`, the net with 3 fractions, 1,656 controls per half; no fit): `checkBrep` ok, largest edge gap 5.7e-14 cm; 307 kB, 3,314 entities, written in 0.36 to 0.51 s. OpenCascade reads one valid solid, one shell, 2 faces, 4 edges, 4 vertices; tolerance growth 2.6e-6 mm; a point inside is inside, one far away outside. Volume: ours 27.53 to 27.55 L, OCCT's GProp 28.05 to 28.07 L (1.9 %; stage 6's net read 0.6 %). OpenCascade's validity check does not see the tip folds. The split into patch faces was not done.
+
+**Not probed:** the swallow's notch, the asymmetric board's channel lips and two halves, the other boards, the view mesh (`geom/mesh`), and the fixes for the tip folds.
+
 ## 10. Questions for the owner
+
+1. **Is "the lines are the design" the model you want?** Each half one smooth net; your outline, rocker, deck line, rail numbers and contours set lines that run the length of the board, and the surface passes through every one of them exactly and is G2 everywhere. _Recommendation: yes._ It meets "the geometry we edit is the geometry we export" and "G2 except designed creases" by construction (measured to rounding), the Patches stay the patches, and the tap map survives unchanged.
+2. **Accept that the model is not ready until the tip folds are fixed?** _Recommendation: yes; fix 1 of section 8 first_ (panel lines on a smooth plan path, about an hour to test in the probe), then fix 3 (tip patches) if it fails. Nothing goes into the editor before the fold scan reads zero on the nine boards.
+3. **The import's thresholds.** With the recommended route the Shortboard comes in within 0.15 mm in the body, 0.2 at the apex and 0.17 (p99) at the ends, the same size as stage 6's fitted net. _Recommendation: accept 0.2 mm in the body and 0.5 mm within 5 cm of a tip as the gate for slice 2, report every board's table, and treat a board over it as a bug in the model, not a reason to loosen it._
+4. **Handles.** The outline and the rocker become B-spline control polygons (as in most CAD), or points on the curve with handles derived from them. _Recommendation: control points_, because they are what the surface is made of and need no solve; revisit after you have tried it.
+5. **Band and tuck measured on the outline's control polygon.** It is the typed value to 0.002 mm in the body and 0.24 mm at the tips. _Recommendation: accept_, and show the band the board actually has beside the dial.
+6. **Contours as drops at fixed fractions of the way to the band edge, with stations as the places you edit them.** The measured import is better when the contour lines are fitted to today's panels than when stations are blended (0.15 against 1.05 mm). _Recommendation: keep stations as the editing places, fit the lines at import, and give the panels 7 contour lines by default._
+7. **Control points above the plan's target** (2,232 per half against 2,000 per board). _Recommendation: accept for now_; the STEP is 307 kB at 1,656 per half and exact, and the count can be brought down later by coarser outline knots, measured against the outline's 0.05 mm.
+8. **The import route.** _Recommendation: (a) for every curve that shapes the surface, the templates re-made natively (b), one converter with a per-region deviation report for old files_ (section 5).
+9. **Asymmetric boards share one knot vector and one stringer line**, which ties the two outlines' parametrisation. _Recommendation: yes_; it is what makes the stringer one curve for both halves.
+10. **Next step.** _Recommendation:_ the fold fix in the probe; then the swallow's notch net and the asymmetric board's lips in the probe; only then slice 1 of section 6.
