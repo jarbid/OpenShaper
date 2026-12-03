@@ -236,6 +236,93 @@ What would make it G1: let the ties' ratio and a sideways shear vary along the c
 
 ## 3. The probe on the Shortboard (stage 3)
 
+The probe's board is the paper's (D): `K` from the outline (72 columns), contours as lines at the 7 fractions 0.2 to 0.95, rail and tuck lines at conic parameters 0.25, 0.5, 0.75, the import fits unchanged. The caps start at s 0.05 (x 179.9 cm, 11 cm of outline from the nose) and s 0.95 (x 4.5 cm). Every construction is geom's (`prepareFairSolver`, `solveFairInto`, `splitSurface`, `refineKnots`, `removeKnot`, `makeBrep`, `writeStep`); the measures are geom's `boundaryContinuity` and the tips study's `foldScan`. Commands in section 6.
+
+### 3.1 The body: exact ties fold the tuck; per-column ties do not, and cost G1
+
+The four ways of building the body (two kinds of tie, two ways of weighing each piece's bending energy), measured on the body's stretch (s 0.05 to 0.95), with the fold test's grid run geometrically to both cap seams:
+
+**Table 3.1: the natural speed ratio at each seam** (M, `PATCH_PART=body`): how much faster the right piece's own lines ask it to run, at the seam, than the left piece's, over the body's columns.
+
+| Seam                       | Smallest | Median | Largest | Where the largest is |
+| -------------------------- | -------: | -----: | ------: | -------------------- |
+| band edge (deck to rail)   |    0.024 |  0.074 |   0.178 | s 0.055 (nose seam)  |
+| apex (rail to tuck)        |    0.850 |  0.976 |   5.557 | s 0.946 (tail seam)  |
+| tuck edge (tuck to bottom) |    7.849 | 22.596 |  53.972 | s 0.946              |
+
+The ratio across each seam changes by a factor of about 7 along the body (7.4 at the band edge, 6.5 at the apex, 6.9 at the tuck edge). An exact tie fixes it at one value.
+
+**Table 3.2: the body, four constructions** (M, `PATCH_PART=body`; flips are pairs of neighbouring samples whose normals are more than 90 degrees apart, of about 285,000 samples a piece; G1 the largest angle between the two sides' normals along the seam, G2 the largest jump of the curvature across it).
+
+| Ties, energy           |  Deck | Deck rail | Tuck                            | Bottom | Band edge G1 / G2                  | Apex G1 / G2      | Tuck edge G1 / G2                  |
+| ---------------------- | ----: | --------: | ------------------------------- | -----: | ---------------------------------- | ----------------- | ---------------------------------- |
+| exact, parametric      |     0 |         0 | **54 flips, s 0.937 to 0.950**  |      0 | 7.0e-11 deg / 1.1e-11 1/cm         | 3.5e-11 / 3.0e-11 | 1.5e-10 / 1.3e-10                  |
+| exact, scaled          |     0 |         0 | **242 flips, s 0.928 to 0.950** |      0 | 7.6e-11 / 1.3e-11                  | 9.2e-11 / 2.2e-11 | 7.6e-11 / 5.2e-11                  |
+| per column, parametric |     0 |         0 | **27 flips, s 0.931 to 0.950**  |      0 | 0.085 deg / 2.6e-4                 | 3.8e-11 / 0.0049  | 0.0092 / 3.3e-4                    |
+| **per column, scaled** | **0** |     **0** | **0**                           |  **0** | **0.103 deg** (rms 0.024) / 0.0105 | 3.0e-11 / 0.0073  | **0.066 deg** (rms 0.015) / 0.0069 |
+
+What it shows:
+
+- **With exact ties the tuck folds near the tail**, the tips study's tuck fold (D: s 0.929 to 1 in the one net) inside the body's stretch here, with either energy. The tie is exact (G1 and G2 to 1e-10), so the seams are perfect and the surface is not: the tuck piece, about 1 mm wide there (M, `PATCH_PART=tuckdiag`), runs backwards between its lines (its derivative across points against its own chord, -0.99 of it, from s 0.9305 on).
+- **Per-column ratios alone do not cure it** (27 flips): with every piece's energy integrated in its own `v`, the 25 cm deck and bottom pieces outweigh the 1 mm tuck, whose shape is then decided by its neighbours' (M, the same diagnosis).
+- **Per-column ratios with each piece's energy weighed by its own size (scaled) give a fold-free body**, tuck included, to s 0.95. The price: **the band edge is G1 only to 0.103 degrees** (rms 0.024) and the tuck edge to 0.066, against the plan's 0.05 (`CLEAN_BUDGET.g1Degrees`); the curvature across jumps by up to 0.01 1/cm (today's step at the band edge: about 4 1/cm, D). The apex stays G1 exactly, because both sides of it are vertical there by construction.
+- So the owner's "UV would vary too much" is **measured**: the speed across the band edge and the tuck edge must change by a factor of 7 along the board, and only a construction that lets it change per column (inexactly) keeps the tuck from folding. Per-element sheets give that freedom; they do not give it exactly.
+
+The construction meets its lines and ties to 2e-8 to 3e-8 cm (M): looser than the paper's 1.7e-13, because the ties' coefficients (one-sided second derivatives at a triple knot, up to about 6e4) scale the rows; still five orders below the budget's 0.05 mm.
+
+### 3.2 The caps
+
+**Table 3.3: the caps** (M, `PATCH_PART=caps`, on the per-column, scaled body).
+
+|                                                               | Nose cap                                                                                  | Tail cap                                                   |
+| ------------------------------------------------------------- | ----------------------------------------------------------------------------------------- | ---------------------------------------------------------- |
+| Controls                                                      | 46 x 17 = 782                                                                             | 42 x 17 = 714                                              |
+| Factor, solve (cold)                                          | 42 ms, 1.8 ms                                                                             | 31 ms, 1.5 ms                                              |
+| Conditions met to                                             | 1.7e-10 cm                                                                                | 2.3e-10 cm                                                 |
+| Tip knot of the apex line removed (C1 by symmetry), deviation | 5.4e-14 cm                                                                                | 3.4e-15 cm                                                 |
+| Folds (flips), the grid run to both ends in u, then in w      | 46 and 74 (upper), 48 and 82 (lower), **all within 1.4e-6 of a corner in u, 3.2e-6 in w** | 30 and 96, 6 and 76, **all within 5e-7 in u, 1.1e-5 in w** |
+| Folds anywhere else                                           | none                                                                                      | none                                                       |
+
+**Table 3.4: the cap seams** (M; G1 in degrees, G2 in 1/cm; the distance is from the nearer end of the seam, which is a three-sheet corner, or for the apex a four-sheet point).
+
+| Seam                      | G0 gap (cm) | G1 at the corner | G1 beyond 0.1 cm | G1 beyond 1 cm | G2 beyond 1 cm |
+| ------------------------- | ----------: | ---------------: | ---------------: | -------------: | -------------: |
+| nose: deck end            |     1.1e-13 |            122.6 |            0.085 |        5.7e-12 |        1.7e-13 |
+| nose: deck rail ends      |     6.1e-14 |            122.6 |            1.228 |              0 |              0 |
+| nose: tuck ends           |     4.3e-14 |            178.0 |            1.606 |              0 |              0 |
+| nose: bottom end          |     8.5e-14 |            178.0 |            0.294 |        7.7e-12 |        2.5e-13 |
+| nose: apex round the tip  |     4.3e-14 |          7.7e-11 |          7.7e-11 |        7.7e-11 |        3.7e-11 |
+| tail: deck end            |     4.0e-15 |            148.5 |            3.745 |        4.9e-13 |        6.6e-14 |
+| tail: deck rail ends      |     3.8e-15 |            148.5 |            2.161 |              0 |              0 |
+| tail: tuck ends           |     5.4e-15 |            167.0 |          5.8e-13 |              0 |              0 |
+| tail: bottom end          |     4.2e-15 |            167.0 |            2.068 |        5.3e-13 |        3.9e-14 |
+| tail: apex round the tail |     2.1e-15 |          7.3e-12 |          6.3e-12 |        2.8e-12 |        2.9e-12 |
+
+**Table 3.5: the three-sheet corners** (M; the largest angle between normals of the three sheets at points `eps` from the corner, seven directions into each sheet).
+
+| Corner                                 | eps 1 cm | 0.1 cm | 0.01 cm | 0.001 cm | 1e-4 cm |
+| -------------------------------------- | -------: | -----: | ------: | -------: | ------: |
+| nose, band edge (deck, deck rail, cap) |      6.4 |   0.74 |    0.26 |     0.74 |    11.2 |
+| nose, tuck edge (tuck, bottom, cap)    |      9.9 |   1.82 |    0.81 |     0.79 |    0.79 |
+| tail, band edge                        |     21.4 |   4.96 |    4.55 |     4.47 |    2.95 |
+| tail, tuck edge                        |     12.3 |   2.35 |    2.16 |     2.21 |    2.60 |
+
+What it shows:
+
+- **Away from the eight corners, every cap seam is G1 and G2 to rounding**, and the apex round both tips too: the caps do what the ties promise. The outline is an edge of the solid all the way round.
+- **At the eight corners the surface is not G1**: the normal's spread does not shrink as the distance does; it settles at 0.3 to 0.8 degrees at the nose and 2 to 4.5 degrees at the tail. Along the cap seams the angle is over 1 degree within 1 mm of a corner (up to 3.7 at the tail) and back to rounding within 1 cm.
+- **The cap itself folds within a few micrometres of each corner** (1e-6 of its parameter): its corner is a straight angle (section 2), and the fair solve's choice for the corner block turns the sheet over in a sliver there. It is small, but it is a fold, and a shaper's CAM would not care while a CAD kernel's offset might.
+- Fixing the corners needs the local construction named in section 2 (ties that shear and vary near the corner, extra knots); with cubic sheets it can give G1, not G2.
+- **What the caps let go of** (the contours, band and tuck edges inside the caps) is measured in section 3.4.
+
+### 3.3 Control points
+
+### 3.4 Distance from today's board
+
+### 3.5 Edit time
+
+### 3.6 STEP
+
 ## 4. One net against one surface per element (stage 4)
 
 ## 5. The notch, the lips, two halves (stage 5)
