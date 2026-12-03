@@ -23,12 +23,14 @@ import {
 import type { NurbsSurface } from '@openshaper/geom';
 import { describe, expect, it } from 'vitest';
 import { linePointsOf } from './test-support/clean-net';
+import { acrossSeams, alongSeams, mirrorSeam } from './test-support/fit-seams';
 import { runProbe } from './test-support/clean-probe';
 import type { ContourKind, KChoice, Probe, ProbeOptions } from './test-support/clean-probe';
 import {
   bezierBlend,
   bezierPanel,
   columnSpread,
+  capSolverOf,
   fairCap,
   foldScan,
   rangesOf,
@@ -65,11 +67,40 @@ const CAPS: Record<
     readonly stringers?: 'exact' | 'heights';
     /** Sample holds per cap instead of exact lines. */
     readonly holds?: number;
+    /** Soft pull toward the lines in the caps. */
+    readonly pull?: number;
     /** Cap extents in s instead of column counts: the nose cap up to `noseS`, the tail cap from `tailS`. */
     readonly noseS?: number;
     readonly tailS?: number;
   }
 > = {
+  'cap s 0.05/0.78 holds 12 pull 1e2': {
+    base: 'paper',
+    nose: 0,
+    tail: 0,
+    noseS: 0.05,
+    tailS: 0.78,
+    holds: 12,
+    pull: 1e2,
+  },
+  'cap s 0.05/0.78 holds 12 pull 1e4': {
+    base: 'paper',
+    nose: 0,
+    tail: 0,
+    noseS: 0.05,
+    tailS: 0.78,
+    holds: 12,
+    pull: 1e4,
+  },
+  'cap s 0.05/0.78 holds 12 pull 1e6': {
+    base: 'paper',
+    nose: 0,
+    tail: 0,
+    noseS: 0.05,
+    tailS: 0.78,
+    holds: 12,
+    pull: 1e6,
+  },
   'cap s 0.05/0.97 holds 12': {
     base: 'paper',
     nose: 0,
@@ -449,6 +480,128 @@ study('clean model: the tips', () => {
     600_000,
   );
 
+  it.runIf(PART === 'capcost')(
+    'a cap: the lines it lets go, its seams, its solve times (TIPS_CAPV, a CAPS name)',
+    () => {
+      const name = env('TIPS_CAPV', 'cap s 0.05/0.78 holds 12');
+      const cap = CAPS[name]!;
+      const p = runProbe({ ...base(), ...VARIANTS[cap.base]! });
+      const v = vOf(p);
+      const kn = p.K.knots;
+      const nK = p.K.count;
+      let nose = cap.nose;
+      let tail = cap.tail;
+      if (cap.noseS !== undefined) {
+        nose = 0;
+        while (nose < nK && kn[nose + 1]! < cap.noseS) nose++;
+      }
+      if (cap.tailS !== undefined) {
+        tail = 0;
+        while (tail < nK && kn[nK - tail + 2]! > cap.tailS) tail++;
+      }
+      const opts = {
+        nose,
+        tail,
+        vApex: v.apex,
+        ...(cap.holds !== undefined ? { holds: cap.holds } : {}),
+        ...(cap.stringers ? { stringers: cap.stringers } : {}),
+        ...(cap.pull !== undefined
+          ? { pull: cap.pull, lineVs: p.across.lines.map((l) => l.v) }
+          : {}),
+      };
+      const t0 = performance.now();
+      const cs = capSolverOf(p.net, opts);
+      const t1 = performance.now();
+      const S = cs.solve();
+      const t2 = performance.now();
+      const reps: number[] = [];
+      for (let r = 0; r < 55; r++) {
+        const a = performance.now();
+        cs.solve();
+        if (r >= 5) reps.push(performance.now() - a);
+      }
+      reps.sort((a, b) => a - b);
+      const sNose = nose > 0 ? kn[nose + 1]! : 0;
+      const sTail = tail > 0 ? kn[nK - tail + 2]! : 1;
+      const L = p.layout.sEnd;
+      const out: string[] = [
+        `### ${env('CLEAN_BOARD', 'shortboard')}, ${name}: nose cap ${nose} columns to s ${sNose.toFixed(4)} (${(sNose * L).toFixed(1)} cm of outline), tail cap ${tail} columns from s ${sTail.toFixed(4)} (${((1 - sTail) * L).toFixed(1)} cm)`,
+        '',
+        `Cap solve: factor ${(t1 - t0).toFixed(1)} ms, first solve ${(t2 - t1).toFixed(1)} ms, re-solve median ${reps[25]!.toFixed(2)} ms (p95 ${reps[47]!.toFixed(2)}); unknowns ${cs.solver.dofCount}; controls per half ${S.u.count * S.v.count}`,
+        '',
+        '| Line | In the nose cap: max distance from the line (mm) | In the tail cap |',
+        '| --- | ---: | ---: |',
+      ];
+      // how far each line's iso moves in each cap, against the uncapped net (which carries it exactly)
+      for (const l of p.across.lines) {
+        const dev = (a: number, b: number): number => {
+          let w = 0;
+          for (let q = 0; q <= 2000; q++) {
+            const s = a + ((b - a) * q) / 2000;
+            const A = surfacePoint(S, s, l.v);
+            const B = surfacePoint(p.net, s, l.v);
+            w = Math.max(w, Math.hypot(A.x - B.x, A.y - B.y, A.z - B.z));
+          }
+          return w;
+        };
+        out.push(
+          `| ${l.name} | ${nose > 0 ? (10 * dev(0, sNose)).toFixed(3) : '-'} | ${tail > 0 ? (10 * dev(sTail, 1)).toFixed(3) : '-'} |`,
+        );
+      }
+      // seams: the caps' seams are knots of the same net; every knot in the caps; lines across in the caps
+      const vs = Array.from({ length: 31 }, (_, j) => (v.end * (j + 0.5)) / 31);
+      const seamKnots = [...(nose > 0 ? [sNose] : []), ...(tail > 0 ? [sTail] : [])];
+      const capKnots = [
+        ...new Set(Array.from(kn).filter((x) => (x > 0 && x <= sNose) || (x < 1 && x >= sTail))),
+      ];
+      const r1 = alongSeams(
+        S,
+        seamKnots.map((x) => ({ name: `seam ${x}`, s: x })),
+        vs,
+      );
+      const r2 = alongSeams(
+        S,
+        capKnots.map((x) => ({ name: `k ${x}`, s: x })),
+        vs,
+      );
+      const mx = (rs: readonly { angle: number; curvature: number; degenerate: number }[]) =>
+        `${Math.max(0, ...rs.map((r) => r.angle)).toExponential(1)} deg, ${Math.max(0, ...rs.map((r) => r.curvature)).toExponential(1)} 1/cm (${rs.reduce((a, r) => a + r.degenerate, 0)} degenerate)`;
+      const lines = p.across.lines.slice(1, -1).map((l) => ({ name: l.name, v: l.v }));
+      const inNose = nose > 0 ? acrossSeams(S, lines, 41, [1e-4, sNose]) : [];
+      const inTail = tail > 0 ? acrossSeams(S, lines, 41, [sTail, 1 - 1e-4]) : [];
+      const mir = [
+        ...(nose > 0
+          ? [
+              mirrorSeam(S, 'nose crossing, whole column', 'u', 0, [1e-3, v.end - 1e-3], 400),
+              mirrorSeam(S, 'deck stringer in the nose cap', 'v', 0, [1e-3, sNose], 400),
+              mirrorSeam(S, 'bottom stringer in the nose cap', 'v', v.end, [1e-3, sNose], 400),
+            ]
+          : []),
+        ...(tail > 0
+          ? [
+              mirrorSeam(S, 'tail crossing, whole column', 'u', 1, [1e-3, v.end - 1e-3], 400),
+              mirrorSeam(S, 'deck stringer in the tail cap', 'v', 0, [sTail, 1 - 1e-3], 400),
+              mirrorSeam(S, 'bottom stringer in the tail cap', 'v', v.end, [sTail, 1 - 1e-3], 400),
+            ]
+          : []),
+      ];
+      out.push(
+        '',
+        '| Seam (knotContinuity; mirrors by the normal against its mirror) | G1, G2 |',
+        '| --- | --- |',
+        `| the caps' seams with the body (${seamKnots.length} knots, 31 isos each) | ${mx(r1)} |`,
+        `| every knot inside the caps (${capKnots.length}) | ${mx(r2)} |`,
+        `| every line across, inside the nose cap | ${mx(inNose)} |`,
+        `| every line across, inside the tail cap | ${mx(inTail)} |`,
+        ...mir.map((r) => `| mirror: ${r.name} | ${mx([r])} |`),
+        '',
+      );
+      emit('tips-capcost.md', out.join('\n'));
+      expect(S.u.count).toBe(p.net.u.count);
+    },
+    3_600_000,
+  );
+
   it.runIf(PART === 'folds')(
     'tip constructions: folds, poles, stringer order',
     () => {
@@ -491,6 +644,9 @@ study('clean model: the tips', () => {
               nose,
               tail,
               ...(cap.holds !== undefined ? { holds: cap.holds } : {}),
+              ...(cap.pull !== undefined
+                ? { pull: cap.pull, lineVs: p.across.lines.map((l) => l.v) }
+                : {}),
               vApex: v.apex,
               ...(cap.stringers ? { stringers: cap.stringers } : {}),
             })

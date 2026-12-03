@@ -27,7 +27,7 @@ import {
   surfaceFromHomogeneous,
   surfacePoint,
 } from '@openshaper/geom';
-import type { DofRule, LinearConstraint, NurbsSurface } from '@openshaper/geom';
+import type { DofRule, FairSolver, LinearConstraint, NurbsSurface } from '@openshaper/geom';
 import type { PanelAt } from './clean-net';
 
 /** The fold test's s grid: uniform plus geometric runs toward both tips, ascending. */
@@ -260,6 +260,13 @@ export interface CapOptions {
    * their control points, or `'heights'` their heights only, their x then faired with the rest.
    */
   readonly stringers?: 'exact' | 'heights';
+  /**
+   * A soft pull toward the lines inside the caps: every line's point on `S` (which carries the
+   * lines exactly) at 24 s per cap, with this weight against the bending energy (default 0).
+   */
+  readonly pull?: number;
+  /** v of every line, for `pull`. */
+  readonly lineVs?: readonly number[];
 }
 
 /**
@@ -278,6 +285,18 @@ export interface CapOptions {
  * the sheet is the smoothest one that meets the rest.
  */
 export function fairCap(S: NurbsSurface, o: CapOptions): NurbsSurface {
+  return capSolverOf(S, o).solve();
+}
+
+/** A cap's factored solve: `solve()` re-solves with the held values read off `S` again. */
+export interface CapSolver {
+  readonly solver: FairSolver;
+  readonly values: Float64Array;
+  readonly solve: () => NurbsSurface;
+}
+
+/** {@link fairCap}'s set-up, kept for re-solves (the factor depends only on the net's layout). */
+export function capSolverOf(S: NurbsSurface, o: CapOptions): CapSolver {
   const nu = S.u.count;
   const nv = S.v.count;
   const cp = (i: number, j: number): number => i * nv + j;
@@ -410,12 +429,28 @@ export function fairCap(S: NurbsSurface, o: CapOptions): NurbsSurface {
     }
   }
   const dof = makeDofMap(S, rules);
+  const params: number[] = [];
+  const points: number[] = [];
+  if ((o.pull ?? 0) > 0 && o.lineVs !== undefined) {
+    for (const [a, b] of spans)
+      for (let k = 0; k <= 24; k++) {
+        const s = a + ((b - a) * k) / 24;
+        for (const v of o.lineVs) {
+          const P = surfacePoint(S, s, v);
+          params.push(s, v);
+          points.push(P.x, P.y, P.z);
+        }
+      }
+  }
   const r = prepareFairSolver({
     target: S,
     dof,
     fairness: { bend: 1, on: 'shape' },
     stiffness: 0,
     constraints,
+    ...(params.length > 0
+      ? { data: { params, points, weights: new Float64Array(params.length / 2).fill(o.pull!) } }
+      : {}),
   });
   if (!r.ok) throw new Error(`cap solver: ${r.issues.map((i) => i.message).join('; ')}`);
   const values = new Float64Array(3 * constraints.length);
@@ -425,6 +460,12 @@ export function fairCap(S: NurbsSurface, o: CapOptions): NurbsSurface {
     values[3 * k + 2] = P.z;
   });
   const cw = new Float64Array(S.cw.length);
-  solveFairInto(r.value, values, cw);
-  return surfaceFromHomogeneous({ u: S.u, v: S.v, cw });
+  return {
+    solver: r.value,
+    values,
+    solve: () => {
+      solveFairInto(r.value, values, cw);
+      return surfaceFromHomogeneous({ u: S.u, v: S.v, cw });
+    },
+  };
 }
