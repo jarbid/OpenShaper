@@ -45,7 +45,7 @@ import { measureNet, REGIONS } from './test-support/fit-measure';
 import { kernelOf } from './test-support/strip';
 import { studyBoard } from './test-support/boards';
 import type { Cap } from './test-support/clean-patches';
-import type { Chain, ChainMetric, TieKind } from './test-support/clean-patches';
+import type { Chain, ChainMetric, TieKind, TieOrders } from './test-support/clean-patches';
 import { fairCap, foldGrid, foldScan } from './test-support/clean-tips';
 import type { FoldRange } from './test-support/clean-tips';
 import { CLEAN_BUDGET } from './test-support/clean-budget';
@@ -400,6 +400,166 @@ study('clean model: one surface per element', () => {
       }
       emit('patches-body.md', out.join('\n') + '\n');
       expect(chains.length).toBe(kinds.length * metrics.length);
+    },
+    1_200_000,
+  );
+
+  it.runIf(PART === 'crease')(
+    'a seam without its curvature tie at the thin tuck: does the plain-energy fold go (crease-probe.md)',
+    () => {
+      const o = base();
+      const p = runProbe(o);
+      const [sn, st] = CUTS;
+      const lay = chainLayout(o.gs, o.railTs, o.tuckTs);
+      const K = p.K;
+      const onset = Number(env('CREASE_FROM', '0.9'));
+      const greville = (i: number): number =>
+        (K.knots[i + 1]! + K.knots[i + 2]! + K.knots[i + 3]!) / 3;
+      // The first masked column, and the knot where its basis function starts: before that knot
+      // the surface does not depend on any masked column, so it must equal the base's exactly.
+      let first = 0;
+      while (greville(first) < onset) first++;
+      const untouched = K.knots[first]!;
+      const both: TieOrders = [1, 2];
+      const cells: { name: string; metric: ChainMetric; keep?: readonly TieOrders[] }[] = [
+        { name: '0 base, plain energy', metric: 'parametric' },
+        { name: '0s base, scaled energy', metric: 'scaled' },
+        {
+          name: '1 tuck edge keeps the tangent tie only',
+          metric: 'parametric',
+          keep: [both, both, [1]],
+        },
+        {
+          name: '2 apex and tuck edge keep the tangent tie only',
+          metric: 'parametric',
+          keep: [both, [1], [1]],
+        },
+        {
+          name: '3 apex and tuck edge keep no tie',
+          metric: 'parametric',
+          keep: [both, [], []],
+        },
+      ];
+      type Reading = ReturnType<typeof seamReading>;
+      const read = (net: NurbsSurface, a: number, b: number): Reading[] => {
+        const faces = bodyFaces(net, a, b);
+        return [0, 1, 2].map((k) => seamReading(faces[k]!, 'v1', faces[k + 1]!, 'v0'));
+      };
+      const same = (x: Reading, y: Reading): boolean =>
+        x.angle === y.angle &&
+        x.at === y.at &&
+        x.curv === y.curv &&
+        x.curvAt === y.curvAt &&
+        x.gap === y.gap &&
+        x.rmsAngle === y.rmsAngle;
+      const seamNames = [
+        'band edge (deck / deck rail)',
+        'apex (deck rail / tuck)',
+        'tuck edge (tuck / bottom)',
+      ];
+      const out: string[] = [
+        `### ${o.board}: body s ${sn} to ${st}, per-column ties. The masked stretch is the columns with s at least ${onset} (column ${first} of ${K.count}, s ${f(greville(first), 4)}). Before the knot at s ${f(untouched, 4)} the surface does not depend on them: window A is s ${sn} to ${f(untouched, 4)}, window B is ${f(untouched, 4)} to ${st}.`,
+        '',
+      ];
+      interface Summary {
+        readonly name: string;
+        readonly masked: boolean;
+        readonly flips: number;
+        readonly tuckFlips: number;
+        readonly planWrong: number;
+        readonly residual: number;
+        readonly a: Reading[];
+        readonly b: Reading[];
+      }
+      const summaries: Summary[] = [];
+      for (const c of cells) {
+        const ch = buildChain(
+          p.builder,
+          lay,
+          'column',
+          [sn, st],
+          c.metric,
+          c.keep === undefined ? undefined : { from: onset, keep: c.keep },
+        );
+        if (summaries.length === 0) {
+          out.push(
+            'Tuck plan width (apex to tuck edge), from the base cell',
+            '',
+            '| s | width (mm) |',
+            '| ---: | ---: |',
+          );
+          for (const s of [0.8, 0.85, 0.9, 0.92, 0.93, 0.95]) {
+            const P0 = surfacePoint(ch.net, s, 2);
+            const P1 = surfacePoint(ch.net, s, 3);
+            out.push(`| ${s} | ${f(10 * Math.hypot(P1.x - P0.x, P1.y - P0.y))} |`);
+          }
+          out.push('');
+        }
+        out.push(
+          `#### cell ${c.name}; factor ${ch.ms.factor.toFixed(1)} ms, ${K.count} columns ${ch.ms.columns.toFixed(1)} ms; largest constraint residual ${ch.residual.toExponential(1)} cm`,
+          '',
+        );
+        const reads = foldScan(ch.net, CHAIN_RANGES, gridOn(sn, st));
+        out.push(
+          '| Piece | Plan Jacobian wrong | Normal flips | Skipped | Stretches of s with a finding |',
+          '| --- | ---: | ---: | ---: | --- |',
+        );
+        for (const r of reads)
+          out.push(
+            `| ${r.name} | ${r.planWrong} | ${r.flips} | ${r.skipped} | ${r.runs.length === 0 ? '-' : r.runs.map(([a, b]) => `${f(a, 4)}-${f(b, 4)}`).join(', ')} |`,
+          );
+        out.push('');
+        const a = read(ch.net, sn, untouched);
+        const b = read(ch.net, untouched, st);
+        out.push(
+          '| Seam | Window | G0 gap (cm) | G1: max normal angle (deg), at s | rms (deg) | G2: max curvature jump (1/cm), at s |',
+          '| --- | --- | ---: | --- | ---: | --- |',
+        );
+        for (const [w, rs] of [
+          ['A', a],
+          ['B', b],
+        ] as const)
+          rs.forEach((r, k) =>
+            out.push(
+              `| ${seamNames[k]} | ${w} | ${f(r.gap)} | ${f(r.angle, 4)}, ${f(r.at, 4)} | ${f(r.rmsAngle, 4)} | ${f(r.curv, 4)}, ${f(r.curvAt, 4)} |`,
+            ),
+          );
+        out.push('');
+        summaries.push({
+          name: c.name,
+          masked: c.keep !== undefined,
+          flips: reads.reduce((n, r) => n + r.flips, 0),
+          tuckFlips: reads.find((r) => r.name === 'tuck +')?.flips ?? 0,
+          planWrong: reads.reduce((n, r) => n + r.planWrong, 0),
+          residual: ch.residual,
+          a,
+          b,
+        });
+      }
+      // The pre-registered rules (docs/design/crease-probe.md, section 4), read by the code.
+      const base0 = summaries[0]!;
+      out.push(
+        '#### The rules of section 4, as read by the code',
+        '',
+        '| Cell | Flips (all pieces) | Tuck flips | Plan Jacobian faults | P1 fold | P2 window A equals the base | G1 apex, window B (deg) | G1 tuck edge, window B (deg) | P3 G1 | Residual (cm) | P5 |',
+        '| --- | ---: | ---: | ---: | --- | --- | ---: | ---: | --- | ---: | --- |',
+      );
+      for (const s of summaries) {
+        const p1 = s.flips === 0 && s.planWrong === 0;
+        const p2 = s.a.every((r, k) => same(r, base0.a[k]!));
+        const p3 = [1, 2].every(
+          (k) => s.b[k]!.angle <= Math.max(base0.b[k]!.angle, CLEAN_BUDGET.g1Degrees),
+        );
+        const p5 = s.residual <= 5e-8;
+        out.push(
+          `| ${s.name} | ${s.flips} | ${s.tuckFlips} | ${s.planWrong} | ${p1 ? 'pass' : 'fail'} | ${s.masked ? (p2 ? 'pass' : 'fail') : '-'} | ${f(s.b[1]!.angle, 4)} | ${f(s.b[2]!.angle, 4)} | ${s.masked ? (p3 ? 'pass' : 'fail') : '-'} | ${s.residual.toExponential(1)} | ${p5 ? 'pass' : 'fail'} |`,
+        );
+      }
+      out.push('');
+      emit('patches-crease.md', out.join('\n') + '\n');
+      expect(summaries.length).toBe(cells.length);
+      // P5: a misaligned values array, or a masked solve that lost its lines, shows here
+      for (const s of summaries) expect(s.residual).toBeLessThanOrEqual(5e-8);
     },
     1_200_000,
   );

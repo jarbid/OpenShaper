@@ -177,12 +177,27 @@ function oneSided(V: ClampedBasis, v: number, side: 'left' | 'right'): [number, 
   return r;
 }
 
-/** The raw rows of the tie at seam `v` with ratio `lam`: three per order, zero right-hand side. */
-function tieRows(V: ClampedBasis, v: number, lam: number): LinearConstraint[] {
+/** The tie orders a seam holds: 1 the tangent rows, 2 the curvature rows. */
+export type TieOrders = readonly (1 | 2)[];
+
+/** Every tie: what every seam holds unless a study says otherwise. */
+const ALL_ORDERS: TieOrders = [1, 2];
+
+/**
+ * The raw rows of the tie at seam `v` with ratio `lam`: three per order held (`orders`, both by
+ * default), zero right-hand side. A seam that holds fewer orders is the study's proxy for a
+ * crease with angle 0 (docs/design/crease-probe.md).
+ */
+export function tieRows(
+  V: ClampedBasis,
+  v: number,
+  lam: number,
+  orders: TieOrders = ALL_ORDERS,
+): LinearConstraint[] {
   const L = oneSided(V, v, 'left');
   const R = oneSided(V, v, 'right');
   const rows: LinearConstraint[] = [];
-  for (const order of [1, 2] as const) {
+  for (const order of orders) {
     const f = order === 1 ? lam : lam * lam;
     const acc = new Map<number, number>();
     for (const [cp, d1, d2] of R) acc.set(cp, (acc.get(cp) ?? 0) + (order === 1 ? d1 : d2));
@@ -195,6 +210,20 @@ function tieRows(V: ClampedBasis, v: number, lam: number): LinearConstraint[] {
     }
   }
   return rows;
+}
+
+/**
+ * The two raw rows that make the left-hand derivative at seam `v` vertical (its x and y parts
+ * zero): the apex's rule on the rail side, which the tangent tie otherwise carries over from the
+ * tuck side's own constraint.
+ */
+function leftVerticalRows(V: ClampedBasis, v: number): LinearConstraint[] {
+  const L = oneSided(V, v, 'left');
+  return ([0, 1] as const).map((axis) => ({
+    kind: 'raw' as const,
+    terms: L.filter(([, d1]) => d1 !== 0).map(([cp, d1]) => ({ cp, axis, coeff: d1 })),
+    rhs: 0,
+  }));
 }
 
 /**
@@ -241,12 +270,14 @@ export function chainReference(lay: ChainLayout, pts: Float64Array): Float64Arra
 
 /**
  * A column's fair solve for seam ratios `lams` (one per seam); with `ref` (a column's
- * {@link chainReference}) the energy is geom's scaled metric on that reference's speeds.
+ * {@link chainReference}) the energy is geom's scaled metric on that reference's speeds. `keep`
+ * lists, per seam, the tie orders it holds (every order by default; see {@link CreaseSpec}).
  */
 export function chainSolver(
   lay: ChainLayout,
   lams: readonly number[],
   ref?: Float64Array,
+  keep?: readonly TieOrders[],
 ): FairSolver {
   const V = lay.V;
   const target = makeCurve({ dim: 3, basis: V, points: ref ?? new Float64Array(V.count * 3) });
@@ -272,7 +303,9 @@ export function chainSolver(
   const constraints: LinearConstraint[] = [
     ...lay.lineV.map((t) => ({ kind: 'point' as const, t, value: { x: 0, y: 0, z: 0 } })),
     { kind: 'tangentDirection', t: 2, direction: { x: 0, y: 0, z: 1 } },
-    ...SEAMS.flatMap((v, k) => tieRows(V, v, lams[k]!)),
+    ...SEAMS.flatMap((v, k) => tieRows(V, v, lams[k]!, keep?.[k])),
+    // without the apex's tangent tie the rail side no longer inherits its vertical tangent
+    ...(keep?.[1] !== undefined && !keep[1].includes(1) ? leftVerticalRows(V, SEAMS[1]) : []),
   ];
   const r = prepareFairSolver({
     target,
@@ -308,11 +341,24 @@ export function naturalLams(lay: ChainLayout, pts: Float64Array): number[] {
   });
 }
 
+/**
+ * A stretch of columns, from s `from` on (by each column's Greville abscissa), whose seams hold
+ * only some of their ties: `keep` has one entry per seam (band edge, apex, tuck edge). A study
+ * of what a crease seam would not need (docs/design/crease-probe.md); without it every column
+ * holds every tie.
+ */
+export interface CreaseSpec {
+  readonly from: number;
+  readonly keep: readonly TieOrders[];
+}
+
 /** The body net: every column of `K` as a chain. */
 export interface Chain {
   readonly lay: ChainLayout;
   readonly kind: TieKind;
   readonly metric: ChainMetric;
+  /** The masked stretch, if any (see {@link CreaseSpec}). */
+  readonly crease?: CreaseSpec;
   /** Seam ratios per column, `[i * 3 + seam]`. */
   readonly lams: Float64Array;
   /** The net (u on `K`, v on the chain's knots), homogeneous control points u-major. */
@@ -336,6 +382,7 @@ export function buildChain(
   kind: TieKind,
   body: [number, number],
   metric: ChainMetric = 'parametric',
+  crease?: CreaseSpec,
 ): Chain {
   const K = b.design.K;
   const nu = K.count;
@@ -374,7 +421,10 @@ export function buildChain(
     });
     for (let i = 0; i < nu; i++) for (let k = 0; k < 3; k++) lams[3 * i + k] = med[k]!;
   }
-  if (kind === 'exact' && metric === 'parametric')
+  // a masked stretch needs each column's own solver, whatever the kind
+  const keepAt = (i: number): readonly TieOrders[] | undefined =>
+    crease !== undefined && greville(i) >= crease.from ? crease.keep : undefined;
+  if (kind === 'exact' && metric === 'parametric' && crease === undefined)
     solvers.push(chainSolver(lay, [...lams.subarray(0, 3)]));
   else
     for (let i = 0; i < nu; i++)
@@ -383,6 +433,7 @@ export function buildChain(
           lay,
           [...lams.subarray(3 * i, 3 * i + 3)],
           metric === 'scaled' ? chainReference(lay, linePts[i]!) : undefined,
+          keepAt(i),
         ),
       );
   const one = solvers.length === 1;
@@ -404,6 +455,7 @@ export function buildChain(
     lay,
     kind,
     metric,
+    ...(crease !== undefined ? { crease } : {}),
     lams,
     cw,
     net: surfaceFromHomogeneous({ u: K, v: lay.V, cw }),
@@ -426,6 +478,8 @@ export function rebuildColumns(ch: Chain, b: Builder, cols: readonly number[]): 
   const values = new Float64Array(3 * chainConstraints(lay));
   const col = new Float64Array(nv * 4);
   const solvers = ch.solvers as FairSolver[];
+  const K = b.design.K;
+  const greville = (i: number): number => (K.knots[i + 1]! + K.knots[i + 2]! + K.knots[i + 3]!) / 3;
   for (const i of cols) {
     linePointsOf(b, i, pts);
     if (solvers.length > 1) {
@@ -437,6 +491,7 @@ export function rebuildColumns(ch: Chain, b: Builder, cols: readonly number[]): 
         lay,
         [...ch.lams.subarray(3 * i, 3 * i + 3)],
         ch.metric === 'scaled' ? chainReference(lay, pts) : undefined,
+        ch.crease !== undefined && greville(i) >= ch.crease.from ? ch.crease.keep : undefined,
       );
     }
     values.fill(0);
