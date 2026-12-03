@@ -4,6 +4,8 @@ Thanks for your interest! OpenShaper is a free, open-source surfboard CAD for th
 shaping community. Bug reports, board templates, file-format fixes, and shaping-domain
 feedback are all especially welcome.
 
+New to the project? Start with the [getting started guide](./docs/GETTING_STARTED.md).
+
 ## Ground rules
 
 - **License.** OpenShaper is **GPL-3.0-or-later**. By contributing, you agree your
