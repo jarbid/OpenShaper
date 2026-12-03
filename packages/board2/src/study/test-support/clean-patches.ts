@@ -441,17 +441,22 @@ function carried<C extends NurbsCurve>(c: C, a: number, b: number, c0: number, c
   return reparameterize(piece, [Math.min(c0, c1), Math.max(c0, c1)]);
 }
 
-/** The control points (x, y, z) of `c` refined onto the clamped knots `knots` (a superset of its own). */
+/**
+ * The control points (x, y, z) of `c` refined onto the clamped knots `knots` (a superset of its
+ * own). Knots that agree within 1e-9 of the domain are the same knot: carrying a curve onto a
+ * new domain (reversal, affine map) moves its knots by rounding.
+ */
 function onKnots(c: NurbsCurve<3>, knots: Float64Array): Float64Array {
-  const have = new Map<number, number>();
-  for (const k of c.basis.knots) have.set(k, (have.get(k) ?? 0) + 1);
+  const near = 1e-9;
+  const own = Array.from(c.basis.knots);
   const add: number[] = [];
-  const need = new Map<number, number>();
-  for (const k of knots) need.set(k, (need.get(k) ?? 0) + 1);
-  for (const [k, m] of need) for (let r = have.get(k) ?? 0; r < m; r++) add.push(k);
-  for (const [k, m] of have)
-    if ((need.get(k) ?? 0) < m)
-      throw new Error(`knot ${k} of the curve is not in the target knots`);
+  const used = new Uint8Array(own.length);
+  for (const k of knots) {
+    const m = own.findIndex((x, i) => !used[i] && Math.abs(x - k) < near);
+    if (m >= 0) used[m] = 1;
+    else add.push(k);
+  }
+  if (used.some((u) => u === 0)) throw new Error('a knot of the curve is not in the target knots');
   const r =
     add.length > 0
       ? refineKnots(
@@ -459,6 +464,7 @@ function onKnots(c: NurbsCurve<3>, knots: Float64Array): Float64Array {
           add.sort((x, y) => x - y),
         )
       : c;
+  if (r.basis.count * 1 !== knots.length - 4) throw new Error('refined count differs');
   const out = new Float64Array(3 * r.basis.count);
   for (let i = 0; i < r.basis.count; i++) {
     const w = r.cw[4 * i + 3]!;
@@ -499,7 +505,11 @@ export interface CapSpec {
   /** The paper's stringer lines (deck, bottom) as curves in s, for the stations. */
   readonly deckStringer: NurbsCurve<3>;
   readonly bottomStringer: NurbsCurve<3>;
-  /** Stations per side (default 4), at fractions k / (n + 1) of the way from the seam to the tip. */
+  /**
+   * Stations per side (default 3), at fractions k / (n + 1) of the way from the seam to the tip.
+   * A station nearer the tip than the cap's first knot in w past the apex conflicts with the
+   * sheet's vertical start there (4 stations do, on the Shortboard's nose).
+   */
   readonly stations?: number;
   /** Spare knots in w added in each half (default 0). */
   readonly spareW?: number;
@@ -728,7 +738,7 @@ export function buildCap(S: NurbsSurface, o: CapSpec): Cap {
     }
   }
   // stringer stations on the middle column
-  const n = o.stations ?? 4;
+  const n = o.stations ?? 3;
   for (let k = 1; k <= n; k++) {
     const f = k / (n + 1);
     const s = sc + (tip - sc) * f;
@@ -753,6 +763,11 @@ export function buildCap(S: NurbsSurface, o: CapSpec): Cap {
         target[3 * cp(i, j) + x] = (1 - t) * top[3 * i + x]! + t * bot[3 * i + x]!;
       void a;
     }
+  // geom's offsetFrom keeps the target's offset from its master off the free directions, so the
+  // row below the apex starts on the apex row itself (it may then move in z only: vertical)
+  for (let i = 0; i < half; i++)
+    if (!fixed[cp(i, ja - 1)] && fixed[cp(i, ja)])
+      for (let x = 0; x < 3; x++) target[3 * cp(i, ja - 1) + x] = target[3 * cp(i, ja) + x]!;
   for (let i = half; i < nu; i++)
     for (let j = 0; j < nw; j++) {
       const m = cp(nu - 1 - i, j);
@@ -774,6 +789,11 @@ export function buildCap(S: NurbsSurface, o: CapSpec): Cap {
   const values = Float64Array.from(held);
   const cw = new Float64Array(nu * nw * 4);
   const rep = solveFairInto(r.value, values, cw);
+  // a condition the solver had to drop would be a silent change of the construction
+  if (rep.inconsistent.length > 0)
+    throw new Error(
+      `cap: ${rep.inconsistent.length} conditions conflict (rows ${Array.from(rep.inconsistent).join(', ')})`,
+    );
   const t2 = performance.now();
   const sheet = surfaceFromHomogeneous({ u: U, v: W, cw });
   const [upper, lower] = splitSurface(sheet, 'v', 0.5);

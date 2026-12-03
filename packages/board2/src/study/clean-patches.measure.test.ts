@@ -497,7 +497,14 @@ study('clean model: one surface per element', () => {
         const sc = end === 'nose' ? sn : st;
         let cap: Cap;
         try {
-          cap = buildCap(ch.net, { end, sc, deckStringer, bottomStringer, spareW });
+          cap = buildCap(ch.net, {
+            end,
+            sc,
+            deckStringer,
+            bottomStringer,
+            spareW,
+            stations: Number(env('PATCH_STATIONS', '3')),
+          });
         } catch (e) {
           out.push(`#### ${end} cap: FAILED to build: ${(e as Error).message}`, '');
           continue;
@@ -536,8 +543,8 @@ study('clean model: one surface per element', () => {
           ['apex round the tip (upper / lower)', cap.upper, 'v1', cap.lower, 'v0'],
         ];
         out.push(
-          '| Seam | G0 gap (cm) | G1 max (deg) | G1 more than 1 cm from a corner (deg) | G1 more than 3 cm (deg) | G2 max jump (1/cm) | G2 more than 3 cm (1/cm) |',
-          '| --- | ---: | ---: | ---: | ---: | ---: | ---: |',
+          '| Seam | G0 gap (cm) | G1 max (deg) | G1 more than 0.1 cm from a corner (deg) | more than 1 cm (deg) | more than 3 cm (deg) | G2 max jump (1/cm) | G2 more than 1 cm (1/cm) | more than 3 cm (1/cm) |',
+          '| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |',
         );
         for (const [nm, A, ea, B, eb] of seams) {
           const pr = orientedProfile(A, ea, B, eb);
@@ -545,8 +552,10 @@ study('clean model: one surface per element', () => {
           const [t0, t1] = edge.basis.domain;
           const P0 = curvePoint(edge, t0) as { x: number; y: number; z: number };
           const P1 = curvePoint(edge, t1) as { x: number; y: number; z: number };
+          let g1z = 0;
           let g1a = 0;
           let g1b = 0;
+          let g2a = 0;
           let g2b = 0;
           for (let q = 0; q < pr.t.length; q++) {
             const P = curvePoint(edge, pr.t[q]!) as { x: number; y: number; z: number };
@@ -555,14 +564,18 @@ study('clean model: one surface per element', () => {
               Math.hypot(P.x - P1.x, P.y - P1.y, P.z - P1.z),
             );
             const ang = pr.normalAngle[q]! * DEG;
-            if (dc > 1) g1a = Math.max(g1a, ang);
+            if (dc > 0.1) g1z = Math.max(g1z, ang);
+            if (dc > 1) {
+              g1a = Math.max(g1a, ang);
+              g2a = Math.max(g2a, pr.curvatureMismatch[q]!);
+            }
             if (dc > 3) {
               g1b = Math.max(g1b, ang);
               g2b = Math.max(g2b, pr.curvatureMismatch[q]!);
             }
           }
           out.push(
-            `| ${nm} | ${f(pr.max.gap)} | ${f(pr.max.normalAngle * DEG, 4)} | ${f(g1a, 4)} | ${f(g1b, 4)} | ${f(pr.max.curvatureMismatch, 4)} | ${f(g2b, 4)} |`,
+            `| ${nm} | ${f(pr.max.gap)} | ${f(pr.max.normalAngle * DEG, 4)} | ${f(g1z, 4)} | ${f(g1a, 4)} | ${f(g1b, 4)} | ${f(pr.max.curvatureMismatch, 4)} | ${f(g2a, 4)} | ${f(g2b, 4)} |`,
           );
         }
         out.push('');
