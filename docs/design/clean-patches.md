@@ -333,6 +333,25 @@ With `K` rebuilt for the body alone (Table 1.1: the band edge needs 28 controls 
 
 ### 3.4 Distance from today's board
 
+The body by the paper's own measure (`measureNet`, held out, both ways, its regions; kept to the body's x range, with the paper's net measured on the same range beside); the caps both ways against today's view mesh (exact at the loop samples, straight between them, so its chord error is inside these numbers; the paper's net measured the same way beside, over the same stretch of s).
+
+**Table 3.8: distance from today, mm** (M, `PATCH_PART=import`; max / p99, today to the new surface; then the new surface to today, max / p99).
+
+| Region                   | Per element, per-column ties (cuts 0.05 / 0.95) | Per element, exact ties (cuts 0.05 / 0.92, section 3.7) | The paper's one net, same range |
+| ------------------------ | ----------------------------------------------- | ------------------------------------------------------- | ------------------------------- |
+| body                     | 0.239 / 0.046; 0.112 / 0.055                    | 0.168 / 0.089; 0.175 / 0.097                            | 0.146 / 0.071; 0.091 / 0.064    |
+| keys                     | 0.193 / 0.053; 0.103 / 0.057                    | 0.115 / 0.078; 0.123 / 0.102                            | 0.107 / 0.066; 0.076 / 0.064    |
+| band edge                | 0.215 / 0.122; 0.072 / 0.069                    | **0.280 / 0.252; 0.288 / 0.262**                        | 0.196 / 0.123; 0.066 / 0.057    |
+| apex                     | **0.047 / 0.044**; 0.046 / 0.044                | 0.103 / 0.065; 0.104 / 0.083                            | 0.195 / 0.133; 0.189 / 0.162    |
+| stringer                 | 0.003; 0.014                                    | 0.003; 0.014                                            | 0.003; 0.014                    |
+| nose cap (11 cm of outline) | **1.669 / 1.644; 1.627 / 0.846**             | **1.599 / 1.528; 1.509 / 0.779**                        | 1.295 / 0.899; 0.361 / 0.275    |
+| tail cap                 | **3.199 / 3.143; 2.410 / 1.759** (10 cm)        | **4.755 / 4.692; 3.759 / 3.056** (16 cm)                | 2.291 / 1.587; 0.443 / 0.366    |
+
+What it shows:
+
+- **In the body the import cost is the paper's**, within 0.1 mm either way: 0.1 to 0.3 mm. The per-column body is closer at the apex (0.05 against 0.2 mm), the exact one farther at the band edge (0.29 against 0.07): its single speed ratio at the band edge fits some columns worse.
+- **The caps are 1.5 to 3.8 mm from today** (the surface to today), against 0.3 to 0.4 mm for the paper's net over the same stretch. That is the price of letting go of the lines inside the caps (the contours, the band and tuck edges): the cap is the smoothest sheet between its seams, the outline and three stations on the stringer, not the shaper's nose. The longer tail cap (16 cm) is the farthest. A cap that kept more of the lines (each as a condition of the cap's solve) is the obvious next step; the tips study's faired caps (D) lost the lines too and folded again when pulled back to them, so it is not known to work.
+
 ### 3.5 Edit time
 
 **Table 3.7: build and edit times** (M, `PATCH_PART=time`, median of 20 after 3 warm-up runs, Node, one core; per-column, scaled body). An edit changes the design curves' control values, rebuilds the paper's normals for the columns it reaches, rebuilds those columns' chains (each with its own solver again, since its ratio and its energy's weights follow its line points), the cap it reaches, and evaluates the body net on a view grid over the s-span it reaches (0.5 cm along, 64 across: a stand-in for the view mesh).
@@ -368,10 +387,111 @@ With `K` rebuilt for the body alone (Table 1.1: the band edge needs 28 controls 
 
 One face per sheet, every face an untrimmed rectangle, every edge a seam the shaper can name (band edges, apex, tuck edges, the cap seams, the outline round each tip). The volume agrees with OpenCascade's to 0.001 %, where the one net's read 1.7 % apart: Why is not measured (A: probably OpenCascade's integration copes better with ten faces of moderate shape than with one face that collapses to points at the tips).
 
+### 3.7 The exact body with a longer tail cap: G2 by construction everywhere but the eight corners
+
+Table 3.2 says the exact body folds only in its tuck, after s 0.928, where the tuck is under about 1.2 mm wide. Moving the tail cap's seam to s 0.92 (x 9.9 cm, so the cap holds the last 16 cm of outline) puts that stretch inside the cap, which is not built from the tuck's lines. Measured (M, `PATCH_CUTS='[0.05,0.92]'`, exact ties, parametric energy):
+
+| Check                                   | Result                                                                                                                       |
+| --------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| Body folds (deck, rails, tucks, bottom) | **none** (the fold test to both cap seams)                                                                                   |
+| Body seams                              | **G1 7.7e-11 deg, G2 1.3e-10 1/cm at most**: by construction, to rounding                                                    |
+| Caps' folds                             | **none**, the corner slivers of Table 3.3 included (nose cap 46 x 17, tail cap 50 x 17)                                       |
+| Cap seams beyond 1 cm of a corner       | G1 and G2 to rounding; the apex round both tips too                                                                           |
+| Cap seams within 1 cm of a corner       | up to 0.64 degrees (nose), **23 degrees** (tail, the deck rail's end)                                                         |
+| Corner spread at 1e-3 / 1e-4 cm         | nose 0.010 / 0.012 (band edge), 0.054 / 0.040 (tuck edge); tail 0.057 / 0.058, 0.015 / 0.015 degrees: small, not zero: not G1 |
+| Times                                   | whole board warm 40 ms (one factor for every column, plus the caps); an edit 1.1 to 2.0 ms; an edit at the nose cap's seam 12.8 ms |
+| Distance from today                     | Table 3.8, middle column: body as the paper's but the band edge 0.29 mm; caps 1.5 and 3.8 mm                                  |
+| STEP                                    | see below                                                                                                                    |
+
+STEP_EXACT_PLACEHOLDER
+
+So **this variant meets "G2 at every seam by construction" except at the eight corners** (which no exact tie can meet, section 2), has no fold anywhere the fold test reads, and keeps the paper's edit speed. Its costs are the caps' distance from today (1.5 mm at the nose, 3.8 mm over the tail's last 16 cm) and the corners (not G1; 23 degrees of normal angle along the tail cap's rail end within a centimetre of its corner). Which tail it suits depends on how much of the tail the cap must take: here the thin tuck sets it.
+
 ## 4. One net against one surface per element (stage 4)
+
+All on the Shortboard; D is the paper and the tips study, M this probe.
+
+| | One net per half (the paper) | Per element, exact ties, caps at s 0.05 / 0.92 | Per element, per-column ties, caps at s 0.05 / 0.95 |
+| --- | --- | --- | --- |
+| Faces | 2 (half and mirror), or 8 cut out by knot insertion | **10** native, untrimmed; the outline an edge all round | 10, as left |
+| Control points in the file | 4,464 (D) | about 5,600 (M: 50 cols x 78 in the body... see 3.3; caps 1,632) | 5,484 (M) |
+| With `K` rebuilt region by region | about 3,400 (A) | about 3,900 (A) | about 3,900 (A) |
+| Whole board, warm | 5.1 ms (D) | 40 ms (M) | 172 ms (M) |
+| A drag in the body | 1.2 to 3.0 ms (D) | **1.1 to 2.0 ms** (M) | 2.8 to 7.0 ms (M) |
+| A drag at a cap seam | (no caps) | 12.8 ms (M: the cap re-solved) | 18.7 ms (M) |
+| A shared curve moved (band) | 1.2 ms (D): one net | 1.25 ms (M): the column's chain, both sides at once | 4.4 ms (M) |
+| G2 by construction | every seam, the mirrors too (D) | **every seam but the 8 corners** (M: 1e-10) | the apex and the cap seams; not the band and tuck edges |
+| G2 by a tie that is not exact | - | - | band edge G1 0.103 deg, tuck edge 0.066 (M): over the 0.05 budget |
+| Only G1 or less | the poles at the tips: not even G1, folded (D) | **the 8 corners: not G1** (0.01 to 0.06 deg at 1e-4 cm; 23 deg along the tail cap's rail end within 1 cm, M) | the 8 corners: 0.3 to 4.5 deg (M) |
+| Folds | nose 8 cm, tail 2.5 cm, tuck 0.929 to 1 (D) | **none** (M) | micrometre slivers at the 8 cap corners (M) |
+| Tips | poles, folded (D) | caps, fold-free, 1.5 mm (nose) and 3.8 mm (tail, 16 cm) from today (M) | caps, 1.6 and 2.4 mm (M) |
+| Body from today | 0.15 mm body, 0.2 apex (D) | 0.17 body, 0.29 band edge, 0.10 apex (M) | 0.24 body, 0.05 apex (M) |
+| STEP read by OpenCascade | 1 valid solid, 2 faces; volume 1.7 % off ours (D) | STEP_EXACT_ROW | 1 valid solid, 10 faces, 20 edges; volume 0.001 % (M) |
+| Editor taps | the same map (D) | the same map: deck, bottom, rails as faces; a cap is Outline (nose) or Tail, the corner by its stretch of `u` | the same |
+| Rules and ties, lines of study code | 330 (D, `clean-net.ts`) | 1,138 in `clean-patches.ts` (M, `wc -l`), of which about 450 the chain and 690 the caps and the B-rep | the same file |
+
+**What is easier with one surface per element:**
+
+- **The tips.** A cap replaces the pole. On the Shortboard, with exact ties, nothing folds anywhere (the one net folds over 8 cm at the nose); the caps carry the tip's fine knots, the body does not.
+- **The thin tuck,** two ways: either the per-column ratio (each element runs at its own speed, the stop rule's cause removed, at a G1 cost), or a cap long enough to hold it (exact, at a distance cost).
+- **STEP and the editor.** Ten native faces, each an element the shaper names; the outline is a real edge; OpenCascade's volume agrees with ours to 0.001 %.
+- **The stringer.** No mirror seam: the deck and the bottom are single sheets; a vee is a knot.
+
+**What is harder:**
+
+- **The eight corners.** Not G1 by any exact tie (section 2), and measured not G1 (Tables 3.5, 3.7). Making them G1 needs a local construction geom does not have; G2 there needs higher degree than cubic.
+- **The caps let go of the lines**, and are 1.5 to 3.8 mm from today's nose and tail. Holding more lines in a cap is untested and was where the tips study's faired caps folded again (D).
+- **More code** (about 3.5 times the paper's rules) and **more control points**, not fewer.
+- **Per-column ties** (the variant that keeps the tail's cap short) break the plan's G1 gate at the band edge by two times, and make the whole board 35 times slower to build.
+
+**What did not move:** the plan's 2,000 control points per board is met by neither model (about 3,400 to 3,900 even with a per-region `K`, A). In the body the two models need the same columns along: the band edge sets them (Table 1.1).
+
+### Recommendation
+
+**Per-element sheets with exact ties and caps (section 3.7), not the one net,** as the next design to carry forward, because it is the first construction in this study series that is fold-free on the Shortboard with every seam G2 by construction, keeps the paper's drag times, gives STEP native faces and keeps the tap map. It is a hybrid in one sense: in the body the elements are exactly the one net's columns split at their seams with each element's range of `v` its own (section 2: exact per-element ties allow nothing more), and what is genuinely new is the caps and the full-width deck and bottom. Do not claim more for it than that.
+
+It is not ready, for three reasons, in order:
+
+1. **The caps' distance from today** (1.5 mm at the nose, 3.8 mm at the tail) is outside the paper's proposed import gate (0.5 mm within 5 cm of a tip, D). The next probe: a cap that also holds the contours and the band and tuck edges where they enter it, tested with the fold test.
+2. **The eight corners are not G1.** At 1e-4 cm the spread is 0.01 to 0.06 degrees on this board, but along the tail cap's rail end it is 23 degrees within a centimetre of the corner. Either accept a designed singularity there (the owner's call: say so in the spec), or build the local G1 construction (extra knots and varying ties near each corner) in geom.
+3. **Where the cap starts is set by the data** (here the thin tuck forced the tail cap to 16 cm of outline). It must be a rule (for example: where the tuck or the band falls below a stated width), and it must be checked on the nine boards.
+
+If the owner will not accept a cap that leaves the lines, or eight corners that are not G1: **the per-column variant** (Table 3.2, last row) keeps the caps shorter and the tuck unfolded, at the price of G1 0.1 degrees at the band edge, which breaks the plan's gate. The one net cannot be recommended: it folds at both tips and in the tuck (D), and no rule inside it has removed that.
+
+### Unknowns
+
+- The other eight boards (none built here), the swallow's notch inside a cap, a pin tail, the funboard.
+- A cap that keeps more lines: does it stay fold-free?
+- The view mesh (`geom/mesh` on ten faces) and the drag-to-pixels time.
+- Whether the corner sliver folds of the per-column variant matter for CAM offsets.
 
 ## 5. The notch, the lips, two halves (stage 5)
 
+**Not done: the budget went to the comparison of section 3.7, which changed the recommendation.** Stage 1 argues where each goes in the layout (the notch inside the tail cap, the lips as knot lines of the bottom, two halves as a deck and bottom carrying both outlines); none is built or measured.
+
 ## 6. Method (rerunnable)
 
+Code (study only, skipped unless `COMPILE_STUDY=1`): `packages/board2/src/study/clean-patches.measure.test.ts`, `clean-patches-step.occt.test.ts`, `test-support/clean-patches.ts` (the chain, the caps, the faces and their B-rep), and an optional `keep` filter added to `test-support/fit-measure.ts` (default: unchanged). It reuses the paper's probe (`runProbe`: the import fits and the paper's net and normals) and the tips study's fold test. No solver, basis or least-squares code was written: the column chains and the caps are `prepareFairSolver` / `solveFairInto` with geom's raw rows, DOF rules (`fix`, `mirror`, `offsetFrom`) and constraints; the cap's edges and ties are `refineKnots`, `subCurve`, `reverseCurve`, `reparameterize`, `removeKnot`; the faces `splitSurface`; the B-rep `makeBrep`, `orientBrep`, `checkBrep`, `writeStep`; continuity `boundaryContinuity`; projection `projectPointsToSurfaceInto`.
+
+```
+OUT=<dir>; T="pnpm --filter @openshaper/board2 exec vitest run src/study/clean-patches.measure.test.ts"
+COMPILE_STUDY=1 PATCH_PART=knots  COMPILE_OUT=$OUT $T     # Table 1.1 (seconds)
+COMPILE_STUDY=1 PATCH_PART=body   COMPILE_OUT=$OUT $T     # Tables 3.1, 3.2 (PATCH_TIES, PATCH_METRICS: JSON lists)
+COMPILE_STUDY=1 PATCH_PART=tuckdiag COMPILE_OUT=$OUT $T   # the tuck's chords and derivative near the tail
+COMPILE_STUDY=1 PATCH_PART=caps   COMPILE_OUT=$OUT $T     # Tables 3.3 to 3.5 (PATCH_TIE, PATCH_METRIC, PATCH_STATIONS)
+COMPILE_STUDY=1 PATCH_PART=time   COMPILE_OUT=$OUT $T     # Table 3.7 (PATCH_REPS)
+COMPILE_STUDY=1 PATCH_PART=import COMPILE_OUT=$OUT $T     # Table 3.8 (seconds)
+COMPILE_STUDY=1 pnpm --filter @openshaper/board2 exec vitest run -c vitest.occt.config.ts src/study/clean-patches-step.occt.test.ts --disableConsoleIntercept   # section 3.6, about 5 min
+```
+
+Defaults: the per-column ties with the scaled energy, caps at `PATCH_CUTS='[0.05, 0.95]'`. Section 3.7: add `PATCH_CUTS='[0.05,0.92]' PATCH_TIE=exact PATCH_METRIC=parametric` (`PATCH_TIES='["exact"]'` for the body part). The board options are the clean probe's (`CLEAN_BOARD`, `CLEAN_GS`, ...); the default is the paper's probe board.
+
 ## 7. Questions for the owner
+
+1. **Carry forward per-element sheets (deck, bottom, two deck rails, two tucks, two caps), with exact ties?** _Recommendation: yes_ (section 4): fold-free on the Shortboard, G2 by construction at every seam but eight corners, STEP as ten named faces, drags as fast as the paper's.
+2. **The eight cap corners cannot be G2, and are not G1 as built.** Accept them as a designed singularity of the spec (tiny on the Shortboard's nose, up to 23 degrees within 1 cm of the tail cap's corner), or ask for the local G1 construction in geom? _Recommendation: ask for G1 there (a geom feature), and accept that G2 at those eight points is out of reach with cubic sheets._
+3. **The caps give up the contours and the band and tuck edges inside them** (1.5 to 3.8 mm from today). Is a cap the shaper edits only through the outline, the stringer and the seam acceptable? _Recommendation: no, not as is; the next probe makes the cap hold the lines where they enter it, and the import gate (0.5 mm within 5 cm of a tip) stays._
+4. **Where a cap starts: a rule, or a handle?** _Recommendation: a rule (the outline's knots and the band and tuck widths decide it), shown to the shaper, not a handle._
+5. **Per-column ties (G1 0.1 degrees at the band edge) as a fallback** if 3 fails? _Recommendation: keep it measured, not chosen; it breaks the plan's 0.05 degree gate._
+6. **Control points: neither model meets 2,000 per board.** _Recommendation: drop the target or restate it per face; the band edge sets the body's columns in either model._
+7. **Next step.** _Recommendation:_ a cap that holds its lines (fold test, distance), then the nine boards with a cap-start rule, then the notch inside a cap; geom's corner construction in parallel.
