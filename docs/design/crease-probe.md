@@ -18,6 +18,8 @@ In `clean-patches.md`, Table 3.2, the per-column body with the plain (parametric
 
 **Built.** `buildChain` takes an optional `crease: { from, keep }`. For the columns whose Greville abscissa is at least `from`, each seam keeps only the tie orders listed in `keep` (order 1: the tangent rows, order 2: the curvature rows). Without it every column keeps every tie and the output is unchanged: that is checked by a diff of the existing body part before and after the change (section 5). The solves are geom's fair solver as before; nothing is added to geom.
 
+**The input.** The board is today's Shortboard starter template, not a board authored for the new model. The template (a sections file) is converted to a rails board, today's engine builds its surface, the outline, the rail laws and the contour drops are read off that surface, and the design curves are fitted to the readings (`runProbe`, `clean-probe.ts`: the import route of decision 4). The sheets are then built from those curves; nothing is fitted to a surface. So the thin tuck, about 1 mm wide over the last 14 cm, is the old board's rail law carried across, and what the probe asks is whether the new layout can carry that old strip. It says nothing about a board whose hard tail edge is authored as a crease.
+
 **Not built, so not tested.** A crease angle other than 0 (there is no rotation here, so the test says nothing about the rotation tie); the strip's end (a pole or an end patch); a cap that holds the lines; the corners; the notch; any board but the Shortboard.
 
 ## 3. The cells
