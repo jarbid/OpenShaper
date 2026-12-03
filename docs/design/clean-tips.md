@@ -4,11 +4,11 @@ Prepared 2026-12-02 on branch `clean-tips`, from `3733272` of `clean-model` (the
 
 Every number is marked **M** (measured here, by the command given in section 5), **D** (from a document) or **A** (assumed or argued). Lengths are in mm unless stated; the engine works in cm. `s` runs along the outline from the nose crossing (0) to the tail crossing (1); on the Shortboard, s 0.01 is 2.0 cm of outline.
 
-> **Status: stages 1 and 2 written. Stage 2 is a negative at the nose: no cheap fix inside the one net removes the nose fold on the Shortboard; two clear the tail's panels; none clears the tuck's fold at the tail. Stage 3 follows.**
+> **Status: stages 1 and 2 written. Stage 2 is a negative at the nose: no cheap fix inside the one net removes the nose fold on the Shortboard; two clear the tail's panels; none clears the tuck's fold at the tail. The study stopped there, when the session restarted: stage 3 (tip caps) was measured but never written up; its measurements are copied into section 3 below, and the cap work continued, in a different layout, in `docs/design/clean-patches.md`, which is the place to read the result.**
 
 ## Summary for the shaper (one page)
 
-_Written at the end; see the status line above for what is in._
+_Never written: the study was stopped at the restart. Read the status line above, section 3 (what the fair caps cost) and `docs/design/clean-patches.md`._
 
 ## 1. What the surface should do at a tip (stage 1)
 
@@ -177,6 +177,59 @@ Two facts about the Shortboard's own nose make it harder still:
 - **The tuck's fold at the tail is a body problem near the tail**, not a pole problem: it moves with the lines (0.929 to 0.939) and no tip rule touches it. It is the same speed change, between a half-millimetre tuck and its neighbours.
 
 **The stop rule, stated.** In one net whose lines keep their place across the sheet along the whole board, a range that shrinks to nothing next to one that does not makes every column change speed sharply at their shared line, and a C2 column steps backwards there by a fixed fraction of the larger range. So no construction of this kind is fold-free where one range is much narrower than its neighbour: at a pole of the panels, and at a tuck of half a millimetre. That rules out every cheap fix of the panel's layout. What can work changes which ranges shrink together: either the tip is closed by its own patch (stage 3), or the whole section shrinks to the tip together, so that no range is narrow against its neighbour (stage 3 tests this first, inside the one net, since it is cheaper).
+
+## 3. Stage 3 as left at the restart: faired caps inside the one net (measured, not written up)
+
+**What was built.** `fairCap` (`test-support/clean-tips.ts`): the net's own columns near each tip (the nose's first 15 columns, the tail's last 8 to 27) are not built from the lines but determined by geom's fair solver (`prepareFairSolver`) between the body's end columns, the outline and holds on the stringer (12 holds), so no column of the cap carries the contour, band or tuck lines. Everything below was copied from the study's output files as left at the restart (`TIPS_PART=capcost`, `TIPS_PART=folds`); **the reviewer has not rerun it** (the cap's `0.05/0.92` entry, added by the patches study, was rerun and is in `clean-patches.md`).
+
+```
+COMPILE_STUDY=1 TIPS_PART=capcost TIPS_CAPV='cap s 0.05/0.78 holds 12' COMPILE_OUT=<dir> pnpm --filter @openshaper/board2 exec vitest run src/study/clean-tips.measure.test.ts
+COMPILE_STUDY=1 TIPS_PART=folds TIPS_VARIANTS='["cap s 0.05/0.97 holds 12","cap s 0.05/0.78 holds 12","cap s 0.05/0.78 exact"]' COMPILE_OUT=<dir> ...
+COMPILE_STUDY=1 TIPS_PART=folds TIPS_VARIANTS='["cap s 0.05/0.78 holds 12 pull 1e2","cap s 0.05/0.78 holds 12 pull 1e4","cap s 0.05/0.78 holds 12 pull 1e6"]' COMPILE_OUT=<dir> ...
+```
+
+**Table 3.1: what the faired caps give up** (M, Shortboard, caps `0.05 / 0.78`, 12 holds: the nose cap is 15 columns, 11.0 cm of outline; the tail cap 27 columns, 50.0 cm). The largest distance, inside the cap, of each design line from where it should be:
+
+| Line                                    |                 Nose cap (mm) |                     Tail cap (mm) |
+| --------------------------------------- | ----------------------------: | --------------------------------: |
+| deck stringer                           |                         1.114 |                             2.809 |
+| deck contour at 0.2                     |                         1.769 |                            13.850 |
+| deck contour at 0.4                     |                         3.628 |                            25.012 |
+| deck contour at 0.6                     |                         5.570 |                        **30.639** |
+| deck contour at 0.7                     |                         6.539 |                            30.426 |
+| deck contour at 0.8                     |                         7.479 |                            27.664 |
+| deck contour at 0.9                     |                         8.389 |                            22.082 |
+| deck contour at 0.95                    |                         8.838 |                            18.731 |
+| deck band edge                          |                     **9.339** |                            14.410 |
+| deck rail, conic at 0.25 / 0.5 / 0.75   |         5.631 / 3.017 / 2.266 |            10.453 / 7.269 / 6.736 |
+| apex                                    |                         1.899 |                             6.310 |
+| tuck, conic at 0.75 / 0.5 / 0.25        |         1.609 / 4.365 / 7.470 |            9.027 / 9.482 / 10.963 |
+| tuck edge                               |                         9.824 |                            10.744 |
+| bottom contour at 0.95 / 0.9 / 0.8      |         9.222 / 8.619 / 7.444 |          11.317 / 14.413 / 20.441 |
+| bottom contour at 0.7 / 0.6 / 0.4 / 0.2 | 6.308 / 5.216 / 3.210 / 1.589 | 24.051 / 25.043 / 20.984 / 11.701 |
+| bottom stringer                         |                         1.167 |                             2.795 |
+
+The cap's solve: factor 297 ms, first solve 8 ms, re-solve 3.7 ms (median); 3,480 unknowns; 2,232 controls per half, as the paper's net. Its seams with the body, and every knot inside the caps, are G1 and G2 to rounding (7.9e-14 degrees, 4.2e-15 1/cm); across the mirror (the stringer, the nose and tail crossing columns) the normals agree exactly and the curvature jumps up to 0.12 1/cm at the nose crossing's column.
+
+**Table 3.2: folds with faired caps** (M; flips are pairs of neighbouring samples whose normals are more than 90 degrees apart, by `foldScan`).
+
+| Construction                                                        |                    Deck panel | Deck rail | Tuck                       | Bottom panel                                                                                                 |
+| ------------------------------------------------------------------- | ----------------------------: | --------: | -------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| caps 0.05 / 0.97, 12 holds (tail cap 8 columns)                     |                             0 |         4 | **117** (s 0.929 to 0.973) | 0                                                                                                            |
+| caps 0.05 / 0.78, 12 holds (tail cap 27 columns)                    |                             0 |         0 | 0                          | 0 (235 plan-Jacobian samples at s above 0.9999: the tail's end wall, not a fold; the normals are consistent) |
+| caps 0.05 / 0.78, exact (every outline and stringer control held)   | **72** (nose, s below 0.0018) |         0 | 0                          | **69** (nose, s below 0.0018)                                                                                |
+| caps 0.05 / 0.78, 12 holds, **pulled toward the lines**, weight 1e2 |                        **53** |         0 | 7                          | **59**                                                                                                       |
+| the same, weight 1e4                                                |                       **715** |         0 | 31                         | **686**                                                                                                      |
+| the same, weight 1e6                                                |                     **1,622** |   **163** | 41                         | **1,561**                                                                                                    |
+
+**Pole spread** (the largest angle between normals round each of the net's four tip poles, deck nose, deck tail, bottom nose, bottom tail, at 1e-6 of the pole): 3.3, 17.8, 2.7, 7.4 degrees for caps 0.05 / 0.97; 3.3, 14.8, 2.7, 5.3 for caps 0.05 / 0.78 with 12 holds; and 9, 180, 14, 180 degrees once the cap is pulled toward the lines at weight 1e2 (180 at every pole for 1e4 and 1e6): the net's pole turns inside out.
+
+### What it means
+
+- **Fair caps do not fold, if the tail cap is long enough (0.78: 50 cm of the tail), and they give up the lines**: up to 9.3 mm at the nose and 30.6 mm in the tail cap, where the contours are far from the shaper's.
+- **A shorter tail cap leaves the tuck's fold** (0.97: 117 flips from s 0.929), as stage 2 found: the thin tuck is a body defect that only a cap swallowing it removes.
+- **Pulling the cap back toward the lines brings the folds back**, at a weight of 1e2 already and by hundreds at 1e4 and 1e6. A cap that is fold-free and holds the lines is not found by this construction.
+- **The net's poles stay**: the cap leaves each pole as a corner, and its normals spread 3 to 18 degrees at 1e-6 of it (not G1).
 
 ## 5. Method (rerunnable)
 

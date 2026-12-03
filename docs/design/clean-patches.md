@@ -6,6 +6,18 @@ Every number is marked **M** (measured here, by the command given in the method 
 
 > **Status: stages 1 to 4 written; stage 5 not done (section 5). Verdict: one sheet per element with exact joins and caps is fold-free on the Shortboard and G2 at every seam but eight corners; its caps are 1.5 to 3.8 mm from today's board, and the corners are not G1.**
 
+> **Reviewed and reproduced, 2026-12-03** (by the session owner, before merging; the study agent's own report carries no authority). The commands of section 6 were rerun; the numbers below match the paper's unless said otherwise.
+>
+> - **Reproduced (M):** the knots (Table 1.1); the body's four constructions (Tables 3.1, 3.2); the caps and seams of the exact variant (Tables 3.3 to 3.5, 3.7); the seams read with the solid's own orientation; the distance from today (Table 3.8, with its third column corrected: it belonged to the other variant's range); the edit times; the STEP read-back (one valid solid, 10 faces, 20 edges, 12 vertices; volume 27.3804 L ours, 27.3799 L OpenCascade's); the hybrid's folds (3 flips in the deck rail and 5 in the tuck at s 0.913 to 0.919, pole spread 3.3 to 20.6 degrees at 1e-6).
+> - **Differs:** the exact variant's drags measure 1.3 to 2.5 ms (an outline control point 2.5 ms, the others 1.3 to 1.5), not 1.1 to 2.0; the whole board warm 38 ms; a drag at the nose cap's seam 12.3 ms.
+> - **Not rerun:** the clean-model paper's own 13-minute measure, after the optional `keep` filter was added to `fit-measure.ts` (the default path is unchanged, by reading the diff); stage 5 was never built.
+>
+> **Three things to read the result with.**
+>
+> 1. **The tail cap's seam at s 0.92 is a tuned cut, not a rule.** The exact body's thin tuck folds from s 0.936 (x about 6.9 cm from the tail). With the seam at 0.90, 0.92, 0.93 or 0.935 no piece folds; at 0.94 the tuck folds (100 flips, s 0.9364 to 0.9400). So "fold-free" means fold-free once the tail cap swallows the thin tuck's fold, with about 3 cm of margin at 0.92.
+> 2. **At the tail the corners are not points.** Where the tail cap meets the rails, the surface breaks by up to **24.3 degrees at the rail end and 19.1 at the tuck end**, along the first centimetre of each of the four seams from its corner (23.2 and 18.4 degrees beyond 0.1 cm of it), not only at the corner. It grows when the cap starts later (30.2 degrees at the rail end for a seam at 0.93). At the nose the same stretches break by 0.64 and 1.05 degrees. The per-column variant has about 2 degrees at the rail end (Table 3.4), and breaks the 0.05 degree budget at the body's seams instead.
+> 3. **In the body this layout adds nothing** (section 2): with exact joins the elements are the paper's one net split at its seams, each element's range stretched by a constant. A join that does give each element its own speed (per column) is only G1 to 0.1 degree. What the layout adds is the caps, the full-width deck and bottom, and ten native faces.
+
 ## Summary for the shaper (one page)
 
 **The question.** Is one smooth sheet per element (deck, bottom, each rail, the tips) a better way to hold clean, pro-quality geometry than the paper's one sheet per half of the board?
@@ -79,7 +91,7 @@ The pieces meet along curves the shaper knows: the **band edges**, the **apex** 
 Cover a closed surface shaped like a ball (a board is one) with four-sided sheets. At a point where `c` sheet corners meet (a straight side passing through counts as no corner, so a T-junction is neutral), count `4 - c`. **For any such covering the counts add up to 8** (Euler's formula: `V - E + F = 2` with every face four-cornered; A, by algebra, checked on a box: 8 corners of 3, and on the paper's net: two halves glued round their whole edge, whose four corners are straight, 2 sheets each). So a board cannot be covered by four-sided sheets that meet four at every corner. Something has to give at eight "quarter turns":
 
 - **a collapsed edge (a pole)**: the clean-model paper's net, where the deck and bottom panels shrink to a point at each tip. The tips study measured that these fold on the Shortboard (D: the paper's net folds within 8 cm of outline at the nose; no cheap fix removes it);
-- **a flattened corner** (two sheets each with a straight 180 degree corner): the tips study's faired caps. They do not fold, but only because they let go of the design lines: 9.3 mm off the band edge in the nose cap and up to 30.6 mm off the contours in a 50 cm tail cap; and they are not G1 at the corner: the normal spreads by 3 to 18 degrees at 1e-6 from it (D, `tips-capcost.md` and Table f12/f13 of the tips study's notes);
+- **a flattened corner** (two sheets each with a straight 180 degree corner): the tips study's faired caps. They do not fold, but only because they let go of the design lines: 9.3 mm off the band edge in the nose cap and up to 30.6 mm off the contours in a 50 cm tail cap; and they are not G1 at the corner: the normal spreads by 3 to 18 degrees at 1e-6 from it (D, section 3 of `clean-tips.md`, Tables 3.1 and 3.2, copied from the tips study's output files);
 - **corners where three sheets meet**, eight of them, like a box: this layout.
 
 ### Where the difficulty moves: the three-sheet corners
@@ -364,15 +376,17 @@ The body by the paper's own measure (`measureNet`, held out, both ways, its regi
 
 **Table 3.8: distance from today, mm** (M, `PATCH_PART=import`; max / p99, today to the new surface; then the new surface to today, max / p99).
 
-| Region                      | Per element, per-column ties (cuts 0.05 / 0.95) | Per element, exact ties (cuts 0.05 / 0.92, section 3.7) | The paper's one net, same range |
-| --------------------------- | ----------------------------------------------- | ------------------------------------------------------- | ------------------------------- |
-| body                        | 0.239 / 0.046; 0.112 / 0.055                    | 0.168 / 0.089; 0.175 / 0.097                            | 0.146 / 0.071; 0.091 / 0.064    |
-| keys                        | 0.193 / 0.053; 0.103 / 0.057                    | 0.115 / 0.078; 0.123 / 0.102                            | 0.107 / 0.066; 0.076 / 0.064    |
-| band edge                   | 0.215 / 0.122; 0.072 / 0.069                    | **0.280 / 0.252; 0.288 / 0.262**                        | 0.196 / 0.123; 0.066 / 0.057    |
-| apex                        | **0.047 / 0.044**; 0.046 / 0.044                | 0.103 / 0.065; 0.104 / 0.083                            | 0.195 / 0.133; 0.189 / 0.162    |
-| stringer                    | 0.003; 0.014                                    | 0.003; 0.014                                            | 0.003; 0.014                    |
-| nose cap (11 cm of outline) | **1.669 / 1.644; 1.627 / 0.846**                | **1.599 / 1.528; 1.509 / 0.779**                        | 1.295 / 0.899; 0.361 / 0.275    |
-| tail cap                    | **3.199 / 3.143; 2.410 / 1.759** (10 cm)        | **4.755 / 4.692; 3.759 / 3.056** (16 cm)                | 2.291 / 1.587; 0.443 / 0.366    |
+The two per-element columns are each measured on their own range of `s` (cuts 0.05 / 0.95 and 0.05 / 0.92), so each has its own column for the paper's net over that same range: the third column is the paper's net over the first's range (x 4.5 to 179.9 cm), the fourth over the second's (x 9.9 to 179.4 cm, reproduced by the reviewer, who found the original third column was set beside the second).
+
+| Region                      | Per element, per-column ties (cuts 0.05 / 0.95) | The paper's one net, same range (0.05 / 0.95) | Per element, exact ties (cuts 0.05 / 0.92, section 3.7) | The paper's one net, same range (0.05 / 0.92) |
+| --------------------------- | ----------------------------------------------- | --------------------------------------------- | ------------------------------------------------------- | --------------------------------------------- |
+| body                        | 0.239 / 0.046; 0.112 / 0.055                    | 0.146 / 0.071; 0.091 / 0.064                  | 0.168 / 0.089; 0.175 / 0.097                            | 0.146 / 0.072; 0.091 / 0.064                  |
+| keys                        | 0.193 / 0.053; 0.103 / 0.057                    | 0.107 / 0.066; 0.076 / 0.064                  | 0.115 / 0.078; 0.123 / 0.102                            | 0.107 / 0.066; 0.076 / 0.064                  |
+| band edge                   | 0.215 / 0.122; 0.072 / 0.069                    | 0.196 / 0.123; 0.066 / 0.057                  | **0.280 / 0.252; 0.288 / 0.262**                        | 0.136 / 0.121; 0.064 / 0.057                  |
+| apex                        | **0.047 / 0.044**; 0.046 / 0.044                | 0.195 / 0.133; 0.189 / 0.162                  | 0.103 / 0.065; 0.104 / 0.083                            | 0.148 / 0.114; 0.169 / 0.133                  |
+| stringer                    | 0.003; 0.014                                    | 0.003; 0.014                                  | 0.003; 0.014                                            | 0.003; 0.014                                  |
+| nose cap (11 cm of outline) | **1.669 / 1.644; 1.627 / 0.846**                | 1.295 / 0.899; 0.361 / 0.275                  | **1.599 / 1.528; 1.509 / 0.779**                        | 1.295 / 0.899; 0.361 / 0.275                  |
+| tail cap                    | **3.199 / 3.143; 2.410 / 1.759** (10 cm)        | 2.291 / 1.587; 0.443 / 0.366                  | **4.755 / 4.692; 3.759 / 3.056** (16 cm)                | 2.291 / 1.320; 0.443 / 0.342                  |
 
 **A caveat on the ends' first direction (today to the surface):** the mesh points are taken by x beyond the cap seam's x at the band edge, but the seam is not at one x (the rail end runs out to the outline), so some points of the body's rail are measured against the cap's edge (p99 close to max in every such cell shows it). Read the ends by the second direction (the surface to today), which uses the whole mesh; the summary does.
 
@@ -380,7 +394,7 @@ The body by the paper's own measure (`measureNet`, held out, both ways, its regi
 
 What it shows:
 
-- **In the body the import cost is the paper's**, within 0.1 mm either way: 0.1 to 0.3 mm. The per-column body is closer at the apex (0.05 against 0.2 mm), the exact one farther at the band edge (0.29 against 0.07): its single speed ratio at the band edge fits some columns worse.
+- **In the body the import cost is the paper's**, within 0.1 mm either way: 0.1 to 0.3 mm. The per-column body is closer at the apex (0.05 against 0.2 mm), the exact one farther at the band edge (0.29 against 0.06 mm, the surface to today): its single speed ratio at the band edge fits some columns worse.
 - **The caps are 1.5 to 3.8 mm from today** (the surface to today), against 0.3 to 0.4 mm for the paper's net over the same stretch. That is the price of letting go of the lines inside the caps (the contours, the band and tuck edges): the cap is the smoothest sheet between its seams, the outline and three stations on the stringer, not the shaper's nose. The longer tail cap (16 cm) is the farthest. A cap that kept more of the lines (each as a condition of the cap's solve) is the obvious next step; the tips study's faired caps (D) lost the lines too and folded again when pulled back to them, so it is not known to work.
 
 ### 3.5 Edit time
