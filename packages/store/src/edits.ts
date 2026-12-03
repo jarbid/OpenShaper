@@ -7,6 +7,7 @@ import {
   curveLength,
   defaultFinConfig,
   editableCrossSection,
+  fitSplineToPoints,
   getLength,
   hasTailCutout,
   knot,
@@ -26,6 +27,7 @@ import {
   withHandles,
   type BezierBoard,
   type CrossSection,
+  type FitReport,
   type FinConfig,
   type FinSetup,
   type FinSpec,
@@ -1083,4 +1085,37 @@ export const nextRefPointId = (points: RefPoints, id: string, direction: 1 | -1)
     .sort((a, b) => a.x - b.x || a.y - b.y || points.indexOf(a) - points.indexOf(b));
   const at = peers.indexOf(current);
   return peers[(at + direction + peers.length) % peers.length]!.id;
+};
+
+// --- fit to reference points ------------------------------------------------
+
+/** The length-wise curves a fit can target. */
+export type FitTarget = 'outline' | 'bottom' | 'deck';
+
+export type FitToRefPointsResult =
+  | { readonly ok: true; readonly board: BezierBoard; readonly report: FitReport }
+  | { readonly ok: false; readonly reason: 'not-single-valued' | 'no-points' | 'too-few-knots' };
+
+/** The points a fit to `target` reads, as (x, height). Outline points give the half-width. */
+export const fitPointsFor = (points: RefPoints, target: FitTarget): Vec2[] =>
+  points.flatMap((p): Vec2[] => {
+    if (target === 'outline') return p.plane === 'outline' && !p.side ? [vec2(p.x, Math.abs(p.y))] : []; // prettier-ignore
+    return p.plane === 'rocker' && p.curve === target ? [vec2(p.x, p.y)] : [];
+  });
+
+/**
+ * Fit the outline, bottom or deck to the reference points measured on it
+ * (`kernel/src/fit-to-points.ts`). The board's other curves are untouched; the shared
+ * junctions are re-pinned as after any curve edit.
+ */
+export const fitToRefPoints = (
+  b: BezierBoard,
+  points: RefPoints,
+  target: FitTarget,
+  strength: number,
+): FitToRefPointsResult => {
+  const t: SplineTarget = { kind: target };
+  const r = fitSplineToPoints(getTargetSpline(b, t), fitPointsFor(points, target), strength);
+  if (!r.ok) return r;
+  return { ok: true, board: enforceJunctions(withSpline(b, t, r.spline), t), report: r.report };
 };

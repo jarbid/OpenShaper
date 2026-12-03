@@ -41,6 +41,9 @@ import {
   withSpline,
   type RefPointDraft,
   type SplineTarget,
+  fitToRefPoints,
+  type FitTarget,
+  type FitToRefPointsResult,
 } from './edits';
 
 /** A selected control point, for the inspector / highlight. */
@@ -105,6 +108,12 @@ export interface BoardState {
   /** Drag a reference point (coalesces inside a `beginEdit` … `endEdit` group). */
   moveRefPoint: (id: string, at: Vec2) => void;
   deleteRefPoint: (id: string) => void;
+  /**
+   * Fit the outline, bottom or deck to its reference points as one undo step. `strength`
+   * 0…1 runs from "leave the curve" to a full least-squares fit. Returns the fit's result
+   * (or null with no board); a failed fit changes nothing.
+   */
+  fitToRefPoints: (target: FitTarget, strength: number) => FitToRefPointsResult | null;
 
   /** Begin a grouped edit (call on drag start). The first commit labels the step. */
   beginEdit: (label?: string) => void;
@@ -332,6 +341,16 @@ export const createBoardStore = (): StoreApi<BoardState> =>
         ),
       moveRefPoint: (id, at) =>
         commitRefs(updateRefPoint(get().refPoints, id, at), 'Move reference point'),
+      fitToRefPoints: (target, strength) => {
+        const { board, refPoints } = get();
+        if (!board) return null;
+        const result = fitToRefPoints(board, refPoints, target, strength);
+        if (result.ok && result.board !== board && strength > 0) {
+          const name = target === 'outline' ? 'outline' : target;
+          commit(result.board, `Fit ${name} to reference points`);
+        }
+        return result;
+      },
       deleteRefPoint: (id) => {
         const next = deleteRefPoint(get().refPoints, id);
         if (next === get().refPoints) return;

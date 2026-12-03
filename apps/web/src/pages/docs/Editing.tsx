@@ -239,6 +239,20 @@ export default function DocsEditing() {
           overwrite with what you measure. A paste or a generate is one undo step.
         </p>
         <p>
+          <strong>Fit outline to points</strong> (or, in the Rocker tab, <strong>Fit bottom</strong>{' '}
+          / <strong>deck to points</strong>) reshapes that curve to pass near the points you
+          measured. It keeps the curve&apos;s control points and where they sit along the board, and
+          moves their heights and the handle slopes, so the curve stays smooth and stays editable by
+          hand; locked handles keep their direction, and the tail and nose ends do not move. The{' '}
+          <strong>Strength</strong> slider runs from 0% (leave the curve alone) to 100% (the closest
+          fit the control points allow: through every point when there are no more points than the
+          curve can bend to, an average of them when there are more, so measurement noise is not
+          chased). After a fit the panel states the worst miss before and after. A fit is one undo
+          step. Points outside the board are skipped, and an outline with a concave tail (swallow,
+          fish) cannot be fitted yet. Add control points first if the curve cannot bend to where
+          your measurements are.
+        </p>
+        <p>
           A cross-section point is tied to the station where it was measured, not to the section
           object: it shows on whichever cross-section sits at that station (within half a
           millimetre). Move that section away and its points stay at their station, out of view,

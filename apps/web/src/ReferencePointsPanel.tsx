@@ -16,7 +16,7 @@ import {
   REF_SECTION_TOLERANCE,
   type RefPoint,
 } from '@openshaper/kernel';
-import type { BoardState, RefPointDraft } from '@openshaper/store';
+import type { BoardState, FitTarget, RefPointDraft } from '@openshaper/store';
 import { Button, Select, Textarea } from '@openshaper/ui';
 import { X } from 'lucide-react';
 import { useState, useSyncExternalStore } from 'react';
@@ -152,6 +152,7 @@ export function ReferencePointsPanel({
   const [intervalText, setIntervalText] = useSyncedText(intervalShown, units.key);
   const [pasteText, setPasteText] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [strength, setStrength] = useState(1);
   if (!board) return null;
 
   const length = getLength(board);
@@ -403,6 +404,37 @@ export function ReferencePointsPanel({
     );
   };
 
+  const fitTarget: FitTarget | null =
+    tab === 'outline' ? 'outline' : tab === 'rocker' ? curve : null;
+  const fitCount = fitTarget
+    ? points.filter((p) =>
+        fitTarget === 'outline'
+          ? p.plane === 'outline'
+          : p.plane === 'rocker' && p.curve === fitTarget,
+      ).length
+    : 0;
+  const fit = () => {
+    if (!fitTarget) return;
+    const r = state().fitToRefPoints(fitTarget, strength);
+    if (!r) return;
+    if (!r.ok) {
+      setNotice(
+        r.reason === 'no-points'
+          ? 'No points on this curve to fit to.'
+          : r.reason === 'not-single-valued'
+            ? 'This curve folds back on itself (a concave tail), which fitting does not support.'
+            : 'This curve has too few control points to fit.',
+      );
+      return;
+    }
+    const { report } = r;
+    setNotice(
+      `Fitted to ${report.used} point${report.used === 1 ? '' : 's'}` +
+        (report.skipped ? ` (${report.skipped} outside the board skipped)` : '') +
+        `: worst miss ${fmtLen(report.maxBefore, units)} → ${fmtLen(report.maxAfter, units)}.`,
+    );
+  };
+
   const pasteHint =
     tab === 'outline'
       ? 'position, full width'
@@ -508,6 +540,35 @@ export function ReferencePointsPanel({
         <ToleranceField cm={tolerance} units={units} onCommit={onToleranceChange} />
         <span className="text-muted-foreground">{suffix}</span>
       </div>
+
+      {fitTarget && (
+        <div className="flex flex-wrap items-center gap-2 text-xs">
+          <Button
+            size="sm"
+            variant="ghost"
+            onClick={fit}
+            disabled={fitCount === 0 || strength === 0}
+            title={`Fit the ${fitTarget} curve to these points. One undo step.`}
+          >
+            Fit {fitTarget} to points
+          </Button>
+          <label className="flex items-center gap-1 text-muted-foreground">
+            Strength
+            <input
+              type="range"
+              min={0}
+              max={100}
+              step={5}
+              value={Math.round(strength * 100)}
+              aria-label="Fit strength"
+              title="Left leaves the curve alone; right fits the points as closely as the curve's control points allow."
+              onChange={(e) => setStrength(Number(e.target.value) / 100)}
+              className="w-24"
+            />
+            <span className="w-8 tabular-nums">{Math.round(strength * 100)}%</span>
+          </label>
+        </div>
+      )}
 
       {pasteText !== null && (
         <div className="space-y-1">
