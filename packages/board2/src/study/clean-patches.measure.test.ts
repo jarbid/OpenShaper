@@ -34,6 +34,7 @@ import {
   buildCap,
   buildChain,
   chainLayout,
+  brepOf,
   elementsOf,
   halfOnLayout,
   mirrored,
@@ -45,7 +46,7 @@ import { kernelOf } from './test-support/strip';
 import { studyBoard } from './test-support/boards';
 import type { Cap } from './test-support/clean-patches';
 import type { Chain, ChainMetric, TieKind } from './test-support/clean-patches';
-import { foldGrid, foldScan } from './test-support/clean-tips';
+import { fairCap, foldGrid, foldScan } from './test-support/clean-tips';
 import type { FoldRange } from './test-support/clean-tips';
 import { CLEAN_BUDGET } from './test-support/clean-budget';
 import { interiorOf, LAW_NAMES, tolOf } from './test-support/clean-curves';
@@ -829,6 +830,7 @@ study('clean model: one surface per element', () => {
         v.sort((a, c) => a - c);
         return `${(10 * v[v.length - 1]!).toFixed(3)} / ${(10 * v[Math.floor(0.99 * (v.length - 1))]!).toFixed(3)}`;
       };
+      const K1 = p.K;
       for (const [end, cap, inEnd, sRange] of [
         ['nose', el.nose, (x: number) => x >= xn, [0, sn]],
         ['tail', el.tail, (x: number) => x <= xt, [st, 1]],
@@ -838,10 +840,20 @@ study('clean model: one surface per element', () => {
           if (inEnd(pos[q]!) && pos[q + 1]! >= 0) mesh.push(pos[q]!, pos[q + 1]!, pos[q + 2]!);
         const P = Float64Array.from(mesh);
         const n = P.length / 3;
-        for (const [nm, S, u0, u1, w0, w1] of [
+        // the one net with the tips study's faired caps over the same stretches (12 holds)
+        const kn = K1.knots;
+        let nc = 0;
+        while (nc < K1.count && kn[nc + 1]! < sn) nc++;
+        let tc = 0;
+        while (tc < K1.count && kn[K1.count - tc + 2]! > st) tc++;
+        const vApex = p.across.lines[p.across.apex]!.v;
+        const faired = fairCap(p.net, { nose: nc, tail: tc, vApex, holds: 12 });
+        const surfaces: [string, NurbsSurface, number, number, number, number][] = [
           ['cap', cap.sheet, 0, 0.5, 0, 1],
           ["paper's net", p.net, sRange[0], sRange[1], 0, p.net.v.domain[1]],
-        ] as const) {
+          ['one net, faired caps (tips study)', faired, sRange[0], sRange[1], 0, p.net.v.domain[1]],
+        ];
+        for (const [nm, S, u0, u1, w0, w1] of surfaces) {
           // seeds by a coarse search, then geom's projection
           const G = 60;
           const grid: [number, number, number, number, number][] = [];
@@ -867,7 +879,7 @@ study('clean model: one surface per element', () => {
           }
           const uv = new Float64Array(2 * n);
           const dist = new Float64Array(n);
-          projectPointsToSurfaceInto(S, P, uv, dist, { seeds });
+          const failed = projectPointsToSurfaceInto(S, P, uv, dist, { seeds });
           const toIt = Array.from(dist);
           const back: number[] = [];
           for (let a = 0; a <= 120; a++)
@@ -876,12 +888,75 @@ study('clean model: one surface per element', () => {
               if (!inEnd(Q.x)) continue;
               back.push(k.index.distance(Q.x, Q.y, Q.z, 10));
             }
-          out.push(`| ${end} | ${nm} | ${dev(toIt)} | ${dev(back)} | ${n} / ${back.length} |`);
+          out.push(
+            `| ${end} | ${nm} | ${dev(toIt)} | ${dev(back)} | ${n} / ${back.length}; projections failed ${failed} |`,
+          );
         }
       }
       emit('patches-import.md', out.join('\n') + '\n');
       expect(out.length).toBeGreaterThan(3);
     },
     3_600_000,
+  );
+
+  it.runIf(PART === 'solidseams')(
+    "every seam and corner read with the solid's own orientation (a fold-back across a seam shows)",
+    () => {
+      const o = base();
+      const p = runProbe(o);
+      const lay = chainLayout(o.gs, o.railTs, o.tuckTs);
+      const kind = env('PATCH_TIE', 'column') as TieKind;
+      const metric = env('PATCH_METRIC', 'scaled') as ChainMetric;
+      const el = elementsOf(p.builder, lay, kind, metric, CUTS);
+      const brep = brepOf(el.faces);
+      // the outward orientation geom gave each face (makeBrep keeps the faces in order)
+      const same = brep.faces.map((f) => f.sameSense);
+      const out: string[] = [
+        `### ${o.board}: ${kind} ties, ${metric} energy, cuts ${JSON.stringify(CUTS)}; every face read outward as the solid has it`,
+        '',
+        '| Seam | Faces | G1 max (deg) | beyond 0.1 cm of an end (deg) | beyond 1 cm (deg) |',
+        '| --- | --- | ---: | ---: | ---: |',
+      ];
+      const F = el.faces;
+      const sides = ['u0', 'u1', 'v0', 'v1'] as const;
+      const seen = new Set<string>();
+      for (let a = 0; a < F.length; a++)
+        for (const ea of sides) {
+          const key = F[a]!.sides[ea];
+          if (seen.has(key)) continue;
+          for (let b = a + 1; b < F.length; b++)
+            for (const eb of sides) {
+              if (F[b]!.sides[eb] !== key) continue;
+              seen.add(key);
+              const A = F[a]!.surface;
+              const pr = boundaryContinuity(
+                { surface: A, edge: ea, sameSense: same[a]! },
+                { surface: F[b]!.surface, edge: eb, sameSense: same[b]! },
+              );
+              const edge = boundaryCurve(A, ea);
+              const [t0, t1] = edge.basis.domain;
+              const P0 = curvePoint(edge, t0) as { x: number; y: number; z: number };
+              const P1 = curvePoint(edge, t1) as { x: number; y: number; z: number };
+              let g01 = 0;
+              let g1 = 0;
+              for (let q = 0; q < pr.t.length; q++) {
+                const P = curvePoint(edge, pr.t[q]!) as { x: number; y: number; z: number };
+                const dc = Math.min(
+                  Math.hypot(P.x - P0.x, P.y - P0.y, P.z - P0.z),
+                  Math.hypot(P.x - P1.x, P.y - P1.y, P.z - P1.z),
+                );
+                const ang = pr.normalAngle[q]! * DEG;
+                if (dc > 0.1) g01 = Math.max(g01, ang);
+                if (dc > 1) g1 = Math.max(g1, ang);
+              }
+              out.push(
+                `| ${key} | ${F[a]!.name} / ${F[b]!.name} | ${f(pr.max.normalAngle * DEG, 4)} | ${f(g01, 4)} | ${f(g1, 4)} |`,
+              );
+            }
+        }
+      emit('patches-solidseams.md', out.join('\n') + '\n');
+      expect(seen.size).toBe(20);
+    },
+    600_000,
   );
 });

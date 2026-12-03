@@ -101,6 +101,14 @@ const CAPS: Record<
     holds: 12,
     pull: 1e6,
   },
+  'cap s 0.05/0.92 holds 12': {
+    base: 'paper',
+    nose: 0,
+    tail: 0,
+    noseS: 0.05,
+    tailS: 0.92,
+    holds: 12,
+  },
   'cap s 0.05/0.97 holds 12': {
     base: 'paper',
     nose: 0,
