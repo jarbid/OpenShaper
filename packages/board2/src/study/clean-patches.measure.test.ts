@@ -28,8 +28,10 @@ import {
   surfacePoint,
 } from '@openshaper/geom';
 import type { NurbsCurve, NurbsSurface, SurfaceEdge } from '@openshaper/geom';
+import type { RailsBoard } from '../trim/board';
 import { describe, expect, it } from 'vitest';
 import {
+  autoNotchZone,
   bodyFaces,
   buildCap,
   buildChain,
@@ -39,6 +41,7 @@ import {
   halfOnLayout,
   mirrored,
   rebuildColumns,
+  tailSeam,
 } from './test-support/clean-patches';
 import { buildColumns } from './test-support/clean-net';
 import { measureNet, REGIONS } from './test-support/fit-measure';
@@ -51,6 +54,7 @@ import type { FoldRange } from './test-support/clean-tips';
 import { CLEAN_BUDGET } from './test-support/clean-budget';
 import { interiorOf, LAW_NAMES, tolOf } from './test-support/clean-curves';
 import { runProbe } from './test-support/clean-probe';
+import { containFace, containTolerance, planLoopOf } from './test-support/clean-contain';
 import type { ContourKind, KChoice, ProbeOptions } from './test-support/clean-probe';
 
 const study = describe.skipIf(process.env.COMPILE_STUDY !== '1');
@@ -76,6 +80,11 @@ const base = (): ProbeOptions => ({
 
 /** The stretches of s the layout gives to the nose cap, the body and the tail cap. */
 const CUTS = JSON.parse(env('PATCH_CUTS', '[0.05, 0.95]')) as [number, number];
+/** The cuts of a board: the nose's as set, the tail's by rule (`tailSeam`: before a notch's V). */
+const cutsOf = (pb: {
+  readonly k: { readonly board: RailsBoard };
+  readonly O: NurbsCurve<2>;
+}): [number, number] => [CUTS[0], tailSeam(pb.O, autoNotchZone(pb.k.board.outline), CUTS[1])];
 
 /**
  * The control count a curve needs by itself over `[a, b]` of s, adaptive to `tol`: its samples
@@ -564,6 +573,108 @@ study('clean model: one surface per element', () => {
     1_200_000,
   );
 
+  it.runIf(PART === 'notch')(
+    "the faces against the outline: nothing may cover a tail's V cut-out (docs/design/clean-patches.md, section 5)",
+    () => {
+      const o = base();
+      const lay = chainLayout(o.gs, o.railTs, o.tuckTs);
+      const boards = ['shortboard', 'fish-shortboard', 'swallow-shortboard'];
+      const trials: [string, [number, number]][] = JSON.parse(env('NOTCH_TRIALS', '[]')) as [
+        string,
+        [number, number],
+      ][];
+      const rows: string[] = [
+        '| board | cuts | face | outside | worst (cm) | at x, y (cm) |',
+        '| --- | --- | --- | ---: | ---: | --- |',
+      ];
+      const runs: [string, [number, number]][] =
+        trials.length > 0 ? trials : boards.map((b) => [b, [-1, -1]]);
+      for (const [board, trial] of runs) {
+        const pb = runProbe({ ...o, board });
+        const cuts = trial[0] < 0 ? cutsOf(pb) : trial;
+        const L = planLoopOf(pb.k.board);
+        const tol = containTolerance(L);
+        const el = elementsOf(pb.builder, lay, 'column', 'scaled', cuts);
+        let any = 0;
+        for (const F of el.faces) {
+          const r = containFace(F.name, F.surface, L, 160, 60, tol);
+          any += r.outside;
+          if (r.outside > 0 || r.worst > 0.5 * tol)
+            rows.push(
+              `| ${board} | ${cuts.join(', ')} | ${F.name} | ${r.outside} / ${r.samples} | ${f(r.worst, 4)} | ${
+                r.at ? `${f(r.at.x, 2)}, ${f(r.at.y, 2)}` : ''
+              } |`,
+            );
+        }
+        rows.push(
+          `| ${board} | ${cuts.join(', ')} | **all faces** | ${any} | tolerance ${f(tol, 4)} | |`,
+        );
+      }
+      emit('notch-containment.md', rows.join('\n'));
+    },
+    1_200_000,
+  );
+
+  it.runIf(PART === 'captrial')(
+    "a notched tail's cap against its spare knots in w and its stations: where the stringer's meridian backtracks into the V (docs/design/clean-patches.md, section 5)",
+    () => {
+      const o = base();
+      const pb = runProbe(o);
+      const lay = chainLayout(o.gs, o.railTs, o.tuckTs);
+      const [sn, st] = cutsOf(pb);
+      const ch = buildChain(pb.builder, lay, 'column', [sn, st], 'scaled');
+      const L = planLoopOf(pb.k.board);
+      const tol = containTolerance(L);
+      // the crotch: where the outline ends (the tail's end of the plus side's outline)
+      const xc = (curvePoint(pb.O, 1) as { x: number }).x;
+      const trials = JSON.parse(
+        env(
+          'CAP_TRIALS',
+          JSON.stringify(
+            [0, 1, 2, 3].flatMap((spare) => [2, 3, 4, 5].map((stations) => ({ spare, stations }))),
+          ),
+        ),
+      ) as { spare: number; stations: number }[];
+      const rows: string[] = [
+        `### ${o.board}: tail seam s ${f(st, 4)}, crotch x ${f(xc, 4)} cm, containment tolerance ${f(tol, 4)} cm`,
+        '',
+        '| spare knots in w | stations | stringer least x less crotch x (cm) | upper outside (worst cm) | lower outside (worst cm) | normal flips | constraint residual (cm) |',
+        '| ---: | ---: | ---: | --- | --- | ---: | ---: |',
+      ];
+      const deckStringer = isoCurve(ch.net, 'v', 0.5);
+      const bottomStringer = isoCurve(ch.net, 'v', 3.5);
+      for (const t of trials) {
+        try {
+          const cap = buildCap(ch.net, {
+            end: 'tail',
+            sc: st,
+            deckStringer,
+            bottomStringer,
+            stations: t.stations,
+            spareW: t.spare,
+          });
+          let least = Infinity;
+          for (let j = 0; j <= 400; j++)
+            least = Math.min(least, surfacePoint(cap.sheet, 0.5, j / 400).x);
+          const up = containFace('upper', cap.upper, L, 160, 60, tol);
+          const lo = containFace('lower', cap.lower, L, 160, 60, tol);
+          const fold = foldScan(
+            cap.sheet,
+            [{ name: 'cap', v0: 0, v1: 1, planSign: 0 }],
+            gridOn(0, 1),
+          )[0]!;
+          rows.push(
+            `| ${t.spare} | ${t.stations} | ${f(least - xc, 4)} | ${up.outside} (${f(up.worst, 4)}) | ${lo.outside} (${f(lo.worst, 4)}) | ${fold.flips} | ${cap.residual.toExponential(1)} |`,
+          );
+        } catch (e) {
+          rows.push(`| ${t.spare} | ${t.stations} | ${(e as Error).message} | | | | |`);
+        }
+      }
+      emit('notch-cap-trials.md', rows.join('\n') + '\n');
+    },
+    1_200_000,
+  );
+
   it.runIf(PART === 'viz')(
     'the board and the thin tuck as compact grids for a 3D viewer (crease-probe.md)',
     () => {
@@ -642,7 +753,7 @@ study('clean model: one surface per element', () => {
       const faces = SHORT_BOARDS.flatMap((board): (FaceRec | ErrorRec)[] => {
         try {
           const pb = board === o.board ? p : runProbe({ ...o, board });
-          const el = elementsOf(pb.builder, lay, 'column', 'scaled', [sn, st]);
+          const el = elementsOf(pb.builder, lay, 'column', 'scaled', cutsOf(pb));
           return el.faces.map((F): FaceRec => {
             const n = F.name;
             const [nuF, nvF] = n.startsWith('deck rail')
@@ -855,12 +966,15 @@ study('clean model: one surface per element', () => {
     () => {
       const o = base();
       const p = runProbe(o);
-      const [sn, st] = CUTS;
+      const [sn, st] = cutsOf(p);
       const lay = chainLayout(o.gs, o.railTs, o.tuckTs);
       const kind = env('PATCH_TIE', 'column') as TieKind;
       const metric = env('PATCH_METRIC', 'scaled') as ChainMetric;
       const ch = buildChain(p.builder, lay, kind, [sn, st], metric);
-      const spareW = Number(env('PATCH_SPARE_W', '0'));
+      // unset: the cap's own default (a notched tail takes more stations and a spare knot)
+      const optional = (name: string): number | undefined =>
+        env(name, '') === '' ? undefined : Number(env(name, ''));
+      const spareW = optional('PATCH_SPARE_W');
       const out: string[] = [
         `### ${o.board}: caps on the body built with ${kind} ties, ${metric} energy; cap seams at s ${sn} and ${st}`,
         '',
@@ -886,7 +1000,7 @@ study('clean model: one surface per element', () => {
             deckStringer,
             bottomStringer,
             spareW,
-            stations: Number(env('PATCH_STATIONS', '3')),
+            stations: optional('PATCH_STATIONS'),
           });
         } catch (e) {
           out.push(`#### ${end} cap: FAILED to build: ${(e as Error).message}`, '');

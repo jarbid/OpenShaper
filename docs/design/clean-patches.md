@@ -4,7 +4,7 @@ Prepared 2026-12-03 on branch `clean-patches`, from `5004ffa` of `clean-tips` (t
 
 Every number is marked **M** (measured here, by the command given in the method section), **D** (from a document) or **A** (assumed or argued). Lengths are in mm unless stated; the engine works in cm.
 
-> **Status: stages 1 to 4 written; stage 5 not done (section 5). Verdict: one sheet per element with exact joins and caps is fold-free on the Shortboard and G2 at every seam but eight corners; its caps are 1.5 to 3.8 mm from today's board, and the corners are not G1.**
+> **Status: stages 1 to 4 written; stage 5 done for the notched tails (section 5), not for the lips or two halves. Verdict: one sheet per element with exact joins and caps is fold-free on the Shortboard and G2 at every seam but eight corners; its caps are 1.5 to 3.8 mm from today's board, and the corners are not G1.**
 
 > **Reviewed and reproduced, 2026-12-03** (by the session owner, before merging; the study agent's own report carries no authority). The commands of section 6 were rerun; the numbers below match the paper's unless said otherwise.
 >
@@ -148,7 +148,7 @@ So in the body both models need the same columns along: about 28, set by the ban
 - **The rail in two sheets across per side, split at the apex.** The apex is the outline exactly, so the outline becomes a real edge of the solid (in STEP and in the editor). With exact ties, one sheet or two across is the same surface (the ratio of speeds at the apex is then a constant either way, section 2); with per-column ratios, the split lets the tuck run at its own speed, which is the tips study's tuck fold (the tuck about 1 mm wide over the last 14 cm). Rejected: deck rail and tuck as one sheet (no gain, and the outline only an iso-line), and the band-edge-to-tuck-edge rail as part of the deck or bottom (that is the one net again).
 - **Along, the rail is one sheet per side from cap to cap**, its zones and blends cut out at its own knots (exactly, no tie: a cut by knot insertion leaves the two sides one surface). The deck's edge meets those cuts as T-junctions (neutral). Rejected: a sheet per zone with ties between (ties where none are needed).
 - **The tips and the tail's corners close by caps, not poles.** The nose cap starts where the outline's knots start to crowd (s 0.05, 11 cm of outline from the tip on the Shortboard); the tail cap holds both tail corners and the tail edge (from s 0.95, x 4.5 cm on the Shortboard). The caps hold the outline's fine knots, so the body does not. Rejected: corner sheets of their own at the tail (each corner would bring two more three-sheet corners and its fine knots would reach the deck through the band edge it shares), and poles (the tips study).
-- **The swallow's notch** goes inside the tail cap: the cap's apex line is the outline from the cap seam round the wing, along the notch wall to the crotch, and its mirror. The cap is faired, not built from lines, so the band edge turning back along the notch wall (what folded the paper's columns) does not arise; whether one faired sheet can wrap a wing without folding is not known (argued only, stage 5).
+- **The swallow's notch** goes inside the tail cap: the cap's apex line is the outline from the cap seam round the wing, along the notch wall to the crotch, and its mirror. The cap is faired, not built from lines, so the band edge turning back along the notch wall (what folded the paper's columns) does not arise; whether one faired sheet can wrap a wing without folding was not known here; section 5 measures it: it can, with the seam rule and the stringer's stations of section 5, on the fish and swallow tails.
 - **Channel lips** are lines of the bottom sheet placed from the outline (the paper's rule), each a knot line across; a lip's crease is a repeated knot. The channels can be cut out of the bottom at those knots as faces, at no cost. Not built.
 - **Asymmetric boards** keep the same eight elements; the caps lose their mirror condition; the deck and bottom carry both outlines' knots along. Not built.
 
@@ -505,14 +505,76 @@ If the owner will not accept a cap that leaves the lines, or eight corners that 
 
 ### Unknowns
 
-- The other eight boards (none built here), the swallow's notch inside a cap, a pin tail, the funboard.
+- The other eight boards (none built here, but the fish and swallow tails: section 5), a pin tail, the funboard.
 - A cap that keeps more lines: does it stay fold-free?
 - The view mesh (`geom/mesh` on ten faces) and the drag-to-pixels time.
 - Whether the corner sliver folds of the per-column variant matter for CAM offsets.
 
-## 5. The notch, the lips, two halves (stage 5)
+## 5. The notch (stage 5)
 
-**Not done: the budget went to the comparison of section 3.7, which changed the recommendation.** Stage 1 argues where each goes in the layout (the notch inside the tail cap, the lips as knot lines of the bottom, two halves as a deck and bottom carrying both outlines); none is built or measured.
+Written to `.claude/CLAUDE.md`'s "Changing kernel math". Code: `tailSeam`, `stringerEnd` and the changes to `buildCap` in `test-support/clean-patches.ts`; the plan-containment check in `test-support/clean-contain.ts`. **Done: the fish and swallow tails of the two notched shortboards (M). Not done: the lips (as knot lines of the bottom) and two halves (a deck and bottom carrying both outlines), as before.**
+
+The report that started it: on the experimental branch's 3D page the top deck ran over the V cut out of the fish and swallow tails. It did, and none of the paper's checks could see it: the fold test, the seam continuity and the analytic oracles all pass on a sheet that covers air. The check that encodes the complaint is new (below), and the fix is judged by it.
+
+### The check: plan containment (M)
+
+Every face is sampled on a 160 x 60 grid; each sample is projected to plan and tested against the full closed outline of the authored board (`buildLoop(loopDefOf(outline, corners))`: the exact outline with its corner radii, spacing 0.02 cm), both for being inside it and for its distance to it. A sample outside by more than the tolerance is counted. The tolerance is `CLEAN_BUDGET.curveFit` (the outline curve is held to it) plus the reference polyline's chord sagitta at the smallest corner radius: 0.0053 cm on the notched boards, 0.0051 on the Shortboard. Never loosened: a face that fails is wrong.
+
+Before, with the seam at s 0.95 (right for the Shortboard) and the paper's cap:
+
+| Board   | Face                    | Samples outside, of 9600 | Furthest outside (cm) |
+| ------- | ----------------------- | -----------------------: | --------------------: |
+| fish    | deck / bottom           |                282 / 310 |           4.89 / 4.99 |
+| fish    | tail cap, upper / lower |              6572 / 7814 |           3.99 / 4.48 |
+| swallow | deck / bottom           |                470 / 492 |           6.78 / 6.83 |
+| swallow | tail cap, upper / lower |              6608 / 7786 |           4.72 / 5.01 |
+
+The body's last columns run across the V (x between the wing tips and the crotch), and the cap, built for a tip at the end of the outline, spans what is left. Moving the seam alone (s 0.88 and 0.85) was not enough: 2,500 to 2,600 samples of each cap were still outside, up to 6.7 cm, because the cap's stringer stations sat in the V.
+
+After (the construction below), `PATCH_PART=notch` on the three shortboards: **0 samples outside on every face of all three**; the least-covered faces are within 0.0027 cm of the outline, the tail caps within 0.0014 cm (swallow) and 0.0021 cm (fish).
+
+### Formulation
+
+The same cap as section 2 (one faired sheet over the tip, the outline as its apex row, vertical there, the stringer's stations on its middle column), with four changes that apply **only where the outline's x is nearer the tail's end somewhere short of the crotch than at it** (a notched tail, tested to `CLEAN_BUDGET.curveFit`). On any other tail every one of them is the identity: the Shortboard's nose cap (3128 control values) and tail cap (2856) and its body net (16416) are bit-for-bit those of the commit before (M, a one-off comparison, not kept as a test).
+
+1. **The seam is a rule (`tailSeam`).** The tail cap starts where the outline, running to the tail on the outer rail, first reaches x = `z`, the notch zone: 1.5 times the crotch's x, the sections model's `tail.zone` under `auto` (9.87 cm fish, 16.92 cm swallow; the study reads it from the outline's first knot, as board2's `RailsBoard` has no `tail` field). Every column of the body then lies wholly at x > z, in board. s 0.8827 fish, 0.8427 swallow; any other tail keeps its own cut (0.95). The 1.5 is the sections model's; the cap does not derive it.
+2. **The stringer's stations lie on the stringer (`stringerEnd`).** The board's centreline ends at the crotch, short of the apex line's end (the wing tips): the stations are spread over the s the stringer takes from the seam to the s at which its x first reaches the crotch's (bisection on the stringer curve), not to s = 1. (Stations read at `s_t + (1 - s_t) f` sat in the V: the cap's stringer then ran to the V and back.)
+3. **One tie scale along w, `lam_w = 2 |s_end - s_t|`** for the deck end's and bottom end's second and third rows, in place of `2 (1 - s_t)`. The cap's w-speed at the seam is then the speed that the stringer's run to the crotch needs. With `2 (1 - s_t)` the stringer runs at about twice that speed, overshoots the crotch and returns: a zigzag with 761 to 838 normal flips round the crotch (M, on the two caps), none after. The scale is one number for the whole cap, not one per column: the cross-boundary derivative row is then an exact multiple of the body's along the whole seam, as in section 2 (A); per-column scales would make it so only at the columns' own points. Exact G2 is kept (below).
+4. **Four stations per side and one spare knot in w in each half** (default: three and none). With three, the stringer's meridian between the last station and the apex, the crotch's short end face between two edge rounds, is left to fairness alone; with the apex tie's curvature ratio carried across the apex, fairness backtracks into the V there: the stringer's least x is 0.28 cm short of the crotch's (swallow) and 0.13 cm (fish). A fourth station and one spare knot pin it: within 0.0005 cm. **This pair was found by a scan, not derived** (`PATCH_PART=captrial`, Table 5.1): the smallest spare-knot count that contains both boards. The containment test is what guards it.
+
+Table 5.1. The stringer's least x less the crotch's (cm), swallow / fish, over spare knots in w (rows) and stations per side (columns). 0 is no backtrack. "conflict": the solver drops a condition (a station nearer the apex than the cap's first knot past it, against the sheet's vertical start there); 14 and 6 normal flips on the fish at (3, 2) and (3, 3), none anywhere else.
+
+| spare knots | 2 stations    | 3             | 4                      | 5               |
+| ----------: | ------------- | ------------- | ---------------------- | --------------- |
+|           0 | -0.67 / -0.32 | -0.28 / -0.13 | conflict               | conflict        |
+|           1 | -0.68 / -0.33 | -0.32 / -0.15 | **-0.0005 / -0.00003** | conflict        |
+|           2 | -0.71 / -0.34 | -0.39 / -0.18 | -0.043 / -0.017        | 0.0000 / 0.0000 |
+|           3 | -0.69 / -0.33 | -0.40 / -0.19 | -0.114 / -0.051        | 0.0000 / 0.0000 |
+
+### Continuity class
+
+Unchanged from section 2: the cap's seams are exact (G2 by construction, to rounding) except in the 3 x 3 block at each of the cap's four corners; the apex row is G2 by the same tie; the tip is C1 in u (a double knot), G2 by symmetry. Measured on both notched tail caps (`PATCH_PART=caps`, `CLEAN_BOARD`): G0 gap at most 1.9e-14 cm; G1 beyond 1 cm from a corner at most 1.1e-12 degrees; G2 jump beyond 1 cm at most 1e-13 per cm; no normal flip in either half of either cap; constraint residual 3e-11 cm. The corners are as in section 2 and larger than the Shortboard's: the normals of the three sheets differ by 5.7 degrees (fish) and 7.0 degrees (swallow) at 1 cm from the band-edge corner, and 6.2 and 10.3 degrees at the tuck-edge corner, down to about 2 to 5 degrees at 0.01 cm (Shortboard nose: 0.3 to 0.8).
+
+### Behaviour at the crotch, the wing tips, the stringer and the apex
+
+- **Crotch.** A concave corner of the outline, radius 0.2 cm (authored), in the middle of the cap at u = 1/2: a vertical wall on the apex row, rolling to the deck and the bottom over its own edge rounds, the stringer's meridian a C open to the board. The apex row is the outline curve exactly (its fit to the authored outline is `curveFit`, 0.005 cm; the cap adds nothing). Nothing of the cap is outside the outline.
+- **Wing tips.** Two convex corners of radius 0.6 cm on the apex row, inside the cap. The rails of the body end at the seam, before them: **the rail section at a wing tip is not designed, it is the fairest sheet between the seam's rail section, the outline and the stringer's stations** (section 2's last failure mode, now at a corner). Whether the tuck is a hard edge there is the owner's open decision 5 (`docs/design/one-model-plan.md`).
+- **Stringer.** Ends at the crotch (the board's centreline does not exist in the V); its stations are the paper's stringer lines between the seam and there.
+- **Apex.** As section 2: the outline in plan, the apex height in z, vertical.
+
+### Assumptions
+
+- The tail is at x = 0, nose toward +x, and the board is mirror-symmetric (the cap's mirror rule).
+- One crotch on the stringer and a single wing tip per side (V, fish, swallow). A notch with several teeth (a bat tail's) needs a different seam rule; `tailSeam` takes the first crossing of the zone and does not look further.
+- The outline's x falls to the zone on the way to the wing tip once (the bisection finds the first crossing), and the stringer's x falls to the crotch's on its run (it finds the first).
+- The zone is 1.5 times the crotch's x, from the sections model; an authored zone that is not `auto` is not read here.
+
+### Known failure modes
+
+- **A second tie scale.** `lam_w` reads the stringer's run and the cap's w-tie reads the body's seam rows; a board whose stringer curves very differently from its deck seam would break the pairing. Both notched boards agree to the tolerance; nothing else is measured.
+- **Four stations and one spare knot are a measured choice** (Table 5.1: (2, 4) and (3, 4) do not contain the swallow, (3, 2) and (3, 3) flip on the fish, (0, 4) and (1, 5) conflict). A deeper notch, a different crotch radius or another number of knots across the rail may need another pair. The containment check on the board fails first.
+- **The corner blocks** are larger than on the Shortboard (5.7 to 10.3 degrees at 1 cm), so a notched tail's three-sheet corners are the part to look at in 3D and in a CAM offset.
+- **The cap's rail section is not the shaper's** (above): the contours, band and tuck edges end at the seam.
 
 ## 6. Method (rerunnable)
 
@@ -524,6 +586,8 @@ COMPILE_STUDY=1 PATCH_PART=knots  COMPILE_OUT=$OUT $T     # Table 1.1 (seconds)
 COMPILE_STUDY=1 PATCH_PART=body   COMPILE_OUT=$OUT $T     # Tables 3.1, 3.2 (PATCH_TIES, PATCH_METRICS: JSON lists)
 COMPILE_STUDY=1 PATCH_PART=tuckdiag COMPILE_OUT=$OUT $T   # the tuck's chords and derivative near the tail
 COMPILE_STUDY=1 PATCH_PART=caps   COMPILE_OUT=$OUT $T     # Tables 3.3 to 3.5 (PATCH_TIE, PATCH_METRIC, PATCH_STATIONS)
+COMPILE_STUDY=1 PATCH_PART=notch  COMPILE_OUT=$OUT $T     # section 5: plan containment of every face (CLEAN_BOARD is ignored: the three shortboards)
+COMPILE_STUDY=1 PATCH_PART=captrial CLEAN_BOARD=swallow-shortboard COMPILE_OUT=$OUT $T   # Table 5.1 (CAP_TRIALS: JSON list of {spare, stations}); and fish-shortboard
 COMPILE_STUDY=1 PATCH_PART=time   COMPILE_OUT=$OUT $T     # Table 3.7 (PATCH_REPS)
 COMPILE_STUDY=1 PATCH_PART=import COMPILE_OUT=$OUT $T     # Table 3.8 (seconds)
 COMPILE_STUDY=1 PATCH_PART=solidseams COMPILE_OUT=$OUT $T # every seam with the solid's own orientation (section 3.7)

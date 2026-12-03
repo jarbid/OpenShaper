@@ -65,6 +65,8 @@ import type {
   NurbsSurface,
   Point3,
 } from '@openshaper/geom';
+import type { RailsBoard } from '../../trim/board';
+import { CLEAN_BUDGET } from './clean-budget';
 import { linePointsOf } from './clean-net';
 import type { Builder } from './clean-net';
 
@@ -585,12 +587,13 @@ export interface CapSpec {
   readonly deckStringer: NurbsCurve<3>;
   readonly bottomStringer: NurbsCurve<3>;
   /**
-   * Stations per side (default 3), at fractions k / (n + 1) of the way from the seam to the tip.
-   * A station nearer the tip than the cap's first knot in w past the apex conflicts with the
-   * sheet's vertical start there (4 stations do, on the Shortboard's nose).
+   * Stations per side, at fractions k / (n + 1) of the way from the seam to the tip (on a
+   * notched tail, to the crotch). Default 3, and 4 on a notched tail. A station nearer the tip
+   * than the cap's first knot in w past the apex conflicts with the sheet's vertical start
+   * there (4 stations do, on the Shortboard's nose, with no spare knot).
    */
   readonly stations?: number;
-  /** Spare knots in w added in each half (default 0). */
+  /** Spare knots in w added in each half. Default 0, and 1 on a notched tail. */
   readonly spareW?: number;
 }
 
@@ -629,6 +632,18 @@ export function buildCap(S: NurbsSurface, o: CapSpec): Cap {
   // the direction along s that leads into the cap
   const into = nose ? -1 : 1;
   const tip = nose ? 0 : 1;
+  // On a notched tail the stringer ends at the crotch, short of the apex line's end: the middle
+  // of the cap runs the stringer from the seam to there. Along w the ties then use the s
+  // length that run takes (`lamW`), so the stringer's speed at the seam is the one the run needs
+  // (`lamC` would send it past the crotch and back, a fold). Elsewhere `lamW` is `lamC`.
+  const apexLine = isoCurve(S, 'v', 2);
+  const sEnd = stringerEnd(o.deckStringer, apexLine, sc, tip);
+  const lamW = 2 * Math.abs(sEnd - sc);
+  // A notched tip is pinned more tightly. With three stations per side the meridian between the
+  // last station and the apex (the crotch's end face, a short wall between two edge rounds) is
+  // left to fairness alone, and under the apex tie's second-derivative ratio fairness backtracks
+  // into the V there, by up to 3 mm. A fourth station and a spare knot in each half pin it.
+  const notched = sEnd !== tip;
   // --- knots ---------------------------------------------------------------------------------
   const Vc = S.v as ClampedBasis;
   const deckIn = interiorKnots(Vc).filter((k) => k > 0 && k < 1);
@@ -654,7 +669,7 @@ export function buildCap(S: NurbsSurface, o: CapSpec): Cap {
   uInterior.sort((a, b) => a - b);
   const U = clampedBasis(3, [0, 0, 0, 0, ...uInterior, 1, 1, 1, 1]);
   const wInterior = railIn.map((v) => (v - 1) / 2);
-  const spare = o.spareW ?? 0;
+  const spare = o.spareW ?? (notched ? 1 : 0);
   for (let q = 1; q <= spare; q++) {
     wInterior.push((0.5 * q) / (spare + 1));
     wInterior.push(0.5 + (0.5 * q) / (spare + 1));
@@ -693,9 +708,10 @@ export function buildCap(S: NurbsSurface, o: CapSpec): Cap {
     k: number,
     h1: number,
     h2: number,
+    lam: number = lamC,
   ): number[][] => {
-    const c1 = [0, 1, 2].map((x) => into * lamC * D1[3 * k + x]!);
-    const c2 = [0, 1, 2].map((x) => lamC * lamC * D2[3 * k + x]!);
+    const c1 = [0, 1, 2].map((x) => into * lam * D1[3 * k + x]!);
+    const c2 = [0, 1, 2].map((x) => lam * lam * D2[3 * k + x]!);
     const p0 = [0, 1, 2].map((x) => P[3 * k + x]!);
     const p1 = p0.map((v, x) => v + (h1 / 3) * c1[x]!);
     const q1 = c1.map((v, x) => v + (h1 / 2) * c2[x]!);
@@ -718,8 +734,8 @@ export function buildCap(S: NurbsSurface, o: CapSpec): Cap {
     (i <= 2 || i >= nu - 3) && (j <= 2 || j >= nw - 3);
   // ties first: the deck end's and the bottom end's second and third rows, plus half of u
   for (let i = 0; i < half; i++) {
-    const d = ends(deckRows[0]!, deckRows[1]!, deckRows[2]!, i, w1, w2);
-    const b = ends(bottomRows[0]!, bottomRows[1]!, bottomRows[2]!, i, wl1, wl2);
+    const d = ends(deckRows[0]!, deckRows[1]!, deckRows[2]!, i, w1, w2, lamW);
+    const b = ends(bottomRows[0]!, bottomRows[1]!, bottomRows[2]!, i, wl1, wl2, lamW);
     for (let r = 1; r < 3; r++) {
       if (!inBlock(i, r)) put(i, r, d[r]![0]!, d[r]![1]!, d[r]![2]!);
       if (!inBlock(i, nw - 1 - r)) put(i, nw - 1 - r, b[r]![0]!, b[r]![1]!, b[r]![2]!);
@@ -743,7 +759,6 @@ export function buildCap(S: NurbsSurface, o: CapSpec): Cap {
       if ((W.knots[j + 1]! + W.knots[j + 2]! + W.knots[j + 3]!) / 3 === 0.5) return j;
     throw new Error('no apex row');
   })();
-  const apexLine = isoCurve(S, 'v', 2);
   let apexRemoval = NaN;
   {
     // nose: s from sc (u = 0) down to the tip (u = 1/2); tail: from sc up to the tip
@@ -816,11 +831,12 @@ export function buildCap(S: NurbsSurface, o: CapSpec): Cap {
       }
     }
   }
-  // stringer stations on the middle column
-  const n = o.stations ?? 3;
+  // stringer stations on the middle column. On a notched tail the stringer ends at the crotch,
+  // short of the apex line's s range: the stations lie on the stringer between the seam and there.
+  const n = o.stations ?? (notched ? 4 : 3);
   for (let k = 1; k <= n; k++) {
     const f = k / (n + 1);
-    const s = sc + (tip - sc) * f;
+    const s = sc + (sEnd - sc) * f;
     for (const [line, w] of [
       [o.deckStringer, 0.5 * f],
       [o.bottomStringer, 1 - 0.5 * f],
@@ -890,6 +906,90 @@ export function buildCap(S: NurbsSurface, o: CapSpec): Cap {
   };
 }
 
+/**
+ * Where the stringer ends along s, for a cap from the seam `sc` to the tip (0 or 1).
+ *
+ * `tip` itself on an ordinary tip. On a notched tail the apex line, which is the outline, runs
+ * past the crotch to a wing tip and comes back: its x is nearer the tip's end than the crotch's
+ * (its end's) at some s before `tip`. The board's stringer then ends at the crotch, so this is
+ * the s, from the seam, at which the stringer's x first reaches the crotch's. The stringer
+ * stations of the cap lie between the seam and there (they must not lie in the V).
+ */
+export function stringerEnd(
+  stringer: NurbsCurve<3>,
+  apex: NurbsCurve<3>,
+  sc: number,
+  tip: 0 | 1,
+): number {
+  const xOf = (c: NurbsCurve<3>, s: number): number => (curvePoint(c, s) as { x: number }).x;
+  // larger is nearer the tip's end: the tail's x falls toward 0, the nose's rises
+  const toward = (x: number): number => (tip === 1 ? -x : x);
+  const goal = toward(xOf(apex, tip));
+  const N = 2000;
+  const at = (q: number): number => sc + ((tip - sc) * q) / N;
+  let extreme = -Infinity;
+  for (let q = 0; q <= N; q++) extreme = Math.max(extreme, toward(xOf(apex, at(q))));
+  if (!(extreme > goal + CLEAN_BUDGET.curveFit)) return tip;
+  let lo = sc;
+  let hi = NaN;
+  for (let q = 1; q <= N; q++) {
+    if (toward(xOf(stringer, at(q))) >= goal) {
+      hi = at(q);
+      lo = at(q - 1);
+      break;
+    }
+  }
+  if (Number.isNaN(hi)) throw new Error("the stringer does not reach the notch's crotch");
+  for (let it = 0; it < 60; it++) {
+    const mid = 0.5 * (lo + hi);
+    if (toward(xOf(stringer, mid)) >= goal) hi = mid;
+    else lo = mid;
+  }
+  return 0.5 * (lo + hi);
+}
+
+/**
+ * The notch zone of a board whose tail is notched with the sections model's `auto` rule
+ * (`tail.zone`): 1.5 times the crotch's x (the outline's first knot; the tail is at x = 0).
+ * 0 for a board whose first outline knot is on the tail's end (an ordinary tail).
+ */
+export const autoNotchZone = (outline: RailsBoard['outline']): number =>
+  1.5 * outline.plus.knots[0]!.p[0];
+
+/**
+ * The tail cap's seam, an s on the outline `O` (a 2D curve, nose crossing s = 0, tail crossing
+ * s = 1). On an ordinary tail `fallback`. On a notched tail (the outline reaches a wing tip, a
+ * least x, before its end at the crotch) the seam is where the outline, running toward the
+ * tail on the outer rail, reaches x = `zone`, the notch zone: past the crotch, so that every
+ * column of the body lies wholly in the board, and the cap takes the wing tips and the V
+ * (docs/design/clean-patches.md, section 5).
+ */
+export function tailSeam(O: NurbsCurve<2>, zone: number, fallback: number): number {
+  const xOf = (s: number): number => (curvePoint(O, s) as { x: number }).x;
+  const N = 4000;
+  const xEnd = xOf(1);
+  let xMin = Infinity;
+  for (let q = 0; q <= N; q++) xMin = Math.min(xMin, xOf(q / N));
+  if (!(xMin < xEnd - CLEAN_BUDGET.curveFit)) return fallback;
+  if (!(zone > xEnd)) throw new Error('the notch zone does not reach past the crotch');
+  let hi = NaN;
+  let lo = 0;
+  for (let q = 1; q <= N; q++) {
+    if (xOf(q / N) <= zone) {
+      hi = q / N;
+      lo = (q - 1) / N;
+      break;
+    }
+  }
+  if (Number.isNaN(hi)) throw new Error('the outline never reaches the notch zone');
+  for (let it = 0; it < 60; it++) {
+    const mid = 0.5 * (lo + hi);
+    if (xOf(mid) <= zone) hi = mid;
+    else lo = mid;
+  }
+  return 0.5 * (lo + hi);
+}
+
 /** One-sided first derivative of a curve at a knot `t`. */
 function curveDerivativesAt(c: NurbsCurve<3>, t: number, side: 'left' | 'right'): number[] {
   const sc = createScratch({ maxDegree: 3, maxDerivs: 1 });
@@ -948,7 +1048,7 @@ export function elementsOf(
   kind: TieKind,
   metric: ChainMetric,
   cuts: readonly [number, number],
-  stations = 3,
+  stations?: number,
 ): Elements {
   const [sn, st] = cuts;
   const chain = buildChain(b, lay, kind, [sn, st], metric);
@@ -959,7 +1059,7 @@ export function elementsOf(
 export function elementsFrom(
   chain: Chain,
   cuts: readonly [number, number],
-  stations = 3,
+  stations?: number,
 ): Elements {
   const [sn, st] = cuts;
   const deckStringer = isoCurve(chain.net, 'v', 0.5);

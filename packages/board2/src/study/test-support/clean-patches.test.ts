@@ -8,10 +8,24 @@
  * With the curvature related by another factor, the tangent rows still vanish and each
  * curvature row takes the value that factor predicts, in closed form.
  */
-import { curveDerivatives, curvePoint, makeCurve, solveFairInto } from '@openshaper/geom';
+import {
+  clampedBasis,
+  curveDerivatives,
+  curvePoint,
+  makeCurve,
+  solveFairInto,
+} from '@openshaper/geom';
 import type { LinearConstraint } from '@openshaper/geom';
 import { describe, expect, it } from 'vitest';
-import { SEAMS, chainConstraints, chainLayout, chainSolver, tieRows } from './clean-patches';
+import {
+  SEAMS,
+  chainConstraints,
+  chainLayout,
+  chainSolver,
+  stringerEnd,
+  tailSeam,
+  tieRows,
+} from './clean-patches';
 import type { TieOrders } from './clean-patches';
 
 /** Agreement asked of an exact construction evaluated in double precision. */
@@ -170,4 +184,47 @@ describe('chainSolver with seams that hold fewer ties', () => {
             expect(Math.abs(R[order]![a] - lams[k]! ** order * L[order]![a])).toBeLessThan(1e-6);
       });
     });
+});
+
+describe("a notched tail's seam and stringer end, on cubics whose x is known in closed form", () => {
+  const B = clampedBasis(3, [0, 0, 0, 0, 1, 1, 1, 1]);
+  /** A cubic Bezier with these control x values (equal steps make x linear in s); y runs on, z is 7. */
+  const plan = (xs: number[]) =>
+    makeCurve({ dim: 2, basis: B, points: Float64Array.from(xs.flatMap((x, i) => [x, i])) });
+  const space = (xs: number[]) =>
+    makeCurve({ dim: 3, basis: B, points: Float64Array.from(xs.flatMap((x, i) => [x, i, 7])) });
+  const xOf = (c: { dim: number } & Parameters<typeof curvePoint>[0], s: number): number =>
+    (curvePoint(c, s) as { x: number }).x;
+  /** x(s) falls from 40 to a least 4.4 at s 0.731 (a wing tip) and rises to 11 at s = 1 (the crotch). */
+  const NOTCHED = [40, 12, -6, 11];
+  /** x(s) falls from 40 to 0 and never turns back: an ordinary tail. */
+  const ORDINARY = [40, 26, 12, 0];
+  const ZONE = 16.5;
+
+  it('puts the seam at the first s where the outline reaches the zone, on the way to the wing tip', () => {
+    const O = plan(NOTCHED);
+    const s = tailSeam(O, ZONE, 0.95);
+    expect(Math.abs(xOf(O, s) - ZONE)).toBeLessThan(1e-9);
+    // before it the outline is further from the tail than the zone, after it nearer
+    for (let q = 0; q < 200; q++) expect(xOf(O, (s * q) / 200)).toBeGreaterThan(ZONE - 1e-9);
+    expect(xOf(O, s + 1e-3)).toBeLessThan(ZONE);
+    expect(s).toBeLessThan(0.7314);
+  });
+
+  it('keeps the given seam on a tail that is not notched', () => {
+    expect(tailSeam(plan(ORDINARY), 0, 0.95)).toBe(0.95);
+  });
+
+  it('refuses a zone that does not reach past the crotch', () => {
+    expect(() => tailSeam(plan(NOTCHED), 10, 0.95)).toThrow();
+  });
+
+  it("ends the stringer where its x first reaches the crotch's: x = 40 - 30 s is 11 at s = 29/30", () => {
+    const stringer = space([40, 30, 20, 10]);
+    expect(Math.abs(stringerEnd(stringer, space(NOTCHED), 0.85, 1) - 29 / 30)).toBeLessThan(1e-12);
+  });
+
+  it('ends the stringer at the tip on a tail that is not notched', () => {
+    expect(stringerEnd(space([40, 30, 20, 10]), space(ORDINARY), 0.85, 1)).toBe(1);
+  });
 });
