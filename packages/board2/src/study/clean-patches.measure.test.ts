@@ -564,6 +564,227 @@ study('clean model: one surface per element', () => {
     1_200_000,
   );
 
+  it.runIf(PART === 'viz')(
+    'the board and the thin tuck as compact grids for a 3D viewer (crease-probe.md)',
+    () => {
+      const o = base();
+      const p = runProbe(o);
+      const [sn, st] = CUTS;
+      const lay = chainLayout(o.gs, o.railTs, o.tuckTs);
+      const b64 = (a: Int8Array | Int16Array): string =>
+        Buffer.from(a.buffer, a.byteOffset, a.byteLength).toString('base64');
+      /**
+       * `S` on a uniform grid over `[u0, u1] x [v0, v1]`, v running fastest, as Int16 within the
+       * grid's own box (a viewer decodes `lo + (q + 32768) / 65535 * (hi - lo)`): about 1e-5 of
+       * the box's size, far below what is drawn.
+       */
+      const pack = (
+        S: NurbsSurface,
+        [u0, u1]: readonly [number, number],
+        [v0, v1]: readonly [number, number],
+        nu: number,
+        nv: number,
+      ): { box: number[]; pos: string } => {
+        const P = new Float64Array(3 * nu * nv);
+        for (let i = 0; i < nu; i++)
+          for (let j = 0; j < nv; j++) {
+            const q = surfacePoint(
+              S,
+              u0 + ((u1 - u0) * i) / (nu - 1),
+              v0 + ((v1 - v0) * j) / (nv - 1),
+            );
+            P.set([q.x, q.y, q.z], 3 * (i * nv + j));
+          }
+        const lo = [Infinity, Infinity, Infinity];
+        const hi = [-Infinity, -Infinity, -Infinity];
+        for (let k = 0; k < P.length; k++) {
+          lo[k % 3] = Math.min(lo[k % 3]!, P[k]!);
+          hi[k % 3] = Math.max(hi[k % 3]!, P[k]!);
+        }
+        // the box as written is the box used, so the viewer decodes against exactly it
+        const box = [
+          ...lo.map((x) => Math.floor(x * 1e6) / 1e6),
+          ...hi.map((x) => Math.ceil(x * 1e6) / 1e6),
+        ];
+        const q = new Int16Array(P.length);
+        for (let k = 0; k < P.length; k++) {
+          const a = k % 3;
+          q[k] = Math.round(
+            ((P[k]! - box[a]!) / Math.max(box[a + 3]! - box[a]!, 1e-9)) * 65535 - 32768,
+          );
+        }
+        return { box, pos: b64(q) };
+      };
+
+      // The board: ten faces each, the engine's one fold-free construction (per-column ties, scaled
+      // energy). The short boards the repo already holds, the probe's board first. The layout was
+      // studied on the Shortboard alone, so the other two are built with its settings and a board
+      // that does not build is written as an error record, not dropped.
+      const SHORT_BOARDS = [
+        o.board,
+        ...['shortboard', 'fish-shortboard', 'swallow-shortboard'].filter((n) => n !== o.board),
+      ];
+      interface FaceRec {
+        readonly k: 'face';
+        readonly board: string;
+        readonly name: string;
+        readonly group: string;
+        readonly nu: number;
+        readonly nv: number;
+        readonly box: number[];
+        readonly pos: string;
+      }
+      interface ErrorRec {
+        readonly k: 'error';
+        readonly board: string;
+        readonly message: string;
+      }
+      const faces = SHORT_BOARDS.flatMap((board): (FaceRec | ErrorRec)[] => {
+        try {
+          const pb = board === o.board ? p : runProbe({ ...o, board });
+          const el = elementsOf(pb.builder, lay, 'column', 'scaled', [sn, st]);
+          return el.faces.map((F): FaceRec => {
+            const n = F.name;
+            const [nuF, nvF] = n.startsWith('deck rail')
+              ? [160, 14]
+              : n.startsWith('tuck')
+                ? [160, 6]
+                : n === 'deck' || n === 'bottom'
+                  ? [160, 30]
+                  : [28, 28];
+            const group = n.startsWith('deck rail')
+              ? 'rails'
+              : n.startsWith('tuck')
+                ? 'tucks'
+                : n.startsWith('nose')
+                  ? 'nose'
+                  : n.startsWith('tail')
+                    ? 'tail'
+                    : n;
+            return {
+              k: 'face',
+              board,
+              name: n,
+              group,
+              nu: nuF,
+              nv: nvF,
+              ...pack(F.surface, F.surface.u.domain, F.surface.v.domain, nuF, nvF),
+            };
+          });
+        } catch (e) {
+          return [{ k: 'error', board, message: e instanceof Error ? e.message : String(e) }];
+        }
+      });
+
+      // the tuck: its ribbon in each cell of the crease part, with where it runs backwards
+      const onset = Number(env('CREASE_FROM', '0.9'));
+      const both: TieOrders = [1, 2];
+      const defs: {
+        id: string;
+        title: string;
+        ties: string;
+        metric: ChainMetric;
+        keep?: readonly TieOrders[];
+      }[] = [
+        { id: '0', title: 'Base', ties: 'every tie, plain energy', metric: 'parametric' },
+        {
+          id: '0s',
+          title: 'Scaled energy',
+          ties: 'every tie, energy weighed by piece size',
+          metric: 'scaled',
+        },
+        {
+          id: '1',
+          title: 'Cell 1',
+          ties: 'tuck edge keeps the tangent tie only, plain energy',
+          metric: 'parametric',
+          keep: [both, both, [1]],
+        },
+        {
+          id: '2',
+          title: 'Cell 2',
+          ties: 'apex and tuck edge keep the tangent tie only, plain energy',
+          metric: 'parametric',
+          keep: [both, [1], [1]],
+        },
+        {
+          id: '3',
+          title: 'Cell 3',
+          ties: 'apex and tuck edge keep no tie, plain energy',
+          metric: 'parametric',
+          keep: [both, [], []],
+        },
+      ];
+      const [U0, U1, nu, nv] = [0.89, 0.95, 160, 33] as const;
+      const cells = defs.map((d) => {
+        const ch = buildChain(
+          p.builder,
+          lay,
+          'column',
+          [sn, st],
+          d.metric,
+          d.keep === undefined ? undefined : { from: onset, keep: d.keep },
+        );
+        // The cosine between the piece's direction across and its own apex-to-edge chord (the
+        // `tuckdiag` measure): below 0 the piece runs backwards, which is the fold. And the speed
+        // across, |Sv| in mm per unit of v, as 1000 log10 so that three decades fit an Int16.
+        const cos = new Int8Array(nu * nv);
+        const spd = new Int16Array(nu * nv);
+        for (let i = 0; i < nu; i++) {
+          const u = U0 + ((U1 - U0) * i) / (nu - 1);
+          const A = surfacePoint(ch.net, u, 2);
+          const E = surfacePoint(ch.net, u, 3);
+          const c = [E.x - A.x, E.y - A.y, E.z - A.z];
+          const L = Math.hypot(c[0]!, c[1]!, c[2]!);
+          for (let j = 0; j < nv; j++) {
+            // the strip's own derivative: at its last sample the default side (right) is the bottom's
+            const Sv = surfaceDerivatives(
+              ch.net,
+              u,
+              2 + j / (nv - 1),
+              1,
+              j === nv - 1 ? { v: 'left' } : undefined,
+            ).Sv;
+            const sp = Math.hypot(Sv.x, Sv.y, Sv.z);
+            const k = (Sv.x * c[0]! + Sv.y * c[1]! + Sv.z * c[2]!) / (sp * L);
+            cos[i * nv + j] = Math.round(127 * Math.max(-1, Math.min(1, k)));
+            spd[i * nv + j] = Math.round(1000 * Math.log10(Math.max(10 * sp, 1e-6)));
+          }
+        }
+        const tuck = foldScan(ch.net, CHAIN_RANGES, gridOn(sn, st)).find(
+          (r) => r.name === 'tuck +',
+        )!;
+        return {
+          k: 'cell',
+          id: d.id,
+          title: d.title,
+          ties: d.ties,
+          nu,
+          nv,
+          u0: U0,
+          u1: U1,
+          flips: tuck.flips,
+          runs: tuck.runs.map(([a, b]) => [Number(a.toFixed(4)), Number(b.toFixed(4))]),
+          ...pack(ch.net, [U0, U1], [2, 3], nu, nv),
+          cos: b64(cos),
+          spd: b64(spd),
+        };
+      });
+      // a first record the viewer reads its labels from: the cuts and the masked stretch's onset
+      const meta = { k: 'meta', board: o.board, cuts: [sn, st], onset, window: [U0, U1] };
+      emit(
+        'viz-data.json',
+        '[\n' + [meta, ...faces, ...cells].map((r) => JSON.stringify(r)).join(',\n') + '\n]',
+      );
+      // the probe's own board: its ten faces, and the crease part's tuck flips cell by cell
+      expect(faces.filter((r) => r.k === 'face' && r.board === o.board).length).toBe(10);
+      if (o.board === 'shortboard') expect(cells.map((c) => c.flips)).toEqual([27, 0, 42, 47, 132]);
+      for (const r of faces)
+        if (r.k === 'error') console.log(`viz: ${r.board} did not build: ${r.message}`);
+    },
+    1_200_000,
+  );
+
   it.runIf(PART === 'tuckdiag')(
     'the tuck near the tail: are its lines in order, and does the piece run backwards between them',
     () => {

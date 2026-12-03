@@ -65,9 +65,12 @@ COMPILE_STUDY=1 PATCH_PART=crease COMPILE_OUT=$OUT/crease \
 # the extension (only if cell 1 or 2 passes)
 COMPILE_STUDY=1 PATCH_PART=crease PATCH_CUTS='[0.05,0.97]' COMPILE_OUT=$OUT/crease-097 \
   pnpm --filter @openshaper/board2 exec vitest run src/study/clean-patches.measure.test.ts
+# the data of the 3D view (6.9): the short boards' faces and the tuck's strip in every cell
+COMPILE_STUDY=1 PATCH_PART=viz COMPILE_OUT=$OUT/viz \
+  pnpm --filter @openshaper/board2 exec vitest run src/study/clean-patches.measure.test.ts
 ```
 
-`CREASE_FROM` (default 0.90) moves the onset. The construction is `buildChain(..., { from, keep })` in `packages/board2/src/study/test-support/clean-patches.ts`; the rows are `tieRows(V, v, lam, orders)`.
+`CREASE_FROM` (default 0.90) moves the onset. `PATCH_PART=viz` writes `viz-data.json`, one record per line: the faces of the three short boards the repo holds (the probe's board first; the others are built with its settings and an error record stands for one that does not build) and, per cell, the tuck's strip. It is a view of the same builds and asserts the flips of table 6.3 again. The construction is `buildChain(..., { from, keep })` in `packages/board2/src/study/test-support/clean-patches.ts`; the rows are `tieRows(V, v, lam, orders)`.
 
 ## 6. Results
 
@@ -150,6 +153,24 @@ With the mask starting at s 0.3 instead of 0.90 (`CREASE_FROM=0.3`), every count
 ### 6.8 Not run
 
 The extension to s 0.97 (`PATCH_CUTS`) is defined for the case where cell 1 or 2 passes P1; neither did.
+
+### 6.9 The 3D view: how deep the fold is, and the speed across the strip (M)
+
+The export of `PATCH_PART=viz` holds, for each cell, the tuck's strip on 160 values of s from 0.89 to 0.95 by 33 of v from 2 to 3, with the cosine of 6.6 and the speed across, \|Sv\| in mm per unit of v. Positions are Int16 inside the strip's box (10.8 by 5.4 by 2.4 cm, steps of 0.0017, 0.0008 and 0.0004 mm), so a difference of two samples along the chord is good to 0.0005 mm at worst. The strip is 8.4 to 11.0 mm tall and 0.71 to 1.71 mm wide in plan, from 4.5 to 15.2 cm from the tail. Read off the export:
+
+| cell | flips | sections with a negative cosine | deepest the samples go back along the chord | slowest sample across, mm per unit v | largest fastest-to-slowest ratio in a section |
+| ---- | ----: | ------------------------------: | ------------------------------------------- | ------------------------------------ | --------------------------------------------: |
+| 0    |    27 |                              54 | 0.110 mm at s 0.95 (1.3% of the chord)      | 0.155 at s 0.947, v 2.41             |                                           232 |
+| 0s   |     0 |                               0 | none                                        | 1.35 at s 0.95, v 2.63               |                                            32 |
+| 1    |    42 |                              53 | 0.106 mm at s 0.95 (1.3%)                   | 0.126 at s 0.930, v 2.47             |                                           294 |
+| 2    |    47 |                              52 | 0.105 mm at s 0.95 (1.2%)                   | 0.123 at s 0.930, v 2.47             |                                           305 |
+| 3    |   132 |                              50 | 0.100 mm at s 0.95 (1.2%)                   | 0.008 at s 0.9375, v 2.50            |                                         4,487 |
+
+- **The fold is small.** In cell 0 the samples of a section first go back along the chord by 0.001 mm at s 0.9315 (twice the export's floor), by 0.0165 mm at s 0.9349 (a chord of 9.6 mm) and by 0.11 mm at s 0.95, where the window ends and the tail cap starts. That is about 1% of the strip's height, and a lower bound: only the 33 samples across v are seen. The deepest the samples show is about the same in cells 0 to 3 (0.100 to 0.110 mm, all at s 0.95, the last row of the window). That does not say the folds are equally deep: cell 3's speed across falls about twenty times lower than cell 0's, and a fold that sharp is the one 33 samples resolve worst.
+- **The speed across falls where the fold is.** In cell 0 at s 0.9349 it runs from 36.8 mm per unit of v down to 0.18 at v 2.44 (a ratio of 209), and the cosine's minimum is at v 2.47. In cell 0s no section has a ratio above 32.
+- **That does not point to a cause (argued, not measured).** A piece that turns back has to pass through a direction across its chord, and a strip about a millimetre wide has little room for speed in that direction, so a collapse of the speed at the fold is expected of any fold here. The export is consistent with the suggestion at the end of section 7 (the plain energy in a parameter that does not follow the tuck's chords) and does not test it: the chord lengths between the tuck's five lines are still not measured.
+- **A clarification of 6.6.** Its minimum cosines at v 3.000 (s 0.92 and 0.9293) used the default derivative of the sheet at v = 3, which is the right-hand one, the bottom's, not the strip's. The export uses the strip's own (left) derivative there. In cells 0, 0s, 1 and 2 the two agree to the export's resolution (0.110 at s 0.92 either way), as the tangent tie at the tuck edge makes them; they differ only in cell 3, where that tie is dropped. The conclusions of 6.6 stand.
+- **Seen, not measured.** The fish and swallow shortboards, built with the Shortboard's settings, build without error. In the 3D view their tail caps and the deck's tail edge visibly do not follow the notch in their outlines: pieces of the cap show through the deck and the bottom's edge is ragged. `clean-patches.md` section 5 lists the notch as not done, so this is the expected state of the layout, and it says nothing about the crease.
 
 ## 7. What this validates, and what it does not
 
