@@ -588,12 +588,13 @@ export interface CapSpec {
   readonly bottomStringer: NurbsCurve<3>;
   /**
    * Stations per side, at fractions k / (n + 1) of the way from the seam to the tip (on a
-   * notched tail, to the crotch). Default 3, and 4 on a notched tail. A station nearer the tip
-   * than the cap's first knot in w past the apex conflicts with the sheet's vertical start
-   * there (4 stations do, on the Shortboard's nose, with no spare knot).
+   * notched tail, to the crotch). Default 3, and `3 + spareW` on a notched tail. The middle
+   * column has `7 + 2 spareW` degrees of freedom in x for the stations' `2 n` conditions (of
+   * the default knots: the scan of section 5 conflicts exactly where `n > 3 + spareW`), so
+   * four stations conflict with no spare knot, as on the Shortboard's nose.
    */
   readonly stations?: number;
-  /** Spare knots in w added in each half. Default 0, and 1 on a notched tail. */
+  /** Spare knots in w added in each half. Default 0, and 2 on a notched tail. */
   readonly spareW?: number;
 }
 
@@ -642,7 +643,9 @@ export function buildCap(S: NurbsSurface, o: CapSpec): Cap {
   // A notched tip is pinned more tightly. With three stations per side the meridian between the
   // last station and the apex (the crotch's end face, a short wall between two edge rounds) is
   // left to fairness alone, and under the apex tie's second-derivative ratio fairness backtracks
-  // into the V there, by up to 3 mm. A fourth station and a spare knot in each half pin it.
+  // into the V there, by up to 3 mm. Two spare knots in w in each half and as many stations as
+  // the middle column has freedom for (`3 + spare`: one more and the solver drops a condition)
+  // pin it: a stable region of the scan in section 5, not a single cell.
   const notched = sEnd !== tip;
   // --- knots ---------------------------------------------------------------------------------
   const Vc = S.v as ClampedBasis;
@@ -669,7 +672,7 @@ export function buildCap(S: NurbsSurface, o: CapSpec): Cap {
   uInterior.sort((a, b) => a - b);
   const U = clampedBasis(3, [0, 0, 0, 0, ...uInterior, 1, 1, 1, 1]);
   const wInterior = railIn.map((v) => (v - 1) / 2);
-  const spare = o.spareW ?? (notched ? 1 : 0);
+  const spare = o.spareW ?? (notched ? 2 : 0);
   for (let q = 1; q <= spare; q++) {
     wInterior.push((0.5 * q) / (spare + 1));
     wInterior.push(0.5 + (0.5 * q) / (spare + 1));
@@ -833,7 +836,7 @@ export function buildCap(S: NurbsSurface, o: CapSpec): Cap {
   }
   // stringer stations on the middle column. On a notched tail the stringer ends at the crotch,
   // short of the apex line's s range: the stations lie on the stringer between the seam and there.
-  const n = o.stations ?? (notched ? 4 : 3);
+  const n = o.stations ?? (notched ? 3 + spare : 3);
   for (let k = 1; k <= n; k++) {
     const f = k / (n + 1);
     const s = sc + (sEnd - sc) * f;
