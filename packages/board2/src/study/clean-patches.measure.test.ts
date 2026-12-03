@@ -16,14 +16,19 @@ import { join } from 'node:path';
 import {
   approximateCurve,
   boundaryContinuity,
+  boundaryCurve,
   curvePoint,
+  isoCurve,
+  principalCurvatures,
   splitSurface,
   surfaceDerivatives,
+  swapUV,
   surfacePoint,
 } from '@openshaper/geom';
 import type { NurbsSurface, SurfaceEdge } from '@openshaper/geom';
 import { describe, expect, it } from 'vitest';
-import { buildChain, chainLayout, SEAMS } from './test-support/clean-patches';
+import { buildCap, buildChain, chainLayout, mirrored, SEAMS } from './test-support/clean-patches';
+import type { Cap } from './test-support/clean-patches';
 import type { Chain, ChainMetric, TieKind } from './test-support/clean-patches';
 import { foldGrid, foldScan } from './test-support/clean-tips';
 import type { FoldRange } from './test-support/clean-tips';
@@ -112,6 +117,28 @@ function bodyFaces(net: NurbsSurface, sn: number, st: number): NurbsSurface[] {
   return faces;
 }
 
+/**
+ * `boundaryContinuity` with the second face's orientation chosen so that the two faces' normals
+ * agree in the root-mean-square: the faces here are not oriented as one solid yet, and a face
+ * read the wrong way round would show every point as a 180 degree normal angle.
+ */
+function orientedProfile(
+  a: NurbsSurface,
+  ea: SurfaceEdge,
+  b: NurbsSurface,
+  eb: SurfaceEdge,
+): ReturnType<typeof boundaryContinuity> {
+  const one = (same: boolean): ReturnType<typeof boundaryContinuity> =>
+    boundaryContinuity(
+      { surface: a, edge: ea, sameSense: true },
+      { surface: b, edge: eb, sameSense: same },
+    );
+  const p = one(true);
+  if (p.rms.normalAngle < Math.PI / 2) return p;
+  const q = one(false);
+  return q.rms.normalAngle < p.rms.normalAngle ? q : p;
+}
+
 /** Continuity along a natural-boundary seam: max normal angle (deg), max curvature jump (1/cm), where. */
 function seamReading(
   a: NurbsSurface,
@@ -119,10 +146,7 @@ function seamReading(
   b: NurbsSurface,
   eb: SurfaceEdge,
 ): { angle: number; at: number; curv: number; curvAt: number; gap: number; rmsAngle: number } {
-  const p = boundaryContinuity(
-    { surface: a, edge: ea, sameSense: true },
-    { surface: b, edge: eb, sameSense: true },
-  );
+  const p = orientedProfile(a, ea, b, eb);
   return {
     angle: p.max.normalAngle * DEG,
     at: p.argmax.normalAngle,
@@ -131,6 +155,71 @@ function seamReading(
     gap: p.max.gap,
     rmsAngle: p.rms.normalAngle * DEG,
   };
+}
+
+/**
+ * The spread round a corner point where several faces meet: each face `[S, u, v]` has the corner
+ * at its parameter corner `(u, v)`; on each, points at distance about `eps` (cm) from the corner
+ * in seven directions into the face. Returns the largest angle between their normals (each
+ * face's normals turned to agree with the first face's at the corner) and the spread of their
+ * mean curvatures.
+ */
+function cornerSpread(
+  faces: readonly (readonly [NurbsSurface, number, number])[],
+  eps: number,
+): { angle: number; dH: number } {
+  const ns: number[][] = [];
+  const hs: number[] = [];
+  let ref: number[] | null = null;
+  for (const [S, u0, v0] of faces) {
+    const [ua, ub] = S.u.domain;
+    const [va, vb] = S.v.domain;
+    const du = u0 === ua ? 1 : -1;
+    const dv = v0 === va ? 1 : -1;
+    const C = surfacePoint(S, u0, v0);
+    const pts: [number, number][] = [];
+    for (let k = 0; k < 7; k++) {
+      const th = ((k + 0.5) / 7) * (Math.PI / 2);
+      // the parameter radius at which the point is eps from the corner, by bisection
+      let lo = 0;
+      let hi = 1;
+      const at = (r: number): [number, number] => [
+        Math.min(ub, Math.max(ua, u0 + du * r * (ub - ua) * Math.cos(th))),
+        Math.min(vb, Math.max(va, v0 + dv * r * (vb - va) * Math.sin(th))),
+      ];
+      for (let it = 0; it < 80; it++) {
+        const m = 0.5 * (lo + hi);
+        const [u, v] = at(m);
+        const P = surfacePoint(S, u, v);
+        if (Math.hypot(P.x - C.x, P.y - C.y, P.z - C.z) < eps) lo = m;
+        else hi = m;
+      }
+      pts.push(at(lo));
+    }
+    const local: number[][] = [];
+    const lh: number[] = [];
+    for (const [u, v] of pts) {
+      const c = principalCurvatures(S, u, v);
+      if (c === null) continue;
+      local.push([c.n.x, c.n.y, c.n.z]);
+      lh.push(c.H);
+    }
+    if (local.length === 0) continue;
+    let sgn = 1;
+    if (ref === null) ref = local[0]!;
+    else if (local[0]![0]! * ref[0]! + local[0]![1]! * ref[1]! + local[0]![2]! * ref[2]! < 0)
+      sgn = -1;
+    for (const n of local) ns.push(n.map((x) => sgn * x));
+    for (const h of lh) hs.push(sgn * h);
+  }
+  let worst = 0;
+  for (const a of ns)
+    for (const b of ns)
+      worst = Math.max(
+        worst,
+        Math.acos(Math.max(-1, Math.min(1, a[0]! * b[0]! + a[1]! * b[1]! + a[2]! * b[2]!))) * DEG,
+      );
+  return { angle: worst, dH: Math.max(...hs) - Math.min(...hs) };
 }
 
 const f = (x: number, d = 3): string =>
@@ -376,5 +465,143 @@ study('clean model: one surface per element', () => {
       expect(out.length).toBeGreaterThan(4);
     },
     600_000,
+  );
+
+  it.runIf(PART === 'caps')(
+    'the caps: construction, folds, seams with the body, the three-sheet corners',
+    () => {
+      const o = base();
+      const p = runProbe(o);
+      const [sn, st] = CUTS;
+      const lay = chainLayout(o.gs, o.railTs, o.tuckTs);
+      const kind = env('PATCH_TIE', 'column') as TieKind;
+      const metric = env('PATCH_METRIC', 'scaled') as ChainMetric;
+      const ch = buildChain(p.builder, lay, kind, [sn, st], metric);
+      const spareW = Number(env('PATCH_SPARE_W', '0'));
+      const out: string[] = [
+        `### ${o.board}: caps on the body built with ${kind} ties, ${metric} energy; cap seams at s ${sn} and ${st}`,
+        '',
+      ];
+      const faces = bodyFaces(ch.net, sn, st);
+      const [deck, rail, tuck, bottom] = faces as [
+        NurbsSurface,
+        NurbsSurface,
+        NurbsSurface,
+        NurbsSurface,
+      ];
+      const railM = mirrored(rail);
+      const tuckM = mirrored(tuck);
+      const deckStringer = isoCurve(ch.net, 'v', 0.5);
+      const bottomStringer = isoCurve(ch.net, 'v', 3.5);
+      for (const end of ['nose', 'tail'] as const) {
+        const sc = end === 'nose' ? sn : st;
+        let cap: Cap;
+        try {
+          cap = buildCap(ch.net, { end, sc, deckStringer, bottomStringer, spareW });
+        } catch (e) {
+          out.push(`#### ${end} cap: FAILED to build: ${(e as Error).message}`, '');
+          continue;
+        }
+        out.push(
+          `#### ${end} cap: ${cap.sheet.u.count} x ${cap.sheet.v.count} = ${cap.controls} controls; factor ${cap.ms.factor.toFixed(1)} ms, solve ${cap.ms.solve.toFixed(2)} ms; constraint residual ${cap.residual.toExponential(1)} cm; apex ratio ${cap.lamApex.toFixed(3)}; tip knot removal ${cap.apexRemoval.toExponential(1)} cm`,
+          '',
+        );
+        // folds: each face read with the geometric runs toward its u ends, then toward its w ends
+        out.push(
+          '| Cap face | Normal flips (runs to the u ends) | Normal flips (runs to the w ends) | Skipped | Where (u or w) |',
+          '| --- | ---: | ---: | ---: | --- |',
+        );
+        for (const [nm, F] of [
+          ['upper (deck side)', cap.upper],
+          ['lower (bottom side)', cap.lower],
+        ] as const) {
+          const [w0, w1] = [F.v.domain[0], F.v.domain[1]];
+          const a = foldScan(F, [{ name: nm, v0: w0, v1: w1, planSign: 0 }], gridOn(0, 1))[0]!;
+          const T = swapUV(F);
+          const b = foldScan(T, [{ name: nm, v0: 0, v1: 1, planSign: 0 }], gridOn(w0, w1))[0]!;
+          out.push(
+            `| ${nm} | ${a.flips} | ${b.flips} | ${a.skipped + b.skipped} | ${[...a.runs.map(([x, y]) => `u ${f(x, 4)}-${f(y, 4)}`), ...b.runs.map(([x, y]) => `w ${f(x, 4)}-${f(y, 4)}`)].join(', ') || '-'} |`,
+          );
+        }
+        out.push('');
+        // seams with the body
+        const at = end === 'nose' ? 'u0' : 'u1';
+        const seams: [string, NurbsSurface, SurfaceEdge, NurbsSurface, SurfaceEdge][] = [
+          ['deck end', cap.upper, 'v0', deck, at],
+          ['rail end +', cap.upper, 'u0', rail, at],
+          ['rail end -', cap.upper, 'u1', railM, at],
+          ['tuck end +', cap.lower, 'u0', tuck, at],
+          ['tuck end -', cap.lower, 'u1', tuckM, at],
+          ['bottom end', cap.lower, 'v1', bottom, at],
+          ['apex round the tip (upper / lower)', cap.upper, 'v1', cap.lower, 'v0'],
+        ];
+        out.push(
+          '| Seam | G0 gap (cm) | G1 max (deg) | G1 more than 1 cm from a corner (deg) | G1 more than 3 cm (deg) | G2 max jump (1/cm) | G2 more than 3 cm (1/cm) |',
+          '| --- | ---: | ---: | ---: | ---: | ---: | ---: |',
+        );
+        for (const [nm, A, ea, B, eb] of seams) {
+          const pr = orientedProfile(A, ea, B, eb);
+          const edge = boundaryCurve(A, ea);
+          const [t0, t1] = edge.basis.domain;
+          const P0 = curvePoint(edge, t0) as { x: number; y: number; z: number };
+          const P1 = curvePoint(edge, t1) as { x: number; y: number; z: number };
+          let g1a = 0;
+          let g1b = 0;
+          let g2b = 0;
+          for (let q = 0; q < pr.t.length; q++) {
+            const P = curvePoint(edge, pr.t[q]!) as { x: number; y: number; z: number };
+            const dc = Math.min(
+              Math.hypot(P.x - P0.x, P.y - P0.y, P.z - P0.z),
+              Math.hypot(P.x - P1.x, P.y - P1.y, P.z - P1.z),
+            );
+            const ang = pr.normalAngle[q]! * DEG;
+            if (dc > 1) g1a = Math.max(g1a, ang);
+            if (dc > 3) {
+              g1b = Math.max(g1b, ang);
+              g2b = Math.max(g2b, pr.curvatureMismatch[q]!);
+            }
+          }
+          out.push(
+            `| ${nm} | ${f(pr.max.gap)} | ${f(pr.max.normalAngle * DEG, 4)} | ${f(g1a, 4)} | ${f(g1b, 4)} | ${f(pr.max.curvatureMismatch, 4)} | ${f(g2b, 4)} |`,
+          );
+        }
+        out.push('');
+        // the three-sheet corners (plus side; the minus side is their mirror)
+        const uc = end === 'nose' ? sn : st;
+        const corners: [string, [NurbsSurface, number, number][]][] = [
+          [
+            'band edge + (deck, deck rail, cap)',
+            [
+              [deck, uc, 1],
+              [rail, uc, 1],
+              [cap.upper, 0, 0],
+            ],
+          ],
+          [
+            'tuck edge + (tuck, bottom, cap)',
+            [
+              [tuck, uc, 3],
+              [bottom, uc, 3],
+              [cap.lower, 0, 1],
+            ],
+          ],
+        ];
+        const epss = [1, 0.1, 0.01, 1e-3, 1e-4];
+        out.push(
+          `| Corner | ${epss.map((e) => `normal spread at ${e} cm (deg)`).join(' | ')} | mean curvature spread at 0.1 / 0.01 cm (1/cm) |`,
+          `| --- | ${epss.map(() => '---:').join(' | ')} | ---: |`,
+        );
+        for (const [nm, fs] of corners) {
+          const spread = epss.map((e) => cornerSpread(fs, e));
+          out.push(
+            `| ${nm} | ${spread.map((r) => r.angle.toFixed(3)).join(' | ')} | ${f(spread[1]!.dH, 3)} / ${f(spread[2]!.dH, 3)} |`,
+          );
+        }
+        out.push('');
+      }
+      emit('patches-caps.md', out.join('\n') + '\n');
+      expect(out.length).toBeGreaterThan(3);
+    },
+    1_200_000,
   );
 });

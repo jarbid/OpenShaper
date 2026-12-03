@@ -28,18 +28,31 @@ import {
   basisDersInto,
   clampedBasis,
   createScratch,
+  curvePoint,
   findSpan,
+  isoCurve,
   makeCurve,
   makeDofMap,
+  makeSurface,
   prepareFairSolver,
+  refineKnots,
+  removeKnot,
+  reparameterize,
+  reverseCurve,
   solveFairInto,
+  splitSurface,
+  subCurve,
   surfaceFromHomogeneous,
+  transformCurve,
+  transformSurface,
 } from '@openshaper/geom';
 import type {
+  Affine3,
   ClampedBasis,
   DofRule,
   FairSolver,
   LinearConstraint,
+  NurbsCurve,
   NurbsSurface,
 } from '@openshaper/geom';
 import { linePointsOf } from './clean-net';
@@ -409,3 +422,388 @@ export function resolveColumns(
   }
   return surfaceFromHomogeneous({ u: b.design.K, v: ch.lay.V, cw: ch.cw });
 }
+
+// ---------------------------------------------------------------------------------------------
+// The caps
+// ---------------------------------------------------------------------------------------------
+
+/** The plane y = 0 as an affine map: the mirror of the plus side. */
+const MIRROR: Affine3 = [1, 0, 0, 0, 0, -1, 0, 0, 0, 0, 1, 0];
+
+/** The distinct interior knots of a clamped basis, each repeated by its multiplicity. */
+const interiorKnots = (b: ClampedBasis): number[] =>
+  Array.from(b.knots.slice(b.degree + 1, b.knots.length - b.degree - 1));
+
+/** `c` (on [a, b] of its parameter) carried onto [c0, c1] affinely, reversed when `c0 > c1`. */
+function carried<C extends NurbsCurve>(c: C, a: number, b: number, c0: number, c1: number): C {
+  let piece = subCurve(c, a, b) as unknown as C;
+  if (c0 > c1) piece = reverseCurve(piece);
+  return reparameterize(piece, [Math.min(c0, c1), Math.max(c0, c1)]);
+}
+
+/** The control points (x, y, z) of `c` refined onto the clamped knots `knots` (a superset of its own). */
+function onKnots(c: NurbsCurve<3>, knots: Float64Array): Float64Array {
+  const have = new Map<number, number>();
+  for (const k of c.basis.knots) have.set(k, (have.get(k) ?? 0) + 1);
+  const add: number[] = [];
+  const need = new Map<number, number>();
+  for (const k of knots) need.set(k, (need.get(k) ?? 0) + 1);
+  for (const [k, m] of need) for (let r = have.get(k) ?? 0; r < m; r++) add.push(k);
+  for (const [k, m] of have)
+    if ((need.get(k) ?? 0) < m)
+      throw new Error(`knot ${k} of the curve is not in the target knots`);
+  const r =
+    add.length > 0
+      ? refineKnots(
+          c,
+          add.sort((x, y) => x - y),
+        )
+      : c;
+  const out = new Float64Array(3 * r.basis.count);
+  for (let i = 0; i < r.basis.count; i++) {
+    const w = r.cw[4 * i + 3]!;
+    out[3 * i] = r.cw[4 * i]! / w;
+    out[3 * i + 1] = r.cw[4 * i + 1]! / w;
+    out[3 * i + 2] = r.cw[4 * i + 2]! / w;
+  }
+  return out;
+}
+
+/**
+ * The k-th derivative along u of `S` at `u0`, as a curve in v on `S.v` (polynomial surfaces):
+ * its control points are the rows' combination by the u-basis derivatives there.
+ */
+function alongDerivative(S: NurbsSurface, u0: number, k: 0 | 1 | 2): NurbsCurve<3> {
+  const sc = createScratch({ maxDegree: 3, maxDerivs: 2 });
+  const span = findSpan(S.u, u0);
+  const d = new Float64Array(3 * 4);
+  basisDersInto(S.u, span, u0, 2, d, 0, sc);
+  const nv = S.v.count;
+  const pts = new Float64Array(3 * nv);
+  for (let j = 0; j < nv; j++)
+    for (let a = 0; a <= 3; a++) {
+      const i = span - 3 + a;
+      const c = d[4 * k + a]!;
+      for (let x = 0; x < 3; x++)
+        pts[3 * j + x] = pts[3 * j + x]! + c * S.cw[4 * (i * nv + j) + x]!;
+    }
+  return makeCurve({ dim: 3, basis: S.v, points: pts });
+}
+
+/** Options of {@link buildCap}. */
+export interface CapSpec {
+  /** Which tip: the nose (s from 0 to `sc`) or the tail (s from `sc` to 1). */
+  readonly end: 'nose' | 'tail';
+  /** The cap seam's s. */
+  readonly sc: number;
+  /** The paper's stringer lines (deck, bottom) as curves in s, for the stations. */
+  readonly deckStringer: NurbsCurve<3>;
+  readonly bottomStringer: NurbsCurve<3>;
+  /** Stations per side (default 4), at fractions k / (n + 1) of the way from the seam to the tip. */
+  readonly stations?: number;
+  /** Spare knots in w added in each half (default 0). */
+  readonly spareW?: number;
+}
+
+/** A cap: its sheet, its two faces (above and below the outline) and what its solve took. */
+export interface Cap {
+  readonly sheet: NurbsSurface;
+  readonly upper: NurbsSurface;
+  readonly lower: NurbsSurface;
+  readonly solver: FairSolver;
+  readonly values: Float64Array;
+  readonly residual: number;
+  readonly controls: number;
+  readonly ms: { readonly factor: number; readonly solve: number };
+  /** The apex ratio used across the cap's apex row. */
+  readonly lamApex: number;
+  /** The largest deviation of removing the apex line's tip knot once (cm): rounding. */
+  readonly apexRemoval: number;
+}
+
+/**
+ * A cap (docs/design/clean-patches.md, section 2): one sheet over the tip, `u` round the tip
+ * from the plus side's rail end (0) to the minus side's (1), `w` from the deck end (0) over the
+ * tip to the bottom end (1), faired by geom between: its four edges (the body's end column,
+ * exact), the body's first and second derivatives along s at the seam (exact ties, except in a
+ * 3 x 3 block of control points at each corner), the apex line as its row at `w = 1/2` (exact)
+ * with the sheet vertical below it and the body's apex tie across it, the stringer stations, and
+ * mirror symmetry across `u = 1/2`.
+ *
+ * `S` is the body's chain net (u on `K`, v on the chain's knots, `SEAMS` at 1, 2, 3).
+ */
+export function buildCap(S: NurbsSurface, o: CapSpec): Cap {
+  const nose = o.end === 'nose';
+  const sc = o.sc;
+  const len = nose ? sc : 1 - sc;
+  const lamC = 2 * len;
+  // the direction along s that leads into the cap
+  const into = nose ? -1 : 1;
+  const tip = nose ? 0 : 1;
+  // --- knots ---------------------------------------------------------------------------------
+  const Vc = S.v as ClampedBasis;
+  const deckIn = interiorKnots(Vc).filter((k) => k > 0 && k < 1);
+  const railIn = interiorKnots(Vc).filter((k) => k > 1 && k < 3);
+  const Kc = S.u as ClampedBasis;
+  // the outline's knots inside the cap, carried onto u in (0, 1/2) and mirrored
+  const sIn = [...new Set(interiorKnots(Kc))].filter((k) => (nose ? k < sc : k > sc));
+  const uOf = (s: number): number => (0.5 * Math.abs(s - sc)) / len;
+  const uOut = sIn.map(uOf).filter((u) => u > 0 && u < 0.5);
+  const uSet = new Map<number, number>();
+  const bump = (k: number, m: number): void => {
+    uSet.set(k, Math.max(uSet.get(k) ?? 0, m));
+  };
+  // the deck's knots across (u = 1 - v) and the bottom's (u = v - 3) are the same set by the
+  // chain's symmetric layout; the deck's are used
+  for (const k of deckIn) bump(1 - k, deckIn.filter((x) => x === k).length);
+  for (const u of uOut) {
+    bump(u, 1);
+    bump(1 - u, 1);
+  }
+  bump(0.5, 2);
+  const uInterior = [...uSet.entries()].flatMap(([k, m]) => Array<number>(m).fill(k));
+  uInterior.sort((a, b) => a - b);
+  const U = clampedBasis(3, [0, 0, 0, 0, ...uInterior, 1, 1, 1, 1]);
+  const wInterior = railIn.map((v) => (v - 1) / 2);
+  const spare = o.spareW ?? 0;
+  for (let q = 1; q <= spare; q++) {
+    wInterior.push((0.5 * q) / (spare + 1));
+    wInterior.push(0.5 + (0.5 * q) / (spare + 1));
+  }
+  wInterior.sort((a, b) => a - b);
+  const W = clampedBasis(3, [0, 0, 0, 0, ...wInterior, 1, 1, 1, 1]);
+  const nu = U.count;
+  const nw = W.count;
+  const cp = (i: number, j: number): number => i * nw + j;
+  // --- the edges and the ties' rows ------------------------------------------------------------
+  const rows = [0, 1, 2].map((k) => alongDerivative(S, sc, k as 0 | 1 | 2));
+  // deck end: u = 1 - v on v in [0, 1]; bottom end: u = v - 3 on [3, 4]; rail end: w = (v - 1) / 2
+  const Uk = Float64Array.from(U.knots);
+  const Wk = Float64Array.from(W.knots);
+  const deckRows = rows.map((c) => onKnots(carried(c, 0, 1, 1, 0), Uk));
+  const bottomRows = rows.map((c) => onKnots(carried(c, 3, 4, 0, 1), Uk));
+  const railRows = rows.map((c) => onKnots(carried(c, 1, 3, 0, 1), Wk));
+  const target = new Float64Array(3 * nu * nw);
+  const fixed = new Uint8Array(nu * nw);
+  const put = (i: number, j: number, x: number, y: number, z: number): void => {
+    target[3 * cp(i, j)] = x;
+    target[3 * cp(i, j) + 1] = y;
+    target[3 * cp(i, j) + 2] = z;
+    fixed[cp(i, j)] = 1;
+  };
+  /**
+   * The three control points next to an end, from the end's position `P` and the derivatives
+   * along s `D1`, `D2` there (control values of the rows), with `h1`, `h2` the distances from the
+   * end to its first two interior knots: `C' = into lamC D1`, `C'' = lamC^2 D2` along the
+   * direction that enters the cap.
+   */
+  const ends = (
+    P: Float64Array,
+    D1: Float64Array,
+    D2: Float64Array,
+    k: number,
+    h1: number,
+    h2: number,
+  ): number[][] => {
+    const c1 = [0, 1, 2].map((x) => into * lamC * D1[3 * k + x]!);
+    const c2 = [0, 1, 2].map((x) => lamC * lamC * D2[3 * k + x]!);
+    const p0 = [0, 1, 2].map((x) => P[3 * k + x]!);
+    const p1 = p0.map((v, x) => v + (h1 / 3) * c1[x]!);
+    const q1 = c1.map((v, x) => v + (h1 / 2) * c2[x]!);
+    const p2 = p1.map((v, x) => v + (h2 / 3) * q1[x]!);
+    return [p0, p1, p2];
+  };
+  const w1 = W.knots[4]!;
+  const w2 = W.knots[5]!;
+  const wl1 = 1 - W.knots[nw - 1]!;
+  const wl2 = 1 - W.knots[nw - 2]!;
+  const u1 = U.knots[4]!;
+  const u2 = U.knots[5]!;
+  // U is symmetric with an even count (a double knot at the tip), so the columns pair exactly
+  if (nu % 2 !== 0) throw new Error('the cap needs an even count of columns');
+  const half = nu / 2;
+  // A corner block: the 3 x 3 control points at a corner of the cap. There the ties from the
+  // two sides at the corner disagree (a three-sheet corner), so no tie is applied inside it:
+  // its edge points are the edges' positions, its four inner points are left to the energy.
+  const inBlock = (i: number, j: number): boolean =>
+    (i <= 2 || i >= nu - 3) && (j <= 2 || j >= nw - 3);
+  // ties first: the deck end's and the bottom end's second and third rows, plus half of u
+  for (let i = 0; i < half; i++) {
+    const d = ends(deckRows[0]!, deckRows[1]!, deckRows[2]!, i, w1, w2);
+    const b = ends(bottomRows[0]!, bottomRows[1]!, bottomRows[2]!, i, wl1, wl2);
+    for (let r = 1; r < 3; r++) {
+      if (!inBlock(i, r)) put(i, r, d[r]![0]!, d[r]![1]!, d[r]![2]!);
+      if (!inBlock(i, nw - 1 - r)) put(i, nw - 1 - r, b[r]![0]!, b[r]![1]!, b[r]![2]!);
+    }
+  }
+  // the plus side's rail end: its second and third columns
+  for (let j = 0; j < nw; j++) {
+    const e = ends(railRows[0]!, railRows[1]!, railRows[2]!, j, u1, u2);
+    for (let c = 1; c < 3; c++) if (!inBlock(c, j)) put(c, j, e[c]![0]!, e[c]![1]!, e[c]![2]!);
+  }
+  // then the edges' positions, everywhere on the edges (corner blocks included)
+  for (let i = 0; i < half; i++) {
+    put(i, 0, deckRows[0]![3 * i]!, deckRows[0]![3 * i + 1]!, deckRows[0]![3 * i + 2]!);
+    put(i, nw - 1, bottomRows[0]![3 * i]!, bottomRows[0]![3 * i + 1]!, bottomRows[0]![3 * i + 2]!);
+  }
+  for (let j = 0; j < nw; j++)
+    put(0, j, railRows[0]![3 * j]!, railRows[0]![3 * j + 1]!, railRows[0]![3 * j + 2]!);
+  // the apex row: the body's apex line from the seam to the tip, carried onto u in [0, 1/2]
+  const ja = (() => {
+    for (let j = 0; j < nw; j++)
+      if ((W.knots[j + 1]! + W.knots[j + 2]! + W.knots[j + 3]!) / 3 === 0.5) return j;
+    throw new Error('no apex row');
+  })();
+  const apexLine = isoCurve(S, 'v', 2);
+  let apexRemoval = NaN;
+  {
+    // nose: s from sc (u = 0) down to the tip (u = 1/2); tail: from sc up to the tip
+    const plusPiece = nose ? carried(apexLine, 0, sc, 0.5, 0) : carried(apexLine, sc, 1, 0, 0.5);
+    const minusPiece = transformCurve(
+      nose ? carried(apexLine, 0, sc, 0.5, 1) : carried(apexLine, sc, 1, 1, 0.5),
+      MIRROR,
+    );
+    // joined at the tip: a triple knot there, removed once (the apex line crosses the stringer
+    // square, so the joined curve is C1 at the tip and the removal is exact to rounding)
+    const kp = interiorKnots(plusPiece.basis as ClampedBasis);
+    const km = interiorKnots(minusPiece.basis as ClampedBasis);
+    const pts: number[] = [];
+    const ctl = (c: NurbsCurve<3>, from: number): void => {
+      for (let i = from; i < c.basis.count; i++)
+        for (let x = 0; x < 3; x++) pts.push(c.cw[4 * i + x]! / c.cw[4 * i + 3]!);
+    };
+    ctl(plusPiece, 0);
+    ctl(minusPiece, 1);
+    const joined = makeCurve({
+      dim: 3,
+      basis: clampedBasis(3, [0, 0, 0, 0, ...kp, 0.5, 0.5, 0.5, ...km, 1, 1, 1, 1]),
+      points: Float64Array.from(pts),
+    });
+    const removed = removeKnot(joined as never, 0.5, 1);
+    apexRemoval = removed.maxDeviation;
+    const ctrl = onKnots(removed.curve as unknown as NurbsCurve<3>, Uk);
+    for (let i = 3; i < half; i++) put(i, ja, ctrl[3 * i]!, ctrl[3 * i + 1]!, ctrl[3 * i + 2]!);
+  }
+  // --- rules -----------------------------------------------------------------------------------
+  const rules: DofRule[] = [];
+  const plane = { normal: { x: 0, y: 1, z: 0 }, d: 0 };
+  const Z = { x: 0, y: 0, z: 1 };
+  for (let i = 0; i < nu; i++)
+    for (let j = 0; j < nw; j++) {
+      const c = cp(i, j);
+      const mi = nu - 1 - i;
+      if (i >= half) {
+        rules.push({ kind: 'mirror', cp: c, master: cp(mi, j), plane });
+        continue;
+      }
+      if (fixed[c]) rules.push({ kind: 'fix', cp: c });
+      else if (j === ja - 1 && fixed[cp(i, ja)])
+        rules.push({ kind: 'offsetFrom', cp: c, master: cp(i, ja), dirs: [Z] });
+    }
+  // --- constraints -----------------------------------------------------------------------------
+  const constraints: LinearConstraint[] = [];
+  const held: number[] = [];
+  // the apex tie across w = 1/2 on the interior columns, with the body's apex ratio at the seam
+  const end = rows[0]!;
+  const dl = curveDerivativesAt(end, 2, 'left');
+  const dr = curveDerivativesAt(end, 2, 'right');
+  const lamApex = Math.hypot(dr[0]!, dr[1]!, dr[2]!) / Math.hypot(dl[0]!, dl[1]!, dl[2]!);
+  {
+    const Lw = oneSided(W, 0.5, 'left');
+    const Rw = oneSided(W, 0.5, 'right');
+    for (let i = 3; i < half; i++) {
+      for (const order of [1, 2] as const) {
+        const fct = order === 1 ? lamApex : lamApex * lamApex;
+        const acc = new Map<number, number>();
+        for (const [j, d1, d2] of Rw) acc.set(j, (acc.get(j) ?? 0) + (order === 1 ? d1 : d2));
+        for (const [j, d1, d2] of Lw) acc.set(j, (acc.get(j) ?? 0) - fct * (order === 1 ? d1 : d2));
+        for (const axis of [0, 1, 2] as const) {
+          const terms = [...acc.entries()]
+            .filter(([, cf]) => cf !== 0)
+            .map(([j, coeff]) => ({ cp: cp(i, j), axis, coeff }));
+          constraints.push({ kind: 'raw', terms, rhs: 0 });
+          held.push(0, 0, 0);
+        }
+      }
+    }
+  }
+  // stringer stations on the middle column
+  const n = o.stations ?? 4;
+  for (let k = 1; k <= n; k++) {
+    const f = k / (n + 1);
+    const s = sc + (tip - sc) * f;
+    for (const [line, w] of [
+      [o.deckStringer, 0.5 * f],
+      [o.bottomStringer, 1 - 0.5 * f],
+    ] as const) {
+      const P = curvePoint(line, s) as { x: number; y: number; z: number };
+      constraints.push({ kind: 'point', uv: { u: 0.5, v: w }, value: P });
+      held.push(P.x, 0, P.z);
+    }
+  }
+  // free control points start on a blend of the edges (only the target; the energy is on the shape)
+  for (let i = 0; i < nu; i++)
+    for (let j = 0; j < nw; j++) {
+      if (fixed[cp(i, j)]) continue;
+      const a = Math.min(i, nu - 1 - i) / (nu - 1);
+      const t = j / (nw - 1);
+      const top = deckRows[0]!;
+      const bot = bottomRows[0]!;
+      for (let x = 0; x < 3; x++)
+        target[3 * cp(i, j) + x] = (1 - t) * top[3 * i + x]! + t * bot[3 * i + x]!;
+      void a;
+    }
+  for (let i = half; i < nu; i++)
+    for (let j = 0; j < nw; j++) {
+      const m = cp(nu - 1 - i, j);
+      target[3 * cp(i, j)] = target[3 * m]!;
+      target[3 * cp(i, j) + 1] = -target[3 * m + 1]!;
+      target[3 * cp(i, j) + 2] = target[3 * m + 2]!;
+    }
+  const surf = makeSurface({ u: U, v: W, points: target });
+  const t0 = performance.now();
+  const r = prepareFairSolver({
+    target: surf,
+    dof: makeDofMap(surf, rules),
+    fairness: { bend: 1, on: 'shape', metric: 'parametric' },
+    stiffness: 0,
+    constraints,
+  });
+  if (!r.ok) throw new Error(`cap solver: ${r.issues.map((i) => i.message).join('; ')}`);
+  const t1 = performance.now();
+  const values = Float64Array.from(held);
+  const cw = new Float64Array(nu * nw * 4);
+  const rep = solveFairInto(r.value, values, cw);
+  const t2 = performance.now();
+  const sheet = surfaceFromHomogeneous({ u: U, v: W, cw });
+  const [upper, lower] = splitSurface(sheet, 'v', 0.5);
+  return {
+    sheet,
+    upper,
+    lower,
+    solver: r.value,
+    values,
+    residual: rep.constraintResidual,
+    controls: nu * nw,
+    ms: { factor: t1 - t0, solve: t2 - t1 },
+    lamApex,
+    apexRemoval,
+  };
+}
+
+/** One-sided first derivative of a curve at a knot `t`. */
+function curveDerivativesAt(c: NurbsCurve<3>, t: number, side: 'left' | 'right'): number[] {
+  const sc = createScratch({ maxDegree: 3, maxDerivs: 1 });
+  const span = findSpan(c.basis, t, side);
+  const d = new Float64Array(2 * 4);
+  basisDersInto(c.basis, span, t, 1, d, 0, sc);
+  const out = [0, 0, 0];
+  for (let a = 0; a <= 3; a++) {
+    const i = span - 3 + a;
+    for (let x = 0; x < 3; x++) out[x]! += d[4 + a]! * (c.cw[4 * i + x]! / c.cw[4 * i + 3]!);
+  }
+  return out;
+}
+
+/** The mirror (y to -y) of a surface: the minus side's rail and tuck faces. */
+export const mirrored = (s: NurbsSurface): NurbsSurface => transformSurface(s, MIRROR);
