@@ -20,14 +20,19 @@ import {
   curvePoint,
   isoCurve,
   principalCurvatures,
-  splitSurface,
   surfaceDerivatives,
   swapUV,
   surfacePoint,
 } from '@openshaper/geom';
 import type { NurbsSurface, SurfaceEdge } from '@openshaper/geom';
 import { describe, expect, it } from 'vitest';
-import { buildCap, buildChain, chainLayout, mirrored, SEAMS } from './test-support/clean-patches';
+import {
+  bodyFaces,
+  buildCap,
+  buildChain,
+  chainLayout,
+  mirrored,
+} from './test-support/clean-patches';
 import type { Cap } from './test-support/clean-patches';
 import type { Chain, ChainMetric, TieKind } from './test-support/clean-patches';
 import { foldGrid, foldScan } from './test-support/clean-tips';
@@ -102,20 +107,6 @@ const CHAIN_RANGES: FoldRange[] = [
   { name: 'tuck +', v0: 2, v1: 3, planSign: 0 },
   { name: 'bottom', v0: 3, v1: 4, planSign: 1 },
 ];
-
-/** The body's faces: the chain net cut at the cap seams and at its own seams. */
-function bodyFaces(net: NurbsSurface, sn: number, st: number): NurbsSurface[] {
-  const mid = splitSurface(splitSurface(net, 'u', sn)[1], 'u', st)[0];
-  const faces: NurbsSurface[] = [];
-  let rest = mid;
-  for (const v of SEAMS) {
-    const [a, b] = splitSurface(rest, 'v', v);
-    faces.push(a);
-    rest = b;
-  }
-  faces.push(rest);
-  return faces;
-}
 
 /**
  * `boundaryContinuity` with the second face's orientation chosen so that the two faces' normals

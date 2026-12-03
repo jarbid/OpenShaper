@@ -26,14 +26,18 @@
  */
 import {
   basisDersInto,
+  boundaryCurve,
   clampedBasis,
   createScratch,
   curvePoint,
   findSpan,
   isoCurve,
+  surfacePoint,
   makeCurve,
+  makeBrep,
   makeDofMap,
   makeSurface,
+  orientBrep,
   prepareFairSolver,
   refineKnots,
   removeKnot,
@@ -48,12 +52,17 @@ import {
 } from '@openshaper/geom';
 import type {
   Affine3,
+  Brep,
+  BrepCoedge,
+  BrepFace,
   ClampedBasis,
+  ClampedCurve,
   DofRule,
   FairSolver,
   LinearConstraint,
   NurbsCurve,
   NurbsSurface,
+  Point3,
 } from '@openshaper/geom';
 import { linePointsOf } from './clean-net';
 import type { Builder } from './clean-net';
@@ -827,3 +836,253 @@ function curveDerivativesAt(c: NurbsCurve<3>, t: number, side: 'left' | 'right')
 
 /** The mirror (y to -y) of a surface: the minus side's rail and tuck faces. */
 export const mirrored = (s: NurbsSurface): NurbsSurface => transformSurface(s, MIRROR);
+
+/** The body's faces: the chain net cut at the cap seams and at its own seams (deck, rail +, tuck +, bottom). */
+export function bodyFaces(net: NurbsSurface, sn: number, st: number): NurbsSurface[] {
+  const mid = splitSurface(splitSurface(net, 'u', sn)[1], 'u', st)[0];
+  const faces: NurbsSurface[] = [];
+  let rest = mid;
+  for (const v of SEAMS) {
+    const [a, b] = splitSurface(rest, 'v', v);
+    faces.push(a);
+    rest = b;
+  }
+  faces.push(rest);
+  return faces;
+}
+
+// ---------------------------------------------------------------------------------------------
+// The whole board: its faces and a B-rep of them
+// ---------------------------------------------------------------------------------------------
+
+/** One face of the board and, for each of its four sides, the seam it lies on. */
+export interface ElementFace {
+  readonly name: string;
+  readonly surface: NurbsSurface;
+  /** The seam (a name shared with the neighbouring face) on each side. */
+  readonly sides: Readonly<Record<'u0' | 'u1' | 'v0' | 'v1', string>>;
+}
+
+/** The board's elements: the body chain, the two caps and the ten faces. */
+export interface Elements {
+  readonly chain: Chain;
+  readonly nose: Cap;
+  readonly tail: Cap;
+  readonly faces: readonly ElementFace[];
+}
+
+/** The board from the paper's builder: the body as chains, then the caps, then the faces. */
+export function elementsOf(
+  b: Builder,
+  lay: ChainLayout,
+  kind: TieKind,
+  metric: ChainMetric,
+  cuts: readonly [number, number],
+  stations = 3,
+): Elements {
+  const [sn, st] = cuts;
+  const chain = buildChain(b, lay, kind, [sn, st], metric);
+  return elementsFrom(chain, cuts, stations);
+}
+
+/** The caps and the faces of a body chain already built (for edits: the chain is re-solved in place). */
+export function elementsFrom(
+  chain: Chain,
+  cuts: readonly [number, number],
+  stations = 3,
+): Elements {
+  const [sn, st] = cuts;
+  const deckStringer = isoCurve(chain.net, 'v', 0.5);
+  const bottomStringer = isoCurve(chain.net, 'v', 3.5);
+  const nose = buildCap(chain.net, { end: 'nose', sc: sn, deckStringer, bottomStringer, stations });
+  const tail = buildCap(chain.net, { end: 'tail', sc: st, deckStringer, bottomStringer, stations });
+  const [deck, rail, tuck, bottom] = bodyFaces(chain.net, sn, st) as [
+    NurbsSurface,
+    NurbsSurface,
+    NurbsSurface,
+    NurbsSurface,
+  ];
+  const faces: ElementFace[] = [
+    {
+      name: 'deck',
+      surface: deck,
+      sides: { u0: 'n deck', u1: 't deck', v0: 'band -', v1: 'band +' },
+    },
+    {
+      name: 'deck rail +',
+      surface: rail,
+      sides: { u0: 'n rail +', u1: 't rail +', v0: 'band +', v1: 'apex +' },
+    },
+    {
+      name: 'tuck +',
+      surface: tuck,
+      sides: { u0: 'n tuck +', u1: 't tuck +', v0: 'apex +', v1: 'tuck +' },
+    },
+    {
+      name: 'bottom',
+      surface: bottom,
+      sides: { u0: 'n bottom', u1: 't bottom', v0: 'tuck +', v1: 'tuck -' },
+    },
+    {
+      name: 'deck rail -',
+      surface: mirrored(rail),
+      sides: { u0: 'n rail -', u1: 't rail -', v0: 'band -', v1: 'apex -' },
+    },
+    {
+      name: 'tuck -',
+      surface: mirrored(tuck),
+      sides: { u0: 'n tuck -', u1: 't tuck -', v0: 'apex -', v1: 'tuck -' },
+    },
+  ];
+  for (const [c, cap] of [
+    ['n', nose],
+    ['t', tail],
+  ] as const) {
+    faces.push(
+      {
+        name: `${c === 'n' ? 'nose' : 'tail'} cap, upper`,
+        surface: cap.upper,
+        sides: { v0: `${c} deck`, u0: `${c} rail +`, u1: `${c} rail -`, v1: `${c} apex` },
+      },
+      {
+        name: `${c === 'n' ? 'nose' : 'tail'} cap, lower`,
+        surface: cap.lower,
+        sides: { v0: `${c} apex`, u0: `${c} tuck +`, u1: `${c} tuck -`, v1: `${c} bottom` },
+      },
+    );
+  }
+  return { chain, nose, tail, faces };
+}
+
+type Side = 'u0' | 'u1' | 'v0' | 'v1';
+
+/** The parameter-space ends of a side, in increasing order of its running parameter. */
+function sideEnds(S: NurbsSurface, side: Side): [[number, number], [number, number]] {
+  const [ua, ub] = S.u.domain;
+  const [va, vb] = S.v.domain;
+  switch (side) {
+    case 'v0':
+      return [
+        [ua, va],
+        [ub, va],
+      ];
+    case 'v1':
+      return [
+        [ua, vb],
+        [ub, vb],
+      ];
+    case 'u0':
+      return [
+        [ua, va],
+        [ua, vb],
+      ];
+    case 'u1':
+      return [
+        [ub, va],
+        [ub, vb],
+      ];
+  }
+}
+
+/**
+ * The B-rep of the faces: each seam one edge (its curve the first face's boundary, its pcurves
+ * straight lines, exact because every pair of faces is parametrised affinely alike along their
+ * seam by construction), each face's loop its four sides, the faces turned so that every edge is
+ * used once each way, then oriented outward by geom.
+ */
+export function brepOf(faces: readonly ElementFace[]): Brep {
+  const vertices: Point3[] = [];
+  const vertexOf = (P: Point3): number => {
+    const k = vertices.findIndex((q) => Math.hypot(q.x - P.x, q.y - P.y, q.z - P.z) < 1e-9);
+    if (k >= 0) return k;
+    vertices.push(P);
+    return vertices.length - 1;
+  };
+  interface EdgeRec {
+    curve: ClampedCurve<3>;
+    start: number;
+    end: number;
+    t0: number;
+    t1: number;
+    P0: Point3;
+  }
+  const edges = new Map<string, EdgeRec>();
+  const order: string[] = [];
+  // the seams' curves, from the first face on each
+  for (const f of faces)
+    for (const side of ['v0', 'u1', 'v1', 'u0'] as const) {
+      const key = f.sides[side];
+      if (edges.has(key)) continue;
+      const curve = boundaryCurve(f.surface, side) as ClampedCurve<3>;
+      const [t0, t1] = curve.basis.domain;
+      const P0 = curvePoint(curve, t0) as Point3;
+      const P1 = curvePoint(curve, t1) as Point3;
+      edges.set(key, { curve, start: vertexOf(P0), end: vertexOf(P1), t0, t1, P0 });
+      order.push(key);
+    }
+  // each face's loop, counter-clockwise in (u, v): v0 forward, u1 forward, v1 back, u0 back
+  const loops = faces.map((f) => {
+    const S = f.surface;
+    return (['v0', 'u1', 'v1', 'u0'] as const).map((side, k) => {
+      const key = f.sides[side];
+      const e = edges.get(key)!;
+      const [a, b] = sideEnds(S, side);
+      // does the side run (in its own increasing parameter) the way the edge curve runs?
+      const A = surfacePoint(S, a[0], a[1]);
+      const along = Math.hypot(A.x - e.P0.x, A.y - e.P0.y, A.z - e.P0.z) < 1e-7;
+      const [p0, p1] = along ? [a, b] : [b, a];
+      const pcurve = makeCurve({
+        basis: clampedBasis(1, [e.t0, e.t0, e.t1, e.t1]),
+        points: [p0[0], p0[1], p1[0], p1[1]],
+        dim: 2,
+      }) as ClampedCurve<2>;
+      // the loop runs the side forward for v0 and u1, backward for v1 and u0
+      const forward = k < 2;
+      return { edge: order.indexOf(key), sense: forward === along, pcurve };
+    });
+  });
+  // turn faces so that every edge is used once each way (a breadth-first walk from face 0)
+  const flipped = new Array<boolean>(faces.length).fill(false);
+  const seen = new Array<boolean>(faces.length).fill(false);
+  const queue = [0];
+  seen[0] = true;
+  const senseOf = (fi: number, e: number): boolean | undefined => {
+    const c = loops[fi]!.find((x) => x.edge === e);
+    return c === undefined ? undefined : c.sense !== flipped[fi];
+  };
+  while (queue.length > 0) {
+    const fi = queue.shift()!;
+    for (const c of loops[fi]!) {
+      for (let g = 0; g < faces.length; g++) {
+        if (g === fi || seen[g]) continue;
+        const sg = senseOf(g, c.edge);
+        if (sg === undefined) continue;
+        if (sg === senseOf(fi, c.edge)) flipped[g] = true;
+        seen[g] = true;
+        queue.push(g);
+      }
+    }
+  }
+  const brepFaces: BrepFace[] = faces.map((f, fi) => {
+    const co: BrepCoedge[] = loops[fi]!.map((c) => ({
+      edge: c.edge,
+      sense: c.sense,
+      pcurve: c.pcurve,
+      master: 'curve3d' as const,
+    }));
+    const coedges = flipped[fi] ? [...co].reverse().map((c) => ({ ...c, sense: !c.sense })) : co;
+    return { surface: f.surface, sameSense: !flipped[fi], outer: { coedges }, holes: [] };
+  });
+  const made = makeBrep({
+    vertices: vertices.map((point) => ({ point })),
+    edges: order.map((k) => {
+      const e = edges.get(k)!;
+      return { curve: e.curve, start: e.start, end: e.end };
+    }),
+    faces: brepFaces,
+    shells: [{ faces: brepFaces.map((_, i) => i), closed: true }],
+    solids: [{ outer: 0 }],
+  });
+  if (!made.ok) throw new Error(made.issues.map((i) => i.message).join('; '));
+  return orientBrep(made.value);
+}
