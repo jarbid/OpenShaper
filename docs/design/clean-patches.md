@@ -366,7 +366,7 @@ With `K` rebuilt for the body alone (Table 1.1: the band edge needs 28 controls 
 | Volume: ours (geom) / OpenCascade's GProp                  | **27.3901 L / 27.3904 L** (0.001 %; the paper's net read 27.40 / 27.87, 1.7 %, D)                               |
 | The fold test on OpenCascade's own evaluation of each face | 0 flips on all ten faces (this test's grid does not reach the micrometre slivers at the cap corners, Table 3.3) |
 
-One face per sheet, every face an untrimmed rectangle, every edge a seam the shaper can name (band edges, apex, tuck edges, the cap seams, the outline round each tip). The volume agrees with OpenCascade's to 0.001 %, where the one net's read 1.7 % apart: OpenCascade's integration copes better with ten moderate faces than with one face that collapses to points.
+One face per sheet, every face an untrimmed rectangle, every edge a seam the shaper can name (band edges, apex, tuck edges, the cap seams, the outline round each tip). The volume agrees with OpenCascade's to 0.001 %, where the one net's read 1.7 % apart: Why is not measured (A: probably OpenCascade's integration copes better with ten faces of moderate shape than with one face that collapses to points at the tips).
 
 ## 4. One net against one surface per element (stage 4)
 

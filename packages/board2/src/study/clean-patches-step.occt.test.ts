@@ -8,7 +8,7 @@
  *
  *   COMPILE_STUDY=1 pnpm --filter @openshaper/board2 exec vitest run -c vitest.occt.config.ts src/study/clean-patches-step.occt.test.ts --disableConsoleIntercept
  *
- * `PATCH_TIE` (`column` default, or `exact`) and `PATCH_METRIC` (`scaled` default, or
+ * `PATCH_CUTS` (the cap seams' s, default `[0.05, 0.95]`), `PATCH_TIE` (`column` default, or `exact`) and `PATCH_METRIC` (`scaled` default, or
  * `parametric`) choose the body's construction. OpenCascade's validity check does not see a
  * surface folding over itself, so every read-back face also runs through a fold test of its
  * own on OpenCascade's own evaluation (as in `clean-step.occt.test.ts`).
@@ -108,7 +108,8 @@ study('clean patches: STEP of the per-element board', () => {
     const lay = chainLayout(gs, railTs, railTs);
     const kind = (process.env.PATCH_TIE ?? 'column') as TieKind;
     const metric = (process.env.PATCH_METRIC ?? 'scaled') as ChainMetric;
-    const el = elementsOf(p.builder, lay, kind, metric, [0.05, 0.95]);
+    const cuts = JSON.parse(process.env.PATCH_CUTS ?? '[0.05, 0.95]') as [number, number];
+    const el = elementsOf(p.builder, lay, kind, metric, cuts);
     const k = p.k;
     const t0 = performance.now();
     const brep = brepOf(el.faces);
