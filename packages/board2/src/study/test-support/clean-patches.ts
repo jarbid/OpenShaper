@@ -174,10 +174,59 @@ function tieRows(V: ClampedBasis, v: number, lam: number): LinearConstraint[] {
   return rows;
 }
 
-/** A column's fair solve for seam ratios `lams` (one per seam). */
-export function chainSolver(lay: ChainLayout, lams: readonly number[]): FairSolver {
+/**
+ * How each piece's bending energy is weighed: `'parametric'` integrates in each piece's own v,
+ * so a piece 25 cm wide and one 1 mm wide, both spanning one unit of v, are weighed very
+ * differently and the wide one's energy decides the narrow one's shape; `'scaled'` (geom's
+ * metric) weighs each knot span by a reference column's speed there, so every piece's energy
+ * is near its arc-length form.
+ */
+export type ChainMetric = 'parametric' | 'scaled';
+
+/**
+ * A column's reference for the scaled metric: its line points (both sides of the deck and the
+ * bottom, by mirror) joined by straight segments in v, read at each control point's Greville
+ * abscissa. It only weighs the energy's spans; the solve does not move toward it.
+ */
+export function chainReference(lay: ChainLayout, pts: Float64Array): Float64Array {
+  const nl = lay.lineV.length;
+  const at: [number, number, number, number][] = [];
+  for (let l = 0; l < nl; l++) {
+    const v = lay.lineV[l]!;
+    const P: [number, number, number, number] = [v, pts[3 * l]!, pts[3 * l + 1]!, pts[3 * l + 2]!];
+    at.push(P);
+    // the mirror side of the deck (v below 0.5) and of the bottom (v above 3.5)
+    if (v > 0.5 && v <= 1) at.push([1 - v, P[1], -P[2], P[3]]);
+    if (v >= 3 && v < 3.5) at.push([7 - v, P[1], -P[2], P[3]]);
+  }
+  at.sort((a, b) => a[0] - b[0]);
   const V = lay.V;
-  const target = makeCurve({ dim: 3, basis: V, points: new Float64Array(V.count * 3) });
+  const out = new Float64Array(3 * V.count);
+  for (let j = 0; j < V.count; j++) {
+    const g = (V.knots[j + 1]! + V.knots[j + 2]! + V.knots[j + 3]!) / 3;
+    let k = 0;
+    while (k + 2 < at.length && at[k + 1]![0] < g) k++;
+    const [v0, x0, y0, z0] = at[k]!;
+    const [v1, x1, y1, z1] = at[k + 1]!;
+    const f = v1 > v0 ? Math.min(1, Math.max(0, (g - v0) / (v1 - v0))) : 0;
+    out[3 * j] = x0 + f * (x1 - x0);
+    out[3 * j + 1] = y0 + f * (y1 - y0);
+    out[3 * j + 2] = z0 + f * (z1 - z0);
+  }
+  return out;
+}
+
+/**
+ * A column's fair solve for seam ratios `lams` (one per seam); with `ref` (a column's
+ * {@link chainReference}) the energy is geom's scaled metric on that reference's speeds.
+ */
+export function chainSolver(
+  lay: ChainLayout,
+  lams: readonly number[],
+  ref?: Float64Array,
+): FairSolver {
+  const V = lay.V;
+  const target = makeCurve({ dim: 3, basis: V, points: ref ?? new Float64Array(V.count * 3) });
   const rules: DofRule[] = [];
   const plane = { normal: { x: 0, y: 1, z: 0 }, d: 0 };
   // the plus side's control points are the masters: v above 0.5 in the deck, below 3.5 in the bottom
@@ -205,7 +254,7 @@ export function chainSolver(lay: ChainLayout, lams: readonly number[]): FairSolv
   const r = prepareFairSolver({
     target,
     dof: makeDofMap(target, rules),
-    fairness: { bend: 1, on: 'shape', metric: 'parametric' },
+    fairness: { bend: 1, on: 'shape', metric: ref === undefined ? 'parametric' : 'scaled' },
     stiffness: 0,
     constraints,
   });
@@ -240,6 +289,7 @@ export function naturalLams(lay: ChainLayout, pts: Float64Array): number[] {
 export interface Chain {
   readonly lay: ChainLayout;
   readonly kind: TieKind;
+  readonly metric: ChainMetric;
   /** Seam ratios per column, `[i * 3 + seam]`. */
   readonly lams: Float64Array;
   /** The net (u on `K`, v on the chain's knots), homogeneous control points u-major. */
@@ -261,6 +311,7 @@ export function buildChain(
   lay: ChainLayout,
   kind: TieKind,
   body: [number, number],
+  metric: ChainMetric = 'parametric',
 ): Chain {
   const K = b.design.K;
   const nu = K.count;
@@ -272,6 +323,17 @@ export function buildChain(
     linePointsOf(b, i, pts);
     linePts.push(pts.slice(0, 3 * nl));
     naturalLams(lay, pts).forEach((l, k) => (lams[3 * i + k] = l));
+  }
+  // a tip column's panel can be a point, so its ratio is 0 or infinite: such a column (inside a
+  // cap, where the body's columns are not used) takes the nearest column's finite ratio
+  for (let k = 0; k < 3; k++) {
+    const ok = (i: number): boolean => Number.isFinite(lams[3 * i + k]!) && lams[3 * i + k]! > 0;
+    for (let i = 0; i < nu; i++) {
+      if (ok(i)) continue;
+      let d = 1;
+      while (!ok(i + d) && !ok(i - d)) d++;
+      lams[3 * i + k] = ok(i + d) ? lams[3 * (i + d) + k]! : lams[3 * (i - d) + k]!;
+    }
   }
   const greville = (i: number): number => (K.knots[i + 1]! + K.knots[i + 2]! + K.knots[i + 3]!) / 3;
   const t0 = performance.now();
@@ -287,11 +349,19 @@ export function buildChain(
       return v[Math.floor(v.length / 2)]!;
     });
     for (let i = 0; i < nu; i++) for (let k = 0; k < 3; k++) lams[3 * i + k] = med[k]!;
-    solvers.push(chainSolver(lay, med));
-  } else {
-    for (let i = 0; i < nu; i++)
-      solvers.push(chainSolver(lay, [...lams.subarray(3 * i, 3 * i + 3)]));
   }
+  if (kind === 'exact' && metric === 'parametric')
+    solvers.push(chainSolver(lay, [...lams.subarray(0, 3)]));
+  else
+    for (let i = 0; i < nu; i++)
+      solvers.push(
+        chainSolver(
+          lay,
+          [...lams.subarray(3 * i, 3 * i + 3)],
+          metric === 'scaled' ? chainReference(lay, linePts[i]!) : undefined,
+        ),
+      );
+  const one = solvers.length === 1;
   const t1 = performance.now();
   const nv = lay.V.count;
   const cw = new Float64Array(nu * nv * 4);
@@ -301,7 +371,7 @@ export function buildChain(
   for (let i = 0; i < nu; i++) {
     values.fill(0);
     values.set(linePts[i]!);
-    const rep = solveFairInto(solvers[kind === 'exact' ? 0 : i]!, values, col);
+    const rep = solveFairInto(solvers[one ? 0 : i]!, values, col);
     residual = Math.max(residual, rep.constraintResidual);
     cw.set(col, i * nv * 4);
   }
@@ -309,6 +379,7 @@ export function buildChain(
   return {
     lay,
     kind,
+    metric,
     lams,
     cw,
     net: surfaceFromHomogeneous({ u: K, v: lay.V, cw }),
@@ -333,7 +404,7 @@ export function resolveColumns(
     linePointsOf(b, i, pts);
     values.fill(0);
     values.set(pts.subarray(0, 3 * nl));
-    solveFairInto(ch.solvers[ch.kind === 'exact' ? 0 : i]!, values, col);
+    solveFairInto(ch.solvers[ch.solvers.length === 1 ? 0 : i]!, values, col);
     ch.cw.set(col, i * nv * 4);
   }
   return surfaceFromHomogeneous({ u: b.design.K, v: ch.lay.V, cw: ch.cw });

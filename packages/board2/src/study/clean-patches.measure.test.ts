@@ -18,12 +18,13 @@ import {
   boundaryContinuity,
   curvePoint,
   splitSurface,
+  surfaceDerivatives,
   surfacePoint,
 } from '@openshaper/geom';
 import type { NurbsSurface, SurfaceEdge } from '@openshaper/geom';
 import { describe, expect, it } from 'vitest';
 import { buildChain, chainLayout, SEAMS } from './test-support/clean-patches';
-import type { Chain, TieKind } from './test-support/clean-patches';
+import type { Chain, ChainMetric, TieKind } from './test-support/clean-patches';
 import { foldGrid, foldScan } from './test-support/clean-tips';
 import type { FoldRange } from './test-support/clean-tips';
 import { CLEAN_BUDGET } from './test-support/clean-budget';
@@ -246,7 +247,10 @@ study('clean model: one surface per element', () => {
       const K = p.K;
       const greville = (i: number): number =>
         (K.knots[i + 1]! + K.knots[i + 2]! + K.knots[i + 3]!) / 3;
-      const chains: Chain[] = kinds.map((kind) => buildChain(p.builder, lay, kind, [sn, st]));
+      const metrics = JSON.parse(env('PATCH_METRICS', '["parametric","scaled"]')) as ChainMetric[];
+      const chains: Chain[] = kinds.flatMap((kind) =>
+        metrics.map((m) => buildChain(p.builder, lay, kind, [sn, st], m)),
+      );
       {
         // the natural ratios along the body (from the per-column chain's or recomputed)
         const ch = buildChain(p.builder, lay, 'column', [sn, st]);
@@ -271,7 +275,7 @@ study('clean model: one surface per element', () => {
       }
       for (const ch of chains) {
         out.push(
-          `#### ties: ${ch.kind}; factor ${ch.ms.factor.toFixed(1)} ms, ${K.count} columns ${ch.ms.columns.toFixed(1)} ms; largest constraint residual ${ch.residual.toExponential(1)} cm`,
+          `#### ties: ${ch.kind}, energy ${ch.metric}; factor ${ch.ms.factor.toFixed(1)} ms, ${K.count} columns ${ch.ms.columns.toFixed(1)} ms; largest constraint residual ${ch.residual.toExponential(1)} cm`,
           '',
         );
         // folds on the body stretch of each piece
@@ -304,8 +308,73 @@ study('clean model: one surface per element', () => {
         out.push('');
       }
       emit('patches-body.md', out.join('\n') + '\n');
-      expect(chains.length).toBe(kinds.length);
+      expect(chains.length).toBe(kinds.length * metrics.length);
     },
     1_200_000,
+  );
+
+  it.runIf(PART === 'tuckdiag')(
+    'the tuck near the tail: are its lines in order, and does the piece run backwards between them',
+    () => {
+      const o = base();
+      const p = runProbe(o);
+      const lay = chainLayout(o.gs, o.railTs, o.tuckTs);
+      const kind = env('PATCH_TIE', 'column') as TieKind;
+      const ch = buildChain(
+        p.builder,
+        lay,
+        kind,
+        CUTS,
+        env('PATCH_METRIC', 'parametric') as ChainMetric,
+      );
+      const out: string[] = [
+        `### tuck near the tail (${kind} ties, ${ch.metric} energy): line chords and the piece's derivative across`,
+        '',
+        '| s | tuck width (mm) | line chords turning back (pairs) | worst chord angle (deg) | Sv against the apex-to-edge chord: min (fraction) | at v |',
+        '| ---: | ---: | ---: | ---: | ---: | ---: |',
+      ];
+      const tv = [2, 2.25, 2.5, 2.75, 3];
+      for (let q = 0; q <= 30; q++) {
+        const s = 0.92 + (0.035 * q) / 30;
+        const P = tv.map((v) => surfacePoint(ch.net, s, v));
+        const ch0 = [P[4]!.x - P[0]!.x, P[4]!.y - P[0]!.y, P[4]!.z - P[0]!.z];
+        const L = Math.hypot(ch0[0]!, ch0[1]!, ch0[2]!);
+        let back = 0;
+        let worst = 0;
+        for (let k = 0; k + 2 < P.length; k++) {
+          const a = [P[k + 1]!.x - P[k]!.x, P[k + 1]!.y - P[k]!.y, P[k + 1]!.z - P[k]!.z];
+          const b = [
+            P[k + 2]!.x - P[k + 1]!.x,
+            P[k + 2]!.y - P[k + 1]!.y,
+            P[k + 2]!.z - P[k + 1]!.z,
+          ];
+          const c =
+            (a[0]! * b[0]! + a[1]! * b[1]! + a[2]! * b[2]!) /
+            (Math.hypot(a[0]!, a[1]!, a[2]!) * Math.hypot(b[0]!, b[1]!, b[2]!));
+          const ang = Math.acos(Math.max(-1, Math.min(1, c))) * DEG;
+          worst = Math.max(worst, ang);
+          if (c < 0) back++;
+        }
+        let min = Infinity;
+        let at = 0;
+        for (let j = 0; j <= 200; j++) {
+          const v = 2 + j / 200;
+          const d = surfaceDerivatives(ch.net, s, v, 1);
+          const sp = Math.hypot(d.Sv.x, d.Sv.y, d.Sv.z);
+          const c = (d.Sv.x * ch0[0]! + d.Sv.y * ch0[1]! + d.Sv.z * ch0[2]!) / (sp * L);
+          if (c < min) {
+            min = c;
+            at = v;
+          }
+        }
+        const pw = Math.hypot(P[4]!.x - P[0]!.x, P[4]!.y - P[0]!.y);
+        out.push(
+          `| ${s.toFixed(4)} | ${f(10 * pw)} | ${back} | ${worst.toFixed(1)} | ${min.toFixed(3)} | ${at.toFixed(3)} |`,
+        );
+      }
+      emit('patches-tuckdiag.md', out.join('\n') + '\n');
+      expect(out.length).toBeGreaterThan(4);
+    },
+    600_000,
   );
 });
