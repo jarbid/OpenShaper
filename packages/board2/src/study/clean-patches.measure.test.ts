@@ -17,6 +17,9 @@ import {
   approximateCurve,
   boundaryContinuity,
   boundaryCurve,
+  createScratch,
+  projectPointsToSurfaceInto,
+  surfaceEvalGridInto,
   curvePoint,
   isoCurve,
   principalCurvatures,
@@ -24,15 +27,22 @@ import {
   swapUV,
   surfacePoint,
 } from '@openshaper/geom';
-import type { NurbsSurface, SurfaceEdge } from '@openshaper/geom';
+import type { NurbsCurve, NurbsSurface, SurfaceEdge } from '@openshaper/geom';
 import { describe, expect, it } from 'vitest';
 import {
   bodyFaces,
   buildCap,
   buildChain,
   chainLayout,
+  elementsOf,
+  halfOnLayout,
   mirrored,
+  rebuildColumns,
 } from './test-support/clean-patches';
+import { buildColumns } from './test-support/clean-net';
+import { measureNet, REGIONS } from './test-support/fit-measure';
+import { kernelOf } from './test-support/strip';
+import { studyBoard } from './test-support/boards';
 import type { Cap } from './test-support/clean-patches';
 import type { Chain, ChainMetric, TieKind } from './test-support/clean-patches';
 import { foldGrid, foldScan } from './test-support/clean-tips';
@@ -607,5 +617,271 @@ study('clean model: one surface per element', () => {
       expect(out.length).toBeGreaterThan(3);
     },
     1_200_000,
+  );
+
+  it.runIf(PART === 'time')(
+    'build and per-edit times, the seam re-solves and the caps included',
+    () => {
+      const o = base();
+      const p = runProbe(o);
+      const [sn, st] = CUTS;
+      const lay = chainLayout(o.gs, o.railTs, o.tuckTs);
+      const kind = env('PATCH_TIE', 'column') as TieKind;
+      const metric = env('PATCH_METRIC', 'scaled') as ChainMetric;
+      const reps = Number(env('PATCH_REPS', '30'));
+      const b = p.builder;
+      const K = p.K;
+      const nK = K.count;
+      const t0 = performance.now();
+      const el = elementsOf(b, lay, kind, metric, [sn, st]);
+      const cold = performance.now() - t0;
+      const ch = el.chain;
+      const deckStringer = (): NurbsCurve<3> => isoCurve(net, 'v', 0.5);
+      const bottomStringer = (): NurbsCurve<3> => isoCurve(net, 'v', 3.5);
+      let net = ch.net;
+      const sc = createScratch({ maxDegree: 3, maxDerivs: 1 });
+      const vs = Float64Array.from({ length: 64 }, (_, j) => (4 * j) / 63);
+      const sEnd = p.layout.sEnd;
+      const gridOver = (s0: number, s1: number): void => {
+        const n = Math.max(2, Math.ceil(((s1 - s0) * sEnd) / 0.5));
+        const us = Float64Array.from({ length: n + 1 }, (_, j) => s0 + ((s1 - s0) * j) / n);
+        const out = new Float64Array(us.length * vs.length * 9);
+        surfaceEvalGridInto(net, us, vs, 1, out, sc);
+      };
+      const median = (xs: number[]): number =>
+        [...xs].sort((a, c) => a - c)[Math.floor(xs.length / 2)]!;
+      const p95 = (xs: number[]): number =>
+        [...xs].sort((a, c) => a - c)[Math.min(xs.length - 1, Math.floor(0.95 * xs.length))]!;
+      const time = (fn: () => void): number[] => {
+        for (let r = 0; r < 3; r++) fn();
+        const t: number[] = [];
+        for (let r = 0; r < reps; r++) {
+          const a = performance.now();
+          fn();
+          t.push(performance.now() - a);
+        }
+        return t;
+      };
+      const rows: string[] = [];
+      // a cap is rebuilt when an edited column's support reaches into it (its seam's end rows,
+      // its apex line and its stringer stations all read the body there)
+      const reaches = (cols: readonly number[], cap: 'nose' | 'tail'): boolean =>
+        cols.some((i) => (cap === 'nose' ? K.knots[i]! < sn : K.knots[i + 4]! > st));
+      const capMs = { nose: [] as number[], tail: [] as number[] };
+      const rebuild = (cols: readonly number[]): void => {
+        buildColumns(b, cols);
+        net = rebuildColumns(ch, b, cols);
+        for (const cap of ['nose', 'tail'] as const)
+          if (reaches(cols, cap)) {
+            const a = performance.now();
+            buildCap(net, {
+              end: cap,
+              sc: cap === 'nose' ? sn : st,
+              deckStringer: deckStringer(),
+              bottomStringer: bottomStringer(),
+            });
+            capMs[cap].push(performance.now() - a);
+          }
+      };
+      const all = Array.from({ length: nK }, (_, i) => i);
+      rows.push(
+        `| cold: the whole board (every column's solver and solve, both caps) | ${nK} | ${cold.toFixed(1)} | |`,
+      );
+      {
+        const t = time(() => rebuild(all));
+        rows.push(
+          `| warm: the whole board (every column re-factored and solved, both caps) | ${nK} | ${median(t).toFixed(2)} | ${p95(t).toFixed(2)} |`,
+        );
+      }
+      {
+        const t = time(() => gridOver(0, 1));
+        rows.push(
+          `| warm: view grid of the whole body net (0.5 cm x 64) | - | ${median(t).toFixed(2)} | ${p95(t).toFixed(2)} |`,
+        );
+      }
+      const d = b.design;
+      const editRow = (name: string, cols: number[], change: (sign: number) => void): void => {
+        const s0 = K.knots[Math.min(...cols)]!;
+        const s1 = K.knots[Math.min(K.knots.length - 1, Math.max(...cols) + 4)]!;
+        let sign = 1;
+        capMs.nose = [];
+        capMs.tail = [];
+        const t = time(() => {
+          change(sign);
+          sign = -sign;
+          rebuild(cols);
+          gridOver(s0, s1);
+        });
+        const caps = (['nose', 'tail'] as const).filter((c) => reaches(cols, c));
+        rows.push(
+          `| edit: ${name} | ${cols.length} (s ${s0.toFixed(3)} to ${s1.toFixed(3)})${caps.length > 0 ? `, ${caps.join(' and ')} cap (median ${caps.map((c) => median(capMs[c]).toFixed(1)).join(', ')} ms)` : ''} | ${median(t).toFixed(2)} | ${p95(t).toFixed(2)} |`,
+        );
+      };
+      const i = Math.floor(nK / 2);
+      editRow('an outline control point, 2 mm out', [i - 1, i, i + 1], (sg) => {
+        const a = d.O as Float64Array;
+        a[2 * i + 1] = a[2 * i + 1]! + sg * 0.2;
+      });
+      editRow('a rocker control point, 1 mm', [i], (sg) => {
+        const a = d.laws.zr as Float64Array;
+        a[i] = a[i]! + sg * 0.1;
+      });
+      editRow('a deck-line control point, 1 mm', [i], (sg) => {
+        const a = d.laws.zd as Float64Array;
+        a[i] = a[i]! + sg * 0.1;
+      });
+      editRow(
+        'a band value, 2 mm (moves the band edge: the deck and the rail follow together)',
+        [i],
+        (sg) => {
+          const a = d.laws.band as Float64Array;
+          a[i] = a[i]! + sg * 0.2;
+        },
+      );
+      if (d.contours.kind === 'lines') {
+        const drop = d.contours.dropD[0] as Float64Array;
+        editRow('a deck contour value, 1 mm', [i], (sg) => {
+          drop[i] = drop[i]! + sg * 0.1;
+        });
+      }
+      // an outline control point beside the nose cap's seam: the body's end and the cap follow
+      {
+        let j = 0;
+        while (K.knots[j + 4]! < sn) j++;
+        editRow(
+          'an outline control point at the nose cap seam, 2 mm out',
+          [j - 1, j, j + 1],
+          (sg) => {
+            const a = d.O as Float64Array;
+            a[2 * j + 1] = a[2 * j + 1]! + sg * 0.2;
+          },
+        );
+      }
+      emit(
+        'patches-time.md',
+        [
+          `### ${o.board}: body ${kind} ties, ${metric} energy; median of ${reps} after 3 warm-up runs`,
+          '',
+          '| What | Columns rebuilt | Median ms | p95 ms |',
+          '| --- | --- | ---: | ---: |',
+          ...rows,
+        ].join('\n') + '\n',
+      );
+      expect(rows.length).toBeGreaterThan(3);
+    },
+    3_600_000,
+  );
+
+  it.runIf(PART === 'import')(
+    'distance from today: the body by the paper measure, the caps against the view mesh',
+    () => {
+      const o = base();
+      const p = runProbe(o);
+      const [sn, st] = CUTS;
+      const lay = chainLayout(o.gs, o.railTs, o.tuckTs);
+      const kind = env('PATCH_TIE', 'column') as TieKind;
+      const metric = env('PATCH_METRIC', 'scaled') as ChainMetric;
+      const el = elementsOf(p.builder, lay, kind, metric, [sn, st]);
+      const xn = (surfacePoint(el.chain.net, sn, 1) as { x: number }).x;
+      const xt = (surfacePoint(el.chain.net, st, 1) as { x: number }).x;
+      const out: string[] = [
+        `### ${o.board}: distance from today (mm); body ${kind} ties, ${metric} energy; body x ${xt.toFixed(1)} to ${xn.toFixed(1)} cm`,
+        '',
+      ];
+      // the body, by the paper's measure, kept to the body's x range (the paper's net beside it)
+      const keep = (x: number): boolean => x > xt && x < xn;
+      const half = halfOnLayout(el.chain.net, p.layout.breaks);
+      for (const [nm, S] of [
+        ['per-element body', half],
+        ["paper's one net, same x range", p.net],
+      ] as const) {
+        const m = measureNet(p.layout, p.k, S, p.seeds.points, p.seeds.uv, p.heldSamples, {
+          grid: 1,
+          stripSteps: 16,
+          netSteps: 12,
+          keep,
+        });
+        out.push(`#### ${nm} (projections failed ${m.failed}, rechecked ${m.rechecked})`, '');
+        out.push(
+          '| Region | today to new: max / p99 / rms | new to today: max / p99 |',
+          '| --- | --- | --- |',
+        );
+        for (const r of REGIONS) {
+          const a = m.kernelToNet[r];
+          const c = m.netToKernel[r];
+          if (a.n === 0 && c.n === 0) continue;
+          out.push(
+            `| ${r} | ${(10 * a.max).toFixed(3)} / ${(10 * a.p99).toFixed(3)} / ${(10 * a.rms).toFixed(3)} | ${(10 * c.max).toFixed(3)} / ${(10 * c.p99).toFixed(3)} |`,
+          );
+        }
+        out.push('');
+      }
+      // the caps: both ways against today's view mesh (exact at the loop samples, straight between)
+      const k = kernelOf(studyBoard(o.board), true);
+      const pos = k.mesh.positions;
+      out.push(
+        "#### The ends, against today's view mesh (the mesh is straight between the loop samples, so its own chord error is in these numbers; the paper's net measured the same way beside)",
+        '',
+        '| End | Surface | today to it: max / p99 | it to today: max / p99 | points |',
+        '| --- | --- | --- | --- | ---: |',
+      );
+      const dev = (v: number[]): string => {
+        v.sort((a, c) => a - c);
+        return `${(10 * v[v.length - 1]!).toFixed(3)} / ${(10 * v[Math.floor(0.99 * (v.length - 1))]!).toFixed(3)}`;
+      };
+      for (const [end, cap, inEnd, sRange] of [
+        ['nose', el.nose, (x: number) => x >= xn, [0, sn]],
+        ['tail', el.tail, (x: number) => x <= xt, [st, 1]],
+      ] as const) {
+        const mesh: number[] = [];
+        for (let q = 0; q < pos.length; q += 3)
+          if (inEnd(pos[q]!) && pos[q + 1]! >= 0) mesh.push(pos[q]!, pos[q + 1]!, pos[q + 2]!);
+        const P = Float64Array.from(mesh);
+        const n = P.length / 3;
+        for (const [nm, S, u0, u1, w0, w1] of [
+          ['cap', cap.sheet, 0, 0.5, 0, 1],
+          ["paper's net", p.net, sRange[0], sRange[1], 0, p.net.v.domain[1]],
+        ] as const) {
+          // seeds by a coarse search, then geom's projection
+          const G = 60;
+          const grid: [number, number, number, number, number][] = [];
+          for (let a = 0; a <= G; a++)
+            for (let c = 0; c <= G; c++) {
+              const u = u0 + ((u1 - u0) * a) / G;
+              const w = w0 + ((w1 - w0) * c) / G;
+              const Q = surfacePoint(S, u, w);
+              grid.push([u, w, Q.x, Q.y, Q.z]);
+            }
+          const seeds = new Float64Array(2 * n);
+          for (let q = 0; q < n; q++) {
+            let best = Infinity;
+            for (const g of grid) {
+              const dd =
+                (g[2] - P[3 * q]!) ** 2 + (g[3] - P[3 * q + 1]!) ** 2 + (g[4] - P[3 * q + 2]!) ** 2;
+              if (dd < best) {
+                best = dd;
+                seeds[2 * q] = g[0];
+                seeds[2 * q + 1] = g[1];
+              }
+            }
+          }
+          const uv = new Float64Array(2 * n);
+          const dist = new Float64Array(n);
+          projectPointsToSurfaceInto(S, P, uv, dist, { seeds });
+          const toIt = Array.from(dist);
+          const back: number[] = [];
+          for (let a = 0; a <= 120; a++)
+            for (let c = 0; c <= 120; c++) {
+              const Q = surfacePoint(S, u0 + ((u1 - u0) * a) / 120, w0 + ((w1 - w0) * c) / 120);
+              if (!inEnd(Q.x)) continue;
+              back.push(k.index.distance(Q.x, Q.y, Q.z, 10));
+            }
+          out.push(`| ${end} | ${nm} | ${dev(toIt)} | ${dev(back)} | ${n} / ${back.length} |`);
+        }
+      }
+      emit('patches-import.md', out.join('\n') + '\n');
+      expect(out.length).toBeGreaterThan(3);
+    },
+    3_600_000,
   );
 });

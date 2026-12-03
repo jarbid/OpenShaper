@@ -40,6 +40,7 @@ import {
   orientBrep,
   prepareFairSolver,
   refineKnots,
+  reparameterizeSurface,
   removeKnot,
   reparameterize,
   reverseCurve,
@@ -316,6 +317,7 @@ export interface Chain {
   readonly lams: Float64Array;
   /** The net (u on `K`, v on the chain's knots), homogeneous control points u-major. */
   readonly cw: Float64Array;
+  /** The net as built; after {@link rebuildColumns}, the net it returns. */
   readonly net: NurbsSurface;
   /** Largest constraint residual of any column (cm). */
   readonly residual: number;
@@ -411,25 +413,38 @@ export function buildChain(
   };
 }
 
-/** Re-solves columns `cols` of a chain into its control net (for edits), returning the new net. */
-export function resolveColumns(
-  ch: Chain,
-  b: Builder,
-  cols: readonly number[],
-  values: Float64Array,
-  col: Float64Array,
-): NurbsSurface {
-  const nl = ch.lay.lineV.length;
-  const nv = ch.lay.V.count;
+/**
+ * Re-builds columns `cols` of a chain after an edit (the builder's normals already updated): the
+ * columns' line points, and, where the construction depends on them (a per-column ratio, or the
+ * scaled energy's reference), their own solver again; then their solves. Returns the new net.
+ */
+export function rebuildColumns(ch: Chain, b: Builder, cols: readonly number[]): NurbsSurface {
+  const lay = ch.lay;
+  const nl = lay.lineV.length;
+  const nv = lay.V.count;
   const pts = new Float64Array(3 * (b.across.ncons + 4));
+  const values = new Float64Array(3 * chainConstraints(lay));
+  const col = new Float64Array(nv * 4);
+  const solvers = ch.solvers as FairSolver[];
   for (const i of cols) {
     linePointsOf(b, i, pts);
+    if (solvers.length > 1) {
+      const lams =
+        ch.kind === 'column' ? naturalLams(lay, pts) : [...ch.lams.subarray(3 * i, 3 * i + 3)];
+      if (lams.every((l) => Number.isFinite(l) && l > 0))
+        for (let k = 0; k < 3; k++) ch.lams[3 * i + k] = lams[k]!;
+      solvers[i] = chainSolver(
+        lay,
+        [...ch.lams.subarray(3 * i, 3 * i + 3)],
+        ch.metric === 'scaled' ? chainReference(lay, pts) : undefined,
+      );
+    }
     values.fill(0);
     values.set(pts.subarray(0, 3 * nl));
-    solveFairInto(ch.solvers[ch.solvers.length === 1 ? 0 : i]!, values, col);
+    solveFairInto(solvers[solvers.length === 1 ? 0 : i]!, values, col);
     ch.cw.set(col, i * nv * 4);
   }
-  return surfaceFromHomogeneous({ u: b.design.K, v: ch.lay.V, cw: ch.cw });
+  return surfaceFromHomogeneous({ u: b.design.K, v: lay.V, cw: ch.cw });
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -1085,4 +1100,39 @@ export function brepOf(faces: readonly ElementFace[]): Brep {
   });
   if (!made.ok) throw new Error(made.issues.map((i) => i.message).join('; '));
   return orientBrep(made.value);
+}
+
+/**
+ * The body's plus half as one surface on the paper's half layout, for the paper's import
+ * measure (`measureNet`, which reads a net whose across ranges are the layout's `breaks`): the
+ * chain net from the deck's stringer (v = 0.5) to the bottom's (v = 3.5), each piece carried
+ * affinely onto its range of `breaks` and joined at the triple knots. The same surface, only
+ * read through other parameters.
+ */
+export function halfOnLayout(net: NurbsSurface, breaks: readonly number[]): NurbsSurface {
+  const pieces: NurbsSurface[] = [];
+  let rest = splitSurface(splitSurface(net, 'v', 0.5)[1], 'v', 3.5)[0];
+  for (const v of SEAMS) {
+    const [a, b] = splitSurface(rest, 'v', v);
+    pieces.push(a);
+    rest = b;
+  }
+  pieces.push(rest);
+  const mapped = pieces.map((P, r) => reparameterizeSurface(P, 'v', [breaks[r]!, breaks[r + 1]!]));
+  const nu = net.u.count;
+  const knots: number[] = [breaks[0]!, breaks[0]!, breaks[0]!, breaks[0]!];
+  const cols: number[][] = Array.from({ length: nu }, () => []);
+  mapped.forEach((P, r) => {
+    const kv = Array.from(P.v.knots);
+    knots.push(...kv.slice(4, kv.length - 4));
+    knots.push(breaks[r + 1]!, breaks[r + 1]!, breaks[r + 1]!);
+    const nv = P.v.count;
+    for (let i = 0; i < nu; i++)
+      for (let j = r === 0 ? 0 : 1; j < nv; j++)
+        for (let x = 0; x < 3; x++)
+          cols[i]!.push(P.cw[4 * (i * nv + j) + x]! / P.cw[4 * (i * nv + j) + 3]!);
+  });
+  knots.push(breaks[4]!);
+  const V = clampedBasis(3, knots);
+  return makeSurface({ u: net.u, v: V, points: Float64Array.from(cols.flat()) });
 }

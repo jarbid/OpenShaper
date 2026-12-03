@@ -79,6 +79,8 @@ export interface MeasureOptions {
   readonly stripSteps: number;
   /** Net points across each range on a held-out iso. */
   readonly netSteps: number;
+  /** Only points whose x passes are measured (both directions); default every point. */
+  readonly keep?: (x: number) => boolean;
 }
 
 /** Distance from (px, py) to the segment a-b. */
@@ -329,6 +331,7 @@ export function measureNet(
     for (let x = x0 + opts.grid / 2; x < x1; x += opts.grid) {
       for (let y = opts.grid / 4; y < ymax; y += opts.grid / 2) {
         if (!edge.inside(x, y)) continue;
+        if (opts.keep !== undefined && !opts.keep(x)) continue;
         const { z } = heightAt(which, x, y);
         pts.push(x, y, z);
         meta.push(region(x, edge.dist(x, y) < NEAR.seam, false, y < NEAR.stringer));
@@ -362,6 +365,7 @@ export function measureNet(
         for (let j = 0; j <= opts.stripSteps; j++) {
           const t = j / opts.stripSteps;
           k.strips.point(iso.place, iso.section, side, t, p);
+          if (opts.keep !== undefined && !opts.keep(p[0]!)) continue;
           pts.push(p[0]!, p[1]!, p[2]!);
           const foot = ends[side];
           const nearBand = Math.hypot(p[0]! - foot.qx, p[1]! - foot.qy, p[2]! - foot.z) < NEAR.seam;
@@ -404,6 +408,7 @@ export function measureNet(
         const f = Math.min(1, (j + 0.5) / (opts.netSteps + 1));
         const v = breaks[r]! + f * layout.widths[r]!;
         const P = surfacePoint(S, r === 0 || r === 3 ? sPanel : s, v);
+        if (opts.keep !== undefined && !opts.keep(P.x)) continue;
         let d: number;
         let nearBand: boolean;
         let nearApex = false;
