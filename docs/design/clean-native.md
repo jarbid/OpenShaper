@@ -200,14 +200,13 @@ Curves over tolerance, out of 26, at `step` 0.1 and `minData` 2 (throwaway test,
 ## 7. What the owner should decide
 
 1. **Is the yield the rule you want at a tip?** The authored band (1.03 cm) cannot stand where the outline's radius is about 0.6 cm. The rule cuts it to 0.6 of the radius over about one band of arc and gives it back smoothly. The alternatives are a longer, gentler taper (a larger `smooth`; more of the board is touched) or a taper the shaper sets as a handle. _Recommendation: keep it as the experiment's default; it touches 2 cm at the nose and 3.3 to 3.7 cm at a wing tip, nothing else, and it is one line, `NATIVE_RAIL`._
-2. **The authored corners in the stations' bottom curves and the Shortboard's tail deck curve.** They are typed numbers and are carried across (section 4). Rounding them at import is a change to the file's numbers. The cost of leaving them: 0.26 to 0.29 mm of shoulder height over 0.4 cm of arc on the bottom rail, and 0.045 mm at the Shortboard's tail. _No recommendation: it depends on whether they are corners the shaper meant._
+2. **The authored corners in the stations' bottom curves and the Shortboard's tail deck curve.** They are typed numbers and are carried across (section 4). Rounding them at import is a change to the file's numbers. The cost of leaving them: 0.26 to 0.29 mm of shoulder height at the peak, over about 1 cm of arc on the bottom rail, and 0.045 mm at the Shortboard's tail. _No recommendation: it depends on whether they are corners the shaper meant._
 3. **The Shortboard's thin tail tuck** (decision 5): unchanged.
 
 ## 8. What this does not do
 
 - The contour kind `'stations'`, bottom features, boards that are not mirrors and rail keys with deck or bottom edge angles: the source refuses them (section 5).
 - No crease law (the one-model plan's labs 0 to 4) was started, and nothing here decides 5, 6 or 7.
-- The 3D page "Patches in 3D" shows the boards of this route only once it is republished from them; until then it shows the old route.
 
 ## 9. Method (rerunnable)
 
@@ -218,7 +217,10 @@ OUT=<dir>; T="pnpm --filter @openshaper/board2 exec vitest run src/study/clean-p
 COMPILE_STUDY=1 CLEAN_SOURCE=native PATCH_PART=notch COMPILE_OUT=$OUT $T                                   # 6.5: containment, the three boards
 COMPILE_STUDY=1 CLEAN_SOURCE=native CLEAN_BOARD=swallow-shortboard PATCH_PART=caps COMPILE_OUT=$OUT $T     # 6.5: caps, seams, corners (and fish-shortboard, shortboard)
 COMPILE_STUDY=1 CLEAN_SOURCE=native CLEAN_BOARD=swallow-shortboard PATCH_PART=body COMPILE_OUT=$OUT $T     # 6.5: body ties (and the others)
+COMPILE_STUDY=1 CLEAN_SOURCE=native PATCH_PART=viz COMPILE_OUT=$OUT $T                                     # viz-data.json of the 3D page (below)
 pnpm --filter @openshaper/board2 exec vitest run src/study/test-support/clean-native.test.ts                # 6.1, 6.3 and the V, on every commit
 ```
+
+The private artifact "Patches in 3D" (version 5) was republished from this route's boards: its `data.json` is the `viz` part's output on commit `9653e87` (sha256 5093e7b86fe5...), and its text says what was authored, what is a design choice and what was carried across. Version 4 showed the old route.
 
 Tables 6.1, 6.2, 6.3, 6.4, 6.6 and 6.7 and the old-route dump of section 1 came from throwaway tests that are not in the tree; the always-on test holds their statements (the misses, the panels' deviation, the yield's stretches, the feet, the wall) to the bounds above. Measured on the final code on 2026-12-03.
