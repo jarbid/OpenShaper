@@ -13,8 +13,19 @@
  */
 import { appendFileSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { approximateCurve, curvePoint, surfacePoint } from '@openshaper/geom';
+import {
+  approximateCurve,
+  boundaryContinuity,
+  curvePoint,
+  splitSurface,
+  surfacePoint,
+} from '@openshaper/geom';
+import type { NurbsSurface, SurfaceEdge } from '@openshaper/geom';
 import { describe, expect, it } from 'vitest';
+import { buildChain, chainLayout, SEAMS } from './test-support/clean-patches';
+import type { Chain, TieKind } from './test-support/clean-patches';
+import { foldGrid, foldScan } from './test-support/clean-tips';
+import type { FoldRange } from './test-support/clean-tips';
 import { CLEAN_BUDGET } from './test-support/clean-budget';
 import { interiorOf, LAW_NAMES, tolOf } from './test-support/clean-curves';
 import { runProbe } from './test-support/clean-probe';
@@ -72,6 +83,57 @@ function ownCount(
   if (!r.ok) throw new Error(`own fit: ${r.issues.map((i) => i.message).join('; ')}`);
   return r.value.curve.basis.count;
 }
+
+const DEG = 180 / Math.PI;
+
+/** The fold test's grid, mapped onto `[a, b]` of u: uniform plus geometric runs to both ends. */
+const gridOn = (a: number, b: number): Float64Array => foldGrid().map((g) => a + (b - a) * g);
+
+/** The chain's four pieces as fold ranges (the deck and bottom are height fields over the plan). */
+const CHAIN_RANGES: FoldRange[] = [
+  { name: 'deck', v0: 0, v1: 1, planSign: -1 },
+  { name: 'deck rail +', v0: 1, v1: 2, planSign: 0 },
+  { name: 'tuck +', v0: 2, v1: 3, planSign: 0 },
+  { name: 'bottom', v0: 3, v1: 4, planSign: 1 },
+];
+
+/** The body's faces: the chain net cut at the cap seams and at its own seams. */
+function bodyFaces(net: NurbsSurface, sn: number, st: number): NurbsSurface[] {
+  const mid = splitSurface(splitSurface(net, 'u', sn)[1], 'u', st)[0];
+  const faces: NurbsSurface[] = [];
+  let rest = mid;
+  for (const v of SEAMS) {
+    const [a, b] = splitSurface(rest, 'v', v);
+    faces.push(a);
+    rest = b;
+  }
+  faces.push(rest);
+  return faces;
+}
+
+/** Continuity along a natural-boundary seam: max normal angle (deg), max curvature jump (1/cm), where. */
+function seamReading(
+  a: NurbsSurface,
+  ea: SurfaceEdge,
+  b: NurbsSurface,
+  eb: SurfaceEdge,
+): { angle: number; at: number; curv: number; curvAt: number; gap: number; rmsAngle: number } {
+  const p = boundaryContinuity(
+    { surface: a, edge: ea, sameSense: true },
+    { surface: b, edge: eb, sameSense: true },
+  );
+  return {
+    angle: p.max.normalAngle * DEG,
+    at: p.argmax.normalAngle,
+    curv: p.max.curvatureMismatch,
+    curvAt: p.argmax.curvatureMismatch,
+    gap: p.max.gap,
+    rmsAngle: p.rms.normalAngle * DEG,
+  };
+}
+
+const f = (x: number, d = 3): string =>
+  Math.abs(x) < 1e-3 && x !== 0 ? x.toExponential(1) : x.toFixed(d);
 
 study('clean model: one surface per element', () => {
   it.runIf(PART === 'knots')(
@@ -166,5 +228,84 @@ study('clean model: one surface per element', () => {
       expect(p.K.count).toBeGreaterThan(4);
     },
     600_000,
+  );
+
+  it.runIf(PART === 'body')(
+    'the body as chains of elements: ratios, construction, folds, seams',
+    () => {
+      const o = base();
+      const p = runProbe(o);
+      const [sn, st] = CUTS;
+      const lay = chainLayout(o.gs, o.railTs, o.tuckTs);
+      const kinds = JSON.parse(env('PATCH_TIES', '["exact","column"]')) as TieKind[];
+      const out: string[] = [];
+      out.push(
+        `### ${o.board}: body s ${sn} to ${st}; chain across ${lay.V.count} controls (deck ${lay.deck[1] - lay.deck[0] + 1}, rail ${lay.seamCp[1]! - lay.seamCp[0]! + 1}, tuck ${lay.seamCp[2]! - lay.seamCp[1]! + 1}, bottom ${lay.bottom[1] - lay.bottom[0] + 1}, sharing seam points)`,
+        '',
+      );
+      const K = p.K;
+      const greville = (i: number): number =>
+        (K.knots[i + 1]! + K.knots[i + 2]! + K.knots[i + 3]!) / 3;
+      const chains: Chain[] = kinds.map((kind) => buildChain(p.builder, lay, kind, [sn, st]));
+      {
+        // the natural ratios along the body (from the per-column chain's or recomputed)
+        const ch = buildChain(p.builder, lay, 'column', [sn, st]);
+        out.push(
+          'Natural speed ratio at each seam over the body columns (right piece over left piece)',
+          '',
+          '| Seam | min | median | max | at s (max) | at s (min) |',
+          '| --- | ---: | ---: | ---: | ---: | ---: |',
+        );
+        ['band edge', 'apex', 'tuck edge'].forEach((nm, k) => {
+          const v: [number, number][] = [];
+          for (let i = 0; i < K.count; i++) {
+            const g = greville(i);
+            if (g >= sn && g <= st) v.push([ch.lams[3 * i + k]!, g]);
+          }
+          v.sort((a, b) => a[0] - b[0]);
+          out.push(
+            `| ${nm} | ${f(v[0]![0])} | ${f(v[Math.floor(v.length / 2)]![0])} | ${f(v[v.length - 1]![0])} | ${f(v[v.length - 1]![1], 4)} | ${f(v[0]![1], 4)} |`,
+          );
+        });
+        out.push('');
+      }
+      for (const ch of chains) {
+        out.push(
+          `#### ties: ${ch.kind}; factor ${ch.ms.factor.toFixed(1)} ms, ${K.count} columns ${ch.ms.columns.toFixed(1)} ms; largest constraint residual ${ch.residual.toExponential(1)} cm`,
+          '',
+        );
+        // folds on the body stretch of each piece
+        const reads = foldScan(ch.net, CHAIN_RANGES, gridOn(sn, st));
+        out.push(
+          '| Piece | Plan Jacobian wrong | Normal flips | Skipped | Stretches of s with a finding |',
+          '| --- | ---: | ---: | ---: | --- |',
+        );
+        for (const r of reads)
+          out.push(
+            `| ${r.name} | ${r.planWrong} | ${r.flips} | ${r.skipped} | ${r.runs.length === 0 ? '-' : r.runs.map(([a, b]) => `${f(a, 4)}-${f(b, 4)}`).join(', ')} |`,
+          );
+        out.push('');
+        // seams between the body's faces
+        const faces = bodyFaces(ch.net, sn, st);
+        out.push(
+          '| Seam (body faces) | G0 gap (cm) | G1: max normal angle (deg), at s | rms (deg) | G2: max curvature jump (1/cm), at s |',
+          '| --- | ---: | --- | ---: | --- |',
+        );
+        [
+          'band edge (deck / deck rail)',
+          'apex (deck rail / tuck)',
+          'tuck edge (tuck / bottom)',
+        ].forEach((nm, k) => {
+          const r = seamReading(faces[k]!, 'v1', faces[k + 1]!, 'v0');
+          out.push(
+            `| ${nm} | ${f(r.gap)} | ${f(r.angle, 4)}, ${f(r.at, 4)} | ${f(r.rmsAngle, 4)} | ${f(r.curv, 4)}, ${f(r.curvAt, 4)} |`,
+          );
+        });
+        out.push('');
+      }
+      emit('patches-body.md', out.join('\n') + '\n');
+      expect(chains.length).toBe(kinds.length);
+    },
+    1_200_000,
   );
 });
