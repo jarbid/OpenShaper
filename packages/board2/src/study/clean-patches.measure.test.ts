@@ -54,6 +54,8 @@ import type { FoldRange } from './test-support/clean-tips';
 import { CLEAN_BUDGET } from './test-support/clean-budget';
 import { interiorOf, LAW_NAMES, tolOf } from './test-support/clean-curves';
 import { runProbe } from './test-support/clean-probe';
+import { runNative } from './test-support/clean-native';
+import type { ProbeBase } from './test-support/clean-assemble';
 import { containFace, containTolerance, planLoopOf } from './test-support/clean-contain';
 import type { ContourKind, KChoice, ProbeOptions } from './test-support/clean-probe';
 
@@ -77,6 +79,20 @@ const base = (): ProbeOptions => ({
   k: env('CLEAN_K', 'outline') as KChoice,
   contours: env('CLEAN_CONTOURS', 'lines') as ContourKind,
 });
+
+/**
+ * The probe's source (`CLEAN_SOURCE`): `native` reads the board's authored data
+ * (docs/design/clean-native.md), anything else today's engine (the first probes' route). Only the
+ * parts that need no engine objects (`p.layout`, `p.seeds`, the kernel's mesh) take either.
+ */
+const runBase = (o: ProbeOptions): ProbeBase =>
+  env('CLEAN_SOURCE', 'old') === 'native'
+    ? runNative({
+        ...o,
+        k: env('CLEAN_K', 'rail') as KChoice,
+        minData: Number(env('CLEAN_MIN', '2')),
+      })
+    : runProbe(o);
 
 /** The stretches of s the layout gives to the nose cap, the body and the tail cap. */
 const CUTS = JSON.parse(env('PATCH_CUTS', '[0.05, 0.95]')) as [number, number];
@@ -240,7 +256,7 @@ study('clean model: one surface per element', () => {
   it.runIf(PART === 'knots')(
     'the knots along the board, by region, and each design curve own need per region',
     () => {
-      const p = runProbe(base());
+      const p = runBase(base());
       const [sn, st] = CUTS;
       const knots = interiorOf(p.O);
       const region = (s: number): 0 | 1 | 2 => (s < sn ? 0 : s <= st ? 1 : 2);
@@ -335,7 +351,7 @@ study('clean model: one surface per element', () => {
     'the body as chains of elements: ratios, construction, folds, seams',
     () => {
       const o = base();
-      const p = runProbe(o);
+      const p = runBase(o);
       const [sn, st] = cutsOf(p);
       const lay = chainLayout(o.gs, o.railTs, o.tuckTs);
       const kinds = JSON.parse(env('PATCH_TIES', '["exact","column"]')) as TieKind[];
@@ -417,7 +433,7 @@ study('clean model: one surface per element', () => {
     'a seam without its curvature tie at the thin tuck: does the plain-energy fold go (crease-probe.md)',
     () => {
       const o = base();
-      const p = runProbe(o);
+      const p = runBase(o);
       const [sn, st] = CUTS;
       const lay = chainLayout(o.gs, o.railTs, o.tuckTs);
       const K = p.K;
@@ -590,7 +606,7 @@ study('clean model: one surface per element', () => {
       const runs: [string, [number, number]][] =
         trials.length > 0 ? trials : boards.map((b) => [b, [-1, -1]]);
       for (const [board, trial] of runs) {
-        const pb = runProbe({ ...o, board });
+        const pb = runBase({ ...o, board });
         const cuts = trial[0] < 0 ? cutsOf(pb) : trial;
         const L = planLoopOf(pb.k.board);
         const tol = containTolerance(L);
@@ -619,7 +635,7 @@ study('clean model: one surface per element', () => {
     "a notched tail's cap against its spare knots in w and its stations: where the stringer's meridian backtracks into the V (docs/design/clean-patches.md, section 5)",
     () => {
       const o = base();
-      const pb = runProbe(o);
+      const pb = runBase(o);
       const lay = chainLayout(o.gs, o.railTs, o.tuckTs);
       const [sn, st] = cutsOf(pb);
       const ch = buildChain(pb.builder, lay, 'column', [sn, st], 'scaled');
@@ -679,7 +695,7 @@ study('clean model: one surface per element', () => {
     'the board and the thin tuck as compact grids for a 3D viewer (crease-probe.md)',
     () => {
       const o = base();
-      const p = runProbe(o);
+      const p = runBase(o);
       const [sn, st] = CUTS;
       const lay = chainLayout(o.gs, o.railTs, o.tuckTs);
       const b64 = (a: Int8Array | Int16Array): string =>
@@ -752,7 +768,7 @@ study('clean model: one surface per element', () => {
       }
       const faces = SHORT_BOARDS.flatMap((board): (FaceRec | ErrorRec)[] => {
         try {
-          const pb = board === o.board ? p : runProbe({ ...o, board });
+          const pb = board === o.board ? p : runBase({ ...o, board });
           const el = elementsOf(pb.builder, lay, 'column', 'scaled', cutsOf(pb));
           return el.faces.map((F): FaceRec => {
             const n = F.name;
@@ -900,7 +916,7 @@ study('clean model: one surface per element', () => {
     'the tuck near the tail: are its lines in order, and does the piece run backwards between them',
     () => {
       const o = base();
-      const p = runProbe(o);
+      const p = runBase(o);
       const lay = chainLayout(o.gs, o.railTs, o.tuckTs);
       const kind = env('PATCH_TIE', 'column') as TieKind;
       const ch = buildChain(
@@ -965,7 +981,7 @@ study('clean model: one surface per element', () => {
     'the caps: construction, folds, seams with the body, the three-sheet corners',
     () => {
       const o = base();
-      const p = runProbe(o);
+      const p = runBase(o);
       const [sn, st] = cutsOf(p);
       const lay = chainLayout(o.gs, o.railTs, o.tuckTs);
       const kind = env('PATCH_TIE', 'column') as TieKind;
@@ -1398,7 +1414,7 @@ study('clean model: one surface per element', () => {
     "every seam and corner read with the solid's own orientation (a fold-back across a seam shows)",
     () => {
       const o = base();
-      const p = runProbe(o);
+      const p = runBase(o);
       const lay = chainLayout(o.gs, o.railTs, o.tuckTs);
       const kind = env('PATCH_TIE', 'column') as TieKind;
       const metric = env('PATCH_METRIC', 'scaled') as ChainMetric;

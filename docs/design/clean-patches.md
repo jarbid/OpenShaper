@@ -572,7 +572,7 @@ Unchanged from section 2: the cap's seams are exact (G2 by construction, to roun
 ### Known failure modes
 
 - **A second tie scale.** `lam_w` reads the stringer's run and the cap's w-tie reads the body's seam rows; a board whose stringer curves very differently from its deck seam would break the pairing. Both notched boards agree to the tolerance; nothing else is measured.
-- **Five stations and two spare knots are a measured choice** (Table 5.1: (2, 4) and (3, 4) do not contain the swallow, (3, 2) and (3, 3) flip on the fish; the conflict bound `n <= 3 + spare` is a count for these knots across the rail). A deeper notch, a different crotch radius or another number of knots across the rail may need another pair. The containment check on the board fails first, but it is a study part until the native boards exist (the tests of the native module will run it on every commit).
+- **Five stations and two spare knots are a measured choice** (Table 5.1: (2, 4) and (3, 4) do not contain the swallow, (3, 2) and (3, 3) flip on the fish; the conflict bound `n <= 3 + spare` is a count for these knots across the rail). A deeper notch, a different crotch radius or another number of knots across the rail may need another pair. The containment check on the board fails first. It is a study part (`PATCH_PART=notch`), and `clean-native.test.ts` runs a coarser version of it (100 x 36 samples per face on a 0.05 cm loop) on every commit, on the natively authored fish and swallow (`docs/design/clean-native.md`).
 - **The corner blocks** are larger than on the Shortboard (5.7 to 10.3 degrees at 1 cm), so a notched tail's three-sheet corners are the part to look at in 3D and in a CAM offset.
 - **The cap's rail section is not the shaper's** (above): the contours, band and tuck edges end at the seam.
 
@@ -595,7 +595,7 @@ COMPILE_STUDY=1 TIPS_PART=folds TIPS_VARIANTS='["cap s 0.05/0.92 holds 12"]' COM
 COMPILE_STUDY=1 pnpm --filter @openshaper/board2 exec vitest run -c vitest.occt.config.ts src/study/clean-patches-step.occt.test.ts --disableConsoleIntercept   # section 3.6, about 5 min
 ```
 
-Defaults: the per-column ties with the scaled energy, caps at `PATCH_CUTS='[0.05, 0.95]'`. Section 3.7: add `PATCH_CUTS='[0.05,0.92]' PATCH_TIE=exact PATCH_METRIC=parametric` (`PATCH_TIES='["exact"]'` for the body part). The board options are the clean probe's (`CLEAN_BOARD`, `CLEAN_GS`, ...); the default is the paper's probe board.
+Defaults: the per-column ties with the scaled energy, caps at `PATCH_CUTS='[0.05, 0.95]'`. Section 3.7: add `PATCH_CUTS='[0.05,0.92]' PATCH_TIE=exact PATCH_METRIC=parametric` (`PATCH_TIES='["exact"]'` for the body part). The board options are the clean probe's (`CLEAN_BOARD`, `CLEAN_GS`, ...); the default is the paper's probe board. Every part except `time` and `import` also runs on the boards read from their authored data instead of from today's engine: add `CLEAN_SOURCE=native` (`CLEAN_K`, default `rail`, and `CLEAN_MIN`, default 2, then apply; `docs/design/clean-native.md`).
 
 ## 7. Questions for the owner
 

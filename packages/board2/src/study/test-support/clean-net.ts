@@ -270,7 +270,7 @@ function normalOf(b: Builder, i: number): void {
 }
 
 /** Conic blend weights at parameter `t` with rho `rho`: `[k0, k1, k2]`. */
-function conic(t: number, rho: number): [number, number, number] {
+export function conic(t: number, rho: number): [number, number, number] {
   const w = rho / (1 - rho);
   const s = 1 - t;
   const den = s * s + 2 * w * s * t + t * t;
