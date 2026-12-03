@@ -317,11 +317,56 @@ What it shows:
 
 ### 3.3 Control points
 
+**Table 3.6: control points per element** (M, from the faces written to STEP; a face's edge rows are its own, so a seam's row is counted on both sides, as in a STEP file).
+
+| Element                    | Along x across |  Controls | Notes                                                                                                 |
+| -------------------------- | -------------- | --------: | ----------------------------------------------------------------------------------------------------- |
+| Deck (full width)          | 50 x 21        |     1,050 | 50 columns: the paper's `K` inside the body (46 knots) and the two cap seams                          |
+| Bottom (full width)        | 50 x 21        |     1,050 |                                                                                                       |
+| Deck rail, each side       | 50 x 9         |   450 x 2 |                                                                                                       |
+| Tuck, each side            | 50 x 9         |   450 x 2 |                                                                                                       |
+| Nose cap (upper and lower) | 46 x 9, twice  |       828 | 46 across: the deck's 17 knots and the outline's 12 tip knots on both sides                           |
+| Tail cap (upper and lower) | 42 x 9, twice  |       756 |                                                                                                       |
+| **The board, in the file** |                | **5,484** | the paper's one net: 4,464 in its file (two faces of 2,232, D); the plan's target 2,000 per board (D) |
+
+With `K` rebuilt for the body alone (Table 1.1: the band edge needs 28 controls there by itself), the body would have about 30 columns instead of 50 (A): about 2,350 for the six body faces and 1,584 for the caps, **about 3,900 per board** (A). The one net, rebuilt on a `K` region by region the same way, would come to about 55 x 31 x 2 = 3,400 per board (A, section 1). **Neither meets the plan's 2,000.** Per-element sheets cost more control points than the one net, not fewer: the seams' rows are held on both sides, and each cap's columns must carry both the deck's knots across and the outline's knots round the tip (the knots of two shared curves meet in one direction of the cap).
+
 ### 3.4 Distance from today's board
 
 ### 3.5 Edit time
 
+**Table 3.7: build and edit times** (M, `PATCH_PART=time`, median of 20 after 3 warm-up runs, Node, one core; per-column, scaled body). An edit changes the design curves' control values, rebuilds the paper's normals for the columns it reaches, rebuilds those columns' chains (each with its own solver again, since its ratio and its energy's weights follow its line points), the cap it reaches, and evaluates the body net on a view grid over the s-span it reaches (0.5 cm along, 64 across: a stand-in for the view mesh).
+
+| What                                                                               | Columns rebuilt               | Median ms | p95 ms |
+| ---------------------------------------------------------------------------------- | ----------------------------- | --------: | -----: |
+| Cold: the whole board (every column's solver and solve, both caps)                 | 72                            |       321 |        |
+| Warm: the whole board, again                                                       | 72                            |   **172** |    222 |
+| An outline control point, 2 mm out                                                 | 3                             |   **7.0** |    9.1 |
+| A rocker control point, 1 mm                                                       | 1                             |   **2.8** |    5.2 |
+| A deck-line control point, 1 mm                                                    | 1                             |   **3.1** |    5.7 |
+| **A band value, 2 mm: a shared curve moves, the deck and the rail follow at once** | 1                             |   **4.4** |    6.8 |
+| A deck contour value, 1 mm                                                         | 1                             |   **4.3** |    6.8 |
+| An outline control point at the nose cap's seam, 2 mm out (the cap follows)        | 3, and the nose cap (12.5 ms) |  **18.7** |   22.5 |
+
+- A drag stays inside the 30 ms budget everywhere measured; the cap edit is the slowest (the cap is solved again from scratch, its factor included). The paper's one net: 1 to 3 ms a drag, 5 ms the whole board (D).
+- The whole board is 35 times slower than the paper's (172 against 5 ms, D): every column has its own factor, because its ratios and its energy's weights follow its own line points. With exact ties and the parametric energy, one factor serves every column (as the paper's), but that body folds (Table 3.2).
+- **A shared curve moved** (the band edge) costs what any one-column edit costs: the chain re-solves the deck, the rail, the tuck and the bottom of that column together, so the neighbours cannot disagree. Nothing is re-tied after the fact.
+- What is cached: the columns not reached and their solvers; the caps not reached. Not cached: a reached cap's factor (it depends on the apex ratio read off the body at the seam, which an edit there changes).
+
 ### 3.6 STEP
+
+**Native faces, read back by OpenCascade** (M, `clean-patches-step.occt.test.ts`, per-column, scaled body; 5 min 20 s, most of it the read-back fold test):
+
+| Check                                                      | Result                                                                                                          |
+| ---------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| geom's `checkBrep`                                         | ok; largest edge gap 1.1e-13 cm                                                                                 |
+| File                                                       | 490 kB, 5,240 entities, 5,484 controls, written in 0.46 s                                                       |
+| OpenCascade reads                                          | **one valid solid**, 1 shell, **10 faces, 20 edges, 12 vertices**; tolerance growth 1e-7 mm                     |
+| Inside / outside                                           | a point inside is inside, one far away outside                                                                  |
+| Volume: ours (geom) / OpenCascade's GProp                  | **27.3901 L / 27.3904 L** (0.001 %; the paper's net read 27.40 / 27.87, 1.7 %, D)                               |
+| The fold test on OpenCascade's own evaluation of each face | 0 flips on all ten faces (this test's grid does not reach the micrometre slivers at the cap corners, Table 3.3) |
+
+One face per sheet, every face an untrimmed rectangle, every edge a seam the shaper can name (band edges, apex, tuck edges, the cap seams, the outline round each tip). The volume agrees with OpenCascade's to 0.001 %, where the one net's read 1.7 % apart: OpenCascade's integration copes better with ten moderate faces than with one face that collapses to points.
 
 ## 4. One net against one surface per element (stage 4)
 
