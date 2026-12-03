@@ -7,6 +7,13 @@
  *
  *   COMPILE_STUDY=1 pnpm --filter @openshaper/board2 exec vitest run -c vitest.occt.config.ts src/study/clean-step.occt.test.ts
  *
+ * `TIPS_CAP='[nose, tail]'` first replaces that many tip columns by fair caps (clean-tips.ts,
+ * outline and stringers held at 13 sample s per cap). Since OpenCascade's validity check does
+ * not see a surface folding over itself, the read-back faces are also run through a fold test
+ * of their own: OpenCascade's own evaluation of each face on a grid (geometric toward both ends
+ * of u, as the study's fold test), normals by central differences, and a count of neighbouring
+ * samples whose normals are more than 90 degrees apart.
+ *
  * Two faces (the plus net and its mirror) sharing four edges: both stringers and both tip
  * crossings. The net's patches are its knot-bounded sub-rectangles; they are not split here.
  */
@@ -26,6 +33,7 @@ import type { BrepCoedge, BrepFace, ClampedCurve, NurbsSurface } from '@openshap
 import { maxShapeTolerance, OcctKernel, withCheckpoint } from '@openshaper/geom/testing/occt';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { runProbe } from './test-support/clean-probe';
+import { fairCap, foldGrid } from './test-support/clean-tips';
 
 const study = describe.skipIf(process.env.COMPILE_STUDY !== '1');
 
@@ -47,6 +55,65 @@ function pline(a: [number, number], b: [number, number], t0: number, t1: number)
     points: [a[0], a[1], b[0], b[1]],
     dim: 2,
   }) as ClampedCurve<2>;
+}
+
+/**
+ * The fold test on one read-back face (module comment): pairs of neighbouring grid samples
+ * whose normals (central differences of OpenCascade's own surface points, mm) are more than 90
+ * degrees apart, and the u stretches where they lie.
+ */
+function readBackFolds(face: Parameters<OcctKernel['uvBounds']>[0]): {
+  flips: number;
+  skipped: number;
+  at: string;
+} {
+  const b = kernel.uvBounds(face);
+  const us = Array.from(foldGrid(), (t) => b.uMin + (b.uMax - b.uMin) * t);
+  const NV = 241;
+  const vs = Array.from({ length: NV }, (_, j) => b.vMin + ((b.vMax - b.vMin) * (j + 0.5)) / NV);
+  const P = (u: number, v: number) => kernel.pointOnSurface(face, u, v);
+  const nrm: (number[] | null)[] = [];
+  let skipped = 0;
+  for (const u of us) {
+    const du = 1e-3 * Math.min(u - b.uMin, b.uMax - u, 1e-4) + 1e-12;
+    for (const v of vs) {
+      const dv = 1e-6 * (b.vMax - b.vMin);
+      const a = P(u + du, v);
+      const c = P(u - du, v);
+      const e = P(u, v + dv);
+      const f = P(u, v - dv);
+      const su = [a.x - c.x, a.y - c.y, a.z - c.z];
+      const sv = [e.x - f.x, e.y - f.y, e.z - f.z];
+      const n = [
+        su[1]! * sv[2]! - su[2]! * sv[1]!,
+        su[2]! * sv[0]! - su[0]! * sv[2]!,
+        su[0]! * sv[1]! - su[1]! * sv[0]!,
+      ];
+      const l = Math.hypot(n[0]!, n[1]!, n[2]!);
+      if (!(l > 0)) {
+        skipped++;
+        nrm.push(null);
+      } else nrm.push(n.map((x) => x / l));
+    }
+  }
+  let flips = 0;
+  const hit: number[] = [];
+  const dot = (p: number[], q: number[]) => p[0]! * q[0]! + p[1]! * q[1]! + p[2]! * q[2]!;
+  for (let i = 0; i < us.length; i++)
+    for (let j = 0; j < NV; j++) {
+      const n = nrm[i * NV + j];
+      if (!n) continue;
+      const left = j > 0 ? nrm[i * NV + j - 1] : null;
+      const prev = i > 0 ? nrm[(i - 1) * NV + j] : null;
+      if ((left && dot(n, left) < 0) || (prev && dot(n, prev) < 0)) {
+        flips++;
+        hit.push((us[i]! - b.uMin) / (b.uMax - b.uMin));
+      }
+    }
+  hit.sort((x, y) => x - y);
+  const at =
+    hit.length === 0 ? '-' : `${hit[0]!.toExponential(2)} to ${hit[hit.length - 1]!.toFixed(5)}`;
+  return { flips, skipped, at };
 }
 
 /** The closed solid of a half net and its mirror in y = 0 (module comment). */
@@ -126,7 +193,12 @@ study('clean model: STEP from the constructed net', () => {
       k: 'outline',
       contours: (process.env.CLEAN_CONTOURS ?? 'stations') as 'stations' | 'lines',
     });
-    const S = p.net;
+    const cap = JSON.parse(process.env.TIPS_CAP ?? '[0,0]') as [number, number];
+    const vApex = p.across.lines[p.across.apex]!.v;
+    const S =
+      cap[0] + cap[1] > 0
+        ? fairCap(p.net, { nose: cap[0], tail: cap[1], vApex, holds: 12 })
+        : p.net;
     const k = p.k;
     const t0 = performance.now();
     const brep = mirroredSolid(S);
@@ -159,6 +231,7 @@ study('clean model: STEP from the constructed net', () => {
         gprop: kernel.getVolume(shape),
         inside: body ? kernel.containsPoint(body, inside) : null,
         outside: body ? kernel.containsPoint(body, { x: 1e4, y: 1e4, z: 1e4 }) : null,
+        folds: kernel.getSubShapes(shape, 'face').map((f) => readBackFolds(f)),
       };
     });
     console.log(

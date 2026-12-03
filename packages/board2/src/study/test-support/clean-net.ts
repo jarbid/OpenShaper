@@ -67,7 +67,40 @@ export interface Design {
   /** Conic parameters of the rail lines, strictly between 0 (band edge) and 1 (apex). */
   readonly railTs: readonly number[];
   readonly tuckTs: readonly number[];
+  /**
+   * Where a panel line sits in plan (rule 3), from the column's edge point `(qx, qy)` (band
+   * edge on the deck, tuck edge on the bottom), its inward normal `(nx, ny)` and the fraction
+   * `g` (0 the stringer, 1 the edge). Omitted: `(qx, g qy)`, the paper's rule.
+   */
+  readonly panelAt?: PanelAt;
+  /**
+   * Tip columns (the first and the last) solved with zero first and second derivatives across
+   * at the band edge and the tuck edge, so that their panel ranges are exactly one point.
+   */
+  readonly tipPoles?: boolean;
+  /**
+   * Every column's speed across at the band edge set to the panel's last chord over its v
+   * step (and at the tuck edge to the bottom panel's first), so the column does not have to
+   * change speed at the edge where the panel is much narrower than the rail.
+   */
+  readonly edgeSpeed?: boolean;
 }
+
+/** A panel line's plan point: `out = [x, y]`. */
+export type PanelAt = (
+  qx: number,
+  qy: number,
+  nx: number,
+  ny: number,
+  g: number,
+  out: [number, number],
+) => void;
+
+/** The paper's rule: the panel line at fraction `g` sits at `(qx, g qy)`. */
+export const PANEL_ALONG_Y: PanelAt = (qx, qy, _nx, _ny, g, out) => {
+  out[0] = qx;
+  out[1] = g * qy;
+};
 
 /** One line across: its name, range (0 deck, 1 deck rail, 2 tuck, 3 bottom) and v. */
 export interface Line {
@@ -87,6 +120,16 @@ export interface Across {
   readonly solver: FairSolver;
   /** Constraints: one point per line, then the two stringers' and the apex's tangents. */
   readonly ncons: number;
+  /**
+   * The tip columns' solve: the same constraints, then zero first and second derivatives at
+   * the band edge and at the tuck edge (four more, each with a zero value).
+   */
+  readonly tipSolver: FairSolver;
+  /**
+   * The edge-speed solve: the same constraints, then the first derivative across at the band
+   * edge and at the tuck edge (two more, valued per column; `Design.edgeSpeed`).
+   */
+  readonly edgeSolver: FairSolver;
 }
 
 /**
@@ -135,22 +178,42 @@ export function acrossOf(
     { kind: 'tangentDirection', t: b4, direction: { x: 0, y: 1, z: 0 } },
     { kind: 'tangentDirection', t: b2, direction: { x: 0, y: 0, z: 1 } },
   ];
-  const r = prepareFairSolver({
-    target,
-    dof: makeDofMap(target, []),
-    fairness: { bend, on: 'shape', metric: 'parametric' },
-    stiffness: 0,
-    constraints,
-  });
-  if (!r.ok) throw new Error(`across solver: ${r.issues.map((i) => i.message).join('; ')}`);
+  const prepare = (cons: LinearConstraint[]): FairSolver => {
+    const r = prepareFairSolver({
+      target,
+      dof: makeDofMap(target, []),
+      fairness: { bend, on: 'shape', metric: 'parametric' },
+      stiffness: 0,
+      constraints: cons,
+    });
+    if (!r.ok) throw new Error(`across solver: ${r.issues.map((i) => i.message).join('; ')}`);
+    return r.value;
+  };
+  const zero = { x: 0, y: 0, z: 0 };
+  const vBe = lines[bandEdge]!.v;
+  const vTe = lines[tuckEdge]!.v;
+  const tipConstraints: LinearConstraint[] = [
+    ...constraints,
+    { kind: 'derivative', t: vBe, order: 1, value: zero },
+    { kind: 'derivative', t: vBe, order: 2, value: zero },
+    { kind: 'derivative', t: vTe, order: 1, value: zero },
+    { kind: 'derivative', t: vTe, order: 2, value: zero },
+  ];
+  const edgeConstraints: LinearConstraint[] = [
+    ...constraints,
+    { kind: 'derivative', t: vBe, order: 1, value: zero },
+    { kind: 'derivative', t: vTe, order: 1, value: zero },
+  ];
   return {
     lines,
     bandEdge,
     apex,
     tuckEdge,
     basis,
-    solver: r.value,
+    solver: prepare(constraints),
     ncons: constraints.length,
+    tipSolver: prepare(tipConstraints),
+    edgeSolver: prepare(edgeConstraints),
   };
 }
 
@@ -175,7 +238,7 @@ export function builderOf(design: Design, across: Across): Builder {
     design,
     across,
     cw: new Float64Array(nu * nv * 4),
-    values: new Float64Array(3 * across.ncons),
+    values: new Float64Array(3 * (across.ncons + 4)),
     col: new Float64Array(nv * 4),
     normals: new Float64Array(2 * nu),
     residual: 0,
@@ -214,8 +277,12 @@ function conic(t: number, rho: number): [number, number, number] {
   return [(s * s) / den, (2 * w * s * t) / den, (t * t) / den];
 }
 
-/** Rules 2 to 5 for column `i` (its normal already set): writes the column into `b.cw`. */
-function columnOf(b: Builder, i: number): void {
+/**
+ * Rules 2 to 4 for column `i` (its normal already set): the lines' column-`i` points into `v`
+ * (`[x, y, z]` per line, in the order of `Across.lines`), then zeros for the conditions that
+ * carry none. Returns the number of lines written.
+ */
+export function linePointsOf(b: Builder, i: number, v: Float64Array): number {
   const d = b.design;
   const L = d.laws;
   const ox = d.O[2 * i]!;
@@ -235,7 +302,6 @@ function columnOf(b: Builder, i: number): void {
   const tauD = zqd + band * L.sigD[i]!;
   const tauB = zqb + tuck * L.sigB[i]!;
   const za = tauB + L.apex[i]! * (tauD - tauB);
-  const v = b.values;
   let c = 0;
   const put = (x: number, y: number, z: number): void => {
     v[3 * c] = x;
@@ -243,12 +309,18 @@ function columnOf(b: Builder, i: number): void {
     v[3 * c + 2] = z;
     c++;
   };
+  const at = d.panelAt ?? PANEL_ALONG_Y;
+  const xy: [number, number] = [0, 0];
   const dropD = (j: number): number =>
     d.contours.kind === 'lines' ? d.contours.dropD[j]![i]! : d.contours.deck[j]!(qx) * (zd - zqd);
   const riseB = (j: number): number =>
     d.contours.kind === 'lines' ? d.contours.riseB[j]![i]! : d.contours.bottom[j]!(px) * (zqb - zr);
-  put(qx, 0, zd);
-  d.gs.forEach((g, j) => put(qx, g * qy, zd - dropD(j)));
+  at(qx, qy, nx, ny, 0, xy);
+  put(xy[0], xy[1], zd);
+  d.gs.forEach((g, j) => {
+    at(qx, qy, nx, ny, g, xy);
+    put(xy[0], xy[1], zd - dropD(j));
+  });
   put(qx, qy, zqd);
   for (const t of d.railTs) {
     const [k0, k1, k2] = conic(t, L.rhoD[i]!);
@@ -260,11 +332,40 @@ function columnOf(b: Builder, i: number): void {
     put(ox + k0 * tuck * nx, oy + k0 * tuck * ny, k0 * zqb + k1 * tauB + k2 * za);
   }
   put(px, py, zqb);
-  for (let j = d.gs.length - 1; j >= 0; j--) put(px, d.gs[j]! * py, zr + riseB(j));
-  put(px, 0, zr);
-  // the tangent conditions carry no values
+  for (let j = d.gs.length - 1; j >= 0; j--) {
+    at(px, py, nx, ny, d.gs[j]!, xy);
+    put(xy[0], xy[1], zr + riseB(j));
+  }
+  at(px, py, nx, ny, 0, xy);
+  put(xy[0], xy[1], zr);
+  // the tangent and derivative conditions carry zero values
   for (let k = 3 * c; k < v.length; k++) v[k] = 0;
-  const rep = solveFairInto(b.across.solver, v, b.col);
+  return c;
+}
+
+/** Rules 2 to 5 for column `i` (its normal already set): writes the column into `b.cw`. */
+function columnOf(b: Builder, i: number): void {
+  const d = b.design;
+  const v = b.values;
+  linePointsOf(b, i, v);
+  const tip = d.tipPoles === true && (i === 0 || i === d.K.count - 1);
+  const A = b.across;
+  let extra = tip ? 4 : 0;
+  let solver = tip ? A.tipSolver : A.solver;
+  if (!tip && d.edgeSpeed === true) {
+    // the panels' chords next to the edges, per unit v, in the direction of increasing v
+    const lv = A.lines;
+    const be = A.bandEdge;
+    const te = A.tuckEdge;
+    const o = 3 * A.ncons;
+    for (let k = 0; k < 3; k++) {
+      v[o + k] = (v[3 * be + k]! - v[3 * (be - 1) + k]!) / (lv[be]!.v - lv[be - 1]!.v);
+      v[o + 3 + k] = (v[3 * (te + 1) + k]! - v[3 * te + k]!) / (lv[te + 1]!.v - lv[te]!.v);
+    }
+    extra = 2;
+    solver = A.edgeSolver;
+  }
+  const rep = solveFairInto(solver, v.subarray(0, 3 * (A.ncons + extra)), b.col);
   if (rep.constraintResidual > b.residual) b.residual = rep.constraintResidual;
   b.cw.set(b.col, i * b.col.length);
 }

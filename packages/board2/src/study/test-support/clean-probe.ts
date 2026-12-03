@@ -9,7 +9,7 @@
  * law's (`'all'`), or the outline's alone (`'outline'`). Every other law is then fitted on `K`
  * and reports its own adaptive need beside its error on `K`.
  */
-import { curvePoint } from '@openshaper/geom';
+import { curvePoint, makeCurve } from '@openshaper/geom';
 import type { ClampedBasis, NurbsCurve } from '@openshaper/geom';
 import { CLEAN_BUDGET } from './clean-budget';
 import {
@@ -28,9 +28,9 @@ import {
   tolOf,
   unionKnots,
 } from './clean-curves';
-import type { LawName, Today } from './clean-curves';
+import type { LawEnd, LawName, Today } from './clean-curves';
 import { acrossOf, buildColumns, builderOf, controlsOf, netOf } from './clean-net';
-import type { Across, Builder, Design } from './clean-net';
+import type { Across, Builder, Design, PanelAt } from './clean-net';
 import { evenTaus, halfLayout, siteData } from './fit-layout';
 import type { HalfLayout, SiteData } from './fit-layout';
 import { kernelOf } from './strip';
@@ -53,6 +53,28 @@ export interface ProbeOptions {
   readonly spacing?: number;
   /** Law samples a span of `K` must hold at least (default 0: the laws' bending energy holds a sparse span). */
   readonly minData?: number;
+  /** The panel lines' plan rule (clean-net's `panelAt`; default the paper's). */
+  readonly panelAt?: PanelAt;
+  /** The tip columns' panels held to one point (clean-net's `tipPoles`). */
+  readonly tipPoles?: boolean;
+  /** Every column's speed at the band and tuck edges set by the panels (clean-net's `edgeSpeed`). */
+  readonly edgeSpeed?: boolean;
+  /**
+   * The tips at which the whole section shrinks to the outline's tip point (0 the nose, 1 the
+   * tail): the band and the tuck are zero there and flat, and the four stringer and edge
+   * heights meet the apex's height there, each leaving it with its own slope.
+   */
+  readonly spindle?: readonly (0 | 1)[];
+  /** The deck rail's and the tuck's ranges across made this many times longer in v (default 1). */
+  readonly railScale?: number;
+  /** The tuck's range alone scaled in v, after `railScale` (default 1). */
+  readonly tuckScale?: number;
+  /**
+   * A design rule at the nose: the band and the tuck limited to the share
+   * `y^2 / (y^2 + c^2)` of their law near the tip, with `y` the outline's half-width at the
+   * column, so the rail shrinks with the section toward the tip point (`c` in cm).
+   */
+  readonly taperNose?: number;
 }
 
 /** One design curve's fit: its own adaptive control count and its held-out error on `K`. */
@@ -95,7 +117,7 @@ export function runProbe(o: ProbeOptions): Probe {
     taus: [evenTaus(4), ...[1, 2, 3].map(() => evenTaus(4).slice(1))],
   });
   const dense = denseOutline(k, o.spacing ?? 0.05);
-  const today = todayAlong(layout, k, o.gs, (x, y, sb) => dense.sAt(x, y, sb));
+  const today = todayAlong(layout, k, o.gs, (x, y, sb) => dense.sAt(x, y, sb), o.panelAt);
   const { fit, held } = fitEntries(today);
   const t0 = performance.now();
 
@@ -123,6 +145,27 @@ export function runProbe(o: ProbeOptions): Probe {
   const laws = Object.fromEntries(
     LAW_NAMES.map((name) => [name, fitLaw(today.laws[name], today, fit, K, tolOf(name))]),
   ) as Record<LawName, NurbsCurve<1>>;
+  if (o.spindle !== undefined && o.spindle.length > 0) {
+    // today's apex height at a crossing, from today's laws at that entry
+    const last = today.s.length - 1;
+    const apexAt = (e: number): number => {
+      const T = today.laws;
+      const tauD = T.zqd[e]! + T.band[e]! * T.sigD[e]!;
+      const tauB = T.zqb[e]! + T.tuck[e]! * T.sigB[e]!;
+      return tauB + T.apex[e]! * (tauD - tauB);
+    };
+    const pins = (zero: boolean): Partial<Record<0 | 1, LawEnd>> =>
+      Object.fromEntries(
+        o.spindle!.map((end) => [
+          end,
+          zero ? { value: 0, flat: true } : { value: apexAt(end === 0 ? 0 : last), flat: false },
+        ]),
+      );
+    for (const name of ['band', 'tuck'] as const)
+      laws[name] = fitLaw(today.laws[name], today, fit, K, tolOf(name), 'flat', pins(true));
+    for (const name of ['zd', 'zqd', 'zqb', 'zr'] as const)
+      laws[name] = fitLaw(today.laws[name], today, fit, K, tolOf(name), 'flat', pins(false));
+  }
   const reports: CurveReport[] = [];
   {
     const e = outlineError(O, dense);
@@ -180,6 +223,19 @@ export function runProbe(o: ProbeOptions): Probe {
       bottom: stationLaws(b.xs, b.drops),
     };
   }
+  if (o.taperNose !== undefined) {
+    // the nose half's columns only: the tail keeps its own band and tuck
+    const c = o.taperNose;
+    const Oc = controlsOf(O);
+    for (const name of ['band', 'tuck'] as const) {
+      const ctrl = controlsOf(laws[name]);
+      for (let i = 0; i < K.count / 2; i++) {
+        const y = Oc[2 * i + 1]!;
+        ctrl[i] = ctrl[i]! * ((y * y) / (y * y + c * c));
+      }
+      laws[name] = makeCurve({ dim: 1, basis: K, points: ctrl });
+    }
+  }
   const fitsMs = performance.now() - t0;
   const design: Design = {
     K,
@@ -192,9 +248,18 @@ export function runProbe(o: ProbeOptions): Probe {
     contours,
     railTs: o.railTs,
     tuckTs: o.tuckTs,
+    ...(o.panelAt ? { panelAt: o.panelAt } : {}),
+    ...(o.tipPoles ? { tipPoles: true } : {}),
+    ...(o.edgeSpeed ? { edgeSpeed: true } : {}),
   };
   const t1 = performance.now();
-  const across = acrossOf(layout.breaks, o.gs, o.railTs, o.tuckTs, o.bend ?? 1);
+  const [b0, b1, b2, b3, b4] = layout.breaks as [number, number, number, number, number];
+  const rs = o.railScale ?? 1;
+  const ts = o.tuckScale ?? 1;
+  const c2 = b1 + rs * (b2 - b1);
+  const c3 = c2 + rs * ts * (b3 - b2);
+  const breaks = [b0, b1, c2, c3, c3 + (b4 - b3)];
+  const across = acrossOf(breaks, o.gs, o.railTs, o.tuckTs, o.bend ?? 1);
   const t2 = performance.now();
   const builder = builderOf(design, across);
   buildColumns(builder);
