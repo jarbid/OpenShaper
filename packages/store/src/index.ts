@@ -2,6 +2,7 @@
 export {
   createBoardStore,
   type BoardState,
+  type FitPreview,
   type HistoryEntry,
   type Selection,
 } from './board-store';

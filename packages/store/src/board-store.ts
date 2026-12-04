@@ -1,4 +1,4 @@
-import type { BezierBoard, RailPresetId, RefPoints, Vec2 } from '@openshaper/kernel';
+import type { BezierBoard, FitReport, RailPresetId, RefPoints, Vec2 } from '@openshaper/kernel';
 import {
   adjustCrossSectionsToThicknessAndWidth,
   applyRailProfile,
@@ -65,6 +65,17 @@ export interface HistoryEntry {
   label: string;
 }
 
+/** A computed, not yet applied, fit. */
+export type FitPreview = {
+  readonly target: FitTarget;
+  readonly strength: number;
+  readonly base: BezierBoard;
+  /** The reference points it was computed from; changing one makes the preview stale too. */
+  readonly refs: RefPoints;
+  readonly board: BezierBoard;
+  readonly report: FitReport;
+};
+
 export interface BoardState {
   board: BezierBoard | null;
   past: HistoryEntry[];
@@ -109,11 +120,21 @@ export interface BoardState {
   moveRefPoint: (id: string, at: Vec2) => void;
   deleteRefPoint: (id: string) => void;
   /**
-   * Fit the outline, bottom or deck to its reference points as one undo step. `strength`
-   * 0…1 runs from "leave the curve" to a full least-squares fit. Returns the fit's result
-   * (or null with no board); a failed fit changes nothing.
+   * The fit being previewed, or null. Not part of the document or its history: the
+   * board is untouched until `acceptFit`. `base` is the board it was computed from; a
+   * preview whose base is no longer the live board is stale and neither drawn nor applied.
    */
-  fitToRefPoints: (target: FitTarget, strength: number) => FitToRefPointsResult | null;
+  fitPreview: FitPreview | null;
+  /**
+   * Compute a fit of the outline, bottom or deck to its reference points and hold it as
+   * the preview. `strength` 0…1 runs from "leave the curve" to a full least-squares fit.
+   * Returns the result (null with no board); a failed fit clears the preview.
+   */
+  previewFit: (target: FitTarget, strength: number) => FitToRefPointsResult | null;
+  /** Apply the previewed fit as one undo step; false when there was nothing fresh to apply. */
+  acceptFit: () => boolean;
+  /** Discard the preview. */
+  cancelFit: () => void;
 
   /** Begin a grouped edit (call on drag start). The first commit labels the step. */
   beginEdit: (label?: string) => void;
@@ -300,6 +321,7 @@ export const createBoardStore = (): StoreApi<BoardState> =>
       selectedFin: null,
       refPoints: [],
       selectedRef: null,
+      fitPreview: null,
 
       load: (board, refPoints = []) => {
         const pinned = enforceJunctions(board);
@@ -341,15 +363,27 @@ export const createBoardStore = (): StoreApi<BoardState> =>
         ),
       moveRefPoint: (id, at) =>
         commitRefs(updateRefPoint(get().refPoints, id, at), 'Move reference point'),
-      fitToRefPoints: (target, strength) => {
+      previewFit: (target, strength) => {
         const { board, refPoints } = get();
         if (!board) return null;
         const result = fitToRefPoints(board, refPoints, target, strength);
-        if (result.ok && result.board !== board && strength > 0) {
-          const name = target === 'outline' ? 'outline' : target;
-          commit(result.board, `Fit ${name} to reference points`);
-        }
+        set({
+          fitPreview: result.ok
+            ? { target, strength, base: board, refs: refPoints, ...result }
+            : null,
+        });
         return result;
+      },
+      acceptFit: () => {
+        const { board, refPoints, fitPreview } = get();
+        set({ fitPreview: null });
+        // A preview made against an older board or points is stale: drop it, don't apply it.
+        if (!board || !fitPreview || fitPreview.base !== board || fitPreview.refs !== refPoints) return false; // prettier-ignore
+        commit(fitPreview.board, `Fit ${fitPreview.target} to reference points`);
+        return true;
+      },
+      cancelFit: () => {
+        if (get().fitPreview) set({ fitPreview: null });
       },
       deleteRefPoint: (id) => {
         const next = deleteRefPoint(get().refPoints, id);

@@ -46,8 +46,14 @@ describe('fit to reference points', () => {
     const before = store.getState().board!;
     const past = store.getState().past.length;
 
-    const result = store.getState().fitToRefPoints('outline', 1);
+    const result = store.getState().previewFit('outline', 1);
     expect(result?.ok).toBe(true);
+    // A preview leaves the document alone until it is accepted.
+    expect(store.getState().board).toBe(before);
+    expect(store.getState().past.length).toBe(past);
+    expect(store.getState().fitPreview?.target).toBe('outline');
+    expect(store.getState().acceptFit()).toBe(true);
+    expect(store.getState().fitPreview).toBeNull();
     const after = store.getState().board!;
     expect(store.getState().past.length).toBe(past + 1);
     expect(after.bottom).toBe(before.bottom);
@@ -62,16 +68,26 @@ describe('fit to reference points', () => {
     const store = loaded([]);
     const before = store.getState().board;
     const past = store.getState().past.length;
-    expect(store.getState().fitToRefPoints('deck', 1)).toEqual({ ok: false, reason: 'no-points' });
+    expect(store.getState().previewFit('deck', 1)).toEqual({ ok: false, reason: 'no-points' });
+    expect(store.getState().fitPreview).toBeNull();
+    expect(store.getState().acceptFit()).toBe(false);
     expect(store.getState().board).toBe(before);
     expect(store.getState().past.length).toBe(past);
   });
 
-  it('strength 0 commits nothing', () => {
+  it('cancel discards a preview, and a stale preview is not applied', () => {
     const store = loaded([{ id: 'r1', plane: 'outline', x: 30, y: 1 }]);
-    const past = store.getState().past.length;
-    store.getState().fitToRefPoints('outline', 0);
-    expect(store.getState().past.length).toBe(past);
+    const before = store.getState().board;
+    store.getState().previewFit('outline', 1);
+    store.getState().cancelFit();
+    expect(store.getState().fitPreview).toBeNull();
+    expect(store.getState().board).toBe(before);
+
+    store.getState().previewFit('outline', 1);
+    store.getState().moveControlPoint({ kind: 'deck' }, 0, { x: 0, y: 12 } as never);
+    const edited = store.getState().board;
+    expect(store.getState().acceptFit()).toBe(false);
+    expect(store.getState().board).toBe(edited);
   });
 
   it('takes only the points that belong to the target', () => {

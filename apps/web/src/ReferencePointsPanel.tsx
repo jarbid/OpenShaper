@@ -19,7 +19,7 @@ import {
 import type { BoardState, FitTarget, RefPointDraft } from '@openshaper/store';
 import { Button, Select, Textarea } from '@openshaper/ui';
 import { X } from 'lucide-react';
-import { useState, useSyncExternalStore } from 'react';
+import { useEffect, useState, useSyncExternalStore } from 'react';
 import type { StoreApi } from 'zustand/vanilla';
 import { NumericInput } from './components/numeric-input';
 import {
@@ -153,6 +153,9 @@ export function ReferencePointsPanel({
   const [pasteText, setPasteText] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [strength, setStrength] = useState(1);
+  const fitPreview = useSyncExternalStore(store.subscribe, () => store.getState().fitPreview);
+  // A preview belongs to the tab and curve it was made on: leaving them discards it.
+  useEffect(() => () => store.getState().cancelFit(), [store, tab, curve]);
   if (!board) return null;
 
   const length = getLength(board);
@@ -413,21 +416,32 @@ export function ReferencePointsPanel({
           : p.plane === 'rocker' && p.curve === fitTarget,
       ).length
     : 0;
-  const fit = () => {
+  const previewing =
+    fitTarget !== null &&
+    fitPreview !== null &&
+    fitPreview.target === fitTarget &&
+    fitPreview.base === board &&
+    fitPreview.refs === points
+      ? fitPreview
+      : null;
+  const runPreview = (value: number) => {
     if (!fitTarget) return;
-    const r = state().fitToRefPoints(fitTarget, strength);
+    const r = state().previewFit(fitTarget, value);
     if (!r) return;
-    if (!r.ok) {
-      setNotice(
-        r.reason === 'no-points'
+    setNotice(
+      r.ok
+        ? null
+        : r.reason === 'no-points'
           ? 'No points on this curve to fit to.'
           : r.reason === 'not-single-valued'
             ? 'This curve folds back on itself (a concave tail), which fitting does not support.'
             : 'This curve has too few control points to fit.',
-      );
-      return;
-    }
-    const { report } = r;
+    );
+  };
+  const accept = () => {
+    if (!previewing) return;
+    const { report } = previewing;
+    if (!state().acceptFit()) return;
     setNotice(
       `Fitted to ${report.used} point${report.used === 1 ? '' : 's'}` +
         (report.skipped ? ` (${report.skipped} outside the board skipped)` : '') +
@@ -542,31 +556,56 @@ export function ReferencePointsPanel({
       </div>
 
       {fitTarget && (
-        <div className="flex flex-wrap items-center gap-2 text-xs">
-          <Button
-            size="sm"
-            variant="ghost"
-            onClick={fit}
-            disabled={fitCount === 0 || strength === 0}
-            title={`Fit the ${fitTarget} curve to these points. One undo step.`}
-          >
-            Fit {fitTarget} to points
-          </Button>
-          <label className="flex items-center gap-1 text-muted-foreground">
-            Strength
-            <input
-              type="range"
-              min={0}
-              max={100}
-              step={5}
-              value={Math.round(strength * 100)}
-              aria-label="Fit strength"
-              title="Left leaves the curve alone; right fits the points as closely as the curve's control points allow."
-              onChange={(e) => setStrength(Number(e.target.value) / 100)}
-              className="w-24"
-            />
-            <span className="w-8 tabular-nums">{Math.round(strength * 100)}%</span>
-          </label>
+        <div className="space-y-1 text-xs">
+          <div className="flex flex-wrap items-center gap-2">
+            {previewing ? (
+              <>
+                <Button size="sm" onClick={accept}>
+                  Accept fit
+                </Button>
+                <Button size="sm" variant="ghost" onClick={() => state().cancelFit()}>
+                  Cancel
+                </Button>
+              </>
+            ) : (
+              <Button
+                size="sm"
+                variant="ghost"
+                onClick={() => runPreview(strength)}
+                disabled={fitCount === 0}
+                title={`Preview the ${fitTarget} curve fitted to these points. Nothing changes until you accept.`}
+              >
+                Fit {fitTarget} to points…
+              </Button>
+            )}
+            <label className="flex items-center gap-1 text-muted-foreground">
+              Strength
+              <input
+                type="range"
+                min={0}
+                max={100}
+                step={5}
+                value={Math.round(strength * 100)}
+                aria-label="Fit strength"
+                title="Left leaves the curve alone; right fits the points as closely as the curve's control points allow."
+                onChange={(e) => {
+                  const v = Number(e.target.value) / 100;
+                  setStrength(v);
+                  if (previewing) runPreview(v);
+                }}
+                className="w-24"
+              />
+              <span className="w-8 tabular-nums">{Math.round(strength * 100)}%</span>
+            </label>
+          </div>
+          {previewing && (
+            <p role="status" className="text-muted-foreground">
+              Previewing (amber dashed line): worst miss{' '}
+              {fmtLen(previewing.report.maxBefore, units)} →{' '}
+              {fmtLen(previewing.report.maxAfter, units)} over {previewing.report.used} point
+              {previewing.report.used === 1 ? '' : 's'}. Nothing changes until you accept.
+            </p>
+          )}
         </div>
       )}
 

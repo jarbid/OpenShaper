@@ -448,6 +448,9 @@ const calibrationHint = (cal: NonNullable<Calibration>): string => {
 };
 
 /** A canvas editor for one or more board splines (outline / deck+bottom / cross-section). */
+/** Amber: reads against both the light and dark canvas, and is not a curve colour. */
+const FIT_PREVIEW_COLOR = '#f59e0b';
+
 export function SplineEditor({
   store,
   targets,
@@ -529,6 +532,7 @@ export function SplineEditor({
   const selectedFin = useSyncExternalStore(store.subscribe, () => store.getState().selectedFin);
   const allRefPoints = useSyncExternalStore(store.subscribe, () => store.getState().refPoints);
   const selectedRef = useSyncExternalStore(store.subscribe, () => store.getState().selectedRef);
+  const fitPreview = useSyncExternalStore(store.subscribe, () => store.getState().fitPreview);
   const key = JSON.stringify(targets);
   // The reference points this pane shows: none while the overlay is hidden.
   const refMode = overlays?.referencePoints;
@@ -764,6 +768,18 @@ export function SplineEditor({
     if (ghostSplines) {
       for (const g of ghostSplines) drawGhostSpline(ctx, g, vp, { mirrorX, mirrorY }, ghostColor);
     }
+    // The fit being previewed, over the live curve it would replace. Only while it was
+    // computed from the board on screen: an edit since makes it stale.
+    if (
+      fitPreview &&
+      fitPreview.base === board &&
+      fitPreview.refs === allRefPoints &&
+      targets.some((t) => t.kind === fitPreview.target)
+    ) {
+      // prettier-ignore
+      const spline = getTargetSpline(fitPreview.board, { kind: fitPreview.target });
+      drawGhostSpline(ctx, spline, vp, { mirrorX, mirrorY }, FIT_PREVIEW_COLOR);
+    }
     const palette = colors ?? PALETTE;
     if (referenceSplines) {
       ctx.save();
@@ -877,6 +893,8 @@ export function SplineEditor({
     overlays,
     ghostSplines,
     referenceSplines,
+    fitPreview,
+    allRefPoints,
     refPoints,
     selectedRef,
     refMode,
