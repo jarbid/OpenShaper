@@ -6,15 +6,15 @@ Every number is marked **M** (measured, by the command in section 7), **D** (fro
 
 > **The request (2026-12-06, from the live app's Patches look).** "Can the number of surfaces be reduced in our testing? Rails single surface. Tail rail/edge a surface. Corners are a rounded fillet surface. Nose just a small ball nose cap / radius."
 
-> **Update (2026-12-06, later): the one-sheet end cap is rejected as the way to build the ends.** The owner, on the 3D page's fish and swallow: "the tips of the swallow and fish tail are still leading to a single point, just slightly rounded. That means the thickness tapers out way too much and is not how a board is shaped in real life." They want the parts the live app's Patches look names (a rail surface, a tail edge surface, fillet corner surfaces, a nose fillet surface) as the clean model's own faces, and that model as the engine everything downstream runs from, STEP included (no loft, no fit). This section records what was measured; the replacement is not designed here yet.
+> **Update (2026-12-06, later): the one-sheet end cap is rejected as the way to build the ends.** The owner, on the 3D page's fish and swallow: "the tips of the swallow and fish tail are still leading to a single point, just slightly rounded. That means the thickness tapers out way too much and is not how a board is shaped in real life." They want the parts the live app's Patches look names (a rail surface, a tail edge surface, fillet corner surfaces, a nose fillet surface) as the clean model's own faces, and that model as the engine everything downstream runs from, STEP included (no loft, no fit). This section records what was measured; the replacement (a ring of rail, corner, tail-edge and nose-fillet faces round the outline, with the deck and bottom as fills inside it) is designed in `docs/design/clean-ends.md`.
 >
 > **Measured (M).** Thickness is deck minus bottom by vertical ray on a 0.25 mm plan grid, today's view mesh against the six faces (a scratch test, not committed). In mm, at the plan "ridge" (the point farthest in from the outline) at distance x from the tail end:
 >
-> | Board                                  | x = 0.1 cm | 0.5        | 1          | 2           | 3           |
-> | -------------------------------------- | ---------- | ---------- | ---------- | ----------- | ----------- |
-> | Shortboard (squash), today / six faces | 10.2 / 3.3 | 10.6 / 6.7 | 11.2 / 9.1 | 12.3 / 12.0 | 13.5 / 13.9 |
-> | Fish wing, today / six faces           | 4.2 / 0.9  | 6.7 / 2.7  | 7.5 / 4.0  | 8.9 / 6.7   | 10.3 / 9.2  |
-> | Swallow wing, today / six faces        |            | 6.2 / 1.9  | 7.2 / 3.6  | 8.6 / 5.9   | 9.8 / 8.0   |
+> | Board                                      | x = 0.1 cm | 0.5        | 1          | 2           | 3           |
+> | ------------------------------------------ | ---------- | ---------- | ---------- | ----------- | ----------- |
+> | Shortboard (round tail), today / six faces | 10.2 / 3.3 | 10.6 / 6.7 | 11.2 / 9.1 | 12.3 / 12.0 | 13.5 / 13.9 |
+> | Fish wing, today / six faces               | 4.2 / 0.9  | 6.7 / 2.7  | 7.5 / 4.0  | 8.9 / 6.7   | 10.3 / 9.2  |
+> | Swallow wing, today / six faces            |            | 6.2 / 1.9  | 7.2 / 3.6  | 8.6 / 5.9   | 9.8 / 8.0   |
 >
 > Within 0.5 mm of the outline, over the last 2 cm, the mean thickness is 7.8 mm today against 0.8 mm (Shortboard), 2.9 against 0.7 (fish), 2.9 against 0.7 (swallow). So it is all three tails, not only the wings, and the edge is a wedge where today's is a thick, blunt wall. Past the cap the two agree: on the fish at 10 to 16 cm from the tail the mean thickness differs by 0.1 mm or less (M). The body (deck, rails, bottom) is right; the cap is the whole fault.
 >

@@ -63,7 +63,7 @@ Prepared 2026-11-30 on `experiment/nurbs-overhaul` at `aaeb4d1`. **Phase 0 (sect
 > - **The clean model's faces are the Patches parts, and it is the engine.** "I like the way the current nurbs branch draws the surfaces in the patches view. Fillet corner surface, tail edge surface, rail surface. Nose fillet surface. I just want to change the live engine from one that fits to the lofted geometry and only export at step. So it's the main engine that everything runs from downstream." The faces: deck, bottom, one rail surface a side, a tail edge surface, corner fillet surfaces (tail, wing tips, notch crotch), a nose fillet surface. The viewer, specs, 2D views and the exact STEP run from them (phase 2.5).
 > - **Order: prove the tails first**, on the study route and the 3D page against today's board, then swap the app's engine.
 > - **Notched tails: trim the notch only.** One deck and one bottom per board, trimmed by the notch (swallow, fish, bat); every other face untrimmed. An explicit exception to "no trimmed surfaces", limited to notched tails. Squash, round and pin tails have no trim.
-> - **Target:** today's tail edge and corner thickness (the live Patches look), checked against today's board at 0.1 to 3 cm from the tail.
+> - **Target:** today's tail edge and corner thickness (the live Patches look), checked against today's board at 0.1 to 3 cm from the tail. The design is `docs/design/clean-ends.md`.
 
 > **Owner decisions, 2026-12-03, after the expert review** (the owner's answer to the review; a word missing in the original is supplied in brackets):
 >

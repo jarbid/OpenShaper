@@ -1,0 +1,209 @@
+# Clean ends: the tail edge, the fillets and the nose as faces of their own
+
+Design note, 2026-12-06, `experiment/nurbs-overhaul`. Written against `37aea02` and adopted at `cef70ca`, which adds the owner's decisions on the tails to `one-model-plan.md`. Formulation only: no code is changed by this note. The numbers come from a throwaway test (not committed) that read `nativeSource`, `sectionOf`, `runNative` and today's loop (`buildLoop`, `lawsFromKeys`). **M** means measured, **A** means argued or assumed, **D** means taken from a document. Lengths are in cm unless stated.
+
+**Corrections made when adopting it (2026-12-06):** (1) the Shortboard is a round tail, not a squash tail (section 0); (2) the wing-tip band comes from today's local-feature limit, not 0.6 of the radius (section 3.1); (3) the notched fill's tail zone holds the authored contour rows, it is not a free fair (section 3.2); (4) stage 1a runs on all three boards (section 5).
+
+## For the shaper (one paragraph)
+
+The deck and the bottom run at their full authored thickness out to a narrow band at the edge, and the rail's own section is swept round the whole outline, so the tail edge, the wing tips and the nose keep the thickness today's board has: no wedge. The rail, the corner fillets, the tail edge or notch walls and the nose fillet are pieces of one strip cut at the outline's own corners, so they join smoothly (G2). The deck and the bottom are one face each (trimmed by the notch on a swallow or a fish) and meet the rail smoothly along the edge of the band; at eight points on the board the topology allows only a G1 meeting, where the deck is nearly flat. What it costs: it is more work than the cap was; a rail built with 1 mm blends at the tail may ripple, and a fallback is named; the notch edge is exact only to a tolerance. What is not as you might expect: a round-tailed board (the Shortboard) has no tail-edge or corner face, because its rail simply goes round the tail, which is how today's Patches look paints it.
+
+## 0. Summary
+
+**Recommendation: ring + fill, with the ring as the master.**
+
+- **The ring.** One closed C2 strip around the whole outline loop, with the rail section in the plane square to the outline. It is cut into the shaper's faces at the loop's own piece and arc joints: rail ±, corner fillets, tail edge or notch walls, crotch fillet, nose fillet. Every ring-to-ring seam is therefore exactly G2.
+- **The fills.** The deck and the bottom are one tensor sheet each. Each fill takes its boundary row and its first and second cross-derivative rows from the ring by λ ties. Inside, it passes through the authored contour lines exactly as the body net does today.
+- **Notched tails.** The fills are those of the notch-filled board, trimmed by the ring's notch foot, which is the owner's decision.
+- **What goes.** The cap, the cap seam across the deck, and the 22 cm apex-ratio cut.
+- **Where the eight forced points go.** The topology forces eight special points. Here they sit at the fills' corners, on the foot loop, where the deck is nearly flat.
+- **Cost of a first ring.** Reusing the existing net with a new `panelAt` rule (3.1).
+
+**What the measurements say (M).**
+
+| Ridge thickness (mm), x from the tail end              | 0.1                    | 0.5                | 1                  | 2                   | 3                   |
+| ------------------------------------------------------ | ---------------------- | ------------------ | ------------------ | ------------------- | ------------------- |
+| Shortboard: ring + fill definition / today / six faces | **10.13** / 10.2 / 3.3 | 10.59 / 10.6 / 6.7 | 11.17 / 11.2 / 9.1 | 12.32 / 12.3 / 12.0 | 13.47 / 13.5 / 13.9 |
+| Fish wing: definition / today                          | 4.23 / 4.2             | 6.36 / 6.7         | 7.29 / 7.5         | 8.89 / 8.9          | 10.31 / 10.3        |
+| Swallow wing: definition / today                       | (no board)             | 6.01 / 6.2         | 7.07 / 7.2         | 8.58 / 8.6          | 9.92 / 9.8          |
+
+"Definition" is the thickness of the formulation itself, before any spline: the authored panels inside the feet, and the authored conic between each foot and the outline.
+
+- **At the ridge, the formulation reproduces today's thick tail.** The Shortboard is within 0.07 mm. The wings are within 0.34 mm; the worst is the fish at 0.5 cm, and it comes from the native yield (wing-tip band 0.349, against at least 0.484 from today's local-feature limit). **Decision when adopting:** the ring's wing-tip band is taken from today's local-feature limit, not from 0.6 of the convex radius, gated on the feet staying regular (0 self-crossings); a design rule changes, no tolerance does (section 3.1). **This is not yet the acceptance bar.** The bar is at 1 mm in from the outline, and today's thickness there has not been read: that comparison is stage 1's gate. The definition's mean 0.25 mm in from the outline over the last 2 cm is 8.3 / 3.5 / 3.6 mm.
+- **The deck's plan map is fold-free on all three boards.** It is a Coons map over the foot loop, with the fill corners at the 45° points, either plain or blended only within 3, 6 or 12 cm of each end. 0 folds on 226,651 samples over the whole fill and 160,801 per end. The least sin(angle) is 0.025 (Shortboard) and 0.146 (filled wings), read next to the corners, which are 180° by construction. _Caveat:_ the scan used piecewise-linear, arc-length boundaries, not the K and t parametrization of 3.2. Near a 180° corner the outcome depends on the speed ratio and the twist, so stage 1b must re-scan the real map.
+- **Your point 4 is wrong in principle but right in practice.** A quad side may be concave, so one sheet with the V as a side can exist: the plain Coons map over the fish's V is fold-free (least sin 0.067). On the swallow it folds (42 samples; 1,488 in the last 2 %), and end-only blending folds on both. **The trim is the robust choice.**
+- **The Shortboard is a round tail (resolved, not a question).** Its plan radius at the tail is at least 3.5 cm and it has no corner knot; today's loop labels the whole tail as rail and today's Patches look paints it as rail. Ring + fill gives it 5 faces (deck, bottom, rail ±, nose fillet) and no tail-edge or corner face: the rail goes round the tail. That follows from the owner's ask (today's Patches parts are the engine). The tail-edge and corner faces belong to boards whose outline has them (squash, pin, fish, swallow). The earlier tables in `clean-reduced.md` that call it a squash tail are corrected.
+
+## 1. Facts (M)
+
+**Today's loops.**
+
+| Board      | Pieces              | What sits at the tail                                                                                                                                                      |
+| ---------- | ------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Shortboard | 4: kinds 1, 0, 0, 1 | One rail piece per side, nose to tail. The tail radius 0.6 is never applied: the two sides meet at the stringer with no turn. The greatest tail curvature is 0.284 per cm. |
+| Fish       | 11 segments         | Wing-tip arc 0.60 cm; notch wall 13.1 cm (kind 1); crotch arc, concave, radius 0.2.                                                                                        |
+| Swallow    | 11 segments         | Wing-tip arc 0.96 cm; notch wall 14.1 cm (kind 1); crotch arc, concave, radius 0.2.                                                                                        |
+
+On the fish and the swallow there is no straight tail edge: the notch wall carries a full rail (authored band 1.035, tuck 0.388).
+
+**Authored Shortboard keys** (band / tuck):
+
+| x      | Band / tuck   | Notes                                                                               |
+| ------ | ------------- | ----------------------------------------------------------------------------------- |
+| ≤ 0.95 | 0.100 / 0.050 | Held flat to the tail; hardness and tuck shape 0.42 / 0.93, apex 0.76, wall 1.00 cm |
+| 4.6    | 0.220 / 0.086 |                                                                                     |
+| 22     | 0.807 / 0.250 |                                                                                     |
+
+The brief's 0.03 / 0.014 are not authored.
+
+**Feet.** The native deck and tuck feet do not cross themselves across either wing (0 self-crossings).
+
+**K columns per half.**
+
+| Board      | All of K | Tail stretch (beyond the 45° point) | Nose stretch |
+| ---------- | -------- | ----------------------------------- | ------------ |
+| Shortboard | 109      | 9                                   | 6            |
+| Fish       | 156      | 38                                  | 6            |
+| Swallow    | 160      | 41                                  | 6            |
+
+A whole ring is about 2,000 to 3,000 control points.
+
+**The section rule, standalone.** This is the body's rule on the rail ranges only: a cubic through the conic's lines at 0.25, 0.5 and 0.75, vertical at the apex, feet free.
+
+- It never goes past the outline.
+- It is 0.09 mm off the conic at mid-board and 0.15 to 0.18 mm off at the Shortboard's tail.
+- It has **1 to 2 interior curvature sign changes at mid-board and 3 to 5 at the Shortboard's 1 mm tail blend.** These are ripples.
+- _Indicative, setup unverified (A):_ holding the conic's lines while forcing G2 to the panel at the foot conflict, since the conic's foot curvature is of order 20 per cm at the Shortboard's tail. So G2 at the foot must be carried by the fill's last span, as the body's chain tie does now.
+
+## 2. The options
+
+**Why eight special points (D, clean-patches.md, section 1).** Untrimmed four-sided sheets on a closed board leave 8 quarter turns. In ring + fill they are the fills' corners: each fill's boundary there is the smooth foot, so its corner is a 180° corner.
+
+**Why they should be milder than the cube layout's corners (A).** Those measured 1.2° to 5.7° at 0.01 cm. Here the two ties that conflict at a corner ask for the _same_ tangent plane: the panel's, which the ring leaves tangent to. So G1 at the point itself can be imposed exactly, and only a zone around it is approximate.
+
+| Option                                                  | Deck runs to the tail edge as one face | What is fitted beyond 1-D laws                                                                        | Where the 8 points sit                          | Biggest risk                                                    |
+| ------------------------------------------------------- | -------------------------------------- | ----------------------------------------------------------------------------------------------------- | ----------------------------------------------- | --------------------------------------------------------------- |
+| **(i) Ring + fill**                                     | Yes                                    | The notch trim pcurve only                                                                            | The fill corners, at the 45° points on the foot | G1 in the corner zones; ring ripple or folds at thin sections   |
+| (ii) Cap with authored rows                             | **No**: the cap seam crosses the deck  | Nothing, but the cap's interior is faired; making the foot a row collapses edges at the cap's corners | The cap corners                                 | The owner's layout is not met; the thickness depends on fairing |
+| (iii-a) One chain net per end (fill, ring, fill)        | No                                     | The deck crescent is faired                                                                           | The crescent's zero-width ends                  | As (ii)                                                         |
+| (iii-b) Body net with normal-plane columns past the cut | No                                     | Nothing                                                                                               | Columns converge on the medial axis             | Degenerate columns, folds                                       |
+| (iii-c) Fills fitted to the panel over a Coons plan map | Yes                                    | **A 2-D fit of the loft**                                                                             | Fill corners                                    | Ruled out by "no lofting then fitting"                          |
+
+Today's own answer, panels trimmed everywhere by the foot, is ruled out by "trim the notch only".
+
+**Faces per tail type, with (i):**
+
+| Tail               | Faces                       | Which                                                                                        |
+| ------------------ | --------------------------- | -------------------------------------------------------------------------------------------- |
+| Squash             | 8                           | deck, bottom, rail ±, corner ±, tail edge, nose fillet                                       |
+| Round (Shortboard) | 5                           | deck, bottom, rail ± (the rail goes round the tail), nose fillet                             |
+| Pin                | 6                           | deck, bottom, rail ±, tip fillet, nose fillet                                                |
+| Fish, swallow      | 10                          | trimmed deck and bottom, rail ±, wing-tip fillet ±, notch wall ±, crotch fillet, nose fillet |
+| Bat                | 10 plus 2 per extra tooth   | as fish, with more trim loops                                                                |
+| Winger             | Corner fillets at each kink |                                                                                              |
+
+## 3. The formulation
+
+### 3.1 The ring R(t, v)
+
+- **t, along the loop.** t runs round the whole loop on K, the existing knot vector. The minus half is the mirror of the plus half. At each stringer crossing a tip column mirrors, normal (−1, 0) at the nose and (+1, 0) at the tail or crotch, so C2 there follows by symmetry.
+- **v, across.** v runs over [1, 3]: deck foot (1), apex (2), tuck foot (3).
+- **Columns.** Column i is the body's `linePointsOf` rule in the plane of nᵢ and e_z, with nᵢ the control-polygon normal. So the ring is a B-spline on K by construction. Each column holds: the foot `(Oᵢ + bandᵢ nᵢ, zqdᵢ)`, the conic lines, the apex `(Oᵢ, zaᵢ)` (vertical), the tuck lines, and the tuck foot.
+- **The skirt, the one new rule.** Each column is solved as a chain `[skirt_d | rail | tuck | skirt_b]`. A skirt is panel lines at `q + (1 − g) S n` on the authored panel, with S about one band. The skirt ranges are thrown away after the solve. The skirt gives the rail the panel-driven end behaviour it has in the body, all the way round, with no x-chord to degenerate at the tail.
+- **Code.** This is `nativeSource` / `probeFrom` / `netOf` with a new `PanelAt`: the hook already receives `(qx, qy, nx, ny, g)`.
+- **Apex.** The apex keeps its triple knot and per-column λ tie inside the rail face (G1 below 1e-10° in the body, D). The ratio-1 knot removal, which forced the 22 cm cut, is not used.
+- **Width rule at corners (decided when adopting).** The ring takes a rail width at a convex corner from today's local-feature limit (the largest width whose foot does not meet the opposite edge), not from `NATIVE_RAIL.yield` (0.6 of the smoothed radius). It lives in its own constant beside `NATIVE_RAIL` (so the body route and its digests are unchanged) and is gated on the feet staying regular: 0 self-crossings of the deck and tuck feet on every board. If a board's feet cross, the share is lowered for that board by a rule, not clamped.
+- **Your exact polynomial normal (point 3) is optional.** It is the fallback, at degree 5 with b̃ = a/|G′|, if the control-column foot misses the exact offset by more than `ringFoot` at the 0.6 cm wing tips.
+- **Cut rule.** Cuts fall at the loop's segment joints: convex arc → corner fillet; kind-1 piece → tail edge (or notch wall); concave arc → crotch fillet; nose flat with its arcs → nose fillet; the rest → rail ±. The cuts are made by `splitSurface`, which is exact.
+- **Ring cuts and fill corners are independent.** A fill edge may meet several ring faces: these are T-junction vertices.
+- **Thin tail sections.** They are G2 with a tight but finite blend. Band and tuck are at least the authored 0.100 / 0.050, the wall is at least `wallMin`, and the yield caps b·κ at 0.6. Nothing in the definition stops the ripple measured in section 1. The remedies, in order:
+  1. The skirt (to measure).
+  2. Plan lab 1's section family: a convex rational control polygon per range (foot, a point on the deck tangent, near the shoulder, a point on the vertical, apex; the hardness as a weight). It has no inflection and stays inside the foot–shoulder–apex triangle by the variation-diminishing property, whatever the band. That fixes the cause, but it also replaces the body's rail, so it is the owner's call.
+
+### 3.2 The fills D(u, w) (the bottom follows the same rules)
+
+- **u, along the board.** u runs on K over [s_tail corner, s_nose corner]. w runs from foot+ through the stringer to foot−.
+- **Knots in w.** The w-knots are the union of the ring's tail-stretch knots, its nose-stretch knots and the body chain's deck-range knots, all mapped affinely to [0, 1]. The ring's two end stretches are refined to that union, which is exact.
+- **Rows.**
+  - w = 0 and w = 1 are the ring's foot rows, with shared control points, so G0 is exact.
+  - The next two rows come from the ties `D_w = −λ R_v` and `D_ww = λ² R_vv`, with one λ per side. Constant λ makes the cross-derivative rows exact multiples along the whole seam, which is exact G2 (D, clean-patches.md, section 2).
+  - **Named fallback: per-column λ.** It gives G2 only at the columns and G1 within 0.05°, which is today's body. The only measured precedent is that constant λ folded the Shortboard's tuck: 124 to 271 flips (D). With the fill as slave, the speed mismatch moves into the bottom fill's first span at the tail.
+  - The contour rows w_g and the stringer row take their heights from 1-D laws on K, as today, at plan positions P(u, w_g).
+- **Columns.** Columns 0 to 2 at each end come from the ring: its end-stretch foot and the same ties in u. Every other column is a solve through its row points, with end-derivative constraints at both feet (the pattern of acrossOf's `edgeSolver`).
+- **Plan map.** `P = (1 − w) B₊(u) + w B₋(u) + α(u)[C_tail(w) − lin] + β(u)[C_nose(w) − lin]`.
+  - B± are the ring's foot rows; C are its end-stretch feet.
+  - α and β are C2 steps on K, zero beyond about 6 cm from each end.
+  - Where α = β = 0, this is the body's own `(q.x, g q.y)` rule, so the body region is unchanged.
+- **Notched tails.**
+  - The fill is the notch-filled outline's (`filledOutline`).
+  - The ring's real foot round the wing tips, the notch walls and the crotch becomes a trim pcurve, via geom's `projectCurveToSurface`, `makeTrimLoop` and `makeTrimmedSurface`.
+  - In the tail zone the fill is a constrained solve through the notch-filled panel's authored rows, **not a free fair** (a free fair is the rejected cap again, applied to the wing interiors). It holds the ring's notch foot at sample points (G0), `D_n = λ R_v` across the pcurve (G1, linear), and the authored contour rows (or dense authored panel points across each wing) as hard rows, so the interior keeps the authored thickness. The stage 2 gate reads thickness across the wing interior and at 1 mm in, not only at the ridge.
+  - The edge's 3D curve is the ring's foot.
+  - The fill corners stay at the filled outline's 45° points, just past the wing tips. Corners moved onto the straight filled edge, in the air, fold the plain Coons map (2,114 samples, M).
+
+### 3.3 Corners, tips and continuity
+
+- **Fill corners.** A corner is the point where the outline's inward normal is at 45° to the axis: Shortboard (1.29, 5.67), filled fish (0.18, 11.94), filled swallow (0.17, 10.05); the nose corners at x 187.79.
+  - In the 3×3 block at each corner, the u-ties and w-ties are solved by least squares with bending energy.
+  - P00, P10, P01 and P11 are constrained to the ring's tangent plane there. That constraint is linear, and it makes G1 exact at the point.
+  - Within `cornerZone` the angle is reported; outside it, it is gated at `g1Degrees`.
+  - G2 at the corner point is not possible.
+- **Nose.** The nose fillet is a ring stretch (6 K columns per half) with a mirror tip column. The fill's u = 1 column is that stretch's foot, about 0.7 cm long. No pole.
+- **Tail centre.** It is a mirror column of the ring (or of the crotch fillet), and an ordinary point of the fill's w = 1/2 row.
+- **Apex.** The outline exactly, as the ring's iso-curve at v = 2.
+- **Creases.** A crease law would sit at the ring's v = 1 and v = 3 rows, with a hard tail edge along the tail stretch's foot, fading at the corner-fillet cuts. Not designed here.
+- **Continuity class.**
+  - Inside each face: C2, except the rail's apex row (G2 by ties).
+  - Ring to ring: C2.
+  - Fill to ring: G2 along the sides (exact with constant λ, at the columns with per-column λ); G1 at the 8 corner points; approximate inside `cornerZone`.
+  - Across the trim: G0 to `trimGap`, G1 to `trimDegrees`, G2 reported.
+- **Assumptions.**
+  - Mirror boards, no bottom features.
+  - The yield keeps the feet regular. It does not look across a wing; today's local-feature limit does.
+  - Fill corners lie where the foot curves: on a straight stretch the plain Coons map folds.
+  - K is fine enough in the end stretches.
+- **Failure modes.**
+  1. Corner-zone G1 is unmeasured.
+  2. Ring ripple or folds at thin sections on one v-basis.
+  3. Constant-λ folds in the bottom fill at the tail.
+  4. A narrower wing crosses its feet.
+  5. The native yield costs 0.34 mm against today at the fish's wing tip (0.5 cm): replaced by the local-feature limit (section 3.1).
+  6. A round tail has no tail-edge face (section 0).
+
+## 4. Oracles and budget
+
+**The pebble.** A flat region K_in, thickened to ±h, with fully round rails (band = tuck = h, apex 0.5, ρ = √2 − 1, so the conic is a circle) is K_in ⊕ ball(h). For any smooth simple K_in with a regular offset:
+
+- volume `V = 2hA + (π/2)h²P + (4π/3)h³`;
+- area `S = 2A + πhP + 4πh²`;
+- the rail's principal curvature is 1/h.
+
+Run it on a rounded rectangle (squash, whose corner fillets are torus quarters), a stadium (round) and a V-notched pebble (concave crotch).
+
+**Convergence and continuity.**
+
+- Refine K and report the order of the error in volume, in the corner-zone angle and in the seam readings.
+- At every ring cut, fill side and trim: `boundaryContinuity`.
+- On every face: `foldScan` and the plan-containment check.
+
+**New `CLEAN_BUDGET` entries** (proposed; none loosens an existing one):
+
+| Entry          | Value         | Meaning                                                                          |
+| -------------- | ------------- | -------------------------------------------------------------------------------- |
+| `trimGap`      | 1e-4 cm       | Distance between the ring foot and the fill along the trim                       |
+| `trimDegrees`  | = `g1Degrees` | Angle across the trim                                                            |
+| `cornerZone`   | 1 cm          | Radius within which a fill corner's angle is reported, not gated                 |
+| `ringFoot`     | = `curveFit`  | Distance between the control-column foot and the exact offset                    |
+| `endThickness` | 0.03 cm       | Against today, at 1 mm in from the outline and at the ridge points; a study gate |
+
+The skirt length S is a construction constant beside `NATIVE_RAIL`.
+
+## 5. Staged prototype (study route, `COMPILE_STUDY=1`)
+
+| Stage | Deliverable                                                                                                                                                                          | Acceptance                                                                                                                                                                                                                                                                                                         | Size (A)                     |
+| ----- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------- |
+| 0     | Pebble oracles: ring + fill on three plan shapes                                                                                                                                     | Volume and area within 1e-6 relative; rail curvature 1/h; ring cuts G2 to about 1e-12; corner angles reported                                                                                                                                                                                                      | ~400 lines                   |
+| 1a    | **Ring on all three boards** (no fills, no trim): the native net with the skirt `PanelAt`, to s = 1, mirrored; on the fish and swallow it also shows the wing tips' thick wall early | 0 flips; 0 samples outside the outline; 0 self-crossings of the feet; inflections reported per section; within 0.05 mm of today's body rail for s < 0.85; rail wall thickness against today at 1 mm in, on all three boards                                                                                        | ~150 lines                   |
+| 1b    | Shortboard fills and ties                                                                                                                                                            | Re-scan the real plan map for folds. Fold scan of both fills, the bottom at the tail included. Thickness against today at 0.1 / 0.5 / 1 / 2 / 3 cm and **at 1 mm in** within 0.3 mm. G0 ≤ 1e-9. G1 ≤ 0.05° outside `cornerZone`. Corner and G2 readings reported. Body-region deck identical to today's deck range | ~600 lines                   |
+| 2     | Fish, then swallow: filled fills, the trim, notch-wall, corner and crotch ring faces                                                                                                 | As stage 1b, plus `trimGap` / `trimDegrees`, and thickness across the wing interior and at 1 mm in from the outline within `endThickness` (the wing-tip band follows section 3.1)                                                                                                                                  | ~500 lines                   |
+| 3     | B-rep with T-junction vertices, the 3D page, OCCT read-back, STEP with one named face per element                                                                                    | `checkBrep` valid; one closed solid; volume within 0.002 %                                                                                                                                                                                                                                                         | ~300 lines plus the OCCT run |
