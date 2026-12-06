@@ -17,12 +17,16 @@ import {
   approximateCurve,
   boundaryContinuity,
   boundaryCurve,
+  checkBrep,
   createScratch,
+  DEFAULT_TOLERANCES,
   projectPointsToSurfaceInto,
   surfaceEvalGridInto,
   curvePoint,
   isoCurve,
+  massProperties,
   principalCurvatures,
+  splitSurface,
   surfaceDerivatives,
   swapUV,
   surfacePoint,
@@ -31,16 +35,22 @@ import type { NurbsCurve, NurbsSurface, SurfaceEdge } from '@openshaper/geom';
 import type { RailsBoard } from '../trim/board';
 import { describe, expect, it } from 'vitest';
 import {
+  apexRange,
   autoNotchZone,
   bodyFaces,
   buildCap,
   buildChain,
   chainLayout,
   brepOf,
+  elementsFrom,
   elementsOf,
   halfOnLayout,
   mirrored,
+  naturalApexRatios,
   rebuildColumns,
+  reducedCuts,
+  reducedOf,
+  removeKnotV,
   tailSeam,
 } from './test-support/clean-patches';
 import { buildColumns } from './test-support/clean-net';
@@ -48,7 +58,13 @@ import { measureNet, REGIONS } from './test-support/fit-measure';
 import { kernelOf } from './test-support/strip';
 import { studyBoard } from './test-support/boards';
 import type { Cap } from './test-support/clean-patches';
-import type { Chain, ChainMetric, TieKind, TieOrders } from './test-support/clean-patches';
+import type {
+  ApexKind,
+  Chain,
+  ChainMetric,
+  TieKind,
+  TieOrders,
+} from './test-support/clean-patches';
 import { fairCap, foldGrid, foldScan } from './test-support/clean-tips';
 import type { FoldRange } from './test-support/clean-tips';
 import { CLEAN_BUDGET } from './test-support/clean-budget';
@@ -182,6 +198,48 @@ function seamReading(
     gap: p.max.gap,
     rmsAngle: p.rms.normalAngle * DEG,
   };
+}
+
+/**
+ * One row of the cap-seam table: the seam's G0 gap and largest normal angle (deg), then the
+ * largest angle and curvature jump with the stretches within 0.1, 1 and 3 cm of either corner
+ * left out (a three-sheet corner cannot be G1, so the seam is judged away from it).
+ */
+function cornerAwareRow(
+  nm: string,
+  A: NurbsSurface,
+  ea: SurfaceEdge,
+  B: NurbsSurface,
+  eb: SurfaceEdge,
+): string {
+  const pr = orientedProfile(A, ea, B, eb);
+  const edge = boundaryCurve(A, ea);
+  const [t0, t1] = edge.basis.domain;
+  const P0 = curvePoint(edge, t0) as { x: number; y: number; z: number };
+  const P1 = curvePoint(edge, t1) as { x: number; y: number; z: number };
+  let g1z = 0;
+  let g1a = 0;
+  let g1b = 0;
+  let g2a = 0;
+  let g2b = 0;
+  for (let q = 0; q < pr.t.length; q++) {
+    const P = curvePoint(edge, pr.t[q]!) as { x: number; y: number; z: number };
+    const dc = Math.min(
+      Math.hypot(P.x - P0.x, P.y - P0.y, P.z - P0.z),
+      Math.hypot(P.x - P1.x, P.y - P1.y, P.z - P1.z),
+    );
+    const ang = pr.normalAngle[q]! * DEG;
+    if (dc > 0.1) g1z = Math.max(g1z, ang);
+    if (dc > 1) {
+      g1a = Math.max(g1a, ang);
+      g2a = Math.max(g2a, pr.curvatureMismatch[q]!);
+    }
+    if (dc > 3) {
+      g1b = Math.max(g1b, ang);
+      g2b = Math.max(g2b, pr.curvatureMismatch[q]!);
+    }
+  }
+  return `| ${nm} | ${f(pr.max.gap)} | ${f(pr.max.normalAngle * DEG, 4)} | ${f(g1z, 4)} | ${f(g1a, 4)} | ${f(g1b, 4)} | ${f(pr.max.curvatureMismatch, 4)} | ${f(g2a, 4)} | ${f(g2b, 4)} |`;
 }
 
 /**
@@ -425,6 +483,435 @@ study('clean model: one surface per element', () => {
       }
       emit('patches-body.md', out.join('\n') + '\n');
       expect(chains.length).toBe(kinds.length * metrics.length);
+    },
+    1_200_000,
+  );
+
+  it.runIf(PART === 'apex')(
+    'the rail as one piece: the apex tie at ratio 1, then the double knot out of the net',
+    () => {
+      const o = base();
+      const p = runBase(o);
+      const [sn, st] = cutsOf(p);
+      const lay = chainLayout(o.gs, o.railTs, o.tuckTs);
+      const grid = gridOn(sn, st);
+      const ranges: FoldRange[] = [
+        ...CHAIN_RANGES,
+        { name: 'rail + as one (v 1 to 3)', v0: 1, v1: 3, planSign: 0 },
+      ];
+      const seamNames = [
+        'band edge (deck / deck rail)',
+        'apex (deck rail / tuck)',
+        'tuck edge (tuck / bottom)',
+      ];
+      const out: string[] = [
+        `### ${o.board}: body s ${f(sn, 4)} to ${f(st, 4)}, column ties, scaled energy; the apex tie at the column's own ratio (tied) and at ratio 1 (c2). Default removal tolerance ${DEFAULT_TOLERANCES.point} cm.`,
+        '',
+      ];
+      const foldTable = (net: NurbsSurface): void => {
+        out.push(
+          '| Piece | Plan Jacobian wrong | Normal flips | Skipped | Stretches of s with a finding |',
+          '| --- | ---: | ---: | ---: | --- |',
+        );
+        for (const r of foldScan(net, ranges, grid))
+          out.push(
+            `| ${r.name} | ${r.planWrong} | ${r.flips} | ${r.skipped} | ${r.runs.length === 0 ? '-' : r.runs.map(([a, b]) => `${f(a, 4)}-${f(b, 4)}`).join(', ')} |`,
+          );
+        out.push('');
+      };
+      const seamTable = (net: NurbsSurface): void => {
+        const faces = bodyFaces(net, sn, st);
+        out.push(
+          '| Seam (body faces) | G0 gap (cm) | G1: max normal angle (deg), at s | rms (deg) | G2: max curvature jump (1/cm), at s |',
+          '| --- | ---: | --- | ---: | --- |',
+        );
+        seamNames.forEach((nm, k) => {
+          const r = seamReading(faces[k]!, 'v1', faces[k + 1]!, 'v0');
+          out.push(
+            `| ${nm} | ${r.gap.toExponential(1)} | ${f(r.angle, 6)}, ${f(r.at, 4)} | ${f(r.rmsAngle, 6)} | ${r.curv.toExponential(2)}, ${f(r.curvAt, 4)} |`,
+          );
+        });
+        out.push('');
+      };
+      const chains = (['tied', 'c2'] as const).map((apex) => ({
+        apex,
+        ch: buildChain(p.builder, lay, 'column', [sn, st], 'scaled', undefined, apex),
+      }));
+      {
+        // the ratio the apex would take on its own (the tied chain's), column by column
+        const K = p.K;
+        const g = (i: number): number => (K.knots[i + 1]! + K.knots[i + 2]! + K.knots[i + 3]!) / 3;
+        const rows: string[] = [];
+        for (let i = 0; i < K.count; i++)
+          if (g(i) >= sn && g(i) <= st && (i % 4 === 0 || g(i) > 0.8))
+            rows.push(`${f(g(i), 4)}: ${f(chains[0]!.ch.lams[3 * i + 1]!, 3)}`);
+        out.push(
+          'The ratio the apex takes on its own in the tied chain (s: right speed over left speed)',
+          '',
+          rows.join(', '),
+          '',
+        );
+      }
+      for (const { apex, ch } of chains) {
+        out.push(
+          `#### apex ${apex}; factor ${ch.ms.factor.toFixed(1)} ms, ${p.K.count} columns ${ch.ms.columns.toFixed(1)} ms; largest constraint residual ${ch.residual.toExponential(1)} cm`,
+          '',
+        );
+        foldTable(ch.net);
+        seamTable(ch.net);
+      }
+      // what the apex ratio costs: the c2 net against the tied one at the same (u, v)
+      const tied = chains[0]!.ch.net;
+      const c2 = chains[1]!.ch.net;
+      {
+        const sc = createScratch({ maxDegree: 3, maxDerivs: 1 });
+        const NV = 81;
+        out.push(
+          'The c2 net against the tied net, at the same (u, v): the largest distance between the two points (mm) and the largest part of it along the c2 surface normal (mm), with where',
+          '',
+          '| Piece | max distance (mm) | at s, v | max along normal (mm) | at s, v |',
+          '| --- | ---: | --- | ---: | --- |',
+        );
+        for (const [name, v0, v1] of [
+          ['deck', 0, 1],
+          ['rail + (v 1 to 3)', 1, 3],
+          ['bottom', 3, 4],
+        ] as const) {
+          const vs = Float64Array.from({ length: NV }, (_, j) => v0 + ((v1 - v0) * j) / (NV - 1));
+          const a = new Float64Array(grid.length * NV * 9);
+          const b = new Float64Array(grid.length * NV * 9);
+          surfaceEvalGridInto(tied, grid, vs, 1, a, sc);
+          surfaceEvalGridInto(c2, grid, vs, 1, b, sc);
+          let dMax = 0;
+          let dAt = '';
+          let nMax = 0;
+          let nAt = '';
+          for (let i = 0; i < grid.length; i++)
+            for (let j = 0; j < NV; j++) {
+              const q = (i * NV + j) * 9;
+              const dx = a[q]! - b[q]!;
+              const dy = a[q + 1]! - b[q + 1]!;
+              const dz = a[q + 2]! - b[q + 2]!;
+              const d = Math.hypot(dx, dy, dz);
+              if (d > dMax) {
+                dMax = d;
+                dAt = `${f(grid[i]!, 4)}, ${f(vs[j]!, 3)}`;
+              }
+              const nx = b[q + 4]! * b[q + 8]! - b[q + 5]! * b[q + 7]!;
+              const ny = b[q + 5]! * b[q + 6]! - b[q + 3]! * b[q + 8]!;
+              const nz = b[q + 3]! * b[q + 7]! - b[q + 4]! * b[q + 6]!;
+              const l = Math.hypot(nx, ny, nz);
+              if (!(l > 1e-14)) continue;
+              const dn = Math.abs((dx * nx + dy * ny + dz * nz) / l);
+              if (dn > nMax) {
+                nMax = dn;
+                nAt = `${f(grid[i]!, 4)}, ${f(vs[j]!, 3)}`;
+              }
+            }
+          out.push(`| ${name} | ${f(10 * dMax, 5)} | ${dAt} | ${f(10 * nMax, 5)} | ${nAt} |`);
+        }
+        out.push('');
+      }
+      // the double knot out of the c2 net, then out of the tied net at growing tolerances
+      const rm = removeKnotV(c2, 2, 2);
+      out.push(
+        `Removing the apex's double knot (v = 2) from the c2 net, every column: removed ${rm.removed} of 2, ${rm.failed.length} of ${p.K.count} columns fell short, certified deviation ${rm.maxDeviation.toExponential(2)} cm`,
+        '',
+        'The same removal on the tied net, at growing tolerances (cm)',
+        '',
+        '| tolerance | removed (least over columns) | columns short | certified deviation (cm) |',
+        '| ---: | ---: | ---: | ---: |',
+      );
+      for (const tol of [1e-8, 1e-6, 1e-5, 1e-4, 1e-3, 1e-2, 1e-1]) {
+        const r = removeKnotV(tied, 2, 2, { point: tol });
+        out.push(
+          `| ${tol} | ${r.removed} | ${r.failed.length} | ${r.maxDeviation.toExponential(2)} |`,
+        );
+      }
+      out.push('');
+      if (rm.removed === 2) {
+        const net = rm.net;
+        out.push(
+          `The merged net: ${net.v.count} controls across (the c2 net's ${c2.v.count}), apex knot now multiplicity ${Array.from(net.v.knots).filter((k) => k === 2).length}`,
+          '',
+        );
+        foldTable(net);
+        seamTable(net);
+        // the merged net against the c2 net it came from
+        const sc = createScratch({ maxDegree: 3, maxDerivs: 0 });
+        const vs = Float64Array.from({ length: 401 }, (_, j) => (4 * j) / 400);
+        const a = new Float64Array(grid.length * vs.length * 3);
+        const b = new Float64Array(grid.length * vs.length * 3);
+        surfaceEvalGridInto(c2, grid, vs, 0, a, sc);
+        surfaceEvalGridInto(net, grid, vs, 0, b, sc);
+        let worst = 0;
+        for (let q = 0; q < a.length; q += 3)
+          worst = Math.max(
+            worst,
+            Math.hypot(a[q]! - b[q]!, a[q + 1]! - b[q + 1]!, a[q + 2]! - b[q + 2]!),
+          );
+        out.push(
+          `Merged net against the c2 net, on the grid: largest distance ${worst.toExponential(2)} cm`,
+          '',
+        );
+      }
+      emit('patches-apex.md', out.join('\n') + '\n');
+      expect(chains.length).toBe(2);
+    },
+    1_200_000,
+  );
+
+  it.runIf(PART === 'reduced')(
+    'the board as six faces: each rail and each cap one piece (docs/design/clean-reduced.md)',
+    () => {
+      const o = base();
+      const p = runBase(o);
+      const lay = chainLayout(o.gs, o.railTs, o.tuckTs);
+      const ratios = naturalApexRatios(p.builder, lay);
+      const [, apexHi] = apexRange(ratios.s, ratios.ratio, CLEAN_BUDGET.apexRatio);
+      const notch = tailSeam(p.O, autoNotchZone(p.k.board.outline), CUTS[1]);
+      const rule = reducedCuts(p, lay, CUTS[1]);
+      const cuts: [number, number] = [
+        env('PATCH_NOSE', '') === '' ? rule[0] : Number(env('PATCH_NOSE', '')),
+        env('PATCH_TAIL', '') === '' ? rule[1] : Number(env('PATCH_TAIL', '')),
+      ];
+      const [sn, st] = cuts;
+      const out: string[] = [
+        `### ${o.board}: six faces; cuts s ${f(sn, 4)} (nose) and ${f(st, 4)} (tail); the apex rule (ratio within ${CLEAN_BUDGET.apexRatio} either way) ends the body at ${f(apexHi, 4)}, the notch rule at ${f(notch, 4)}`,
+        '',
+      ];
+      const t0 = performance.now();
+      const R = reducedOf(p.builder, lay, 'column', 'scaled', cuts);
+      const ms = performance.now() - t0;
+      const [deck, rail, bottom, , noseCap, tailCap] = R.faces.map((F) => F.surface) as [
+        NurbsSurface,
+        NurbsSurface,
+        NurbsSurface,
+        NurbsSurface,
+        NurbsSurface,
+        NurbsSurface,
+      ];
+      const maxMult = (b: {
+        readonly knots: ArrayLike<number>;
+        readonly degree: number;
+      }): number => {
+        const k = Array.from(b.knots).slice(b.degree + 1, b.knots.length - b.degree - 1);
+        let m = 0;
+        for (const x of k) m = Math.max(m, k.filter((y) => y === x).length);
+        return m;
+      };
+      out.push(
+        `Built in ${ms.toFixed(0)} ms. Removal of the apex's double knot, certified deviation (cm): body ${R.removal.body.toExponential(2)}, nose sheet ${R.removal.nose.toExponential(2)}, tail sheet ${R.removal.tail.toExponential(2)}`,
+        '',
+        '| Face | controls u x v | interior knot multiplicity, u / v |',
+        '| --- | ---: | ---: |',
+        ...R.faces.map(
+          (F) =>
+            `| ${F.name} | ${F.surface.u.count} x ${F.surface.v.count} | ${maxMult(F.surface.u as never)} / ${maxMult(F.surface.v as never)} |`,
+        ),
+        '',
+      );
+      // the same surfaces as the ten faces of the same chain
+      const ten = elementsFrom(R.chain, cuts);
+      {
+        const worst = (A: NurbsSurface, B: NurbsSurface, v0: number, v1: number): number => {
+          let w = 0;
+          const [ua, ub] = A.u.domain;
+          for (let i = 0; i <= 200; i++)
+            for (let j = 0; j <= 60; j++) {
+              const u = ua + ((ub - ua) * i) / 200;
+              const v = v0 + ((v1 - v0) * j) / 60;
+              const a = surfacePoint(A, u, v);
+              const b = surfacePoint(B, u, v);
+              w = Math.max(w, Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z));
+            }
+          return w;
+        };
+        const tenBy = (nm: string): NurbsSurface => ten.faces.find((F) => F.name === nm)!.surface;
+        out.push(
+          'Against the ten faces cut from the same chain, at the same parameters (cm)',
+          '',
+          '| Face | largest distance |',
+          '| --- | ---: |',
+          `| deck | ${worst(deck, tenBy('deck'), 0, 1).toExponential(2)} |`,
+          `| rail + over the deck rail (v 1 to 2) | ${worst(rail, tenBy('deck rail +'), 1, 2).toExponential(2)} |`,
+          `| rail + over the tuck (v 2 to 3) | ${worst(rail, tenBy('tuck +'), 2, 3).toExponential(2)} |`,
+          `| bottom | ${worst(bottom, tenBy('bottom'), 3, 4).toExponential(2)} |`,
+          `| nose cap over its upper face (w 0 to 1/2) | ${worst(noseCap, ten.nose.upper, 0, 0.5).toExponential(2)} |`,
+          `| nose cap over its lower face (w 1/2 to 1) | ${worst(noseCap, ten.nose.lower, 0.5, 1).toExponential(2)} |`,
+          `| tail cap over its upper face (w 0 to 1/2) | ${worst(tailCap, ten.tail.upper, 0, 0.5).toExponential(2)} |`,
+          `| tail cap over its lower face (w 1/2 to 1) | ${worst(tailCap, ten.tail.lower, 0.5, 1).toExponential(2)} |`,
+          '',
+        );
+      }
+      // the solid
+      {
+        const brep = brepOf(R.faces);
+        const check = checkBrep(brep);
+        const mp = massProperties(brep);
+        const bTen = brepOf(ten.faces);
+        const mTen = massProperties(bTen);
+        out.push(
+          `B-rep: ${brep.faces.length} faces, ${brep.edges.length} edges, ${brep.vertices.length} vertices; checkBrep ok ${check.ok}, max edge gap ${check.maxEdgeGap} cm, issues [${check.issues.map((i) => i.code).join(',')}]; volume ${(mp.volume.value / 1000).toFixed(6)} L against the ten faces' ${(mTen.volume.value / 1000).toFixed(6)} L (difference ${Math.abs(mp.volume.value - mTen.volume.value).toExponential(2)} cm3)`,
+          '',
+        );
+      }
+      // the tip: a cap's double knot across the stringer, can it go too (is the sheet C2 there)
+      {
+        out.push(
+          '| Cap | tolerance (cm) | removed of 1 | columns short | certified deviation (cm) |',
+          '| --- | ---: | ---: | ---: | ---: |',
+        );
+        for (const [nm, F] of [
+          ['nose cap', noseCap],
+          ['tail cap', tailCap],
+        ] as const)
+          for (const tol of [DEFAULT_TOLERANCES.point, 1e-5, 1e-4, 1e-3, 1e-2]) {
+            const r = removeKnotV(swapUV(F), 0.5, 1, { point: tol });
+            out.push(
+              `| ${nm} | ${tol} | ${r.removed} | ${r.failed.length} | ${r.maxDeviation.toExponential(2)} |`,
+            );
+          }
+        out.push('');
+        // the sheet cut at the tip, the two halves read as faces: how smooth is the surface there
+        out.push(
+          '| Cap | across the tip: G0 gap (cm) | G1 max (deg) | G2 max curvature jump (1/cm) |',
+          '| --- | ---: | ---: | ---: |',
+        );
+        for (const [nm, F] of [
+          ['nose cap', noseCap],
+          ['tail cap', tailCap],
+        ] as const) {
+          const [a, b] = splitSurface(F, 'u', 0.5);
+          const r = seamReading(a, 'u1', b, 'u0');
+          out.push(
+            `| ${nm} | ${r.gap.toExponential(1)} | ${r.angle.toExponential(2)} | ${r.curv.toExponential(2)} |`,
+          );
+        }
+        out.push('');
+      }
+      // folds
+      {
+        const bodyRanges: [string, NurbsSurface, number, number, -1 | 0 | 1][] = [
+          ['deck', deck, 0, 1, -1],
+          ['rail +', rail, 1, 3, 0],
+          ['bottom', bottom, 3, 4, 1],
+        ];
+        out.push(
+          '| Face | Plan Jacobian wrong | Normal flips | Skipped | Stretches of s with a finding |',
+          '| --- | ---: | ---: | ---: | --- |',
+        );
+        for (const [nm, F, v0, v1, ps] of bodyRanges) {
+          const r = foldScan(F, [{ name: nm, v0, v1, planSign: ps }], gridOn(sn, st))[0]!;
+          out.push(
+            `| ${nm} | ${r.planWrong} | ${r.flips} | ${r.skipped} | ${r.runs.length === 0 ? '-' : r.runs.map(([a, b]) => `${f(a, 4)}-${f(b, 4)}`).join(', ')} |`,
+          );
+        }
+        out.push('');
+        out.push(
+          '| Cap | Normal flips (runs to the u ends) | Normal flips (runs to the w ends) | Skipped | Where (u or w) |',
+          '| --- | ---: | ---: | ---: | --- |',
+        );
+        for (const [nm, F] of [
+          ['nose cap', noseCap],
+          ['tail cap', tailCap],
+        ] as const) {
+          const a = foldScan(F, [{ name: nm, v0: 0, v1: 1, planSign: 0 }], gridOn(0, 1))[0]!;
+          const b = foldScan(
+            swapUV(F),
+            [{ name: nm, v0: 0, v1: 1, planSign: 0 }],
+            gridOn(0, 1),
+          )[0]!;
+          out.push(
+            `| ${nm} | ${a.flips} | ${b.flips} | ${a.skipped + b.skipped} | ${[...a.runs.map(([x, y]) => `u ${f(x, 4)}-${f(y, 4)}`), ...b.runs.map(([x, y]) => `w ${f(x, 4)}-${f(y, 4)}`)].join(', ') || '-'} |`,
+          );
+        }
+        out.push('');
+      }
+      // seams
+      {
+        out.push(
+          '| Seam | G0 gap (cm) | G1: max normal angle (deg), at s | rms (deg) | G2: max curvature jump (1/cm), at s |',
+          '| --- | ---: | --- | ---: | --- |',
+        );
+        for (const [nm, A, ea, B, eb] of [
+          ['band edge + (deck / rail)', deck, 'v1', rail, 'v0'],
+          ['tuck edge + (rail / bottom)', rail, 'v1', bottom, 'v0'],
+        ] as const) {
+          const r = seamReading(A, ea, B, eb);
+          out.push(
+            `| ${nm} | ${r.gap.toExponential(1)} | ${f(r.angle, 4)}, ${f(r.at, 4)} | ${f(r.rmsAngle, 4)} | ${f(r.curv, 4)}, ${f(r.curvAt, 4)} |`,
+          );
+        }
+        out.push('');
+        const railMirror = mirrored(rail);
+        for (const [end, cap] of [
+          ['nose', noseCap],
+          ['tail', tailCap],
+        ] as const) {
+          const at = end === 'nose' ? 'u0' : 'u1';
+          out.push(
+            `#### ${end} cap seams`,
+            '',
+            '| Seam | G0 gap (cm) | G1 max (deg) | G1 more than 0.1 cm from a corner (deg) | more than 1 cm (deg) | more than 3 cm (deg) | G2 max jump (1/cm) | G2 more than 1 cm (1/cm) | more than 3 cm (1/cm) |',
+            '| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |',
+            cornerAwareRow('deck end', cap, 'v0', deck, at),
+            cornerAwareRow('side end +', cap, 'u0', rail, at),
+            cornerAwareRow('side end -', cap, 'u1', railMirror, at),
+            cornerAwareRow('bottom end', cap, 'v1', bottom, at),
+            '',
+          );
+          const uc = end === 'nose' ? sn : st;
+          const corners: [string, [NurbsSurface, number, number][]][] = [
+            [
+              'band edge + (deck, rail, cap)',
+              [
+                [deck, uc, 1],
+                [rail, uc, 1],
+                [cap, 0, 0],
+              ],
+            ],
+            [
+              'tuck edge + (rail, bottom, cap)',
+              [
+                [rail, uc, 3],
+                [bottom, uc, 3],
+                [cap, 0, 1],
+              ],
+            ],
+          ];
+          const epss = [1, 0.1, 0.01, 1e-3, 1e-4];
+          out.push(
+            `| Corner | ${epss.map((e) => `normal spread at ${e} cm (deg)`).join(' | ')} |`,
+            `| --- | ${epss.map(() => '---:').join(' | ')} |`,
+          );
+          for (const [nm, fs] of corners) {
+            out.push(
+              `| ${nm} | ${epss.map((e) => cornerSpread(fs, e).angle.toFixed(3)).join(' | ')} |`,
+              `| ${nm}, the cap alone | ${epss.map((e) => cornerSpread([fs[2]!], e).angle.toFixed(3)).join(' | ')} |`,
+            );
+          }
+          out.push('');
+        }
+      }
+      // inside the plan (a tail's V cut-out)
+      {
+        const L = planLoopOf(p.k.board);
+        const tol = containTolerance(L);
+        const rows: string[] = [];
+        let any = 0;
+        for (const F of R.faces) {
+          const r = containFace(F.name, F.surface, L, 160, 60, tol);
+          any += r.outside;
+          rows.push(`${F.name} ${r.outside}/${r.samples} (worst ${f(r.worst, 4)})`);
+        }
+        out.push(
+          `Inside the plan loop, tolerance ${f(tol, 4)} cm: ${any} samples outside; ${rows.join('; ')}`,
+          '',
+        );
+      }
+      emit('patches-reduced.md', out.join('\n') + '\n');
+      expect(R.faces.length).toBe(6);
     },
     1_200_000,
   );
@@ -698,6 +1185,10 @@ study('clean model: one surface per element', () => {
       const p = runBase(o);
       const [sn, st] = CUTS;
       const lay = chainLayout(o.gs, o.railTs, o.tuckTs);
+      // `VIZ_LAYOUT=reduced`: each board as its six faces (docs/design/clean-reduced.md), each with
+      // its own cuts; otherwise the ten faces
+      const layout = env('VIZ_LAYOUT', 'ten');
+      const cutsByBoard: Record<string, [number, number]> = {};
       const b64 = (a: Int8Array | Int16Array): string =>
         Buffer.from(a.buffer, a.byteOffset, a.byteLength).toString('base64');
       /**
@@ -769,6 +1260,36 @@ study('clean model: one surface per element', () => {
       const faces = SHORT_BOARDS.flatMap((board): (FaceRec | ErrorRec)[] => {
         try {
           const pb = board === o.board ? p : runBase({ ...o, board });
+          if (layout === 'reduced') {
+            const cuts = reducedCuts(pb, lay, CUTS[1]);
+            cutsByBoard[board] = cuts;
+            const R = reducedOf(pb.builder, lay, 'column', 'scaled', cuts);
+            // odd counts, so that the tip (u = 1/2) and the apex (w = 1/2, v = 2) are sampled rows
+            return R.faces.map((F): FaceRec => {
+              const n = F.name;
+              const [nuF, nvF] = n.startsWith('rail')
+                ? [160, 21]
+                : n === 'deck' || n === 'bottom'
+                  ? [160, 30]
+                  : [29, 57];
+              const group = n.startsWith('rail')
+                ? 'rails'
+                : n.startsWith('nose')
+                  ? 'nose'
+                  : n.startsWith('tail')
+                    ? 'tail'
+                    : n;
+              return {
+                k: 'face',
+                board,
+                name: n,
+                group,
+                nu: nuF,
+                nv: nvF,
+                ...pack(F.surface, F.surface.u.domain, F.surface.v.domain, nuF, nvF),
+              };
+            });
+          }
           const el = elementsOf(pb.builder, lay, 'column', 'scaled', cutsOf(pb));
           return el.faces.map((F): FaceRec => {
             const n = F.name;
@@ -898,13 +1419,22 @@ study('clean model: one surface per element', () => {
         };
       });
       // a first record the viewer reads its labels from: the cuts and the masked stretch's onset
-      const meta = { k: 'meta', board: o.board, cuts: [sn, st], onset, window: [U0, U1] };
+      const meta = {
+        k: 'meta',
+        board: o.board,
+        cuts: [sn, st],
+        onset,
+        window: [U0, U1],
+        ...(layout === 'reduced' ? { layout, cutsByBoard } : {}),
+      };
       emit(
         'viz-data.json',
         '[\n' + [meta, ...faces, ...cells].map((r) => JSON.stringify(r)).join(',\n') + '\n]',
       );
       // the probe's own board: its ten faces, and the crease part's tuck flips cell by cell
-      expect(faces.filter((r) => r.k === 'face' && r.board === o.board).length).toBe(10);
+      expect(faces.filter((r) => r.k === 'face' && r.board === o.board).length).toBe(
+        layout === 'reduced' ? 6 : 10,
+      );
       if (o.board === 'shortboard') expect(cells.map((c) => c.flips)).toEqual([27, 0, 42, 47, 132]);
       for (const r of faces)
         if (r.k === 'error') console.log(`viz: ${r.board} did not build: ${r.message}`);
@@ -986,13 +1516,14 @@ study('clean model: one surface per element', () => {
       const lay = chainLayout(o.gs, o.railTs, o.tuckTs);
       const kind = env('PATCH_TIE', 'column') as TieKind;
       const metric = env('PATCH_METRIC', 'scaled') as ChainMetric;
-      const ch = buildChain(p.builder, lay, kind, [sn, st], metric);
+      const apex = env('PATCH_APEX', 'tied') as ApexKind;
+      const ch = buildChain(p.builder, lay, kind, [sn, st], metric, undefined, apex);
       // unset: the cap's own default (a notched tail takes more stations and a spare knot)
       const optional = (name: string): number | undefined =>
         env(name, '') === '' ? undefined : Number(env(name, ''));
       const spareW = optional('PATCH_SPARE_W');
       const out: string[] = [
-        `### ${o.board}: caps on the body built with ${kind} ties, ${metric} energy; cap seams at s ${sn} and ${st}`,
+        `### ${o.board}: caps on the body built with ${kind} ties, ${metric} energy, apex ${apex}; cap seams at s ${sn} and ${st}`,
         '',
       ];
       const faces = bodyFaces(ch.net, sn, st);
@@ -1044,6 +1575,14 @@ study('clean model: one surface per element', () => {
           );
         }
         out.push('');
+        {
+          // the sheet's own apex row (w = 1/2): is its double knot removable, so the cap is one piece
+          const rm = removeKnotV(cap.sheet, 0.5, 2);
+          out.push(
+            `The sheet's apex knot (w = 1/2) taken out twice: removed ${rm.removed} of 2, ${rm.failed.length} of ${cap.sheet.u.count} columns fell short, certified deviation ${rm.maxDeviation.toExponential(2)} cm; the cap's apex ratio ${cap.lamApex.toPrecision(10)}`,
+            '',
+          );
+        }
         // seams with the body
         const at = end === 'nose' ? 'u0' : 'u1';
         const seams: [string, NurbsSurface, SurfaceEdge, NurbsSurface, SurfaceEdge][] = [
@@ -1059,38 +1598,7 @@ study('clean model: one surface per element', () => {
           '| Seam | G0 gap (cm) | G1 max (deg) | G1 more than 0.1 cm from a corner (deg) | more than 1 cm (deg) | more than 3 cm (deg) | G2 max jump (1/cm) | G2 more than 1 cm (1/cm) | more than 3 cm (1/cm) |',
           '| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |',
         );
-        for (const [nm, A, ea, B, eb] of seams) {
-          const pr = orientedProfile(A, ea, B, eb);
-          const edge = boundaryCurve(A, ea);
-          const [t0, t1] = edge.basis.domain;
-          const P0 = curvePoint(edge, t0) as { x: number; y: number; z: number };
-          const P1 = curvePoint(edge, t1) as { x: number; y: number; z: number };
-          let g1z = 0;
-          let g1a = 0;
-          let g1b = 0;
-          let g2a = 0;
-          let g2b = 0;
-          for (let q = 0; q < pr.t.length; q++) {
-            const P = curvePoint(edge, pr.t[q]!) as { x: number; y: number; z: number };
-            const dc = Math.min(
-              Math.hypot(P.x - P0.x, P.y - P0.y, P.z - P0.z),
-              Math.hypot(P.x - P1.x, P.y - P1.y, P.z - P1.z),
-            );
-            const ang = pr.normalAngle[q]! * DEG;
-            if (dc > 0.1) g1z = Math.max(g1z, ang);
-            if (dc > 1) {
-              g1a = Math.max(g1a, ang);
-              g2a = Math.max(g2a, pr.curvatureMismatch[q]!);
-            }
-            if (dc > 3) {
-              g1b = Math.max(g1b, ang);
-              g2b = Math.max(g2b, pr.curvatureMismatch[q]!);
-            }
-          }
-          out.push(
-            `| ${nm} | ${f(pr.max.gap)} | ${f(pr.max.normalAngle * DEG, 4)} | ${f(g1z, 4)} | ${f(g1a, 4)} | ${f(g1b, 4)} | ${f(pr.max.curvatureMismatch, 4)} | ${f(g2a, 4)} | ${f(g2b, 4)} |`,
-          );
-        }
+        for (const [nm, A, ea, B, eb] of seams) out.push(cornerAwareRow(nm, A, ea, B, eb));
         out.push('');
         // the three-sheet corners (plus side; the minus side is their mirror)
         const uc = end === 'nose' ? sn : st;
@@ -1121,6 +1629,11 @@ study('clean model: one surface per element', () => {
           const spread = epss.map((e) => cornerSpread(fs, e));
           out.push(
             `| ${nm} | ${spread.map((r) => r.angle.toFixed(3)).join(' | ')} | ${f(spread[1]!.dH, 3)} / ${f(spread[2]!.dH, 3)} |`,
+          );
+          // the cap sheet alone at the same scales: its own normals' turning near the corner
+          const own = epss.map((e) => cornerSpread([fs[2]!], e));
+          out.push(
+            `| ${nm}, the cap alone | ${own.map((r) => r.angle.toFixed(3)).join(' | ')} | ${f(own[1]!.dH, 3)} / ${f(own[2]!.dH, 3)} |`,
           );
         }
         out.push('');

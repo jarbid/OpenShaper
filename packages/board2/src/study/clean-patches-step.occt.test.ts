@@ -13,10 +13,17 @@
  * surface folding over itself, so every read-back face also runs through a fold test of its
  * own on OpenCascade's own evaluation (as in `clean-step.occt.test.ts`).
  */
-import { checkBrep, massProperties, writeStep } from '@openshaper/geom';
+import { checkBrep, massProperties, surfacePoint, writeStep } from '@openshaper/geom';
 import { maxShapeTolerance, OcctKernel, withCheckpoint } from '@openshaper/geom/testing/occt';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { brepOf, chainLayout, elementsOf } from './test-support/clean-patches';
+import { runNative } from './test-support/clean-native';
+import {
+  brepOf,
+  chainLayout,
+  elementsOf,
+  reducedCuts,
+  reducedOf,
+} from './test-support/clean-patches';
 import type { ChainMetric, TieKind } from './test-support/clean-patches';
 import { runProbe } from './test-support/clean-probe';
 import { foldGrid } from './test-support/clean-tips';
@@ -157,4 +164,67 @@ study('clean patches: STEP of the per-element board', () => {
     );
     expect(out.text.length).toBeGreaterThan(0);
   }, 900_000);
+  it.each(['shortboard', 'fish-shortboard', 'swallow-shortboard'])(
+    '%s on the native route: six faces (docs/design/clean-reduced.md) written and read back by OCCT',
+    (board) => {
+      const gs = [0.2, 0.4, 0.6, 0.7, 0.8, 0.9, 0.95];
+      const railTs = [0.25, 0.5, 0.75];
+      const p = runNative({ board, gs, railTs, tuckTs: railTs, contours: 'lines' });
+      const lay = chainLayout(gs, railTs, railTs);
+      const cuts = reducedCuts(p, lay);
+      const R = reducedOf(p.builder, lay, 'column', 'scaled', cuts);
+      const brep = brepOf(R.faces);
+      const check = checkBrep(brep);
+      const out = writeStep(brep, {
+        fileUnit: 'mm',
+        modelUnit: 'cm',
+        pcurves: 'trimmedOnly',
+        originatingSystem: 'OpenShaper',
+        name: 'clean-reduced-study',
+        timestamp: '2026-01-01T00:00:00',
+      });
+      const mp = massProperties(brep);
+      // a point inside: on the stringer, halfway between the deck's and the bottom's mid-body
+      const [deckF, , bottomF] = R.faces.map((f) => f.surface);
+      const um = 0.5 * (deckF!.u.domain[0] + deckF!.u.domain[1]);
+      const top = surfacePoint(deckF!, um, 0.5);
+      const bot = surfacePoint(bottomF!, um, 3.5);
+      const inside = { x: 10 * top.x, y: 0, z: 10 * 0.5 * (top.z + bot.z) };
+      const facts = withCheckpoint(kernel, () => {
+        const shape = kernel.importStep(out.text);
+        const body = kernel.getShapeType(shape) === 'solid' ? shape : null;
+        return {
+          type: kernel.getShapeType(shape),
+          valid: kernel.isValid(shape),
+          solids: kernel.subShapeCount(shape, 'solid'),
+          faces: kernel.subShapeCount(shape, 'face'),
+          edges: kernel.subShapeCount(shape, 'edge'),
+          vertices: kernel.subShapeCount(shape, 'vertex'),
+          grown: maxShapeTolerance(kernel.toBREP(shape)),
+          gprop: kernel.getVolume(shape),
+          inside: body ? kernel.containsPoint(body, inside) : null,
+          outside: body ? kernel.containsPoint(body, { x: 1e4, y: 1e4, z: 1e4 }) : null,
+          folds: kernel.getSubShapes(shape, 'face').map((f) => readBackFolds(f)),
+        };
+      });
+      console.log(
+        [
+          `${board}: cuts ${cuts.map((c) => c.toFixed(4)).join(', ')}; faces ${R.faces.map((f) => `${f.name} ${f.surface.u.count}x${f.surface.v.count}`).join(', ')}`,
+          `checkBrep ok ${check.ok}; max edge gap ${check.maxEdgeGap} cm; issues ${check.issues.map((i) => i.code).join(',')}`,
+          `STEP: ${out.text.length} bytes; ${out.stats.entities} entities; uncertainty ${out.stats.uncertainty} mm`,
+          `our volume ${(mp.volume.value / 1000).toFixed(6)} L; OCCT GProp ${(facts.gprop / 1e6).toFixed(6)} L`,
+          `OCCT: ${JSON.stringify(facts)}`,
+        ].join('\n'),
+      );
+      expect(check.ok).toBe(true);
+      expect(facts.type).toBe('solid');
+      expect(facts.valid).toBe(true);
+      expect(facts.faces).toBe(6);
+      expect(facts.edges).toBe(12);
+      expect(facts.vertices).toBe(8);
+      expect(facts.inside).toBe(true);
+      expect(facts.outside).toBe(false);
+    },
+    900_000,
+  );
 });

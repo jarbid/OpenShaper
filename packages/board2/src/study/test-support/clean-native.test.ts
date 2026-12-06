@@ -15,7 +15,18 @@
  *    with the few misses that are known, and why, pinned so that none grows and none is added.
  */
 import { readFileSync } from 'node:fs';
-import { curvePoint, isoCurve, surfacePoint } from '@openshaper/geom';
+import {
+  boundaryContinuity,
+  boundaryCurve,
+  checkBrep,
+  curvePoint,
+  isoCurve,
+  massProperties,
+  splitSurface,
+  surfacePoint,
+  swapUV,
+} from '@openshaper/geom';
+import type { NurbsSurface, SurfaceEdge } from '@openshaper/geom';
 import { describe, expect, it } from 'vitest';
 import { compileChain, funcEval } from '../../chain';
 import { railsAlong } from '../../trim/keys';
@@ -39,7 +50,22 @@ import {
   yieldWidth,
 } from './clean-native';
 import type { ProbeBase } from './clean-assemble';
-import { autoNotchZone, chainLayout, elementsOf, tailSeam } from './clean-patches';
+import {
+  NOSE_CUT,
+  autoNotchZone,
+  brepOf,
+  buildChain,
+  chainLayout,
+  elementsFrom,
+  elementsOf,
+  mirrored,
+  reducedCuts,
+  reducedFrom,
+  reducedOf,
+  tailSeam,
+} from './clean-patches';
+import type { Reduced } from './clean-patches';
+import { foldScan, foldGrid } from './clean-tips';
 
 const read = (name: string): string => readFileSync(new URL(`./${name}`, import.meta.url), 'utf8');
 
@@ -508,11 +534,264 @@ describe('a notched tail is not covered by the deck', () => {
   }
 });
 
+describe('the reduced layout: six faces, each rail and each cap one piece (docs/design/clean-reduced.md)', () => {
+  const lay = chainLayout(GS, RAIL_TS, RAIL_TS);
+  const built = new Map<string, { cuts: [number, number]; R: Reduced }>();
+  const reduced = (name: string): { cuts: [number, number]; R: Reduced } => {
+    let r = built.get(name);
+    if (r === undefined) {
+      const p = probeOf(name);
+      const cuts = reducedCuts(p, lay);
+      r = { cuts, R: reducedOf(p.builder, lay, 'column', 'scaled', cuts) };
+      built.set(name, r);
+    }
+    return r;
+  };
+  const DEG = 180 / Math.PI;
+  /** The seam's largest normal angle (deg) and curvature jump (1/cm) over the stretch more than `away` cm from either corner. */
+  const seam = (
+    a: NurbsSurface,
+    ea: SurfaceEdge,
+    b: NurbsSurface,
+    eb: SurfaceEdge,
+    away = 0,
+  ): { angle: number; curv: number } => {
+    const one = (same: boolean) =>
+      boundaryContinuity(
+        { surface: a, edge: ea, sameSense: true },
+        { surface: b, edge: eb, sameSense: same },
+      );
+    // the faces are not oriented as one solid here: read the second the way that agrees
+    let pr = one(true);
+    if (pr.rms.normalAngle >= Math.PI / 2) {
+      const q = one(false);
+      if (q.rms.normalAngle < pr.rms.normalAngle) pr = q;
+    }
+    const edge = boundaryCurve(a, ea);
+    const [t0, t1] = edge.basis.domain;
+    const P0 = curvePoint(edge, t0) as { x: number; y: number; z: number };
+    const P1 = curvePoint(edge, t1) as { x: number; y: number; z: number };
+    let angle = 0;
+    let curv = 0;
+    for (let q = 0; q < pr.t.length; q++) {
+      const P = curvePoint(edge, pr.t[q]!) as { x: number; y: number; z: number };
+      const d = Math.min(
+        Math.hypot(P.x - P0.x, P.y - P0.y, P.z - P0.z),
+        Math.hypot(P.x - P1.x, P.y - P1.y, P.z - P1.z),
+      );
+      if (d <= away) continue;
+      angle = Math.max(angle, pr.normalAngle[q]! * DEG);
+      curv = Math.max(curv, pr.curvatureMismatch[q]!);
+    }
+    return { angle, curv };
+  };
+  const maxMultiplicity = (b: { knots: ArrayLike<number>; degree: number }): number => {
+    const k = Array.from(b.knots).slice(b.degree + 1, b.knots.length - b.degree - 1);
+    return k.reduce((m, x) => Math.max(m, k.filter((y) => y === x).length), 0);
+  };
+
+  /** Where each board's cuts fall (measured; they move only if the native route's data or the rule does). */
+  const CUT_AT: Record<string, number> = {
+    shortboard: 0.8556,
+    'fish-shortboard': 0.8827,
+    'swallow-shortboard': 0.8427,
+  };
+
+  for (const name of ['shortboard', 'fish-shortboard', 'swallow-shortboard']) {
+    describe(name, () => {
+      it('cuts the nose small, and the tail by the earlier of the notch rule and the apex rule', () => {
+        const { cuts } = reduced(name);
+        expect(cuts[0]).toBe(NOSE_CUT);
+        expect(cuts[1]).toBeCloseTo(CUT_AT[name]!, 3);
+        // the Shortboard's tail tuck thins to nothing: its apex rule ends the body well before 0.95
+        if (name === 'shortboard') expect(cuts[1]).toBeLessThan(0.9);
+      });
+
+      it('is six faces, a topological cube, and one closed solid of the same volume as the ten faces', () => {
+        const { cuts, R } = reduced(name);
+        expect(R.faces.map((F) => F.name)).toEqual([
+          'deck',
+          'rail +',
+          'bottom',
+          'rail -',
+          'nose cap',
+          'tail cap',
+        ]);
+        const brep = brepOf(R.faces);
+        expect([brep.faces.length, brep.edges.length, brep.vertices.length]).toEqual([6, 12, 8]);
+        const check = checkBrep(brep);
+        expect(check.ok, check.issues.map((i) => i.code).join(',')).toBe(true);
+        expect(check.maxEdgeGap).toBeLessThan(1e-9);
+        const ten = elementsFrom(R.chain, cuts);
+        const a = massProperties(brep).volume.value;
+        const b = massProperties(brepOf(ten.faces)).volume.value;
+        expect(Math.abs(a - b) / b).toBeLessThan(1e-12);
+      });
+
+      it('took the apex knots out without moving a surface: the six are the ten, point for point', () => {
+        const { cuts, R } = reduced(name);
+        for (const d of Object.values(R.removal)) expect(d).toBeLessThan(1e-11);
+        const ten = elementsFrom(R.chain, cuts);
+        const tenBy = (n: string): NurbsSurface => ten.faces.find((F) => F.name === n)!.surface;
+        const [deck, rail, bottom, , noseCap, tailCap] = R.faces.map((F) => F.surface) as [
+          NurbsSurface,
+          NurbsSurface,
+          NurbsSurface,
+          NurbsSurface,
+          NurbsSurface,
+          NurbsSurface,
+        ];
+        const worst = (A: NurbsSurface, B: NurbsSurface, v0: number, v1: number): number => {
+          let w = 0;
+          const [ua, ub] = A.u.domain;
+          for (let i = 0; i <= 80; i++)
+            for (let j = 0; j <= 24; j++) {
+              const u = ua + ((ub - ua) * i) / 80;
+              const v = v0 + ((v1 - v0) * j) / 24;
+              const x = surfacePoint(A, u, v);
+              const y = surfacePoint(B, u, v);
+              w = Math.max(w, Math.hypot(x.x - y.x, x.y - y.y, x.z - y.z));
+            }
+          return w;
+        };
+        const e = 1e-9;
+        expect(worst(deck, tenBy('deck'), 0, 1)).toBeLessThan(e);
+        expect(worst(rail, tenBy('deck rail +'), 1, 2)).toBeLessThan(e);
+        expect(worst(rail, tenBy('tuck +'), 2, 3)).toBeLessThan(e);
+        expect(worst(bottom, tenBy('bottom'), 3, 4)).toBeLessThan(e);
+        expect(worst(noseCap, ten.nose.upper, 0, 0.5)).toBeLessThan(e);
+        expect(worst(noseCap, ten.nose.lower, 0.5, 1)).toBeLessThan(e);
+        expect(worst(tailCap, ten.tail.upper, 0, 0.5)).toBeLessThan(e);
+        expect(worst(tailCap, ten.tail.lower, 0.5, 1)).toBeLessThan(e);
+      });
+
+      it('has no interior knot of the rails, deck or bottom repeated, and the caps one double knot (the tip)', () => {
+        const { R } = reduced(name);
+        for (const F of R.faces.slice(0, 4)) {
+          expect(maxMultiplicity(F.surface.u as never), `${F.name} u`).toBe(1);
+          expect(maxMultiplicity(F.surface.v as never), `${F.name} v`).toBe(1);
+        }
+        // across a cap's width one cubic over the apex; along the outline the tip's knot is double
+        // (C1 as a spline: the two halves' speeds along the outline need not match at the tip),
+        // and the surface is G2 there all the same (the test after next)
+        for (const F of R.faces.slice(4)) {
+          expect(maxMultiplicity(F.surface.v as never), `${F.name} v`).toBe(1);
+          expect(maxMultiplicity(F.surface.u as never), `${F.name} u`).toBe(2);
+        }
+      });
+
+      it('is smooth where it is one piece: G2 across the rail apex and across each cap at the tip', () => {
+        const { R } = reduced(name);
+        const [, rail, , , noseCap, tailCap] = R.faces.map((F) => F.surface) as NurbsSurface[];
+        const [r0, r1] = splitSurface(rail!, 'v', 2);
+        const a = seam(r0, 'v1', r1, 'v0');
+        expect(a.angle).toBeLessThan(1e-8);
+        expect(a.curv).toBeLessThan(1e-8);
+        for (const cap of [noseCap!, tailCap!]) {
+          const [c0, c1] = splitSurface(cap, 'u', 0.5);
+          const t = seam(c0, 'u1', c1, 'u0');
+          expect(t.angle).toBeLessThan(1e-8);
+          expect(t.curv).toBeLessThan(1e-8);
+        }
+      });
+
+      it('holds the body seams to the G1 budget and the caps to exact ties away from the corners', () => {
+        const { R } = reduced(name);
+        const [deck, rail, bottom, railM, noseCap, tailCap] = R.faces.map(
+          (F) => F.surface,
+        ) as NurbsSurface[];
+        expect(seam(deck!, 'v1', rail!, 'v0').angle).toBeLessThanOrEqual(CLEAN_BUDGET.g1Degrees);
+        expect(seam(rail!, 'v1', bottom!, 'v0').angle).toBeLessThanOrEqual(CLEAN_BUDGET.g1Degrees);
+        for (const [cap, at] of [
+          [noseCap!, 'u0'],
+          [tailCap!, 'u1'],
+        ] as const)
+          for (const [ec, B, eb] of [
+            ['v0', deck!, at],
+            ['u0', rail!, at],
+            ['u1', railM!, at],
+            ['v1', bottom!, at],
+          ] as const) {
+            // a three-sheet corner cannot be G1: the tie is judged more than 1 cm from a corner
+            const r = seam(cap, ec, B, eb, 1);
+            expect(r.angle, `${ec} against ${eb}`).toBeLessThan(1e-6);
+          }
+      });
+
+      it('has no fold on the body faces, and on a cap none but at its corners', () => {
+        const { cuts, R } = reduced(name);
+        const [deck, rail, bottom, , noseCap, tailCap] = R.faces.map(
+          (F) => F.surface,
+        ) as NurbsSurface[];
+        const us = foldGrid().map((g) => cuts[0] + (cuts[1] - cuts[0]) * g);
+        for (const [F, v0, v1, planSign] of [
+          [deck!, 0, 1, -1],
+          [rail!, 1, 3, 0],
+          [bottom!, 3, 4, 1],
+        ] as const) {
+          const r = foldScan(F, [{ name: 'face', v0, v1, planSign }], us)[0]!;
+          expect(r.flips, 'normal flips').toBe(0);
+          expect(r.planWrong, 'plan Jacobian').toBe(0);
+        }
+        // a cap sheet's four corners are where three faces meet and its parametrisation is
+        // degenerate (the same sheets, so the same finding, as the ten faces' caps): any stretch
+        // with a finding is within 1e-4 of an end of u, or of w
+        for (const cap of [noseCap!, tailCap!])
+          for (const F of [cap, swapUV(cap)]) {
+            const r = foldScan(F, [{ name: 'cap', v0: 0, v1: 1, planSign: 0 }])[0]!;
+            for (const [a, b] of r.runs) expect(b <= 1e-4 || a >= 1 - 1e-4, `${a}-${b}`).toBe(true);
+          }
+      });
+
+      it("stays inside the authored outline (a tail's V cut-out is not covered)", () => {
+        const { R } = reduced(name);
+        const L = loopOf(name);
+        const tol = containTolerance(L);
+        for (const F of R.faces) {
+          const r = containFace(F.name, F.surface, L, 100, 36, tol);
+          expect(r.outside, `${F.name}: worst ${r.worst} cm at ${JSON.stringify(r.at)}`).toBe(0);
+        }
+      });
+    });
+  }
+
+  it('is only for a body whose apex is tied at ratio 1', () => {
+    const p = probeOf('shortboard');
+    const cuts: [number, number] = [NOSE_CUT, 0.8];
+    const tied = buildChain(p.builder, lay, 'column', cuts, 'scaled');
+    expect(() => reducedFrom(tied, cuts)).toThrow(/apex/);
+  });
+
+  it('mirrors the rail it builds: the minus rail is the plus rail reflected in the stringer plane', () => {
+    const { R } = reduced('shortboard');
+    const [, rail, , railM] = R.faces.map((F) => F.surface) as NurbsSurface[];
+    const m = mirrored(rail!);
+    for (const [u, v] of [
+      [0.3, 1.2],
+      [0.6, 2.7],
+    ] as const) {
+      const a = surfacePoint(railM!, u, v);
+      const b = surfacePoint(m, u, v);
+      expect(Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z)).toBe(0);
+      const c = surfacePoint(rail!, u, v);
+      expect(Math.abs(a.y + c.y)).toBeLessThan(1e-12);
+    }
+  });
+});
+
 describe('the budget the tests above are held to', () => {
   it("is the clean budget's, not a loosened copy", () => {
     expect(CLEAN_BUDGET.curveFit).toBe(0.005);
     expect(CLEAN_BUDGET.lawFit).toBe(1e-3);
     expect(tolOf('band')).toBe(CLEAN_BUDGET.curveFit);
     expect(tolOf('sigD')).toBe(CLEAN_BUDGET.lawFit);
+  });
+
+  it("holds the reduced layout's two numbers where the plan put them", () => {
+    // the G1 angle the body seams are judged by (one-model-plan.md, section 7) and the factor
+    // by which a rail's speed may differ across its apex (clean-reduced.md): raising either
+    // would let a worse board through the six-face tests above
+    expect(CLEAN_BUDGET.g1Degrees).toBe(0.05);
+    expect(CLEAN_BUDGET.apexRatio).toBe(2);
   });
 });

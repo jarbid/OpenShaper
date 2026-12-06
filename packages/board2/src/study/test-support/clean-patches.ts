@@ -29,6 +29,7 @@ import {
   boundaryCurve,
   clampedBasis,
   createScratch,
+  curveFromHomogeneous,
   curvePoint,
   findSpan,
   isoCurve,
@@ -64,6 +65,7 @@ import type {
   NurbsCurve,
   NurbsSurface,
   Point3,
+  Tolerances,
 } from '@openshaper/geom';
 import type { RailsBoard } from '../../trim/board';
 import { CLEAN_BUDGET } from './clean-budget';
@@ -74,6 +76,15 @@ import type { Builder } from './clean-net';
 export const SEAMS = [1, 2, 3] as const;
 
 export type TieKind = 'exact' | 'column';
+
+/**
+ * How the apex seam (v = 2, where the rail's tangent is vertical) is tied. `'tied'` is the
+ * column's own speed ratio: G2 across a triple knot, two pieces that meet smoothly. `'c2'` is
+ * ratio 1 in every column, which is exactly the C2 subspace of the triple-knot space: the net
+ * then is one cubic across the apex and {@link removeKnotV} takes the double knot out, so the
+ * rail is one polynomial piece from the band edge to the tuck edge.
+ */
+export type ApexKind = 'tied' | 'c2';
 
 /** The chain's layout across: its knots and where each of the paper's lines sits in it. */
 export interface ChainLayout {
@@ -359,6 +370,7 @@ export interface Chain {
   readonly lay: ChainLayout;
   readonly kind: TieKind;
   readonly metric: ChainMetric;
+  readonly apex: ApexKind;
   /** The masked stretch, if any (see {@link CreaseSpec}). */
   readonly crease?: CreaseSpec;
   /** Seam ratios per column, `[i * 3 + seam]`. */
@@ -385,6 +397,7 @@ export function buildChain(
   body: [number, number],
   metric: ChainMetric = 'parametric',
   crease?: CreaseSpec,
+  apex: ApexKind = 'tied',
 ): Chain {
   const K = b.design.K;
   const nu = K.count;
@@ -423,6 +436,7 @@ export function buildChain(
     });
     for (let i = 0; i < nu; i++) for (let k = 0; k < 3; k++) lams[3 * i + k] = med[k]!;
   }
+  if (apex === 'c2') for (let i = 0; i < nu; i++) lams[3 * i + 1] = 1;
   // a masked stretch needs each column's own solver, whatever the kind
   const keepAt = (i: number): readonly TieOrders[] | undefined =>
     crease !== undefined && greville(i) >= crease.from ? crease.keep : undefined;
@@ -457,6 +471,7 @@ export function buildChain(
     lay,
     kind,
     metric,
+    apex,
     ...(crease !== undefined ? { crease } : {}),
     lams,
     cw,
@@ -489,6 +504,7 @@ export function rebuildColumns(ch: Chain, b: Builder, cols: readonly number[]): 
         ch.kind === 'column' ? naturalLams(lay, pts) : [...ch.lams.subarray(3 * i, 3 * i + 3)];
       if (lams.every((l) => Number.isFinite(l) && l > 0))
         for (let k = 0; k < 3; k++) ch.lams[3 * i + k] = lams[k]!;
+      if (ch.apex === 'c2') ch.lams[3 * i + 1] = 1;
       solvers[i] = chainSolver(
         lay,
         [...ch.lams.subarray(3 * i, 3 * i + 3)],
@@ -502,6 +518,63 @@ export function rebuildColumns(ch: Chain, b: Builder, cols: readonly number[]): 
     ch.cw.set(col, i * nv * 4);
   }
   return surfaceFromHomogeneous({ u: b.design.K, v: lay.V, cw: ch.cw });
+}
+
+/**
+ * The surface with the interior v-knot `t` taken out `times` times, one u-column at a time: a
+ * column (a fixed control index in u) is a curve in v, and geom's removal (P&T A5.8, certified by
+ * `deviationBound`) takes the knot out of it. The surface moves by at most the largest column's
+ * deviation, because u's basis functions are non-negative and sum to one (so the net must be
+ * polynomial). Every column must give the knot up every time asked, so that all stay on one v
+ * basis; if one does not, `removed` is the least any column did, `failed` lists the columns that
+ * fell short and `net` is the surface as it was.
+ */
+export function removeKnotV(
+  s: NurbsSurface,
+  t: number,
+  times: number,
+  tol?: Partial<Tolerances>,
+): {
+  readonly net: NurbsSurface;
+  readonly removed: number;
+  readonly maxDeviation: number;
+  readonly failed: readonly number[];
+} {
+  if (s.rational) throw new Error('removeKnotV: the deviation bound needs a polynomial net');
+  const nu = s.u.count;
+  const nv = s.v.count;
+  const vb = s.v as ClampedBasis;
+  const out: ClampedCurve<3>[] = [];
+  const failed: number[] = [];
+  let removed = times;
+  let maxDeviation = 0;
+  for (let i = 0; i < nu; i++) {
+    const c = curveFromHomogeneous({
+      dim: 3,
+      basis: vb,
+      cw: Array.prototype.slice.call(s.cw, i * nv * 4, (i + 1) * nv * 4) as number[],
+    });
+    const r = removeKnot(c, t, times, tol);
+    if (r.removed < times) failed.push(i);
+    removed = Math.min(removed, r.removed);
+    maxDeviation = Math.max(maxDeviation, r.maxDeviation);
+    out.push(r.curve);
+  }
+  if (failed.length > 0) return { net: s, removed, maxDeviation, failed };
+  const knots = out[0]!.basis.knots;
+  const nv2 = out[0]!.basis.count;
+  const cw = new Float64Array(nu * nv2 * 4);
+  out.forEach((c, i) => {
+    if (c.basis.count !== nv2 || c.basis.knots.some((k, j) => k !== knots[j]))
+      throw new Error(`removeKnotV: column ${i} left a different knot vector than column 0`);
+    cw.set(c.cw, i * nv2 * 4);
+  });
+  return {
+    net: surfaceFromHomogeneous({ u: s.u, v: out[0]!.basis, cw }),
+    removed,
+    maxDeviation,
+    failed,
+  };
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -1258,6 +1331,205 @@ export function brepOf(faces: readonly ElementFace[]): Brep {
   });
   if (!made.ok) throw new Error(made.issues.map((i) => i.message).join('; '));
   return orientBrep(made.value);
+}
+
+// ---------------------------------------------------------------------------------------------
+// The reduced layout: six faces
+// ---------------------------------------------------------------------------------------------
+
+/**
+ * The speed ratio each column's own lines ask of the apex (right piece over left, as
+ * {@link naturalLams} reads it), at each column's Greville abscissa. A tip column whose panel is
+ * a point has no ratio and is left out. Nothing is solved: this is the lines' chords and steps.
+ */
+export function naturalApexRatios(
+  b: Builder,
+  lay: ChainLayout,
+): { readonly s: Float64Array; readonly ratio: Float64Array } {
+  const K = b.design.K;
+  const pts = new Float64Array(3 * (b.across.ncons + 4));
+  const s: number[] = [];
+  const ratio: number[] = [];
+  for (let i = 0; i < K.count; i++) {
+    linePointsOf(b, i, pts);
+    const r = naturalLams(lay, pts)[1]!;
+    if (!(Number.isFinite(r) && r > 0)) continue;
+    s.push((K.knots[i + 1]! + K.knots[i + 2]! + K.knots[i + 3]!) / 3);
+    ratio.push(r);
+  }
+  return { s: Float64Array.from(s), ratio: Float64Array.from(ratio) };
+}
+
+/**
+ * The stretch `[lo, hi]` of s, round the middle of the board, over which the apex's speed ratio
+ * stays within `limit` either way up (`max(r, 1/r) <= limit`). Past a column that leaves it the
+ * ratio's logarithm is taken to run straight to that column from the last that held, and the
+ * stretch ends where it crosses `ln(limit)`; a board whose ratio never leaves it on a side has 0
+ * (nose side) or 1 (tail side) there. `s` ascends.
+ */
+export function apexRange(
+  s: ArrayLike<number>,
+  ratio: ArrayLike<number>,
+  limit: number,
+): [number, number] {
+  const n = s.length;
+  const f = (i: number): number => Math.abs(Math.log(ratio[i]!));
+  const L = Math.log(limit);
+  let mid = 0;
+  for (let i = 1; i < n; i++) if (Math.abs(s[i]! - 0.5) < Math.abs(s[mid]! - 0.5)) mid = i;
+  if (!(f(mid) <= L))
+    throw new Error('the apex ratio at the middle of the board is beyond the limit');
+  const crossing = (inside: number, beyond: number): number =>
+    s[inside]! + ((L - f(inside)) / (f(beyond) - f(inside))) * (s[beyond]! - s[inside]!);
+  let hi = 1;
+  for (let i = mid + 1; i < n; i++)
+    if (f(i) > L) {
+      hi = crossing(i - 1, i);
+      break;
+    }
+  let lo = 0;
+  for (let i = mid - 1; i >= 0; i--)
+    if (f(i) > L) {
+      lo = crossing(i + 1, i);
+      break;
+    }
+  return [lo, hi];
+}
+
+/**
+ * The nose cap's cut, s: the nose cap covers the tip's first 2 percent of the outline's parameter.
+ * Smaller works until the body's band edge, which tightens toward the tip, leaves the G1 budget
+ * (0.0515 degrees at s = 0.01 on the Shortboard, 0.0302 at 0.012); 0.02 keeps a margin of 1.7 on that.
+ */
+export const NOSE_CUT = 0.02;
+
+/**
+ * The two cuts of a board on the reduced layout: the nose's {@link NOSE_CUT}; the tail's the
+ * earlier of the notch rule ({@link tailSeam}: a V's cap starts before the V; `fallback` on an
+ * ordinary tail) and the apex rule ({@link apexRange} with the budget's `apexRatio`: the body ends
+ * where the rail can no longer be one C2 piece).
+ */
+export function reducedCuts(
+  pb: {
+    readonly builder: Builder;
+    readonly O: NurbsCurve<2>;
+    readonly k: { readonly board: RailsBoard };
+  },
+  lay: ChainLayout,
+  fallback = 0.95,
+): [number, number] {
+  const r = naturalApexRatios(pb.builder, lay);
+  const [, hi] = apexRange(r.s, r.ratio, CLEAN_BUDGET.apexRatio);
+  return [NOSE_CUT, Math.min(hi, tailSeam(pb.O, autoNotchZone(pb.k.board.outline), fallback))];
+}
+
+/** The body's three faces on the reduced layout: deck (v 0 to 1), rail + (v 1 to 3, the apex inside it), bottom (v 3 to 4). */
+export function bodyFacesReduced(
+  net: NurbsSurface,
+  sn: number,
+  st: number,
+): [NurbsSurface, NurbsSurface, NurbsSurface] {
+  const mid = splitSurface(splitSurface(net, 'u', sn)[1], 'u', st)[0];
+  const [deck, rest] = splitSurface(mid, 'v', 1);
+  const [rail, bottom] = splitSurface(rest, 'v', 3);
+  return [deck, rail, bottom];
+}
+
+/**
+ * The board as six faces, a topological cube: the deck, the bottom, the two rails and the two
+ * caps. A rail is one cubic from its band edge over its apex to its tuck edge, and a cap is one
+ * sheet from the deck's end over the tip's outline to the bottom's end: both are the C2 subspace
+ * of the triple-knot space (the chain held to apex ratio 1), which is why the apex's double knot
+ * can be taken out of them without moving the surface. The outline is then an iso-curve inside a
+ * face, not an edge of the solid.
+ */
+export interface Reduced {
+  /** The body chain, built with the apex at ratio 1 (its net still has the apex's triple knot). */
+  readonly chain: Chain;
+  /** The chain's net with the apex's double knot out. */
+  readonly net: NurbsSurface;
+  readonly nose: Cap;
+  readonly tail: Cap;
+  /** The certified deviation of each double-knot removal (cm). */
+  readonly removal: { readonly body: number; readonly nose: number; readonly tail: number };
+  /** deck, rail +, bottom, rail -, nose cap, tail cap. */
+  readonly faces: readonly ElementFace[];
+}
+
+/** The six faces of a body chain built with `apex: 'c2'` (see {@link Reduced}). */
+export function reducedFrom(
+  chain: Chain,
+  cuts: readonly [number, number],
+  stations?: number,
+): Reduced {
+  if (chain.apex !== 'c2') throw new Error("the reduced layout needs a chain with apex 'c2'");
+  const [sn, st] = cuts;
+  const body = removeKnotV(chain.net, 2, 2);
+  if (body.removed < 2) throw new Error(`the rail's apex is not C2: ${body.failed.length} columns`);
+  const deckStringer = isoCurve(chain.net, 'v', 0.5);
+  const bottomStringer = isoCurve(chain.net, 'v', 3.5);
+  const nose = buildCap(chain.net, { end: 'nose', sc: sn, deckStringer, bottomStringer, stations });
+  const tail = buildCap(chain.net, { end: 'tail', sc: st, deckStringer, bottomStringer, stations });
+  const sheets = [nose, tail].map((c) => removeKnotV(c.sheet, 0.5, 2));
+  for (const [k, r] of sheets.entries())
+    if (r.removed < 2) throw new Error(`the ${k === 0 ? 'nose' : 'tail'} cap's apex is not C2`);
+  const [deck, rail, bottom] = bodyFacesReduced(body.net, sn, st);
+  const faces: ElementFace[] = [
+    {
+      name: 'deck',
+      surface: deck,
+      sides: { u0: 'n deck', u1: 't deck', v0: 'band -', v1: 'band +' },
+    },
+    {
+      name: 'rail +',
+      surface: rail,
+      sides: { u0: 'n side +', u1: 't side +', v0: 'band +', v1: 'tuck +' },
+    },
+    {
+      name: 'bottom',
+      surface: bottom,
+      sides: { u0: 'n bottom', u1: 't bottom', v0: 'tuck +', v1: 'tuck -' },
+    },
+    {
+      name: 'rail -',
+      surface: mirrored(rail),
+      sides: { u0: 'n side -', u1: 't side -', v0: 'band -', v1: 'tuck -' },
+    },
+  ];
+  for (const [c, r] of [
+    ['n', sheets[0]!],
+    ['t', sheets[1]!],
+  ] as const)
+    faces.push({
+      name: `${c === 'n' ? 'nose' : 'tail'} cap`,
+      surface: r.net,
+      sides: { v0: `${c} deck`, u0: `${c} side +`, u1: `${c} side -`, v1: `${c} bottom` },
+    });
+  return {
+    chain,
+    net: body.net,
+    nose,
+    tail,
+    removal: {
+      body: body.maxDeviation,
+      nose: sheets[0]!.maxDeviation,
+      tail: sheets[1]!.maxDeviation,
+    },
+    faces,
+  };
+}
+
+/** The board from the paper's builder as six faces: the body chain with the apex at ratio 1, then {@link reducedFrom}. */
+export function reducedOf(
+  b: Builder,
+  lay: ChainLayout,
+  kind: TieKind,
+  metric: ChainMetric,
+  cuts: readonly [number, number],
+  stations?: number,
+): Reduced {
+  const chain = buildChain(b, lay, kind, [cuts[0], cuts[1]], metric, undefined, 'c2');
+  return reducedFrom(chain, cuts, stations);
 }
 
 /**

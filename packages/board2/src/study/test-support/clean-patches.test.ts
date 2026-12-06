@@ -12,16 +12,22 @@ import {
   clampedBasis,
   curveDerivatives,
   curvePoint,
+  insertKnotSurface,
   makeCurve,
+  makeSurface,
+  removeKnot,
   solveFairInto,
+  surfacePoint,
 } from '@openshaper/geom';
-import type { LinearConstraint } from '@openshaper/geom';
+import type { LinearConstraint, NurbsSurface } from '@openshaper/geom';
 import { describe, expect, it } from 'vitest';
 import {
   SEAMS,
+  apexRange,
   chainConstraints,
   chainLayout,
   chainSolver,
+  removeKnotV,
   stringerEnd,
   tailSeam,
   tieRows,
@@ -226,5 +232,133 @@ describe("a notched tail's seam and stringer end, on cubics whose x is known in 
 
   it('ends the stringer at the tip on a tail that is not notched', () => {
     expect(stringerEnd(space([40, 30, 20, 10]), space(ORDINARY), 0.85, 1)).toBe(1);
+  });
+});
+
+describe('apexRange: where the apex ratio leaves its limit, on profiles known in closed form', () => {
+  const s = Float64Array.from({ length: 99 }, (_, i) => (i + 1) / 100);
+  const of = (f: (x: number) => number): Float64Array => Float64Array.from(s, f);
+  // |ln r| runs straight: 4 (s - 0.6) beyond 0.6 on the tail side, 2 (0.4 - s) before 0.4 on the nose side
+  const ratio = of((x) => Math.exp(x > 0.6 ? 4 * (x - 0.6) : x < 0.4 ? 2 * (0.4 - x) : 0));
+
+  it('ends the stretch where |ln r| crosses ln(limit), on each side', () => {
+    const [lo, hi] = apexRange(s, ratio, 2);
+    expect(Math.abs(hi - (0.6 + Math.log(2) / 4))).toBeLessThan(1e-12);
+    expect(Math.abs(lo - (0.4 - Math.log(2) / 2))).toBeLessThan(1e-12);
+  });
+
+  it('reads a ratio below 1 the same as its reciprocal', () => {
+    const [lo, hi] = apexRange(
+      s,
+      of((x) => 1 / Math.exp(x > 0.6 ? 4 * (x - 0.6) : 0)),
+      2,
+    );
+    expect(Math.abs(hi - (0.6 + Math.log(2) / 4))).toBeLessThan(1e-12);
+    expect(lo).toBe(0);
+  });
+
+  it('is the whole board where the ratio never leaves the limit', () => {
+    expect(
+      apexRange(
+        s,
+        of(() => 1.7),
+        2,
+      ),
+    ).toEqual([0, 1]);
+  });
+
+  it('refuses a board whose middle is already beyond the limit', () => {
+    expect(() =>
+      apexRange(
+        s,
+        of(() => 3),
+        2,
+      ),
+    ).toThrow();
+  });
+});
+
+describe('removeKnotV: a triple knot goes only where the net is as smooth as a simple one', () => {
+  const U = clampedBasis(1, [0, 0, 1, 1]);
+  const triple = clampedBasis(3, [0, 0, 0, 0, 2, 2, 2, 4, 4, 4, 4]);
+  /** Two rows, each a straight line along x whose speed is 1 up to v = 2 and `lam` after (cubic Bezier pieces). */
+  const line = (lam: number): NurbsSurface => {
+    const x = [0, 2 / 3, 4 / 3, 2, 2 + (2 * lam) / 3, 2 + (4 * lam) / 3, 2 + 2 * lam];
+    const pts: number[] = [];
+    for (let i = 0; i < 2; i++) for (const xj of x) pts.push(xj, i, 0.5);
+    return makeSurface({ u: U, v: triple, points: Float64Array.from(pts) });
+  };
+
+  it('a line of speed 1 on both sides of the knot is one polynomial: all three copies go, at rounding', () => {
+    const r = removeKnotV(line(1), 2, 3);
+    expect(r.removed).toBe(3);
+    expect(r.failed).toEqual([]);
+    expect(r.maxDeviation).toBeLessThan(1e-12);
+    expect(r.net.v.count).toBe(4);
+    for (const v of [0, 0.7, 2, 3.1, 4]) {
+      const a = surfacePoint(line(1), 0.5, v);
+      const b = surfacePoint(r.net, 0.5, v);
+      expect(Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z)).toBeLessThan(1e-12);
+    }
+  });
+
+  it('the same line at speed 2 after the knot has the same geometry but a kink in its parameter: nothing goes', () => {
+    const r = removeKnotV(line(2), 2, 2);
+    expect(r.removed).toBe(0);
+    expect(r.failed).toEqual([0, 1]);
+    expect(r.net.v.count).toBe(7);
+  });
+
+  it('a cubic spline with a simple knot (C2, not C3) gives up two of its three copies and not the third', () => {
+    const simple = clampedBasis(3, [0, 0, 0, 0, 2, 4, 4, 4, 4]);
+    const pts: number[] = [];
+    for (let i = 0; i < 2; i++)
+      [0.1, 0.9, 1.7, 3.2, 4.4].forEach((x, j) =>
+        pts.push(x, i + 0.3 * j * j, -0.2 * x * x * (i + 1)),
+      );
+    const S = makeSurface({ u: U, v: simple, points: Float64Array.from(pts) });
+    const T = insertKnotSurface(S, 'v', 2, 2);
+    expect(T.v.count).toBe(7);
+    const two = removeKnotV(T, 2, 2);
+    expect(two.removed).toBe(2);
+    expect(two.maxDeviation).toBeLessThan(1e-12);
+    expect(two.net.v.count).toBe(5);
+    const three = removeKnotV(T, 2, 3);
+    expect(three.removed).toBe(2);
+    expect(three.failed).toEqual([0, 1]);
+    expect(three.net).toBe(T);
+  });
+
+  it('refuses a rational net, whose deviation the u basis does not bound', () => {
+    const w = Float64Array.from({ length: 14 }, (_, i) => (i === 3 ? 2 : 1));
+    const R = makeSurface({ u: U, v: triple, points: new Float64Array(42), weights: w });
+    expect(() => removeKnotV(R, 2, 1)).toThrow();
+  });
+});
+
+describe('a chain column with the apex tied at ratio 1 is one cubic across the apex', () => {
+  // the circle of radius 5 round the section, as the chainSolver test above uses
+  const values = new Float64Array(3 * chainConstraints(lay));
+  lay.lineV.forEach((t, l) => {
+    const phi = (Math.PI * (t - 0.5)) / 3;
+    values.set([0, 5 * Math.sin(phi), 5 * Math.cos(phi)], 3 * l);
+  });
+  const column = (lams: number[]) => {
+    const col = new Float64Array(4 * V.count);
+    solveFairInto(chainSolver(lay, lams), values.slice(), col);
+    const pts = new Float64Array(3 * V.count);
+    for (let j = 0; j < V.count; j++)
+      for (let a = 0; a < 3; a++) pts[3 * j + a] = col[4 * j + a]! / col[4 * j + 3]!;
+    return makeCurve({ dim: 3, basis: V, points: pts });
+  };
+
+  it('ratio 1: both copies of the apex knot go, at rounding', () => {
+    const r = removeKnot(column([0.9, 1, 1.25]), 2, 2);
+    expect(r.removed).toBe(2);
+    expect(r.maxDeviation).toBeLessThan(1e-12);
+  });
+
+  it('ratio 1.1: neither does (G2 across the apex, but not C1: the curve is two pieces)', () => {
+    expect(removeKnot(column([0.9, 1.1, 1.25]), 2, 2).removed).toBe(0);
   });
 });

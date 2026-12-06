@@ -24,4 +24,12 @@ export const CLEAN_BUDGET = {
   lawFit: 1e-3,
   /** The largest tangent angle at a seam that is not a designed crease, degrees (one-model-plan.md, section 7). */
   g1Degrees: 0.05,
+  /**
+   * The factor by which the rail's speed on one side of its apex may differ from the other's
+   * (the ratio of the two sides' lines' chords over their steps in v, either way up) where the rail
+   * is held to be one C2 piece (docs/design/clean-reduced.md). Past it the body ends and the cap
+   * takes over. A rail held to ratio 1 folds on the Shortboard's tail where this ratio reaches
+   * about 4; the fish and the swallow never pass 1.6. A design margin of 2 on the first.
+   */
+  apexRatio: 2,
 } as const;
