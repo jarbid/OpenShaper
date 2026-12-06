@@ -6,6 +6,8 @@ Every number is marked **M** (measured here, by the command given in the method 
 
 > **Status: stages 1 to 4 written; stage 5 done for the notched tails (section 5), not for the lips or two halves. Verdict: one sheet per element with exact joins and caps is fold-free on the Shortboard and G2 at every seam but eight corners; its caps are 1.5 to 3.8 mm from today's board, and the corners are not G1.**
 
+> **Later, 2026-12-06: the layout is reduced to six faces** (one surface for each rail, one for each end; `docs/design/clean-reduced.md`). The ten faces here are the same surfaces with a knot not yet taken out; the construction rules of section 2 are unchanged except that the apex tie is at speed ratio 1 where the reduced layout is used.
+
 > **Reviewed and reproduced, 2026-12-03** (by the session owner, before merging; the study agent's own report carries no authority). The commands of section 6 were rerun; the numbers below match the paper's unless said otherwise.
 >
 > - **Reproduced (M):** the knots (Table 1.1); the body's four constructions (Tables 3.1, 3.2); the caps and seams of the exact variant (Tables 3.3 to 3.5, 3.7); the seams read with the solid's own orientation; the distance from today (Table 3.8, with its third column corrected: it belonged to the other variant's range); the edit times; the STEP read-back (one valid solid, 10 faces, 20 edges, 12 vertices; volume 27.3804 L ours, 27.3799 L OpenCascade's); the hybrid's folds (3 flips in the deck rail and 5 in the tuck at s 0.913 to 0.919, pole spread 3.3 to 20.6 degrees at 1e-6).

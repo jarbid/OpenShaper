@@ -6,6 +6,8 @@ Every number is marked **M** (measured here on the final code, by the commands i
 
 > **Status: built and measured on the three short boards; all of it is study code (`packages/board2/src/study`), nothing outside it changed.** The boards' laws are now read from what a shaper typed, not from today's engine. The clean model's fit and net are the earlier probes' own, moved out unchanged and shared by both routes. One design rule is new, and it is the owner's to approve (the yield, section 3). Not done: the contour kind `'stations'`, bottom features, boards that are not mirrors, any crease law (section 8).
 
+> **Later, 2026-12-06:** the same three boards as six faces (one rail surface each, one cap at each end) are in `docs/design/clean-reduced.md`; where this note says ten faces, the surfaces are the same.
+
 ## Summary for the shaper (one page)
 
 **Where the earlier boards came from.** The earlier probes did not start from your boards. They asked today's engine for its lofted, limited surface and fitted the clean model to that, so the old boards' shape, and whatever the old engine does at a tip, along a rail or in a notch, was in the data and was carried into the new model. That is what you asked not to do. It is not what put the deck over the V cut-out on the earlier 3D page: that was the tail cap's seam rule, fixed in `5aa2e2d` and `4a04481` on the old route too, which has 0 samples outside on every face of all three boards since (M, `PATCH_PART=notch` on the commit before this one).
