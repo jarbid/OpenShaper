@@ -56,6 +56,24 @@ export interface RailRule {
 
 export const NATIVE_RAIL: RailRule = { yield: 0.6, soft: 5, reach: 1, smooth: 0.4 };
 
+/**
+ * The ring's rule for a rail width at a corner (docs/design/clean-ends.md, section 3.1): a share
+ * of today's local-feature limit, the smoothed distance to the medial axis of the whole loop,
+ * joined to the authored width by a soft minimum. Its own constant, so the body route above and
+ * its digests are untouched; `clean-ends.ts` reads the loop and applies it.
+ */
+export interface RingRule {
+  /** The share of the smoothed local feature size a band or a tuck may take. */
+  readonly share: number;
+  /** The arc (cm) the local feature size is smoothed over. */
+  readonly smooth: number;
+  /** The exponent of the soft minimum. */
+  readonly soft: number;
+}
+
+/** Today's numbers (`TRIM.bandShare`, `bandSmooth`, `bandSoftmin`), without today's hard cap and floor (clamps). */
+export const RING_RAIL: RingRule = { share: 0.72, smooth: 0.35, soft: 5 };
+
 /** The samples' arc spacing (cm) where the plan is straight and the widths are steady. */
 const NATIVE_STEP = 0.1;
 
@@ -251,6 +269,15 @@ export function yieldWidth(auth: number, kappa: number, rule: RailRule = NATIVE_
   return Math.pow(Math.pow(auth, -p) + Math.pow(kappa / rule.yield, p), -1 / p);
 }
 
+/**
+ * A rail width rule in place of {@link yieldWidth}: given the dense outline and its arc lengths,
+ * the width (cm) an authored width `auth` takes at the outline's vertex `j`.
+ */
+export type WidthRule = (
+  dense: DenseOutline,
+  arc: Float64Array,
+) => (auth: number, j: number) => number;
+
 /** What `nativeSource` needs besides the board. */
 export interface NativeOptions {
   readonly gs: readonly number[];
@@ -268,6 +295,8 @@ export interface NativeOptions {
   readonly rule?: RailRule;
   /** The panel lines' plan rule (clean-net's `panelAt`; default the paper's). */
   readonly panelAt?: ProbeOptions['panelAt'];
+  /** The rail width rule (default: {@link yieldWidth} with `rule`). */
+  readonly widthRule?: WidthRule;
 }
 
 /**
@@ -315,8 +344,9 @@ export function nativeSource(board: RailsBoard, o: NativeOptions): ProbeSource {
   const at = o.panelAt ?? PANEL_ALONG_Y;
   // the widths at every vertex (the outline's own, 0.05 cm apart): their slopes, with the plan's
   // curvature, say where the samples must lie closer
-  const bandAt = Float64Array.from(dense.x, (x, j) => yieldWidth(A.band(x), kappa[j]!, rule));
-  const tuckAt = Float64Array.from(dense.x, (x, j) => yieldWidth(A.tuck(x), kappa[j]!, rule));
+  const width = o.widthRule?.(dense, arc) ?? ((w, j) => yieldWidth(w, kappa[j]!, rule));
+  const bandAt = Float64Array.from(dense.x, (x, j) => width(A.band(x), j));
+  const tuckAt = Float64Array.from(dense.x, (x, j) => width(A.tuck(x), j));
   // a foot moves with the outline's turning, either way: round a concave corner (a notch's crotch)
   // it sweeps a quarter turn in a fraction of a cm, so the plan's absolute curvature counts
   const turning = planCurvature(dense).map(Math.abs);
@@ -482,6 +512,7 @@ export type NativeRunOptions = Omit<ProbeOptions, 'k' | 'minData'> & {
   readonly refine?: number;
   readonly ramp?: number;
   readonly rule?: RailRule;
+  readonly widthRule?: WidthRule;
 };
 
 /** The native route end to end: the board's authored data, the fits and the net. */
@@ -498,6 +529,7 @@ export function runNative(o: NativeRunOptions): ProbeBase {
       ...(o.ramp !== undefined ? { ramp: o.ramp } : {}),
       ...(o.rule !== undefined ? { rule: o.rule } : {}),
       ...(o.panelAt !== undefined ? { panelAt: o.panelAt } : {}),
+      ...(o.widthRule !== undefined ? { widthRule: o.widthRule } : {}),
     }),
     { ...o, k: o.k ?? 'rail', minData: o.minData ?? 2 },
   );

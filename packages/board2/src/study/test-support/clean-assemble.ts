@@ -69,6 +69,12 @@ export interface ProbeOptions {
    * column, so the rail shrinks with the section toward the tip point (`c` in cm).
    */
   readonly taperNose?: number;
+  /**
+   * The contour laws' values at the two crossings (`'lines'` only): `'zero'` (the default) holds
+   * them at 0, as a panel that closes on its stringer has them; `'flat'` keeps the data's own end
+   * values, flat, for panel lines that do not close there (a ring's skirt, clean-ends.ts).
+   */
+  readonly contourEnds?: 'zero' | 'flat';
 }
 
 /** One design curve's fit: its own adaptive control count and its held-out error on `K`. */
@@ -201,14 +207,15 @@ export function probeFrom(src: ProbeSource, o: ProbeOptions): ProbeBase {
   }
   let contours: Design['contours'];
   if (o.contours === 'lines') {
-    const dropD = today.dropD.map((v) => fitLaw(v, today, fit, K, CLEAN_BUDGET.curveFit, 'zero'));
-    const riseB = today.riseB.map((v) => fitLaw(v, today, fit, K, CLEAN_BUDGET.curveFit, 'zero'));
+    const ends = o.contourEnds ?? 'zero';
+    const dropD = today.dropD.map((v) => fitLaw(v, today, fit, K, CLEAN_BUDGET.curveFit, ends));
+    const riseB = today.riseB.map((v) => fitLaw(v, today, fit, K, CLEAN_BUDGET.curveFit, ends));
     o.gs.forEach((g, j) => {
       for (const [nm, c, v] of [
         [`deck drop g ${g}`, dropD[j]!, today.dropD[j]!],
         [`bottom rise g ${g}`, riseB[j]!, today.riseB[j]!],
       ] as const) {
-        const own1 = fitLaw(v, today, fit, null, CLEAN_BUDGET.curveFit, 'zero');
+        const own1 = fitLaw(v, today, fit, null, CLEAN_BUDGET.curveFit, ends);
         reports.push({
           name: nm,
           tol: CLEAN_BUDGET.curveFit,
