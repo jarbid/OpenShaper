@@ -49,7 +49,7 @@ import type {
   NurbsCurve,
   NurbsSurface,
 } from '@openshaper/geom';
-import { fillOf } from './clean-fills';
+import { FILL_REFINE, FILL_REFINE_REACH, fillOf } from './clean-fills';
 import type { FillWhich } from './clean-fills';
 
 export interface HeightsOptions {
@@ -72,14 +72,17 @@ export interface HeightsOptions {
   /** The plan map's end blends' reach (cm; clean-fills.ts's `FillStudy.blend`), `FILL_BLEND` if omitted: a study's switch. */
   readonly blend?: number;
   /**
-   * A study's switch, off by default: split every U span that starts within `reach` cm (of
-   * outline, from the corner) of either end into `factor` equal spans, by knot insertion into the
+   * Split every U span that starts within `reach` cm (of outline, from the corner) of either end
+   * into `factor` equal spans, by knot insertion into the
    * plan map, the foot row and the row laws. The plan, G0 and the seams' parametrisation are
    * unchanged (insertion is exact); only the fill's resolution near the corners grows. `double`
    * also raises each of U's simple knots inside the window to multiplicity 2 (C1 there: the
-   * ring's normal is only C1 across its knots).
+   * ring's normal is only C1 across its knots). Default `FILL_REFINE` within `FILL_REFINE_REACH`
+   * (clean-fills.ts); `'off'` is round 4's fill on the ring's own U.
    */
-  readonly refine?: { readonly factor: number; readonly reach: number; readonly double?: boolean };
+  readonly refine?:
+    | { readonly factor: number; readonly reach: number; readonly double?: boolean }
+    | 'off';
 }
 
 /** The knots `refine` inserts into U (`HeightsOptions.refine`). */
@@ -257,7 +260,9 @@ export function heightsOf(band: NurbsSurface, O: NurbsCurve<2>, o: HeightsOption
     study: { ties: 'plan', ...(o.blend !== undefined ? { blend: o.blend } : {}) },
   });
   const { sN, sT } = base;
-  const ins = o.refine ? refineInsertions(base.surface.u, sN, sT, o.halfLength, o.refine) : [];
+  const refine = o.refine ?? { factor: FILL_REFINE, reach: FILL_REFINE_REACH };
+  const ins =
+    refine === 'off' ? [] : refineInsertions(base.surface.u, sN, sT, o.halfLength, refine);
   const net = ins.length > 0 ? refineKnotsSurface(base.surface, 'u', ins) : base.surface;
   const U = net.u;
   const W = net.v;

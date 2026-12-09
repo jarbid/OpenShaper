@@ -803,7 +803,7 @@ Run with `PATCH_PART=stringer`, `m3a` and `m3b` in `clean-heights.measure.test.t
   - So the failure is not confined to `cornerZone`. It reaches 2.4 cm at the nose and 2.0 cm at the tail on the deck.
   - The approach table's "angle × distance" column is confounded by where each sample falls between the Greville points. The miss/perp split is the reading to use.
 - **The corners (M).**
-  - Each corner has a limit normal, the same along rays at 5 to 85 degrees, but it is not the ring's (§8.2 refuted).
+  - Each corner has a limit normal, the same along rays at 5 to 85 degrees, but it is not the ring's (§8.2 refuted). **Corrected (§11.4):** that is resolution. Under U refinement the limit normal approaches the ring's (0.001 degrees at ×8) and the redundancy falls to 2e-4 degrees.
   - Each dropped equation's miss is the corner's redundancy: 2.0 to 3.2 degrees at the nose and 0.04 to 0.16 at the tail, whichever chain is solved first.
   - Reversing the order changes the heights by at most 1.3e-5 cm.
 - **The body (M).**
@@ -992,3 +992,130 @@ Owner decision 2026-12-09: the stringer is smooth; the authored vee crease is no
 - Today's mesh's vertex offset of about 2e-3 cm from the panels, the floor in item 3, is not traced to its source.
 - Whether the bottom's curvature strip at the foot (item 4) is designed or an artefact of the legacy sections: that is the owner's call.
 - The corner device and the limit normals, pending the OCCT probe.
+
+## 11. The design as it stands after stage 1b
+
+Round 6 (2026-12-09). The table below is `gates.md` from `PATCH_PART=vizfills`, inserted unedited. The ladder is from `PATCH_PART=r6ladder`. Both are in `clean-heights.measure.test.ts`. Marked M, A or P.
+
+### 11.1 The pieces
+
+- **The ring.** The band around the outline, built on K in u. It is frozen since round 4 with the device options: `footTie: 'g1'`, `footTangent: true`. Its normal is only C1 across K's knots (A, §10.2).
+- **The plan map.** The Coons map of the foot loop. Its end blends are C2 steps that vanish `FILL_BLEND` (6) cm of outline from each corner. It is fixed before any height is solved. The corners are 180-degree corners, where the partials are collinear and the normal is singular.
+- **The fills.** Bicubic, heights only, on U × W.
+  - U is the ring's K cut at the corners, refined near them (below). W is mirrored, with a triple knot at the stringer.
+  - **To the ring:** G0 exact on all four sides; G1 by collocation, exact at the Greville points and bounded between them.
+  - **Inside:** C2 in u, C2 in w away from the stringer.
+- **The refinement.** Exact knot insertion into the plan net, the foot row and the row laws. Every U span starting within `FILL_REFINE_REACH` (3) cm of a corner is split into `FILL_REFINE` (4). The plan, G0 and the seam parametrisation are unchanged.
+- **The stringer.** G1, level across: the target is `h_x P_x,w`. It is C0 in parameter at the triple knot and G1 in geometry.
+- **The feet.** The fills meet the ring at its deck and tuck feet. The tie is G1, not G2 (owner).
+
+### 11.2 Defaults and options (clean-heights.ts)
+
+- **Defaults:** `refine` at `FILL_REFINE` within `FILL_REFINE_REACH`, and `stringer: 'smooth'`.
+- **Options that reproduce round 4:** `refine: 'off'` and `stringer: 'authored'`.
+  - M: m3b, run with both set, prints a text identical to the run before the defaults changed, once its three timing lines are stripped (`diff` is empty).
+- **Other options:** `across: 'free'`, `first: 'columns'`, `blend`, and `refine: {factor, reach, double}` for studies.
+- **The fast test** (`clean-heights.test.ts`) runs on the defaults. It checks:
+  - G0 on four sides;
+  - the plan equal to the unrefined plan map's to 1e-9;
+  - row 1 exact at every refined Greville point;
+  - the stringer under 1e-6 degrees;
+  - the solid closing.
+
+### 11.3 The Shortboard's gates on the defaults (M, one run)
+
+| Gate                                                                                                                       | Value                                                                                    | Budget      | Met         |
+| -------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- | ----------- | ----------- |
+| folds (flips + plan-wrong), corner zones included, deck / bottom                                                           | 0 / 0                                                                                    | 0           | met         |
+| containment, samples outside, deck / bottom                                                                                | 0 / 0                                                                                    | 0           | met         |
+| G0 along the foot, all four seams (cm), deck / bottom                                                                      | 8.55e-14 / 8.59e-14                                                                      | 1e-9        | met         |
+| solid closure: the fills share the ring corners, every seam G0 as above, deck over bottom (least deck - bottom inside, cm) | corners shared; 5.99e-1                                                                  | shared, > 0 | met         |
+| side-seam G1 outside cornerZone, deck nose (deg)                                                                           | 3.36e-2                                                                                  | 0.05        | met         |
+| side-seam G1 outside cornerZone, deck tail (deg)                                                                           | 1.38e-2                                                                                  | 0.05        | met         |
+| side-seam G1 outside cornerZone, bottom nose (deg)                                                                         | 2.43e-2                                                                                  | 0.05        | met         |
+| side-seam G1 outside cornerZone, bottom tail (deg)                                                                         | 5.75e-3                                                                                  | 0.05        | met         |
+| stringer G1, kink outside the corner zones (deg), deck / bottom                                                            | 7.25e-11 / 3.26e-12                                                                      | 0.05        | met         |
+| body against the authored panel, deck (cm)                                                                                 | -2.71e-3                                                                                 | 0.005       | met         |
+| body against the authored panel, bottom (cm)                                                                               | -6.37e-3                                                                                 | 0.005       | **not met** |
+| E6 tail stations, deck, largest abs(fill - authored) within 3 cm of the edge, corner zones included (cm)                   | -2.67e-3 (tail x 60)                                                                     | 0.03        | met         |
+| E6 nose stations, deck, largest abs(fill - authored) within 3 cm of the edge, corner zones included (cm)                   | -2.10e-2 (nose tip - 0.5)                                                                | 0.03        | met         |
+| the nose end, E6 nose tip - 0.5, deck (cm)                                                                                 | -2.10e-2                                                                                 | 0.03        | met         |
+| E6 tail stations, bottom, largest abs(fill - authored) within 3 cm of the edge, corner zones included (cm)                 | 4.73e-3 (tail x 60)                                                                      | 0.03        | met         |
+| E6 nose stations, bottom, largest abs(fill - authored) within 3 cm of the edge, corner zones included (cm)                 | -1.97e-2 (nose tip - 0.5)                                                                | 0.03        | met         |
+| the nose end, E6 nose tip - 0.5, bottom (cm)                                                                               | -1.97e-2                                                                                 | 0.03        | met         |
+| thickness less the authored panels, tail x 0.1, inside both fills (cm; the 1/8 mesh's rays beside)                         | no point inside both fills                                                               | 0.03        | reported    |
+| thickness less the authored panels, tail x 0.1, ring only (cm; rays beside)                                                | -4.72e-2 (61 points; ours less the rays -2.30e-2)                                        | 0.03        | **not met** |
+| thickness less the authored panels, tail x 0.5, inside both fills (cm; the 1/8 mesh's rays beside)                         | -1.46e-3 (58 points; ours less the rays -4.27e-3)                                        | 0.03        | met         |
+| thickness less the authored panels, tail x 1, inside both fills (cm; the 1/8 mesh's rays beside)                           | -1.41e-3 (60 points; ours less the rays -3.61e-3)                                        | 0.03        | met         |
+| thickness less the authored panels, tail x 2, inside both fills (cm; the 1/8 mesh's rays beside)                           | -1.43e-3 (60 points; ours less the rays -3.14e-3)                                        | 0.03        | met         |
+| thickness less the authored panels, tail x 3, inside both fills (cm; the 1/8 mesh's rays beside)                           | -1.47e-3 (60 points; ours less the rays -2.05e-3)                                        | 0.03        | met         |
+| thickness less the authored panels, 1 mm in along the tail, inside both fills (cm; rays beside)                            | 1.22e-3 (47 points; ours less the rays -1.11e-2)                                         | 0.03        | met         |
+| thickness less the authored panels, 1 mm in along the tail, ring only (cm; rays beside)                                    | -1.94e-2 (117 points; ours less the rays -9.45e-3)                                       | 0.03        | met         |
+| curvature jump outside cornerZone, deck w=0 / ring + (/cm)                                                                 | 1.54e+2 at x 186.42 y 0.47; 1.00 cm from the nose corner, 185.07 cm from the tail corner | reported    | reported    |
+| curvature jump outside cornerZone, deck u=sN / nose (/cm)                                                                  | wholly inside cornerZone                                                                 | reported    | reported    |
+| curvature jump outside cornerZone, deck u=sT / tail (/cm)                                                                  | 2.41e+1 at x 0.10 y -0.01; 187.29 cm from the nose corner, 5.78 cm from the tail corner  | reported    | reported    |
+| curvature jump outside cornerZone, bottom w=0 / ring + (/cm)                                                               | 7.78e+1 at x 186.43 y 0.52; 1.00 cm from the nose corner, 185.13 cm from the tail corner | reported    | reported    |
+| curvature jump outside cornerZone, bottom u=sN / nose (/cm)                                                                | wholly inside cornerZone                                                                 | reported    | reported    |
+| curvature jump outside cornerZone, bottom u=sT / tail (/cm)                                                                | 9.33e+0 at x 0.59 y 4.60; 186.85 cm from the nose corner, 1.32 cm from the tail corner   | reported    | reported    |
+| the fill's build, deck: time (ms), controls                                                                                | 108 ms; 133 x 35                                                                         | reported    | reported    |
+| the fill's build, bottom: time (ms), controls                                                                              | 89 ms; 133 x 35                                                                          | reported    | reported    |
+
+- **Not met.**
+  - The bottom's body: -6.4e-3 cm against 5e-3, at x 35.5. It is the tuck-foot strip (§10.2, item 4), which the owner has yet to decide.
+  - The ring-only thickness at x 0.1 against the authored panels: -4.7e-2 cm against 0.03. There the authored panels are not today's surface either: ours less the 1/8 mesh's rays is -2.3e-2.
+
+### 11.4 The refinement ladder (M)
+
+Each end is refined ×1, ×2, ×4 and ×8 within 3 cm. The jump is |κ_fill − κ_ring| across the side seam.
+
+| End         | G1 outside cornerZone, ×1 / ×2 / ×4 / ×8 (deg) | Jump peak outside cornerZone (/cm), at cm | Inside cornerZone, 0.05-0.1 / 0.1-0.25 / 0.25-0.5 / 0.5-1 cm, ×4 → ×8 (/cm) | Width over 10 /cm, ×4 / ×8 (cm) | Authored panel's κ across there (/cm) | Rule            |
+| ----------- | ---------------------------------------------- | ----------------------------------------- | --------------------------------------------------------------------------- | ------------------------------- | ------------------------------------- | --------------- |
+| Deck nose   | 2.69 / 0.099 / 0.034 / 0.013                   | 91, 143, 154, 152 at 1.00-1.03            | 1.22e4 / 6.0e3 / 3.0e3 / 3.6e3 → 1.24e4 / 6.1e3 / 3.0e3 / 3.6e3             | 0.71 / 0.35                     | -0.09                                 | settles (-1.3%) |
+| Deck tail   | 0.168 / 0.020 / 0.014 / 0.014                  | 10.6, 10.7, 10.7, 10.7 at 1.01-1.05       | 183 / 30 / 8.0 / 10.7 → 185 / 29 / 8.1 / 10.7                               | 0.66 / 0.66                     | -0.025                                | settles (-0.1%) |
+| Bottom nose | 2.04 / 0.070 / 0.024 / 0.014                   | 52, 75, 78, 78 at 1.00-1.01               | 1.05e4 / 5.4e3 / 2.7e3 / 3.0e3 → 1.05e4 / 5.4e3 / 2.7e3 / 3.0e3             | 0.32 / 0.32                     | 0.007                                 | settles (+0.1%) |
+| Bottom tail | 0.034 / 0.006 / 0.006 / 0.006                  | 3.5 at every factor, at 1.00-1.02         | 16 / 10 / 6.3 / 4.4 → 16 / 10 / 6.3 / 4.5                                   | 0 / 0                           | -4e-4                                 | settles (0.0%)  |
+
+- **Every end settles**, so ×4 is the default at every end, the same rule at each.
+- **The side seam's peak sits at the edge of `cornerZone` and is the fill's curvature.** At the nose, κ_fill is -154 and κ_ring -0.14 on the deck. At the tail, the peak is the ring's: κ_ring -10.1 (deck) and 3.5 (bottom).
+- **Inside `cornerZone` the jump is far larger at the nose, but it is settled.**
+  - It is 3.0e3 to 1.2e4 /cm from 0.05 to 1 cm, constant from ×4 to ×8 to 3%. That is a radius of a few micrometres, reported and not gated.
+  - Only within 0.05 cm of the corner point does the reading grow with refinement (5e4 to 4e5 /cm). That is the singular point itself.
+- **The growth does not track the corner redundancy (M).**
+  - The dropped corner equations' G1 falls 2.34, 0.37, 0.015 and 2.2e-4 degrees at the deck nose, from ×1 to ×8. The bottom nose falls 2.02 to 1.6e-4.
+  - The fill's limit normal along the 85-degree ray at t = 1e-6 approaches the ring's: 4.6, 0.74, 0.031 and 0.001 degrees on the deck nose.
+  - So the corners' four equations are consistent in the limit. Round 4's disagreement was resolution, and the jumps settle while the redundancy falls ten-thousandfold.
+- **The ends' own seam grows (M, outside the rule's letter).** At the tail's u = sT seam, from ×4 to ×8:
+  - the deck goes from 24 to 92 /cm: the fill reaches -106 at 1.0 cm, where ×4's 24 /cm is the ring's tip;
+  - the bottom goes from 9.3 to 30 /cm.
+  - On ×4, the default, they are 24 /cm (the ring's) and 9.3 /cm.
+- **Today's mesh cannot give a curvature reading.** It is linear between its rows, so the authored column reads the board's definition directly.
+
+### 11.5 Measured, argued, not tested
+
+- **Measured.** Everything in §11.3 and §11.4, the empty m3b diff, and the 3D page's file (`viz-fills.json`).
+  - Rings: device ring, three boards.
+  - Fills: the Shortboard's two, 400 × 41, u from the nose corner to the tail corner.
+  - Gate records: from the same run.
+  - Every grid decodes to nu × nv × 3 Int16.
+  - At the four 180-degree corners no cell of the fills' grid has zero area. The corner vertex's mean of its grid-triangle normals is 31 degrees (deck nose), 29 (bottom nose), 6.3 (deck tail) and 0.6 (bottom tail) from the ring's normal.
+- **Argued.**
+  - The ladder's h^2 rate comes from the ring's C1 normal.
+  - The strip at the bottom's foot (§10.2) explains the body miss.
+- **Not tested.**
+  - The fish and the swallow fills, and the round-tail family (round 7).
+  - A reach other than 3 cm.
+  - G2 ties.
+  - The corner device and limit normals (the OCCT probe).
+  - The ring's x 0.1 thickness against today's rail.
+
+### 11.6 Decided, and still the owner's
+
+- **Decided by the owner.**
+  - The stringer is smooth; the authored vee crease is not copied.
+  - The foot tie is G1, not G2.
+  - Thickness is read against the authored panels at 0.03 cm, with the mesh reading beside it.
+- **Still the owner's call.**
+  - Whether the bottom's tuck-foot strip is copied (the bottom body gate depends on it).
+  - Constant versus per-column lambda.
+  - G2 across the seams.
+  - What to accept inside `cornerZone`, where the nose's jump is 3e3 to 1.2e4 /cm.

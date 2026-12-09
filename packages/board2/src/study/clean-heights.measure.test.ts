@@ -15,12 +15,18 @@
  * - `r5a`, `r5c`, `r5d`, `r5e` (round 5, section 10): the fill's U refined near the corners and
  *   the seams' curvature jumps; today's mesh at finer face sizes against the rays; the authored
  *   bottom at x 28 to 38; the smooth stringer's G1 and its price against the authored bottom.
+ * - `r6ladder` (round 6, section 11): x1 to x8 near the corners, per end: G1, the curvature jump
+ *   across the side seam (outside and inside cornerZone), its width, the authored panel's
+ *   curvature there, the corners' redundancy and limit normals; the settle-or-grow rule.
+ * - `vizfills` (round 6, section 11): the Shortboard's gate table on the defaults (`gates.md`)
+ *   and, from the same run, the 3D page's file `viz-fills.json`: the three boards' rings (device
+ *   ring), the Shortboard's two fills, and the gate rows.
  * - `m3a`: the heights-only fill (clean-heights.ts) on the pebble, device ring, 64 and 128 spans:
  *   folds, containment, the seams (G0, G1, G2), the collocations' condition and the corners'
  *   redundancy, the corners approached along each edge and along rays, the stringer, volume and
  *   area against the closed forms, the distance to the pebble. Gated as section 8.6.
  */
-import { appendFileSync, mkdirSync } from 'node:fs';
+import { appendFileSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
   boundaryContinuity,
@@ -60,6 +66,7 @@ import { lawsFromKeys, railsAlong } from '../trim/keys';
 import { buildLoop } from '../trim/loop';
 import { loopDefOf } from '../trim/outline';
 import { buildTrimMesh } from '../trim/solid';
+import { pack, ringVizRecords } from './test-support/clean-viz';
 
 const study = describe.skipIf(process.env.COMPILE_STUDY !== '1');
 const PART = process.env.PATCH_PART ?? 'm3a';
@@ -884,7 +891,7 @@ function againstAuthored(
   H: Height,
   xTip: number,
   half: number,
-): { lines: string[]; body: number } {
+): { lines: string[]; body: number; stations: { name: string; max: number }[] } {
   const us = uGrid(F.sN, F.sT, 1200);
   const ws: number[] = Array.from({ length: 201 }, (_, j) => (0.5 * j) / 200);
   for (let q = 0; q <= 40; q++) ws.push(10 ** (-6 + (5 * q) / 40) * 0.5);
@@ -979,7 +986,7 @@ function againstAuthored(
       )
       .join('; ')}`,
   ];
-  return { lines, body };
+  return { lines, body, stations: stations.map(([name], k) => ({ name, max: st[k]!.max })) };
 }
 
 study('the heights-only fill: M3b, the Shortboard', () => {
@@ -1020,8 +1027,10 @@ study('the heights-only fill: M3b, the Shortboard', () => {
           height: H,
           halfLength: half,
           across: lawGradient(H),
-          // round 4's reading, reproducible: the authored crease held (round 5 reads the smooth default)
+          // round 4's reading, reproducible: the authored crease held and the ring's own U (the
+          // defaults since rounds 5 and 6 are the smooth stringer and the refined U)
           stringer: 'authored',
+          refine: 'off',
         };
         const F = heightsOf(band, rr.pb.O, base);
         fills.push(F);
@@ -1425,7 +1434,7 @@ study('round 5: the Shortboard ends', () => {
         for (const [factor, double] of runs) {
           const F = heightsOf(band, rr.pb.O, {
             ...base(which),
-            ...(factor > 1 || double ? { refine: { factor, reach: R5_REACH, double } } : {}),
+            refine: factor > 1 || double ? { factor, reach: R5_REACH, double } : 'off',
           });
           const U = F.surface.u;
           const L = U.knots.length;
@@ -1888,6 +1897,579 @@ study('round 5: the Shortboard ends', () => {
           `bottom body (end blends 0) against the authored height: smooth ${e2(w.v)} cm at ${w.at}; smooth without the band |y| < ${band0} cm ${e2(wo.v)} cm at ${wo.at}; authored crease ${e2(wa.v)} cm at ${wa.at}`,
         );
       }
+    },
+    3_600_000,
+  );
+});
+
+// ---------------------------------------------------------------------------------------------
+// Round 6: the refinement ladder (docs/design/clean-ends.md, section 11)
+// ---------------------------------------------------------------------------------------------
+
+/** The ladder's jump threshold for a peak's width (/cm), and the bins inside cornerZone (cm from the corner). */
+const R6_WIDTH_JUMP = 10;
+const R6_BINS = [0.05, 0.1, 0.25, 0.5, 1];
+/** The decision rule: an end settles when its x8 peak is within this fraction of its x4 peak. */
+const R6_SETTLE = 0.1;
+
+/** The authored panel's curvature across the foot at s: d2z/dn2 along the fill's inward across direction (central, step `R5_FD[1]`). */
+function authoredAcross(F: Heights, H: Height, s: number): number {
+  const d = surfaceDerivatives(F.surface, s, 0, 1);
+  const l = Math.hypot(d.Su.x, d.Su.y);
+  const [tx, ty] = [d.Su.x / l, d.Su.y / l];
+  let [nx, ny] = [-ty, tx];
+  if (nx * d.Sv.x + ny * d.Sv.y < 0) [nx, ny] = [-nx, -ny];
+  const h = R5_FD[1]!;
+  const z = (t: number): number => H(d.S.x + t * nx, d.S.y + t * ny);
+  return (z(h) - 2 * z(0) + z(-h)) / (h * h);
+}
+
+interface LadderEnd {
+  readonly g1: number;
+  readonly peak: number;
+  readonly peakAt: number;
+  readonly width: number;
+  readonly fill: number;
+  readonly ring: number;
+  readonly authored: number;
+  readonly inside: number;
+  readonly insideAt: number;
+  readonly bins: readonly number[];
+}
+
+/** One end (0 nose, 1 tail) of a seam: the ladder's readings (round 6, item 1). */
+function ladderEnd(band: NurbsSurface, F: Heights, S: Seam, e: number, H: Height): LadderEnd {
+  const p = S.profile;
+  const k = p.curvatureMismatch;
+  let top = -1;
+  let inn = -1;
+  const bins = R6_BINS.map(() => 0);
+  for (let i = 0; i < k.length; i++) {
+    if (S.end[i] !== e) continue;
+    const d = S.dist[i]!;
+    if (d >= CLEAN_BUDGET.cornerZone) {
+      if (top < 0 || k[i]! > k[top]!) top = i;
+    } else {
+      if (inn < 0 || k[i]! > k[inn]!) inn = i;
+      const b = R6_BINS.findIndex((x) => d < x);
+      if (b > 0) bins[b - 1] = Math.max(bins[b - 1]!, k[i]!);
+    }
+  }
+  // the width: the contiguous run of samples around the peak over the threshold, as distance from the corner
+  let [lo, hi] = [top, top];
+  const over = (i: number): boolean =>
+    i >= 0 && i < k.length && S.end[i] === e && k[i]! > R6_WIDTH_JUMP;
+  while (over(lo - 1)) lo--;
+  while (over(hi + 1)) hi++;
+  const width = top >= 0 && k[top]! > R6_WIDTH_JUMP ? Math.abs(S.dist[hi]! - S.dist[lo]!) : 0;
+  const c = acrossCurvatures(band, F, S.name, p.t[top]!);
+  return {
+    g1: S.ends[e]!.out,
+    peak: k[top]!,
+    peakAt: S.dist[top]!,
+    width,
+    fill: c.fill,
+    ring: c.ring,
+    authored: authoredAcross(F, H, p.t[top]!),
+    inside: inn < 0 ? NaN : k[inn]!,
+    insideAt: inn < 0 ? NaN : S.dist[inn]!,
+    bins,
+  };
+}
+
+study('round 6: the refinement ladder', () => {
+  it.skipIf(PART !== 'r6ladder')(
+    'x1, x2, x4, x8 within 3 cm of each corner: G1, the curvature jump and its width, per end',
+    () => {
+      const out = 'r6ladder.txt';
+      const { rr, sec, half, band, base } = shortboardSetup();
+      emit(
+        out,
+        `Shortboard, device ring, smooth stringer; refinement within ${R5_REACH} cm of each corner; the jump |kappa_fill - kappa_ring| across the side seam (w = 0; w = 1 is its mirror); width: the run around the peak over ${R6_WIDTH_JUMP} /cm; inside-zone bins (cm from the corner) ${R6_BINS.join(', ')}; the authored panel's d2z/dn2 at the peak's s (the board's definition; today's mesh is linear between its rows, too coarse for a curvature reading)`,
+      );
+      const verdict: string[] = [];
+      for (const which of ['deck', 'bottom'] as const) {
+        const H: Height = (x, y) => sec.height(which, x, y);
+        const peaks: number[][] = [[], []];
+        const endPeaks: number[][] = [[], []];
+        for (const factor of R5_FACTORS) {
+          const F = heightsOf(band, rr.pb.O, {
+            ...base(which),
+            refine: factor > 1 ? { factor, reach: R5_REACH } : 'off',
+          });
+          const seams = seamsOf(F);
+          const red = redundancyOf(band, F);
+          emit(
+            out,
+            `\n## ${which} x${factor}: ${F.surface.u.count} x ${F.surface.v.count} controls; corner redundancy: ${red}`,
+          );
+          for (const l of raysOf(band, F).filter((x) => x.includes('+ rays')))
+            emit(out, `  limit normal:${l}`);
+          for (const e of [0, 1]) {
+            const r = ladderEnd(band, F, seams[0]!, e, H);
+            peaks[e]!.push(r.peak);
+            const name = e === 0 ? 'nose' : 'tail';
+            emit(
+              out,
+              `  ${name}: G1 outside cornerZone ${e2(r.g1)} deg (${r.g1 <= CLEAN_BUDGET.g1Degrees ? 'met' : 'NOT met'}); jump peak outside ${e2(r.peak)} /cm at ${f(r.peakAt, 3)} cm (kappa across: fill ${e2(r.fill)}, ring ${e2(r.ring)}, authored panel ${e2(r.authored)}); width over ${R6_WIDTH_JUMP} /cm ${f(r.width, 3)} cm; inside cornerZone max ${e2(r.inside)} at ${f(r.insideAt, 4)} cm, by bin ${r.bins.map(e2).join(' / ')}`,
+            );
+            // the end seam that meets this end (the tail's u = sT; the nose's u = sN lies inside cornerZone)
+            const es = seams[e === 0 ? 2 : 3]!;
+            let m = 0;
+            let at = 0;
+            for (let i = 0; i < es.profile.t.length; i++)
+              if (es.dist[i]! >= CLEAN_BUDGET.cornerZone && es.profile.curvatureMismatch[i]! > m)
+                [m, at] = [es.profile.curvatureMismatch[i]!, es.dist[i]!];
+            endPeaks[e]!.push(m);
+            emit(
+              out,
+              `    ${es.name}: jump outside cornerZone ${e2(m)} /cm at ${f(at, 3)} cm from a corner`,
+            );
+          }
+        }
+        for (const e of [0, 1]) {
+          const [p4, p8] = [peaks[e]![2]!, peaks[e]![3]!];
+          const [q4, q8] = [endPeaks[e]![2]!, endPeaks[e]![3]!];
+          const settles = Math.abs(p8 - p4) <= R6_SETTLE * p4;
+          verdict.push(
+            `${which} ${e === 0 ? 'nose' : 'tail'}: side-seam peak x4 ${e2(p4)}, x8 ${e2(p8)} (${f((100 * (p8 - p4)) / p4, 1)}%): ${settles ? 'SETTLES' : 'GROWS'}; end seam x4 ${e2(q4)}, x8 ${e2(q8)} (${q4 > 0 ? f((100 * (q8 - q4)) / q4, 1) : 'n/a'}%)`,
+          );
+        }
+      }
+      emit(
+        out,
+        `\n## the rule (settles: x8 within ${100 * R6_SETTLE}% of x4)\n${verdict.join('\n')}`,
+      );
+      void half;
+    },
+    3_600_000,
+  );
+});
+
+// ---------------------------------------------------------------------------------------------
+// Round 6: the gate table on the defaults, and the 3D page's data, from one run
+// ---------------------------------------------------------------------------------------------
+
+/** The fills' grid for the 3D page: along u (nose to tail) and across w (odd: the stringer is a sampled row). */
+const VIZ_NU = 400;
+const VIZ_NW = 41;
+/** The finest of item 3's meshes (round 5), read beside the thickness gate. */
+const VIZ_MESH = 8;
+/** A grid cell whose two triangles together have less area than this (cm^2) counts as zero area. */
+const VIZ_ZERO_AREA = 1e-10;
+/** The boards in the page's file: the Shortboard with its fills, the others rings only (fills are stage 2). */
+const VIZ_BOARDS = ['shortboard', 'fish-shortboard', 'swallow-shortboard'];
+
+interface GateRow {
+  readonly name: string;
+  readonly value: string;
+  readonly budget: string;
+  /** null: reported, not gated. */
+  readonly met: boolean | null;
+}
+
+study('round 6: the gate table and the 3D page', () => {
+  it.skipIf(PART !== 'vizfills')(
+    "the Shortboard's gates on the defaults, and the rings and fills for the 3D page",
+    () => {
+      const rows: GateRow[] = [];
+      const row = (name: string, value: string, budget: string, met: boolean | null): void => {
+        rows.push({ name, value, budget, met });
+      };
+      const { board, rr, to, sec, half, band, base } = shortboardSetup();
+      const loop = planLoopOf(board);
+      const fills = (['deck', 'bottom'] as const).map((w) => heightsOf(band, rr.pb.O, base(w)));
+      const [deck, bottom] = fills as [Heights, Heights];
+      const seams = fills.map(seamsOf);
+      const both = (fn: (F: Heights, k: number) => number): number[] => fills.map(fn);
+      const g1 = CLEAN_BUDGET.g1Degrees;
+
+      // folds, containment, G0, closure
+      const folds = both((F) => foldsOf(F, half).outside);
+      row(
+        'folds (flips + plan-wrong), corner zones included, deck / bottom',
+        folds.join(' / '),
+        '0',
+        folds.every((x) => x === 0),
+      );
+      const contain = both((F) => containFace(F.which, F.surface, loop, 400, 120).outside);
+      row(
+        'containment, samples outside, deck / bottom',
+        contain.join(' / '),
+        '0',
+        contain.every((x) => x === 0),
+      );
+      const g0 = seams.map((ss) => Math.max(...ss.map((x) => x.gap)));
+      row(
+        'G0 along the foot, all four seams (cm), deck / bottom',
+        g0.map(e2).join(' / '),
+        '1e-9',
+        g0.every((x) => x <= 1e-9),
+      );
+      {
+        let least = Infinity;
+        for (const u of uGrid(deck.sN, deck.sT, 400))
+          for (let j = 1; j < 20; j++) {
+            const w = (0.5 * j) / 20;
+            least = Math.min(
+              least,
+              surfacePoint(deck.surface, u, w).z - surfacePoint(bottom.surface, u, w).z,
+            );
+          }
+        const shared = deck.sN === bottom.sN && deck.sT === bottom.sT;
+        row(
+          'solid closure: the fills share the ring corners, every seam G0 as above, deck over bottom (least deck - bottom inside, cm)',
+          `${shared ? 'corners shared' : 'CORNERS DIFFER'}; ${e2(least)}`,
+          'shared, > 0',
+          shared && least > 0 && g0.every((x) => x <= 1e-9),
+        );
+      }
+      // side-seam G1 at the four ends
+      for (const [k, F] of fills.entries())
+        for (const [e, end] of [
+          [0, 'nose'],
+          [1, 'tail'],
+        ] as const) {
+          const a = seams[k]![0]!.ends[e]!.out;
+          row(`side-seam G1 outside cornerZone, ${F.which} ${end} (deg)`, e2(a), `${g1}`, a <= g1);
+        }
+      // the stringer
+      const kinks = both((F) => {
+        let m = 0;
+        for (const u of uGrid(F.sN, F.sT)) {
+          if (Math.min(u - F.sN, F.sT - u) * half < CLEAN_BUDGET.cornerZone) continue;
+          m = Math.max(
+            m,
+            angleOf(normalOf(F.surface, u, 0.5, 'left'), normalOf(F.surface, u, 0.5, 'right')),
+          );
+        }
+        return m;
+      });
+      row(
+        'stringer G1, kink outside the corner zones (deg), deck / bottom',
+        kinks.map(e2).join(' / '),
+        `${g1}`,
+        kinks.every((x) => x <= g1),
+      );
+      // against the authored panels: the body and E6
+      const A = fills.map((F) => againstAuthored(F, (x, y) => sec.height(F.which, x, y), to, half));
+      for (const [k, F] of fills.entries()) {
+        const b = A[k]!.body;
+        row(
+          `body against the authored panel, ${F.which} (cm)`,
+          e2(b),
+          `${CLEAN_BUDGET.curveFit}`,
+          Math.abs(b) <= CLEAN_BUDGET.curveFit,
+        );
+      }
+      for (const [k, F] of fills.entries()) {
+        const st = A[k]!.stations;
+        for (const zone of ['tail', 'nose'] as const) {
+          const zs = st.filter((x) => x.name.startsWith(zone));
+          const worst = zs.reduce((m, x) => (Math.abs(x.max) > Math.abs(m.max) ? x : m), zs[0]!);
+          row(
+            `E6 ${zone} stations, ${F.which}, largest abs(fill - authored) within 3 cm of the edge, corner zones included (cm)`,
+            `${e2(worst.max)} (${worst.name})`,
+            `${CLEAN_BUDGET.endThickness}`,
+            Math.abs(worst.max) <= CLEAN_BUDGET.endThickness,
+          );
+        }
+        const tip = st.find((x) => x.name === 'nose tip - 0.5')!;
+        row(
+          `the nose end, E6 nose tip - 0.5, ${F.which} (cm)`,
+          e2(tip.max),
+          `${CLEAN_BUDGET.endThickness}`,
+          Math.abs(tip.max) <= CLEAN_BUDGET.endThickness,
+        );
+      }
+
+      // thickness against the authored panels, the finest mesh's rays beside
+      const K = kernelOf(board, false);
+      const plus = railsAlong(board.rails.plus);
+      const minus = board.rails.minus !== undefined ? railsAlong(board.rails.minus) : plus;
+      const fine = (() => {
+        const l = buildLoop(loopDefOf(board.outline, board.corners), {
+          spacingMax: TRIM.spacingMax / VIZ_MESH,
+        });
+        return buildTrimMesh(
+          l,
+          lawsFromKeys(l, plus, minus),
+          K.built.panels,
+          TRIM.viewGrid / VIZ_MESH,
+          {
+            deckRows: TRIM.deckRows * VIZ_MESH,
+            tuckRows: TRIM.tuckRows * VIZ_MESH,
+          },
+        );
+      })();
+      const ray = rayCaster(fine.positions, fine.indices);
+      const zDeck = heightOver(deck.surface, [deck.sN, deck.sT, 0, 0.5]);
+      const zBottom = heightOver(bottom.surface, [bottom.sN, bottom.sT, 0, 0.5]);
+      const zRingTop = heightOver(band, [0, 1, 1, 2], 2000, 40);
+      const zRingBottom = heightOver(band, [0, 1, 2, 3], 2000, 40);
+      const authored = (x: number, y: number): number =>
+        sec.height('deck', x, Math.abs(y)) - sec.height('bottom', x, Math.abs(y));
+      const ours = (x: number, y: number): { t: number | null; fills: boolean } => {
+        const ay = Math.abs(y);
+        const td = zDeck(x, ay);
+        const tb = zBottom(x, ay);
+        const top = td ?? zRingTop(x, ay);
+        const bot = tb ?? zRingBottom(x, ay);
+        return {
+          t: top !== null && bot !== null ? top - bot : null,
+          fills: td !== null && tb !== null,
+        };
+      };
+      const d = rr.half.dense;
+      let xTail = Infinity;
+      for (const x of d.x) xTail = Math.min(xTail, x);
+      const widthAt = (x0: number): number => {
+        let w = 0;
+        for (let j = 1; j < d.x.length; j++) {
+          const [xa, xb] = [d.x[j - 1]!, d.x[j]!];
+          if ((xa - x0) * (xb - x0) <= 0 && xa !== xb)
+            w = Math.max(w, d.y[j - 1]! + ((x0 - xa) / (xb - xa)) * (d.y[j]! - d.y[j - 1]!));
+        }
+        return w;
+      };
+      const budgetT = CLEAN_BUDGET.endThickness;
+      const readAt = (
+        pts: [number, number][],
+        ringOnly: boolean,
+      ): { a: number; r: number; n: number } => {
+        let [a, r, n] = [0, 0, 0];
+        for (const [x, y] of pts) {
+          const o = ours(x, y);
+          if (o.t === null || o.fills === ringOnly) continue;
+          n++;
+          const dv = o.t - authored(x, y);
+          if (Math.abs(dv) > Math.abs(a)) a = dv;
+          const t = ray(x, y);
+          if (t !== null && Math.abs(o.t - (t.top - t.bottom)) > Math.abs(r))
+            r = o.t - (t.top - t.bottom);
+        }
+        return { a, r, n };
+      };
+      for (const dx of [0.1, 0.5, 1, 2, 3]) {
+        const x = xTail + dx;
+        const w = widthAt(x);
+        const pts = Array.from({ length: 61 }, (_, k): [number, number] => [
+          x,
+          ((w - 0.1) * k) / 60,
+        ]);
+        const t = readAt(pts, false);
+        row(
+          `thickness less the authored panels, tail x ${dx}, inside both fills (cm; the 1/${VIZ_MESH} mesh's rays beside)`,
+          t.n === 0
+            ? 'no point inside both fills'
+            : `${e2(t.a)} (${t.n} points; ours less the rays ${e2(t.r)})`,
+          `${budgetT}`,
+          t.n === 0 ? null : Math.abs(t.a) <= budgetT,
+        );
+        if (dx === 0.1) {
+          const rg = readAt(pts, true);
+          row(
+            `thickness less the authored panels, tail x 0.1, ring only (cm; rays beside)`,
+            `${e2(rg.a)} (${rg.n} points; ours less the rays ${e2(rg.r)})`,
+            `${budgetT}`,
+            rg.n === 0 ? null : Math.abs(rg.a) <= budgetT,
+          );
+        }
+      }
+      {
+        const pts: [number, number][] = [];
+        for (let j = 1; j < d.x.length - 1; j++) {
+          if (d.x[j]! > xTail + 3) continue;
+          const tx = d.x[j + 1]! - d.x[j - 1]!;
+          const ty = d.y[j + 1]! - d.y[j - 1]!;
+          const l = Math.hypot(tx, ty);
+          pts.push([d.x[j]! - (0.1 * ty) / l, d.y[j]! + (0.1 * tx) / l]);
+        }
+        const t = readAt(pts, false);
+        row(
+          'thickness less the authored panels, 1 mm in along the tail, inside both fills (cm; rays beside)',
+          `${e2(t.a)} (${t.n} points; ours less the rays ${e2(t.r)})`,
+          `${budgetT}`,
+          Math.abs(t.a) <= budgetT,
+        );
+        const rg = readAt(pts, true);
+        row(
+          'thickness less the authored panels, 1 mm in along the tail, ring only (cm; rays beside)',
+          `${e2(rg.a)} (${rg.n} points; ours less the rays ${e2(rg.r)})`,
+          `${budgetT}`,
+          rg.n === 0 ? null : Math.abs(rg.a) <= budgetT,
+        );
+      }
+      // the curvature jumps across the seams
+      const cs = (F: Heights): [number, number][] => cornersOf(F);
+      for (const [k, F] of fills.entries())
+        for (const S of seams[k]!) {
+          if (S.name.startsWith('w=1')) continue;
+          let top = -1;
+          const kk = S.profile.curvatureMismatch;
+          for (let i = 0; i < kk.length; i++)
+            if (S.dist[i]! >= CLEAN_BUDGET.cornerZone && (top < 0 || kk[i]! > kk[top]!)) top = i;
+          if (top < 0) {
+            row(
+              `curvature jump outside cornerZone, ${F.which} ${S.name} (/cm)`,
+              'wholly inside cornerZone',
+              'reported',
+              null,
+            );
+            continue;
+          }
+          const t = S.profile.t[top]!;
+          const [u, w] = S.name.startsWith('w=')
+            ? [t, 0]
+            : [S.name.includes('nose') ? F.sN : F.sT, t];
+          const q = surfacePoint(F.surface, u, w);
+          const [nc, tc] = [0, 1].map((e) =>
+            Math.min(
+              ...cs(F)
+                .filter((_, j) => j % 2 === e)
+                .map(([x, y]) => Math.hypot(q.x - x, q.y - y)),
+            ),
+          );
+          row(
+            `curvature jump outside cornerZone, ${F.which} ${S.name} (/cm)`,
+            `${e2(kk[top]!)} at x ${f(q.x, 2)} y ${f(q.y, 2)}; ${f(nc!, 2)} cm from the nose corner, ${f(tc!, 2)} cm from the tail corner`,
+            'reported',
+            null,
+          );
+        }
+      for (const F of fills)
+        row(
+          `the fill's build, ${F.which}: time (ms), controls`,
+          `${f(F.ms, 0)} ms; ${F.surface.u.count} x ${F.surface.v.count}`,
+          'reported',
+          null,
+        );
+
+      emit(
+        'gates.md',
+        [
+          `| Gate | Value | Budget | Met |`,
+          `| --- | --- | --- | --- |`,
+          ...rows.map(
+            (r) =>
+              `| ${r.name} | ${r.value} | ${r.budget} | ${r.met === null ? 'reported' : r.met ? 'met' : '**not met**'} |`,
+          ),
+        ].join('\n'),
+      );
+
+      // the page's file: the rings (device ring, the one the fills meet), the fills, the gates
+      const ring = ringVizRecords(
+        VIZ_BOARDS,
+        { ...RING_LINES, contours: 'lines', ...DEVICE },
+        { shortboard: rr },
+      );
+      const fillRecords = fills.map((F) => ({
+        k: 'face',
+        board: 'shortboard',
+        name: `${F.which} fill`,
+        group: 'fill',
+        nu: VIZ_NU,
+        nv: VIZ_NW,
+        note: 'u from the nose corner (u = sN) to the tail corner (u = sT); w foot (+) to foot (-), the stringer at row 20',
+        ...pack(F.surface, VIZ_NU, VIZ_NW),
+      }));
+      const gates = VIZ_BOARDS.map((b) =>
+        b === 'shortboard'
+          ? { k: 'gate', board: b, rows }
+          : { k: 'gate', board: b, rows: [], note: 'ring only, fills are stage 2' },
+      );
+      const meta = { k: 'meta', layout: 'ring', boards: VIZ_BOARDS, cutsByBoard: ring.cuts };
+      const all = [meta, ...ring.records, ...fillRecords, ...gates];
+      const text = '[\n' + all.map((x) => JSON.stringify(x)).join(',\n') + '\n]\n';
+      if (OUT !== undefined) {
+        mkdirSync(OUT, { recursive: true });
+        writeFileSync(join(OUT, 'viz-fills.json'), text);
+      }
+      // the file loads: every board has faces, every grid decodes to nu * nv * 3 Int16
+      const back = JSON.parse(text) as {
+        k: string;
+        board?: string;
+        nu?: number;
+        nv?: number;
+        pos?: string;
+      }[];
+      for (const b of VIZ_BOARDS)
+        expect(back.some((r) => r.k === 'face' && r.board === b)).toBe(true);
+      for (const r of back.filter((x) => x.k === 'face'))
+        expect(Buffer.from(r.pos!, 'base64').length).toBe(2 * 3 * r.nu! * r.nv!);
+      emit(
+        'vizfills.txt',
+        `viz-fills.json: ${back.length} records (${back.filter((x) => x.k === 'face').length} faces); every board has faces and every grid decodes to nu * nv * 3 Int16`,
+      );
+
+      // the four 180-degree corners on the page's grid
+      for (const F of fills) {
+        const P = (i: number, j: number): number[] => {
+          const [u0, u1] = F.surface.u.domain;
+          const q = surfacePoint(
+            F.surface,
+            u0 + ((u1 - u0) * i) / (VIZ_NU - 1),
+            (1 * j) / (VIZ_NW - 1),
+          );
+          return [q.x, q.y, q.z];
+        };
+        const tri = (a: number[], b: number[], c: number[]): number[] => {
+          const e = [b[0]! - a[0]!, b[1]! - a[1]!, b[2]! - a[2]!];
+          const g = [c[0]! - a[0]!, c[1]! - a[1]!, c[2]! - a[2]!];
+          return [
+            e[1]! * g[2]! - e[2]! * g[1]!,
+            e[2]! * g[0]! - e[0]! * g[2]!,
+            e[0]! * g[1]! - e[1]! * g[0]!,
+          ];
+        };
+        const len = (v: number[]): number => Math.hypot(v[0]!, v[1]!, v[2]!);
+        for (const [name, ci, cj] of [
+          ['nose +', 0, 0],
+          ['nose -', 0, VIZ_NW - 1],
+          ['tail +', VIZ_NU - 1, 0],
+          ['tail -', VIZ_NU - 1, VIZ_NW - 1],
+        ] as const) {
+          const c = P(ci, cj);
+          // the cells within cornerZone of the corner point, and how many have zero area
+          let cells = 0;
+          let zero = 0;
+          for (let i = 0; i < VIZ_NU - 1; i++)
+            for (let j = 0; j < VIZ_NW - 1; j++) {
+              const [a, b, e, g] = [P(i, j), P(i + 1, j), P(i, j + 1), P(i + 1, j + 1)];
+              if (Math.hypot(a[0]! - c[0]!, a[1]! - c[1]!) > CLEAN_BUDGET.cornerZone) continue;
+              cells++;
+              if ((len(tri(a, b, g)) + len(tri(a, g, e))) / 2 < VIZ_ZERO_AREA) zero++;
+            }
+          // the corner vertex: the mean of its adjacent grid triangles' unit normals (zero-area ones skipped)
+          const di = ci === 0 ? 1 : -1;
+          const dj = cj === 0 ? 1 : -1;
+          const [a, b, e, g] = [P(ci, cj), P(ci + di, cj), P(ci, cj + dj), P(ci + di, cj + dj)];
+          const ns = [tri(a, b, g), tri(a, g, e), tri(a, b, e)].filter(
+            (n) => len(n) > VIZ_ZERO_AREA,
+          );
+          const m = [0, 0, 0];
+          for (const n of ns) {
+            const l = len(n);
+            const sgn = n[2]! * (F.which === 'deck' ? 1 : -1) >= 0 ? 1 : -1;
+            for (let q = 0; q < 3; q++) m[q] = m[q]! + (sgn * n[q]!) / l;
+          }
+          const s = ci === 0 ? F.sN : F.sT;
+          const N = ringNormal(band, F, s, cj !== 0);
+          emit(
+            'vizfills.txt',
+            `${F.which} ${name}: ${zero} of ${cells} grid cells within ${CLEAN_BUDGET.cornerZone} cm have zero area (< ${VIZ_ZERO_AREA} cm^2); the corner vertex's mean of ${ns.length} adjacent grid-triangle normals is ${e2(lineAngle(m, N))} deg from the ring's normal there`,
+          );
+        }
+      }
+      emit(
+        'vizfills.txt',
+        `gate rows: ${rows.length}; not met: ${
+          rows
+            .filter((r) => r.met === false)
+            .map((r) => r.name)
+            .join('; ') || 'none'
+        }`,
+      );
     },
     3_600_000,
   );

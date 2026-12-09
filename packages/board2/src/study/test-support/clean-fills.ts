@@ -59,6 +59,17 @@ import { LAW_BEND } from './clean-curves';
 /** The reach of the plan map's end blends, cm of outline from each fill corner (note, 3.2: about 6 cm). */
 export const FILL_BLEND = 6;
 
+/**
+ * The heights-only fill's U refinement near each corner (clean-heights.ts, `HeightsOptions.refine`):
+ * every U span starting within `FILL_REFINE_REACH` cm of outline of a fill corner is split into
+ * `FILL_REFINE` equal spans. From docs/design/clean-ends.md section 10.2 (round 5: side-seam G1
+ * meets `g1Degrees` outside `cornerZone` at all four ends from x4) and section 11's ladder (round 6:
+ * the side seam's curvature jump settles between x4 and x8 at all four ends). The same rule at
+ * every end, never adapted to a measured miss.
+ */
+export const FILL_REFINE = 4;
+export const FILL_REFINE_REACH = 3;
+
 /** Samples per span of the u basis at which a row's height law is read (even: fitted, odd: held out). */
 export const FILL_LAW_SAMPLES = 8;
 
