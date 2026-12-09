@@ -32,4 +32,10 @@ export const CLEAN_BUDGET = {
    * about 4; the fish and the swallow never pass 1.6. A design margin of 2 on the first.
    */
   apexRatio: 2,
+  /**
+   * The radius (cm) round each fill corner within which the fill/ring seam's angle is reported,
+   * not gated (docs/design/clean-ends.md, sections 3.3 and 4): the corner is 180 degrees, G1 is
+   * exact at the point and approximate round it.
+   */
+  cornerZone: 1,
 } as const;

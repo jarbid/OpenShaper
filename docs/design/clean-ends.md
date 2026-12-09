@@ -249,3 +249,136 @@ The note expected the skirt to remove the 3 to 5 curvature sign changes of the S
 The authored section (two conics) has no sign change and is only G1 at the apex: its curvature jumps from 2.4 to 0.0 per cm there at x = 0.5 cm, and the deck-foot end of the rail has 12.9 /cm where the panel meets it (the panel's own curvature there was not read). (A) A G2 chain through samples of G1 data overshoots at the jump, and the overshoot shows once the lines resolve it; this is why more lines help the Shortboard's 0.5 mm tuck and add small concavities elsewhere (fish: tuck curvature -0.19 /cm at three lines, -0.64 at seven; 99 and 639 sections with two changes at a 0.1 /cm dead band; swallow 39 and 532). All of these are under 0.7 /cm in curvature. At the Shortboard's tail it is the thin tuck of decision 5 again (a hard edge carried as a G2 strip 0.5 mm wide); it is not a question about the ring.
 
 **Section family.** Not changed; no new default beyond seven lines. A G2 section family built to be curvature-continuous at the apex and the feet would remove the overshoot by construction and change the rail by an amount this study has not measured; it is the owner's call and is not needed to go on.
+
+## 7. Stage 1b, part 1 (2026-12-09): the pebble oracle and the bottom fill's fold scan
+
+(M) measured, (A) argued, (P) proposed. Lengths in cm unless stated.
+
+### 7.1 What was built
+
+Study route only, new files (the default route and every earlier study result are unchanged; `RING_LINES`, `RING_RAIL`, `RING_SKIRT` and the ring's defaults are not touched): `test-support/clean-fills.ts` (the fill, sections 3.2 and 3.3), `test-support/clean-pebble.ts` (the pebble), `test-support/clean-fills.test.ts` (fast, ungated), `clean-fills.measure.test.ts` (parts `pebble` and `tailfold`, gated by `COMPILE_STUDY=1`). One budget entry: `cornerZone` (1 cm).
+
+**The pebble enters at the design (A).** Its outline is fitted on K to the exact outer stadium (K_in 20 x 8, h 0.8) and its laws are held at their exact constants (band = tuck = h, rho = sqrt 2 - 1, apex 0.5); the ring (`ringOf`) and the fills (`fillOf`) are the ones the boards use. The authored-data reader is bypassed because it would set the error itself: its outline is a polyline fitted to `curveFit` (0.05 mm), and the ring's width rule, a soft minimum, takes the band to (h^-5 + (0.72 lfs)^-5)^(-1/5) = 0.79989, not h (about 1e-4 relative), even where no corner is near.
+
+### 7.2 The fill, as built (A)
+
+As sections 3.2 and 3.3, with these choices, each a construction rule rather than a tolerance:
+
+- **w's knots.** The tail and nose stretches' knots mapped affinely (a knot of each that coincide up to rounding are one knot), the contour rows at w = (1 - g) / 2 and mirrored, a spare knot between each foot and its first row, a triple knot at 1/2.
+- **lam.** The w-tie's constant is the median over the columns of each column's natural ratio (the plan chord from the foot to the first row, per unit w, over the ring's plan speed |R_v|). The u-ties' constants are the same kind of median at each end.
+- **The corner block.** The 2 x 2 inner block takes the mean of its two ties' targets (geom's fair solver: stiffness 1, bending weight `FILL_CORNER_BEND` = 1e-6 (P), parametric metric), with P11 on the ring's tangent plane.
+- **The rows' heights.** Fitted on the fill's u basis to the authored panel at the rows' Coons plan points, 8 samples a span, even ones fitted and odd ones held out.
+
+### 7.3 The pebble (M unless marked)
+
+K uniform in s, seven lines. dV is split into the fills' dip (the integral of each fill's height off its plane against its signed plan Jacobian) and the rest (the ring and the foot loop's plan).
+
+| K spans | dV/V     | fills' dip | rest    | dS/S    | ring max distance (cm) | fill max distance (cm) |
+| ------- | -------- | ---------- | ------- | ------- | ---------------------- | ---------------------- |
+| 16      | -3.95e-2 | -4.00e-2   | 5.0e-4  | 4.6e-3  | 5.6e-3                 | 0.28                   |
+| 32      | -1.17e-3 | -1.30e-3   | 1.2e-4  | 3.0e-4  | 3.0e-3                 | 2.8e-2                 |
+| 64      | 1.28e-5  | -1.10e-5   | 2.4e-5  | 1.03e-3 | 7.2e-4                 | 8.4e-4                 |
+| 128     | -1.51e-5 | -1.35e-5   | -1.6e-6 | 1.17e-3 | 3.1e-4                 | 7.8e-4                 |
+
+- **The 1e-6 gate is not met.**
+  - Volume levels off at about 1.5e-5. Its floor is the fills' dip, -1.1e-5 to -1.4e-5 at 64 and 128 spans, which does not fall with K.
+  - The rest converges at about order 2 (5e-4, 1.2e-4, 2.4e-5, -1.6e-6).
+  - Area stalls at about 1e-3. The cause is folds, not the ring:
+    - Each fill's signed plan area converges to K_in's (146.265): 2.6e-3, 6.8e-4, 1.7e-4, 4.5e-5 at 16, 32, 64, 128 spans. Its absolute plan area does not: 146.519 at 128 spans, so 0.124 cm² of plan is covered with the wrong sense (0.107 at 64 spans, 0.006 at 32).
+    - Each fill's 3D area is 1.6e-3 to 1.7e-3 above A at 64 and 128 spans, against 9.6e-4 at 32.
+    - The ring's own area against pi h P + 4 pi h^2 converges: -4.3e-3, -1.15e-3, -3.1e-4, -9.9e-5 at 16, 32, 64, 128 spans (order about 1.8). At 64 spans with 3, 7 and 15 lines it reads -4.9e-4, -3.1e-4, -2.9e-4.
+- **The dip is the G2 tie at a foot that is only G1 (A, from the reading).** The pebble's panel is flat and its rail a circle, so the curvature across jumps from 0 to 1/h at the foot.
+  - The tie `D_ww = lam^2 R_vv` carries the ring's foot curvature (up to 0.92 /cm here) into the fill's first span.
+  - The fill's largest distance sits at w = 0.0125, the spare knot: 8.4e-4 cm at 64 spans, 7.8e-4 at 128.
+  - The pebble cannot be reached exactly by a G2 construction. How large this error is depends on the w-knots near the foot, not on K.
+- **The ring's largest distance is at the stadium's plan joins (x 4.71 and 16.49, against 4.8 and 16.8), on the apex row.** A C2 outline on K cannot follow the stadium's curvature jump there; the error falls from 3.0e-3 to 7.2e-4 to 3.1e-4 cm.
+- **Refining the lines at 64 spans** (3, 7, 15 per piece) leaves dV at -5.1e-5, 1.3e-5 and 2.4e-5, and the fill's dip at -1.25e-5, -1.10e-5 and -0.88e-5. The lines do not set the floor.
+- **The rail's curvature across, times h** (the principal curvature whose direction is nearest R_v):
+  - At seven lines: mean 0.997, range 0.878 to 1.036 at 128 spans.
+  - At 15 lines: 0.990 to 1.021.
+  - The least value is on the nose tip column next to the deck foot (u 0, v 1.05).
+- **Seams at 64 spans.**
+  - G0 is at most 7e-15 on all four sides of both fills, and at the ring's two stringer joins.
+  - Beyond the corner blocks, G1 is under 1.2e-12 degrees and the curvature jump under 2e-12 /cm: exact G2, as constant lam gives.
+  - Within `cornerZone`, the side seams read up to 0.49 degrees and the ends up to 1.28 degrees.
+  - The curvature-jump readings of 2e6 to 4e6 and Infinity are at the corner points themselves: their argmax lies 1e-9 to 5e-8 cm from a fill corner on all eight seams, although the reader counts 0 degenerate samples. They are not data.
+- **Folds.**
+  - 0 in the body (beyond 6 cm from both corners).
+  - 388 flips (19,464 plan-wrong samples in the first two w spans) within 1 cm of each corner.
+  - 104 more between 1 and 6 cm.
+  - The corner blocks reach 0.88 cm, and the folds run from 0.2 to 1.4 cm from each corner, past that reach.
+  - Containment: 0 samples outside.
+- **The plan map and the w-tie disagree in the blend zones.**
+  - The tie leaves the foot along R_v, square to the foot. The Coons map leaves it along the end column's tangent at the corner, which is 180 degrees.
+  - The angle between the two directions is 86 degrees at 0.1 cm from the corner, 72 degrees at 1 cm, 45 degrees at 2 cm, 8 degrees at 4 cm and 0 at 6 cm. In the body it is 0.003 degrees.
+  - Rows 1 and 2 go one way and the first contour row the other, so the column doubles back. (A) This is the pebble's folding mechanism: the folds reach past the corner blocks.
+
+### 7.4 The Shortboard's fills at the tail (M)
+
+The ring is stage 1a's (seven lines).
+
+**Setup.**
+
+- The fill corners are at s 0.00336 and 0.96987, at (1.37, 5.67) on the tuck foot and (1.41, 5.63) on the deck foot. The nose corner is at x 187.39 on the foot. The nose stretch is only about 0.67 cm of outline.
+- The nets are 94 x 35 controls.
+- The corner blocks reach 0.88 cm at the nose and 1.53 cm at the tail.
+
+**Natural ratios (min / median / max over the body columns).**
+
+| Fill   | Natural w ratios   | Last 12 columns at the tail | u-tie ratios (nose / tail) |
+| ------ | ------------------ | --------------------------- | -------------------------- |
+| Bottom | 0.84 / 23.3 / 37.9 | 24 to 30                    | 285 / 375                  |
+| Deck   | 0.52 / 12.1 / 62.3 | 31 to 69                    | 194 / 1109                 |
+
+On the deck, the median is up to 5.7 times below the tail's own ratios.
+
+Flips (whole w; in brackets those in the first two w spans at each foot), by distance along the outline from the nearer corner:
+
+| Fill, lam                     | Tail corner zone (0 to 1 cm) | Tail 1 to 6 cm | Body (6 cm from both corners)    | Nose 1 to 6 cm                   | Nose corner zone (0 to 1 cm) |
+| ----------------------------- | ---------------------------- | -------------- | -------------------------------- | -------------------------------- | ---------------------------- |
+| Bottom, median 23.3 (design)  | 524 (98), within 0.84 cm     | 0              | **324 (52), at N+6.0 to N+15.4** | **344 (94), at N+1.1 to N+5.9**  | 274 (228)                    |
+| Bottom, min 0.84              | 1828 (142)                   | 0              | 0                                | 12 (130), at N+1.1 to N+1.2      | 222 (94)                     |
+| Bottom, max 37.9              | 2004 (16)                    | 520 (20)       | 870 (98), the whole body         | 396 (0)                          | 272 (200)                    |
+| Bottom, per column (fallback) | 544 (30)                     | 0              | 0                                | 18 (36), at N+1.1 to N+1.5       | 222 (84)                     |
+| Deck, median 12.1 (design)    | 532 (76)                     | 0              | **194 (84), at N+6.0 to N+11.7** | **334 (142), at N+1.1 to N+5.9** | 278 (56)                     |
+| Deck, min 0.52                | 610 (84)                     | 0              | 0                                | 16 (96), at N+1.1 to N+1.4       | 220 (86)                     |
+| Deck, max 62.3                | 388 (0)                      | 176 (0)        | 7248 (786)                       | 518 (0)                          | 264 (22)                     |
+| Deck, per column (fallback)   | 382 (0)                      | 136 (0)        | 0                                | 20 (60), at N+1.1 to N+1.5       | 222 (86)                     |
+
+**What the flips say.**
+
+- **At the tail, every variant folds within 1 cm of the tail corner, and the folds are inside the corner blocks' reach (1.53 cm).** With the median lam, the bottom fill has 0 flips from 1 to 6 cm from the tail corner. The tail's folds are therefore not the constant-lam mode. The data do not separate their cause between three candidates:
+  - the corner block;
+  - the u-tie, whose `D_uu = lam_u^2 R_vv` is 375^2 and 1109^2 times the ring's foot curvature;
+  - the plan map's 80 to 90 degree disagreement with the tie there.
+- **Constant lam does fold the body, near the nose, and folds the nose blend more.** At the median it folds from 1.1 to 15.4 cm from the nose corner on the bottom (344 flips in the nose blend, 324 in the body) and from 1.1 to 11.7 cm on the deck (334 and 194). There the natural ratio is far below the median: on the bottom it is least (0.84) at N+0.5 to N+0.9 and rises through 1.0 at N+1.3, 3.4 at N+4.0, 5.4 at N+6.4 and 7.1 at N+8.5, against 23.3; on the deck, 0.52 at N+0.9 rising to 4.3 at N+8.5, against 12.1.
+- **The fallback (each column's own lam) is not clean either.** It gives 0 flips in the body on both fills, but it folds the nose blend just past the corner blocks (18 flips on the bottom, 20 on the deck, all at N+1.1 to N+1.5) and folds at the tail corner like every other variant.
+- The containment check finds 0 samples outside the outline in every variant.
+
+**Seams beyond the corner blocks (the long sides).**
+
+- G0 at most 6e-14 everywhere.
+- With constant lam: G1 at most 8e-11 degrees and the curvature jump at most 4e-11 /cm, which is exact.
+- With per-column lam:
+  - bottom: G1 0.047 degrees, curvature jump 0.017 /cm;
+  - deck: **G1 0.059 degrees, above `g1Degrees` (0.05)**, curvature jump 0.038 /cm. The fallback's claim of "G1 within 0.05 degrees" fails on the deck.
+- Outside `cornerZone` but inside the corner blocks' reach, the deck's side seam reads 0.85 degrees with the median lam. The blocks act beyond 1 cm.
+
+### 7.5 Not tested, and what is open
+
+- **Not run:**
+  - the deck fill against today's deck in the body;
+  - thickness against today's mesh;
+  - the rounded-rectangle and V-notched pebbles;
+  - convergence of the corner angle.
+- **The pebble cannot show the body's constant-lam fold mode.** Its natural ratio ranges only from 5.4 to 6.86, and the spread comes from the blend zones.
+- **Owner's call (P): the plan map and the ties.** The Coons map's way in from the foot must agree with the tie's, or the columns double back. Two candidates:
+  - a Hermite (cross-derivative) Coons map whose w-derivative at each side is the tie's plan direction, with a compatible twist at the corners;
+  - rows placed along the ring's own normal near the ends.
+
+  Either changes section 3.2's plan map, and neither is built.
+
+- **Owner's call (P): constant or per-column lam.**
+  - Constant lam is exact G2 but folds the body near the nose: 324 flips on the bottom, 194 on the deck.
+  - Per-column lam does not fold the body, but it folds the nose blend at N+1.1 to N+1.5 (18 and 20 flips), and on the deck its G1 is 0.059 degrees, above the budget.
+  - Neither variant clears the tail corner or the nose blend.
