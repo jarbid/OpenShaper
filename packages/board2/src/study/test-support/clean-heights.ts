@@ -21,10 +21,12 @@
  *   derivative and drops its equation at the first Greville point beside each corner. The
  *   dropped equations' residuals are the redundancy, reported.
  * - **The stringer.** W has a triple knot at w = 1/2. Unless `across` is `'free'`, every interior
- *   column holds `Z_w(u, 1/2-)` to the authored panel's tangent plane there,
- *   `h_x P_x,w + h_y P_y,w` (h the authored height, its gradient at y = 0+), and the mirror on the
- *   other side: G1 across the stringer where the law is flat, the authored crease where it is
- *   not. The target is collocated on U as row 1 is.
+ *   column holds `Z_w(u, 1/2-)` to a target collocated on U as row 1 is, and the mirror on the
+ *   other side. By default (`stringer: 'smooth'`; owner decision 2026-12-09: the stringer is
+ *   smooth, the authored vee crease is not copied) the target is `h_x P_x,w`: the authored rocker
+ *   slope along the stringer, level across it, so the stringer is G1 on both fills.
+ *   `stringer: 'authored'` holds the authored panel's tangent plane, `h_x P_x,w + h_y P_y,w`
+ *   (h the authored height, its gradient at y = 0+): the authored crease where it has one.
  * - **The interior.** Each interior column's remaining heights: geom's fair solve in w (bending,
  *   parametric), through the contour rows' law heights (clean-fills.ts's row laws) and the
  *   stringer rows, rows 0 and 1 and their mirrors held.
@@ -35,6 +37,8 @@ import {
   makeDofMap,
   makeSurface,
   prepareFairSolver,
+  refineKnots,
+  refineKnotsSurface,
   solveFairInto,
   surfaceDerivatives,
 } from '@openshaper/geom';
@@ -61,11 +65,56 @@ export interface HeightsOptions {
    * rows hold; `'free'` leaves the stringer to the column solves (clean-fills.ts's join).
    */
   readonly across: ((x: number) => readonly [number, number]) | 'free';
+  /** The stringer rows' target (module comment): `'smooth'` (the default) or the `'authored'` crease. */
+  readonly stringer?: 'smooth' | 'authored';
   /** Which chains are solved first at the corners (module comment); default `'rows'`. */
   readonly first?: 'rows' | 'columns';
   /** The plan map's end blends' reach (cm; clean-fills.ts's `FillStudy.blend`), `FILL_BLEND` if omitted: a study's switch. */
   readonly blend?: number;
+  /**
+   * A study's switch, off by default: split every U span that starts within `reach` cm (of
+   * outline, from the corner) of either end into `factor` equal spans, by knot insertion into the
+   * plan map, the foot row and the row laws. The plan, G0 and the seams' parametrisation are
+   * unchanged (insertion is exact); only the fill's resolution near the corners grows. `double`
+   * also raises each of U's simple knots inside the window to multiplicity 2 (C1 there: the
+   * ring's normal is only C1 across its knots).
+   */
+  readonly refine?: { readonly factor: number; readonly reach: number; readonly double?: boolean };
 }
+
+/** The knots `refine` inserts into U (`HeightsOptions.refine`). */
+export function refineInsertions(
+  U: Basis,
+  sN: number,
+  sT: number,
+  halfLength: number,
+  r: { readonly factor: number; readonly reach: number; readonly double?: boolean },
+): number[] {
+  const ds = r.reach / halfLength;
+  const ks = [...new Set(U.knots)].sort((a, b) => a - b);
+  const out: number[] = [];
+  for (let k = 0; k + 1 < ks.length; k++) {
+    const a = ks[k]!;
+    const b = ks[k + 1]!;
+    if (a < sN || b > sT) continue;
+    if (a > sN + ds && b < sT - ds) continue;
+    for (let q = 1; q < r.factor; q++) out.push(a + ((b - a) * q) / r.factor);
+    const inWindow = b <= sN + ds || b >= sT - ds;
+    if (r.double === true && b < sT && inWindow && U.knots.filter((t) => t === b).length === 1)
+      out.push(b);
+  }
+  return out.sort((a, b) => a - b);
+}
+
+/** Controls (`dim` per control, weights 1) of a curve on `U` refined by `ins`. */
+const refined = (U: Basis, dim: 1 | 3, pts: Float64Array, ins: readonly number[]): Float64Array => {
+  const c = refineKnots(makeCurve({ dim, basis: U, points: pts }), ins);
+  const n = c.basis.count;
+  const out = new Float64Array(n * dim);
+  for (let i = 0; i < n; i++)
+    for (let d = 0; d < dim; d++) out[dim * i + d] = c.cw[(dim + 1) * i + d]!;
+  return out;
+};
 
 /** One collocation chain: its controls, the interpolation's largest miss, and `||A^-1||_inf` over its data rows. */
 export interface ChainReport {
@@ -208,18 +257,24 @@ export function heightsOf(band: NurbsSurface, O: NurbsCurve<2>, o: HeightsOption
     study: { ties: 'plan', ...(o.blend !== undefined ? { blend: o.blend } : {}) },
   });
   const { sN, sT } = base;
-  const U = base.surface.u;
-  const W = base.surface.v;
+  const ins = o.refine ? refineInsertions(base.surface.u, sN, sT, o.halfLength, o.refine) : [];
+  const net = ins.length > 0 ? refineKnotsSurface(base.surface, 'u', ins) : base.surface;
+  const U = net.u;
+  const W = net.v;
   const nu = U.count;
   const nw = W.count;
-  const { B, Cn, Ct, zRows } = base.frame;
+  const { Cn, Ct } = base.frame;
+  const U0 = base.surface.u;
+  const B = ins.length > 0 ? refined(U0, 3, base.frame.B, ins) : base.frame.B;
+  const zRows =
+    ins.length > 0 ? base.frame.zRows.map((z) => refined(U0, 1, z, ins)) : base.frame.zRows;
   const vFoot = o.which === 'deck' ? 1 : 3;
 
   // the plan, fixed: the plan map's controls with z = 0, for its partials
   const xy = new Float64Array(nu * nw * 3);
   for (let k = 0; k < nu * nw; k++) {
-    xy[3 * k] = base.surface.cw[4 * k]!;
-    xy[3 * k + 1] = base.surface.cw[4 * k + 1]!;
+    xy[3 * k] = net.cw[4 * k]!;
+    xy[3 * k + 1] = net.cw[4 * k + 1]!;
   }
   const plan = makeSurface({ u: U, v: W, points: xy });
 
@@ -399,11 +454,12 @@ export function heightsOf(band: NurbsSurface, O: NurbsCurve<2>, o: HeightsOption
   let stringerTarget = 0;
   if (o.across !== 'free') {
     const across = o.across;
+    const authored = o.stringer === 'authored';
     const ps = range(0, nu - 1).map(gu);
     const vs = ps.map((u) => {
       const d = surfaceDerivatives(plan, u, 0.5, 1, { v: 'left' });
       const [hx, hy] = across(d.S.x);
-      return hx * d.Sv.x + hy * d.Sv.y;
+      return hx * d.Sv.x + (authored ? hy : 0) * d.Sv.y;
     });
     stringerTarget = vs.reduce((m, v) => Math.max(m, Math.abs(v)), 0);
     const r = collocate('stringer', U, ps, vs, []);

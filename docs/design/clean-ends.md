@@ -708,7 +708,7 @@ Everything in this section is (P), a proposal, unless it is marked (M), measured
   - The ring's foot tangent plane is not vertical.
   - The authored heights are a fair reference at the plan points used.
 - **Collocated G1 between the columns.** Bounded by an interpolation error, not exact. If it misses `g1Degrees`, the remedy is refining U, which is the ring's K and so changes the ring too. Not a fill-only fix.
-  - **Corrected (§9.3).** It misses near the Shortboard's ends (M). The fill could refine its own u basis by knot insertion and keep G0 exact, so "the ring's K" is not forced (A). But the short-wavelength content it would have to follow is the ring's normal near the nose, not the plan's (M), so a finer fill would copy a ring ripple. In substance the fix is the ring's.
+  - **Corrected (§9.3).** It misses near the Shortboard's ends (M). The fill could refine its own u basis by knot insertion and keep G0 exact, so "the ring's K" is not forced (A). But the short-wavelength content it would have to follow is the ring's normal near the nose, not the plan's (M), so a finer fill would copy a ring ripple. In substance the fix is the ring's. **Refuted (§10.1):** refining the fill's own U near the corners meets `g1Degrees` outside `cornerZone` at all four ends, ring unchanged.
 - **Steep authored heights at the outline.** (M, E3 row a) The plan map with the authored heights flips on the end iso itself. The end collocation must not read the authored height at the outline. It reads the ring's tangent plane.
 - **The ring's foot jet.**
   - The fill copies the ring's tangent plane exactly (G1). With the design ring that plane is tilted (0.75 degrees on the pebble; 0.1 to 0.8 degrees median in the boards' bodies), and the fill follows it.
@@ -793,7 +793,7 @@ Run with `PATCH_PART=stringer`, `m3a` and `m3b` in `clean-heights.measure.test.t
   - **The pebble tests structure only.** Its fill is flat, g is 0 everywhere, and every height is constant. The collocation is first exercised on the Shortboard.
 - **G1 between the collocation points, the Shortboard (M).**
   - At the Greville points the miss is 1e-15. Between them the side seam's angle is `atan(miss / perp|P_w|)` to about 10% at every point read, 0 to 2.5 cm from each corner. The miss is the slope's interpolation error. perp|P_w| is the plan map's across component, normal to the foot.
-  - **The miss comes from the ring.** g's wobble (period about 0.8 cm, two U spans, near the nose) stays with P_w frozen and goes with N frozen.
+  - **The miss comes from the ring.** g's wobble (period about 0.8 cm, two U spans, near the nose) stays with P_w frozen and goes with N frozen. **Corrected (§10.1):** the content is the ring's normal, but the fill can follow it. Refining U alone meets the gate.
   - **The plan sets the amplification.** perp|P_w| is not monotone: on the nose side it rises to 0.15 at 0.25 cm, falls to 0.07 at 0.6 cm, and is 1.0 at 2 cm.
     - The end blends move it. With 3 cm the nose seam's out-of-zone G1 is 1.66 degrees, with 12 cm it is 3.02 (6 cm: 2.69). There are no folds and no containment failures in either case.
 - **Against the coordinator's 1/u reading (M).**
@@ -809,7 +809,7 @@ Run with `PATCH_PART=stringer`, `m3a` and `m3b` in `clean-heights.measure.test.t
 - **The body (M).**
   - The deck is within `curveFit` (2.7e-3 cm).
   - The bottom is not: 6.4e-3 cm at x 35.5, 0.43 cm in from the foot.
-  - That point sits 2 cm from the ring foot's 1.1 degree peak against the panel (x 33.4). (A) It is §8.3's failure mode: sigB disagrees with the panel there, and the fill copies the ring's tangent plane.
+  - That point sits 2 cm from the ring foot's 1.1 degree peak against the panel (x 33.4). (A) It is §8.3's failure mode: sigB disagrees with the panel there, and the fill copies the ring's tangent plane. **Refuted (§10.4):** at x 35.5 sigB agrees with the panel to 1.7e-4.
 - **E6 again, corner zones included** (largest |fill - authored|, cm, within 3 cm of the fill's edge):
 
 | Station                                                      | Deck                                       | Bottom                                           |
@@ -820,10 +820,10 @@ Run with `PATCH_PART=stringer`, `m3a` and `m3b` in `clean-heights.measure.test.t
 | nose tip - 2 / 5 / 20 / 60 / 100                             | 1.4e-4 / 5.4e-5 / 2.3e-4 / 1.9e-3 / 7.3e-4 | 2.5e-4 / 5.3e-5 / 9.4e-5 / (no samples) / 1.9e-3 |
 
 - **The signed profile in the end zones** is at most ±2.1e-2 cm in the first 0.05 cm and under 1.6e-3 beyond 0.25 cm. In the body it is at most 6.4e-3 cm, between 0.1 and 1 cm in.
-- **G2 across the seams** is the authored step: 1.22 /cm on the pebble. On the Shortboard's side seams outside `cornerZone` it reaches 91 /cm (deck) and 52 /cm (bottom); where along the seam is not read. At the corner point itself it is unbounded, because the fill's normal is singular there.
+- **G2 across the seams** is the authored step: 1.22 /cm on the pebble. On the Shortboard's side seams outside `cornerZone` it reaches 91 /cm (deck) and 52 /cm (bottom); where along the seam is not read. **Read in §10.2.** At the corner point itself it is unbounded, because the fill's normal is singular there.
 - **Thickness against today's view mesh (M).**
   - **The gate fails at x 0.5 to 3 cm by vertical rays**: ours less today's is 0.031 to 0.040 cm, against `endThickness` 0.03. At 1 mm in along the tail it is 0.012.
-  - The cause is the reference. At the failing points the mesh's own vertices agree with the authored deck to 2.6e-3 cm or better. The ray, between them, reads 0.034 to 0.044 under it: the linear triangles' chord across the curved deck near the rail.
+  - The cause is the reference. At the failing points the mesh's own vertices agree with the authored deck to 2.6e-3 cm or better. The ray, between them, reads 0.034 to 0.044 under it: the linear triangles' chord across the curved deck near the rail. **Corrected (§10.3):** the rays converge to the authored panels under refinement, but not at h^2.
   - Against the mesh's vertices themselves (150 at the tail, at least 1 mm in), our top or bottom is within 8.0e-3 cm.
   - The ray reading stays the gated result. Which reference governs is the coordinator's call.
 - **Round 3's largest body foot angles (M).**
@@ -857,3 +857,138 @@ Run with `PATCH_PART=stringer`, `m3a` and `m3b` in `clean-heights.measure.test.t
 - The corner device for rendering and B-rep (§8.4).
 - 256 spans on the pebble.
 - OCCT's view of the singular corners.
+
+## 10. Stage 1b, round 5 (2026-12-09): four measurements on the ends
+
+Run with `PATCH_PART=r5a` (items 1 and 2), `r5c` (item 3), `r5d` (item 4) and `r5e` (the stringer) in `clean-heights.measure.test.ts`. Device ring, seven lines, ring unchanged. Marked M, A or P.
+
+Owner decision 2026-12-09: the stringer is smooth; the authored vee crease is not copied. `heightsOf` now holds the stringer row level across by default: the target is `h_x P_x,w`. `stringer: 'authored'` keeps round 4's crease reading, which m3b still uses, and `across: 'free'` is kept. Items 1, 2 and 4 read the side seams and the body. They come out the same under either stringer rule, and all were re-run on the smooth default. The only reading that moved is the bottom's tail end-seam G2 (§10.2).
+
+### 10.1 The Shortboard's tail, today (M; smooth stringer, no refinement)
+
+| Gate                                                 | Deck                                  | Bottom                | Budget              | Met                     |
+| ---------------------------------------------------- | ------------------------------------- | --------------------- | ------------------- | ----------------------- |
+| Folds (flips, plan-wrong), corner zones included     | 0, 0                                  | 0, 0                  | 0                   | yes                     |
+| Containment, samples outside                         | 0 of 48000                            | 0 of 48000            | 0                   | yes                     |
+| G0 along every seam (cm)                             | 8.6e-14                               | 8.6e-14               | exact               | yes                     |
+| Stringer G1, kink outside the corner zones (deg)     | 4.9e-11                               | 2.5e-12               | 0.05                | yes                     |
+| Stringer: difference from the authored bottom, max   | -                                     | 0.019 mm (x 10, y 1)  | reported, not gated | -                       |
+| Side-seam G1 at the tail, outside `cornerZone` (deg) | **0.168**                             | 0.034                 | 0.05                | **deck no**, bottom yes |
+| Thickness less the authored panels, tail x 0.1 (cm)  | -                                     | -                     | 0.03                | not read: only the ring |
+| ... at x 0.5 / 1 / 2 / 3 (cm)                        | -1.5e-3 / -1.4e-3 / -1.4e-3 / -1.5e-3 | (one solid)           | 0.03                | yes                     |
+| ... 1 mm in along the tail, inside both fills (cm)   | 1.2e-3 (47 points)                    | (one solid)           | 0.03                | yes                     |
+| Curvature jump, side seam, tail end (/cm)            | 10.6 (the ring's side)                | 3.5 (the ring's side) | none                | -                       |
+| Curvature jump, tail end seam (/cm)                  | 24.1 (the ring's side)                | 6.4                   | none                | -                       |
+
+- **Thickness.** The rows compare against the authored panels (§10.2, item 3). Inside both fills the -1.4e-3 cm is the smoothing's price. At x 0.1 the 61 points lie in the ring, and there ours less today's rays is -1.8e-2 cm.
+- **The nose** is outside this table. Its side seams miss the gate: 2.69 degrees on the deck and 2.04 on the bottom.
+
+### 10.2 The numbers
+
+**Item 1: refining the fill's U near the corners (M).**
+
+- **Method.** Every U span that starts within 3 cm of outline of a corner is split ×2, ×4 or ×8 by knot insertion. The insertion goes into the plan net, the foot row B and the row laws.
+  - The plan, G0 and the seam's parametrisation stay unchanged. G0 is at most 8.6e-14 cm on every seam at every factor.
+  - The plan net is refined to the same shape, not rebuilt: exact insertion is the only way to keep the plan and the seams fixed.
+  - In the table, the slope miss is the largest over 1 to 3 cm, outside `cornerZone`. The G1 angle is read by boundaryContinuity, also outside `cornerZone`.
+
+| Refinement (first span, nose / tail cm) | Deck nose: miss, G1 deg | Deck tail         | Bottom nose       | Bottom tail   |
+| --------------------------------------- | ----------------------- | ----------------- | ----------------- | ------------- |
+| ×1 (0.077 / 0.085)                      | 1.3e-2, **2.69**        | 8.2e-3, **0.168** | 1.2e-2, **2.04**  | 1.6e-3, 0.034 |
+| ×2                                      | 9.3e-4, **0.099**       | 1.2e-3, 0.020     | 8.4e-4, **0.070** | 1.8e-4, 0.006 |
+| ×4                                      | 2.3e-4, 0.034           | 2.3e-4, 0.014     | 2.0e-4, 0.024     | 3.9e-5, 0.006 |
+| ×8                                      | 5.9e-5, 0.013           | 5.8e-5, 0.014     | 5.1e-5, 0.014     | 9.9e-6, 0.006 |
+
+- **G1 is the fill's resolution, not the ring's content.** From ×4 on, every end meets `g1Degrees` outside `cornerZone`, deck and bottom, nose and tail, with the ring frozen. This refutes "the fix is the ring's" (§8.5). The plan does not decide the result, so perp|P_w| was not decomposed.
+- **The rate is h^2, not h^4, and the cause is measured.**
+  - From ×4 to ×8 the miss falls 3.9 to 4.0 times per halving at every end, in the window 1.5 to 2.5 cm too.
+  - The largest miss sits 0.017 to 0.075 cm from one of ×1's knots, which are K's knots.
+  - The ring's normal is only C1 across K's knots, so g'' jumps there and a C2 fill follows it at h^2 (A).
+  - **Test.** Raise those knots to multiplicity 2 inside the window: exact insertion, a C1 fill there. The window's miss then falls 9 to 33 times per halving (×2 to ×4 doubled: 33 at the deck nose, 16 at the deck tail).
+  - The doubled knots alone, at ×1, already meet the gate everywhere: 0.020 and 0.014 degrees on the deck, 0.016 and 0.006 on the bottom, with 11 more controls.
+- **Inside `cornerZone`** the miss falls only 3 to 4 times per halving, and `atan(miss / perp)` stays large: up to 41 to 87 degrees at the nose and 3 to 15 at the tail, within 0.7 cm. That is the corner's singular plan, which §8.4 leaves to the corner device.
+
+**Item 2: the curvature jumps (M).** The jump is |κ_fill − κ_ring| across the seam, by boundaryContinuity, and each side's normal curvature across is read separately.
+
+- **No peak sits in the body that would block a clean surface.** The largest body peaks:
+  - Deck: 0.18 /cm at x 41.3, which is a 5.5 cm radius difference.
+  - Bottom: 2.1 /cm at x 30.40, y 17.6, on the 30.48 station (radius about 4.8 mm). The others are 1.3 /cm at x 157.4, on the 157.48 station, and 1.2 at x 152.3.
+  - All three belong to the ring's side: κ_ring is 2.2, 1.3 and 1.3, against κ_fill 0.08 or less. They are ring content at the stations.
+- **The 91 /cm (deck) and 52 /cm (bottom) are not peaks.** They sit at 1.01 to 1.03 cm from the nose corner, the edge of `cornerZone`, where the profile still rises toward the corner.
+  - Each is the fill's own curvature across: κ_fill is -91 and -51, κ_ring -0.17 and 0.46.
+  - This is the tail of the corner singularity, cut at `cornerZone`.
+  - Inward, along the seam, it shows as an oscillation with peaks of 31, 6.3 and 2.1 /cm at 1.26, 1.64 and 2.05 cm, the fill's side again.
+- **Under refinement, G2 gets worse while G1 gets better.**
+  - Side seams: deck 91, then 143, 154 and 152 /cm at ×1, ×2, ×4 and ×8; bottom 52, then 75, 78 and 78.
+  - Tail end seam: on the deck 24, 24, 24, then 92 at ×8, where the fill reaches -106 at 1.0 cm.
+  - On the bottom, under the smooth stringer: 6.4, 5.5, 9.3, then 30 at ×8, where the fill reaches 34.
+  - Under the authored crease the bottom's tail end seam was 6.3, 13, 40, then 154 /cm, peaking 0.04 in w from the stringer. The smooth stringer removes most of that.
+  - The fill is only G1-tied, so its curvature across is whatever the next row gives. Narrower spans give larger curvature.
+- **The tail end seam's 24 /cm at the stringer (x 0.10, y 0.01) is the ring's.** κ_ring is -24.1 and κ_fill 1e-4, at the ring's tail tip, where it meets its mirror. It does not change with refinement.
+- **At the tail's side seam** the jump is 10.6 /cm on the deck and 3.5 on the bottom, at the `cornerZone` edge, and both are the ring's: κ_ring is -10.1 and 3.5.
+
+**Item 3: today's mesh at 1/2, 1/4 and 1/8 of its face size (M).**
+
+- **Method.** The view grid (0.7 cm), the strip rows (14 and 10) and the loop's widest spacing (0.55 cm) are scaled together, and the laws are rebuilt on the finer loop.
+  - The direct call at 1/1 reproduces the view mesh exactly.
+  - Near the tail the loop spacing is 0.55, 0.275, 0.1375 and 0.069 cm; `spacingMin` did not bind.
+  - The 1/4 and 1/8 grids (0.175 and 0.0875 cm) are finer than `meshPlan`'s budget floor, which the direct call bypasses.
+- At round 4's failing points, rays less the authored panels, cm, at 1/1, 1/2, 1/4 and 1/8:
+
+| Tail x | Rays less authored                 | Station max                                     | ray - authored | (orders) | Ours less authored |
+| ------ | ---------------------------------- | ----------------------------------------------- | -------------- | -------- | ------------------ |
+| 0.5    | -3.1e-2, -1.8e-2, -1.2e-4, +2.6e-3 | 3.1e-2, 2.5e-2, 9.5e-3, 3.3e-3 (0.3, 1.4, 1.5)  | -2.5e-4        |
+| 1      | -4.0e-2, -2.4e-2, +1.4e-3, +2.5e-3 | 4.0e-2, 2.4e-2, 4.5e-3, 3.9e-3 (0.7, 2.4, 0.2)  | 1.1e-5         |
+| 2      | -3.6e-2, -1.6e-2, +6.7e-4, +1.7e-3 | 3.6e-2, 1.6e-2, 2.2e-3, 3.0e-3 (1.2, 2.8, -0.4) | 1.4e-4         |
+| 3      | -3.3e-2, +4.3e-4, +6.9e-4, +1.1e-3 | 3.3e-2, 1.1e-2, 3.7e-3, 1.9e-3 (1.6, 1.5, 1.0)  | -7.8e-5        |
+
+- **The rays converge toward the authored panels, and ours sits on them.**
+  - The 0.031 to 0.040 cm gap falls below 4e-3 at 1/4 and 1/8, while ours stays within 2.5e-4 of the authored panels at these points.
+  - The mesh's own vertices over both fills agree with ours to 3.4e-3 or better at every size.
+  - **So the gap is the mesh's, not a fill difference.**
+- **But the order is not h^2.** It is 0.3 to 1.6 at the first halving and 1.4 to 2.8 at the second. Then it stalls at a floor of +1.9e-3 to +3.9e-3, where the rays read thicker than the authored panels.
+  - (A) The floor is in today's mesh: its vertices sit 2e-3 to 3.4e-3 off our fills, which are on the panels to 1.5e-3, and the rays cannot read better than its vertices.
+  - The brief's literal condition, "converges at about h^2", is therefore not met. The ray reading does converge, to within a few 1e-3 cm of the vertex and authored readings.
+- **1 mm in along the tail**, ours less the rays is -1.21e-2, -1.19e-2, -1.11e-2 and -1.08e-2 at the four sizes, so it does not converge away. Ours less the authored panels there is 1.2e-3.
+  - Today's mesh there is its rail strip, not the panels. Ours and today's differ by 0.011 cm, within the budget.
+
+**Item 4: the bottom's body at x 35.5 (M; the numbers are in r5d.txt).**
+
+- **No station kink.** At x 30.48 the one-sided dz/dx differ by 2.1e-5 at step 1e-2 and by 2.1e-6 at 1e-3, so the jump scales with the step, as in a smooth panel. The across slope's x-derivative behaves the same: 5.9e-8, then 6.0e-9.
+- **sigB is not lagging at x 35.5.**
+  - The law less the authored sigB is -1.7e-4 there, and the ring foot's angle to the panel is 0.125 degrees.
+  - The law does lag at x 32 to 34.5: by up to +1.75e-2 at x 33.0 and -1.1e-2 at x 34. That is 44% of its 4e-2 value tolerance, with the ring angle up to 0.94 degrees.
+  - There the authored sigB climbs from 0.038 to 0.071 within 1 cm: at a fixed y of 18.20, d(dz/dy)/dx jumps by 3.6 /cm across x 33.37, independent of the step. The panel's curvature breaks along a line that the foot crosses at about x 33.4.
+- **What the fill misses is authored content narrower than its spans.**
+  - Along the inward normal at x 35.5, the authored bottom's d2z/dn2 reads:
+    - 4e-5 /cm outside the foot;
+    - 0.64 at the foot, 0.38 at 0.05 cm in, 0.20 at 0.10 and 0.03 at 0.15;
+    - 1e-3 by 0.4 cm in;
+    - a spike of 0.14 at 0.8 cm in, which is a small slope break (a slope break shows in the central difference as a spike proportional to 1/h).
+  - The same strip appears at x 30.48, 33.37 and 38.
+  - The fill's first w knots lie 0.46, 0.93 and 1.85 cm in. A curved strip about 0.15 cm wide with κ about 0.65 /cm is worth κb²/2 ≈ 7e-3 cm of height (A), the size of the miss: -6.3e-3 cm, flat from x 35 to 38, not a peak at 35.5.
+- **Verdict.** It is neither of the brief's two cases.
+  - Not the station.
+  - Not a lagging sigB at 35.5.
+  - It is the authored bottom's sub-millimetre curvature strip at the tuck foot, with C1 breaks along both its edges: legacy section content the clean model would have to copy to meet `curveFit`.
+  - The ring's lag at x 32 to 34.5 is a separate, smaller ring-side effect, under its tolerance.
+  - Nothing was fixed.
+
+**The smooth stringer's price (M).**
+
+- The bottom's smooth fill less the authored height, across 0 to 3 cm from the stringer:
+  - x 0.5, 1, 2, 5 and 10: largest 0.015 to 0.019 mm, at y 0.5 to 1 cm.
+  - x 20: 0.008 mm.
+  - x 30: 0.0008 mm.
+  - x 183 to 187: at most 0.0012 mm.
+  - At x 0.01 and 188 the stringer is not over the fill (the corner zones), so it was not read.
+- It is nowhere over `curveFit` (0.05 mm), so there is no smoothed band to state.
+- The body gate reads -6.34e-3 cm at x 35.5, the same with the smooth stringer, without a band, and with the authored crease. The coordinator's estimate, well under 0.1 mm, holds.
+
+### 10.3 Not tested
+
+- The refinement on the fish and the swallow, and over more than 3 cm.
+- G2 ties; the curvature jumps are reported, not addressed.
+- Today's mesh's vertex offset of about 2e-3 cm from the panels, the floor in item 3, is not traced to its source.
+- Whether the bottom's curvature strip at the foot (item 4) is designed or an artefact of the legacy sections: that is the owner's call.
+- The corner device and the limit normals, pending the OCCT probe.

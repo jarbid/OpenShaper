@@ -12,6 +12,9 @@
  *   the fill against the authored height in the body and by station (E6 again, the corner zones
  *   included), the solid's thickness against today's view mesh at the tail, the stringer against
  *   the authored crease, and where the ring foot's largest body angles sit on the three boards.
+ * - `r5a`, `r5c`, `r5d`, `r5e` (round 5, section 10): the fill's U refined near the corners and
+ *   the seams' curvature jumps; today's mesh at finer face sizes against the rays; the authored
+ *   bottom at x 28 to 38; the smooth stringer's G1 and its price against the authored bottom.
  * - `m3a`: the heights-only fill (clean-heights.ts) on the pebble, device ring, 64 and 128 spans:
  *   folds, containment, the seams (G0, G1, G2), the collocations' condition and the corners'
  *   redundancy, the corners approached along each edge and along rays, the stringer, volume and
@@ -22,6 +25,7 @@ import { join } from 'node:path';
 import {
   boundaryContinuity,
   curveLength,
+  curvePoint,
   enclosedVolume,
   surfaceArea,
   surfaceDerivatives,
@@ -51,6 +55,11 @@ import {
 } from './test-support/clean-pebble';
 import type { PebbleRun } from './test-support/clean-pebble';
 import { foldScan } from './test-support/clean-tips';
+import { TRIM } from '../params';
+import { lawsFromKeys, railsAlong } from '../trim/keys';
+import { buildLoop } from '../trim/loop';
+import { loopDefOf } from '../trim/outline';
+import { buildTrimMesh } from '../trim/solid';
 
 const study = describe.skipIf(process.env.COMPILE_STUDY !== '1');
 const PART = process.env.PATCH_PART ?? 'm3a';
@@ -302,6 +311,10 @@ interface Seam {
   readonly ends: readonly { readonly out: number; readonly reach: number }[];
   readonly curv: number;
   readonly curvOut: number;
+  /** geom's profile along the seam, and each sample's plan distance (cm) from the nearer corner and which end. */
+  readonly profile: ReturnType<typeof boundaryContinuity>;
+  readonly dist: Float64Array;
+  readonly end: Uint8Array;
 }
 
 /** One fill/ring seam by geom's boundaryContinuity (its Gauss samples lie between the collocation points too). */
@@ -327,6 +340,8 @@ function seamOf(F: Heights, name: string, ea: SurfaceEdge, b: NurbsSurface): Sea
     { out: NaN, reach: 0 },
   ];
   const cs = cornersOf(F);
+  const dist = new Float64Array(p.t.length);
+  const endOf = new Uint8Array(p.t.length);
   for (let i = 0; i < p.t.length; i++) {
     const t = p.t[i]!;
     const [u, w] =
@@ -336,6 +351,8 @@ function seamOf(F: Heights, name: string, ea: SurfaceEdge, b: NurbsSurface): Sea
     const k = dc.indexOf(Math.min(...dc));
     const d = dc[k]!;
     const end = ends[k % 2]!;
+    dist[i] = d;
+    endOf[i] = k % 2;
     const a = p.normalAngle[i]! * DEG;
     if (a > CLEAN_BUDGET.g1Degrees) end.reach = Math.max(end.reach, d);
     if (d >= CLEAN_BUDGET.cornerZone) {
@@ -355,6 +372,9 @@ function seamOf(F: Heights, name: string, ea: SurfaceEdge, b: NurbsSurface): Sea
     ends,
     curv: p.max.curvatureMismatch,
     curvOut,
+    profile: p,
+    dist,
+    end: endOf,
   };
 }
 
@@ -1000,6 +1020,8 @@ study('the heights-only fill: M3b, the Shortboard', () => {
           height: H,
           halfLength: half,
           across: lawGradient(H),
+          // round 4's reading, reproducible: the authored crease held (round 5 reads the smooth default)
+          stringer: 'authored',
         };
         const F = heightsOf(band, rr.pb.O, base);
         fills.push(F);
@@ -1194,3 +1216,679 @@ study('the heights-only fill: M3b, the Shortboard', () => {
 });
 
 const fillCornersOf = (r: ReturnType<typeof runRing>): [number, number] => fillCorners(r.pb.O);
+
+// ---------------------------------------------------------------------------------------------
+// Round 5: four measurements on the Shortboard's ends (docs/design/clean-ends.md, section 10)
+// ---------------------------------------------------------------------------------------------
+
+/** Item 1: the refinements of the fill's U near the corners, and their reach (cm of outline from each corner). */
+const R5_FACTORS = [1, 2, 4, 8];
+const R5_REACH = 3;
+/** Item 1: the profile's step along each side edge (cm). */
+const R5_STEP = 0.01;
+/** Item 2: the curvature jump's peaks listed per seam. */
+const R5_PEAKS = 5;
+/** Item 3: the view mesh at 1/k of its face size. */
+const R5_MESH = [1, 2, 4, 8];
+/** Item 3: a station's half width in x for the vertex reading (cm). */
+const R5_VERTEX_BAND = 0.05;
+/** Item 4: the x range, its step, the station inside it, and how far in from the foot the second reading sits (cm). */
+const R5_X: [number, number, number] = [28, 38, 0.5];
+const R5_STATION = 30.48;
+const R5_IN = 0.434;
+/** Item 4: finite-difference steps (cm) for the authored panel's slopes and curvatures. */
+const R5_FD = [1e-2, 1e-3];
+/** The smooth stringer's price: the x stations (cm) and the distances from the stringer (cm) read. */
+const R5_PRICE_X = [0.01, 0.5, 1, 2, 5, 10, 20, 30, 183, 184, 185, 186, 187, 188];
+const R5_PRICE_Y = [0, 0.05, 0.1, 0.25, 0.5, 1, 1.5, 2, 2.5, 3];
+/** Item 4: the break scan's x range (cm), its reach outside the foot and its step (cm). */
+const R5_BREAK: [number, number] = [30, 42];
+const R5_SCAN = 0.5;
+const R5_SCAN_STEP = 0.01;
+const R5_PROFILE_STEP = 0.05;
+
+function shortboardSetup(): {
+  board: ReturnType<typeof studyBoard>;
+  rr: ReturnType<typeof runRing>;
+  to: number;
+  sec: ReturnType<typeof sectionOf>;
+  half: number;
+  band: NurbsSurface;
+  base: (which: 'deck' | 'bottom') => HeightsOptions;
+} {
+  const board = studyBoard('shortboard');
+  const rr = runRing({ board: 'shortboard', ...RING_LINES, contours: 'lines', ...DEVICE });
+  const to = Math.max(...rr.half.dense.x);
+  const sec = sectionOf(board, 0, to);
+  const half = curveLength(rr.pb.O).value;
+  const base = (which: 'deck' | 'bottom'): HeightsOptions => {
+    const H: Height = (x, y) => sec.height(which, x, y);
+    return { which, gs: RING_LINES.gs, height: H, halfLength: half, across: lawGradient(H) };
+  };
+  return { board, rr, to, sec, half, band: rr.ring.band, base };
+}
+
+/** Item 1: an interior window of the profile (cm from the corner), clear of cornerZone's edge and of the refinement's. */
+const R5_WINDOW: [number, number] = [1.5, 2.5];
+
+interface Miss {
+  readonly end: 'nose' | 'tail';
+  readonly miss: number;
+  readonly at: number;
+  readonly ang: number;
+  readonly missOut: number;
+  readonly outAt: number;
+  readonly angOut: number;
+  readonly angOutAt: number;
+  readonly win: number;
+  readonly winAt: number;
+}
+
+/** Item 1: along each plus side edge, 0 to `R5_REACH` cm from the corner: the slope miss and its angle, largest over all, outside cornerZone and in `R5_WINDOW`, and where. */
+function missNear(band: NurbsSurface, F: Heights, half: number): Miss[] {
+  return (['nose', 'tail'] as const).map((end) => {
+    let [miss, at, ang, missOut, outAt, angOut, angOutAt, win, winAt] = [0, 0, 0, 0, 0, 0, 0, 0, 0];
+    for (let k = 0; k * R5_STEP <= R5_REACH + 1e-12; k++) {
+      const d = k * R5_STEP;
+      const u = end === 'nose' ? F.sN + d / half : F.sT - d / half;
+      const q = surfaceDerivatives(F.surface, u, 0, 1);
+      const N = ringNormal(band, F, u, false);
+      const m = Math.abs(q.Sv.z + (N[0]! * q.Sv.x + N[1]! * q.Sv.y) / N[2]!);
+      const perp = Math.abs(q.Su.x * q.Sv.y - q.Su.y * q.Sv.x) / Math.hypot(q.Su.x, q.Su.y);
+      const a = Math.atan(m / perp) * DEG;
+      if (m > miss) [miss, at] = [m, d];
+      ang = Math.max(ang, a);
+      if (d >= CLEAN_BUDGET.cornerZone) {
+        if (m > missOut) [missOut, outAt] = [m, d];
+        if (a > angOut) [angOut, angOutAt] = [a, d];
+      }
+      if (d >= R5_WINDOW[0] && d <= R5_WINDOW[1] && m > win) [win, winAt] = [m, d];
+    }
+    return { end, miss, at, ang, missOut, outAt, angOut, angOutAt, win, winAt };
+  });
+}
+
+/** The plan distance (cm of outline) from `d` cm to the nearest of `knots` (cm from the same corner). */
+const toKnot = (d: number, knots: readonly number[]): number =>
+  Math.min(...knots.map((k) => Math.abs(k - d)));
+
+/** The fill's and the ring's normal curvatures across a seam sample (the fill's normal's sense for both), plus side by symmetry. */
+function acrossCurvatures(
+  band: NurbsSurface,
+  F: Heights,
+  seam: string,
+  t: number,
+): { fill: number; ring: number; x: number; y: number } {
+  const across = (
+    S: NurbsSurface,
+    u: number,
+    v: number,
+    edgeU: boolean,
+    side: { u?: 'left' | 'right'; v?: 'left' | 'right' },
+    n: number[] | null,
+  ): { k: number; n: number[]; x: number; y: number } => {
+    const d = surfaceDerivatives(S, u, v, 2, side);
+    const nn = n ?? fillNormal(F, u, v);
+    // along the edge E, across X = D - (D.E / E.E) E in the tangent plane: (a, b) on (Su, Sv)
+    const [E, D] = edgeU ? [d.Su, d.Sv] : [d.Sv, d.Su];
+    const c = -(E.x * D.x + E.y * D.y + E.z * D.z) / (E.x * E.x + E.y * E.y + E.z * E.z);
+    const [a, b] = edgeU ? [c, 1] : [1, c];
+    const X = [a * d.Su.x + b * d.Sv.x, a * d.Su.y + b * d.Sv.y, a * d.Su.z + b * d.Sv.z];
+    const II =
+      nn[0]! * (a * a * d.Suu!.x + 2 * a * b * d.Suv!.x + b * b * d.Svv!.x) +
+      nn[1]! * (a * a * d.Suu!.y + 2 * a * b * d.Suv!.y + b * b * d.Svv!.y) +
+      nn[2]! * (a * a * d.Suu!.z + 2 * a * b * d.Suv!.z + b * b * d.Svv!.z);
+    return { k: II / (X[0]! ** 2 + X[1]! ** 2 + X[2]! ** 2), n: nn, x: d.S.x, y: d.S.y };
+  };
+  const side = seam.startsWith('w=');
+  const w = side ? 0 : Math.min(t, 1 - t);
+  const u = side ? t : seam.includes('nose') ? F.sN : F.sT;
+  const sv = F.vFoot === 1 ? 'right' : 'left';
+  const fill = across(
+    F.surface,
+    u,
+    w,
+    side,
+    side ? { v: 'right' } : { u: u === F.sN ? 'right' : 'left', v: 'right' },
+    null,
+  );
+  const s = side ? u : u === F.sN ? F.sN - 2 * F.sN * w : F.sT + 2 * (1 - F.sT) * w;
+  const ring = across(band, s, F.vFoot, true, { v: sv }, fill.n);
+  return { fill: fill.k, ring: ring.k, x: fill.x, y: fill.y };
+}
+
+/** Item 2: a seam's largest curvature jumps (local maxima outside cornerZone), and the largest outright, with where they sit and whose curvature it is. */
+function curvPeaks(band: NurbsSurface, F: Heights, s: Seam, half: number): string[] {
+  const p = s.profile;
+  const k = p.curvatureMismatch;
+  const side = s.name.startsWith('w=');
+  const describe = (i: number): string => {
+    const e = s.end[i]!;
+    const t = p.t[i]!;
+    const c = acrossCurvatures(band, F, s.name, t);
+    let where: string;
+    if (side)
+      where =
+        s.dist[i]! <= s.ends[e]!.reach
+          ? `in the G1-failing band (${e === 0 ? 'nose' : 'tail'})`
+          : Math.min(t - F.sN, F.sT - t) * half < FILL_BLEND
+            ? 'in the end blend, G1 met'
+            : 'IN THE BODY';
+    else where = `on the end seam, ${f(Math.abs(t - 0.5), 4)} in w from the stringer`;
+    return `${e2(k[i]!)} /cm at t ${f(t, 5)} (x ${f(c.x, 2)}, y ${f(c.y, 2)}; ${f(s.dist[i]!, 2)} cm from the ${e === 0 ? 'nose' : 'tail'} corner; G1 ${e2(p.normalAngle[i]! * DEG)} deg; kappa across: fill ${e2(c.fill)}, ring ${e2(c.ring)}; ${where})`;
+  };
+  let top = -1;
+  const idx: number[] = [];
+  for (let i = 0; i < k.length; i++) {
+    if (s.dist[i]! < CLEAN_BUDGET.cornerZone) continue;
+    if (top < 0 || k[i]! > k[top]!) top = i;
+    if ((i === 0 || k[i]! >= k[i - 1]!) && (i === k.length - 1 || k[i]! >= k[i + 1]!)) idx.push(i);
+  }
+  idx.sort((a, b) => k[b]! - k[a]!);
+  const perEnd = [0, 1].map((e) => {
+    let b = -1;
+    for (let i = 0; i < k.length; i++)
+      if (s.dist[i]! >= CLEAN_BUDGET.cornerZone && s.end[i] === e && (b < 0 || k[i]! > k[b]!))
+        b = i;
+    return b;
+  });
+  return [
+    top < 0 ? 'largest outside cornerZone: none' : `largest outside cornerZone: ${describe(top)}`,
+    ...perEnd.map((b, e) =>
+      b < 0
+        ? `largest at the ${e === 0 ? 'nose' : 'tail'} end: none`
+        : `largest at the ${e === 0 ? 'nose' : 'tail'} end: ${describe(b)}`,
+    ),
+    ...idx.slice(0, R5_PEAKS).map((i) => `peak: ${describe(i)}`),
+  ];
+}
+
+study('round 5: the Shortboard ends', () => {
+  it.skipIf(PART !== 'r5a')(
+    'items 1 and 2: the fill refined near the corners; the curvature jumps along the seams',
+    () => {
+      const out = 'r5a.txt';
+      const { rr, half, band, base } = shortboardSetup();
+      emit(
+        out,
+        `Shortboard, device ring; half outline ${f(half, 2)} cm; refinement reach ${R5_REACH} cm; window ${R5_WINDOW.join('-')} cm`,
+      );
+      const runs: [number, boolean][] = [
+        ...R5_FACTORS.map((k): [number, boolean] => [k, false]),
+        [1, true],
+        [2, true],
+        [4, true],
+      ];
+      for (const which of ['deck', 'bottom'] as const) {
+        const prev = new Map<string, Miss>();
+        let knots: Record<'nose' | 'tail', number[]> = { nose: [], tail: [] };
+        for (const [factor, double] of runs) {
+          const F = heightsOf(band, rr.pb.O, {
+            ...base(which),
+            ...(factor > 1 || double ? { refine: { factor, reach: R5_REACH, double } } : {}),
+          });
+          const U = F.surface.u;
+          const L = U.knots.length;
+          if (factor === 1 && !double) {
+            const ks = [...new Set(U.knots)];
+            knots = {
+              nose: ks.map((t) => (t - F.sN) * half).filter((d) => d >= 0 && d <= R5_REACH + 1),
+              tail: ks.map((t) => (F.sT - t) * half).filter((d) => d >= 0 && d <= R5_REACH + 1),
+            };
+            emit(
+              out,
+              `\n${which}: U's knots within ${R5_REACH + 1} cm, cm from the corner: nose ${knots.nose.map((d) => f(d, 3)).join(', ')}; tail ${knots.tail.map((d) => f(d, 3)).join(', ')}`,
+            );
+          }
+          const hN = (U.knots[4]! - U.knots[3]!) * half;
+          const hT = (U.knots[L - 4]! - U.knots[L - 5]!) * half;
+          const seams = seamsOf(F);
+          const sideSeam = seams[0]!;
+          const tag = `x${factor}${double ? ' doubled' : ''}`;
+          emit(
+            out,
+            `\n## ${which}, ${tag}: ${U.count} u controls; first span nose ${f(hN, 4)} cm, tail ${f(hT, 4)} cm; G0 per seam ${seams.map((x) => e2(x.gap)).join(' / ')}; ${chainsLine(F).trim()}`,
+          );
+          for (const r of missNear(band, F, half)) {
+            const key = `${r.end}${double ? ' d' : ''}`;
+            const q = prev.get(key);
+            emit(
+              out,
+              `  ${r.end}: slope miss 0-${R5_REACH} cm ${e2(r.miss)} (at ${f(r.at, 2)} cm), atan(miss/perp) max ${e2(r.ang)} deg; ` +
+                `${CLEAN_BUDGET.cornerZone}-${R5_REACH} cm: miss ${e2(r.missOut)} at ${f(r.outAt, 2)} cm (${f(toKnot(r.outAt, knots[r.end]), 3)} cm from an x1 knot), angle ${e2(r.angOut)} deg at ${f(r.angOutAt, 2)} cm; ` +
+                `window ${R5_WINDOW.join('-')} cm: miss ${e2(r.win)} at ${f(r.winAt, 2)} cm (${f(toKnot(r.winAt, knots[r.end]), 3)} cm from an x1 knot)` +
+                (q !== undefined
+                  ? `; ratios to the previous: 0-${R5_REACH} ${f(q.miss / r.miss, 2)}, outside cornerZone ${f(q.missOut / r.missOut, 2)}, window ${f(q.win / r.win, 2)}`
+                  : ''),
+            );
+            prev.set(key, r);
+          }
+          emit(
+            out,
+            `  side seam (w=0) G1 outside cornerZone: nose ${e2(sideSeam.ends[0]!.out)} deg, tail ${e2(sideSeam.ends[1]!.out)} deg; over g1Degrees out to ${f(sideSeam.ends[0]!.reach, 2)} / ${f(sideSeam.ends[1]!.reach, 2)} cm; end seams G1 outside cornerZone: nose ${e2(seams[2]!.out)}, tail ${e2(seams[3]!.out)} deg`,
+          );
+          for (const s of seams) {
+            if (s.name.startsWith('w=1')) continue;
+            emit(out, `  ${s.name}: G2 jump outside cornerZone ${e2(s.curvOut)} /cm`);
+            if (!double && (factor === 1 || factor === R5_FACTORS[R5_FACTORS.length - 1]))
+              for (const l of curvPeaks(band, F, s, half)) emit(out, `    ${l}`);
+          }
+        }
+      }
+    },
+    3_600_000,
+  );
+
+  it.skipIf(PART !== 'r5c')(
+    "item 3: the rays on today's mesh at 1/2 and 1/4 of its face size",
+    () => {
+      const out = 'r5c.txt';
+      const { board, rr, sec, band, base } = shortboardSetup();
+      const fills = (['deck', 'bottom'] as const).map((w) => heightsOf(band, rr.pb.O, base(w)));
+      const [deck, bottom] = fills as [Heights, Heights];
+      const K = kernelOf(board, false);
+      const zDeck = heightOver(deck.surface, [deck.sN, deck.sT, 0, 0.5]);
+      const zBottom = heightOver(bottom.surface, [bottom.sN, bottom.sT, 0, 0.5]);
+      const zRingTop = heightOver(band, [0, 1, 1, 2], 2000, 40);
+      const zRingBottom = heightOver(band, [0, 1, 2, 3], 2000, 40);
+      const ours = (x: number, y: number): { t: number | null; where: string } => {
+        const ay = Math.abs(y);
+        const td = zDeck(x, ay);
+        const tb = zBottom(x, ay);
+        const top = td ?? zRingTop(x, ay);
+        const bot = tb ?? zRingBottom(x, ay);
+        return {
+          t: top !== null && bot !== null ? top - bot : null,
+          where: `${td !== null ? 'deck fill' : 'ring'} / ${tb !== null ? 'bottom fill' : 'ring'}`,
+        };
+      };
+      const authored = (x: number, y: number): number =>
+        sec.height('deck', x, Math.abs(y)) - sec.height('bottom', x, Math.abs(y));
+      // today's mesh at 1/k: the grid, the strip rows and the loop's widest spacing together, the laws on the finer loop
+      const grid1 = TRIM.viewGrid;
+      const plus = railsAlong(board.rails.plus);
+      const minus = board.rails.minus !== undefined ? railsAlong(board.rails.minus) : plus;
+      const meshes = R5_MESH.map((k) => {
+        if (k === 1) return K.mesh;
+        const loop = buildLoop(loopDefOf(board.outline, board.corners), {
+          spacingMax: TRIM.spacingMax / k,
+        });
+        return buildTrimMesh(loop, lawsFromKeys(loop, plus, minus), K.built.panels, grid1 / k, {
+          deckRows: TRIM.deckRows * k,
+          tuckRows: TRIM.tuckRows * k,
+        });
+      });
+      const rays = meshes.map((m) => rayCaster(m.positions, m.indices));
+      const d = rr.half.dense;
+      let xTail = Infinity;
+      for (const x of d.x) xTail = Math.min(xTail, x);
+      meshes.forEach((m, q) => {
+        const L = m.loop;
+        const gaps: number[] = [];
+        for (let i = 0; i < L.n; i++) {
+          const j = (i + 1) % L.n;
+          if (Math.min(L.x[i]!, L.x[j]!) <= xTail + 3)
+            gaps.push(Math.hypot(L.x[j]! - L.x[i]!, L.y[j]! - L.y[i]!));
+        }
+        emit(
+          out,
+          `mesh at 1/${R5_MESH[q]}: grid ${f(grid1 / R5_MESH[q]!, 4)} cm, deck rows ${m.deckRows}, tuck rows ${m.tuckRows}, loop ${L.n} samples (spacing within 3 cm of the tail ${f(Math.min(...gaps), 4)}-${f(Math.max(...gaps), 4)} cm), ${m.indices.length / 3} triangles` +
+            (q === 0 ? ' (the view mesh, kernelOf)' : ''),
+        );
+      });
+      {
+        // the k = 1 mesh rebuilt by the same direct call, to show the routine is today's
+        const again = buildTrimMesh(K.built.loop, K.built.laws, K.built.panels, grid1, {
+          deckRows: TRIM.deckRows,
+          tuckRows: TRIM.tuckRows,
+        });
+        let diff = again.positions.length === K.mesh.positions.length ? 0 : Infinity;
+        for (let i = 0; i < again.positions.length && diff < Infinity; i++)
+          diff = Math.max(diff, Math.abs(again.positions[i]! - K.mesh.positions[i]!));
+        emit(
+          out,
+          `the direct call at 1/1 against the view mesh: largest vertex difference ${e2(diff)} cm`,
+        );
+      }
+      const widthAt = (x0: number): number => {
+        let w = 0;
+        for (let j = 1; j < d.x.length; j++) {
+          const [xa, xb] = [d.x[j - 1]!, d.x[j]!];
+          if ((xa - x0) * (xb - x0) <= 0 && xa !== xb) {
+            const t = (x0 - xa) / (xb - xa);
+            w = Math.max(w, d.y[j - 1]! + t * (d.y[j]! - d.y[j - 1]!));
+          }
+        }
+        return w;
+      };
+      /** Orders of convergence toward a known limit: log2 of successive error ratios. */
+      const orders = (e: number[]): string =>
+        e
+          .slice(1)
+          .map((v, q) => f(Math.log2(Math.abs(e[q]!) / Math.abs(v)), 2))
+          .join(', ');
+      {
+        let worst = 0;
+        let at = '';
+        let n = 0;
+        const rayWorst = R5_MESH.map(() => 0);
+        for (let j = 1; j < d.x.length - 1; j++) {
+          if (d.x[j]! > xTail + 3) continue;
+          const tx = d.x[j + 1]! - d.x[j - 1]!;
+          const ty = d.y[j + 1]! - d.y[j - 1]!;
+          const l = Math.hypot(tx, ty);
+          const x = d.x[j]! - (0.1 * ty) / l;
+          const y = d.y[j]! + (0.1 * tx) / l;
+          const o = ours(x, y);
+          if (o.t === null || o.where !== 'deck fill / bottom fill') continue;
+          const a = authored(x, y);
+          n++;
+          if (Math.abs(o.t - a) > Math.abs(worst))
+            [worst, at] = [o.t - a, `x ${f(x, 3)} y ${f(y, 3)}`];
+          rays.forEach((r, q) => {
+            const v = r(x, y);
+            if (v !== null && Math.abs(o.t! - (v.top - v.bottom)) > Math.abs(rayWorst[q]!))
+              rayWorst[q] = o.t! - (v.top - v.bottom);
+          });
+        }
+        emit(
+          out,
+          `1 mm in from the outline along the tail (x <= ${f(xTail + 3, 2)}), points inside both fills (${n}): ours less authored at most ${e2(worst)} cm at ${at}; ours less the rays per mesh ${rayWorst.map(e2).join(', ')}`,
+        );
+      }
+      for (const dx of [0.1, 0.5, 1, 2, 3]) {
+        const x = xTail + dx;
+        const w = widthAt(x);
+        let worst = 0;
+        let wy = 0;
+        let worstA = R5_MESH.map(() => 0);
+        let oursA = 0;
+        let oursAy = 0;
+        let unread = 0;
+        for (let k = 0; k <= 60; k++) {
+          const y = ((w - 0.1) * k) / 60;
+          const o = ours(x, y);
+          const t = rays.map((r) => r(x, y));
+          if (o.t === null || t.some((v) => v === null)) {
+            unread++;
+            continue;
+          }
+          const today = t.map((v) => v!.top - v!.bottom);
+          if (Math.abs(o.t - today[0]!) > Math.abs(worst)) [worst, wy] = [o.t - today[0]!, y];
+          if (o.where === 'deck fill / bottom fill') {
+            const a = authored(x, y);
+            if (Math.abs(o.t - a) > Math.abs(oursA)) [oursA, oursAy] = [o.t - a, y];
+            worstA = worstA.map((m, q) =>
+              Math.abs(today[q]! - a) > Math.abs(m) ? today[q]! - a : m,
+            );
+          }
+        }
+        const o = ours(x, wy);
+        const r = rays.map((ry) => {
+          const v = ry(x, wy)!;
+          return v.top - v.bottom;
+        });
+        const a = authored(x, wy);
+        emit(
+          out,
+          `\ntail x ${dx} (x ${f(x, 3)}, half width ${f(w, 2)}; ${unread} of 61 unread): round 4's worst ray point y ${f(wy, 3)} (${o.where}): ours less today ${e2(worst)} cm`,
+        );
+        emit(
+          out,
+          `  thickness there: rays at 1/${R5_MESH.join(', 1/')} ${r.map((v) => f(v, 5)).join(', ')}; authored panels ${f(a, 5)}; ours ${o.t === null ? 'n/a' : f(o.t, 5)}`,
+        );
+        emit(
+          out,
+          `  rays less authored there: ${r.map((v) => e2(v - a)).join(', ')} (orders ${orders(r.map((v) => v - a))}); ours less authored ${o.t === null ? 'n/a' : e2(o.t - a)}`,
+        );
+        emit(
+          out,
+          `  over the station's points inside both fills, the largest |ray - authored| per mesh: ${worstA.map(e2).join(', ')} (orders ${orders(worstA)}); ours less authored at most ${e2(oursA)} cm (y ${f(oursAy, 3)})`,
+        );
+        // the vertex reading: each mesh's vertices within the station's band against our top or bottom
+        const vtx = meshes.map((m) => {
+          const P = m.positions;
+          let e = 0;
+          let n = 0;
+          for (let i = 0; i < P.length; i += 3) {
+            const [vx, vy, vz] = [P[i]!, P[i + 1]!, P[i + 2]!];
+            if (Math.abs(vx - x) > R5_VERTEX_BAND || Math.abs(vy) > w - 0.1) continue;
+            const ay = Math.abs(vy);
+            const top = zDeck(vx, ay);
+            const bot = zBottom(vx, ay);
+            if (top === null || bot === null) continue;
+            const v = Math.abs(vz - top) < Math.abs(vz - bot) ? vz - top : vz - bot;
+            n++;
+            if (Math.abs(v) > Math.abs(e)) e = v;
+          }
+          return `${e2(e)} (${n})`;
+        });
+        emit(
+          out,
+          `  vertices within ${R5_VERTEX_BAND} cm of the station, over both fills, against our top or bottom, per mesh (largest, count): ${vtx.join(', ')}`,
+        );
+      }
+    },
+    3_600_000,
+  );
+
+  it.skipIf(PART !== 'r5d')(
+    "item 4: the bottom's body at x 35.5",
+    () => {
+      const out = 'r5d.txt';
+      const { rr, sec, band, base } = shortboardSetup();
+      const H: Height = (x, y) => sec.height('bottom', x, y);
+      const F = heightsOf(band, rr.pb.O, base('bottom'));
+      const zFill = heightOver(F.surface, [F.sN, F.sT, 0, 0.5]);
+      const sigB = rr.pb.laws.sigB;
+      const K = rr.pb.K;
+      emit(
+        out,
+        `Shortboard bottom; K's domain ${K.domain.join('-')}, ${K.count} controls; sigB law's value tolerance (clean-native.test.ts) 4e-2`,
+      );
+      // the foot's s at a given x: the band's bottom foot (v = 3), on the side between the corners
+      const footS = (x: number): number => {
+        let [a, b] = [0.5, F.sT];
+        const xa = surfacePoint(band, a, 3).x;
+        for (let it = 0; it < 80; it++) {
+          const m = (a + b) / 2;
+          if ((surfacePoint(band, m, 3).x - x) * (xa - x) > 0) a = m;
+          else b = m;
+        }
+        return (a + b) / 2;
+      };
+      const along = (px: number, py: number, nx: number, ny: number, h: number) => {
+        const z = (t: number): number => H(px + t * nx, py + t * ny);
+        return { slope: -(z(h) - z(-h)) / (2 * h), curv: (z(h) - 2 * z(0) + z(-h)) / (h * h) };
+      };
+      const rows: number[] = [];
+      for (let x = R5_X[0]; x <= R5_X[1] + 1e-9; x += R5_X[2]) rows.push(x);
+      rows.push(R5_STATION);
+      rows.sort((a, b) => a - b);
+      emit(
+        out,
+        `x: s; foot (x, y); authored sigB at the foot (-dz/dn, steps ${R5_FD.join(', ')}); the fitted law; law less authored; authored curvature across d2z/dn2 at the foot; at ${R5_IN} cm in: slope, curvature, fill less authored; ring foot angle to the panel (deg)`,
+      );
+      for (const x of rows) {
+        const s = footS(x);
+        const r = surfaceDerivatives(band, s, 3, 1, { v: 'left' });
+        const l = Math.hypot(r.Su.x, r.Su.y);
+        let [nx, ny] = [-r.Su.y / l, r.Su.x / l];
+        if (ny > 0) [nx, ny] = [-nx, -ny];
+        const [px, py] = [r.S.x, r.S.y];
+        const [qx, qy] = [px + R5_IN * nx, py + R5_IN * ny];
+        const foot = R5_FD.map((h) => along(px, py, nx, ny, h));
+        const inn = R5_FD.map((h) => along(qx, qy, nx, ny, h));
+        const law = curvePoint(sigB, s) as number;
+        const e = 1e-3;
+        const fx = (H(px + e, py) - H(px - e, py)) / (2 * e);
+        const fy = (H(px, py + e) - H(px, py - e)) / (2 * e);
+        const nr = [
+          r.Su.y * r.Sv.z - r.Su.z * r.Sv.y,
+          r.Su.z * r.Sv.x - r.Su.x * r.Sv.z,
+          r.Su.x * r.Sv.y - r.Su.y * r.Sv.x,
+        ];
+        const zf = zFill(qx, qy);
+        emit(
+          out,
+          `${f(x, 2)}: s ${f(s, 5)}; foot (${f(px, 3)}, ${f(py, 3)}); sigB ${foot.map((v) => e2(v.slope)).join('/')}; law ${e2(law)}; law less authored ${e2(law - foot[1]!.slope)}; curv ${foot.map((v) => e2(v.curv)).join('/')}; in: slope ${inn.map((v) => e2(v.slope)).join('/')}, curv ${inn.map((v) => e2(v.curv)).join('/')}, fill less authored ${zf === null ? 'n/a' : e2(zf - H(qx, qy))}; ring angle ${e2(lineAngle(nr, [-fx, -fy, 1]))}`,
+        );
+      }
+      // where the authored bottom's curvature across jumps, along the inward normal from the foot; the fill's first w spans in plan
+      for (let x = R5_BREAK[0]; x <= R5_BREAK[1] + 1e-9; x += 1) {
+        const s = footS(x);
+        const r = surfaceDerivatives(band, s, 3, 1, { v: 'left' });
+        const l = Math.hypot(r.Su.x, r.Su.y);
+        let [nx, ny] = [-r.Su.y / l, r.Su.x / l];
+        if (ny > 0) [nx, ny] = [-nx, -ny];
+        const h = R5_FD[1]!;
+        const kAt = (t: number): number => along(r.S.x + t * nx, r.S.y + t * ny, nx, ny, h).curv;
+        let best = 0;
+        let at = 0;
+        let prev = kAt(-R5_SCAN);
+        for (let t = -R5_SCAN + R5_SCAN_STEP; t <= R5_IN + R5_SCAN + 1e-9; t += R5_SCAN_STEP) {
+          const k = kAt(t);
+          if (Math.abs(k - prev) > Math.abs(best)) [best, at] = [k - prev, t - R5_SCAN_STEP / 2];
+          prev = k;
+        }
+        const kIn = kAt(at + 2 * R5_SCAN_STEP);
+        const kOut = kAt(at - 2 * R5_SCAN_STEP);
+        const W = F.surface.v;
+        const rows = [W.knots[4]!, W.knots[5]!, W.knots[6]!].map((w) => {
+          const p = surfacePoint(F.surface, s, w);
+          return Math.hypot(p.x - r.S.x, p.y - r.S.y);
+        });
+        emit(
+          out,
+          `break at x ${x}: the largest jump of d2z/dn2 sits ${f(at, 3)} cm in from the foot (negative: outside it); d2z/dn2 ${e2(kOut)} on the foot's side, ${e2(kIn)} inward; the fill's first w knots at ${rows.map((v) => f(v, 3)).join(', ')} cm in`,
+        );
+      }
+      // the authored bottom's curvature across, as a profile along the inward normal from the foot
+      for (const x of [R5_STATION, 33.37, 35.5, 38]) {
+        const s = footS(x);
+        const r = surfaceDerivatives(band, s, 3, 1, { v: 'left' });
+        const l = Math.hypot(r.Su.x, r.Su.y);
+        let [nx, ny] = [-r.Su.y / l, r.Su.x / l];
+        if (ny > 0) [nx, ny] = [-nx, -ny];
+        const cells: string[] = [];
+        for (let t = -R5_SCAN; t <= 1 + 1e-9; t += R5_PROFILE_STEP)
+          cells.push(
+            `${f(t, 2)}: ${e2(along(r.S.x + t * nx, r.S.y + t * ny, nx, ny, R5_FD[1]!).curv)}`,
+          );
+        emit(out, `d2z/dn2 at x ${x}, by cm in from the foot: ${cells.join(', ')}`);
+      }
+      // a kink at the station: one-sided slopes along x and across, each side of 30.48, at the foot and 0.434 cm in, against a control x
+      for (const x0 of [R5_STATION, 33.37, 35.5]) {
+        const s = footS(x0);
+        const r = surfaceDerivatives(band, s, 3, 1, { v: 'left' });
+        const l = Math.hypot(r.Su.x, r.Su.y);
+        let [nx, ny] = [-r.Su.y / l, r.Su.x / l];
+        if (ny > 0) [nx, ny] = [-nx, -ny];
+        for (const [name, dIn] of [
+          ['foot', 0],
+          [`${R5_IN} cm in`, R5_IN],
+        ] as const) {
+          const y = r.S.y + dIn * ny;
+          const cells = R5_FD.map((h) => {
+            const zr = (H(x0 + h, y) - H(x0, y)) / h;
+            const zl = (H(x0, y) - H(x0 - h, y)) / h;
+            const k = 1e-3;
+            const across = (xx: number): number => -(H(xx, y + k) - H(xx, y - k)) / (2 * k);
+            const ar = (across(x0 + h) - across(x0)) / h;
+            const al = (across(x0) - across(x0 - h)) / h;
+            return `h ${h}: dz/dx right ${e2(zr)} left ${e2(zl)} jump ${e2(zr - zl)}; d(dz/dy)/dx right ${e2(ar)} left ${e2(al)} jump ${e2(ar - al)}`;
+          });
+          emit(out, `kink test at x ${x0}, ${name} (y ${f(y, 3)}): ${cells.join('; ')}`);
+        }
+      }
+    },
+    3_600_000,
+  );
+
+  it.skipIf(PART !== 'r5e')(
+    "the owner's smooth stringer: its G1, and its price against the authored bottom",
+    () => {
+      const out = 'r5e.txt';
+      const { board, rr, sec, half, band, base } = shortboardSetup();
+      const loop = planLoopOf(board);
+      emit(
+        out,
+        'Owner decision 2026-12-09: the stringer is smooth; the authored vee crease is not copied.',
+      );
+      for (const which of ['deck', 'bottom'] as const) {
+        const F = heightsOf(band, rr.pb.O, base(which));
+        const fails = readFill(out, `Shortboard ${which}, smooth stringer`, band, F, half, loop);
+        emit(out, `  gate failures by readFill: ${fails.length === 0 ? 'none' : fails.join('; ')}`);
+        const us = uGrid(F.sN, F.sT);
+        let kink = 0;
+        let at = 0;
+        for (const u of us) {
+          if (Math.min(u - F.sN, F.sT - u) * half < CLEAN_BUDGET.cornerZone) continue;
+          const a = angleOf(
+            normalOf(F.surface, u, 0.5, 'left'),
+            normalOf(F.surface, u, 0.5, 'right'),
+          );
+          if (a > kink) [kink, at] = [a, u];
+        }
+        emit(
+          out,
+          `${which}, smooth stringer: kink outside the corner zones max ${e2(kink)} deg at ${fromCorner(F.sN, F.sT, at, half)}; whole stringer: ${stringerRead(F.surface, F.sN, F.sT, half, FILL_BLEND).line}`,
+        );
+        if (which !== 'bottom') continue;
+        const H: Height = (x, y) => sec.height('bottom', x, y);
+        const A = heightsOf(band, rr.pb.O, { ...base('bottom'), stringer: 'authored' });
+        const zS = heightOver(F.surface, [F.sN, F.sT, 0, 0.5]);
+        const zA = heightOver(A.surface, [A.sN, A.sT, 0, 0.5]);
+        let band0 = 0;
+        for (const x of R5_PRICE_X) {
+          let worst = 0;
+          let wy = 0;
+          let wA = 0;
+          let reach = 0;
+          const cells: string[] = [];
+          for (const y of R5_PRICE_Y) {
+            const s = zS(x, y);
+            const a = zA(x, y);
+            if (s === null) {
+              cells.push(`${y}: -`);
+              continue;
+            }
+            const d = s - H(x, y);
+            if (Math.abs(d) > Math.abs(worst)) [worst, wy] = [d, y];
+            if (a !== null && Math.abs(a - H(x, y)) > Math.abs(wA)) wA = a - H(x, y);
+            if (Math.abs(d) > CLEAN_BUDGET.curveFit) reach = Math.max(reach, y);
+            cells.push(`${y}: ${f(10 * d, 4)}`);
+          }
+          band0 = Math.max(band0, reach);
+          emit(
+            out,
+            `bottom at x ${x}: smooth less authored, mm, by y (cm from the stringer): ${cells.join(', ')}; largest ${f(10 * worst, 4)} mm at y ${wy}; over curveFit out to y ${reach} cm; the authored-crease fill's largest there ${f(10 * wA, 4)} mm`,
+          );
+        }
+        // the body gate with and without the smoothed band
+        const bodyOf = (G: Heights, skip: number): { v: number; at: string } => {
+          let v = 0;
+          let where = '';
+          for (const u of uGrid(G.sN, G.sT, 1200)) {
+            if (Math.min(u - G.sN, G.sT - u) * half < FILL_BLEND) continue;
+            for (let j = 0; j <= 200; j++) {
+              const p = surfacePoint(G.surface, u, (0.5 * j) / 200);
+              if (Math.abs(p.y) < skip) continue;
+              const d = p.z - H(p.x, p.y);
+              if (Math.abs(d) > Math.abs(v)) [v, where] = [d, `x ${f(p.x, 2)} y ${f(p.y, 2)}`];
+            }
+          }
+          return { v, at: where };
+        };
+        const w = bodyOf(F, 0);
+        const wo = bodyOf(F, band0);
+        const wa = bodyOf(A, 0);
+        emit(
+          out,
+          `bottom body (end blends 0) against the authored height: smooth ${e2(w.v)} cm at ${w.at}; smooth without the band |y| < ${band0} cm ${e2(wo.v)} cm at ${wo.at}; authored crease ${e2(wa.v)} cm at ${wa.at}`,
+        );
+      }
+    },
+    3_600_000,
+  );
+});
