@@ -131,6 +131,16 @@ export interface Fill {
   readonly body: Uint8Array;
   /** Per corner (nose +, tail +, nose -, tail -): the move of the 2 x 2 block from its ties' mean (cm). */
   readonly cornerMove: readonly number[];
+  /**
+   * What the heights-only fill (clean-heights.ts) builds on: the foot row on the u basis and the
+   * end columns on w (3 per control, x y z), and each plus row's height law (controls on the u basis).
+   */
+  readonly frame: {
+    readonly B: Float64Array;
+    readonly Cn: Float64Array;
+    readonly Ct: Float64Array;
+    readonly zRows: readonly Float64Array[];
+  };
 }
 
 const median = (xs: ArrayLike<number>): number => {
@@ -491,6 +501,7 @@ export function fillOf(band: NurbsSurface, O: NurbsCurve<2>, o: FillOptions): Fi
     tieAngle,
     body: inBody,
     cornerMove,
+    frame: { B, Cn, Ct, zRows },
   });
   // the plan map's exact controls (w's linear part is reproduced at its Greville abscissae)
   const planCtl = (i: number, j: number): [number, number] => {

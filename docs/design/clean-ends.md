@@ -648,11 +648,12 @@ Everything in this section is (P), a proposal, unless it is marked (M), measured
   - G2 is not claimed. With the device ring, the authored curvature steps at the foot.
 - **Fill to fill across the stringer (w = 1/2).** W has a triple knot there and no tie.
   - (A) G1 holds only if the column's tangent at w = 1/2 is horizontal across, by the heights' mirror symmetry. That needs the contour laws to be flat at the stringer.
-  - **Not measured** (§7.7). It must be read before M3.
+  - **Refuted (M, §9.2).** Flat laws are necessary, not sufficient. The committed fill, with a deck law flat to 1e-9 across, kinks up to 2.0 degrees at the stringer in the Shortboard's body: nothing holds the tangent there. The stringer needs its own row.
 - **At the four fill corners.**
   - G0 is exact.
   - The ring's tangent plane is met at the point if both collocations agree there (A).
   - The fill's own normal is undefined at the point (det J = 0). Its limit is the ring's normal if the fill is G1 to the ring along both edges into the corner (A).
+  - **Refuted on the Shortboard (M, §9.3).** The heights-only fill has a limit normal at each corner, the same along every ray, but it is not the ring's: 4.6 degrees off at the deck's nose corners, 4.0 on the bottom's, 0.23 and 0.09 at the tail. The collocation is G1 at its points, not along the edges into the corner.
 
 ### 8.3 The foot device (an option to the ring's v basis)
 
@@ -688,10 +689,10 @@ Everything in this section is (P), a proposal, unless it is marked (M), measured
   - The tail stretch carries the rail round. Its authored foot curvature is large (up to 14 /cm), so a G2 tie there is ruled out.
   - The fill's tail-corner folds were added by the tie-built ties (M, E3). The proposal removes those.
   - (P) Whether the corner zone then has no folds is to be measured.
-- **Stringer.** The mirror join of §8.2. Not measured.
+- **Stringer.** The mirror join of §8.2. Measured in §9.2.
 - **Apex.** It is inside the ring and the fill does not touch it. The ring's apex tie is unchanged: per-column lam, with a curvature jump between columns of 0.06 /cm at s 0.005 (M, §6).
 - **The four 180-degree fill corners.** det J = 0 (M, E1). The fill's normal is degenerate there, and so is the cross product of the partials at that one point.
-  - **Rendering.** A tessellator that evaluates the normal from the partials gets a zero vector at the corner vertex. It must take the limit normal, which is the ring's normal there (A), or keep the corner off its sample grid.
+  - **Rendering.** A tessellator that evaluates the normal from the partials gets a zero vector at the corner vertex. It must take the limit normal, which is the ring's normal there (A), or keep the corner off its sample grid. **Refuted (M, §9.3):** the fill's limit normal is not the ring's (up to 4.6 degrees at the Shortboard's nose), so a renderer that takes the ring's normal there is off by that much.
   - **B-rep.** The face is a four-sided patch whose two boundary edges meet at the corner with collinear tangents: a vertex with a 180-degree interior angle and a singular parameterisation. A STEP face with a singular corner is valid, as at a sphere's pole (A).
     - How OCCT's checks and tessellator treat collinear partials at a face corner is not established.
     - Standard devices exist:
@@ -707,6 +708,7 @@ Everything in this section is (P), a proposal, unless it is marked (M), measured
   - The ring's foot tangent plane is not vertical.
   - The authored heights are a fair reference at the plan points used.
 - **Collocated G1 between the columns.** Bounded by an interpolation error, not exact. If it misses `g1Degrees`, the remedy is refining U, which is the ring's K and so changes the ring too. Not a fill-only fix.
+  - **Corrected (§9.3).** It misses near the Shortboard's ends (M). The fill could refine its own u basis by knot insertion and keep G0 exact, so "the ring's K" is not forced (A). But the short-wavelength content it would have to follow is the ring's normal near the nose, not the plan's (M), so a finer fill would copy a ring ripple. In substance the fix is the ring's.
 - **Steep authored heights at the outline.** (M, E3 row a) The plan map with the authored heights flips on the end iso itself. The end collocation must not read the authored height at the outline. It reads the ring's tangent plane.
 - **The ring's foot jet.**
   - The fill copies the ring's tangent plane exactly (G1). With the design ring that plane is tilted (0.75 degrees on the pebble; 0.1 to 0.8 degrees median in the boards' bodies), and the fill follows it.
@@ -730,3 +732,128 @@ Everything in this section is (P), a proposal, unless it is marked (M), measured
   - The collocation system's condition and redundancy.
   - The signed difference profile over the first 3 cm.
   - The pebble's V and S under refinement of K and of the lines. Its 1e-6 gate is not restated here.
+
+## 9. Stage 1b, round 4 (2026-12-09): the heights-only fill, built (M3)
+
+Run with `PATCH_PART=stringer`, `m3a` and `m3b` in `clean-heights.measure.test.ts`. The fast structure test is `clean-heights.test.ts`. Every run uses the device ring (`footTie: 'g1'`, `footTangent: true`) and seven lines. Marked M (measured), A (argued) or P (proposed).
+
+### 9.1 What was built
+
+- **`test-support/clean-heights.ts`, `heightsOf`.** It builds §8.1 with these parts:
+  - **The plan** is clean-fills.ts's plan map (`ties: 'plan'`), unchanged. clean-fills.ts gains only an exported `frame` field: the foot row, the end columns and the row laws (11 lines).
+  - **Heights alone are solved.**
+  - **G0 rows** are shared with the ring.
+- **The collocations.**
+  - Row 1 is collocated on U, and columns 1 and nu - 2 on W, at the Greville points.
+  - Each is a square system, solved by geom's constrained solver with no energy (`prepareFairSolver`'s singular-K route). `approximateCurve` refuses these systems: its count of data per control ignores the held ends.
+- **The corners.** The four corner equations over the count are made explicit.
+  - The rows are solved first. Each end column then holds the shared control as an end derivative and drops its equation at the first Greville point beside each corner.
+  - The dropped equations' misses are the redundancy, reported. `first: 'columns'` reverses the order.
+- **The stringer row.** Every interior column holds `Z_w(u, 1/2-)` to the authored panel's tangent plane at (x, 0+), `h_x P_x,w + h_y P_y,w`, and the mirror. The target is collocated on U.
+  - Where the law is flat, this is the brief's horizontal row.
+  - Where the law has a crease, it holds the authored crease.
+  - **This deviates from the brief's letter** for the bottom ("do not impose it"). That variant is kept as `across: 'free'` and reported.
+- **The interior.** Each interior column is geom's fair solve in w through the contour rows, with rows 0 and 1 held.
+
+### 9.2 The stringer (M)
+
+- **The committed fill kinks at the stringer.** Read as the angle between the two sides' normals:
+  - On the pebble: at most 1.5e-2 degrees.
+  - On the Shortboard deck: 2.0 degrees in the body, median 1.3, with either ring.
+  - On the Shortboard bottom: 0.65 degrees in the body, median 0.3.
+- **The deck law is flat across** (Richardson slope at most 3e-8). The bottom law is not:
+  - It has a crease of 2.84 degrees at x 0.01, 0.75 at x 1, 0.57 at x 10 and 0.18 at x 20.
+  - The crease is gone by x 30 (3e-5).
+  - It reappears toward the nose: 0.13 to 0.56 degrees at x 183 to 188.
+  - Its sign: the bottom falls away from the stringer. Whether this is designed is the owner's call.
+- **The new fill.**
+  - Deck: kink at most 1.5e-7 degrees outside the corner zones (8.7e-9 in the body), 1.5e-2 inside them.
+  - Bottom: the kink is the authored crease to 8.9e-3 degrees.
+  - With the bottom's row free (the brief's letter), the bottom kinks 0.65 degrees in the body and is 2.7 degrees off the crease.
+
+### 9.3 Numbers
+
+|                                                  | Pebble 64 spans  | Pebble 128 spans | Shortboard deck                  | Shortboard bottom             |
+| ------------------------------------------------ | ---------------- | ---------------- | -------------------------------- | ----------------------------- |
+| Folds (flips, plan-wrong), corner zones included | 0, 0             | 0, 0             | 0, 0                             | 0, 0                          |
+| Containment, samples outside                     | 0                | 0                | 0                                | 0                             |
+| G0 along the foot (cm)                           | 8e-15            | 1e-14            | 9e-14                            | 9e-14                         |
+| G1 side seam, median (deg)                       | 5e-13            | 6e-13            | 6.0e-4                           | 9.6e-4                        |
+| G1 outside cornerZone, max (deg)                 | 3e-12            | 4e-12            | **2.69** (nose), **0.17** (tail) | **2.04** (nose), 0.034 (tail) |
+| Over `g1Degrees` out to (cm from the corner)     | -                | -                | 2.41 nose, 2.03 tail             | 2.36 nose, 0.13 tail          |
+| Redundancy, dropped equation's G1 (deg)          | 9e-11            | 7e-11            | 2.34 nose, 0.12 tail             | 2.02 nose, 0.044 tail         |
+| Collocation kappa (inf-norm), rank               | 4.0 to 4.8, full | 3.9 to 4.5, full | 4.5 to 4.7, full                 | 4.5 to 4.7, full              |
+| Body against the authored height (cm)            | -                | -                | 2.7e-3                           | **6.4e-3**                    |
+| Time (ms, one fill)                              | 30 to 43         | 55               | 77                               | 75                            |
+
+- **The pebble (M).**
+  - dV/V is 3.19e-5 at 64 spans and 6.43e-6 at 128, the same as round 3's G1 fills. The rest is s (§7.7).
+  - dS/S is 2.95e-5 and 6.02e-6. Round 3 had 2.4e-4 to 3.0e-4: **it fell tenfold with the folds gone**.
+  - The deck's largest distance to the pebble is 1.3e-6 cm at 64 spans and 7.3e-8 at 128.
+  - **The pebble tests structure only.** Its fill is flat, g is 0 everywhere, and every height is constant. The collocation is first exercised on the Shortboard.
+- **G1 between the collocation points, the Shortboard (M).**
+  - At the Greville points the miss is 1e-15. Between them the side seam's angle is `atan(miss / perp|P_w|)` to about 10% at every point read, 0 to 2.5 cm from each corner. The miss is the slope's interpolation error. perp|P_w| is the plan map's across component, normal to the foot.
+  - **The miss comes from the ring.** g's wobble (period about 0.8 cm, two U spans, near the nose) stays with P_w frozen and goes with N frozen.
+  - **The plan sets the amplification.** perp|P_w| is not monotone: on the nose side it rises to 0.15 at 0.25 cm, falls to 0.07 at 0.6 cm, and is 1.0 at 2 cm.
+    - The end blends move it. With 3 cm the nose seam's out-of-zone G1 is 1.66 degrees, with 12 cm it is 3.02 (6 cm: 2.69). There are no folds and no containment failures in either case.
+- **Against the coordinator's 1/u reading (M).**
+  - The angle is the miss over the plan's across speed, as argued.
+  - But that speed is not c·u near the nose. It dips at 0.6 cm, inside the plan map's thin band.
+  - The miss is not small outside the corner: 5e-3 at 2.2 cm.
+  - So the failure is not confined to `cornerZone`. It reaches 2.4 cm at the nose and 2.0 cm at the tail on the deck.
+  - The approach table's "angle × distance" column is confounded by where each sample falls between the Greville points. The miss/perp split is the reading to use.
+- **The corners (M).**
+  - Each corner has a limit normal, the same along rays at 5 to 85 degrees, but it is not the ring's (§8.2 refuted).
+  - Each dropped equation's miss is the corner's redundancy: 2.0 to 3.2 degrees at the nose and 0.04 to 0.16 at the tail, whichever chain is solved first.
+  - Reversing the order changes the heights by at most 1.3e-5 cm.
+- **The body (M).**
+  - The deck is within `curveFit` (2.7e-3 cm).
+  - The bottom is not: 6.4e-3 cm at x 35.5, 0.43 cm in from the foot.
+  - That point sits 2 cm from the ring foot's 1.1 degree peak against the panel (x 33.4). (A) It is §8.3's failure mode: sigB disagrees with the panel there, and the fill copies the ring's tangent plane.
+- **E6 again, corner zones included** (largest |fill - authored|, cm, within 3 cm of the fill's edge):
+
+| Station                                                      | Deck                                       | Bottom                                           |
+| ------------------------------------------------------------ | ------------------------------------------ | ------------------------------------------------ |
+| tail x 0.5 / 1 / 2 / 5                                       | 1.8e-3 / 9.6e-4 / 3.8e-4 / 2.3e-3          | 2.7e-4 / 1.4e-4 / 9.8e-5 / 1.8e-5                |
+| tail x 20 / 60 / 100                                         | 1.5e-3 / 2.7e-3 / 8.1e-4                   | 1.7e-3 / 4.7e-3 / 1.8e-3                         |
+| nose tip - 0.5 / 1 (inside the nose corner zone, first read) | **2.1e-2** / 1.1e-3                        | **2.0e-2** / 1.6e-3                              |
+| nose tip - 2 / 5 / 20 / 60 / 100                             | 1.4e-4 / 5.4e-5 / 2.3e-4 / 1.9e-3 / 7.3e-4 | 2.5e-4 / 5.3e-5 / 9.4e-5 / (no samples) / 1.9e-3 |
+
+- **The signed profile in the end zones** is at most ±2.1e-2 cm in the first 0.05 cm and under 1.6e-3 beyond 0.25 cm. In the body it is at most 6.4e-3 cm, between 0.1 and 1 cm in.
+- **G2 across the seams** is the authored step: 1.22 /cm on the pebble. On the Shortboard's side seams outside `cornerZone` it reaches 91 /cm (deck) and 52 /cm (bottom); where along the seam is not read. At the corner point itself it is unbounded, because the fill's normal is singular there.
+- **Thickness against today's view mesh (M).**
+  - **The gate fails at x 0.5 to 3 cm by vertical rays**: ours less today's is 0.031 to 0.040 cm, against `endThickness` 0.03. At 1 mm in along the tail it is 0.012.
+  - The cause is the reference. At the failing points the mesh's own vertices agree with the authored deck to 2.6e-3 cm or better. The ray, between them, reads 0.034 to 0.044 under it: the linear triangles' chord across the curved deck near the rail.
+  - Against the mesh's vertices themselves (150 at the tail, at least 1 mm in), our top or bottom is within 8.0e-3 cm.
+  - The ray reading stays the gated result. Which reference governs is the coordinator's call.
+- **Round 3's largest body foot angles (M).**
+  - Shortboard deck: 1.03 degrees at x 9.6, 9.7 cm from the tail fill corner.
+  - Bottoms of all three boards: 1.5 to 1.8 degrees at x 158.7 to 158.8, and 0.9 to 1.1 at x 32.6 to 33.4. These are 1.2 to 2.9 cm from the stations at 157.48 and 30.48.
+  - Swallow: the deck reaches 3.71 degrees and the bottom 2.65 at x 0.65 to 0.69, 14.6 to 14.9 cm of outline from the tail fill corner.
+  - Deck peaks of 0.47 to 0.84 degrees sit at 1.1 to 1.3 cm from the nose fill corner, just outside `cornerZone`.
+  - The others are not at the corner zone's edge.
+
+### 9.4 Gates
+
+- **Met.**
+  - The pebble, every gate (the 1e-6 volume gate is not restated).
+  - The Shortboard:
+    - folds;
+    - containment;
+    - G0;
+    - the stringer;
+    - the deck's body;
+    - E6 outside the nose corner zone.
+- **Not met.**
+  - The Shortboard's side seams outside `cornerZone`: 2.69 degrees (deck) and 2.04 (bottom), at the nose; 0.17 at the deck's tail.
+  - The bottom's body: 6.4e-3 cm against 5e-3.
+  - Thickness by rays at x 0.5 to 3 cm: up to 0.040 cm against 0.03. This is the reference (above).
+
+### 9.5 Not tested
+
+- The fish and the swallow fills.
+- A ring refined near the nose (the substantive fix for the seam miss, §8.5).
+- G2 fill ties (row 2).
+- The corner device for rendering and B-rep (§8.4).
+- 256 spans on the pebble.
+- OCCT's view of the singular corners.
