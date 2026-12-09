@@ -71,6 +71,20 @@ import type { ChainLayout } from './clean-patches';
  */
 export const RING_SKIRT = 1;
 
+/**
+ * The lines of the ring's section: the deck's and the bottom's panel lines (`gs`, in g) and the
+ * rail's and the tuck's lines (`railTs`, `tuckTs`, in each piece's t). Seven in each rail piece.
+ * With three, the Shortboard's tail sections (a tuck 0.5 mm wide) ripple (tuck curvature down to
+ * -23 /cm, up to 50 um from the authored conics); with seven the concave excursion is 0.1 /cm
+ * and the gap 5 to 12 um. The notched tails have concavities under 0.7 /cm with either
+ * (docs/design/clean-ends.md, section 6).
+ */
+export const RING_LINES = {
+  gs: [0.2, 0.4, 0.6, 0.7, 0.8, 0.9, 0.95],
+  railTs: [0.125, 0.25, 0.375, 0.5, 0.625, 0.75, 0.875],
+  tuckTs: [0.125, 0.25, 0.375, 0.5, 0.625, 0.75, 0.875],
+} as const;
+
 /** The skirt rule: the panel line at fraction `g` sits `(1 - g) S` in from the edge point, along the column's normal. */
 export const skirtPanel =
   (S: number = RING_SKIRT): PanelAt =>
@@ -212,18 +226,30 @@ export function ringReference(lay: RingLayout, pts: Float64Array): Float64Array 
   return out;
 }
 
+/**
+ * How the apex is tied: `'g2'` (the design: tangent and curvature rows) or `'g1'` (a study's
+ * variant, never a default: the curvature rows dropped, the vertical tangent and the tangent
+ * rows kept).
+ */
+export type ApexTie = 'g2' | 'g1';
+
+/** The constraints of a ring column with the apex tied by `tie`. */
+const constraintsOf = (lay: RingLayout, tie: ApexTie): number =>
+  ringConstraints(lay) - (tie === 'g1' ? 3 : 0);
+
 /** A ring column's fair solve for the seam ratios `lams`; with `ref` the energy is geom's scaled metric. */
 export function ringSolver(
   lay: RingLayout,
   lams: readonly number[],
   ref?: Float64Array,
+  tie: ApexTie = 'g2',
 ): FairSolver {
   const V = lay.V;
   const target = makeCurve({ dim: 3, basis: V, points: ref ?? new Float64Array(V.count * 3) });
   const constraints: LinearConstraint[] = [
     ...lay.lineV.map((t) => ({ kind: 'point' as const, t, value: { x: 0, y: 0, z: 0 } })),
     { kind: 'tangentDirection', t: 2, direction: { x: 0, y: 0, z: 1 } },
-    ...SEAMS.flatMap((v, k) => tieRows(V, v, lams[k]!)),
+    ...SEAMS.flatMap((v, k) => tieRows(V, v, lams[k]!, k === 1 && tie === 'g1' ? [1] : [1, 2])),
   ];
   const r = prepareFairSolver({
     target,
@@ -253,13 +279,15 @@ export interface Ring {
 /**
  * The ring's columns on the paper's builder `b` (its normals set and its design's `panelAt` the
  * skirt). `apex`: the apex tie's ratio, each column's own (`'column'`, the default) or one value
- * for every column (a study's control: the exact tie, G2 between the columns too).
+ * for every column (a study's control: the exact tie, G2 between the columns too). `tie`: the
+ * apex's tie rows ({@link ApexTie}).
  */
 export function ringOf(
   b: Builder,
   lay: RingLayout,
   metric: RingMetric = 'scaled',
   apex: 'column' | number = 'column',
+  tie: ApexTie = 'g2',
 ): Ring {
   const K = b.design.K;
   const nu = K.count;
@@ -284,7 +312,11 @@ export function ringOf(
     values.fill(0);
     values.set(pts.subarray(0, 3 * nl));
     const ref = metric === 'scaled' ? ringReference(lay, pts) : undefined;
-    const rep = solveFairInto(ringSolver(lay, l, ref), values, col);
+    const rep = solveFairInto(
+      ringSolver(lay, l, ref, tie),
+      values.subarray(0, 3 * constraintsOf(lay, tie)),
+      col,
+    );
     residual = Math.max(residual, rep.constraintResidual);
     cw.set(col, i * nv * 4);
   }
@@ -303,6 +335,8 @@ export type RingRunOptions = Omit<NativeRunOptions, 'panelAt' | 'contourEnds' | 
   readonly metric?: RingMetric;
   /** The apex tie's ratio (default each column's own; see {@link ringOf}). */
   readonly apex?: 'column' | number;
+  /** The apex's tie rows (default `'g2'`; `'g1'` is a study's variant). */
+  readonly apexTie?: ApexTie;
 };
 
 /** A board's ring end to end: the authored data, the fits on `K`, the ring's columns. */
@@ -315,7 +349,7 @@ export interface RingRun {
 
 export function runRing(o: RingRunOptions): RingRun {
   const t0 = performance.now();
-  const { skirt, ring: rule, metric, apex, ...rest } = o;
+  const { skirt, ring: rule, metric, apex, apexTie, ...rest } = o;
   const board = studyBoard(o.board);
   const half = halfLoopOf(board, o.spacing ?? 0.05, rule ?? RING_RAIL);
   const pb = runNative({
@@ -326,7 +360,7 @@ export function runRing(o: RingRunOptions): RingRun {
   });
   const t1 = performance.now();
   const lay = ringLayout(o.gs, o.railTs, o.tuckTs);
-  const ring = ringOf(pb.builder, lay, metric, apex);
+  const ring = ringOf(pb.builder, lay, metric, apex, apexTie);
   return { pb, half, ring, ms: { native: t1 - t0, ring: performance.now() - t1 } };
 }
 

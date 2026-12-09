@@ -9,15 +9,10 @@
 import { boundaryContinuity, splitSurface, surfacePoint } from '@openshaper/geom';
 import type { NurbsSurface, SurfaceEdge } from '@openshaper/geom';
 import { beforeAll, describe, expect, it } from 'vitest';
-import { joinMirror, ringFaces, runRing, stretchesOf } from './clean-ends';
+import { joinMirror, RING_LINES, ringFaces, runRing, stretchesOf } from './clean-ends';
 import type { RingFace, RingRun } from './clean-ends';
 
-const OPTIONS = {
-  gs: [0.2, 0.4, 0.6, 0.7, 0.8, 0.9, 0.95],
-  railTs: [0.25, 0.5, 0.75],
-  tuckTs: [0.25, 0.5, 0.75],
-  contours: 'lines' as const,
-};
+const OPTIONS = { ...RING_LINES, contours: 'lines' as const };
 
 const DEG = 180 / Math.PI;
 
@@ -42,10 +37,11 @@ function seam(
 describe('the ring on the Shortboard (structure)', () => {
   let r: RingRun;
   let faces: RingFace[];
+  // the fits and the ring's columns take ~7 s here and more on a shared runner: the hook's own budget
   beforeAll(() => {
     r = runRing({ ...OPTIONS, board: 'shortboard' });
     faces = ringFaces(r.ring.band, stretchesOf(r.half));
-  });
+  }, 120_000);
 
   it("its layout holds the paper's lines, in order, and every column meets them", () => {
     const lay = r.ring.lay;

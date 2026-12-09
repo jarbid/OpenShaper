@@ -11,30 +11,37 @@
  * the native body's rail and to today's mesh, the wall thickness against today's mesh, controls
  * and build time).
  */
-import { appendFileSync, mkdirSync } from 'node:fs';
+import { appendFileSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
   boundaryContinuity,
+  curvePoint,
   projectPointsToSurfaceInto,
   splitSurface,
   surfaceDerivatives,
   surfacePoint,
 } from '@openshaper/geom';
-import type { NurbsSurface, SurfaceEdge } from '@openshaper/geom';
+import type { NurbsCurve, NurbsSurface, SurfaceEdge } from '@openshaper/geom';
 import { describe, expect, it } from 'vitest';
-import { buildChain, chainLayout } from './test-support/clean-patches';
+import { buildChain, chainLayout, reducedCuts, reducedOf } from './test-support/clean-patches';
 import { containFace, containTolerance, planLoopOf } from './test-support/clean-contain';
 import {
   featureWidthRule,
+  RING_LINES,
   ringFaces,
   ringOf,
   runRing,
   stretchesOf,
 } from './test-support/clean-ends';
-import type { RingMetric, RingRun } from './test-support/clean-ends';
-import { runNative } from './test-support/clean-native';
+import type { HalfLoop, RingMetric, RingRun, StretchKind } from './test-support/clean-ends';
+import { RING_RAIL, runNative } from './test-support/clean-native';
+import type { ProbeBase } from './test-support/clean-assemble';
 import { foldGrid, foldScan } from './test-support/clean-tips';
 import { kernelOf } from './test-support/strip';
+import { CLEAN_BUDGET } from './test-support/clean-budget';
+import { LAW_NAMES } from './test-support/clean-curves';
+import { conic } from './test-support/clean-net';
+import type { Kernel } from './test-support/strip';
 
 const study = describe.skipIf(process.env.COMPILE_STUDY !== '1');
 const PART = process.env.PATCH_PART ?? 'ring';
@@ -54,9 +61,9 @@ const DEG = 180 / Math.PI;
 
 /** The net's options: the clean probe's (the paper's lines), as the neighbouring studies read them. */
 const OPTS = {
-  gs: JSON.parse(env('CLEAN_GS', '[0.2,0.4,0.6,0.7,0.8,0.9,0.95]')) as number[],
-  railTs: JSON.parse(env('CLEAN_RAIL', '[0.25, 0.5, 0.75]')) as number[],
-  tuckTs: JSON.parse(env('CLEAN_TUCK', '[0.25, 0.5, 0.75]')) as number[],
+  gs: JSON.parse(env('CLEAN_GS', JSON.stringify(RING_LINES.gs))) as number[],
+  railTs: JSON.parse(env('CLEAN_RAIL', JSON.stringify(RING_LINES.railTs))) as number[],
+  tuckTs: JSON.parse(env('CLEAN_TUCK', JSON.stringify(RING_LINES.tuckTs))) as number[],
   contours: 'lines' as const,
 };
 
@@ -292,6 +299,153 @@ function heightOn(
   return null;
 }
 
+/** A law's value at s. */
+const lawValue = (c: NurbsCurve<1>, s: number): number => curvePoint(c, s) as number;
+
+/** The outline's plan point at s. */
+const planAt = (pb: ProbeBase, s: number): { x: number; y: number } =>
+  curvePoint(pb.O, s) as { x: number; y: number };
+
+/**
+ * The kept body: the six faces' rail + (docs/design/clean-reduced.md), from the native route as it
+ * stands (NATIVE_RAIL widths, the paper's panel lines, per-column ties, scaled energy, the apex at
+ * ratio 1), over its own body s range.
+ */
+function keptBody(board: string): {
+  pb: ProbeBase;
+  cuts: [number, number];
+  rail: NurbsSurface;
+} {
+  const pb = runNative({ ...OPTS, board, k: 'rail', minData: 2 });
+  const lay = chainLayout(OPTS.gs, OPTS.railTs, OPTS.tuckTs);
+  const cuts = reducedCuts(pb, lay);
+  const R = reducedOf(pb.builder, lay, 'column', 'scaled', cuts);
+  return { pb, cuts, rail: R.faces.find((F) => F.name === 'rail +')!.surface };
+}
+
+/** `A` on a grid over u in `[u0, u1]`, v in [1, 3]: its points, and their (u, v) as seeds. */
+function gridOf(A: NurbsSurface, u0: number, u1: number): [Float64Array, Float64Array] {
+  const nU = 401;
+  const nV = 21;
+  const P = new Float64Array(3 * nU * nV);
+  const seeds = new Float64Array(2 * nU * nV);
+  for (let i = 0; i < nU; i++)
+    for (let j = 0; j < nV; j++) {
+      const u = u0 + ((u1 - u0) * i) / (nU - 1);
+      const v = 1 + (2 * j) / (nV - 1);
+      const p = surfacePoint(A, u, v);
+      const k = i * nV + j;
+      P.set([p.x, p.y, p.z], 3 * k);
+      seeds.set([u, v], 2 * k);
+    }
+  return [P, seeds];
+}
+
+/** The largest distance from `A`'s grid over `[u0, u1]` to `B`, and back (both parametrised by s and v in [1, 3]). */
+function twoWay(
+  A: NurbsSurface,
+  B: NurbsSurface,
+  u0: number,
+  u1: number,
+): { ab: number; abAt: number; ba: number; baAt: number; failed: number } {
+  const one = (X: NurbsSurface, Y: NurbsSurface): [number, number, number] => {
+    const [P, seeds] = gridOf(X, u0, u1);
+    const n = seeds.length / 2;
+    const uv = new Float64Array(2 * n);
+    const dist = new Float64Array(n);
+    const failed = projectPointsToSurfaceInto(Y, P, uv, dist, { seeds });
+    let m = 0;
+    let at = 0;
+    for (let k = 0; k < n; k++) if (dist[k]! > m) [m, at] = [dist[k]!, seeds[2 * k]!];
+    return [m, at, failed];
+  };
+  const [ab, abAt, f1] = one(A, B);
+  const [ba, baAt, f2] = one(B, A);
+  return { ab, abAt, ba, baAt, failed: f1 + f2 };
+}
+
+/** The largest distance from the ring's grid over `[u0, u1]` to today's view mesh. */
+function toMesh(
+  band: NurbsSurface,
+  K: Kernel,
+  u0: number,
+  u1: number,
+): { max: number; at: number } {
+  const [P, seeds] = gridOf(band, u0, u1);
+  let max = 0;
+  let at = 0;
+  for (let k = 0; k < seeds.length / 2; k++) {
+    const dm = K.index.distance(P[3 * k]!, P[3 * k + 1]!, P[3 * k + 2]!, 1);
+    if (dm > max) [max, at] = [dm, seeds[2 * k]!];
+  }
+  return { max, at };
+}
+
+/**
+ * The largest distance from today's view mesh to the ring, over the mesh's vertices that lie on
+ * the ring's stretch `[u0, u1]` and inside its reach: plus side, within 0.9 of the ring's band
+ * of the outline in plan when above the apex (its tuck when below), projected with a seed from
+ * the nearest outline vertex, and kept when they land inside the ring's v range.
+ */
+function meshOnto(
+  band: NurbsSurface,
+  K: Kernel,
+  half: HalfLoop,
+  pb: ProbeBase,
+  [u0, u1]: [number, number],
+): { max: number; at: number; n: number } {
+  const d = half.dense;
+  const cell = 1;
+  const grid = new Map<string, number[]>();
+  for (let j = 0; j < d.x.length; j++) {
+    const key = `${Math.floor(d.x[j]! / cell)},${Math.floor(d.y[j]! / cell)}`;
+    let l = grid.get(key);
+    if (l === undefined) grid.set(key, (l = []));
+    l.push(j);
+  }
+  const pos = K.mesh.positions;
+  const pts: number[] = [];
+  const seeds: number[] = [];
+  for (let i = 0; i < pos.length; i += 3) {
+    const [x, y, z] = [pos[i]!, pos[i + 1]!, pos[i + 2]!];
+    if (y < 0) continue;
+    let best = Infinity;
+    let jb = -1;
+    const cx = Math.floor(x / cell);
+    const cy = Math.floor(y / cell);
+    for (let a = cx - 1; a <= cx + 1; a++)
+      for (let b = cy - 1; b <= cy + 1; b++)
+        for (const j of grid.get(`${a},${b}`) ?? []) {
+          const dd = Math.hypot(x - d.x[j]!, y - d.y[j]!);
+          if (dd < best) [best, jb] = [dd, j];
+        }
+    if (jb < 0) continue;
+    const s = d.s[jb]!;
+    if (s < u0 || s > u1) continue;
+    const za = surfacePoint(band, s, 2).z;
+    const w = lawValue(pb.laws[z >= za ? 'band' : 'tuck'], s);
+    if (best >= 0.9 * w) continue;
+    pts.push(x, y, z);
+    seeds.push(s, z >= za ? 2 - best / w : 2 + best / w);
+  }
+  const n = seeds.length / 2;
+  const uv = new Float64Array(2 * n);
+  const dist = new Float64Array(n);
+  projectPointsToSurfaceInto(band, Float64Array.from(pts), uv, dist, {
+    seeds: Float64Array.from(seeds),
+  });
+  let max = 0;
+  let at = 0;
+  let kept = 0;
+  for (let k = 0; k < n; k++) {
+    const v = uv[2 * k + 1]!;
+    if (v <= 1 + 1e-6 || v >= 3 - 1e-6) continue;
+    kept++;
+    if (dist[k]! > max) [max, at] = [dist[k]!, uv[2 * k]!];
+  }
+  return { max, at, n: kept };
+}
+
 // ---------------------------------------------------------------------------------------------
 // The part
 // ---------------------------------------------------------------------------------------------
@@ -520,52 +674,59 @@ study('the ring (docs/design/clean-ends.md, stage 1a)', () => {
           '',
         );
 
-        // the distance to the body's rail and to today's mesh, s < 0.85
+        // the distances: to the control (the ring's own widths), to the kept body, to today's mesh
         const K = kernelOf(pb.k.board);
-        const nU = 851;
-        const nV = 21;
-        const P = new Float64Array(3 * nU * nV);
-        const seeds = new Float64Array(2 * nU * nV);
-        for (let i = 0; i < nU; i++)
-          for (let j = 0; j < nV; j++) {
-            const u = (0.85 * i) / (nU - 1);
-            const v = 1 + (2 * j) / (nV - 1);
-            const p = surfacePoint(band, u, v);
-            const k = i * nV + j;
-            P.set([p.x, p.y, p.z], 3 * k);
-            seeds.set([u, v], 2 * k);
-          }
-        const uv = new Float64Array(2 * nU * nV);
-        const dist = new Float64Array(nU * nV);
-        const failed = projectPointsToSurfaceInto(bodyBand, P, uv, dist, { seeds });
-        let toBody = 0;
-        let toBodyAt = 0;
-        let toMesh = 0;
-        let toMeshAt = 0;
-        // past the nose's first 2 percent: where the six faces' body begins (clean-patches' NOSE_CUT)
-        let toBody2 = 0;
-        let toBody2At = 0;
-        let toMesh2 = 0;
-        for (let k = 0; k < nU * nV; k++) {
-          if (dist[k]! > toBody) [toBody, toBodyAt] = [dist[k]!, seeds[2 * k]!];
-          if (seeds[2 * k]! >= 0.02 && dist[k]! > toBody2)
-            [toBody2, toBody2At] = [dist[k]!, seeds[2 * k]!];
-          const dm = K.index.distance(P[3 * k]!, P[3 * k + 1]!, P[3 * k + 2]!, 1);
-          if (dm > toMesh) [toMesh, toMeshAt] = [dm, seeds[2 * k]!];
-          if (seeds[2 * k]! >= 0.02) toMesh2 = Math.max(toMesh2, dm);
-        }
-        // and back: the body's rail onto the ring
-        for (let k = 0; k < nU * nV; k++) {
-          const p = surfacePoint(bodyBand, seeds[2 * k]!, seeds[2 * k + 1]!);
-          P.set([p.x, p.y, p.z], 3 * k);
-        }
-        const failed2 = projectPointsToSurfaceInto(band, P, uv, dist, { seeds });
-        let back = 0;
-        for (let k = 0; k < nU * nV; k++) back = Math.max(back, dist[k]!);
+        const kept = keptBody(board);
+        const st = kept.cuts[1];
+        const hi = Math.min(0.85, st);
+        const control = twoWay(band, bodyBand, 0.02, 0.85);
+        const toKept = twoWay(band, kept.rail, 0.02, hi);
+        // past the stretch where the two width rules part at the nose (reported below)
+        const toKept3 = twoWay(band, kept.rail, 0.03, hi);
+        const meshBody = toMesh(band, K, 0.02, 0.85);
+        const meshNose = toMesh(band, K, 0, 0.02);
+        const fromMesh = meshOnto(band, K, half, pb, [0.02, 0.85]);
+        const fromMeshNose = meshOnto(band, K, half, pb, [0, 0.02]);
+        const flag = (x: number): string => `${f(10 * x, 4)}${x > 0.005 ? ' **(> 0.05)**' : ''}`;
         out.push(
-          `Distance for s <= 0.85: ring to the native body's rail (the native chain with the ring's widths, the paper's panel lines, per-column ties, scaled energy) ${f(10 * toBody, 4)} mm at s ${f(toBodyAt, 4)} (for s in [0.02, 0.85]: ${f(10 * toBody2, 4)} mm at s ${f(toBody2At, 4)}), body to ring ${f(10 * back, 4)} mm (${failed + failed2} projections not converged); ring to today's view mesh ${f(10 * toMesh, 4)} mm at s ${f(toMeshAt, 4)} (for s in [0.02, 0.85]: ${f(10 * toMesh2, 4)} mm)`,
+          'Distances (mm), both ways:',
+          '',
+          '| Against | s range | ring to it | it to ring |',
+          '| --- | --- | ---: | ---: |',
+          `| control: native chain with the ring's own widths (isolates the skirt) | 0.02 to 0.85 | ${flag(control.ab)} at s ${f(control.abAt, 4)} | ${flag(control.ba)} at s ${f(control.baAt, 4)} |`,
+          `| kept body: the six faces' rail + (NATIVE_RAIL widths, apex ratio 1; body s ${f(kept.cuts[0], 4)} to ${f(st, 4)}) | 0.02 to ${f(hi, 4)} | ${flag(toKept.ab)} at s ${f(toKept.abAt, 4)} | ${flag(toKept.ba)} at s ${f(toKept.baAt, 4)} |`,
+          `| kept body, past where the widths part at the nose | 0.03 to ${f(hi, 4)} | ${flag(toKept3.ab)} at s ${f(toKept3.abAt, 4)} | ${flag(toKept3.ba)} at s ${f(toKept3.baAt, 4)} |`,
+          `| today's view mesh | 0.02 to 0.85 | ${flag(meshBody.max)} at s ${f(meshBody.at, 4)} | ${flag(fromMesh.max)} at s ${f(fromMesh.at, 4)} (${fromMesh.n} mesh vertices) |`,
+          `| today's view mesh | 0 to 0.02 (the nose) | ${flag(meshNose.max)} at s ${f(meshNose.at, 4)} | ${flag(fromMeshNose.max)} at s ${f(fromMeshNose.at, 4)} (${fromMeshNose.n} mesh vertices) |`,
+          '',
+          `(${control.failed + toKept.failed} projections did not converge.)`,
           '',
         );
+        // the widths: the ring's rule against the native yield, where they part by more than 0.05 mm
+        {
+          const parts: string[] = [];
+          for (const name of ['band', 'tuck'] as const) {
+            let worst = 0;
+            let at = 0;
+            const runs: [number, number][] = [];
+            for (let i = 0; i <= 4000; i++) {
+              const u = i / 4000;
+              const e = lawValue(pb.laws[name], u) - lawValue(kept.pb.laws[name], u);
+              if (Math.abs(e) > Math.abs(worst)) [worst, at] = [e, u];
+              if (Math.abs(e) <= 0.005) continue;
+              const last = runs[runs.length - 1];
+              if (last !== undefined && Math.abs(last[1] - (u - 1 / 4000)) < 1e-9) last[1] = u;
+              else runs.push([u, u]);
+            }
+            parts.push(
+              `${name}: ring less native at most ${f(10 * worst, 3)} mm at s ${f(at, 4)} (x ${f(planAt(pb, at).x, 2)} cm); more than 0.05 mm apart on ${runs.map(([x, y]) => `s ${f(x, 4)}-${f(y, 4)} (x ${f(planAt(pb, x).x, 2)} to ${f(planAt(pb, y).x, 2)})`).join(', ') || 'nowhere'}`,
+            );
+          }
+          out.push(
+            `Widths, RING_RAIL against NATIVE_RAIL (the fitted laws): ${parts.join('; ')}`,
+            '',
+          );
+        }
 
         // the wall thickness, ring against today's mesh, by vertical rays
         const ray = rayCaster(K.mesh.positions, K.mesh.indices);
@@ -579,66 +740,85 @@ study('the ring (docs/design/clean-ends.md, stage 1a)', () => {
           const l = Math.hypot(tx2, ty2);
           return [-ty2 / l, tx2 / l];
         };
-        const ringAt = (
-          j: number,
-          depth: number,
-        ): { ring: number | null; today: number | null; deck: boolean; tuck: boolean } => {
+        /** At outline vertex `j`, `depth` cm in: the ring's and today's thickness, and the ring's widths there. */
+        const ringAt = (j: number, depth: number) => {
           const [nx, ny] = normalAt(j);
           const px = d.x[j]! + depth * nx;
           const py = d.y[j]! + depth * ny;
           const s = d.s[j]!;
-          const bw = Math.hypot(
-            surfacePoint(band, s, 1).x - d.x[j]!,
-            surfacePoint(band, s, 1).y - d.y[j]!,
-          );
-          const tw = Math.hypot(
-            surfacePoint(band, s, 3).x - d.x[j]!,
-            surfacePoint(band, s, 3).y - d.y[j]!,
-          );
+          const foot = (v: number): number => {
+            const q = surfacePoint(band, s, v);
+            return Math.hypot(q.x - d.x[j]!, q.y - d.y[j]!);
+          };
+          const bw = foot(1);
+          const tw = foot(3);
           const zd = heightOn(ring.net, px, py, s, 2 - Math.min(0.99, depth / bw), 1, 2);
           const zb = heightOn(ring.net, px, py, s, 2 + Math.min(0.99, depth / tw), 2, 3);
-          const t = ray(px, Math.abs(py));
+          const t = ray(px, py);
           return {
             ring: zd !== null && zb !== null ? zd - zb : null,
             today: t === null ? null : t.top - t.bottom,
             deck: zd !== null,
             tuck: zb !== null,
+            bw,
+            tw,
           };
         };
-        const vertexAtX = (x: number, fromTail: boolean): number => {
-          if (fromTail) {
-            for (let j = nd - 1; j > 0; j--) if (d.x[j]! >= x) return j;
-          } else {
-            const xn = d.x[0]!;
-            for (let j = 0; j < nd; j++) if (d.x[j]! <= xn - x) return j;
-          }
+        const row = (label: string, j: number, depth: number): string => {
+          const t = ringAt(j, depth);
+          const status =
+            t.ring !== null
+              ? 'both sides'
+              : !t.deck && !t.tuck
+                ? '**not reached** (beyond both feet)'
+                : !t.deck
+                  ? '**not reached** (beyond the deck foot)'
+                  : '**not reached** (beyond the tuck foot)';
+          return `| ${label} | ${f(10 * depth, 2)} | ${t.ring === null ? '-' : f(10 * t.ring, 2)} | ${t.today === null ? '-' : f(10 * t.today, 2)} | ${t.ring !== null && t.today !== null ? f(10 * (t.ring - t.today), 2) : '-'} | ${f(10 * t.bw, 2)} | ${f(10 * t.tw, 2)} | ${status} |`;
+        };
+        const header = [
+          '| Point | in (mm) | ring (mm) | today (mm) | ring less today (mm) | ring band = deck foot offset (mm) | ring tuck = tuck foot offset, its reach (mm) | |',
+          '| --- | ---: | ---: | ---: | ---: | ---: | ---: | --- |',
+        ];
+        // the tail end: the plus half's least x (the stringer on a round tail, the wing tip on a notched one)
+        let jTail = 0;
+        for (let j = 0; j < nd; j++) if (d.x[j]! < d.x[jTail]!) jTail = j;
+        const fromTail = (x: number): number => {
+          if (x === 0) return jTail;
+          for (let j = jTail; j > 0; j--) if (d.x[j]! >= d.x[jTail]! + x) return j;
           return -1;
         };
-        const cellOf = (j: number, depth: number): string => {
-          const t = ringAt(j, depth);
-          const reach =
-            !t.deck && !t.tuck
-              ? 'beyond both feet'
-              : !t.deck
-                ? 'beyond the deck foot'
-                : 'beyond the tuck foot';
-          return `${t.ring === null ? reach : f(10 * t.ring, 2)} / ${t.today === null ? '-' : f(10 * t.today, 2)}`;
+        const fromNose = (x: number): number => {
+          for (let j = 0; j < nd; j++) if (d.x[j]! <= d.x[0]! - x) return j;
+          return -1;
         };
-        const depth = 0.1;
         out.push(
-          `Wall thickness 1 mm in from the outline (mm), ring / today's view mesh, at x from each end (the outline point on the plus side; the stringer itself at 0):`,
+          "Wall thickness 1 mm in from the outline, ring against today's view mesh by vertical rays, at x from each end (the outline point on the plus side; the tail end is the half's least x):",
           '',
-          '| End | 0 | 0.1 cm | 0.5 cm | 1 cm | 2 cm | 3 cm |',
-          '| --- | ---: | ---: | ---: | ---: | ---: | ---: |',
+          ...header,
         );
-        for (const fromTail of [true, false]) {
-          const cells = [0, 0.1, 0.5, 1, 2, 3].map((x) => {
-            const j = x === 0 ? (fromTail ? nd - 1 : 0) : vertexAtX(x, fromTail);
-            return j < 0 ? '-' : cellOf(j, depth);
-          });
-          out.push(`| ${fromTail ? 'tail' : 'nose'} | ${cells.join(' | ')} |`);
-        }
+        for (const [end, at] of [
+          ['tail', fromTail],
+          ['nose', fromNose],
+        ] as const)
+          for (const x of [0, 0.1, 0.5, 1, 2, 3]) {
+            const j = at(x);
+            if (j >= 0) out.push(row(`${end} + ${x} cm (x ${f(d.x[j]!, 2)})`, j, 0.1));
+          }
         out.push('');
+        // the wing tips: the middle of each convex corner stretch past the nose
+        for (const stc of stretches.filter((x) => x.kind === 'corner')) {
+          const sm = 0.5 * (stc.s0 + stc.s1);
+          let j = 0;
+          for (let k = 0; k < nd; k++) if (Math.abs(d.s[k]! - sm) < Math.abs(d.s[j]! - sm)) j = k;
+          out.push(
+            `Wing tip (the corner stretch's middle, x ${f(d.x[j]!, 3)}, y ${f(d.y[j]!, 3)} cm): today's smoothed local feature size ${f(10 * half.limit[j]!, 2)} mm, its share ${f(10 * RING_RAIL.share * half.limit[j]!, 2)} mm; authored band / tuck there ${f(10 * lawValue(kept.pb.laws.band, d.s[j]!), 2)} / ${f(10 * lawValue(kept.pb.laws.tuck, d.s[j]!), 2)} mm under the native yield`,
+            '',
+            ...header,
+            ...[0.025, 0.05, 0.1, 0.2].map((dd) => row('wing tip', j, dd)),
+            '',
+          );
+        }
         // along the whole ring, every vertex 0.5 cm of arc apart
         {
           let n = 0;
@@ -655,7 +835,7 @@ study('the ring (docs/design/clean-ends.md, stage 1a)', () => {
             if (arc - lastArc < 0.5 && j !== nd - 1) continue;
             lastArc = arc;
             n++;
-            const t = ringAt(j, depth);
+            const t = ringAt(j, 0.1);
             if (t.ring !== null && t.today !== null) {
               both++;
               const e = t.ring - t.today;
@@ -671,12 +851,315 @@ study('the ring (docs/design/clean-ends.md, stage 1a)', () => {
         }
 
         out.push(
-          `**Acceptance (${board})**: flips ${flips}; samples outside ${outside}; feet self-crossings ${crossD + crossT}; ring to body ${f(10 * toBody, 4)} mm for s <= 0.85 (${f(10 * toBody2, 4)} mm for s in [0.02, 0.85])`,
+          `**Acceptance (${board})**: flips ${flips}; samples outside ${outside}; feet self-crossings ${crossD + crossT}; ring to the kept body (s 0.02 to ${f(hi, 4)}) ${f(10 * toKept.ab, 4)} / ${f(10 * toKept.ba, 4)} mm; to today's mesh (s 0.02 to 0.85) ${f(10 * meshBody.max, 4)} / ${f(10 * fromMesh.max, 4)} mm`,
           '',
         );
         emit('ends-ring.md', out.join('\n'));
         expect(faces.length).toBeGreaterThan(0);
       }
+    },
+    3_600_000,
+  );
+
+  it.runIf(PART === 'ringdiag')(
+    "the Shortboard's tail ripple: the exact sections, the apex tie, the wiggle's size, the apex's jump between columns",
+    () => {
+      const board = env('CLEAN_BOARD', 'shortboard');
+      const out: string[] = [`## ${board}: where the ring's tail ripple comes from`, ''];
+      const runs = (['g2', 'g1'] as const).map((apexTie) => runRing({ ...OPTS, board, apexTie }));
+      const [r2, r1] = runs as [RingRun, RingRun];
+      const pb = r2.pb;
+      const d = r2.half.dense;
+      const nd = d.x.length;
+      const xs = JSON.parse(env('DIAG_XS', '[0.5, 3, 10, 16, 22]')) as number[];
+      const sAtX = (x: number): number => {
+        for (let j = nd - 1; j > 0; j--) if (d.x[j]! >= x) return d.s[j]!;
+        return 0;
+      };
+
+      /** The exact authored section at s: the two conics square to the outline, as (inward offset, z). */
+      const exact = (u: number) => {
+        const L = (n: (typeof LAW_NAMES)[number]): number => lawValue(pb.laws[n], u);
+        const O = planAt(pb, u);
+        const h = 1e-6;
+        const Oa = planAt(pb, Math.max(0, u - h));
+        const Ob = planAt(pb, Math.min(1, u + h));
+        const l = Math.hypot(Ob.x - Oa.x, Ob.y - Oa.y);
+        const n = [-(Ob.y - Oa.y) / l, (Ob.x - Oa.x) / l] as const;
+        const [band, tuck] = [L('band'), L('tuck')];
+        const tauD = L('zqd') + band * L('sigD');
+        const tauB = L('zqb') + tuck * L('sigB');
+        const za = tauB + L('apex') * (tauD - tauB);
+        // v in [1, 3]: the deck conic from its foot (t 0) to the apex, then the tuck conic back to its foot
+        const at = (v: number): [number, number] => {
+          const deck = v <= 2;
+          const t = deck ? v - 1 : 3 - v;
+          const [k0, k1, k2] = conic(t, L(deck ? 'rhoD' : 'rhoT'));
+          return deck
+            ? [k0 * band, k0 * L('zqd') + k1 * tauD + k2 * za]
+            : [k0 * tuck, k0 * L('zqb') + k1 * tauB + k2 * za];
+        };
+        const kappa = (v: number, side: -1 | 1): number => {
+          const e = 1e-4;
+          const [a, b, c] = [v - side * 2 * e, v - side * e, v].sort((p, q) => p - q) as [
+            number,
+            number,
+            number,
+          ];
+          // one-sided second differences, so the apex is read from each conic alone
+          const [p0, p1, p2] = [at(a), at(b), at(c)];
+          const d1 = [(p2[0] - p0[0]) / (2 * e), (p2[1] - p0[1]) / (2 * e)];
+          const d2 = [(p2[0] - 2 * p1[0] + p0[0]) / (e * e), (p2[1] - 2 * p1[1] + p0[1]) / (e * e)];
+          return (d1[0]! * d2[1]! - d1[1]! * d2[0]!) / Math.pow(d1[0]! ** 2 + d1[1]! ** 2, 1.5);
+        };
+        const P3 = (v: number): [number, number, number] => {
+          const [dd, z] = at(v);
+          return [O.x + dd * n[0], O.y + dd * n[1], z];
+        };
+        return { at, kappa, P3 };
+      };
+
+      out.push(
+        '### 1. The exact authored section (the two conics), at columns x from the tail',
+        '',
+        '| x (cm) | s | deck foot | deck rail at the apex | tuck at the apex | tuck foot | apex jump (1/cm) | sign changes, dead band 1e-3 / 0.1 |',
+        '| ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |',
+      );
+      for (const x of xs) {
+        const u = sAtX(x);
+        const E = exact(u);
+        const kd = E.kappa(1 + 3e-4, -1);
+        const ka = E.kappa(2, 1);
+        const kt = E.kappa(2, -1);
+        const kf = E.kappa(3 - 3e-4, 1);
+        const count = (dead: number): number => {
+          let last = 0;
+          let c = 0;
+          for (let k = 1; k < 2000; k++) {
+            const v = 1 + k / 1000;
+            if (Math.abs(v - 2) < 1e-3) continue;
+            const kk = E.kappa(v, v < 2 ? 1 : -1);
+            if (Math.abs(kk) < dead) continue;
+            if (last !== 0 && Math.sign(kk) !== last) c++;
+            last = Math.sign(kk);
+          }
+          return c;
+        };
+        out.push(
+          `| ${x} | ${f(u, 4)} | ${f(kd, 2)} | ${f(ka, 2)} | ${f(kt, 2)} | ${f(kf, 2)} | ${f(kt - ka, 2)} | ${count(1e-3)} / ${count(0.1)} |`,
+        );
+      }
+      out.push('', 'Curvature in 1/cm, signed as the ring sections are (positive: convex).', '');
+
+      // 2. the apex tied at G1 only
+      out.push(
+        '### 2. The apex tied G2 (the design) and G1 (curvature rows dropped; a study variant)',
+        '',
+      );
+      for (const [name, r] of [
+        ['G2', r2],
+        ['G1', r1],
+      ] as const) {
+        const counts = new Map<number, number>();
+        let n = 0;
+        let many = 0;
+        for (let i = 0; i <= 4000; i++) {
+          const u = i / 4000;
+          if (u < 0.884) continue;
+          const c = inflections(r.ring.band, u, 1, 3, 0.1).changes;
+          n++;
+          if (c >= 2) many++;
+          counts.set(c, (counts.get(c) ?? 0) + 1);
+        }
+        const at = inflections(r.ring.band, 0.9768, 1, 3, 0.1);
+        const folds = foldScan(
+          r.ring.band,
+          [{ name: 'ring', v0: 1, v1: 3, planSign: 0 }],
+          foldGrid(),
+        )[0]!;
+        out.push(
+          `- apex ${name}: s 0.884 to 1, ${n} sections at a dead band of 0.1 /cm: ${[
+            ...counts.entries(),
+          ]
+            .sort((a, b) => a[0] - b[0])
+            .map(([c, m]) => `${c} changes x ${m}`)
+            .join(
+              ', ',
+            )}; ${many} with 2 or more; at s 0.9768 tuck curvature ${f(at.tuck[0], 2)} to ${f(at.tuck[1], 2)} /cm, deck rail ${f(at.rail[0], 2)} to ${f(at.rail[1], 2)} /cm; ${folds.flips} flips over v 1 to 3`,
+        );
+      }
+      out.push('');
+
+      // 3. the wiggle's size: the ring's section against the exact conics
+      out.push(
+        "### 3. The ring section against the exact conic pair (µm): the largest gap read densely in v, and at the paper's lines only",
+        '',
+        '| x (cm) | apex G2: dense | at the lines | apex G1: dense | at the lines |',
+        '| ---: | ---: | ---: | ---: | ---: |',
+      );
+      for (const x of xs) {
+        const u = sAtX(x);
+        const E = exact(u);
+        const ex: [number, number, number][] = [];
+        for (let k = 0; k <= 4000; k++) ex.push(E.P3(1 + k / 2000));
+        const gapAt = (S: NurbsSurface, v: number): number => {
+          const p = surfacePoint(S, u, v);
+          let m = Infinity;
+          for (let k = 0; k + 1 < ex.length; k++) {
+            const [a, b] = [ex[k]!, ex[k + 1]!];
+            const ab = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
+            const ap = [p.x - a[0], p.y - a[1], p.z - a[2]];
+            const L2 = ab[0]! ** 2 + ab[1]! ** 2 + ab[2]! ** 2;
+            const t =
+              L2 > 0
+                ? Math.min(
+                    1,
+                    Math.max(0, (ap[0]! * ab[0]! + ap[1]! * ab[1]! + ap[2]! * ab[2]!) / L2),
+                  )
+                : 0;
+            m = Math.min(
+              m,
+              Math.hypot(ap[0]! - t * ab[0]!, ap[1]! - t * ab[1]!, ap[2]! - t * ab[2]!),
+            );
+          }
+          return m;
+        };
+        const cells = [r2, r1].flatMap((r) => {
+          let dense = 0;
+          for (let k = 0; k <= 800; k++) dense = Math.max(dense, gapAt(r.ring.band, 1 + k / 400));
+          let lines = 0;
+          for (const v of r.ring.lay.lineV)
+            if (v >= 1 && v <= 3) lines = Math.max(lines, gapAt(r.ring.band, v));
+          return [f(1e4 * dense, 2), f(1e4 * lines, 2)];
+        });
+        out.push(`| ${x} | ${cells.join(' | ')} |`);
+      }
+      out.push('');
+
+      // 4. the apex's curvature jump between columns against the change of the columns' ratio
+      const band = r2.ring.band;
+      const [rl, tk] = splitSurface(band, 'v', 2);
+      const prof = boundaryContinuity(
+        { surface: rl, edge: 'v1', sameSense: true },
+        { surface: tk, edge: 'v0', sameSense: true },
+      );
+      const Kb = pb.K;
+      const lams = r2.ring.lams;
+      out.push(
+        "### 4. The apex's curvature jump between the columns (G2 tie, per column) against the change of the columns' apex ratio",
+        '',
+        '| s | knot span | largest jump in the span (1/cm) | curvature there (1/cm) | largest lam(i+1) / lam(i) - 1 of its columns |',
+        '| ---: | --- | ---: | ---: | ---: |',
+      );
+      for (const st of [0.005, 0.1, 0.3, 0.5, 0.7, 0.9, 0.95]) {
+        let span = 3;
+        while (span + 1 < Kb.count && Kb.knots[span + 1]! <= st) span++;
+        const [a, b] = [Kb.knots[span]!, Kb.knots[span + 1]!];
+        let jump = 0;
+        let kap = 0;
+        for (let k = 0; k < prof.t.length; k++) {
+          const t = prof.t[k]!;
+          if (t < a || t > b) continue;
+          if (prof.curvatureMismatch[k]! > jump)
+            [jump, kap] = [prof.curvatureMismatch[k]!, prof.curvature[k]!];
+        }
+        let dl = 0;
+        for (let i = span - 3; i < span; i++) {
+          const q = lams[3 * (i + 1) + 1]! / lams[3 * i + 1]! - 1;
+          if (Math.abs(q) > Math.abs(dl)) dl = q;
+        }
+        out.push(`| ${st} | ${f(a, 4)}-${f(b, 4)} | ${e1(jump)} | ${f(kap, 2)} | ${f(dl, 4)} |`);
+      }
+      out.push(
+        '',
+        `clean-budget.ts holds no curvature tolerance (its continuity entry: "curvature jumps are reported, not judged"; g1Degrees ${CLEAN_BUDGET.g1Degrees}).`,
+        '',
+      );
+      emit('ends-ringdiag.md', out.join('\n'));
+      expect(out.length).toBeGreaterThan(10);
+    },
+    3_600_000,
+  );
+
+  it.runIf(PART === 'viz')(
+    "the ring's faces as compact grids for a 3D viewer (the format of clean-patches' 'viz' part)",
+    () => {
+      const b64 = (a: Int16Array): string =>
+        Buffer.from(a.buffer, a.byteOffset, a.byteLength).toString('base64');
+      /** `S` on a uniform grid, v fastest, as Int16 within the grid's own box (as clean-patches' `pack`). */
+      const pack = (S: NurbsSurface, nu: number, nv: number): { box: number[]; pos: string } => {
+        const [u0, u1] = S.u.domain;
+        const [v0, v1] = S.v.domain;
+        const P = new Float64Array(3 * nu * nv);
+        for (let i = 0; i < nu; i++)
+          for (let j = 0; j < nv; j++) {
+            const q = surfacePoint(
+              S,
+              u0 + ((u1 - u0) * i) / (nu - 1),
+              v0 + ((v1 - v0) * j) / (nv - 1),
+            );
+            P.set([q.x, q.y, q.z], 3 * (i * nv + j));
+          }
+        const lo = [Infinity, Infinity, Infinity];
+        const hi = [-Infinity, -Infinity, -Infinity];
+        for (let k = 0; k < P.length; k++) {
+          lo[k % 3] = Math.min(lo[k % 3]!, P[k]!);
+          hi[k % 3] = Math.max(hi[k % 3]!, P[k]!);
+        }
+        const box = [
+          ...lo.map((x) => Math.floor(x * 1e6) / 1e6),
+          ...hi.map((x) => Math.ceil(x * 1e6) / 1e6),
+        ];
+        const q = new Int16Array(P.length);
+        for (let k = 0; k < P.length; k++) {
+          const a = k % 3;
+          q[k] = Math.round(
+            ((P[k]! - box[a]!) / Math.max(box[a + 3]! - box[a]!, 1e-9)) * 65535 - 32768,
+          );
+        }
+        return { box, pos: b64(q) };
+      };
+      const GROUP: Record<StretchKind, string> = {
+        nose: 'nose',
+        rail: 'rails',
+        corner: 'wing tips',
+        wall: 'walls',
+        crotch: 'crotch',
+      };
+      const cuts: Record<string, number[]> = {};
+      const records: object[] = [];
+      for (const board of BOARDS) {
+        try {
+          const r = runRing({ ...OPTS, board });
+          const st = stretchesOf(r.half);
+          cuts[board] = st.slice(0, -1).map((x) => x.s1);
+          for (const F of ringFaces(r.ring.band, st)) {
+            // odd v counts, so that the apex (v = 2) is a sampled row; more along a longer face
+            const nu = Math.max(
+              9,
+              Math.min(400, Math.round(2000 * (F.s1 - F.s0) * (F.across ? 2 : 1))),
+            );
+            records.push({
+              k: 'face',
+              board,
+              name: F.name,
+              group: GROUP[F.kind],
+              nu,
+              nv: 21,
+              ...pack(F.surface, nu, 21),
+            });
+          }
+        } catch (e) {
+          records.push({ k: 'error', board, message: e instanceof Error ? e.message : String(e) });
+        }
+      }
+      const meta = { k: 'meta', layout: 'ring', boards: BOARDS, cutsByBoard: cuts };
+      const text = '[\n' + [meta, ...records].map((x) => JSON.stringify(x)).join(',\n') + '\n]';
+      if (OUT !== undefined) {
+        mkdirSync(OUT, { recursive: true });
+        writeFileSync(join(OUT, 'viz-data.json'), text + '\n');
+      } else console.log(text);
+      expect(records.length).toBeGreaterThan(0);
     },
     3_600_000,
   );
