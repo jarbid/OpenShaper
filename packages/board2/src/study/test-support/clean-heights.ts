@@ -52,6 +52,9 @@ import type {
 import { FILL_REFINE, FILL_REFINE_REACH, fillOf } from './clean-fills';
 import type { FillWhich } from './clean-fills';
 
+/** A refinement factor: the same at both ends, or per end. */
+export type RefineFactor = number | { readonly nose: number; readonly tail: number };
+
 export interface HeightsOptions {
   readonly which: FillWhich;
   /** The contour rows' fractions (0 the stringer, 1 the foot), as the body's `gs`. */
@@ -77,11 +80,11 @@ export interface HeightsOptions {
    * plan map, the foot row and the row laws. The plan, G0 and the seams' parametrisation are
    * unchanged (insertion is exact); only the fill's resolution near the corners grows. `double`
    * also raises each of U's simple knots inside the window to multiplicity 2 (C1 there: the
-   * ring's normal is only C1 across its knots). Default `FILL_REFINE` within `FILL_REFINE_REACH`
+   * ring's normal is only C1 across its knots). Default `FILL_REFINE` (per end) within `FILL_REFINE_REACH`
    * (clean-fills.ts); `'off'` is round 4's fill on the ring's own U.
    */
   readonly refine?:
-    | { readonly factor: number; readonly reach: number; readonly double?: boolean }
+    | { readonly factor: RefineFactor; readonly reach: number; readonly double?: boolean }
     | 'off';
 }
 
@@ -91,8 +94,10 @@ export function refineInsertions(
   sN: number,
   sT: number,
   halfLength: number,
-  r: { readonly factor: number; readonly reach: number; readonly double?: boolean },
+  r: { readonly factor: RefineFactor; readonly reach: number; readonly double?: boolean },
 ): number[] {
+  const [fN, fT] =
+    typeof r.factor === 'number' ? [r.factor, r.factor] : [r.factor.nose, r.factor.tail];
   const ds = r.reach / halfLength;
   const ks = [...new Set(U.knots)].sort((a, b) => a - b);
   const out: number[] = [];
@@ -101,7 +106,11 @@ export function refineInsertions(
     const b = ks[k + 1]!;
     if (a < sN || b > sT) continue;
     if (a > sN + ds && b < sT - ds) continue;
-    for (let q = 1; q < r.factor; q++) out.push(a + ((b - a) * q) / r.factor);
+    // a span in both windows (a short fill) takes the larger factor
+    const nearN = a <= sN + ds;
+    const nearT = b >= sT - ds;
+    const fac = Math.max(nearN ? fN : 1, nearT ? fT : 1);
+    for (let q = 1; q < fac; q++) out.push(a + ((b - a) * q) / fac);
     const inWindow = b <= sN + ds || b >= sT - ds;
     if (r.double === true && b < sT && inWindow && U.knots.filter((t) => t === b).length === 1)
       out.push(b);

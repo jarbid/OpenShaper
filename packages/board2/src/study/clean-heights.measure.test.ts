@@ -1977,6 +1977,32 @@ function ladderEnd(band: NurbsSurface, F: Heights, S: Seam, e: number, H: Height
   };
 }
 
+/**
+ * An end seam's fill-side reading (round 6b): the fill's own normal curvature across the seam,
+ * largest |kappa_fill| outside cornerZone (and the jump there), and by bin inside it.
+ */
+function endSeamOwn(
+  band: NurbsSurface,
+  F: Heights,
+  S: Seam,
+): { own: number; ownAt: number; jump: number; bins: number[] } {
+  const p = S.profile;
+  let [own, ownAt, jump] = [0, NaN, NaN];
+  const bins = R6_BINS.slice(1).map(() => 0);
+  for (let i = 0; i < p.t.length; i++) {
+    const d = S.dist[i]!;
+    if (d < R6_BINS[0]!) continue;
+    const k = Math.abs(acrossCurvatures(band, F, S.name, p.t[i]!).fill);
+    if (d >= CLEAN_BUDGET.cornerZone) {
+      if (k > own) [own, ownAt, jump] = [k, d, p.curvatureMismatch[i]!];
+    } else {
+      const b = R6_BINS.findIndex((x) => d < x) - 1;
+      bins[b] = Math.max(bins[b]!, k);
+    }
+  }
+  return { own, ownAt, jump, bins };
+}
+
 study('round 6: the refinement ladder', () => {
   it.skipIf(PART !== 'r6ladder')(
     'x1, x2, x4, x8 within 3 cm of each corner: G1, the curvature jump and its width, per end',
@@ -1992,6 +2018,7 @@ study('round 6: the refinement ladder', () => {
         const H: Height = (x, y) => sec.height(which, x, y);
         const peaks: number[][] = [[], []];
         const endPeaks: number[][] = [[], []];
+        const ownPrev = new Map<string, ReturnType<typeof endSeamOwn>>();
         for (const factor of R5_FACTORS) {
           const F = heightsOf(band, rr.pb.O, {
             ...base(which),
@@ -2021,9 +2048,19 @@ study('round 6: the refinement ladder', () => {
               if (es.dist[i]! >= CLEAN_BUDGET.cornerZone && es.profile.curvatureMismatch[i]! > m)
                 [m, at] = [es.profile.curvatureMismatch[i]!, es.dist[i]!];
             endPeaks[e]!.push(m);
+            const own = endSeamOwn(band, F, es);
+            const prevOwn = ownPrev.get(`${which} ${e}`);
+            ownPrev.set(`${which} ${e}`, own);
+            const ratio = (a: number, b: number): string => (a > 0 ? f(b / a, 2) : '-');
             emit(
               out,
-              `    ${es.name}: jump outside cornerZone ${e2(m)} /cm at ${f(at, 3)} cm from a corner`,
+              `    ${es.name}: jump outside cornerZone ${e2(m)} /cm at ${f(at, 3)} cm from a corner; the fill's own |kappa| across, outside cornerZone ${e2(own.own)} at ${f(own.ownAt, 3)} cm (the jump there ${e2(own.jump)})` +
+                `, inside by bin ${R6_BINS.slice(0, -1)
+                  .map((b, q) => `${b}-${R6_BINS[q + 1]}: ${e2(own.bins[q]!)}`)
+                  .join(', ')}` +
+                (prevOwn !== undefined
+                  ? `; ratio to the previous factor: outside ${ratio(prevOwn.own, own.own)}, bins ${own.bins.map((v, q) => ratio(prevOwn.bins[q]!, v)).join(' / ')}`
+                  : ''),
             );
           }
         }

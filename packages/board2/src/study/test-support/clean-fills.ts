@@ -62,12 +62,15 @@ export const FILL_BLEND = 6;
 /**
  * The heights-only fill's U refinement near each corner (clean-heights.ts, `HeightsOptions.refine`):
  * every U span starting within `FILL_REFINE_REACH` cm of outline of a fill corner is split into
- * `FILL_REFINE` equal spans. From docs/design/clean-ends.md section 10.2 (round 5: side-seam G1
- * meets `g1Degrees` outside `cornerZone` at all four ends from x4) and section 11's ladder (round 6:
- * the side seam's curvature jump settles between x4 and x8 at all four ends). The same rule at
- * every end, never adapted to a measured miss.
+ * that end's factor of equal spans. The rule (docs/design/clean-ends.md section 11.4, the round-6
+ * ladder): per end, the smallest factor in 1, 2, 4, 8 at which G1 is met outside `cornerZone` on
+ * every seam of both fills and no seam's curvature-jump peak grows by more than 10% from that
+ * factor to the next. The tail stops at x2: from x4 its end seam's jump grows about 4x per
+ * doubling, the 1/h^2 amplification of the interior columns' independent solves in w (section
+ * 11.4; stage 2 owns that formulation). The nose needs x4 for G1. One rule per end, never adapted
+ * to a measured miss.
  */
-export const FILL_REFINE = 4;
+export const FILL_REFINE = { nose: 4, tail: 2 } as const;
 export const FILL_REFINE_REACH = 3;
 
 /** Samples per span of the u basis at which a row's height law is read (even: fitted, odd: held out). */

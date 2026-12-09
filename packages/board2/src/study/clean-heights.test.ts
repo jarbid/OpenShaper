@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 /**
  * The heights-only fill's structure on the pebble (fast, ungated), on the defaults (U refined
- * near the corners, the stringer smooth): each fill meets the ring's foot exactly on all four
+ * near the corners, each end at its own factor, the stringer smooth): each fill meets the ring's foot exactly on all four
  * sides, the plan is the plan map's (refined by exact knot insertion), row 1 meets the ring's
  * tangent plane exactly at the refined Greville points, the stringer is G1, and the two fills
  * close the solid with the ring. Its numbers are read by `clean-heights.measure.test.ts`.
@@ -10,6 +10,7 @@ import { surfaceDerivatives, surfacePoint } from '@openshaper/geom';
 import type { NurbsSurface } from '@openshaper/geom';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { RING_LINES } from './test-support/clean-ends';
+import { FILL_REFINE } from './test-support/clean-fills';
 import { heightsOf } from './test-support/clean-heights';
 import type { Heights } from './test-support/clean-heights';
 import { mirrored } from './test-support/clean-patches';
@@ -82,6 +83,18 @@ describe('the heights-only fill on the pebble', () => {
       expect(F.surface.v.count).toBe(C.surface.v.count);
       expect(F.sN).toBe(C.sN);
       expect(F.sT).toBe(C.sT);
+      // each end at its own factor: the first span is the unrefined one split FILL_REFINE.nose / .tail times
+      const U = F.surface.u;
+      const U0 = unrefined[k]!.surface.u;
+      const L = U.knots.length;
+      const L0 = U0.knots.length;
+      expect((U0.knots[4]! - U0.knots[3]!) / (U.knots[4]! - U.knots[3]!)).toBeCloseTo(
+        FILL_REFINE.nose,
+        9,
+      );
+      expect(
+        (U0.knots[L0 - 4]! - U0.knots[L0 - 5]!) / (U.knots[L - 4]! - U.knots[L - 5]!),
+      ).toBeCloseTo(FILL_REFINE.tail, 9);
       // the plan: the unrefined fill's (the plan map on the ring's U), unchanged by the insertion
       const P = unrefined[k]!.surface;
       for (let i = 0; i <= 20; i++)
