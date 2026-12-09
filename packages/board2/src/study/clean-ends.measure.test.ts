@@ -684,8 +684,10 @@ study('the ring (docs/design/clean-ends.md, stage 1a)', () => {
         // past the stretch where the two width rules part at the nose (reported below)
         const toKept3 = twoWay(band, kept.rail, 0.03, hi);
         const meshBody = toMesh(band, K, 0.02, 0.85);
+        const meshBody3 = toMesh(band, K, 0.03, 0.85);
         const meshNose = toMesh(band, K, 0, 0.02);
         const fromMesh = meshOnto(band, K, half, pb, [0.02, 0.85]);
+        const fromMesh3 = meshOnto(band, K, half, pb, [0.03, 0.85]);
         const fromMeshNose = meshOnto(band, K, half, pb, [0, 0.02]);
         const flag = (x: number): string => `${f(10 * x, 4)}${x > 0.005 ? ' **(> 0.05)**' : ''}`;
         out.push(
@@ -697,6 +699,7 @@ study('the ring (docs/design/clean-ends.md, stage 1a)', () => {
           `| kept body: the six faces' rail + (NATIVE_RAIL widths, apex ratio 1; body s ${f(kept.cuts[0], 4)} to ${f(st, 4)}) | 0.02 to ${f(hi, 4)} | ${flag(toKept.ab)} at s ${f(toKept.abAt, 4)} | ${flag(toKept.ba)} at s ${f(toKept.baAt, 4)} |`,
           `| kept body, past where the widths part at the nose | 0.03 to ${f(hi, 4)} | ${flag(toKept3.ab)} at s ${f(toKept3.abAt, 4)} | ${flag(toKept3.ba)} at s ${f(toKept3.baAt, 4)} |`,
           `| today's view mesh | 0.02 to 0.85 | ${flag(meshBody.max)} at s ${f(meshBody.at, 4)} | ${flag(fromMesh.max)} at s ${f(fromMesh.at, 4)} (${fromMesh.n} mesh vertices) |`,
+          `| today's view mesh, past the nose edge of that window | 0.03 to 0.85 | ${flag(meshBody3.max)} at s ${f(meshBody3.at, 4)} | ${flag(fromMesh3.max)} at s ${f(fromMesh3.at, 4)} (${fromMesh3.n} mesh vertices) |`,
           `| today's view mesh | 0 to 0.02 (the nose) | ${flag(meshNose.max)} at s ${f(meshNose.at, 4)} | ${flag(fromMeshNose.max)} at s ${f(fromMeshNose.at, 4)} (${fromMeshNose.n} mesh vertices) |`,
           '',
           `(${control.failed + toKept.failed} projections did not converge.)`,
