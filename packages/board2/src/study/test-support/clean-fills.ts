@@ -84,6 +84,20 @@ export interface FillOptions {
   readonly lam?: 'median' | 'column' | number;
   /** The half outline's length (cm): s to cm for the blends. */
   readonly halfLength: number;
+  /** Measurement switches (stage 1b premises); omitted, the design. */
+  readonly study?: FillStudy;
+}
+
+/** Switches for the premises' measurements; none is adopted. */
+export interface FillStudy {
+  /** The end blends' reach (cm), `FILL_BLEND` if omitted; 0 turns them off. */
+  readonly blend?: number;
+  /** `'plan'`: the net is the plan map's exact controls with the authored height, no ties; `'w'`: every column from the column solve with the w-ties (no u-ties, no corner blocks); `'wu'`: the design without the corner blocks; `'all'`: the design. */
+  readonly ties?: 'plan' | 'w' | 'wu' | 'all';
+  /** 1: the ties fix the first derivative only (row 2 and columns 2 and nu - 3 from the column solves, each corner block P11 alone); 2: the design. */
+  readonly order?: 1 | 2;
+  /** Row 1's plan from the plan map and its height on the ring's tangent plane at the foot (at each column's Greville point); implies order 1. */
+  readonly tangentRow1?: boolean;
 }
 
 export interface Fill {
@@ -354,12 +368,13 @@ export function fillOf(band: NurbsSurface, O: NurbsCurve<2>, o: FillOptions): Fi
 
   // the plan map at control level
   const greville = (i: number): number => (U.knots[i + 1]! + U.knots[i + 2]! + U.knots[i + 3]!) / 3;
-  const alpha = Float64Array.from({ length: nu }, (_, i) =>
-    step(((sT - greville(i)) * o.halfLength) / FILL_BLEND),
-  );
-  const beta = Float64Array.from({ length: nu }, (_, i) =>
-    step(((greville(i) - sN) * o.halfLength) / FILL_BLEND),
-  );
+  const st = o.study ?? {};
+  const reach = st.blend ?? FILL_BLEND;
+  const ties = st.ties ?? 'all';
+  const order = st.tangentRow1 === true ? 1 : (st.order ?? 2);
+  const blendAt = (ds: number): number => (reach > 0 ? step((ds * o.halfLength) / reach) : 0);
+  const alpha = Float64Array.from({ length: nu }, (_, i) => blendAt(sT - greville(i)));
+  const beta = Float64Array.from({ length: nu }, (_, i) => blendAt(greville(i) - sN));
   const cT = makeCurve({ dim: 3, basis: W, points: Ct });
   const cN = makeCurve({ dim: 3, basis: W, points: Cn });
   const coons = (i: number, w: number): [number, number] => {
@@ -458,8 +473,46 @@ export function fillOf(band: NurbsSurface, O: NurbsCurve<2>, o: FillOptions): Fi
   };
   const lamU: [number, number] = [lamEnd(Cn, Cn1, 3, sN), lamEnd(Ct, Ct1, nu - 4, sT)];
 
+  const result = (pts: Float64Array, residual: number, cornerMove: number[]): Fill => ({
+    which: o.which,
+    surface: makeSurface({ u: U, v: W, points: pts }),
+    sN,
+    sT,
+    mid,
+    nose,
+    tail,
+    natural,
+    used,
+    lamU,
+    rowW,
+    lawHeld,
+    lawFit,
+    residual,
+    tieAngle,
+    body: inBody,
+    cornerMove,
+  });
+  // the plan map's exact controls (w's linear part is reproduced at its Greville abscissae)
+  const planCtl = (i: number, j: number): [number, number] => {
+    const w = (W.knots[j + 1]! + W.knots[j + 2]! + W.knots[j + 3]!) / 3;
+    const d = (C: Float64Array, a: number): number =>
+      C[3 * j + a]! - (1 - w) * C[a]! - w * C[3 * (nw - 1) + a]!;
+    return [
+      B[3 * i]! + alpha[i]! * d(Ct, 0) + beta[i]! * d(Cn, 0),
+      (1 - 2 * w) * B[3 * i + 1]! + alpha[i]! * d(Ct, 1) + beta[i]! * d(Cn, 1),
+    ];
+  };
+
   // the net, u-major: P[(i * nw + j) * 3]
   const P = new Float64Array(nu * nw * 3);
+  if (ties === 'plan') {
+    for (let i = 0; i < nu; i++)
+      for (let j = 0; j < nw; j++) {
+        const [x, y] = planCtl(i, j);
+        P.set([x, y, o.height(x, y)], (i * nw + j) * 3);
+      }
+    return result(P, 0, [0, 0, 0, 0]);
+  }
   const put = (i: number, j: number, p: ArrayLike<number>): void => {
     for (let a = 0; a < 3; a++) P[(i * nw + j) * 3 + a] = p[a]!;
   };
@@ -522,11 +575,11 @@ export function fillOf(band: NurbsSurface, O: NurbsCurve<2>, o: FillOptions): Fi
   const cons: LinearConstraint[] = [
     { kind: 'point', t: 0, value: zero },
     { kind: 'derivative', t: 0, order: 1, value: zero },
-    { kind: 'derivative', t: 0, order: 2, value: zero },
+    ...(order === 2 ? [{ kind: 'derivative' as const, t: 0, order: 2 as const, value: zero }] : []),
     ...rowW.map((t) => ({ kind: 'point' as const, t, value: zero })),
     { kind: 'point', t: 1, value: zero },
     { kind: 'derivative', t: 1, order: 1, value: zero },
-    { kind: 'derivative', t: 1, order: 2, value: zero },
+    ...(order === 2 ? [{ kind: 'derivative' as const, t: 1, order: 2 as const, value: zero }] : []),
   ];
   const prep = prepareFairSolver({
     target,
@@ -543,10 +596,20 @@ export function fillOf(band: NurbsSurface, O: NurbsCurve<2>, o: FillOptions): Fi
   // row k's law: the plus rows' own, the minus rows' their mirror's
   const m = rowHalf.length;
   const zOf = (i: number, k: number): number => zRows[k <= m ? k : 2 * m - k]![i]!;
-  for (let i = 3; i < nu - 3; i++) {
+  const lo = ties === 'w' ? 0 : order === 2 ? 3 : 2;
+  for (let i = lo; i < nu - lo; i++) {
     const p0 = B.subarray(3 * i, 3 * i + 3);
     const l = used[i]!;
-    const d1 = [0, 1, 2].map((a) => sigma * l * R1[3 * i + a]!);
+    let d1 = [0, 1, 2].map((a) => sigma * l * R1[3 * i + a]!);
+    if (st.tangentRow1 === true) {
+      const n = surfaceDerivatives(band, greville(i), end === 'start' ? 1 : 3, 1);
+      const nx = n.Su.y * n.Sv.z - n.Su.z * n.Sv.y;
+      const ny = n.Su.z * n.Sv.x - n.Su.x * n.Sv.z;
+      const nz = n.Su.x * n.Sv.y - n.Su.y * n.Sv.x;
+      const [x, y] = planCtl(i, 1);
+      const p1 = [x, y, p0[2]! - (nx * (x - p0[0]!) + ny * (y - p0[1]!)) / nz];
+      d1 = jetOf(p0, p1, p1, hw, 'start')[0];
+    }
     const d2 = [0, 1, 2].map((a) => l * l * R2[3 * i + a]!);
     let c = 0;
     const set = (v: ArrayLike<number>): void => {
@@ -557,30 +620,33 @@ export function fillOf(band: NurbsSurface, O: NurbsCurve<2>, o: FillOptions): Fi
     };
     set(p0);
     set(d1);
-    set(d2);
+    if (order === 2) set(d2);
     rowW.forEach((w, k) => {
       const [x, y] = coons(i, w);
       set([x, y, zOf(i, k)]);
     });
     set(mirror3(p0));
     set(mirror3(d1).map((v) => -v));
-    set(mirror3(d2));
+    if (order === 2) set(mirror3(d2));
     const rep = solveFairInto(prep.value, vals, col);
     residual = Math.max(residual, rep.constraintResidual);
     for (let j = 0; j < nw; j++) put(i, j, [col[4 * j]!, col[4 * j + 1]!, col[4 * j + 2]!]);
   }
 
+  if (ties !== 'all') return result(P, residual, [0, 0, 0, 0]);
   // the corners: the 2 x 2 inner block, the two ties' least squares with bending energy
-  const corners: { cols: [number, number]; rows: [number, number]; foot: [number, number] }[] = [
-    { cols: [1, 2], rows: [1, 2], foot: [0, 0] },
-    { cols: [nu - 2, nu - 3], rows: [1, 2], foot: [nu - 1, 0] },
-    { cols: [1, 2], rows: [nw - 2, nw - 3], foot: [0, nw - 1] },
-    { cols: [nu - 2, nu - 3], rows: [nw - 2, nw - 3], foot: [nu - 1, nw - 1] },
+  const k2 = order === 2 ? 2 : 1;
+  const two = (a: number, b: number): number[] => (k2 === 2 ? [a, b] : [a]);
+  const corners: { cols: number[]; rows: number[]; foot: [number, number] }[] = [
+    { cols: two(1, 2), rows: two(1, 2), foot: [0, 0] },
+    { cols: two(nu - 2, nu - 3), rows: two(1, 2), foot: [nu - 1, 0] },
+    { cols: two(1, 2), rows: two(nw - 2, nw - 3), foot: [0, nw - 1] },
+    { cols: two(nu - 2, nu - 3), rows: two(nw - 2, nw - 3), foot: [nu - 1, nw - 1] },
   ];
   const mean = new Map<number, number[]>();
   const free: number[] = [];
   for (const cn of corners) {
-    const minus = cn.rows[0] > 2;
+    const minus = cn.rows[0]! > 2;
     for (const [a, i] of cn.cols.entries())
       for (const [b, j] of cn.rows.entries()) {
         const w = wTie(i)[b + 1]!;
@@ -620,7 +686,7 @@ export function fillOf(band: NurbsSurface, O: NurbsCurve<2>, o: FillOptions): Fi
     ];
     if (fj > 0) n = mirror3(n);
     const foot = get(fi, fj);
-    const cp = cn.cols[0] * nw + cn.rows[0];
+    const cp = cn.cols[0]! * nw + cn.rows[0]!;
     plane.push({
       kind: 'raw',
       terms: [0, 1, 2].map((axis) => ({ cp, axis: axis as 0 | 1 | 2, coeff: n[axis]! })),
@@ -655,31 +721,9 @@ export function fillOf(band: NurbsSurface, O: NurbsCurve<2>, o: FillOptions): Fi
       }
     return m;
   });
-  const surface = makeSurface({
-    u: U,
-    v: W,
-    points: Float64Array.from(
-      { length: nu * nw * 3 },
-      (_, k) => out[4 * Math.floor(k / 3) + (k % 3)]!,
-    ),
-  });
-  return {
-    which: o.which,
-    surface,
-    sN,
-    sT,
-    mid,
-    nose,
-    tail,
-    natural,
-    used,
-    lamU,
-    rowW,
-    lawHeld,
-    lawFit,
+  return result(
+    Float64Array.from({ length: nu * nw * 3 }, (_, k) => out[4 * Math.floor(k / 3) + (k % 3)]!),
     residual,
-    tieAngle,
-    body: inBody,
     cornerMove,
-  };
+  );
 }

@@ -382,3 +382,112 @@ Flips (whole w; in brackets those in the first two w spans at each foot), by dis
   - Constant lam is exact G2 but folds the body near the nose: 324 flips on the bottom, 194 on the deck.
   - Per-column lam does not fold the body, but it folds the nose blend at N+1.1 to N+1.5 (18 and 20 flips), and on the deck its G1 is 0.059 degrees, above the budget.
   - Neither variant clears the tail corner or the nose blend.
+
+### 7.6 Stage 1b, premises (2026-12-09): the plan map alone, G1-only ties, the folds step by step, a tangent-plane row 1
+
+The idea under test (P, the coordinator's, not adopted): fix the plan map first and let the ties act on heights only. G1 needs only `D_w` in the ring's tangent plane; G2 then adds one scalar condition per seam point. Four measurements of its premises, all on the pebble at 64 spans and the Shortboard with seven lines (`PATCH_PART=premises`; switches `FillStudy` in `clean-fills.ts`, defaults unchanged). The design runs reproduce §7.3 and §7.4 to the printed digits.
+
+Flip counts in E3 and E4 come from a denser u grid (geometric runs toward both corners) than §7.4's, so they compare only with each other, not with §7.4's table.
+
+**E1. The plan map alone is fold-free (M).** The net is the plan map's exact controls (w's linear part is reproduced at the Greville points), so its plan is the map itself.
+
+| Plan map, blends 6 cm | Wrong-sign samples | Sign changes | Least det J / median, corner zones | Least, 1 to 1.5 cm | Least, body |
+| --------------------- | ------------------ | ------------ | ---------------------------------- | ------------------ | ----------- |
+| Pebble (deck foot)    | 0                  | 0            | 7.8e-8, 2e-7 cm from the corner    | 0.43               | 1.78        |
+| Shortboard bottom     | 0                  | 0            | 8.3e-8 (nose), 3.0e-7 (tail)       | 0.013 (nose)       | 0.27        |
+| Shortboard deck       | 0                  | 0            | 8.6e-8 (nose), 3.1e-7 (tail)       | 0.012 (nose)       | 0.27        |
+
+- det J reaches 0 only at the four corner points. The smallest value in each corner zone sits 2e-7 to 2e-6 cm from the corner. This is the hypothesis of the local model x = a u - b w, y = c u w, and it holds.
+- **At the corners.** P_u and P_w are collinear, at 180 degrees. Signed det J one millimetre in on the diagonal, over |P_u||P_w|, is positive at all twelve corners:
+  - pebble 0.082;
+  - Shortboard nose 0.46, tail 0.051 to 0.053.
+- **The twist** c = P_uw . n_in, over |P_u||P_w|:
+  - pebble ±0.159;
+  - Shortboard nose ±0.46 (bottom) and ±0.43 (deck), tail ±0.084.
+  - Its sign alternates with the corner's handedness, in step with u's and w's directions. det J has the body's sign at every corner.
+- **With the blends off,** the map is also fold-free; its least det J over median is 0.62 on the pebble and 0.017 on the Shortboard. But its end edges are chords, not the ring's end feet: the corner angle is 45 or 135 degrees on the pebble and 101 or 79 degrees at the Shortboard's nose. It is no fill of the foot loop.
+- **Could not show:** anything about heights. det J of a height field's plan says nothing about how steep it is.
+
+**E2. G1-only ties do not remove the volume floor; the diagnosis of §7.3 is wrong as stated (M).** Row 1 comes from the tie and row 2 from the fair solve. Columns 2 and nu - 3 come from the column solve, and each corner block is P11 alone.
+
+| K spans | Ties        | dV/V     | Fills' dip | Rest     | dS/S    | Deck max distance (cm) |
+| ------- | ----------- | -------- | ---------- | -------- | ------- | ---------------------- |
+| 32      | G2 (design) | -1.17e-3 | -1.30e-3   | 1.23e-4  | 3.03e-4 | 2.8e-2                 |
+| 32      | G1          | 1.57e-4  | 3.40e-5    | 1.23e-4  | 2.90e-4 | 1.05e-3                |
+| 64      | G2          | 1.28e-5  | -1.10e-5   | 2.38e-5  | 1.03e-3 | 8.4e-4                 |
+| 64      | G1          | 3.62e-5  | 1.24e-5    | 2.38e-5  | 2.39e-4 | 4.2e-4                 |
+| 128     | G2          | -1.51e-5 | -1.35e-5   | -1.64e-6 | 1.17e-3 | 7.8e-4                 |
+| 128     | G1          | 1.05e-5  | 1.22e-5    | -1.64e-6 | 2.93e-4 | 4.2e-4                 |
+
+- **The dip does not fall with K under G1 ties.** It reads +1.24e-5 and +1.22e-5 at 64 and 128 spans: about the G2 floor's size, with the opposite sign.
+  - It is spread over the fill: the end blends hold 6.6e-6 and 6.4e-6, the body 5.8e-6 and 5.8e-6.
+  - The deck's largest distance, 4.2e-4 cm at the spare knot, does not fall either.
+- **The ring's foot is not level (M).** Its deck foot is at z = h to 3e-16 cm. Its slope across, |R_v . z| / |R_v|, is 1.32e-2 (0.76 degrees), the same all along the foot. With 3, 7 and 15 lines it is 1.49e-2, 1.32e-2 and 1.06e-2.
+  - Under G1 ties the dip at 64 spans is 1.41e-5, 1.24e-5 and 1.00e-5 for 3, 7 and 15 lines. It follows the slope.
+- **(A) The floor is the ring's foot jet, not the tie's order.** The fill copies the ring's slope across at the foot under G1 ties, and its curvature across under G2 ties. The pebble's flat panel has neither.
+  - The floor is therefore set by the frozen ring's lines, in v. It does not depend on K.
+  - "The price of a G2 tie against a G1 truth" (§7.3) is not confirmed: a G1 tie pays a floor of the same size.
+  - Why the ring's foot is tilted (the rail section's fit, or the skirt) is not established.
+- **Area.** G1 ties take dS/S from 1.0e-3 down to 2.4e-4 to 2.9e-4, but it still does not converge with K. The corner folds are larger under G1 ties (E3, row e).
+- **Could not show:** a pebble whose ring foot is exact. That needs the ring's lines (frozen), or a pebble entered at the ring's own foot.
+
+**E3. Where the folds come from (M).** Flips over the whole of w; in brackets, those in the first two w spans at the feet. N and T are the nose and tail corners, in cm of outline.
+
+| Step                                | N 0–1       | N 1–1.5  | N 1.5–6   | Body      | T 1.5–6 | T 1–1.5 | T 0–1       |
+| ----------------------------------- | ----------- | -------- | --------- | --------- | ------- | ------- | ----------- |
+| Pebble (a) plan map, no ties        | 0           | 0        | 0         | 0         | 0       | 0       | 0           |
+| Pebble (b) + w-ties at every column | 3096 (466)  | 134 (8)  | 0         | 0         | 0       | 134 (8) | 3112 (468)  |
+| Pebble (c) + u-ties                 | 622 (414)   | 134 (8)  | 0         | 0         | 0       | 134 (8) | 626 (416)   |
+| Pebble (d) + corner blocks (design) | 612 (446)   | 134 (8)  | 0         | 0         | 0       | 134 (8) | 616 (448)   |
+| Pebble (e) design, G1 ties          | 1832 (1376) | 0        | 0         | 0         | 0       | 0       | 1838 (1382) |
+| Bottom (a)                          | 156 (0)     | 0        | 0         | 0         | 0       | 0       | 0           |
+| Bottom (b)                          | 4648 (134)  | 184 (24) | 544 (150) | 436 (70)  | 0       | 0       | 2220 (4)    |
+| Bottom (c)                          | 644 (34)    | 184 (24) | 544 (150) | 436 (70)  | 0       | 0       | 142 (52)    |
+| Bottom (d)                          | 1098 (38)   | 184 (24) | 544 (150) | 436 (70)  | 0       | 0       | 524 (98)    |
+| Bottom (e)                          | 938 (48)    | 186 (46) | 436 (244) | 140 (20)  | 0       | 2 (0)   | 1434 (1086) |
+| Deck (a)                            | 0           | 0        | 0         | 0         | 0       | 0       | 522 (0)     |
+| Deck (b)                            | 4584 (72)   | 184 (34) | 516 (222) | 268 (106) | 0       | 0       | 1930 (36)   |
+| Deck (c)                            | 632 (94)    | 184 (34) | 516 (222) | 268 (106) | 0       | 0       | 142 (0)     |
+| Deck (d)                            | 1126 (72)   | 184 (34) | 516 (222) | 268 (106) | 0       | 0       | 532 (76)    |
+| Deck (e)                            | 1648 (160)  | 178 (46) | 430 (280) | 70 (170)  | 0       | 0       | 1026 (892)  |
+
+- **(a) has no plan fold.** It reads 0 plan-wrong samples in every zone.
+  - Its flips (Shortboard bottom at the nose, deck at the tail) all sit on the one end iso, u = sN or u = sT exactly. That iso carries the authored height at the outline.
+  - (A) They are steep normals on that iso, not folds of the map.
+- **Step (b), the w-ties, adds all the body and nose-blend folds and nearly all the corner folds.** The w-ties use constant median lam and the ties' own plan positions.
+- **Step (c), the u-ties, removes most corner folds** (Shortboard tail 2220 to 142) **and none elsewhere.**
+- **Step (d), the corner blocks, adds folds at the Shortboard's corners:** the tail goes from 142 to 524 and 532, the nose from 644 to 1098. On the pebble it changes little.
+  - **Answer: the tail-corner folds first appear with the w-ties (b). The u-ties cut them to 142, and the corner blocks bring them back to 524.**
+- **G1 ties (e)** cut the body folds (bottom 436 to 140, deck 268 to 70) without removing them, and add folds at every corner.
+- **Could not show:** the order of the steps is fixed. The u-ties are never measured without the w-ties.
+
+**E4. Row 1 on the ring's tangent plane (M).** Row 1's plan position comes from the plan map, and its height is on the ring's tangent plane at the foot (the normal at the column's Greville point, applied at control level). Row 2 comes from the fair solve. The ends and the corner blocks are those of the G1 variant, unchanged.
+
+Side-seam G1 angle, in degrees (largest / median), by distance from the nearer corner:
+
+| Fill, row 1              | N 1–6           | N 6–30         | Mid body (30 cm in) | T 6–30         | T 1–6           |
+| ------------------------ | --------------- | -------------- | ------------------- | -------------- | --------------- |
+| Pebble, tangent plane    | 4.1e-3 / 1.2e-3 | 1.4e-8 / 6e-12 | –                   | 1.4e-8 / 5e-12 | 4.1e-3 / 1.2e-3 |
+| Bottom, tangent plane    | 1.35 / 0.021    | 0.235 / 0.0043 | **0.454 / 0.033**   | 0.097 / 0.0076 | 0.028 / 0.0073  |
+| Deck, tangent plane      | 1.85 / 0.038    | 0.049 / 0.027  | 0.055 / 0.0035      | 0.100 / 0.049  | 0.220 / 0.085   |
+| Bottom and deck, G1 ties | under 1e-10     | under 1e-10    | under 1e-10         | under 1e-10    | under 1e-10     |
+
+- **G1 between the columns is not met on the Shortboard.** The bottom's body reaches 0.45 degrees, above `g1Degrees` (0.05). The deck's body is at about the budget, 0.055. Near the nose both reach 1.35 to 1.85 degrees.
+  - (A) A tangent plane fixed at the controls is only exact where the ring's normal is constant over a column's support. A collocated solve (the condition at the Greville points, through the basis) is not built.
+- **Its folds are only at the corners, and on the Shortboard the rest vanish.**
+  - Bottom and deck: 0 flips at N 1–1.5, N 1.5–6, in the body and at the tail outside 1 cm. With the tie-built row 1 and the same G1 order (E3, row e), the bottom's same zones read 186, 436 and 140.
+  - Corner zones: 1050 (nose) and 1058 (tail), all plan-wrong, within 0.33 cm of the corner.
+  - Pebble: 1222 and 1228 within 0.17 cm.
+  - Those corner columns are still the tie-built ends (u-ties, P11).
+- **Could not show:** a G2 row 2 and fold-free ends. Neither was built, as asked.
+
+**What this says about the idea (P, for the owner).**
+
+- **For it.**
+  - E1: the plan map is a fold-free parameterisation, with det J = 0 only at the four corners.
+  - E3: every fold in the body and the blends enters with the ties' plan positions.
+  - E4: with plan positions from the map, they vanish.
+- **Against it, or open.**
+  - E4's control-level tangent plane misses G1 by up to 0.45 degrees in the Shortboard's body. The idea needs a collocated (or exact) G1 condition, which is a linear system in the heights. Not built.
+  - E2: the pebble's volume floor is the ring's foot slope across (1.3e-2), under either tie order. Moving the ties to heights will not lower it. Only a ring whose foot matches the panel will.
+  - At the four corners det J = 0 and the fill's normal is degenerate. The corner zone keeps its folds in every variant measured here that uses tie-built ends.

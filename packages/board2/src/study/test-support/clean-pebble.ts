@@ -20,7 +20,7 @@ import type { DenseOutline, LawName } from './clean-curves';
 import { ringLayout, ringOf, RING_SKIRT, skirtPanel } from './clean-ends';
 import type { Ring } from './clean-ends';
 import { fillOf } from './clean-fills';
-import type { Fill } from './clean-fills';
+import type { Fill, FillStudy } from './clean-fills';
 import { acrossOf, buildColumns, builderOf, controlsOf } from './clean-net';
 import type { Design } from './clean-net';
 import { mirrored } from './clean-patches';
@@ -106,6 +106,8 @@ export interface PebbleOptions {
   readonly tuckTs: readonly number[];
   /** The dense outline's spacing (cm) the outline is fitted to (default 0.005). */
   readonly spacing?: number;
+  /** The fills' measurement switches (omitted: the design). */
+  readonly study?: FillStudy;
 }
 
 export interface PebbleRun {
@@ -167,8 +169,20 @@ export function runPebble(p: Pebble, o: PebbleOptions): PebbleRun {
   buildColumns(b);
   const ring = ringOf(b, ringLayout(o.gs, o.railTs, o.tuckTs));
   const halfLength = pebbleHalfLength(p);
-  const deck = fillOf(ring.band, O, { which: 'deck', gs: o.gs, height: () => h, halfLength });
-  const bottom = fillOf(ring.band, O, { which: 'bottom', gs: o.gs, height: () => -h, halfLength });
+  const deck = fillOf(ring.band, O, {
+    which: 'deck',
+    gs: o.gs,
+    height: () => h,
+    halfLength,
+    study: o.study,
+  });
+  const bottom = fillOf(ring.band, O, {
+    which: 'bottom',
+    gs: o.gs,
+    height: () => -h,
+    halfLength,
+    study: o.study,
+  });
   const faces = [
     { name: 'ring +', surface: ring.band },
     { name: 'ring -', surface: mirrored(ring.band) },

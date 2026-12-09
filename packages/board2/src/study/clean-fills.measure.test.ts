@@ -10,6 +10,9 @@
  *   and area against the closed forms under refinement of K (`PEBBLE_SPANS`) and of the lines
  *   (`PEBBLE_LINES`, at `PEBBLE_FINE` spans), the pointwise distance to the pebble, the rail's
  *   curvature across, the fill/ring seams, the fold scans.
+ * - `premises`: stage 1b's premises (section 7.6): E1 the plan map's Jacobian alone, E2 the pebble
+ *   with first-derivative ties only, E3 the folds as the construction's steps are added, E4 row 1
+ *   from the ring's tangent plane.
  * - `tailfold`: the Shortboard's bottom fill (and deck fill) with one constant lam (the median
  *   natural ratio, and the min and max for sensitivity) and with each column's own (the fallback,
  *   not adopted): fold scans, densest toward the tail, and the seam readings.
@@ -18,10 +21,12 @@ import { appendFileSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import {
   boundaryContinuity,
+  createScratch,
   enclosedVolume,
   principalCurvatures,
   surfaceArea,
   surfaceDerivatives,
+  surfaceEvalGridInto,
   surfacePoint,
 } from '@openshaper/geom';
 import type { NurbsSurface, SurfaceEdge } from '@openshaper/geom';
@@ -30,7 +35,7 @@ import { RING_LINES, runRing } from './test-support/clean-ends';
 import { CLEAN_BUDGET } from './test-support/clean-budget';
 import { containFace, planLoopOf, polygonLoop } from './test-support/clean-contain';
 import { FILL_BLEND, fillOf } from './test-support/clean-fills';
-import type { Fill } from './test-support/clean-fills';
+import type { Fill, FillStudy } from './test-support/clean-fills';
 import { sectionOf } from './test-support/clean-native';
 import { mirrored } from './test-support/clean-patches';
 import {
@@ -253,7 +258,7 @@ function tieAngleLine(F: Fill, half: number): string {
  * rest of the end blends (`FILL_BLEND`), and in the body. Each bin is scanned on its own isos (a
  * flip between two bins is not counted).
  */
-function foldBins(F: Fill, half: number, us: Float64Array): string[] {
+function foldBins(F: Fill, half: number, us: Float64Array, split?: number): string[] {
   const k = F.surface.u.knots;
   const reachN = (k[6]! - F.sN) * half;
   const reachT = (F.sT - k[k.length - 7]!) * half;
@@ -286,8 +291,12 @@ function foldBins(F: Fill, half: number, us: Float64Array): string[] {
   ] as const) {
     const bins: [string, number, number][] = [
       ['corner zone', 0, cz],
-      ['corner block reach', cz, Math.max(cz, reach)],
-      ['rest of the blend', Math.max(cz, reach), FILL_BLEND],
+      [
+        split === undefined ? 'corner block reach' : 'to the split',
+        cz,
+        split ?? Math.max(cz, reach),
+      ],
+      ['rest of the blend', split ?? Math.max(cz, reach), FILL_BLEND],
     ];
     for (const [name, a, b] of bins) {
       const sel = Array.from(us).filter((s) => {
@@ -686,6 +695,335 @@ study('the fills: the Shortboard tail fold scan', () => {
         }
       }
       expect(rr.ring.band.u.count).toBeGreaterThan(0);
+    },
+    3_600_000,
+  );
+});
+
+// ---------------------------------------------------------------------------------------------
+// Stage 1b's premises (section 7.6)
+// ---------------------------------------------------------------------------------------------
+
+/** The zones of E1 and E3, in cm of outline from the nearer fill corner. */
+const PREMISE_SPLIT = 1.5;
+
+/** u samples over a fill: foldGrid's, with a dense geometric run toward both corners. */
+function bothEnds(F: Fill): Float64Array {
+  const [a, b] = [F.sN, F.sT];
+  const g = Array.from(foldGrid(), (t) => a + t * (b - a));
+  for (let q = 0; q <= 600; q++) {
+    const e = (b - a) * 10 ** (-8 + (7 * q) / 600);
+    g.push(a + e, b - e);
+  }
+  return Float64Array.from([...new Set(g)].sort((x, y) => x - y));
+}
+
+/**
+ * E1: the plan Jacobian det [x_u x_w; y_u y_w] of a fill (built with ties 'plan', so its plan is
+ * the plan map exactly), by zone: samples of the wrong sign (against the body's), sign changes
+ * between neighbouring samples, the least signed value over the median |det J| and where.
+ */
+function planJacobian(F: Fill, half: number): string[] {
+  const S = F.surface;
+  const us = bothEnds(F);
+  const ws: number[] = Array.from({ length: 241 }, (_, j) => j / 240);
+  for (let q = 0; q <= 120; q++) {
+    const e = 10 ** (-8 + (6 * q) / 120);
+    ws.push(e, 1 - e);
+  }
+  const vs = Float64Array.from([...new Set(ws)].sort((x, y) => x - y));
+  const out = new Float64Array(us.length * vs.length * 9);
+  surfaceEvalGridInto(S, us, vs, 1, out, createScratch({ maxDegree: 3, maxDerivs: 1 }));
+  const NV = vs.length;
+  const det = new Float64Array(us.length * NV);
+  for (let k = 0; k < det.length; k++)
+    det[k] = out[9 * k + 3]! * out[9 * k + 7]! - out[9 * k + 4]! * out[9 * k + 6]!;
+  const sign = planSignOf(S);
+  const typical = (() => {
+    const a = Array.from(det, Math.abs).sort((x, y) => x - y);
+    return a[a.length >> 1]!;
+  })();
+  const zone = (u: number): string => {
+    const dN = (u - F.sN) * half;
+    const dT = (F.sT - u) * half;
+    const [e, d] = dN <= dT ? ['N', dN] : ['T', dT];
+    if (d >= FILL_BLEND) return 'body';
+    return `${e} ${d < CLEAN_BUDGET.cornerZone ? '0-1' : d < PREMISE_SPLIT ? '1-1.5' : '1.5-6'}`;
+  };
+  const at = (u: number, w: number): string => {
+    const dN = (u - F.sN) * half;
+    const dT = (F.sT - u) * half;
+    return `${dN <= dT ? `N+${e2(dN)}` : `T-${e2(dT)}`} cm, w ${e2(w)}`;
+  };
+  const z = new Map<string, { n: number; wrong: number; flips: number; min: number; at: string }>();
+  for (let i = 0; i < us.length; i++)
+    for (let j = 0; j < NV; j++) {
+      const k = i * NV + j;
+      const name = zone(us[i]!);
+      const r = z.get(name) ?? { n: 0, wrong: 0, flips: 0, min: Infinity, at: '' };
+      z.set(name, r);
+      r.n++;
+      const v = (sign * det[k]!) / typical;
+      if (v < 0) r.wrong++;
+      if (v < r.min) [r.min, r.at] = [v, at(us[i]!, vs[j]!)];
+      if (j > 0 && det[k]! * det[k - 1]! < 0) r.flips++;
+      if (i > 0 && det[k]! * det[k - NV]! < 0) r.flips++;
+    }
+  const order = ['N 0-1', 'N 1-1.5', 'N 1.5-6', 'body', 'T 1.5-6', 'T 1-1.5', 'T 0-1'];
+  const lines = order
+    .filter((n) => z.has(n))
+    .map((n) => {
+      const r = z.get(n)!;
+      return `    ${n} cm: ${r.n} samples, wrong sign ${r.wrong}, sign changes ${r.flips}, least det J / median |det J| ${e2(r.min)} at ${r.at}`;
+    });
+  // the twist at each corner: c = P_uw . n_in, n_in the inward normal of the foot there
+  const mid = surfacePoint(S, 0.5 * (F.sN + F.sT), 0.5);
+  for (const [name, u, w] of [
+    ['nose +', F.sN, 0],
+    ['tail +', F.sT, 0],
+    ['nose -', F.sN, 1],
+    ['tail -', F.sT, 1],
+  ] as const) {
+    const d = surfaceDerivatives(S, u, w, 2);
+    let n = [-d.Su.y, d.Su.x];
+    if (n[0]! * (mid.x - d.S.x) + n[1]! * (mid.y - d.S.y) < 0) n = [-n[0]!, -n[1]!];
+    const l = Math.hypot(n[0]!, n[1]!);
+    const c = (d.Suv.x * n[0]! + d.Suv.y * n[1]!) / l;
+    const a = Math.hypot(d.Su.x, d.Su.y);
+    const b = Math.hypot(d.Sv.x, d.Sv.y);
+    const ang = Math.acos((d.Su.x * d.Sv.x + d.Su.y * d.Sv.y) / (a * b)) * DEG;
+    // det J one millimetre in along the diagonal, against the local model's sign
+    const du = (0.1 / a) * (u === F.sN ? 1 : -1);
+    const dw = (0.1 / b) * (w === 0 ? 1 : -1);
+    const q = surfaceDerivatives(S, u + du, w + dw, 1);
+    const dj = (sign * (q.Su.x * q.Sv.y - q.Su.y * q.Sv.x)) / (a * b);
+    lines.push(
+      `    corner ${name}: |P_u| ${f(a, 3)}, |P_w| ${f(b, 3)}, angle ${f(ang, 4)} deg, twist c = P_uw . n_in ${e2(c)} (c / (|P_u| |P_w|) ${e2(c / (a * b))}); signed det J / (|P_u||P_w|) 1 mm in on the diagonal ${e2(dj)}`,
+    );
+  }
+  return lines;
+}
+
+const OUT_P = 'premises.txt';
+
+/** E2: a fill's dip (as fillDipVolume) split into the end blends (within FILL_BLEND of a corner) and the body. */
+function fillDipZones(F: Fill, h: number, half: number): [number, number] {
+  const NU = 1500;
+  const NW = 800;
+  const du = (F.sT - F.sN) / NU;
+  const dw = 1 / NW;
+  let blend = 0;
+  let body = 0;
+  for (let i = 0; i < NU; i++) {
+    const u = F.sN + (i + 0.5) * du;
+    const inBody = Math.min(u - F.sN, F.sT - u) * half >= FILL_BLEND;
+    for (let j = 0; j < NW; j++) {
+      const d = surfaceDerivatives(F.surface, u, (j + 0.5) * dw, 1);
+      const J = d.Su.x * d.Sv.y - d.Su.y * d.Sv.x;
+      const off = F.which === 'deck' ? d.S.z - h : -h - d.S.z;
+      if (inBody) body += off * J * du * dw;
+      else blend += off * J * du * dw;
+    }
+  }
+  return [blend, body];
+}
+
+/**
+ * E2: the ring's deck foot (v = 1) against the pebble: the largest |z - h|, and the foot's slope
+ * across (|R_v . z| / |R_v|) by zone: the ring's ends (outside the fill corners), the fill's end
+ * blends, the fill's body (its largest and median).
+ */
+function footReading(band: NurbsSurface, F: Fill, h: number, half: number): string {
+  let dz = 0;
+  const bins = new Map<string, number[]>();
+  for (let i = 0; i <= 4000; i++) {
+    const u = i / 4000;
+    const d = surfaceDerivatives(band, u, 1, 1);
+    dz = Math.max(dz, Math.abs(d.S.z - h));
+    const sl = Math.abs(d.Sv.z) / Math.hypot(d.Sv.x, d.Sv.y, d.Sv.z);
+    const name =
+      u < F.sN || u > F.sT
+        ? 'ring ends'
+        : Math.min(u - F.sN, F.sT - u) * half < FILL_BLEND
+          ? 'end blends'
+          : 'body';
+    bins.set(name, [...(bins.get(name) ?? []), sl]);
+  }
+  const parts = ['ring ends', 'end blends', 'body'].map((n) => {
+    const a = [...(bins.get(n) ?? [NaN])].sort((x, y) => x - y);
+    return `${n} max ${e2(a[a.length - 1]!)} median ${e2(a[a.length >> 1]!)}`;
+  });
+  return `ring deck foot: max |z - h| ${e2(dz)} cm; slope across ${parts.join(', ')}`;
+}
+
+/** E4: the side seam's G1 angle (degrees) by zone along u: the largest in each, and the body's median. */
+function g1Profile(F: Fill, half: number): string {
+  const e: SurfaceEdge = F.which === 'deck' ? 'v0' : 'v1';
+  const p = boundaryContinuity(
+    { surface: F.surface, edge: 'v0', sameSense: true },
+    { surface: F.mid, edge: e, sameSense: true },
+  );
+  const q = boundaryContinuity(
+    { surface: F.surface, edge: 'v0', sameSense: true },
+    { surface: F.mid, edge: e, sameSense: false },
+  );
+  const c = q.rms.normalAngle < p.rms.normalAngle ? q : p;
+  const bins = new Map<string, number[]>();
+  for (let i = 0; i < c.t.length; i++) {
+    const u = c.t[i]!;
+    const dN = (u - F.sN) * half;
+    const dT = (F.sT - u) * half;
+    const d = Math.min(dN, dT);
+    const name =
+      d < CLEAN_BUDGET.cornerZone
+        ? 'corner zone'
+        : d < FILL_BLEND
+          ? `${dN < dT ? 'N' : 'T'} 1-6`
+          : d < 30
+            ? `${dN < dT ? 'N' : 'T'} 6-30`
+            : 'mid body';
+    bins.set(name, [...(bins.get(name) ?? []), c.normalAngle[i]! * DEG]);
+  }
+  return ['N 1-6', 'N 6-30', 'mid body', 'T 6-30', 'T 1-6']
+    .filter((n) => bins.has(n))
+    .map((n) => {
+      const a = [...bins.get(n)!].sort((x, y) => x - y);
+      return `${n}: max ${e2(a[a.length - 1]!)} median ${e2(a[a.length >> 1]!)}`;
+    })
+    .join('; ');
+}
+
+study('the fills: the premises (section 7.6)', () => {
+  it.skipIf(PART !== 'premises')(
+    'E1 to E4',
+    () => {
+      const p = PEBBLE;
+      const ph = pebbleHalfLength(p);
+      const o = pebbleOracle(p);
+      const peb = (spans: number, st?: FillStudy): PebbleRun =>
+        runPebble(p, { spans, ...RING_LINES, ...(st === undefined ? {} : { study: st }) });
+      const board = studyBoard('shortboard');
+      const rr = runRing({ board: 'shortboard', ...RING_LINES, contours: 'lines' });
+      const sec = sectionOf(board, 0, Math.max(...rr.half.dense.x));
+      const half = curveLength(rr.pb.O).value;
+      const sb = (which: 'deck' | 'bottom', st?: FillStudy): Fill =>
+        fillOf(rr.ring.band, rr.pb.O, {
+          which,
+          gs: RING_LINES.gs,
+          height: (x, y) => sec.height(which, x, y),
+          halfLength: half,
+          ...(st === undefined ? {} : { study: st }),
+        });
+
+      // E1: the plan map alone
+      emit(OUT_P, '## E1: the plan map alone (ties "plan": the net is the plan map, exactly)');
+      for (const blend of [FILL_BLEND, 0]) {
+        const r = peb(64, { ties: 'plan', blend });
+        emit(OUT_P, `\n### pebble, 64 spans, blends ${blend} cm (deck foot)`);
+        for (const l of planJacobian(r.deck, ph)) emit(OUT_P, l);
+        for (const which of ['bottom', 'deck'] as const) {
+          emit(OUT_P, `\n### Shortboard ${which}, blends ${blend} cm`);
+          for (const l of planJacobian(sb(which, { ties: 'plan', blend }), half)) emit(OUT_P, l);
+        }
+      }
+
+      // E2: the pebble with first-derivative ties
+      emit(
+        OUT_P,
+        '\n## E2: the pebble, G2 ties (the design) against G1 ties (row 2 from the fair solve)',
+      );
+      emit(
+        OUT_P,
+        "| spans | ties | dV/V | fills' dip dV/V | rest dV/V | dS/S | max dist deck (cm) |",
+      );
+      for (const n of [32, 64, 128])
+        for (const order of [2, 1] as const) {
+          const run = peb(n, order === 2 ? undefined : { order });
+          const r = readPebble(p, run);
+          const dip = (fillDipVolume(run.deck, p.h) + fillDipVolume(run.bottom, p.h)) / o.V;
+          emit(
+            OUT_P,
+            `| ${n} | G${order} | ${e2(r.dV)} | ${e2(dip)} | ${e2(r.dV - dip)} | ${e2(r.dS)} | ${e2(r.dist[2]!.max)} |`,
+          );
+          if (n === 64 && order === 1)
+            for (const l of foldBins(run.deck, ph, fillGrid(run.deck), PREMISE_SPLIT))
+              emit(OUT_P, `  (G1, 64 spans, deck folds)${l}`);
+        }
+
+      // E2, detail: where the dip lives, the ring's foot, and the lines under G1 ties
+      for (const n of [64, 128])
+        for (const order of [2, 1] as const) {
+          const run = peb(n, order === 2 ? undefined : { order });
+          const [b, d] = fillDipZones(run.deck, p.h, ph);
+          const r = readPebble(p, run);
+          emit(
+            OUT_P,
+            `  ${n} spans G${order}: deck dip (x2 fills, /V) in the end blends ${e2((2 * b) / o.V)}, in the body ${e2((2 * d) / o.V)}; deck max dist ${e2(r.dist[2]!.max)} at ${r.dist[2]!.at}; ${footReading(run.ring.band, run.deck, p.h, ph)}`,
+          );
+        }
+      for (const nl of LINES) {
+        const run = runPebble(p, {
+          spans: FINE,
+          gs: RING_LINES.gs,
+          railTs: ts(nl),
+          tuckTs: ts(nl),
+          study: { order: 1 },
+        });
+        const r = readPebble(p, run);
+        const dip = (fillDipVolume(run.deck, p.h) + fillDipVolume(run.bottom, p.h)) / o.V;
+        emit(
+          OUT_P,
+          `  ${FINE} spans G1, ${nl} lines: dV/V ${e2(r.dV)}, dip ${e2(dip)}, rest ${e2(r.dV - dip)}, dS/S ${e2(r.dS)}; ${footReading(run.ring.band, run.deck, p.h, ph)}`,
+        );
+      }
+
+      // E3: the folds, step by step
+      const steps: [string, FillStudy][] = [
+        ['(a) plan map, authored heights, no ties', { ties: 'plan' }],
+        ['(b) + w-ties at every column', { ties: 'w' }],
+        ['(c) + u-ties', { ties: 'wu' }],
+        ['(d) + corner blocks (the design)', {}],
+        ['(e) the design with G1 ties', { order: 1 }],
+      ];
+      emit(OUT_P, '\n## E3: folds as the steps are added');
+      for (const [name, st] of steps) {
+        const r = peb(64, st);
+        emit(OUT_P, `\n### pebble 64 spans, deck: ${name}`);
+        for (const l of foldBins(r.deck, ph, bothEnds(r.deck), PREMISE_SPLIT)) emit(OUT_P, l);
+      }
+      for (const which of ['bottom', 'deck'] as const)
+        for (const [name, st] of steps) {
+          const F = sb(which, st);
+          emit(OUT_P, `\n### Shortboard ${which}: ${name}`);
+          for (const l of foldBins(F, half, bothEnds(F), PREMISE_SPLIT)) emit(OUT_P, l);
+        }
+
+      // E4: row 1 from the ring's tangent plane
+      emit(
+        OUT_P,
+        '\n## E4: row 1 on the ring tangent plane, against the G1 and G2 ties (the sides)',
+      );
+      const e4 = (label: string, F: Fill, h: number): void => {
+        for (const s of fillSeams(F).slice(0, 2))
+          emit(
+            OUT_P,
+            `  ${label}: seam ${s.name}: G0 ${e2(s.gap)}, G1 max ${e2(s.angle)} deg, outside cornerZone ${e2(s.angleOut)}, beyond the corner blocks ${e2(s.angleBody)}; G2 jump beyond the corner blocks ${e2(s.curvBody)} /cm`,
+          );
+        emit(OUT_P, `  ${label}: side seam G1 (deg) by zone: ${g1Profile(F, h)}`);
+        const bins = foldBins(F, h, bothEnds(F), PREMISE_SPLIT);
+        for (const l of bins.slice(1)) emit(OUT_P, `  ${label}:${l}`);
+      };
+      for (const [name, st] of [
+        ['tangent-plane row 1', { tangentRow1: true }],
+        ['G1 ties', { order: 1 }],
+        ['G2 ties (design)', {}],
+      ] as [string, FillStudy][]) {
+        const r = peb(64, st);
+        e4(`pebble 64, ${name}`, r.deck, ph);
+        for (const which of ['bottom', 'deck'] as const)
+          e4(`Shortboard ${which}, ${name}`, sb(which, st), half);
+      }
+      expect(o.V).toBeGreaterThan(0);
     },
     3_600_000,
   );
