@@ -18,7 +18,7 @@ import type { ClampedBasis, NurbsCurve, NurbsSurface } from '@openshaper/geom';
 import { cubicKnots, fitOutline, LAW_NAMES } from './clean-curves';
 import type { DenseOutline, LawName } from './clean-curves';
 import { ringLayout, ringOf, RING_SKIRT, skirtPanel } from './clean-ends';
-import type { Ring } from './clean-ends';
+import type { ApexTie, Ring } from './clean-ends';
 import { fillOf } from './clean-fills';
 import type { Fill, FillStudy } from './clean-fills';
 import { acrossOf, buildColumns, builderOf, controlsOf } from './clean-net';
@@ -108,6 +108,10 @@ export interface PebbleOptions {
   readonly spacing?: number;
   /** The fills' measurement switches (omitted: the design). */
   readonly study?: FillStudy;
+  /** The ring's feet's tie rows (`ringOf`'s `foot`; default the design's G2). */
+  readonly footTie?: ApexTie;
+  /** Hold the ring's feet's tangent to the authored conics' (`ringOf`'s `footTangent`). */
+  readonly footTangent?: boolean;
 }
 
 export interface PebbleRun {
@@ -167,7 +171,15 @@ export function runPebble(p: Pebble, o: PebbleOptions): PebbleRun {
   const breaks = [0, RING_SKIRT, RING_SKIRT + arc, RING_SKIRT + 2 * arc, 2 * RING_SKIRT + 2 * arc];
   const b = builderOf(design, acrossOf(breaks, o.gs, o.railTs, o.tuckTs));
   buildColumns(b);
-  const ring = ringOf(b, ringLayout(o.gs, o.railTs, o.tuckTs));
+  const ring = ringOf(
+    b,
+    ringLayout(o.gs, o.railTs, o.tuckTs),
+    'scaled',
+    'column',
+    'g2',
+    o.footTie,
+    o.footTangent,
+  );
   const halfLength = pebbleHalfLength(p);
   const deck = fillOf(ring.band, O, {
     which: 'deck',

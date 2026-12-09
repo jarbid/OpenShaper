@@ -13,6 +13,8 @@
  * - `premises`: stage 1b's premises (section 7.6): E1 the plan map's Jacobian alone, E2 the pebble
  *   with first-derivative ties only, E3 the folds as the construction's steps are added, E4 row 1
  *   from the ring's tangent plane.
+ * - `round3`: E5 the ring's foot against the authored panel (and the feet tied G1, `footTie`),
+ *   E6 what the fill's tie order costs against the authored heights near the feet (section 7.7).
  * - `tailfold`: the Shortboard's bottom fill (and deck fill) with one constant lam (the median
  *   natural ratio, and the min and max for sensitivity) and with each column's own (the fallback,
  *   not adopted): fold scans, densest toward the tail, and the seam readings.
@@ -32,9 +34,10 @@ import {
 import type { NurbsSurface, SurfaceEdge } from '@openshaper/geom';
 import { describe, expect, it } from 'vitest';
 import { RING_LINES, runRing } from './test-support/clean-ends';
+import type { ApexTie } from './test-support/clean-ends';
 import { CLEAN_BUDGET } from './test-support/clean-budget';
 import { containFace, planLoopOf, polygonLoop } from './test-support/clean-contain';
-import { FILL_BLEND, fillOf } from './test-support/clean-fills';
+import { FILL_BLEND, fillCorners, fillOf } from './test-support/clean-fills';
 import type { Fill, FillStudy } from './test-support/clean-fills';
 import { sectionOf } from './test-support/clean-native';
 import { mirrored } from './test-support/clean-patches';
@@ -1023,6 +1026,248 @@ study('the fills: the premises (section 7.6)', () => {
         for (const which of ['bottom', 'deck'] as const)
           e4(`Shortboard ${which}, ${name}`, sb(which, st), half);
       }
+      expect(o.V).toBeGreaterThan(0);
+    },
+    3_600_000,
+  );
+});
+
+// ---------------------------------------------------------------------------------------------
+// Round 3 (section 7.7): the ring's foot against the authored panel; the tie order's cost
+// ---------------------------------------------------------------------------------------------
+
+/** The finite-difference step (cm) on the authored panel's height for its slope and curvature. */
+const PANEL_FD = 1e-3;
+/** E6: half the width (cm, in x) of the strip a station reads, and how far in from the fill's edge. */
+const STATION_BAND = 0.05;
+const STATION_DEPTH = 3;
+/** E6's stations, cm from the tail (x = 0) and from the nose tip. */
+const STATIONS = [0.5, 1, 2, 5, 20, 60, 100];
+const OUT_R = 'round3.txt';
+/** E5's ring variants: the feet's tie rows and whether their tangent is held to the authored conics'. */
+const FEET: readonly [string, ApexTie, boolean][] = [
+  ['feet G2 tie (design)', 'g2', false],
+  ['feet G1 tie', 'g1', false],
+  ['feet G2 tie + authored tangent', 'g2', true],
+  ['feet G1 tie + authored tangent (the device)', 'g1', true],
+];
+
+type Height = (x: number, y: number) => number;
+
+/**
+ * E5a: the ring's foot (the net's v = 1 on the deck, 3 on the bottom) against the authored panel
+ * at the same plan point, along u, by zone (within `cornerZone` of the fill corners or beyond them
+ * toward the ends; the body): the angle between the tangent planes; the normal curvature across
+ * (in the direction of R_v) on the rail side, on the skirt side and of the panel, signed on the
+ * panel's upward normal; and the foot's height off the panel.
+ */
+function footAgainst(
+  net: NurbsSurface,
+  which: 'deck' | 'bottom',
+  H: Height,
+  O: Parameters<typeof fillCorners>[0],
+  half: number,
+): string[] {
+  const [sN, sT] = fillCorners(O);
+  const v0 = which === 'deck' ? 1 : 3;
+  const rail = which === 'deck' ? 'right' : 'left';
+  const skirt = which === 'deck' ? 'left' : 'right';
+  const cz = CLEAN_BUDGET.cornerZone / half;
+  const bins = new Map<string, number[][]>();
+  for (let i = 0; i <= 4000; i++) {
+    const u = i / 4000;
+    const r = surfaceDerivatives(net, u, v0, 2, { v: rail });
+    const k = surfaceDerivatives(net, u, v0, 2, { v: skirt });
+    const { x, y, z } = r.S;
+    const e = PANEL_FD;
+    const f0 = H(x, y);
+    const fx = (H(x + e, y) - H(x - e, y)) / (2 * e);
+    const fy = (H(x, y + e) - H(x, y - e)) / (2 * e);
+    const np = [-fx, -fy, 1].map((c) => c / Math.hypot(fx, fy, 1));
+    let nr = [
+      r.Su.y * r.Sv.z - r.Su.z * r.Sv.y,
+      r.Su.z * r.Sv.x - r.Su.x * r.Sv.z,
+      r.Su.x * r.Sv.y - r.Su.y * r.Sv.x,
+    ];
+    const ln = Math.hypot(nr[0]!, nr[1]!, nr[2]!);
+    nr = nr.map((c) => c / ln);
+    if (nr[0]! * np[0]! + nr[1]! * np[1]! + nr[2]! * np[2]! < 0) nr = nr.map((c) => -c);
+    const dot = nr[0]! * np[0]! + nr[1]! * np[1]! + nr[2]! * np[2]!;
+    const angle = Math.acos(Math.min(1, dot)) * DEG;
+    const kn = (d: typeof r): number =>
+      (d.Svv.x * nr[0]! + d.Svv.y * nr[1]! + d.Svv.z * nr[2]!) /
+      (d.Sv.x ** 2 + d.Sv.y ** 2 + d.Sv.z ** 2);
+    const dl = Math.hypot(r.Sv.x, r.Sv.y);
+    const [dx, dy] = [r.Sv.x / dl, r.Sv.y / dl];
+    const fd = fx * dx + fy * dy;
+    const fdd = (H(x + e * dx, y + e * dy) - 2 * f0 + H(x - e * dx, y - e * dy)) / (e * e);
+    const kp = fdd / (Math.hypot(fx, fy, 1) * (1 + fd * fd));
+    const zone = u < sN + cz ? 'nose' : u > sT - cz ? 'tail' : 'body';
+    const a = bins.get(zone) ?? [];
+    bins.set(zone, a);
+    a.push([angle, kn(r), kn(k), kp, z - f0]);
+  }
+  const stat = (xs: number[]): string => {
+    const t = [...xs].sort((p, q) => p - q);
+    return `${e2(t[0]!)} / ${e2(t[t.length >> 1]!)} / ${e2(t[t.length - 1]!)}`;
+  };
+  return ['tail', 'body', 'nose'].map((zn) => {
+    const a = bins.get(zn) ?? [];
+    const col = (c: number): number[] => a.map((r) => r[c]!);
+    const jump = a.map((r) => Math.abs(r[1]! - r[3]!));
+    return `    ${which} foot, ${zn} (${a.length} samples): angle to the panel (deg) min/median/max ${stat(col(0))}; across curvature (1/cm) rail side ${stat(col(1))}, skirt side ${stat(col(2))}, panel ${stat(col(3))}, |rail - panel| max ${e2(Math.max(...jump))}; height off the panel (cm) ${stat(col(4))}`;
+  });
+}
+
+/**
+ * E6: delta = Z - the authored height at the fill's own plan point, in strips at x stations (from
+ * the tail, x = 0, and from the nose tip), up to `STATION_DEPTH` in from the fill's edge (its foot
+ * and end columns, plus half). Samples within `cornerZone` of a fill corner are left out and
+ * counted.
+ */
+function smear(F: Fill, H: Height, xTip: number): string[] {
+  const us = bothEnds(F);
+  const ws: number[] = Array.from({ length: 401 }, (_, j) => (0.5 * j) / 400);
+  for (let q = 0; q <= 60; q++) ws.push(10 ** (-6 + (5 * q) / 60) * 0.5);
+  const vs = Float64Array.from([...new Set(ws)].sort((a, b) => a - b));
+  const out = new Float64Array(us.length * vs.length * 3);
+  surfaceEvalGridInto(F.surface, us, vs, 0, out, createScratch({ maxDegree: 3, maxDerivs: 0 }));
+  const edge: [number, number][] = [];
+  for (const u of us) {
+    const p = surfacePoint(F.surface, u, 0);
+    edge.push([p.x, p.y]);
+  }
+  for (const w of vs)
+    for (const u of [F.sN, F.sT]) {
+      const p = surfacePoint(F.surface, u, w);
+      edge.push([p.x, p.y]);
+    }
+  const corners = [F.sN, F.sT].map((u) => surfacePoint(F.surface, u, 0));
+  const stations: [string, number][] = [
+    ...STATIONS.map((d): [string, number] => [`tail x ${d}`, d]),
+    ...STATIONS.map((d): [string, number] => [`nose tip - ${d}`, xTip - d]),
+  ];
+  return stations.map(([name, x0]) => {
+    let max = 0;
+    let at = '';
+    let n = 0;
+    let skipped = 0;
+    for (let k = 0; k < us.length * vs.length; k++) {
+      const x = out[3 * k]!;
+      if (Math.abs(x - x0) > STATION_BAND) continue;
+      const y = out[3 * k + 1]!;
+      if (corners.some((c) => Math.hypot(x - c.x, y - c.y) < CLEAN_BUDGET.cornerZone)) {
+        skipped++;
+        continue;
+      }
+      let din = Infinity;
+      for (const [ex, ey] of edge) din = Math.min(din, Math.hypot(x - ex, y - ey));
+      if (din > STATION_DEPTH) continue;
+      n++;
+      const d = out[3 * k + 2]! - H(x, y);
+      if (Math.abs(d) > Math.abs(max))
+        [max, at] = [d, `${f(din, 3)} cm in (x ${f(x, 2)} y ${f(y, 2)})`];
+    }
+    const d = Math.abs(x0 - (x0 > xTip / 2 ? xTip : 0));
+    const gov = d < FILL_BLEND ? 'endThickness' : 'curveFit';
+    const over = (k: 'endThickness' | 'curveFit'): string =>
+      Math.abs(max) > CLEAN_BUDGET[k] ? `over ${k}` : `within ${k}`;
+    return `    ${name} (governed by ${gov}): ${n} samples (${skipped} in a corner zone left out): largest |delta| ${e2(max)} at ${at}; ${over('curveFit')}, ${over('endThickness')}`;
+  });
+}
+
+study('the fills: round 3 (section 7.7)', () => {
+  it.skipIf(PART !== 'round3')(
+    'E5 and E6',
+    () => {
+      const p = PEBBLE;
+      const ph = pebbleHalfLength(p);
+      const o = pebbleOracle(p);
+      // E5a, the pebble
+      emit(OUT_R, '## E5a: the ring foot against the authored panel');
+      for (const [label, foot, tangent] of FEET) {
+        const run = runPebble(p, { spans: 64, ...RING_LINES, footTie: foot, footTangent: tangent });
+        emit(
+          OUT_R,
+          `\n### pebble, 64 spans, ${label}: the foot is the line at v = 1 (deck) and 3 (bottom) of every column, the knot's v; the columns' constraint residual ${e2(run.ring.residual)} cm`,
+        );
+        for (const [which, z] of [
+          ['deck', p.h],
+          ['bottom', -p.h],
+        ] as const)
+          for (const l of footAgainst(run.ring.net, which, () => z, run.O, ph)) emit(OUT_R, l);
+      }
+      // E5b, the pebble's volume and area with the feet tied G1
+      emit(OUT_R, '\n## E5b: the pebble with the ring feet tied G1');
+      emit(
+        OUT_R,
+        "| spans, lines | ring feet | fill ties | dV/V | fills' dip | rest | dS/S | deck max dist (cm) |",
+      );
+      for (const [n, nl] of [
+        [64, 7],
+        [128, 7],
+        [128, 15],
+      ] as const)
+        for (const [label, foot, tangent] of [FEET[0]!, FEET[3]!])
+          for (const order of [2, 1] as const) {
+            const run = runPebble(p, {
+              spans: n,
+              gs: RING_LINES.gs,
+              railTs: ts(nl),
+              tuckTs: ts(nl),
+              footTie: foot,
+              footTangent: tangent,
+              ...(order === 2 ? {} : { study: { order } }),
+            });
+            const r = readPebble(p, run);
+            const dip = (fillDipVolume(run.deck, p.h) + fillDipVolume(run.bottom, p.h)) / o.V;
+            emit(
+              OUT_R,
+              `| ${n}, ${nl} lines | ${label} | G${order} | ${e2(r.dV)} | ${e2(dip)} | ${e2(r.dV - dip)} | ${e2(r.dS)} | ${e2(r.dist[2]!.max)} |`,
+            );
+          }
+      // E5a on the boards, and E6 on the Shortboard
+      for (const board of ['shortboard', 'fish-shortboard', 'swallow-shortboard'])
+        for (const [label, foot, tangent] of FEET) {
+          const rr = runRing({
+            board,
+            ...RING_LINES,
+            contours: 'lines',
+            footTie: foot,
+            footTangent: tangent,
+          });
+          const b = studyBoard(board);
+          const xTip = Math.max(...rr.half.dense.x);
+          const sec = sectionOf(b, 0, xTip);
+          const half = curveLength(rr.pb.O).value;
+          emit(OUT_R, `\n### ${board}, ${label}; residual ${e2(rr.ring.residual)} cm`);
+          for (const which of ['deck', 'bottom'] as const)
+            for (const l of footAgainst(
+              rr.ring.net,
+              which,
+              (x, y) => sec.height(which, x, y),
+              rr.pb.O,
+              half,
+            ))
+              emit(OUT_R, l);
+          if (board !== 'shortboard' || (label !== FEET[0]![0] && label !== FEET[3]![0])) continue;
+          for (const which of ['deck', 'bottom'] as const)
+            for (const order of [2, 1] as const) {
+              const H: Height = (x, y) => sec.height(which, x, y);
+              const F = fillOf(rr.ring.band, rr.pb.O, {
+                which,
+                gs: RING_LINES.gs,
+                height: H,
+                halfLength: half,
+                ...(order === 2 ? {} : { study: { order } }),
+              });
+              emit(
+                OUT_R,
+                `  E6 ${which} fill, G${order} ties (median lam ${f(F.used[4]!, 3)}), ${label}:`,
+              );
+              for (const l of smear(F, H, xTip)) emit(OUT_R, l);
+            }
+        }
       expect(o.V).toBeGreaterThan(0);
     },
     3_600_000,

@@ -38,4 +38,11 @@ export const CLEAN_BUDGET = {
    * exact at the point and approximate round it.
    */
   cornerZone: 1,
+  /**
+   * The fill's height against today's in the board's end zones (cm; docs/design/clean-ends.md,
+   * section 4): the acceptance reads it at 0.1 to 3 cm from the tail and 1 mm in from the outline.
+   * A study gate. Its extent along the board is not set here (section 7.7 reads it within the
+   * plan map's end blends); the body is held to `curveFit`.
+   */
+  endThickness: 0.03,
 } as const;

@@ -33,7 +33,13 @@ import {
   runRing,
   stretchesOf,
 } from './test-support/clean-ends';
-import type { HalfLoop, RingMetric, RingRun, StretchKind } from './test-support/clean-ends';
+import type {
+  ApexTie,
+  HalfLoop,
+  RingMetric,
+  RingRun,
+  StretchKind,
+} from './test-support/clean-ends';
 import { RING_RAIL, runNative } from './test-support/clean-native';
 import type { ProbeBase } from './test-support/clean-assemble';
 import { foldGrid, foldScan } from './test-support/clean-tips';
@@ -461,7 +467,14 @@ study('the ring (docs/design/clean-ends.md, stage 1a)', () => {
         const out: string[] = [`## ${board}`, ''];
         let r: RingRun;
         try {
-          r = runRing({ ...OPTS, board, metric, skirt });
+          r = runRing({
+            ...OPTS,
+            board,
+            metric,
+            skirt,
+            footTie: env('RING_FOOT', 'g2') as ApexTie,
+            footTangent: env('RING_FOOT_TANGENT', '0') === '1',
+          });
           if (env('RING_APEX', 'column') === 'median') {
             // the study's control: one apex ratio for every column, the median of the columns' own
             const a = Array.from({ length: r.pb.K.count }, (_, i) => r.ring.lams[3 * i + 1]!);
