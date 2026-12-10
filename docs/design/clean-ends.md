@@ -1219,6 +1219,8 @@ The ring at the family's settings, nothing tuned or changed; `clean-ringtail.mea
 - Reading (A, untested): the end resolution has one cause with three faces. K takes its knots from the outline, band and tuck; it is also the fill's u basis. The height laws lack knots at the Funboard's tail; the fill's refinement is a fixed reach and factor added afterwards, while the Funboard's side-seam peak lies 12 to 25 cm from the nose; the notch map needs a blend of 3 times the notch depth. Knots chosen from the data (insertion on the held-out law error and the seam's G1) would replace the fixed reach and factor. Section 13.3 tests the fill's part (the reach is the cause of the Funboard's nose peak); rebuilding the ring with knots for the height laws is not tested.
 - P (the owner's call): gate the ring's held-out law errors against their budgets and give the height laws knots of their own near both ends (or `k 'all'`, untested), then re-run the family; until then claim the ring for the Shortboard's end type only.
 
+The design note that answers sections 13.2 and 13.3 is `clean-ends-resolution.md` (a proposal; not built).
+
 ### 13.3 The end lengths: a sweep (`clean-sweep.measure.test.ts`, frozen `b606207`)
 
 The default setting plus blend {6, 12, 24} cm x refinement reach {3, 10} cm x a uniform factor {1, 2, 4, 8}, and 12 extra settings at reach 30 (the Funboard's peak lies at 14 to 20 cm), on the Shortboard (control), Funboard and Longboard: 111 settings, no refusal, no fold. The family's per-board core was moved once, not copied, into `test-support/clean-run.ts` and `clean-rows.ts` (proof: the family dumps and the sha256 file are identical before and after). The sweep's default setting reproduces the family's rows exactly, 61 of 61 on each board (M).
