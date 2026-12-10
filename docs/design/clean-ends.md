@@ -1155,7 +1155,7 @@ Each run refines both ends by the same factor, ×1, ×2, ×4 and ×8, within 3 c
   - Constant versus per-column lambda.
   - G2 across the seams.
   - What to accept inside `cornerZone`, where the nose's jump is 3e3 to 1.2e4 /cm and its end seam's own curvature reaches 825 /cm at ×4 (0.05-0.1 cm).
-  - Notched tails: trim the notch only (the earlier answer), or the notch as the fill's own edge, which section 12.2 finds possible on the plan map; the heights probe on the swallow decides.
+  - Notched tails: the standing answer is "trim the notch only". Section 12.2 finds the no-trim route possible on the plan map; heights are tested after the ends work, and only then is it put to the owner again.
 
 ## 12. Round 7: three probes on the frozen commit `d0f8bdf` (2026-12-10)
 
@@ -1172,7 +1172,8 @@ The ring and the heights fills at their 6b defaults, unchanged, on the Funboard 
 - The body gate (curveFit 5e-3 cm) is met by 1 of 6 fills, the Shortboard deck. Three patterns: the tuck strip (Shortboard and Longboard bottoms, 0.4 to 0.6 cm in from the side edge), the stringer (Funboard bottom), and deep, about 8 cm from a round nose (Funboard and Longboard decks; cause unknown).
 - End-seam G1, not gated today: Longboard deck nose 7.48e-2, Funboard 4.94e-2 (Shortboard tail 7.6e-3).
 - Reading (A, untested): `FILL_BLEND` (6 cm) and `FILL_REFINE_REACH` (3 cm) are absolute lengths chosen on the Shortboard, whose fill corner lies 0.19 cm from the tip; on a round end it lies 3 to 4 cm from it. Principle 3 says such lengths come from the geometry.
-- P: judge the ring-only thickness rows against the rays of today's mesh, not against `sec.height` outside the panel (Longboard -2.70e-1 against the panel, -2.2e-3 against the rays); gate all four end seams; until the end lengths follow the geometry and every board is re-gated, claim the Shortboard's end type only.
+- P, for the owner (not adopted in code; both readings stay in the table): judge the ring-only thickness rows against the rays of today's mesh rather than `sec.height` outside the panel (Longboard -2.70e-1 against the panel, -2.2e-3 against the rays), which changes what the gate measures; gate all four end seams. Until the end lengths follow the geometry and every board is re-gated, claim the Shortboard's end type only.
+- Unread, not met: the E6 stations at x 20, 60 and 100 have no samples on some boards (aliasing with the u grid).
 - Not tested: the asymmetric board (structural), boards with bottom features, any option change.
 
 ### 12.2 The notch as the fill's own edge (plan map only)
@@ -1183,7 +1184,7 @@ Fish-shortboard and swallow-shortboard, deck and bottom. The alternative to "tri
 - At l = 3 d (19 to 35 cm of outline) with the corner on the foot at -135 degrees: 0 of 2.0 to 2.9 million samples with det J <= 0, 0 flips and 0 plan-wrong in the fold scan, 0 of 40,602 points outside the foot loop, area equal to the loop's to 1.2e-8 (relative), min |det J| 0.236 to 0.263, stringer aspect 1.15 to 3.81, iso-line angle 73 to 155 degrees one centimetre in from a notch wall (M). l = 2 d is fold-free but marginal (fish deck min |det J| 8.9e-3, stringer aspect 2,875).
 - Price (P, not measured): a 19 to 35 cm blend whose rows follow shifted notch chains. Stage 2 on this map shares the ring's tail foot row as today, ties the first columns along the whole notch chain, adds 2 x 2 blocks at the wing-tip corners, and must read the wing-interior and 1 mm thickness gates inside the blend.
 - Not tested: heights, G1, any solve; the bat and other notched boards; headings other than -135 degrees; l between 2 d and 3 d; whether a 19 to 35 cm blend changes the body gates.
-- The owner's call, open: trim the notch only (one trimmed fill per notched face; needs G0/G1 along the trim curve in (u, w) and a new budget) or the notch as the fill's own edge (no trimmed surface; needs the heights probe on the swallow-shortboard to show the wings keep their thickness).
+- The standing answer is unchanged: trim the notch only (one trimmed fill per notched face; needs G0/G1 along the trim curve in (u, w) and a new budget). A fold-free map is necessary, not sufficient: if the heights probe on the swallow-shortboard, after the ends work, shows that the wings keep their thickness and the gates hold, the no-trim route (no trimmed surface at all) goes back to the owner.
 
 ### 12.3 The heights fill through OpenCascade
 
