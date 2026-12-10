@@ -15,479 +15,67 @@
  * ones. An unmet row is reported, never failed: the test fails only if a board leaves no record.
  *
  * Output (in COMPILE_OUT): family.md (facts, a table per board, the judged rows by board), family.json,
- * family-facts.txt, family-lines.txt (the against-the-authored-panel reports per fill). The helpers below are copies of clean-heights.measure.test.ts's, kept apart so that
- * file is untouched.
+ * family-facts.txt, family-lines.txt (the against-the-authored-panel reports per fill).
+ * The gate helpers are shared with clean-heights.measure.test.ts: test-support/clean-gates.ts (the study's
+ * output, the seams, the folds) and clean-gates-authored.ts (the fill against the authored panel).
  */
-import { appendFileSync, mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import {
-  boundaryContinuity,
-  curveLength,
-  curvePoint,
-  surfaceDerivatives,
-  surfacePoint,
-} from '@openshaper/geom';
-import type { NurbsSurface, SurfaceEdge } from '@openshaper/geom';
-import { beforeAll, describe, expect, it } from 'vitest';
+import { curveLength, curvePoint, surfacePoint } from '@openshaper/geom';
+
+import { beforeAll, expect, it } from 'vitest';
 import { studyBoard } from './test-support/boards';
 import { kernelOf } from './test-support/strip';
 import { RING_LINES, halfLoopOf, runRing, stretchesOf } from './test-support/clean-ends';
 import { CLEAN_BUDGET } from './test-support/clean-budget';
 import { containFace, planLoopOf } from './test-support/clean-contain';
-import { FILL_BLEND, fillCorners } from './test-support/clean-fills';
+import { fillCorners } from './test-support/clean-fills';
 import { heightsOf } from './test-support/clean-heights';
 import type { Heights, HeightsOptions } from './test-support/clean-heights';
 import { sectionOf } from './test-support/clean-native';
-import { mirrored } from './test-support/clean-patches';
-import { foldScan } from './test-support/clean-tips';
+
 import { TRIM } from '../params';
 import { lawsFromKeys, railsAlong } from '../trim/keys';
 import { buildLoop } from '../trim/loop';
 import { loopDefOf } from '../trim/outline';
 import { buildTrimMesh } from '../trim/solid';
+import {
+  study,
+  OUT,
+  emit,
+  e2,
+  f,
+  DEG,
+  uGrid,
+  normalOf,
+  angleOf,
+  cornersOf,
+  seamsOf,
+  foldsOf,
+  DEVICE,
+} from './test-support/clean-gates';
+import type { Seam, GateRow } from './test-support/clean-gates';
+import {
+  lawGradient,
+  rayCaster,
+  heightOver,
+  againstAuthored,
+  creaseAt,
+} from './test-support/clean-gates-authored';
+import type { Height } from './test-support/clean-gates-authored';
 
-const study = describe.skipIf(process.env.COMPILE_STUDY !== '1');
-const OUT = process.env.COMPILE_OUT;
 const NAMES = JSON.parse(
   process.env.CLEAN_FAMILY ?? '["funboard","longboard","mirror"]',
 ) as string[];
-
-function emit(file: string, text: string): void {
-  if (OUT !== undefined) {
-    mkdirSync(OUT, { recursive: true });
-    appendFileSync(join(OUT, file), text + '\n');
-  } else console.log(text);
-}
-
-const e2 = (x: number): string => (Number.isFinite(x) ? x.toExponential(2) : String(x));
-const f = (x: number, d = 3): string => x.toFixed(d);
-const DEG = 180 / Math.PI;
-
-/** u samples over [a, b]: a uniform run and a geometric run toward each end. */
-function uGrid(a: number, b: number, n = 2000): Float64Array {
-  const g = new Set<number>();
-  for (let q = 1; q < n; q++) g.add(a + ((b - a) * q) / n);
-  for (let q = 0; q <= 120; q++) {
-    const e = (b - a) * 10 ** (-7 + (6 * q) / 120);
-    g.add(a + e);
-    g.add(b - e);
-  }
-  return Float64Array.from([...g].sort((x, y) => x - y));
-}
-
-const normalOf = (S: NurbsSurface, u: number, v: number, side: 'left' | 'right'): number[] => {
-  const d = surfaceDerivatives(S, u, v, 1, { v: side });
-  const n = [
-    d.Su.y * d.Sv.z - d.Su.z * d.Sv.y,
-    d.Su.z * d.Sv.x - d.Su.x * d.Sv.z,
-    d.Su.x * d.Sv.y - d.Su.y * d.Sv.x,
-  ];
-  const l = Math.hypot(n[0]!, n[1]!, n[2]!);
-  return n.map((c) => c / l);
-};
-
-const angleOf = (a: number[], b: number[]): number =>
-  Math.atan2(
-    Math.hypot(
-      a[1]! * b[2]! - a[2]! * b[1]!,
-      a[2]! * b[0]! - a[0]! * b[2]!,
-      a[0]! * b[1]! - a[1]! * b[0]!,
-    ),
-    a[0]! * b[0]! + a[1]! * b[1]! + a[2]! * b[2]!,
-  ) * DEG;
-
-const cornersOf = (F: Heights): [number, number][] =>
-  [
-    [F.sN, 0],
-    [F.sT, 0],
-    [F.sN, 1],
-    [F.sT, 1],
-  ].map(([u, w]) => {
-    const p = surfacePoint(F.surface, u!, w!);
-    return [p.x, p.y];
-  });
-
-const nearCorner = (F: Heights, x: number, y: number): number =>
-  Math.min(...cornersOf(F).map(([cx, cy]) => Math.hypot(x - cx, y - cy)));
-
-interface Seam {
-  readonly name: string;
-  readonly gap: number;
-  readonly max: number;
-  readonly median: number;
-  /** Largest G1 angle outside cornerZone, and where (cm from the nearer corner); NaN when no sample is outside. */
-  readonly out: number;
-  readonly outAt: number;
-  /** Per end (nose, tail): the largest G1 angle outside cornerZone, and the farthest distance (cm) from that end's corner at which the angle is over `g1Degrees`. */
-  readonly ends: readonly { readonly out: number; readonly reach: number }[];
-  readonly curv: number;
-  readonly curvOut: number;
-  /** geom's profile along the seam, and each sample's plan distance (cm) from the nearer corner and which end. */
-  readonly profile: ReturnType<typeof boundaryContinuity>;
-  readonly dist: Float64Array;
-  readonly end: Uint8Array;
-}
-
-/** One fill/ring seam by geom's boundaryContinuity (its Gauss samples lie between the collocation points too). */
-function seamOf(F: Heights, name: string, ea: SurfaceEdge, b: NurbsSurface): Seam {
-  const eb: SurfaceEdge = F.vFoot === 1 ? 'v0' : 'v1';
-  const one = (same: boolean): ReturnType<typeof boundaryContinuity> =>
-    boundaryContinuity(
-      { surface: F.surface, edge: ea, sameSense: true },
-      { surface: b, edge: eb, sameSense: same },
-      { samplesPerSpan: 16 },
-    );
-  let p = one(true);
-  if (p.rms.normalAngle > Math.PI / 2) {
-    const q = one(false);
-    if (q.rms.normalAngle < p.rms.normalAngle) p = q;
-  }
-  const S = F.surface;
-  let out = NaN;
-  let outAt = NaN;
-  let curvOut = NaN;
-  const ends = [
-    { out: NaN, reach: 0 },
-    { out: NaN, reach: 0 },
-  ];
-  const cs = cornersOf(F);
-  const dist = new Float64Array(p.t.length);
-  const endOf = new Uint8Array(p.t.length);
-  for (let i = 0; i < p.t.length; i++) {
-    const t = p.t[i]!;
-    const [u, w] =
-      ea === 'v0' ? [t, 0] : ea === 'v1' ? [t, 1] : ea === 'u0' ? [F.sN, t] : [F.sT, t];
-    const q = surfacePoint(S, u, w);
-    const dc = cs.map(([x, y]) => Math.hypot(q.x - x, q.y - y));
-    const k = dc.indexOf(Math.min(...dc));
-    const d = dc[k]!;
-    const end = ends[k % 2]!;
-    dist[i] = d;
-    endOf[i] = k % 2;
-    const a = p.normalAngle[i]! * DEG;
-    if (a > CLEAN_BUDGET.g1Degrees) end.reach = Math.max(end.reach, d);
-    if (d >= CLEAN_BUDGET.cornerZone) {
-      if (!(a <= out)) [out, outAt] = [a, d];
-      if (!(a <= end.out)) end.out = a;
-      if (!(p.curvatureMismatch[i]! <= curvOut)) curvOut = p.curvatureMismatch[i]!;
-    }
-  }
-  const sorted = Array.from(p.normalAngle).sort((x, y) => x - y);
-  return {
-    name,
-    gap: p.max.gap,
-    max: p.max.normalAngle * DEG,
-    median: sorted[Math.floor(sorted.length / 2)]! * DEG,
-    out,
-    outAt,
-    ends,
-    curv: p.max.curvatureMismatch,
-    curvOut,
-    profile: p,
-    dist,
-    end: endOf,
-  };
-}
-
-const seamsOf = (F: Heights): Seam[] => [
-  seamOf(F, 'w=0 / ring +', 'v0', F.mid),
-  seamOf(F, 'w=1 / ring -', 'v1', mirrored(F.mid)),
-  seamOf(F, 'u=sN / nose', 'u0', F.nose),
-  seamOf(F, 'u=sT / tail', 'u1', F.tail),
-];
-
-/** The plan sign of a fill in its body. */
-function planSign(S: NurbsSurface): -1 | 1 {
-  const u = 0.5 * (S.u.domain[0] + S.u.domain[1]);
-  const d = surfaceDerivatives(S, u, 0.25, 1);
-  return d.Su.x * d.Sv.y - d.Su.y * d.Sv.x > 0 ? 1 : -1;
-}
-
-/** The fold scan over the whole of w, by zone along u (cm of outline from the nearer corner). */
-function foldsOf(F: Heights, half: number): { line: string; outside: number } {
-  const us = uGrid(F.sN, F.sT);
-  const zone = (lo: number, hi: number): Float64Array =>
-    us.filter((u) => {
-      const d = Math.min(u - F.sN, F.sT - u) * half;
-      return d >= lo && d < hi;
-    });
-  const sign = planSign(F.surface);
-  const cz = CLEAN_BUDGET.cornerZone;
-  const parts: [string, number, number][] = [
-    ['corner zones', 0, cz],
-    ['end blends', cz, FILL_BLEND],
-    ['body', FILL_BLEND, Infinity],
-  ];
-  let outside = 0;
-  const line = parts
-    .map(([name, lo, hi]) => {
-      const g = zone(lo, hi);
-      if (g.length === 0) return `${name}: no isos`;
-      const r = foldScan(F.surface, [{ name, v0: 0, v1: 1, planSign: sign }], g)[0]!;
-      outside += r.flips + r.planWrong;
-      return `${name} (${g.length} isos) flips ${r.flips} plan-wrong ${r.planWrong} skipped ${r.skipped}`;
-    })
-    .join('; ');
-  return { line: `  folds: ${line}`, outside };
-}
-
-type Height = (x: number, y: number) => number;
-
-/** The authored panel's gradient at the stringer (x, 0+): h_x central, h_y one-sided with a Richardson step. */
-const lawGradient =
-  (H: Height) =>
-  (x: number): readonly [number, number] => {
-    const e = LAW_DY;
-    const d = (h: number): number => (H(x, h) - H(x, 0)) / h;
-    return [(H(x + e, 0) - H(x - e, 0)) / (2 * e), 2 * d(e / 2) - d(e)];
-  };
-
-function rayCaster(
-  positions: ArrayLike<number>,
-  indices: ArrayLike<number>,
-): (x: number, y: number) => { top: number; bottom: number } | null {
-  const cell = 0.5;
-  const grid = new Map<string, number[]>();
-  const nt = indices.length / 3;
-  for (let k = 0; k < nt; k++) {
-    const vs = [0, 1, 2].map((m) => 3 * indices[3 * k + m]!);
-    const xs = vs.map((a) => positions[a]!);
-    const ys = vs.map((a) => positions[a + 1]!);
-    for (let a = Math.floor(Math.min(...xs) / cell); a <= Math.floor(Math.max(...xs) / cell); a++)
-      for (
-        let b = Math.floor(Math.min(...ys) / cell);
-        b <= Math.floor(Math.max(...ys) / cell);
-        b++
-      ) {
-        const key = `${a},${b}`;
-        let l = grid.get(key);
-        if (l === undefined) grid.set(key, (l = []));
-        l.push(k);
-      }
-  }
-  return (px, py) => {
-    const l = grid.get(`${Math.floor(px / cell)},${Math.floor(py / cell)}`);
-    if (l === undefined) return null;
-    let top = -Infinity;
-    let bottom = Infinity;
-    for (const k of l) {
-      const [a, b, c] = [0, 1, 2].map((m) => 3 * indices[3 * k + m]!) as [number, number, number];
-      const x0 = positions[a]!;
-      const y0 = positions[a + 1]!;
-      const x1 = positions[b]! - x0;
-      const y1 = positions[b + 1]! - y0;
-      const x2 = positions[c]! - x0;
-      const y2 = positions[c + 1]! - y0;
-      const det = x1 * y2 - x2 * y1;
-      if (Math.abs(det) < 1e-18) continue;
-      const qx = px - x0;
-      const qy = py - y0;
-      const s = (qx * y2 - x2 * qy) / det;
-      const t = (x1 * qy - qx * y1) / det;
-      if (s < -1e-12 || t < -1e-12 || s + t > 1 + 1e-12) continue;
-      const z =
-        positions[a + 2]! +
-        s * (positions[b + 2]! - positions[a + 2]!) +
-        t * (positions[c + 2]! - positions[a + 2]!);
-      top = Math.max(top, z);
-      bottom = Math.min(bottom, z);
-    }
-    return top > bottom ? { top, bottom } : null;
-  };
-}
-
-/** The plan inversion's acceptance: the plan residual (cm) of a found point. */
-const PLAN_HIT = 1e-10;
-
-/**
- * The height of a surface over a plan point, on the parameter box [u0, u1] x [v0, v1]: Newton on
- * the plan map from the nearest of a grid of seeds; null when the point is not over the box.
- */
-function heightOver(
-  S: NurbsSurface,
-  box: [number, number, number, number],
-  nu = 600,
-  nv = 60,
-): (x: number, y: number) => number | null {
-  const [u0, u1, v0, v1] = box;
-  const seeds: number[] = [];
-  for (let i = 0; i <= nu; i++)
-    for (let j = 0; j <= nv; j++) {
-      const u = u0 + ((u1 - u0) * i) / nu;
-      const v = v0 + ((v1 - v0) * j) / nv;
-      const p = surfacePoint(S, u, v);
-      seeds.push(u, v, p.x, p.y);
-    }
-  return (x, y) => {
-    let best = Infinity;
-    let u = u0;
-    let v = v0;
-    for (let k = 0; k < seeds.length; k += 4) {
-      const d = (seeds[k + 2]! - x) ** 2 + (seeds[k + 3]! - y) ** 2;
-      if (d < best) [best, u, v] = [d, seeds[k]!, seeds[k + 1]!];
-    }
-    for (let it = 0; it < 60; it++) {
-      const d = surfaceDerivatives(S, u, v, 1);
-      const rx = d.S.x - x;
-      const ry = d.S.y - y;
-      if (Math.hypot(rx, ry) < PLAN_HIT) return d.S.z;
-      const det = d.Su.x * d.Sv.y - d.Su.y * d.Sv.x;
-      if (det === 0) return null;
-      const du = (rx * d.Sv.y - ry * d.Sv.x) / det;
-      const dv = (d.Su.x * ry - d.Su.y * rx) / det;
-      u = Math.min(u1, Math.max(u0, u - du));
-      v = Math.min(v1, Math.max(v0, v - dv));
-    }
-    return null;
-  };
-}
-
-const STATIONS = [0.5, 1, 2, 5, 20, 60, 100];
-/** A station's half width in x (cm) and its reach in from the fill's edge (cm), as round 3's. */
-const STATION_BAND = 0.05;
-const STATION_DEPTH = 3;
-/** The depth bins of the signed difference profile (cm in from the fill's edge). */
-const DEPTHS = [0, 0.05, 0.1, 0.25, 0.5, 1, 2, 3];
-
-/** The fill against the authored height: E6 by station (corner zones included), the body, the profile by depth. */
-function againstAuthored(
-  F: Heights,
-  H: Height,
-  xTip: number,
-  half: number,
-): { lines: string[]; body: number; stations: { name: string; max: number }[] } {
-  const us = uGrid(F.sN, F.sT, 1200);
-  const ws: number[] = Array.from({ length: 201 }, (_, j) => (0.5 * j) / 200);
-  for (let q = 0; q <= 40; q++) ws.push(10 ** (-6 + (5 * q) / 40) * 0.5);
-  const vs = [...new Set(ws)].sort((a, b) => a - b);
-  const edge: [number, number][] = [];
-  for (const u of uGrid(F.sN, F.sT, 2000)) {
-    const p = surfacePoint(F.surface, u, 0);
-    edge.push([p.x, p.y]);
-  }
-  for (const w of vs)
-    for (const u of [F.sN, F.sT]) {
-      const p = surfacePoint(F.surface, u, w);
-      edge.push([p.x, p.y]);
-    }
-  const cell = 1;
-  const grid = new Map<string, [number, number][]>();
-  for (const pnt of edge) {
-    const k = `${Math.floor(pnt[0] / cell)},${Math.floor(pnt[1] / cell)}`;
-    const l = grid.get(k) ?? [];
-    l.push(pnt);
-    grid.set(k, l);
-  }
-  const depthOf = (x: number, y: number): number => {
-    let d = Infinity;
-    const r = Math.ceil(STATION_DEPTH / cell) + 1;
-    const ix = Math.floor(x / cell);
-    const iy = Math.floor(y / cell);
-    for (let a = ix - r; a <= ix + r; a++)
-      for (let b = iy - r; b <= iy + r; b++)
-        for (const [ex, ey] of grid.get(`${a},${b}`) ?? [])
-          d = Math.min(d, Math.hypot(x - ex, y - ey));
-    return d;
-  };
-  const stations: [string, number][] = [
-    ...STATIONS.map((d): [string, number] => [`tail x ${d}`, d]),
-    ...STATIONS.map((d): [string, number] => [`nose tip - ${d}`, xTip - d]),
-  ];
-  const st = stations.map(() => ({ max: 0, n: 0, corner: 0 }));
-  let body = 0;
-  let bodyAt = '';
-  const bins = DEPTHS.slice(1).map(() => ({
-    lo: Infinity,
-    hi: -Infinity,
-    loEnd: Infinity,
-    hiEnd: -Infinity,
-  }));
-  for (const u of us) {
-    const dc = Math.min(u - F.sN, F.sT - u) * half;
-    const inBody = dc >= FILL_BLEND;
-    for (const w of vs) {
-      const p = surfacePoint(F.surface, u, w);
-      const delta = p.z - H(p.x, p.y);
-      const near = nearCorner(F, p.x, p.y) < CLEAN_BUDGET.cornerZone;
-      const inStation = stations.map(([, x0]) => Math.abs(p.x - x0) <= STATION_BAND);
-      const depth = depthOf(p.x, p.y);
-      inStation.forEach((b, k) => {
-        if (!b || depth > STATION_DEPTH) return;
-        const s = st[k]!;
-        s.n++;
-        if (near) s.corner++;
-        if (Math.abs(delta) > Math.abs(s.max)) s.max = delta;
-      });
-      if (inBody && Math.abs(delta) > Math.abs(body)) {
-        body = delta;
-        bodyAt = `x ${f(p.x, 2)} y ${f(p.y, 2)}, ${f(depth, 3)} cm in`;
-      }
-      const k = DEPTHS.findIndex((d, q) => q > 0 && depth < d) - 1;
-      if (k >= 0) {
-        const bin = bins[k]!;
-        if (inBody) {
-          bin.lo = Math.min(bin.lo, delta);
-          bin.hi = Math.max(bin.hi, delta);
-        } else {
-          bin.loEnd = Math.min(bin.loEnd, delta);
-          bin.hiEnd = Math.max(bin.hiEnd, delta);
-        }
-      }
-    }
-  }
-  const lines = [
-    `  against the authored height (cm), by station within ${STATION_DEPTH} cm of the fill's edge, corner zones included: ${stations
-      .map(
-        ([name], k) =>
-          `${name} ${e2(st[k]!.max)} (${st[k]!.n} samples, ${st[k]!.corner} in a corner zone)`,
-      )
-      .join('; ')}`,
-    `  body (end blends 0): largest |fill - authored| ${e2(body)} cm at ${bodyAt}`,
-    `  signed profile by depth in from the edge (cm: body min/max | end zones min/max): ${bins
-      .map(
-        (b, k) =>
-          `[${DEPTHS[k]}, ${DEPTHS[k + 1]}) ${e2(b.lo)}/${e2(b.hi)} | ${e2(b.loEnd)}/${e2(b.hiEnd)}`,
-      )
-      .join('; ')}`,
-  ];
-  return { lines, body, stations: stations.map(([name], k) => ({ name, max: st[k]!.max })) };
-}
 
 // ---------------------------------------------------------------------------------------------
 // The round-tail family
 // ---------------------------------------------------------------------------------------------
 
-/** The authored heights' finite-difference step at the stringer (as clean-heights.measure.test.ts). */
-const LAW_DY = 1e-4;
-
-/** The angle (degrees) between two lines. */
-const lineAngle = (a: number[], b: number[]): number => {
-  const d = Math.abs(a[0]! * b[0]! + a[1]! * b[1]! + a[2]! * b[2]!);
-  const c = Math.hypot(
-    a[1]! * b[2]! - a[2]! * b[1]!,
-    a[2]! * b[0]! - a[0]! * b[2]!,
-    a[0]! * b[1]! - a[1]! * b[0]!,
-  );
-  return Math.atan2(c, d) * DEG;
-};
-
-/** The authored crease across the stringer at x: the angle between the panel's normals at (x, 0+) and (x, 0-). */
-const creaseAt = (g: readonly [number, number]): number =>
-  lineAngle([-g[0], -g[1], 1], [-g[0], g[1], 1]);
-/** The device ring (as clean-heights.measure.test.ts's DEVICE). */
-const DEVICE = { footTie: 'g1', footTangent: true } as const;
 /** The finest of round 5's view meshes, whose rays read the thickness beside the authored panels. */
 const MESH = 8;
 const g1 = CLEAN_BUDGET.g1Degrees;
 const msgOf = (e: unknown): string => (e instanceof Error ? e.message : String(e));
-
-interface GateRow {
-  readonly name: string;
-  readonly value: string;
-  readonly budget: string;
-  /** null: reported, not judged. */
-  readonly met: boolean | null;
-}
 
 interface Facts {
   readonly name: string;

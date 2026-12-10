@@ -1196,3 +1196,25 @@ Full tables in `clean-corners-step.md` section 8. Routes T (`trimmedOnly`), Ta (
 - Mesh vertex normals at the fill corners point inward at the nose corners: pebble T 2 of 8, exact 0; Shortboard T 4 of 8, exact pcurves 3 of 8 (0 of 8 only without refinement). Exact pcurves do not clear them in general, which corrects sections 0 and 6.4 of that note (M). Cause open (A).
 - Shortboard mesh at 0.01 mm: 2.53 million triangles, about 57 s, volume -8.2e-5 against ours. The refinement costs bytes (+34 % pebble, +18 % Shortboard) and triangles (+39 % Shortboard) (M).
 - Open: why the mesher's nose-corner normals flip; the bottom's nose corners, where a point 0.1 mm off along our normal projects 0.039 mm from the surface; other readers, downstream operations, notched tails.
+
+## 13. Round 8: the ends again (2026-12-10, `03c0e06`)
+
+M = measured, A = argued, P = proposal. Code: `test-support/clean-gates.ts`, `test-support/clean-gates-authored.ts`, `clean-hash.measure.test.ts`, `clean-ringtail.measure.test.ts`.
+
+### 13.1 One definition of "met" (code only)
+
+The 31 declarations that `clean-heights.measure.test.ts` and `clean-family.measure.test.ts` both carried now live once, in `clean-gates.ts` (224 lines) and `clean-gates-authored.ts` (325); the two tests shrink from 2,513 to 2,103 and from 1,120 to 708 lines. Proof (M): the dumps of part m3b, of the family run on the Shortboard, Funboard and Longboard, and a sha256 of the control arrays and knots of the ring band and both fills (`clean-hash.measure.test.ts`) are identical before and after, with timings masked and the hashes byte for byte.
+
+- The thickness-at-station sampler read 15 of 112 stations at zero samples (the u grid aliased with the station). A station with no grid sample is now also read at its own x. The 97 stations read before are unchanged; the 15 are now read and all are met (largest 7.90e-3 cm, Funboard bottom, nose tip - 100). Only the Longboard's two E6 tail rows change (deck -2.50e-3 to -4.18e-3, bottom 2.98e-4 to 5.67e-3 cm, both met). The Shortboard's judged rows are unchanged (M).
+- Part m3b is round 4's reading (authored stringer, unrefined 94 x 35 fill) and reports 9 unmet items; the 22 of 24 of the defaults comes from the family test and `vizfills`. The row-to-budget comparison is still written inline three times (P: one `gateRows`).
+
+### 13.2 Where the Funboard's tail miss starts: the ring's height laws
+
+The ring at the family's settings, nothing tuned or changed; `clean-ringtail.measure.test.ts`.
+
+- The Funboard deck's +5.15e-2 cm at x 0.32, y 1.76 (the fill's tail edge is the ring's foot) is d1 = A + B with A = +4.81e-2 (93 %), the height law `zqd` missing its own data, and B = +3.4e-3 (7 %), plan offset times slope (M). The foot's height is exactly the fitted law; the law's held-out error on K is 4.82e-2 cm at 1.77 cm of arc from the tail tip, 9.6 times curveFit (M).
+- Why (A): K is the union of the outline's, the band's and the tuck's own knots; the height laws get none. K's last interior knot is 3.72 cm from the tail tip on the Funboard, against 2.12 on the Longboard and 1.37 on the Shortboard, `zqd` is pinned flat at the tip, and the deck falls 0.18 cm over the first 1.8 cm of foot, so the last span cannot follow. A diagnostic refit of the law on K plus one knot at 1.77 cm brings the tail error to 5.02e-3 (M; the law only, the ring and fills not rebuilt).
+- Not the measurement (E6 reads one plan point; the foot's height follows the foot, not the outline: a height read at the outline would give -0.200), not the board's data (smooth; the Shortboard at the same slope has A = 1.7e-4), not the tip-normal device (a counterfactual moves the worst d1 from 5.15e-2 to 4.90e-2) (M).
+- The ring's held-out law errors on K exceed `lawFit` and `curveFit` on all three boards and `probeFrom` only reports them: `sigD` misses `lawFit` by 61 to 420 times; on the Shortboard `zd` and `zr` miss at the nose (1.4e-2 and 2.0e-2 cm), a candidate (A, untested) for the "first 3 % up to 0.3 mm off" of section 10. Stage 1a was accepted by thickness and E6 rows, not by these reports (M).
+- Reading (A, untested): the end resolution has one cause with three faces. K takes its knots from the outline, band and tuck; it is also the fill's u basis. The height laws lack knots at the Funboard's tail; the fill's refinement is a fixed reach and factor added afterwards, while the Funboard's side-seam peak lies 12 to 25 cm from the nose; the notch map needs a blend of 3 times the notch depth. Knots chosen from the data (insertion on the held-out law error and the seam's G1) would replace the fixed reach and factor.
+- P (the owner's call): gate the ring's held-out law errors against their budgets and give the height laws knots of their own near both ends (or `k 'all'`, untested), then re-run the family; until then claim the ring for the Shortboard's end type only.
