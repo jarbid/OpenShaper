@@ -18,6 +18,7 @@ import { RING_LINES, runRing } from './test-support/clean-ends';
 import { DEVICE, emit, study } from './test-support/clean-gates';
 import { lawGradient } from './test-support/clean-gates-authored';
 import { heightsOf } from './test-support/clean-heights';
+import { GROW } from './test-support/clean-knots';
 import { sectionOf } from './test-support/clean-native';
 
 const NAMES = JSON.parse(
@@ -30,7 +31,7 @@ const sha = (a: ArrayLike<number>): string =>
 study('the clean model: sha256 of the control arrays', () => {
   for (const name of NAMES)
     it(`${name}: the ring band, the deck fill, the bottom fill`, () => {
-      const rr = runRing({ board: name, ...RING_LINES, contours: 'lines', ...DEVICE });
+      const rr = runRing({ board: name, ...RING_LINES, contours: 'lines', ...DEVICE, ...GROW });
       const sec = sectionOf(studyBoard(name), 0, Math.max(...rr.half.dense.x));
       const half = curveLength(rr.pb.O).value;
       const band = rr.ring.band;

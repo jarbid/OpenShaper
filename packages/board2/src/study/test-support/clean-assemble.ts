@@ -30,6 +30,8 @@ import {
 import type { DenseOutline, LawEnd, LawName, Today } from './clean-curves';
 import { acrossOf, buildColumns, builderOf, controlsOf, netOf } from './clean-net';
 import type { Across, Builder, Design, PanelAt } from './clean-net';
+import { growK } from './clean-knots';
+import type { GrowReport, Watched } from './clean-knots';
 import type { RailsBoard } from '../../trim/board';
 
 export type KChoice = 'outline' | 'rail' | 'all';
@@ -75,6 +77,11 @@ export interface ProbeOptions {
    * values, flat, for panel lines that do not close there (a ring's skirt, clean-ends.ts).
    */
   readonly contourEnds?: 'zero' | 'flat';
+  /**
+   * Grow `K` where a law misses its budget (clean-knots.ts, docs/design/clean-ends-resolution.md, Q1; default
+   * off, which leaves every number as it was). The grown knots are in `ProbeBase.grow`.
+   */
+  readonly grow?: boolean;
 }
 
 /** One design curve's fit: its own adaptive control count and its held-out error on `K`. */
@@ -128,6 +135,14 @@ export interface ProbeBase {
   readonly builder: Builder;
   readonly net: NurbsSurface;
   readonly ms: { readonly fits: number; readonly across: number; readonly columns: number };
+  /** What `grow` did (only when it was set). */
+  readonly grow?: GrowReport;
+}
+
+/** Every law and contour law fitted on one `K`. */
+interface Fitted {
+  readonly laws: Record<LawName, NurbsCurve<1>>;
+  readonly lines: { readonly dropD: NurbsCurve<1>[]; readonly riseB: NurbsCurve<1>[] } | null;
 }
 
 /** The fits and the net of `src` for the options `o` (`o.board` is not read). */
@@ -154,33 +169,85 @@ export function probeFrom(src: ProbeSource, o: ProbeOptions): ProbeBase {
   if (o.k === 'all') for (const name of LAW_NAMES) drivers.push(interiorOf(own.get(name)!));
   // every span must hold samples of today's laws: the laws are the sparsest data on K
   const fitParams = fit.map((e) => today.s[e]!);
-  const K = cubicKnots(unionKnots(drivers, fitParams, o.minData ?? 0));
+  const interior0 = unionKnots(drivers, fitParams, o.minData ?? 0);
 
-  const O = fitOutline(dense, K);
-  const laws = Object.fromEntries(
-    LAW_NAMES.map((name) => [name, fitLaw(today.laws[name], today, fit, K, tolOf(name))]),
-  ) as Record<LawName, NurbsCurve<1>>;
-  if (o.spindle !== undefined && o.spindle.length > 0) {
-    // today's apex height at a crossing, from today's laws at that entry
-    const last = today.s.length - 1;
-    const apexAt = (e: number): number => {
-      const T = today.laws;
-      const tauD = T.zqd[e]! + T.band[e]! * T.sigD[e]!;
-      const tauB = T.zqb[e]! + T.tuck[e]! * T.sigB[e]!;
-      return tauB + T.apex[e]! * (tauD - tauB);
+  // every law and contour law fitted on a `K`: the one fit the ring's curves come from and, with `grow`, the fit the loop reads
+  const fitOn = (K: ClampedBasis): Fitted => {
+    const laws = Object.fromEntries(
+      LAW_NAMES.map((name) => [name, fitLaw(today.laws[name], today, fit, K, tolOf(name))]),
+    ) as Record<LawName, NurbsCurve<1>>;
+    if (o.spindle !== undefined && o.spindle.length > 0) {
+      // today's apex height at a crossing, from today's laws at that entry
+      const last = today.s.length - 1;
+      const apexAt = (e: number): number => {
+        const T = today.laws;
+        const tauD = T.zqd[e]! + T.band[e]! * T.sigD[e]!;
+        const tauB = T.zqb[e]! + T.tuck[e]! * T.sigB[e]!;
+        return tauB + T.apex[e]! * (tauD - tauB);
+      };
+      const pins = (zero: boolean): Partial<Record<0 | 1, LawEnd>> =>
+        Object.fromEntries(
+          o.spindle!.map((end) => [
+            end,
+            zero ? { value: 0, flat: true } : { value: apexAt(end === 0 ? 0 : last), flat: false },
+          ]),
+        );
+      for (const name of ['band', 'tuck'] as const)
+        laws[name] = fitLaw(today.laws[name], today, fit, K, tolOf(name), 'flat', pins(true));
+      for (const name of ['zd', 'zqd', 'zqb', 'zr'] as const)
+        laws[name] = fitLaw(today.laws[name], today, fit, K, tolOf(name), 'flat', pins(false));
+    }
+    if (o.contours !== 'lines') return { laws, lines: null };
+    const ends = o.contourEnds ?? 'zero';
+    return {
+      laws,
+      lines: {
+        dropD: today.dropD.map((v) => fitLaw(v, today, fit, K, CLEAN_BUDGET.curveFit, ends)),
+        riseB: today.riseB.map((v) => fitLaw(v, today, fit, K, CLEAN_BUDGET.curveFit, ends)),
+      },
     };
-    const pins = (zero: boolean): Partial<Record<0 | 1, LawEnd>> =>
-      Object.fromEntries(
-        o.spindle!.map((end) => [
-          end,
-          zero ? { value: 0, flat: true } : { value: apexAt(end === 0 ? 0 : last), flat: false },
-        ]),
-      );
-    for (const name of ['band', 'tuck'] as const)
-      laws[name] = fitLaw(today.laws[name], today, fit, K, tolOf(name), 'flat', pins(true));
-    for (const name of ['zd', 'zqd', 'zqb', 'zr'] as const)
-      laws[name] = fitLaw(today.laws[name], today, fit, K, tolOf(name), 'flat', pins(false));
+  };
+  const watchOf = (F: Fitted): Watched[] => {
+    const all: Watched[] = LAW_NAMES.map((name) => ({
+      name,
+      tol: tolOf(name),
+      values: today.laws[name],
+      curve: F.laws[name],
+    }));
+    const lines = F.lines;
+    if (lines !== null)
+      o.gs.forEach((g, j) => {
+        const tol = CLEAN_BUDGET.curveFit;
+        all.push(
+          { name: `deck drop g ${g}`, tol, values: today.dropD[j]!, curve: lines.dropD[j]! },
+          { name: `bottom rise g ${g}`, tol, values: today.riseB[j]!, curve: lines.riseB[j]! },
+        );
+      });
+    return all;
+  };
+  let K = cubicKnots(interior0);
+  let fitted: Fitted | undefined;
+  let grow: GrowReport | undefined;
+  if (o.grow === true) {
+    if (o.taperNose !== undefined)
+      throw new Error('grow: taperNose rescales the laws after the fit the loop reads');
+    const r = growK({
+      today,
+      dense,
+      fitParams,
+      interior: interior0,
+      minData: o.minData ?? 0,
+      fitOn,
+      watch: watchOf,
+    });
+    [K, fitted, grow] = [r.K, r.fitted, r.report];
+    log(
+      `grow ${r.report.status}: interior ${r.report.start} -> ${r.report.end}, ${r.report.fits} fits, ${r.report.ms.toFixed(0)} ms`,
+    );
   }
+  fitted ??= fitOn(K);
+  const O = fitOutline(dense, K);
+  const { laws } = fitted;
   const reports: CurveReport[] = [];
   {
     const e = outlineError(O, dense);
@@ -208,8 +275,7 @@ export function probeFrom(src: ProbeSource, o: ProbeOptions): ProbeBase {
   let contours: Design['contours'];
   if (o.contours === 'lines') {
     const ends = o.contourEnds ?? 'zero';
-    const dropD = today.dropD.map((v) => fitLaw(v, today, fit, K, CLEAN_BUDGET.curveFit, ends));
-    const riseB = today.riseB.map((v) => fitLaw(v, today, fit, K, CLEAN_BUDGET.curveFit, ends));
+    const { dropD, riseB } = fitted.lines!;
     o.gs.forEach((g, j) => {
       for (const [nm, c, v] of [
         [`deck drop g ${g}`, dropD[j]!, today.dropD[j]!],
@@ -295,5 +361,6 @@ export function probeFrom(src: ProbeSource, o: ProbeOptions): ProbeBase {
     builder,
     net,
     ms: { fits: fitsMs, across: t2 - t1, columns: t3 - t2 },
+    ...(grow !== undefined ? { grow } : {}),
   };
 }

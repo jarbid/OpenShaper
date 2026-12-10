@@ -138,6 +138,8 @@ judged against the old row set.
 
 **Ladder (each round <= 60 tool calls; stop rule: one run per board per setting, no tuning, a miss is reported).**
 
+**Status (2026-12-10).** R1 ran (`clean-ends.md` 13.4): Q1 as amended is falsified on 3 of 4 criteria. The foot and the K gaps are fixed, but all 130 knots answered `sigD`/`sigB` steps, K doubled, the Funboard's tail fill rows got worse and the Shortboard lost its `folds` row. R2 and later wait for the owner's go.
+
 - R1 (Sonnet, about 60 calls, stop at 50; about $3-4): step 0, the data (the check R2 first held, moved up): read the
   authored data densely (0.005 cm) below x 0.9525 and across the five data-limited places (sigD/sigB/zr at the tails, zqd
   1.77 cm from the Funboard tip) and say what is there, a station's measurement or `sectionOf`'s extrapolation; a kink

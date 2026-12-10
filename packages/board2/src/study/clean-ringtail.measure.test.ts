@@ -44,6 +44,7 @@ import { cubicKnots, fitEntries, fitLaw, interiorOf, lawError } from './test-sup
 import { RING_LINES, ringLayout, ringOf, runRing } from './test-support/clean-ends';
 import type { RingRun } from './test-support/clean-ends';
 import { fillCorners } from './test-support/clean-fills';
+import { GROW } from './test-support/clean-knots';
 import { sectionOf } from './test-support/clean-native';
 import type { Section } from './test-support/clean-native';
 
@@ -85,7 +86,7 @@ interface Study {
 }
 
 function setup(name: string): Study {
-  const rr = runRing({ board: name, ...RING_LINES, contours: 'lines', ...DEVICE });
+  const rr = runRing({ board: name, ...RING_LINES, contours: 'lines', ...DEVICE, ...GROW });
   const d = rr.half.dense;
   const sec = sectionOf(studyBoard(name), 0, Math.max(...d.x));
   let j = d.x.length - 1;

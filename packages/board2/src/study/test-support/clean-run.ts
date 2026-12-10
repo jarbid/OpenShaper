@@ -16,6 +16,7 @@ import { buildTrimMesh } from '../../trim/solid';
 import { studyBoard } from './boards';
 import { planLoopOf } from './clean-contain';
 import { RING_LINES, runRing } from './clean-ends';
+import { GROW } from './clean-knots';
 import type { RingRun } from './clean-ends';
 import { DEVICE, seamsOf } from './clean-gates';
 import type { GateRow, Seam } from './clean-gates';
@@ -142,7 +143,7 @@ export interface BoardRun {
 /** The ring and the authored section of a board; `afterRing` sees the ring as soon as it is built. */
 export function boardRunOf(name: string, afterRing?: (rr: RingRun) => void): BoardRun {
   const board = studyBoard(name);
-  const rr = runRing({ board: name, ...RING_LINES, contours: 'lines', ...DEVICE });
+  const rr = runRing({ board: name, ...RING_LINES, contours: 'lines', ...DEVICE, ...GROW });
   afterRing?.(rr);
   const to = Math.max(...rr.half.dense.x);
   const sec = sectionOf(board, 0, to);

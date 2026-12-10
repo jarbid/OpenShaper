@@ -98,8 +98,11 @@ describe("the native source reads no part of today's engine", () => {
       '../../trim/board',
       './clean-budget',
       './clean-curves',
+      './clean-knots',
       './clean-net',
     ],
+    // the knot loop (R1, Q1): grows K where a law misses its budget, with the fit's own tools only
+    'clean-knots.ts': ['@openshaper/geom', './clean-curves'],
     // the curve fits, and the authored outline as a loop (corner radii applied)
     'clean-curves.ts': [
       '@openshaper/geom',
