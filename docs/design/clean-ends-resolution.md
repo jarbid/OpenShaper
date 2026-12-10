@@ -24,9 +24,14 @@ tail 2}` and `FILL_REFINE_REACH = 3` (Q2); `FILL_BLEND = 6` and the notch's "3 x
 **Formulation.** Data are fixed first: `Today` (the laws and contour drops at the outline samples) does not depend on K.
 Start K0 = today's K (`k: 'rail'`, unchanged). Loop: fit every law and contour law on K (`fitLaw`, its own `tolOf`);
 read each one's error at ALL its samples (the fit's and the held-out ones: both directions of CLAUDE.md); take the worst
-ratio error/tol; if it is <= 1, stop; else bisect the K span holding that sample and refit. A bisection is refused when
-either half would hold fewer than 2 fit entries (today's `minData = 2`): the law is then data-limited there, the loop
-stops and reports law, value and place. Deterministic (ties by smaller s); monotone (K only grows); terminates.
+ratio error/tol; if every ratio is <= 1, stop; else bisect the K span holding that sample and refit. A bisection is
+refused when either half would hold fewer than 2 fit entries (today's `minData = 2`): that (law, span) pair is then
+EXHAUSTED (data-limited there). It is reported with law, value and place and set aside, and the loop goes on with the
+rest; a span that another law splits makes two new spans, which start unexhausted. The loop stops when every law is
+within budget or exhausted, or when K has doubled (the cap; a failure, reported). Stopping at the first exhausted law
+would be wrong: sigD and sigB have by far the worst ratios (61 to 420 times, against zqd's 9.6), so a worst-ratio loop
+would spend its first bisections on them, hit their data limit, and quit before it reached zqd. Deterministic (ties by
+smaller s); monotone (K only grows); terminates.
 
 **Circularity.** None: the data never depend on K, K only grows, the stop is the budget or the data's own spacing. K
 decides the fit and the fit decides K, but as an adaptive refinement on fixed data, not a fixed point.
@@ -39,6 +44,9 @@ decides the fit and the fit decides K, but as an adaptive refinement on fixed da
 | Shortboard | 96                | +1 (4.9 cm from tail); stops: sigD 4.55e-2 at x 0.66, data limit       | +1 (0.5 cm from nose); stops: zr 1.67e-2 at x 187.72, data limit  | 208                     |
 | Funboard   | 39                | +5 (0.9-6.4 cm from tips); stops: sigB 5.42e-2 at x 226.55, data limit | +4 (0.9, 1.9, 5.6, 34.3 cm); MEETS all (worst rhoT 0.92 x lawFit) | 224                     |
 | Longboard  | 53                | +4 (1.1-6.3 cm); stops: sigD 3.34e-2 at x 272.25, data limit           | +1 (1.1 cm); MEETS all (worst tuck 0.82 x curveFit)               | 153                     |
+
+The first column was measured under the stop-at-the-first-data-limit rule, so it is a lower bound: R1's exhaust-and-continue
+rule keeps going past those stops (the Shortboard's single knot there is an early stop).
 
 (a) costs 1 to 5 columns and puts them within 7 cm of the tips (one at 34 cm); (b) costs 2 to 6 times today's columns
 everywhere because sigD/sigB's own fits want 150-190 controls; (c) is today's mistake again (a length from one board).
@@ -60,8 +68,8 @@ reported). The fill inherits the knots, so Q2 starts finer. STEP: more controls 
 **Nose, tail, stringer, apex.** Knots go where errors are, which the probe shows is within 7 cm of the tips. The stringer
 rule (laws flat at s = 0, 1; tip columns square) is untouched. The apex law is refit like the others.
 **Assumptions.** The data are C2 at the sample scale where a law must meet; `minData = 2` is the data limit; `LAW_BEND` stays.
-**Failure modes.** Data-limited laws (sigD/sigB/zr, all three boards): the loop stops, the row fails with its place; a
-moving worst sample could add many knots: cap at doubling K, reported as a failure.
+**Failure modes.** Data-limited laws (sigD/sigB/zr, all three boards): the pair is exhausted, the row fails with its
+place, the loop goes on; a moving worst sample could add many knots: cap at doubling K, reported as a failure.
 
 ## Q2. The fill's u (and w) resolution from the seam's own G1 (P)
 
@@ -119,24 +127,44 @@ blends of 4.8 d (31 to 55 cm) are untested beyond 3 d. The corner rule (foot -13
 ## Q4. Gates, reports, and the order
 
 **Gated (new rows, existing budgets):** every ring law and contour law, error at all samples, against `tolOf`
-(data-limited laws fail, with place); end-seam G1 outside `cornerZone` against `g1Degrees` (all four ends); the plan
-map's stringer speed ratio against `apexRatio`. **Gated as today:** side-seam and stringer G1, folds, G0, E6, bodies,
-thickness. **Reported:** curvature jumps (end and side), collocation `kappa`, controls, inside `cornerZone`, the loops'
-insertion lists and caps.
+(data-limited laws fail, with place); end-seam G1 outside `cornerZone` against `g1Degrees` (all four ends); and, in R4
+only and only with the owner's go, the plan map's stringer speed ratio against `apexRatio` (a second use of that number).
+**Gated as today:** side-seam and stringer G1, folds, G0, E6, bodies, thickness. **Reported:** curvature jumps (end and
+side), collocation `kappa`, controls, inside `cornerZone`, the loops' insertion lists and caps.
+
+**Reading the new rows.** The law rows will fail on every board from day one, the Shortboard included (sigD, sigB, zr,
+all data-limited). That is newly visible, not a regression: they are judged apart, and "the Shortboard keeps 22 of 24" is
+judged against the old row set.
 
 **Ladder (each round <= 60 tool calls; stop rule: one run per board per setting, no tuning, a miss is reported).**
 
-- R1 (Sonnet, ~35 calls, ~3 min of runs): Q1 alone, ring rebuilt with the loop, fills at today's constants, family rows
-  on 3 boards + sha256. Falsifies Q1 if the Funboard's foot at x 0.32 (5.15e-2) does not fall near B = 3.4e-3, or its deck
-  tail E6 (4.27e-2) and thickness (3.97e-2) stay over 0.03, or the Shortboard loses a row of 22/24.
-- R2 (Sonnet, ~30 calls): the data limits. Sample the authored panel's gradient (sigD/sigB) and zr at 0.005 cm across the
-  five places above; a kink or step in the data, at a station or the x 0.9525 extrapolation edge, goes to the owner as
-  the reference's defect; a smooth curve means our sampling/fit, fixed in R1's loop.
-- R3 (Sonnet, ~50 calls): Q2 on R1's ring, 3 boards. Proof: all eight seams <= 0.05 outside `cornerZone`; columns
+- R1 (Sonnet, about 60 calls, stop at 50; about $3-4): step 0, the data (the check R2 first held, moved up): read the
+  authored data densely (0.005 cm) below x 0.9525 and across the five data-limited places (sigD/sigB/zr at the tails, zqd
+  1.77 cm from the Funboard tip) and say what is there, a station's measurement or `sectionOf`'s extrapolation; a kink
+  or step goes to the owner as the reference's defect, a smooth curve means our sampling. Then Q1 alone: the loop above
+  (exhaust and continue), ring rebuilt, fills at today's constants, family rows on 3 boards + sha256. The sample step is
+  pinned in the brief and written beside every hash, and the "before" is rerun at that step (K0 went 100 -> 72 on the
+  Shortboard when sampling got denser, so a before/after that changes the step mixes two effects). Falsifies Q1 if the
+  Funboard's foot at x 0.32 (5.15e-2) does not fall near B = 3.4e-3, or its deck tail E6 (4.27e-2) and thickness
+  (3.97e-2) stay over 0.03, read against BOTH the authored panel and today's mesh rays at the same stations (the owner's
+  target is today's tail edge and corner thickness; the rays already put the Funboard 6.59e-2 off at x 0.1, so H1 may
+  survive). Below x 0.9525 the pass line needs a reference that is real data: where step 0 finds none, the row is
+  reported "not measured below the first station", never "met". Else it loses Q1 if the Shortboard drops a row of its
+  22 of 24 old rows.
+- R2 (Sonnet, about 30 calls, only for what step 0 and R1's exhausted pairs leave open): the data limits that remain.
+  A kink or step in the data, at a station or the x 0.9525 extrapolation edge, goes to the owner as the reference's
+  defect; whether to gate such a law on its surface effect (band x error, cm) instead of `lawFit` is the owner's call.
+- R3 (Sonnet, about 50 calls): Q2 on R1's ring, 3 boards. Proof: all eight seams <= 0.05 outside `cornerZone`, read on a
+  denser, independent sample set than the one that drives the bisection (else the row is true by construction); columns
   against the sweep's reach-30 x4 (79 / 238 / 110); the measured exponent per bisected span; end-seam jump reported.
-  Falsified if an offending span's angle does not fall with h, or end-seam G1 does not fall with W bisection.
-- R4 (Sonnet, ~45 calls): Q3, l per end on 5 boards (3 round, fish, swallow plan maps), fold scan, min |det J|, speed
-  ratio; gates on the 3 round boards. Falsified if a fold appears or the Shortboard regresses at its ~1 cm nose blend.
+  Falsified if an offending span's angle does not fall with h, or end-seam G1 does not fall with W bisection. The price
+  goes to the owner before R3 runs: past x4 at an end the end-seam curvature jump grows about 4 times per halving
+  (Funboard nose 4.7e2 -> 1.7e3 per cm), and G2 across the seam stays the owner's call.
+- R4 (Sonnet, about 45 calls; not started without the owner's go): Q3, l per end on 5 boards (3 round, fish, swallow plan
+  maps), fold scan, min |det J|, speed ratio; gates on the 3 round boards. Q3 is the weakest part: its lengths are
+  estimates, not measurements; on notches it replaces the measured, fold-free 3 d with an untested 4.8 d (31 to 55 cm);
+  and it gives `apexRatio` a second meaning (a plan-map speed gate), a new gated quantity under a borrowed number, which
+  is listed for the owner, not adopted. Falsified if a fold appears or the Shortboard regresses at its ~1 cm nose blend.
 - R5 (Opus, ~30 calls): adversarial review of R1-R4 against this note; then OpenCascade (route T) on the Shortboard and
   Funboard: valid solid, read-back tolerance <= 1e-5 mm, bytes and triangles against section 12.3.
 
@@ -147,4 +175,5 @@ Longboard's end-seam G1 (7.48e-2) is W resolution or the ring's end stretch (R3:
 Shortboard (M), so K0 depends on sampling; R1 keeps `'rail'` to protect the Shortboard.
 
 **Owner's call (not proposed):** G2 across seams; the bottom's tuck strip; the stringer crease; panel versus rays for the
-ring-only thickness rows; gating a data-limited law on its surface effect (band x sigD error, cm) instead of `lawFit`.
+ring-only thickness rows; gating a data-limited law on its surface effect (band x sigD error, cm) instead of `lawFit`;
+the plan map's speed-ratio row (a second use of `apexRatio`).
