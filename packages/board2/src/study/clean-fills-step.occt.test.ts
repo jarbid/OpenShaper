@@ -26,9 +26,19 @@
  * its vertex normals, containment and projection near the corners) run on route T's read-back; the
  * corner vertices' mesh normals are read on route B's too, for the plan fill (`meshB`), to tell
  * what route T's projected pcurves do there from what the mesher does at the corner itself.
+ *
+ * Two more variants, opt-in (named by `FILLS_VARIANT`, never in a default run): `heights`, the same
+ * pebble with the deck and the bottom the heights-only fill of test-support/clean-heights.ts
+ * (`heightsOf` at its defaults, on clean-heights.measure.test.ts's device ring), and
+ * `heights-shortboard`, the Shortboard's six-face solid (that file's ring and fills at the defaults
+ * of its `vizfills` part; the rails, nose and tail are the ring's pieces the fills meet). They read
+ * route T twice, with `pcurves: 'trimmedOnly'` (T) and with `'always'` (Ta), mesh routes B and A as
+ * well, and print one `[ROW]` line per route: validity, tolerance, bytes, mesh, corner normals.
+ * `FILLS_REFINE=off` builds their fills without the corner refinement (`heightsOf`'s `refine: 'off'`).
  */
 import {
   checkBrep,
+  curveLength,
   massProperties,
   surfaceArea,
   surfaceDerivatives,
@@ -53,11 +63,15 @@ import {
 } from '@openshaper/geom/testing/occt';
 import type { OcctSolid, ShapeHandle } from '@openshaper/geom/testing/occt';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { RING_LINES } from './test-support/clean-ends';
+import { studyBoard } from './test-support/boards';
+import { RING_LINES, runRing } from './test-support/clean-ends';
 import type { FillStudy } from './test-support/clean-fills';
+import { heightsOf } from './test-support/clean-heights';
+import type { Heights, HeightsOptions } from './test-support/clean-heights';
+import { sectionOf } from './test-support/clean-native';
 import { brepOf, mirrored } from './test-support/clean-patches';
 import type { ElementFace } from './test-support/clean-patches';
-import { PEBBLE, pebbleOracle, runPebble } from './test-support/clean-pebble';
+import { PEBBLE, pebbleHalfLength, pebbleOracle, runPebble } from './test-support/clean-pebble';
 import type { PebbleRun } from './test-support/clean-pebble';
 import { foldGrid } from './test-support/clean-tips';
 
@@ -120,6 +134,25 @@ const show = (n: V3): string =>
 // The six faces of the pebble
 // ---------------------------------------------------------------------------------------------
 
+/** The surfaces of the six faces: the ring's plus piece, its nose and tail faces (each joined with its mirror) and the two fills. */
+interface SixParts {
+  readonly mid: NurbsSurface;
+  readonly nose: NurbsSurface;
+  readonly tail: NurbsSurface;
+  readonly deck: NurbsSurface;
+  readonly bottom: NurbsSurface;
+}
+
+/** The six faces of a pebble run's committed fills. */
+const sixFaces = (run: PebbleRun): ElementFace[] =>
+  sixFacesOf({
+    mid: run.deck.mid,
+    nose: run.deck.nose,
+    tail: run.deck.tail,
+    deck: run.deck.surface,
+    bottom: run.bottom.surface,
+  });
+
 /**
  * The pebble's six faces, ring first (a seam's 3D curve is the first face's boundary on it, so the
  * ring is the master of every ring-to-fill seam). The sides name the twelve seams:
@@ -132,8 +165,8 @@ const show = (n: V3): string =>
  *   (1, side v1); the side u = sN is the nose stretch's foot row, w = (sN - u) / (2 sN), and the
  *   side u = sT the tail stretch's, w = (u - sT) / (2 (1 - sT)).
  */
-function sixFaces(run: PebbleRun): ElementFace[] {
-  const mid = run.deck.mid;
+function sixFacesOf(parts: SixParts): ElementFace[] {
+  const mid = parts.mid;
   return [
     {
       name: 'rail +',
@@ -147,22 +180,22 @@ function sixFaces(run: PebbleRun): ElementFace[] {
     },
     {
       name: 'nose',
-      surface: run.deck.nose,
+      surface: parts.nose,
       sides: { v0: 'deck nose', v1: 'bottom nose', u0: 'nose -', u1: 'nose +' },
     },
     {
       name: 'tail',
-      surface: run.deck.tail,
+      surface: parts.tail,
       sides: { v0: 'deck tail', v1: 'bottom tail', u0: 'tail +', u1: 'tail -' },
     },
     {
       name: 'deck',
-      surface: run.deck.surface,
+      surface: parts.deck,
       sides: { v0: 'deck +', v1: 'deck -', u0: 'deck nose', u1: 'deck tail' },
     },
     {
       name: 'bottom',
-      surface: run.bottom.surface,
+      surface: parts.bottom,
       sides: { v0: 'bottom +', v1: 'bottom -', u0: 'bottom nose', u1: 'bottom tail' },
     },
   ];
@@ -296,20 +329,97 @@ function fillCorners(S: NurbsSurface): {
   ];
 }
 
-/** The eight fill corners as points (mm), the deck's then the bottom's, each in the order of {@link fillCorners}. */
-function cornerPoints(b: Brep): { name: string; p: V3 }[] {
-  const out: { name: string; p: V3 }[] = [];
+/**
+ * The eight fill corners as points (mm), the deck's then the bottom's, each in the order of {@link fillCorners},
+ * with the fill's outward unit normal one step (1e-6 of the domain) in from the corner.
+ */
+function cornerPoints(b: Brep): { name: string; which: 'deck' | 'bottom'; p: V3; n: V3 }[] {
+  const out: { name: string; which: 'deck' | 'bottom'; p: V3; n: V3 }[] = [];
   for (const [which, idx] of [
     ['deck', 4],
     ['bottom', 5],
   ] as const) {
     const S = b.faces[idx]!.surface;
+    const sameSense = b.faces[idx]!.sameSense;
+    const [u0, u1] = S.u.domain;
+    const [w0, w1] = S.v.domain;
     for (const c of fillCorners(S)) {
       const q = surfacePoint(S, c.u, c.w);
-      out.push({ name: `${which} ${c.name}`, p: { x: 10 * q.x, y: 10 * q.y, z: 10 * q.z } });
+      const d = surfaceDerivatives(
+        S,
+        c.u + c.su * 1e-6 * (u1 - u0),
+        c.w + c.sw * 1e-6 * (w1 - w0),
+        1,
+      );
+      const cr = cross(d.Su, d.Sv);
+      out.push({
+        name: `${which} ${c.name}`,
+        which,
+        p: { x: 10 * q.x, y: 10 * q.y, z: 10 * q.z },
+        n: scale(cr, (sameSense ? 1 : -1) / len(cr)),
+      });
     }
   }
   return out;
+}
+
+/**
+ * What OpenCascade's `surfaceNormal` answers at each fill corner itself (the order of
+ * {@link fillCorners}): `out` or `in` (a unit vector on our outward or inward side) with the angle
+ * between its line and our outward limit normal's (one step in), `tiny (length)` when it is shorter
+ * than 1e-3, `unusable` (NaN, or neither unit nor tiny) or `throws`.
+ */
+function cornerClass(
+  k: OcctKernel,
+  face: ShapeHandle,
+  ours: NurbsSurface,
+  sameSense: boolean,
+): string[] {
+  const [u0, u1] = ours.u.domain;
+  const [w0, w1] = ours.v.domain;
+  return fillCorners(ours).map((c) => {
+    const d = surfaceDerivatives(
+      ours,
+      c.u + c.su * 1e-6 * (u1 - u0),
+      c.w + c.sw * 1e-6 * (w1 - w0),
+      1,
+    );
+    const cr = cross(d.Su, d.Sv);
+    const ref = scale(cr, (sameSense ? 1 : -1) / len(cr));
+    const n = attempt(() => k.surfaceNormal(face, c.u, c.w));
+    if (!n.ok) return 'throws';
+    const l = len(n.value);
+    if (!(Math.abs(l - 1) < 1e-3)) return l < 1e-3 ? `tiny (${e2(l)})` : 'unusable';
+    const cosine = dot(n.value, ref) / l;
+    return `${cosine >= 0 ? 'out' : 'in'} ${(Math.acos(Math.min(1, Math.abs(cosine))) * DEG).toFixed(1)}deg`;
+  });
+}
+
+/**
+ * The surface point at (u, w) in mm, moved `depthCm` out of the solid along our outward normal there (read
+ * one step, 1e-6 of the domain, in from a corner, where the cross product vanishes).
+ */
+function pointOffNormal(
+  S: NurbsSurface,
+  sameSense: boolean,
+  u: number,
+  w: number,
+  depthCm: number,
+): V3 {
+  const [u0, u1] = S.u.domain;
+  const [w0, w1] = S.v.domain;
+  const eps = 1e-6;
+  const uu = Math.min(Math.max(u, u0 + eps * (u1 - u0)), u1 - eps * (u1 - u0));
+  const ww = Math.min(Math.max(w, w0 + eps * (w1 - w0)), w1 - eps * (w1 - w0));
+  const d = surfaceDerivatives(S, uu, ww, 1);
+  const cr = cross(d.Su, d.Sv);
+  const n = scale(cr, (sameSense ? 1 : -1) / len(cr));
+  const q = surfacePoint(S, u, w);
+  return {
+    x: 10 * (q.x + depthCm * n.x),
+    y: 10 * (q.y + depthCm * n.y),
+    z: 10 * (q.z + depthCm * n.z),
+  };
 }
 
 /** The fractions of the domain, in from a corner along the parametric diagonal, at which the corner is read (0 is the corner). */
@@ -447,6 +557,32 @@ function maxFaceTolerance(brep: string): number {
   return max;
 }
 
+/** What a mesh report counts, for the table of the results. */
+interface MeshSummary {
+  readonly triangles: number;
+  /** Seconds in the mesher. */
+  readonly seconds: number;
+  readonly areaMm2: number;
+  readonly exactMm2: number;
+  readonly zeroArea: number;
+  /** Triangles whose own normal is against the mean of their vertex normals. */
+  readonly inverted: number;
+  /** Of those, the ones thinner (altitude) than `noiseMm`, eight float32 steps at the shape's largest coordinate: their orientation is rounding. */
+  readonly invertedNoise: number;
+  readonly noiseMm: number;
+  readonly badNormals: number;
+  /** Per fill corner: the fill's own mesh vertices there, and how many of their normals are against our outward one or not of unit length. */
+  readonly corners: readonly {
+    name: string;
+    vertices: number;
+    inward: number;
+    unusable: number;
+    /** Whether the fill's mesh vertex nearest the corner has a normal against our outward one, and its distance (mm). */
+    nearestInward: boolean;
+    nearestMm: number;
+  }[];
+}
+
 /** The mesh of a read-back shape, face by face: counts, area, degenerate and inverted triangles, vertex normals at the fill corners. */
 function meshReport(
   k: OcctKernel,
@@ -455,14 +591,16 @@ function meshReport(
   faces: readonly (ShapeHandle | undefined)[],
   surfaces: readonly NurbsSurface[],
   oursMm2: readonly number[],
-  corners: readonly { name: string; p: V3 }[],
+  corners: readonly { name: string; which: string; p: V3; n: V3 }[],
   deflection: number,
-): string[] {
+): { lines: string[]; summary: MeshSummary } {
   const out: string[] = [];
+  const tMesh = performance.now();
   const m = k.meshShape(shape, {
     linearDeflection: deflection,
     angularDeflection: ANGULAR_DEFLECTION,
   });
+  const meshSeconds = (performance.now() - tMesh) / 1000;
   const g = m.faceGroups ?? new Int32Array(0);
   const groups = (m.faceCount ?? 0) | 0;
   out.push(
@@ -521,7 +659,14 @@ function meshReport(
       if (len(sub(centroids[j]!, mu)) < len(sub(centroids[best]!, mu))) best = j;
     return best;
   };
+  let maxCoord = 0;
+  for (let i = 0; i < pos.length; i++) maxCoord = Math.max(maxCoord, Math.abs(pos[i]!));
+  const noiseMm = 8 * 2 ** -23 * maxCoord;
+  let noiseAll = 0;
   let total = 0;
+  let zeroAll = 0;
+  let invertedAll = 0;
+  let badAll = 0;
   for (let gi = 0; gi < groups; gi++) {
     const t0 = g[3 * gi]! / 3;
     const nt = g[3 * gi + 1]! / 3;
@@ -530,6 +675,8 @@ function meshReport(
     let inverted = 0;
     let minArea = Infinity;
     let badNormals = 0;
+    let noise = 0;
+    const invX: number[] = [];
     for (let t = t0; t < t0 + nt; t++) {
       const ia = m.indices[3 * t]!;
       const ib = m.indices[3 * t + 1]!;
@@ -546,19 +693,40 @@ function meshReport(
       const nb = nAt(ib);
       const nc = nAt(ic);
       const avg = { x: na.x + nb.x + nc.x, y: na.y + nb.y + nc.y, z: na.z + nb.z + nc.z };
-      if (dot(cr, avg) < 0) inverted++;
+      if (dot(cr, avg) < 0) {
+        inverted++;
+        const alt = (2 * ar) / Math.max(len(sub(b, a)), len(sub(c, b)), len(sub(a, c)));
+        if (alt < noiseMm) noise++;
+        else invX.push((a.x + b.x + c.x) / 3);
+      }
       for (const v of [na, nb, nc]) if (!(len(v) > 0.5 && len(v) < 1.5)) badNormals++;
     }
+    invX.sort((x, y) => x - y);
+    const invAt =
+      invX.length === 0
+        ? 'none'
+        : `${invX.length} at x ${invX[0]!.toFixed(1)} / ${invX[Math.floor(invX.length / 2)]!.toFixed(1)} / ${invX[invX.length - 1]!.toFixed(1)} mm (min / median / max)`;
+    noiseAll += noise;
     total += area;
+    zeroAll += tiny;
+    invertedAll += inverted;
+    badAll += badNormals;
     const exact = jOf(gi) >= 0 ? oursMm2[jOf(gi)]! : NaN;
     out.push(
-      `[MESH] ${nameOf(gi)}${byCentroid(gi) === jOf(gi) ? '' : ` (NAME MISMATCH: by position it is ${names[byCentroid(gi)]})`}: ${nt} triangles, area ${area.toFixed(3)} mm2 against ours exact ${exact.toFixed(3)} (${e2((area - exact) / exact)}), smallest triangle ${e2(minArea)} mm2, ${tiny} of area below 1e-9 mm2, ${inverted} against their vertex normals, ${badNormals} vertex normals that are NaN or not near unit length`,
+      `[MESH] ${nameOf(gi)}${byCentroid(gi) === jOf(gi) ? '' : ` (NAME MISMATCH: by position it is ${names[byCentroid(gi)]})`}: ${nt} triangles, area ${area.toFixed(3)} mm2 against ours exact ${exact.toFixed(3)} (${e2((area - exact) / exact)}), smallest triangle ${e2(minArea)} mm2, ${tiny} of area below 1e-9 mm2, ${inverted} against their vertex normals (${noise} thinner than ${noiseMm.toFixed(4)} mm, float32 rounding; the others: ${invAt}), ${badNormals} vertex normals that are NaN or not near unit length`,
     );
   }
   out.push(`[MESH] total area ${total.toFixed(3)} mm2`);
-  // the vertex normals at each fill corner, in every face's mesh that has a vertex there
+  // the vertex normals at each fill corner, in every face's mesh that has a vertex there; the fill's
+  // own are classed against our outward limit normal there (the table's count of flipped normals)
+  const cornerSummary: MeshSummary['corners'][number][] = [];
   for (const c of corners) {
     const lines: string[] = [];
+    let vertices = 0;
+    let inward = 0;
+    let unusable = 0;
+    let nearest = Infinity;
+    let nearestInward = false;
     for (let gi = 0; gi < groups; gi++) {
       const t0 = g[3 * gi]! / 3;
       const nt = g[3 * gi + 1]! / 3;
@@ -579,12 +747,47 @@ function meshReport(
       lines.push(
         `${nameOf(gi)}: ${seen.size} vertex(es), ${incident} triangle(s) of them ${incidentTiny} of zero area, normal ${ns}`,
       );
+      if (nameOf(gi) === c.which)
+        for (const i of seen) {
+          const v = nAt(i);
+          vertices++;
+          const odd = !(len(v) > 0.5 && len(v) < 1.5);
+          if (odd) unusable++;
+          else if (dot(v, c.n) < 0) inward++;
+          const dist = len(sub(at(i), c.p));
+          if (dist < nearest) {
+            nearest = dist;
+            nearestInward = !odd && dot(v, c.n) < 0;
+          }
+        }
     }
+    cornerSummary.push({
+      name: c.name,
+      vertices,
+      inward,
+      unusable,
+      nearestInward,
+      nearestMm: nearest,
+    });
     out.push(
-      `[MESHCORNER] ${c.name} at (${f4(c.p.x)}, ${f4(c.p.y)}, ${f4(c.p.z)}) mm: ${lines.length === 0 ? 'no mesh vertex within 2e-3 mm' : lines.join('; ')}`,
+      `[MESHCORNER] ${c.name} at (${f4(c.p.x)}, ${f4(c.p.y)}, ${f4(c.p.z)}) mm: ${lines.length === 0 ? 'no mesh vertex within 2e-3 mm' : lines.join('; ')}${vertices > 0 ? ` [the fill's own: ${vertices} vertex(es), ${inward} with an inward normal, ${unusable} not of unit length]` : ''}`,
     );
   }
-  return out;
+  return {
+    lines: out,
+    summary: {
+      triangles: m.triangleCount,
+      seconds: meshSeconds,
+      areaMm2: total,
+      exactMm2: oursMm2.reduce((x, y) => x + y, 0),
+      zeroArea: zeroAll,
+      inverted: invertedAll,
+      invertedNoise: noiseAll,
+      noiseMm,
+      badNormals: badAll,
+      corners: cornerSummary,
+    },
+  };
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -594,44 +797,218 @@ function meshReport(
 interface Variant {
   readonly name: string;
   readonly study?: FillStudy;
+  /** The solid: the 20 x 8 x 0.8 cm pebble (default) or the Shortboard. */
+  readonly solid?: 'pebble' | 'shortboard';
+  /** The deck and the bottom: the committed fills (default) or the heights-only fill of clean-heights.ts. */
+  readonly fills?: 'heights';
+  /** Run only when `FILLS_VARIANT` names it: a default run is `default` and `plan`, as before. */
+  readonly optIn?: boolean;
   /** Mesh route B's read-back too, for its corner vertices' normals (the default fill's 0.01 mm mesh takes 3.5 minutes, so not there). */
   readonly meshB: boolean;
 }
 const VARIANTS: readonly Variant[] = [
   { name: 'default', meshB: false },
   { name: 'plan', study: { ties: 'plan' }, meshB: true },
+  { name: 'heights', fills: 'heights', optIn: true, meshB: true },
+  { name: 'heights-shortboard', solid: 'shortboard', fills: 'heights', optIn: true, meshB: true },
 ];
 const ONLY = process.env.FILLS_VARIANT;
 const SPANS = Number(process.env.FILLS_SPANS ?? '64');
 const FOLDS = process.env.FILLS_FOLDS !== '0';
 
+/** The ring's device (clean-heights.measure.test.ts's `DEVICE`): the feet's tie G1, their tangent held. */
+const DEVICE = { footTie: 'g1', footTangent: true } as const;
+/** `FILLS_REFINE=off`: the heights fills on the ring's own U, without the corner refinement (a switch of `heightsOf`: what the refinement costs the read-back). */
+const REFINE: Pick<HeightsOptions, 'refine'> =
+  process.env.FILLS_REFINE === 'off' ? { refine: 'off' } : {};
+const REFINE_NOTE = REFINE.refine === 'off' ? ', corner refinement off' : '';
+/** The step of the authored panel's slope across the stringer (cm; the measure test's `LAW_DY`). */
+const LAW_DY = 1e-4;
+
+type Height = (x: number, y: number) => number;
+
+/** The authored panel's gradient at the stringer (x, 0+): h_x central, h_y one-sided with a Richardson step (as clean-heights.measure.test.ts's). */
+const lawGradient =
+  (H: Height) =>
+  (x: number): readonly [number, number] => {
+    const e = LAW_DY;
+    const d = (h: number): number => (H(x, h) - H(x, 0)) / h;
+    return [(H(x + e, 0) - H(x - e, 0)) / (2 * e), 2 * d(e / 2) - d(e)];
+  };
+
+/** A solid to probe: its six faces and what it is measured against. */
+interface Case {
+  readonly name: string;
+  readonly title: string;
+  readonly faces: ElementFace[];
+  readonly ringPiecesSame: boolean;
+  /** The pebble's closed form (cm3, cm2) and plan area (cm2); the Shortboard has none and is measured against ours. */
+  readonly oracle?: { readonly V: number; readonly S: number; readonly plan: number };
+  /** The pebble run's own outward test of the deck and the bottom, against the B-rep's senses. */
+  readonly senses?: { readonly deck: boolean; readonly bottom: boolean };
+  /** A point inside the solid (mm) and its largest |coordinate| (cm). */
+  readonly centre: V3;
+  readonly extent: number;
+}
+
+/** The largest |coordinate| (cm) of the faces' control nets, rounded up. */
+const extentOf = (faces: readonly ElementFace[]): number => {
+  let m = 0;
+  for (const f of faces) {
+    const c = f.surface.cw;
+    for (let k = 0; k + 3 < c.length; k += 4)
+      m = Math.max(
+        m,
+        Math.abs(c[k]! / c[k + 3]!),
+        Math.abs(c[k + 1]! / c[k + 3]!),
+        Math.abs(c[k + 2]! / c[k + 3]!),
+      );
+  }
+  return Math.ceil(m);
+};
+
+/** The six faces of a solid whose deck and bottom are heights fills (the ring pieces are the fills' own). */
+function heightsSix(
+  deck: Heights,
+  bottom: Heights,
+): { faces: ElementFace[]; ringPiecesSame: boolean } {
+  expect(Math.abs(deck.sN - bottom.sN)).toBeLessThan(1e-12);
+  expect(Math.abs(deck.sT - bottom.sT)).toBeLessThan(1e-12);
+  return {
+    faces: sixFacesOf({
+      mid: deck.mid,
+      nose: deck.nose,
+      tail: deck.tail,
+      deck: deck.surface,
+      bottom: bottom.surface,
+    }),
+    ringPiecesSame:
+      sameNet(deck.mid, bottom.mid) &&
+      sameNet(deck.nose, bottom.nose) &&
+      sameNet(deck.tail, bottom.tail),
+  };
+}
+
+/** The pebble: the committed fills (as before) or, for `fills: 'heights'`, `heightsOf` on the device ring (clean-heights.measure.test.ts, `m3a`). */
+function pebbleCase(variant: Variant): Case {
+  const heights = variant.fills === 'heights';
+  const run = runPebble(PEBBLE, {
+    spans: SPANS,
+    ...RING_LINES,
+    ...(heights ? DEVICE : {}),
+    ...(variant.study === undefined ? {} : { study: variant.study }),
+  });
+  let six: { faces: ElementFace[]; ringPiecesSame: boolean };
+  if (heights) {
+    const base: Omit<HeightsOptions, 'which' | 'height'> = {
+      gs: RING_LINES.gs,
+      halfLength: pebbleHalfLength(PEBBLE),
+      across: () => [0, 0],
+      ...REFINE,
+    };
+    const band = run.ring.band;
+    const deck = heightsOf(band, run.O, { ...base, which: 'deck', height: () => PEBBLE.h });
+    const bottom = heightsOf(band, run.O, { ...base, which: 'bottom', height: () => -PEBBLE.h });
+    six = heightsSix(deck, bottom);
+  } else {
+    six = {
+      faces: sixFaces(run),
+      ringPiecesSame:
+        sameNet(run.deck.mid, run.bottom.mid) &&
+        sameNet(run.deck.nose, run.bottom.nose) &&
+        sameNet(run.deck.tail, run.bottom.tail),
+    };
+  }
+  const o = pebbleOracle(PEBBLE);
+  const r = PEBBLE.width / 2;
+  const sense = (name: string): boolean => run.faces.find((f) => f.name === name)!.sameSense;
+  return {
+    name: 'pebble',
+    title: `pebble ${PEBBLE.length} x ${PEBBLE.width} h ${PEBBLE.h} cm, K ${SPANS} spans, seven lines${variant.fills === 'heights' ? REFINE_NOTE : ''}`,
+    ...six,
+    oracle: { V: o.V, S: o.S, plan: Math.PI * r * r + 2 * r * (PEBBLE.length - PEBBLE.width) },
+    senses: { deck: sense('deck'), bottom: sense('bottom') },
+    centre: { x: 10 * (0.5 * PEBBLE.length + PEBBLE.h), y: 0, z: 0 },
+    extent: 12,
+  };
+}
+
+/** The Shortboard: the device ring and the heights fills at their defaults, as clean-heights.measure.test.ts's `vizfills` builds them. */
+function shortboardCase(): Case {
+  const board = studyBoard('shortboard');
+  const rr = runRing({ board: 'shortboard', ...RING_LINES, contours: 'lines', ...DEVICE });
+  const sec = sectionOf(board, 0, Math.max(...rr.half.dense.x));
+  const half = curveLength(rr.pb.O).value;
+  const fill = (which: 'deck' | 'bottom'): Heights => {
+    const H: Height = (x, y) => sec.height(which, x, y);
+    return heightsOf(rr.ring.band, rr.pb.O, {
+      which,
+      gs: RING_LINES.gs,
+      height: H,
+      halfLength: half,
+      across: lawGradient(H),
+      ...REFINE,
+    });
+  };
+  const deck = fill('deck');
+  const bottom = fill('bottom');
+  const six = heightsSix(deck, bottom);
+  const um = 0.5 * (deck.sN + deck.sT);
+  const a = surfacePoint(deck.surface, um, 0.5);
+  const b = surfacePoint(bottom.surface, um, 0.5);
+  return {
+    name: 'shortboard',
+    title: `Shortboard, device ring, seven lines, half outline ${half.toFixed(2)} cm${REFINE_NOTE}`,
+    ...six,
+    centre: { x: 5 * (a.x + b.x), y: 0, z: 5 * (a.z + b.z) },
+    extent: extentOf(six.faces),
+  };
+}
+
+/** One route's read-back as a line: the numbers the table of the results is made of. */
+const rowLine = (route: string, r: Record<string, string>): string =>
+  `[ROW] ${route}: ${Object.entries(r)
+    .map(([k, v]) => `${k} ${v}`)
+    .join('; ')}`;
+
+/** A mesh report's counts as table fields. */
+const meshFields = (m: MeshSummary): Record<string, string> => {
+  const near = m.corners.filter((c) => c.nearestInward);
+  const any = m.corners.filter((c) => c.inward > 0);
+  const odd = m.corners.filter((c) => c.unusable > 0);
+  const named = (cs: typeof near): string =>
+    cs.length > 0 ? ` (${cs.map((c) => c.name).join(', ')})` : '';
+  return {
+    'mesh triangles': String(m.triangles),
+    'mesh s': m.seconds.toFixed(1),
+    'mesh area against exact': e2((m.areaMm2 - m.exactMm2) / m.exactMm2),
+    'zero-area triangles': String(m.zeroArea),
+    'triangles against their vertex normals': `${m.inverted} (${m.invertedNoise} thinner than ${m.noiseMm.toFixed(4)} mm, float32 rounding)`,
+    'vertex normals NaN or not unit': String(m.badNormals),
+    'fill corners whose nearest mesh vertex has an inward normal': `${near.length} of ${m.corners.length}${named(near)}`,
+    'fill corners with any inward mesh normal within 2e-3 mm': `${any.length} of ${m.corners.length}${named(any)}`,
+    'fill corners with a non-unit mesh normal': String(odd.length),
+    'fill mesh vertices within 2e-3 mm of the corners': m.corners.map((c) => c.vertices).join(' '),
+  };
+};
+
 study('clean fills: the pebble as a six-face STEP solid, read back by OpenCascade', () => {
-  it.each(VARIANTS.filter((v) => ONLY === undefined || ONLY === v.name))(
+  it.each(VARIANTS.filter((v) => (ONLY === undefined ? v.optIn !== true : ONLY === v.name)))(
     '$name fill: six faces written and read back',
     (variant) => {
       const L = (s: string): void => console.log(`[${variant.name}] ${s}`);
       const T = lap();
       // --- the solid -------------------------------------------------------------------------
       let lp = lap();
-      const run = runPebble(PEBBLE, {
-        spans: SPANS,
-        ...RING_LINES,
-        ...(variant.study === undefined ? {} : { study: variant.study }),
-      });
+      const built = variant.solid === 'shortboard' ? shortboardCase() : pebbleCase(variant);
       const buildS = lp();
-      const faces = sixFaces(run);
-      const ringPiecesSame =
-        sameNet(run.deck.mid, run.bottom.mid) &&
-        sameNet(run.deck.nose, run.bottom.nose) &&
-        sameNet(run.deck.tail, run.bottom.tail);
+      const { faces, ringPiecesSame } = built;
       lp = lap();
       const brep = brepOf(faces);
       const check = checkBrep(brep);
       const brepS = lp();
       const names = seamNames(faces);
-      L(
-        `=== pebble ${PEBBLE.length} x ${PEBBLE.width} h ${PEBBLE.h} cm, K ${SPANS} spans, seven lines, ${variant.name} fill ===`,
-      );
+      L(`=== ${built.title}, ${variant.name} fill ===`);
       L(
         `build ${buildS.toFixed(1)} s (ring + fills); brepOf + checkBrep ${brepS.toFixed(1)} s; the deck's and the bottom's ring pieces are one net: ${ringPiecesSame}`,
       );
@@ -645,239 +1022,327 @@ study('clean fills: the pebble as a six-face STEP solid, read back by OpenCascad
         `seam gaps (cm, max over the two coedges of each edge): ${names.map((n, i) => `${n} ${e2(check.edgeGaps[i]!)}`).join(', ')}`,
       );
       // --- our own numbers --------------------------------------------------------------------
-      const o = pebbleOracle(PEBBLE);
-      const r = PEBBLE.width / 2;
-      const A = Math.PI * r * r + 2 * r * (PEBBLE.length - PEBBLE.width);
       const mp = massProperties(brep);
+      const o = built.oracle ?? { V: mp.volume.value, S: mp.area.value };
+      const A = built.oracle?.plan;
+      const refName = built.oracle === undefined ? 'ours exact' : 'the closed form';
       const areas = brep.faces.map((f) => surfaceArea(f.surface).value);
       L(
-        `ours: volume ${mp.volume.value.toFixed(5)} cm3 against the closed form ${o.V.toFixed(5)} (dV/V ${e2((mp.volume.value - o.V) / o.V)}); area ${mp.area.value.toFixed(5)} cm2 against ${o.S.toFixed(5)} (dS/S ${e2((mp.area.value - o.S) / o.S)}); each fill against the plan area ${A.toFixed(5)}: deck ${e2((areas[4]! - A) / A)}, bottom ${e2((areas[5]! - A) / A)}`,
+        `ours: volume ${mp.volume.value.toFixed(5)} cm3 against ${refName} ${o.V.toFixed(5)} (dV/V ${e2((mp.volume.value - o.V) / o.V)}); area ${mp.area.value.toFixed(5)} cm2 against ${o.S.toFixed(5)} (dS/S ${e2((mp.area.value - o.S) / o.S)})${A === undefined ? '' : `; each fill against the plan area ${A.toFixed(5)}: deck ${e2((areas[4]! - A) / A)}, bottom ${e2((areas[5]! - A) / A)}`}`,
       );
       L(
         `ours: face areas (cm2): ${faces.map((f, i) => `${f.name} ${areas[i]!.toFixed(5)}`).join(', ')}`,
       );
       expect(check.ok).toBe(true);
+      if (built.senses !== undefined)
+        L(
+          `sameSense in the B-rep against the run's own outward test: deck ${brep.faces[4]!.sameSense} against ${built.senses.deck}, bottom ${brep.faces[5]!.sameSense} against ${built.senses.bottom}`,
+        );
 
-      const centre = { x: 10 * (0.5 * PEBBLE.length + PEBBLE.h), y: 0, z: 0 };
+      const centre = built.centre;
       const solid: OcctSolid = {
-        name: `pebble ${variant.name}`,
+        name: `${built.name} ${variant.name}`,
         volume: mp.volume.value,
         area: o.S,
         curved: o.S,
-        inside: [0.1 * centre.x, 0, 0],
-        extent: 12,
+        inside: [0.1 * centre.x, 0.1 * centre.y, 0.1 * centre.z],
+        extent: built.extent,
       };
 
-      // --- route T: trimmedOnly pcurves, mm ---------------------------------------------------
-      lp = lap();
-      const written = writeStep(brep, {
-        fileUnit: 'mm',
-        modelUnit: 'cm',
-        pcurves: 'trimmedOnly',
-        originatingSystem: 'OpenShaper',
-        name: 'clean-fills-study',
-        timestamp: '2026-01-01T00:00:00',
-      });
-      const writeS = lp();
-      L(
-        `[T] STEP (trimmedOnly pcurves, mm): ${written.text.length} bytes; ${written.stats.entities} entities; uncertainty ${e2(written.stats.uncertainty)} mm; max edge gap as written ${e2(written.stats.maxEdgeGap)} mm; write ${writeS.toFixed(2)} s`,
-      );
-      withCheckpoint(kernel, () => {
-        lp = lap();
-        const imp = attempt(() => kernel.importStep(written.text));
-        const importS = lp();
-        if (!imp.ok) {
-          L(`[T] importStep THROWS after ${importS.toFixed(2)} s: ${imp.error}`);
-          return;
-        }
-        const shape = imp.value;
-        const type = kernel.getShapeType(shape);
-        lp = lap();
-        const valid = attempt(() => kernel.isValid(shape));
-        const validS = lp();
-        const counts = {
-          solids: kernel.subShapeCount(shape, 'solid'),
-          shells: kernel.subShapeCount(shape, 'shell'),
-          faces: kernel.subShapeCount(shape, 'face'),
-          edges: kernel.subShapeCount(shape, 'edge'),
-          vertices: kernel.subShapeCount(shape, 'vertex'),
-        };
-        const brepText = kernel.toBREP(shape);
-        const grown = maxShapeTolerance(brepText);
-        const grownFace = attempt(() => maxFaceTolerance(brepText));
-        L(
-          `[T] import ${importS.toFixed(2)} s: type ${type}; isValid ${valid.ok ? valid.value : `THROWS ${valid.error}`} (${validS.toFixed(2)} s); solids/shells/faces/edges/vertices ${counts.solids}/${counts.shells}/${counts.faces}/${counts.edges}/${counts.vertices}; max vertex/edge tolerance ${e2(grown)} mm against declared uncertainty ${e2(written.stats.uncertainty)} mm (${(grown / written.stats.uncertainty).toFixed(2)}x); max face tolerance ${grownFace.ok ? e2(grownFace.value) : `unread (${grownFace.error})`} mm`,
-        );
-        lp = lap();
-        const gprop = attempt(() => kernel.getVolume(shape));
-        const gArea = attempt(() => kernel.getSurfaceArea(shape));
-        L(
-          `[T] GProp (coarse on B-splines, 0.2 to 0.8 %): volume ${gprop.ok ? `${gprop.value.toFixed(2)} mm3 (against the closed form ${(1000 * o.V).toFixed(2)}: ${e2((gprop.value - 1000 * o.V) / (1000 * o.V))}; against ours ${e2((gprop.value - 1000 * mp.volume.value) / (1000 * mp.volume.value))})` : `THROWS ${gprop.error}`}; area ${gArea.ok ? `${gArea.value.toFixed(2)} mm2 (against the closed form ${(100 * o.S).toFixed(2)}: ${e2((gArea.value - 100 * o.S) / (100 * o.S))})` : `THROWS ${gArea.error}`} (${lp().toFixed(2)} s)`,
-        );
-        const body = attempt(() => solidOf(kernel, shape));
-        if (!body.ok) {
-          L(`[T] no single solid in the import: ${body.error}`);
-          return;
-        }
-        // matching of the read-back faces to ours, and the pcurve-projection reading: uv bounds against ours
-        const { faces: oc, boundsDev } = matchFaces(kernel, shape, brep);
-        L(
-          `[T] faces matched to ours by uv bounds and centre point: ${oc.map((f, i) => `${faces[i]!.name} ${f === undefined ? 'NOT FOUND' : `ok (uv bounds less ours: uMin ${e2(boundsDev[i]![0]!)}, uMax ${e2(boundsDev[i]![1]!)}, vMin ${e2(boundsDev[i]![2]!)}, vMax ${e2(boundsDev[i]![3]!)})`}`).join(', ')}`,
-        );
-        const edgeMiss = attempt(() => unmatchedEdges(kernel, shape, brep));
-        const faceMiss = attempt(() => unmatchedFaces(kernel, shape, brep));
-        L(
-          `[T] encoding fidelity (B5, B6; 1e-6 mm, 1e-9 in parameter): our edges with no equal OCCT edge ${edgeMiss.ok ? JSON.stringify(edgeMiss.value) : `THROWS ${edgeMiss.error}`}; OCCT faces with no equal surface of ours ${faceMiss.ok ? faceMiss.value : `THROWS ${faceMiss.error}`}`,
-        );
-        lp = lap();
-        const mv = attempt(() => meshVolumeCheck(kernel, shape, solid, 10 * check.maxEdgeGap));
-        L(
-          `[T] mesh volume (deflection ${DEFLECTION_MM} mm): ${mv.ok ? `${mv.value.volume.toFixed(2)} mm3 against ours exact ${mv.value.exact.toFixed(2)}: ${e2(mv.value.volume - mv.value.exact)} mm3 = ${e2((mv.value.volume - mv.value.exact) / mv.value.exact)} relative; bound ${e2(mv.value.bound)} mm3; against the closed form ${e2((mv.value.volume - 1000 * o.V) / (1000 * o.V))}` : `THROWS ${mv.error}`} (${lp().toFixed(2)} s)`,
-        );
-        // containment: the centre, the far outside, and the four corners of each fill
-        lp = lap();
-        const inside = attempt(() => kernel.containsPoint(body.value, centre));
-        const outside = attempt(() =>
-          kernel.containsPoint(body.value, {
-            x: OUTSIDE_PROBE_MM,
-            y: OUTSIDE_PROBE_MM,
-            z: OUTSIDE_PROBE_MM,
-          }),
-        );
-        L(
-          `[T] containsPoint: centre ${inside.ok ? inside.value : `THROWS ${inside.error}`} (expect true); far outside ${outside.ok ? outside.value : `THROWS ${outside.error}`} (expect false)`,
-        );
-        for (const [which, idx, dir] of [
-          ['deck', 4, -1],
-          ['bottom', 5, 1],
-        ] as const) {
-          const S = brep.faces[idx]!.surface;
-          const [u0, u1] = S.u.domain;
-          const [w0, w1] = S.v.domain;
-          const res: string[] = [];
-          for (const c of fillCorners(S)) {
-            for (const [tag, f] of [
-              ['corner', 0],
-              ['1e-3 in', 1e-3],
-            ] as const) {
-              const q = surfacePoint(S, c.u + c.su * f * (u1 - u0), c.w + c.sw * f * (w1 - w0));
-              const P: V3 = { x: 10 * q.x, y: 10 * q.y, z: 10 * q.z };
-              // the surface point moved 0.01 cm into the solid (below the deck, above the bottom), and 0.01 cm out of it
-              const into = attempt(() =>
-                kernel.containsPoint(body.value, { ...P, z: P.z + dir * 10 * DEPTH_CM }),
-              );
-              const out = attempt(() =>
-                kernel.containsPoint(body.value, { ...P, z: P.z - dir * 10 * DEPTH_CM }),
-              );
-              res.push(
-                `${c.name} ${tag}: in ${into.ok ? into.value : `THROWS ${into.error}`} out ${out.ok ? out.value : `THROWS ${out.error}`}`,
-              );
-            }
-          }
+      // --- routes T (trimmedOnly pcurves, mm) and Ta (the same solid with exact 'always' pcurves) ---
+      const routesT: readonly (readonly [string, 'trimmedOnly' | 'always'])[] =
+        variant.fills === 'heights'
+          ? [
+              ['T', 'trimmedOnly'],
+              ['Ta', 'always'],
+            ]
+          : [['T', 'trimmedOnly']];
+      for (const [tag, pcurves] of routesT) {
+        // Ta's lines carry its tag (T's are as they always were)
+        const Lr = (line: string): void =>
           L(
-            `[T] containsPoint ${which}, 0.01 cm into the solid (expect true) and 0.01 cm outside it (expect false), at each corner and 1e-3 of the domain in from it: ${res.join('; ')} (${lp().toFixed(2)} s)`,
+            tag === 'T'
+              ? line
+              : line
+                  .replace(/^\[T\]/, `[${tag}]`)
+                  .replace(/^\[(CORNER|SIGN|MESH|MESHCORNER|FOLD)\]/, `[${tag}:$1]`),
           );
-        }
-        // projection near the corners: a surface point, 0.01 cm off, recovered by OCCT's own inverse
-        for (const [which, idx, dir] of [
-          ['deck', 4, -1],
-          ['bottom', 5, 1],
-        ] as const) {
-          const S = brep.faces[idx]!.surface;
-          const face = oc[idx];
-          if (face === undefined) continue;
-          const [u0, u1] = S.u.domain;
-          const [w0, w1] = S.v.domain;
-          const res: string[] = [];
-          for (const c of fillCorners(S))
-            for (const f of [0, 1e-3, 1e-2]) {
-              const u = c.u + c.su * f * (u1 - u0);
-              const w = c.w + c.sw * f * (w1 - w0);
-              const q = surfacePoint(S, u, w);
-              const P: V3 = { x: 10 * q.x, y: 10 * q.y, z: 10 * q.z - dir * 10 * DEPTH_CM };
-              const proj = attempt(() => kernel.projectPointOnFace(face, P));
-              const uvr = attempt(() => kernel.uvFromPoint(face, P));
-              res.push(
-                `${c.name} ${f === 0 ? 'corner' : `${f} in`}: distance ${proj.ok ? f4(len(sub(P, proj.value))) : `THROWS ${proj.error}`} mm (expect ${f4(10 * DEPTH_CM)}), uv off by ${uvr.ok ? `${e2(uvr.value.u - u)}, ${e2(uvr.value.v - w)}` : `THROWS ${uvr.error}`}`,
+        lp = lap();
+        const written = writeStep(brep, {
+          fileUnit: 'mm',
+          modelUnit: 'cm',
+          pcurves,
+          originatingSystem: 'OpenShaper',
+          name: 'clean-fills-study',
+          timestamp: '2026-01-01T00:00:00',
+        });
+        const writeS = lp();
+        Lr(
+          `[T] STEP (${pcurves} pcurves, mm): ${written.text.length} bytes; ${written.stats.entities} entities; uncertainty ${e2(written.stats.uncertainty)} mm; max edge gap as written ${e2(written.stats.maxEdgeGap)} mm; write ${writeS.toFixed(2)} s`,
+        );
+        withCheckpoint(kernel, () => {
+          const r: Record<string, string> = {};
+          try {
+            lp = lap();
+            const imp = attempt(() => kernel.importStep(written.text));
+            const importS = lp();
+            if (!imp.ok) {
+              r.importStep = `THROWS ${imp.error}`;
+              Lr(`[T] importStep THROWS after ${importS.toFixed(2)} s: ${imp.error}`);
+              return;
+            }
+            const shape = imp.value;
+            const type = kernel.getShapeType(shape);
+            lp = lap();
+            const valid = attempt(() => kernel.isValid(shape));
+            const validS = lp();
+            const counts = {
+              solids: kernel.subShapeCount(shape, 'solid'),
+              shells: kernel.subShapeCount(shape, 'shell'),
+              faces: kernel.subShapeCount(shape, 'face'),
+              edges: kernel.subShapeCount(shape, 'edge'),
+              vertices: kernel.subShapeCount(shape, 'vertex'),
+            };
+            const brepText = kernel.toBREP(shape);
+            const grown = maxShapeTolerance(brepText);
+            const grownFace = attempt(() => maxFaceTolerance(brepText));
+            Object.assign(r, {
+              importStep: `read back in ${importS.toFixed(2)} s`,
+              type,
+              valid: valid.ok ? String(valid.value) : `THROWS ${valid.error}`,
+              'solids/shells/faces/edges/vertices': `${counts.solids}/${counts.shells}/${counts.faces}/${counts.edges}/${counts.vertices}`,
+              'max vertex/edge tolerance mm': e2(grown),
+              'declared mm': e2(written.stats.uncertainty),
+              'max face tolerance mm': grownFace.ok ? e2(grownFace.value) : 'unread',
+              'STEP bytes': String(written.text.length),
+            });
+            Lr(
+              `[T] import ${importS.toFixed(2)} s: type ${type}; isValid ${valid.ok ? valid.value : `THROWS ${valid.error}`} (${validS.toFixed(2)} s); solids/shells/faces/edges/vertices ${counts.solids}/${counts.shells}/${counts.faces}/${counts.edges}/${counts.vertices}; max vertex/edge tolerance ${e2(grown)} mm against declared uncertainty ${e2(written.stats.uncertainty)} mm (${(grown / written.stats.uncertainty).toFixed(2)}x); max face tolerance ${grownFace.ok ? e2(grownFace.value) : `unread (${grownFace.error})`} mm`,
+            );
+            lp = lap();
+            const gprop = attempt(() => kernel.getVolume(shape));
+            const gArea = attempt(() => kernel.getSurfaceArea(shape));
+            Lr(
+              `[T] GProp (coarse on B-splines, 0.2 to 0.8 %): volume ${gprop.ok ? `${gprop.value.toFixed(2)} mm3 (against ${refName} ${(1000 * o.V).toFixed(2)}: ${e2((gprop.value - 1000 * o.V) / (1000 * o.V))}; against ours ${e2((gprop.value - 1000 * mp.volume.value) / (1000 * mp.volume.value))})` : `THROWS ${gprop.error}`}; area ${gArea.ok ? `${gArea.value.toFixed(2)} mm2 (against ${refName} ${(100 * o.S).toFixed(2)}: ${e2((gArea.value - 100 * o.S) / (100 * o.S))})` : `THROWS ${gArea.error}`} (${lp().toFixed(2)} s)`,
+            );
+            r[`GProp volume against ${refName}`] = gprop.ok
+              ? e2((gprop.value - 1000 * o.V) / (1000 * o.V))
+              : 'THROWS';
+            r[`GProp area against ${refName}`] = gArea.ok
+              ? e2((gArea.value - 100 * o.S) / (100 * o.S))
+              : 'THROWS';
+            const body = attempt(() => solidOf(kernel, shape));
+            if (!body.ok) {
+              r.solid = `no single solid: ${body.error}`;
+              Lr(`[T] no single solid in the import: ${body.error}`);
+              return;
+            }
+            // matching of the read-back faces to ours, and the pcurve-projection reading: uv bounds against ours
+            const { faces: oc, boundsDev } = matchFaces(kernel, shape, brep);
+            Lr(
+              `[T] faces matched to ours by uv bounds and centre point: ${oc.map((f, i) => `${faces[i]!.name} ${f === undefined ? 'NOT FOUND' : `ok (uv bounds less ours: uMin ${e2(boundsDev[i]![0]!)}, uMax ${e2(boundsDev[i]![1]!)}, vMin ${e2(boundsDev[i]![2]!)}, vMax ${e2(boundsDev[i]![3]!)})`}`).join(', ')}`,
+            );
+            const edgeMiss = attempt(() => unmatchedEdges(kernel, shape, brep));
+            const faceMiss = attempt(() => unmatchedFaces(kernel, shape, brep));
+            Lr(
+              `[T] encoding fidelity (B5, B6; 1e-6 mm, 1e-9 in parameter): our edges with no equal OCCT edge ${edgeMiss.ok ? JSON.stringify(edgeMiss.value) : `THROWS ${edgeMiss.error}`}; OCCT faces with no equal surface of ours ${faceMiss.ok ? faceMiss.value : `THROWS ${faceMiss.error}`}`,
+            );
+            lp = lap();
+            const mv = attempt(() => meshVolumeCheck(kernel, shape, solid, 10 * check.maxEdgeGap));
+            Lr(
+              `[T] mesh volume (deflection ${DEFLECTION_MM} mm): ${mv.ok ? `${mv.value.volume.toFixed(2)} mm3 against ours exact ${mv.value.exact.toFixed(2)}: ${e2(mv.value.volume - mv.value.exact)} mm3 = ${e2((mv.value.volume - mv.value.exact) / mv.value.exact)} relative; bound ${e2(mv.value.bound)} mm3; against ${refName} ${e2((mv.value.volume - 1000 * o.V) / (1000 * o.V))}` : `THROWS ${mv.error}`} (${lp().toFixed(2)} s)`,
+            );
+            r['tessellate + volume s'] = lp().toFixed(2);
+            r['mesh volume against ours exact'] = mv.ok
+              ? e2((mv.value.volume - mv.value.exact) / mv.value.exact)
+              : 'THROWS';
+            // containment: the centre, the far outside, and the four corners of each fill
+            lp = lap();
+            const inside = attempt(() => kernel.containsPoint(body.value, centre));
+            const outside = attempt(() =>
+              kernel.containsPoint(body.value, {
+                x: OUTSIDE_PROBE_MM,
+                y: OUTSIDE_PROBE_MM,
+                z: OUTSIDE_PROBE_MM,
+              }),
+            );
+            Lr(
+              `[T] containsPoint: centre ${inside.ok ? inside.value : `THROWS ${inside.error}`} (expect true); far outside ${outside.ok ? outside.value : `THROWS ${outside.error}`} (expect false)`,
+            );
+            for (const [which, idx, dir] of [
+              ['deck', 4, -1],
+              ['bottom', 5, 1],
+            ] as const) {
+              const S = brep.faces[idx]!.surface;
+              const [u0, u1] = S.u.domain;
+              const [w0, w1] = S.v.domain;
+              const res: string[] = [];
+              for (const c of fillCorners(S)) {
+                for (const [tag, f] of [
+                  ['corner', 0],
+                  ['1e-3 in', 1e-3],
+                ] as const) {
+                  const q = surfacePoint(S, c.u + c.su * f * (u1 - u0), c.w + c.sw * f * (w1 - w0));
+                  const P: V3 = { x: 10 * q.x, y: 10 * q.y, z: 10 * q.z };
+                  // the surface point moved 0.01 cm into the solid (below the deck, above the bottom), and 0.01 cm out of it
+                  const into = attempt(() =>
+                    kernel.containsPoint(body.value, { ...P, z: P.z + dir * 10 * DEPTH_CM }),
+                  );
+                  const out = attempt(() =>
+                    kernel.containsPoint(body.value, { ...P, z: P.z - dir * 10 * DEPTH_CM }),
+                  );
+                  res.push(
+                    `${c.name} ${tag}: in ${into.ok ? into.value : `THROWS ${into.error}`} out ${out.ok ? out.value : `THROWS ${out.error}`}`,
+                  );
+                }
+              }
+              Lr(
+                `[T] containsPoint ${which}, 0.01 cm into the solid (expect true) and 0.01 cm outside it (expect false), at each corner and 1e-3 of the domain in from it: ${res.join('; ')} (${lp().toFixed(2)} s)`,
               );
             }
-          L(`[T] projection onto the ${which} fill of a point 0.01 cm off it: ${res.join('; ')}`);
-        }
-        // the OCCT normal and cross product at the corners
-        for (const [which, idx] of [
-          ['deck', 4],
-          ['bottom', 5],
-        ] as const) {
-          const face = oc[idx];
-          if (face === undefined) {
-            L(`[CORNER] ${which}: no matching read-back face`);
-            continue;
+            // projection near the corners: a surface point, 0.01 cm off, recovered by OCCT's own inverse
+            for (const [which, idx, dir] of [
+              ['deck', 4, -1],
+              ['bottom', 5, 1],
+            ] as const) {
+              const S = brep.faces[idx]!.surface;
+              const face = oc[idx];
+              if (face === undefined) continue;
+              const [u0, u1] = S.u.domain;
+              const [w0, w1] = S.v.domain;
+              const res: string[] = [];
+              for (const c of fillCorners(S))
+                for (const f of [0, 1e-3, 1e-2]) {
+                  const u = c.u + c.su * f * (u1 - u0);
+                  const w = c.w + c.sw * f * (w1 - w0);
+                  const q = surfacePoint(S, u, w);
+                  const P: V3 =
+                    variant.solid === 'shortboard'
+                      ? pointOffNormal(S, brep.faces[idx]!.sameSense, u, w, DEPTH_CM)
+                      : { x: 10 * q.x, y: 10 * q.y, z: 10 * q.z - dir * 10 * DEPTH_CM };
+                  const proj = attempt(() => kernel.projectPointOnFace(face, P));
+                  const uvr = attempt(() => kernel.uvFromPoint(face, P));
+                  res.push(
+                    `${c.name} ${f === 0 ? 'corner' : `${f} in`}: distance ${proj.ok ? f4(len(sub(P, proj.value))) : `THROWS ${proj.error}`} mm (expect ${f4(10 * DEPTH_CM)}), uv off by ${uvr.ok ? `${e2(uvr.value.u - u)}, ${e2(uvr.value.v - w)}` : `THROWS ${uvr.error}`}`,
+                  );
+                }
+              Lr(
+                `[T] projection onto the ${which} fill of a point 0.01 cm off it: ${res.join('; ')}`,
+              );
+            }
+            // the OCCT normal and cross product at the corners
+            for (const [which, idx] of [
+              ['deck', 4],
+              ['bottom', 5],
+            ] as const) {
+              const face = oc[idx];
+              if (face === undefined) {
+                Lr(`[CORNER] ${which}: no matching read-back face`);
+                continue;
+              }
+              lp = lap();
+              const lines = attempt(() =>
+                cornerNormals(
+                  kernel,
+                  face,
+                  brep.faces[idx]!.surface,
+                  brep.faces[idx]!.sameSense,
+                  which,
+                ),
+              );
+              if (lines.ok) for (const s of lines.value) Lr(s);
+              else Lr(`[CORNER] ${which} THROWS ${lines.error}`);
+              Lr(`[CORNER] ${which}: ${lp().toFixed(2)} s`);
+              const signs = attempt(() =>
+                cornerSign(
+                  kernel,
+                  face,
+                  brep.faces[idx]!.surface,
+                  brep.faces[idx]!.sameSense,
+                  which,
+                ),
+              );
+              if (signs.ok) for (const s of signs.value) Lr(s);
+              else Lr(`[SIGN] ${which} THROWS ${signs.error}`);
+              const cls = attempt(() =>
+                cornerClass(kernel, face, brep.faces[idx]!.surface, brep.faces[idx]!.sameSense),
+              );
+              r[`${which} corner surfaceNormal (nose+ tail+ nose- tail-)`] = cls.ok
+                ? cls.value.join(', ')
+                : `THROWS ${cls.error}`;
+            }
+            // the mesh
+            lp = lap();
+            const mesh = attempt(() =>
+              meshReport(
+                kernel,
+                shape,
+                faces.map((f) => f.name),
+                oc,
+                brep.faces.map((f) => f.surface),
+                areas.map((a) => 100 * a),
+                cornerPoints(brep),
+                DEFLECTION_MM,
+              ),
+            );
+            if (mesh.ok) {
+              for (const s of mesh.value.lines) Lr(s);
+              Object.assign(r, meshFields(mesh.value.summary));
+            } else {
+              Lr(`[MESH] THROWS ${mesh.error}`);
+              r.mesh = `THROWS ${mesh.error}`;
+            }
+            Lr(`[MESH] ${lp().toFixed(2)} s`);
+            // the folds, face by face
+            if (FOLDS && tag === 'T') {
+              lp = lap();
+              const res = oc.map((f, i) =>
+                f === undefined
+                  ? 'not found'
+                  : (() => {
+                      const t = lap();
+                      const r2 = attempt(() => readBackFolds(kernel, f));
+                      return r2.ok
+                        ? `${faces[i]!.name}: ${r2.value.flips} flips (at u fraction ${r2.value.at}), ${r2.value.skipped} skipped (${t().toFixed(0)} s)`
+                        : `${faces[i]!.name}: THROWS ${r2.error}`;
+                    })(),
+              );
+              Lr(`[FOLD] read-back faces: ${res.join('; ')}; ${lp().toFixed(0)} s in all`);
+            }
+          } finally {
+            L(rowLine(`${tag} (${pcurves} pcurves)`, r));
           }
-          lp = lap();
-          const lines = attempt(() =>
-            cornerNormals(
-              kernel,
-              face,
-              brep.faces[idx]!.surface,
-              brep.faces[idx]!.sameSense,
-              which,
-            ),
-          );
-          if (lines.ok) for (const s of lines.value) L(s);
-          else L(`[CORNER] ${which} THROWS ${lines.error}`);
-          L(`[CORNER] ${which}: ${lp().toFixed(2)} s`);
-          const signs = attempt(() =>
-            cornerSign(kernel, face, brep.faces[idx]!.surface, brep.faces[idx]!.sameSense, which),
-          );
-          if (signs.ok) for (const s of signs.value) L(s);
-          else L(`[SIGN] ${which} THROWS ${signs.error}`);
-        }
-        // the mesh
-        lp = lap();
-        const mesh = attempt(() =>
-          meshReport(
-            kernel,
-            shape,
-            faces.map((f) => f.name),
-            oc,
-            brep.faces.map((f) => f.surface),
-            areas.map((a) => 100 * a),
-            cornerPoints(brep),
-            DEFLECTION_MM,
-          ),
-        );
-        if (mesh.ok) for (const s of mesh.value) L(s);
-        else L(`[MESH] THROWS ${mesh.error}`);
-        L(`[MESH] ${lp().toFixed(2)} s`);
-        // the folds, face by face
-        if (FOLDS) {
-          lp = lap();
-          const res = oc.map((f, i) =>
-            f === undefined
-              ? 'not found'
-              : (() => {
-                  const t = lap();
-                  const r2 = attempt(() => readBackFolds(kernel, f));
-                  return r2.ok
-                    ? `${faces[i]!.name}: ${r2.value.flips} flips (at u fraction ${r2.value.at}), ${r2.value.skipped} skipped (${t().toFixed(0)} s)`
-                    : `${faces[i]!.name}: THROWS ${r2.error}`;
-                })(),
-          );
-          L(`[FOLD] read-back faces: ${res.join('; ')}; ${lp().toFixed(0)} s in all`);
-        }
-      });
+        });
+      }
 
       // --- route B: exact pcurves, geom's protocol ------------------------------------------
       lp = lap();
       const pb = attempt(() =>
         pathB(kernel, brep, solid, 'mm', { timestamp: '2026-01-01T00:00:00' }),
       );
+      const rB: Record<string, string> = {};
       if (pb.ok) {
         const r2 = pb.value;
+        Object.assign(rB, {
+          importStep: 'read back inside pathB',
+          type: r2.type,
+          valid: String(r2.valid),
+          'solids/shells/faces/edges/vertices': `${r2.solids}/${r2.shells}/${r2.faces}/${r2.edges}/${r2.vertices}`,
+          'max vertex/edge tolerance mm': e2(r2.grownMm),
+          'declared mm': e2(r2.declaredMm),
+          'STEP bytes': String(r2.text.length),
+          [`GProp volume against ${refName}`]: e2((r2.gpropVolume - 1000 * o.V) / (1000 * o.V)),
+          'mesh volume against ours exact': e2((r2.mesh.volume - r2.mesh.exact) / r2.mesh.exact),
+          'our edges unmatched': JSON.stringify(r2.unmatchedEdges),
+          'OCCT faces unmatched': String(r2.unmatchedFaces),
+        });
         L(
-          `[B] pathB (exact pcurves, mm) ${lp().toFixed(2)} s: STEP ${r2.text.length} bytes, ${r2.stats.entities} entities, uncertainty ${e2(r2.stats.uncertainty)} mm; type ${r2.type} (shape ${r2.shapeType}); isValid ${r2.valid}; solids/shells/faces/edges/vertices ${r2.solids}/${r2.shells}/${r2.faces}/${r2.edges}/${r2.vertices}; max vertex/edge tolerance ${e2(r2.grownMm)} mm (${(r2.grownMm / r2.declaredMm).toFixed(2)}x the declared ${e2(r2.declaredMm)}); our edges unmatched ${JSON.stringify(r2.unmatchedEdges)}, OCCT faces unmatched ${r2.unmatchedFaces}; GProp volume ${r2.gpropVolume.toFixed(2)} mm3 (${e2((r2.gpropVolume - 1000 * o.V) / (1000 * o.V))} against the closed form); mesh volume ${r2.mesh.volume.toFixed(2)} mm3 against ${r2.mesh.exact.toFixed(2)}: ${e2(r2.mesh.volume - r2.mesh.exact)} mm3, bound ${e2(r2.mesh.bound)}; contains centre ${r2.contains.inside} outside ${r2.contains.outside}`,
+          `[B] pathB (exact pcurves, mm) ${lp().toFixed(2)} s: STEP ${r2.text.length} bytes, ${r2.stats.entities} entities, uncertainty ${e2(r2.stats.uncertainty)} mm; type ${r2.type} (shape ${r2.shapeType}); isValid ${r2.valid}; solids/shells/faces/edges/vertices ${r2.solids}/${r2.shells}/${r2.faces}/${r2.edges}/${r2.vertices}; max vertex/edge tolerance ${e2(r2.grownMm)} mm (${(r2.grownMm / r2.declaredMm).toFixed(2)}x the declared ${e2(r2.declaredMm)}); our edges unmatched ${JSON.stringify(r2.unmatchedEdges)}, OCCT faces unmatched ${r2.unmatchedFaces}; GProp volume ${r2.gpropVolume.toFixed(2)} mm3 (${e2((r2.gpropVolume - 1000 * o.V) / (1000 * o.V))} against ${refName}); mesh volume ${r2.mesh.volume.toFixed(2)} mm3 against ${r2.mesh.exact.toFixed(2)}: ${e2(r2.mesh.volume - r2.mesh.exact)} mm3, bound ${e2(r2.mesh.bound)}; contains centre ${r2.contains.inside} outside ${r2.contains.outside}`,
         );
-      } else L(`[B] pathB THROWS after ${lp().toFixed(2)} s: ${pb.error}`);
+      } else {
+        L(`[B] pathB THROWS after ${lp().toFixed(2)} s: ${pb.error}`);
+        rB.importStep = `THROWS ${pb.error}`;
+      }
       if (pb.ok && variant.meshB) {
         // the corner vertices' mesh normals on the exact-pcurve read-back, to tell what route T's pcurves
         // put there from what the mesher does at the corner itself (route T's are the [MESHCORNER] lines)
@@ -889,6 +1354,19 @@ study('clean fills: the pebble as a six-face STEP solid, read back by OpenCascad
             return;
           }
           const { faces: ocB } = matchFaces(kernel, imp.value, brep);
+          for (const [which, idx] of [
+            ['deck', 4],
+            ['bottom', 5],
+          ] as const) {
+            const face = ocB[idx];
+            if (face === undefined) continue;
+            const cls = attempt(() =>
+              cornerClass(kernel, face, brep.faces[idx]!.surface, brep.faces[idx]!.sameSense),
+            );
+            rB[`${which} corner surfaceNormal (nose+ tail+ nose- tail-)`] = cls.ok
+              ? cls.value.join(', ')
+              : `THROWS ${cls.error}`;
+          }
           const rep = attempt(() =>
             meshReport(
               kernel,
@@ -902,7 +1380,10 @@ study('clean fills: the pebble as a six-face STEP solid, read back by OpenCascad
             ),
           );
           if (rep.ok) {
-            for (const s of rep.value) if (s.startsWith('[MESHCORNER]')) L(`[B] ${s}`);
+            // the default and plan variants print the corner lines only, as they always did
+            for (const s of rep.value.lines)
+              if (s.startsWith('[MESHCORNER]') || variant.fills === 'heights') L(`[B] ${s}`);
+            Object.assign(rB, meshFields(rep.value.summary));
           } else L(`[B] mesh THROWS ${rep.error}`);
           L(`[B] mesh of the exact-pcurve read-back, corner vertices only: ${lp().toFixed(2)} s`);
         });
@@ -911,12 +1392,71 @@ study('clean fills: the pebble as a six-face STEP solid, read back by OpenCascad
       // --- route A: native BREP text, no healing --------------------------------------------
       lp = lap();
       const pa = attempt(() => pathA(kernel, brep, solid));
+      const rA: Record<string, string> = {};
       if (pa.ok) {
         const r2 = pa.value;
+        Object.assign(rA, {
+          importStep: 'not used: fromBREP reads the native text, no healing',
+          type: r2.type,
+          valid: String(r2.valid),
+          'solids/shells/faces/edges/vertices': `${r2.solids}/${r2.shells}/${r2.faces}/${r2.edges}/${r2.vertices}`,
+          'max vertex/edge tolerance mm': e2(r2.grownMm),
+          'tolerance written mm': e2(r2.tolerance),
+          'BREP bytes': String(r2.text.length),
+          [`GProp volume against ${refName}`]: e2((r2.gpropVolume - 1000 * o.V) / (1000 * o.V)),
+          'mesh volume against ours exact': e2((r2.mesh.volume - r2.mesh.exact) / r2.mesh.exact),
+        });
         L(
           `[A] pathA (native BREP, unhealed) ${lp().toFixed(2)} s: ${r2.text.length} bytes; tolerance written ${e2(r2.tolerance)} mm; type ${r2.type}; isValid ${r2.valid}; solids/shells/faces/edges/vertices ${r2.solids}/${r2.shells}/${r2.faces}/${r2.edges}/${r2.vertices}; max vertex/edge tolerance ${e2(r2.grownMm)} mm; GProp volume ${r2.gpropVolume.toFixed(2)} mm3; mesh volume ${r2.mesh.volume.toFixed(2)} mm3 against ${r2.mesh.exact.toFixed(2)}: ${e2(r2.mesh.volume - r2.mesh.exact)} mm3; contains centre ${r2.contains.inside} outside ${r2.contains.outside}; B7 GProp of our STEP in mm ${r2.b7.mm.toFixed(2)} and in cm ${r2.b7.cm.toFixed(2)} mm3`,
         );
-      } else L(`[A] pathA THROWS after ${lp().toFixed(2)} s: ${pa.error}`);
+      } else {
+        L(`[A] pathA THROWS after ${lp().toFixed(2)} s: ${pa.error}`);
+        rA.importStep = `THROWS ${pa.error}`;
+      }
+      if (pa.ok && variant.meshB) {
+        withCheckpoint(kernel, () => {
+          lp = lap();
+          const shape = attempt(() => kernel.fromBREP(pa.value.text));
+          if (!shape.ok) {
+            L(`[A] fromBREP THROWS: ${shape.error}`);
+            return;
+          }
+          const { faces: ocA } = matchFaces(kernel, shape.value, brep);
+          for (const [which, idx] of [
+            ['deck', 4],
+            ['bottom', 5],
+          ] as const) {
+            const face = ocA[idx];
+            if (face === undefined) continue;
+            const cls = attempt(() =>
+              cornerClass(kernel, face, brep.faces[idx]!.surface, brep.faces[idx]!.sameSense),
+            );
+            rA[`${which} corner surfaceNormal (nose+ tail+ nose- tail-)`] = cls.ok
+              ? cls.value.join(', ')
+              : `THROWS ${cls.error}`;
+          }
+          const rep = attempt(() =>
+            meshReport(
+              kernel,
+              shape.value,
+              faces.map((f) => f.name),
+              ocA,
+              brep.faces.map((f) => f.surface),
+              areas.map((a) => 100 * a),
+              cornerPoints(brep),
+              DEFLECTION_MM,
+            ),
+          );
+          if (rep.ok) {
+            for (const s of rep.value.lines)
+              if (s.startsWith('[MESHCORNER]') || s.startsWith('[MESH] total')) L(`[A] ${s}`);
+            Object.assign(rA, meshFields(rep.value.summary));
+          } else L(`[A] mesh THROWS ${rep.error}`);
+          L(`[A] mesh of the native-BREP read-back: ${lp().toFixed(2)} s`);
+        });
+      }
+      L(rowLine('B (pathB, exact pcurves)', rB));
+      L(rowLine('A (native BREP text, unhealed)', rA));
       L(`total ${T().toFixed(0)} s`);
     },
     3_600_000,

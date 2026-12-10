@@ -1155,3 +1155,43 @@ Each run refines both ends by the same factor, ×1, ×2, ×4 and ×8, within 3 c
   - Constant versus per-column lambda.
   - G2 across the seams.
   - What to accept inside `cornerZone`, where the nose's jump is 3e3 to 1.2e4 /cm and its end seam's own curvature reaches 825 /cm at ×4 (0.05-0.1 cm).
+  - Notched tails: trim the notch only (the earlier answer), or the notch as the fill's own edge, which section 12.2 finds possible on the plan map; the heights probe on the swallow decides.
+
+## 12. Round 7: three probes on the frozen commit `d0f8bdf` (2026-12-10)
+
+Three independent probes, nothing tuned, no budget touched. M = measured, A = argued, P = proposal. Code: `clean-family.measure.test.ts`, `test-support/clean-notch.ts` with `clean-notch.measure.test.ts`, and the `heights` and `heights-shortboard` variants of `clean-fills-step.occt.test.ts`.
+
+### 12.1 The round-tail family
+
+The ring and the heights fills at their 6b defaults, unchanged, on the Funboard (228.6 x 54.6 cm) and the Longboard (274.3 x 57.8 cm). The fixture `mirror` is the Shortboard (bit-identical rows), so there are two new boards, not three.
+
+- No refusal, no fold, containment exact, G0 at most 1.7e-13 cm, the solid closes, stringer G1 at most 2.8e-2 degrees (M).
+- Rows met in the Shortboard table's own grouping: Shortboard 22 of 24, Funboard 13 of 23, Longboard 18 of 23 (M). The 22 of 24 does not carry over to round ends.
+- Funboard: deck side-seam G1 6.69e-2 degrees at the nose (peak 12 to 25 cm from the corner, outside the 6 cm blend and the 3 cm refinement) and 5.78e-2 at the tail, against 0.05. Deck tail E6 4.27e-2 and thickness 3.0 to 4.0e-2 at x 0.5 to 2 against 0.03: the ring's tail foot is already +5.15e-2 cm over the authored deck at x 0.32 (Shortboard +1.25e-3), so these begin in the ring. Bottom body -2.50e-2 against 5e-3 cm, at an authored 4.2 degree stringer crease that the smooth stringer removes (A).
+- Longboard: side seams met (3.15e-2 at most), tail thickness within 1.5e-3 cm; deck nose E6 4.15e-2 at 1 cm from the tip, made inside the fill; bodies -1.12e-2 and -8.33e-3.
+- The body gate (curveFit 5e-3 cm) is met by 1 of 6 fills, the Shortboard deck. Three patterns: the tuck strip (Shortboard and Longboard bottoms, 0.4 to 0.6 cm in from the side edge), the stringer (Funboard bottom), and deep, about 8 cm from a round nose (Funboard and Longboard decks; cause unknown).
+- End-seam G1, not gated today: Longboard deck nose 7.48e-2, Funboard 4.94e-2 (Shortboard tail 7.6e-3).
+- Reading (A, untested): `FILL_BLEND` (6 cm) and `FILL_REFINE_REACH` (3 cm) are absolute lengths chosen on the Shortboard, whose fill corner lies 0.19 cm from the tip; on a round end it lies 3 to 4 cm from it. Principle 3 says such lengths come from the geometry.
+- P: judge the ring-only thickness rows against the rays of today's mesh, not against `sec.height` outside the panel (Longboard -2.70e-1 against the panel, -2.2e-3 against the rays); gate all four end seams; until the end lengths follow the geometry and every board is re-gated, claim the Shortboard's end type only.
+- Not tested: the asymmetric board (structural), boards with bottom features, any option change.
+
+### 12.2 The notch as the fill's own edge (plan map only)
+
+Fish-shortboard and swallow-shortboard, deck and bottom. The alternative to "trim the notch only": the fill's tail edge u = 0 is the ring's foot from the wing-tip fillet round the walls and the crotch (w = 1/2), the plan map is today's Coons form, and nothing is trimmed. No heights, no solve.
+
+- Two conditions for a fold-free map. (1) On the stringer the map folds where alpha' d > |B_x'|, so the tail blend length l must exceed about 2.4 times the notch depth d (fish 6.5 to 7.1 cm, swallow 10.9 to 11.5 cm); l = 6 cm, 1 d and 1.5 d fold, by up to 56 cm2, with grid points up to 5.2 cm outside the foot loop (A, confirmed by M). (2) The corner must be where the fill's own foot heads -135 degrees. The outline's bisector point leaves a hairline fold at the crotch on three of the four feet (the foot there heads -87 degrees, forward of the -90 limit), and the fillet's start folds on the side foot 1 to 2 cm from the corner (M).
+- At l = 3 d (19 to 35 cm of outline) with the corner on the foot at -135 degrees: 0 of 2.0 to 2.9 million samples with det J <= 0, 0 flips and 0 plan-wrong in the fold scan, 0 of 40,602 points outside the foot loop, area equal to the loop's to 1.2e-8 (relative), min |det J| 0.236 to 0.263, stringer aspect 1.15 to 3.81, iso-line angle 73 to 155 degrees one centimetre in from a notch wall (M). l = 2 d is fold-free but marginal (fish deck min |det J| 8.9e-3, stringer aspect 2,875).
+- Price (P, not measured): a 19 to 35 cm blend whose rows follow shifted notch chains. Stage 2 on this map shares the ring's tail foot row as today, ties the first columns along the whole notch chain, adds 2 x 2 blocks at the wing-tip corners, and must read the wing-interior and 1 mm thickness gates inside the blend.
+- Not tested: heights, G1, any solve; the bat and other notched boards; headings other than -135 degrees; l between 2 d and 3 d; whether a 19 to 35 cm blend changes the body gates.
+- The owner's call, open: trim the notch only (one trimmed fill per notched face; needs G0/G1 along the trim curve in (u, w) and a new budget) or the notch as the fill's own edge (no trimmed surface; needs the heights probe on the swallow-shortboard to show the wings keep their thickness).
+
+### 12.3 The heights fill through OpenCascade
+
+Full tables in `clean-corners-step.md` section 8. Routes T (`trimmedOnly`), Ta (T with `pcurves: 'always'`), B and A, on the 20 x 8 x 0.8 cm pebble and on the Shortboard, device ring, defaults.
+
+- One valid solid (1 / 1 / 6 / 12 / 8) on every route and both solids; `importStep` reads each; the fold scan of the read-back finds 0 flips on all six faces of both (M).
+- Route T tolerance after read-back: 5.73e-6 mm (pebble), 4.17e-6 (Shortboard), 0.57 and 0.42 times the declared 1e-5, inside geom's 2x bound; exact pcurves 1.0e-7 at +0.5 to +0.7 % bytes (M). The pebble's rise from 1.97e-6 is the corner refinement (one-factor test).
+- `surfaceNormal` at a corner point is unusable: unit and inward at 8 of 8 on the pebble, unit but 40 to 73 degrees off our limit normal on the Shortboard. Take the normal one step in from our own derivatives, never from OpenCascade (M, P).
+- Mesh vertex normals at the fill corners point inward at the nose corners: pebble T 2 of 8, exact 0; Shortboard T 4 of 8, exact pcurves 3 of 8 (0 of 8 only without refinement). Exact pcurves do not clear them in general, which corrects sections 0 and 6.4 of that note (M). Cause open (A).
+- Shortboard mesh at 0.01 mm: 2.53 million triangles, about 57 s, volume -8.2e-5 against ours. The refinement costs bytes (+34 % pebble, +18 % Shortboard) and triangles (+39 % Shortboard) (M).
+- Open: why the mesher's nose-corner normals flip; the bottom's nose corners, where a point 0.1 mm off along our normal projects 0.039 mm from the surface; other readers, downstream operations, notched tails.
