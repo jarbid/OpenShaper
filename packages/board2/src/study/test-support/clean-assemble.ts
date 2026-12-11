@@ -11,7 +11,7 @@
  * law's (`'all'`), or the outline's alone (`'outline'`). Every other law is then fitted on `K`
  * and reports its own adaptive need beside its error on `K`.
  */
-import { makeCurve } from '@openshaper/geom';
+import { makeCurve, refineKnots } from '@openshaper/geom';
 import type { ClampedBasis, NurbsCurve, NurbsSurface } from '@openshaper/geom';
 import { CLEAN_BUDGET } from './clean-budget';
 import {
@@ -82,6 +82,12 @@ export interface ProbeOptions {
    * off, which leaves every number as it was). The grown knots are in `ProbeBase.grow`.
    */
   readonly grow?: boolean;
+  /**
+   * With `grow`: these laws are not refit on the grown K but carried over from their fit on today's K by exact
+   * knot insertion (geom `refineKnots`; today's K must be contained in the grown one). A study's discriminator
+   * (round A, T4); default none, which leaves every number as it was.
+   */
+  readonly carry?: readonly LawName[];
 }
 
 /** One design curve's fit: its own adaptive control count and its held-out error on `K`. */
@@ -241,6 +247,20 @@ export function probeFrom(src: ProbeSource, o: ProbeOptions): ProbeBase {
       watch: watchOf,
     });
     [K, fitted, grow] = [r.K, r.fitted, r.report];
+    if (o.carry !== undefined && o.carry.length > 0) {
+      const had = new Set(interior0);
+      const missing = interior0.filter((k) => !r.report.interior.includes(k));
+      if (missing.length > 0)
+        throw new Error(
+          `carry: today's K is not contained in the grown K (${missing.length} knots missing)`,
+        );
+      const add = r.report.interior.filter((k) => !had.has(k));
+      const today0 = fitOn(cubicKnots(interior0));
+      const laws = { ...r.fitted.laws };
+      for (const name of o.carry) laws[name] = refineKnots(today0.laws[name], add);
+      fitted = { ...r.fitted, laws };
+      log(`carry ${o.carry.join(', ')}: ${add.length} knots inserted`);
+    }
     log(
       `grow ${r.report.status}: interior ${r.report.start} -> ${r.report.end}, ${r.report.fits} fits, ${r.report.ms.toFixed(0)} ms`,
     );

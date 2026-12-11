@@ -19,10 +19,22 @@
 import { curvePoint } from '@openshaper/geom';
 import type { ClampedBasis, NurbsCurve } from '@openshaper/geom';
 import { cubicKnots, unionKnots } from './clean-curves';
-import type { Today } from './clean-curves';
+import type { LawName, Today } from './clean-curves';
 
-/** `grow: true` when CLEAN_GROW=1, for a study test to spread into its options; nothing otherwise. */
-export const GROW: { readonly grow?: true } = process.env.CLEAN_GROW === '1' ? { grow: true } : {};
+/**
+ * `grow: true` when CLEAN_GROW=1, for a study test to spread into its options; nothing otherwise. With
+ * CLEAN_CARRY (a comma list of law names, e.g. `sigD,sigB`) as well, those laws are carried over from the fit on
+ * today's K by exact knot insertion instead of refit on the grown K (round A's discriminator, T4).
+ */
+export const GROW: { readonly grow?: true; readonly carry?: readonly LawName[] } =
+  process.env.CLEAN_GROW === '1'
+    ? {
+        grow: true,
+        ...(process.env.CLEAN_CARRY !== undefined && process.env.CLEAN_CARRY !== ''
+          ? { carry: process.env.CLEAN_CARRY.split(',') as LawName[] }
+          : {}),
+      }
+    : {};
 
 /** A fitted curve the loop watches: its name, its tolerance, its data at today's entries and its fit on K. */
 export interface Watched {
