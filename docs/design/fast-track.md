@@ -9,13 +9,15 @@ Status: a plan; Wave 1 is running. The owner lifted the cost and process limits 
 - Opus for formulation, diagnosis and adversarial review (as CLAUDE.md asks); Sonnet for implementation, measurement and mechanical slices; the advisor at each fork and before declaring a stage done.
 - Unchanged: the quality rules (budgets never loosened; no clamps or smoothing to hide a defect; one surface definition; kernel math written up before code; proof by diff or sha256), the owner-only decisions (section 7) and the git rules (branch `experiment/nurbs-overhaul` only, no force, no PR unless asked).
 
-## 2. Where we stand (M)
+## 2. Where we stand (M; after Wave 1, 2026-12-11)
 
-- The study route builds the clean model's faces (ring: nose fillet, rails, corner and wing-tip fillets, notch walls, crotch; deck and bottom fills; solid of 6 faces, 12 edges, 8 vertices). Shortboard: 22 of 24 judged rows met (21 of 24 after R1's knots); Funboard 13 of 23 (16 after); Longboard 18 of 23 (19 after). OpenCascade reads the Shortboard and pebble solids as valid. The ring and heights fills have run on those three boards only.
-- Notched boards (fish-shortboard, swallow-shortboard): the ring has run; the deck and bottom fills have not. The notch as the fill's own edge is fold-free when the blend length is at least about 2.4 times the notch depth (l = 3d: minimum Jacobian determinant 0.236 to 0.263, M); its heights, G1 and wing thickness are untested.
-- Asymmetric board: structural, read from the code and not run (`clean-ends.md` line 1177: the tail and nose faces are joined by mirroring across the stringer). Plain swallow and fish: untried. Agent C's smoke test settles both.
-- Ends: the Funboard's tail miss is a gap in K for the ring's height law `zqd` (a diagnostic refit with one added knot at 1.77 cm brings that law's tail error to 5.0e-3 cm; the law only, the ring and fills not rebuilt, `clean-ends.md` line 1216, M). R1's loop that grows K where laws miss took the ring's foot at x 0.32 from +5.15e-2 to -2.0e-4 cm, but it was falsified as a method (`clean-ends.md` 13.4): the derived slope laws `sigD` and `sigB` have fast steps of unknown cause that attract every knot (K doubled on two of three boards), and the fills got worse (Funboard deck E6 at x 1 from 3.1e-2 to 8.5e-2 cm while the foot is within 1.4e-3). A sweep of the fill's end lengths cannot fix the ring-side misses (13.3).
-- Compile cost is unmeasured for the clean model. The study pipeline takes seconds per board. Today's classic engine is documented at 3 to 7 ms per build and 20 to 50 ms per mesh (`clean-model.md`, tag D there, not re-measured). Fast edits are one of the owner's four priorities.
+- **Faces.** The study route builds the clean model's faces on mirror boards without bottom features: ring (nose fillet, rails, corner and wing-tip fillets, notch walls, crotch) and deck and bottom fills, a solid of 6 faces, 12 edges, 8 vertices; OpenCascade reads the Shortboard and pebble solids as valid. Judged rows met: Shortboard 22 of 24, Funboard 13 of 23, Longboard 18 of 23 (`clean-ends.md` 13.4 has R1's variant).
+- **The zoo (C, 13.6).** Six of nine fixtures run (mirror = shortboard, shortboard, funboard, longboard, fish-shortboard, swallow-shortboard); `fish`, `swallow` (bottom features) and `asymmetric` (non-mirror) refuse at the ring (`clean-native.ts:105-106`). The notched shortboards' default fills fold.
+- **Ends, cause found (A, 13.5).** The `sigD`/`sigB` steps that defeated R1's knot loop are real creases of the authored panel: station knots with non-collinear handles, a line of slope break along x at constant u, crossed by our foot (one-sided jumps 1.9e-2 to 5.5e-2 that do not shrink with the step). R1's "no corner" probe aliased. A slope read from the data at a point cannot converge there; a fit of values can.
+- **Ends, formulation (B, E; 13.7).** B proposes fill-first: the fill owns the heights (values only), the ring reads its foot height and slope from the fill. E's first test (ties dropped): the tie was the cause of R1's worse fill rows (Funboard x 1 8.5e-2 to 2.97e-2), the creases are not inherited mid-board; at the free end edges the fill's slope is as rough as the panel's and the Funboard's end slope lands 0.45 off with a 0.47 cm first strip. All rule trips lie in the strips beyond the first or last authored station, where only the held end station defines the reference. The run that decides between "resolution" and "formulation gap" (F) is next.
+- **Notches (C).** The notch as the fill's own edge without a trim fails its gates (wall G1 0.096 to 0.77 degrees against 0.05; bottom body -2.4e-2 to -5.2e-2 against 0.005); the owner's "trim the notch only" stands and its formulation (walls reading a trimmed fill) is unwritten.
+- **Speed (D2, quiet re-run).** The clean compile takes 1.4 to 2.5 s warm in plain Node (Shortboard 1.82 s, Funboard 1.61 s, Longboard 2.48 s; 1.36 to 1.77 s construction-only), 140 to 250 times the 10 ms target. Much is avoidable (three loop builds 0.8 s, report-only fits 0.28 s; the ring is 94 % `prepareFairSolver`). The test runner inflates timings about five times, so measure in plain Node. A frozen-K local re-solve is estimated at about 30 ms and is unbuilt; it needs geom to re-solve with new data against a kept factor (40 to 60 lines). Mesh, `brepOf` and STEP times are unmeasured.
+- **Production (D1, `swap-inventory.md`).** The classic projection splits in two: 19 of 23 spec fields and the station, outline and fin readers need no engine (slice 1b-1); the sections, mesh and STEP do. Nothing pins the rails workspace by hash, so the proof harness (1b-0a digests, 1b-0b workspace hashes) comes first. The clean model has no section, apex, measure, mesh or patch-id function yet (plane section is new kernel math).
 
 ## 3. The critical path
 
@@ -26,23 +28,27 @@ Status: a plan; Wave 1 is running. The owner lifted the cost and process limits 
 
 Items 1 and 2 decide whether 3 is possible; the reader boundary and the inventory behind it do not depend on them, so they start now.
 
-## 4. Wave 1 (A, C, D1, D2 running; B next; frozen commit `cc14690`)
+## 4. Wave 1 (done, merged, pushed as `ec53e9d`) and the first Wave 2 runs
 
-| Agent | Model  | Question                                                                                                                                                                                                                                                                                          | Output                                                |
-| ----- | ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------- |
-| A     | Opus   | What makes `sigD` and `sigB` step (shared input at the 12-inch key? our width rule? the authored panel)? Fix at the cause if ours; discriminate law-following from fill amplification on the Funboard; rays reading                                                                               | `rounds/a/RESULT.md`, branch `s-a`                    |
-| B     | Opus   | Formulation: must the ring fit height and slope laws at all, or should it take its foot rows and slopes from the fills (G1 by shared control rows)? Revised Q1 to Q3; one recommendation per outcome of A; how it meets the fill's u-coupling and a frozen-K preview; the experiment that decides | `docs/design/clean-ends-formulation.md`, branch `s-b` |
-| C     | Sonnet | Zoo smoke on all nine fixtures; the notch heights probe on the no-trim map (a measurement for the owner's notch decision, which stays "trim the notch only" until the owner says otherwise)                                                                                                       | `rounds/c/`, branch `s-c`                             |
-| D1    | Sonnet | Read-only inventory of production consumers, the Patches view, STEP path, guards; the SurfaceModel interface and the slicing of Phase 1b and the swap                                                                                                                                             | `docs/design/swap-inventory.md`, branch `s-d1`        |
-| D2    | Sonnet | Profile of the compile: call counts, per-stage shares and scaling first; absolute times only as provisional while other agents run (the feasibility verdict waits for a quiet re-run)                                                                                                             | `docs/design/compile-perf.md`, branch `s-d2`          |
+| Agent | Model  | Result                                                                                                              | Where                                   |
+| ----- | ------ | ------------------------------------------------------------------------------------------------------------------- | --------------------------------------- |
+| A     | Opus   | The steps are authored creases; no fix is ours to build; the carry arm still misses at x 0.5 and x 2                | `clean-ends.md` 13.5, `rounds/a`        |
+| B     | Opus   | Fill-first formulation note; one recommendation per outcome of A                                                    | `clean-ends-formulation.md`, `rounds/b` |
+| C     | Sonnet | Zoo: six of nine run; the no-trim notch fails its gates, so the trim stands                                         | `clean-ends.md` 13.6, `rounds/c`        |
+| D1    | Sonnet | Swap inventory, interface proposal, slices 1b-0a to 1b-6 and S0 to S4                                               | `swap-inventory.md`, `rounds/d1`        |
+| D2    | Sonnet | Compile profile; quiet re-run confirms 1.4 to 2.5 s                                                                 | `compile-perf.md`, `rounds/d2`          |
+| E     | Sonnet | Fill-first premise test (`ties: 'g0'`): the tie was the cause; the free ends remain; rules 2 and 3 trip at the ends | `clean-ends.md` 13.7, `rounds/e`        |
+| F     | Sonnet | Running: the Funboard tail at fine resolution, per-crossing fit scores, rule 3 against today's rays                 | `rounds/f`, branch `s-f`                |
 
-## 5. Wave 2 (chosen by Wave 1; each item needs its own falsifier)
+Spend: Wave 1 cost about $31 of list price in 28 minutes (five agents in parallel) and hit the 5-hour limit; one window holds roughly $22 to $30 shared by every agent, so work is now sequenced by what decides the most (section 5).
 
-- Ends: the fix A or B points to, run on all three round boards and then on the notched boards; the fill's u-coupling (the end-seam curvature jump grows about 4 times per refinement doubling; a formulation note first); fill refinement from the seam angle (Q2); blend length from the plan map (Q3, owner's call for its second use of `apexRatio`).
-- Notches: build the owner's choice (one deck and one bottom, trimmed by the notch) on the notched boards, then the OpenCascade read of the notched solid. If C's no-trim heights probe passes every row, that goes to the owner as a question (section 7); it does not change the build.
-- Zoo: the asymmetric halves (a ring that joins the two ends without mirroring), pin and bat tails, the contour kinds the app offers today.
-- Performance: the architecture D2 proposes, as a prototype with its own gate (drag p99, compile warm).
-- Production: Phase 1b slices from D1's inventory, in parallel where the readers are disjoint; the clean engine package; the worker; the swap behind a flag and compared with the old engine by hashes; then deletion.
+## 5. Wave 2, in the order that decides the most (each item has its falsifier written first)
+
+1. **Ends (running: F).** Resolution or formulation gap at the free ends? If resolution: rung 2 (the ring reads the fill's foot height and slope; U refined from height residuals, Q1'). If a gap: a short Opus spec for the end slope and the rank-1 corners before any code.
+2. **Geom: re-solve with new data against a kept factor** (40 to 60 lines, bit-identical to a fresh prepare, tests). It does not depend on the formulation, and it decides whether the 30 ms drag is reachable (ring and fills are per-column solves; preparing one costs twelve solves).
+3. **Cleanups of the compile** (loop builder called once, report-only work off the product path): proven bit-identical by the control-array fingerprints.
+4. **Production proof harness** (1b-0a digests, 1b-0b workspace hashes), then the D readers off the engine (1b-1); these do not wait for the ends.
+5. **Notched ends** (an Opus note for the trimmed route: walls reading a trimmed fill), the bottom-feature and asymmetric reference, the plane section (new kernel math, a note first).
 
 ## 6. Gates (what "done" means for each stage)
 
@@ -50,6 +56,13 @@ Items 1 and 2 decide whether 3 is possible; the reader boundary and the inventor
 - Speed: drag to pixels at most 30 ms (p99), compile warm at most 10 ms, or the measured floor and the owner's decision.
 - Production: lint, typecheck, test, build and both e2e suites green; characterization snapshots unchanged for refactors; canvas hashes unchanged where nothing should look different; docs registry entries for every user-visible piece.
 
-## 7. The owner's calls (none blocks Wave 1; asked once, together, when a decision is next on the path)
+## 7. The owner's calls
 
-The notch route (the owner chose "trim the notch only"; reopened only if C's no-trim heights probe passes every row); G2 or G1 across seams; the bottom's tuck strip (about 0.15 cm); the stringer crease; constant versus per-column lambda; what to accept inside `cornerZone`; the STEP pcurve policy; the panel gates against the mesh-ray gates for thickness rows (the ring-only rows against the rays); gating a data-limited law on its surface effect; the zoo and handles (decisions 6 and 7); the hard-edge floor (decision 5); `.brd` export (decision 2); licence and wording (decision 3); the plan-map speed row (a second use of `apexRatio`); the archive tag push; cleaning the scratch worktrees.
+Next on the path, each changes what gets built (sent to the owner on 2026-12-11 with recommendations):
+
+1. The target in the strips beyond the first and last authored station (the panel is the held end station there). Recommend today's mesh rays, the plain reading of "today's tail edge and corner thickness".
+2. The authored creases (the fixtures' non-collinear station knots, `smooth: false`). Recommend that the clean model rounds them (about 4e-3 cm of height) and that slope laws are judged by their height effect, not by a pointwise gradient.
+3. The speed target. Recommend replacing "compile at most 10 ms warm" by "drag at most 30 ms p99 by frozen-K local re-solve, exact rebuild on release in a worker"; the drag figure is unbuilt.
+4. The zoo the swap must carry (fish, swallow, asymmetric are refused today). Recommend all nine.
+
+Later: the notch route (the owner chose "trim the notch only"; C's no-trim probe failed its gates, so it stands); G2 or G1 across seams; the bottom's tuck strip (about 0.15 cm); the stringer crease; constant versus per-column lambda; what to accept inside `cornerZone`; the STEP pcurve policy; the panel gates against the mesh-ray gates for the ring-only thickness rows; handles (decision 7); the hard-edge floor (decision 5); `.brd` export (decision 2); licence and wording (decision 3); the plan-map speed row (a second use of `apexRatio`); the archive tag push; cleaning the scratch worktrees.

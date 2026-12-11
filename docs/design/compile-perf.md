@@ -5,6 +5,8 @@ build of `clean-hash.measure.test.ts`) spend its time, how does it scale, what d
 keep "fast edits" (`one-model-plan.md` section 7: drag to pixels at most 30 ms at p99, compile at most 10 ms warm)?
 Tags: **(M)** measured, **(A)** argued from code or from measured numbers, **(P)** proposal.
 
+**Quiet re-run (2026-12-11 21:01 UTC, load 0.4 to 0.9, all agents idle, merged tree `ec53e9d`; `rounds/d2/quiet-20261211-210110`).** Warm compile in plain Node, best of 3, default / construction-only route: Shortboard 1.82 s / 1.36 s, Funboard 1.61 s / 1.39 s, Longboard 2.48 s / 1.77 s: 140 to 250 times the 10 ms target; the figures of section 0 stand. The bundle's control arrays still equal round 1's frozen fingerprint on all three boards, which also proves that the merged tree (rounds A, C and E, including the hand-resolved overlap in `clean-heights.ts`) leaves the default output bit-identical. The loop builder's lfs loop alone: 1517 ms in the test runner against 237 ms with the constants read once (spacing 0.05). The 30 ms drag target is still unmeasured.
+
 **Every absolute time here is PROVISIONAL.** Other agents ran heavy jobs on the same 4 CPUs; each timing carries the
 1-minute load average it was taken at. What contention does not distort comes first (section 1): call counts, shares by
 count, scaling, what an edit invalidates. The feasibility verdict is **to be confirmed by a quiet re-run** (section 6).
