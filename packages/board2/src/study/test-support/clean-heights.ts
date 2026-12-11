@@ -75,6 +75,14 @@ export interface HeightsOptions {
   /** The plan map's end blends' reach (cm; clean-fills.ts's `FillStudy.blend`), `FILL_BLEND` if omitted: a study's switch. */
   readonly blend?: number;
   /**
+   * The notch plan map's hook (clean-notch.ts; docs/design/clean-ends.md, section 12.2): the tail fill corner's s on K,
+   * in place of the outline's last 45-degree point (clean-fills.ts's `FillStudy.tailCorner`). On a notched tail the
+   * fill's tail edge is then the ring's foot from that corner round the wing tip, the walls and the crotch.
+   */
+  readonly tailCorner?: number;
+  /** The tail end blend's reach (cm; `FillStudy.tailBlend`), `blend`'s if omitted: 3 notch depths on a notched tail. */
+  readonly tailBlend?: number;
+  /**
    * Split every U span that starts within `reach` cm (of outline, from the corner) of either end
    * into `factor` equal spans, by knot insertion into the
    * plan map, the foot row and the row laws. The plan, G0 and the seams' parametrisation are
@@ -171,6 +179,8 @@ export interface Heights {
   readonly stringerTarget: number;
   /** The column solves: constraint rows, independent rows, largest constraint residual (cm). */
   readonly columns: { readonly rows: number; readonly rank: number; readonly residual: number };
+  /** The row height laws' largest held-out and fitted-sample errors (cm; clean-fills.ts's `Fill.lawHeld` and `lawFit`). */
+  readonly law: { readonly held: number; readonly fit: number };
   readonly ms: number;
 }
 
@@ -266,7 +276,12 @@ export function heightsOf(band: NurbsSurface, O: NurbsCurve<2>, o: HeightsOption
     gs: o.gs,
     height: o.height,
     halfLength: o.halfLength,
-    study: { ties: 'plan', ...(o.blend !== undefined ? { blend: o.blend } : {}) },
+    study: {
+      ties: 'plan',
+      ...(o.blend !== undefined ? { blend: o.blend } : {}),
+      ...(o.tailCorner !== undefined ? { tailCorner: o.tailCorner } : {}),
+      ...(o.tailBlend !== undefined ? { tailBlend: o.tailBlend } : {}),
+    },
   });
   const { sN, sT } = base;
   const refine = o.refine ?? { factor: FILL_REFINE, reach: FILL_REFINE_REACH };
@@ -546,6 +561,7 @@ export function heightsOf(band: NurbsSurface, O: NurbsCurve<2>, o: HeightsOption
     redundancy,
     stringerTarget,
     columns: { rows: prep.value.constraintCount, rank: prep.value.rank, residual },
+    law: { held: base.lawHeld, fit: base.lawFit },
     ms: performance.now() - t0,
   };
 }

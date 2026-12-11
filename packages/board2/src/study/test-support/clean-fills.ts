@@ -106,6 +106,14 @@ export interface FillOptions {
 export interface FillStudy {
   /** The end blends' reach (cm), `FILL_BLEND` if omitted; 0 turns them off. */
   readonly blend?: number;
+  /**
+   * The tail fill corner's s on K, in place of the outline's last 45-degree point (`fillCorners`): the notch plan
+   * map's hook (clean-notch.ts; docs/design/clean-ends.md, section 12.2), where the corner is the wing-tip fillet's
+   * point at which the fill's own foot heads -135 degrees and the tail edge is the notch chain. Omitted: today's.
+   */
+  readonly tailCorner?: number;
+  /** The tail end blend's reach (cm), `blend`'s (or `FILL_BLEND`) if omitted: 3 notch depths on a notched tail. */
+  readonly tailBlend?: number;
   /** `'plan'`: the net is the plan map's exact controls with the authored height, no ties; `'w'`: every column from the column solve with the w-ties (no u-ties, no corner blocks); `'wu'`: the design without the corner blocks; `'all'`: the design. */
   readonly ties?: 'plan' | 'w' | 'wu' | 'all';
   /** 1: the ties fix the first derivative only (row 2 and columns 2 and nu - 3 from the column solves, each corner block P11 alone); 2: the design. */
@@ -322,7 +330,8 @@ function refinedTo(points: Float64Array, from: number[], to: ClampedBasis): Floa
  * deck or tuck foot, with the outline `O` for the corners (module comment).
  */
 export function fillOf(band: NurbsSurface, O: NurbsCurve<2>, o: FillOptions): Fill {
-  const [sN, sT] = fillCorners(O);
+  const [sN, sTOutline] = fillCorners(O);
+  const sT = o.study?.tailCorner ?? sTOutline;
   const end = o.which === 'deck' ? 'start' : 'end';
   const sigma = o.which === 'deck' ? -1 : 1;
   const [noseP, rest] = splitSurface(band, 'u', sN);
@@ -394,11 +403,12 @@ export function fillOf(band: NurbsSurface, O: NurbsCurve<2>, o: FillOptions): Fi
   const greville = (i: number): number => (U.knots[i + 1]! + U.knots[i + 2]! + U.knots[i + 3]!) / 3;
   const st = o.study ?? {};
   const reach = st.blend ?? FILL_BLEND;
+  const tailReach = st.tailBlend ?? reach;
   const ties = st.ties ?? 'all';
   const order = st.tangentRow1 === true ? 1 : (st.order ?? 2);
-  const blendAt = (ds: number): number => (reach > 0 ? step((ds * o.halfLength) / reach) : 0);
-  const alpha = Float64Array.from({ length: nu }, (_, i) => blendAt(sT - greville(i)));
-  const beta = Float64Array.from({ length: nu }, (_, i) => blendAt(greville(i) - sN));
+  const blendAt = (ds: number, r: number): number => (r > 0 ? step((ds * o.halfLength) / r) : 0);
+  const alpha = Float64Array.from({ length: nu }, (_, i) => blendAt(sT - greville(i), tailReach));
+  const beta = Float64Array.from({ length: nu }, (_, i) => blendAt(greville(i) - sN, reach));
   const cT = makeCurve({ dim: 3, basis: W, points: Ct });
   const cN = makeCurve({ dim: 3, basis: W, points: Cn });
   const coons = (i: number, w: number): [number, number] => {
