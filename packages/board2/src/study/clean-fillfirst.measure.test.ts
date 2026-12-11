@@ -40,6 +40,7 @@ import {
   xLine,
 } from './test-support/clean-fillfirst';
 import type { FootRead } from './test-support/clean-fillfirst';
+import { CROSSINGS } from './test-support/clean-fillfirst-ladder';
 import { boardRunOf, msgOf, seamsCacheOf, sinkOf, vizGroups } from './test-support/clean-run';
 import type { BoardRun } from './test-support/clean-run';
 import { fillRows, pairRows } from './test-support/clean-rows';
@@ -52,26 +53,6 @@ type Which = 'deck' | 'bottom';
 const SIDES: readonly Which[] = ['deck', 'bottom'];
 /** The foot's x (cm) of the tail table. */
 const TAIL_X = [0.32, 0.5, 1, 2, 3];
-/** Where the foot crosses an authored station's crease (agent A's rounds/a/t1 and t2); `extra` is not in the brief's list. */
-const CROSSINGS: Record<string, { which: Which; x: number; extra?: true }[]> = {
-  shortboard: [
-    { which: 'deck', x: 0.77 },
-    { which: 'deck', x: 9.5 },
-    { which: 'bottom', x: 33.5 },
-    { which: 'bottom', x: 158.7 },
-  ],
-  funboard: [
-    { which: 'bottom', x: 34.3 },
-    { which: 'bottom', x: 226.4 },
-    { which: 'deck', x: 226.4, extra: true },
-    { which: 'deck', x: 0.865, extra: true },
-  ],
-  longboard: [
-    { which: 'bottom', x: 34.2 },
-    { which: 'deck', x: 272.15 },
-  ],
-};
-
 const build = (run: BoardRun, which: Which, refine?: number): Heights =>
   heightsOf(run.band, run.rr.pb.O, {
     ...run.base(which),

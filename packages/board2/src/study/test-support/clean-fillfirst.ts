@@ -43,6 +43,23 @@ export interface FootRead {
   readonly side: boolean;
 }
 
+/** A fill's point and its plan gradient (dz/dx, dz/dy) at (u, w); the stringer's left side at w = 1/2. */
+export function gradientAt(
+  S: Heights['surface'],
+  u: number,
+  w: number,
+): { x: number; y: number; z: number; gx: number; gy: number } {
+  const dv = surfaceDerivatives(S, u, w, 1, w >= 0.5 - 1e-12 ? { v: 'left' } : undefined);
+  const det = dv.Su.x * dv.Sv.y - dv.Su.y * dv.Sv.x;
+  return {
+    x: dv.S.x,
+    y: dv.S.y,
+    z: dv.S.z,
+    gx: (dv.Su.z * dv.Sv.y - dv.Su.y * dv.Sv.z) / det,
+    gy: (dv.Su.x * dv.Sv.z - dv.Su.z * dv.Sv.x) / det,
+  };
+}
+
 /** The foot reader of one fill on one board's run. */
 export function footReader(run: BoardRun, F: Heights): (s: number) => FootRead {
   const { sN, sT } = F;
@@ -57,35 +74,38 @@ export function footReader(run: BoardRun, F: Heights): (s: number) => FootRead {
   return (s) => {
     const side = s >= sN && s <= sT;
     const [u, w] = s < sN ? [sN, (sN - s) / (2 * sN)] : s > sT ? [sT, (s - sT) / (2 * aT)] : [s, 0];
-    const dv = surfaceDerivatives(S, u, w, 1, w >= 0.5 - 1e-12 ? { v: 'left' } : undefined);
-    const det = dv.Su.x * dv.Sv.y - dv.Su.y * dv.Sv.x;
-    const gx = (dv.Su.z * dv.Sv.y - dv.Su.y * dv.Sv.z) / det;
-    const gy = (dv.Su.x * dv.Sv.z - dv.Su.z * dv.Sv.x) / det;
+    const q = gradientAt(S, u, w);
     const t = curveDerivatives(O, s, 1)[1]!;
     const l = Math.hypot(t.x, t.y);
     const [nx, ny] = [-t.y / l, t.x / l];
-    run.sec.panel(F.which, dv.S.x, dv.S.y, G);
+    run.sec.panel(F.which, q.x, q.y, G);
     const p1 = side ? surfacePoint(S, u, w1) : surfacePoint(S, s < sN ? u1 : uN, w);
     return {
       s,
-      x: dv.S.x,
-      y: dv.S.y,
-      fill: -(gx * nx + gy * ny),
+      x: q.x,
+      y: q.y,
+      fill: -(q.gx * nx + q.gy * ny),
       panel: -(G[1]! * nx + G[2]! * ny),
       law: curvePoint(law, s) as number,
-      e: dv.S.z - H(dv.S.x, dv.S.y),
-      d: Math.hypot(p1.x - dv.S.x, p1.y - dv.S.y),
+      e: q.z - H(q.x, q.y),
+      d: Math.hypot(p1.x - q.x, p1.y - q.y),
       r: p1.z - H(p1.x, p1.y),
-      corner: nearCorner(F, dv.S.x, dv.S.y),
+      corner: nearCorner(F, q.x, q.y),
       side,
     };
   };
 }
 
-/** The foot read every `step` cm of the half outline (`run.half` long), s = 0 to 1. */
-export function footSeries(read: (s: number) => FootRead, half: number, step = 0.01): FootRead[] {
+/** The foot read every `step` cm of the half outline (`run.half` long), s = `s0` (0 by default) to 1. */
+export function footSeries(
+  read: (s: number) => FootRead,
+  half: number,
+  step = 0.01,
+  s0 = 0,
+): FootRead[] {
   const n = Math.round(half / step);
-  return Array.from({ length: n + 1 }, (_, k) => read(k / n));
+  const k0 = Math.floor(s0 * n);
+  return Array.from({ length: n + 1 - k0 }, (_, k) => read((k + k0) / n));
 }
 
 /** The s at which the foot's x crosses `x0`, from the tail tip toward the nose; null if it never does. */
@@ -144,6 +164,8 @@ export interface LawFit {
   readonly over: number;
   readonly entries: number;
   readonly places: string[];
+  /** The error at every entry (empty if the fit was refused). */
+  readonly err: readonly number[];
   readonly error?: string;
 }
 
@@ -192,6 +214,7 @@ export function fitSlope(
       over: err.filter((v) => v > CLEAN_BUDGET.lawFit).length,
       entries: m,
       places: places.slice(0, 8).map((p) => p.text),
+      err,
     };
   } catch (e) {
     return {
@@ -199,6 +222,7 @@ export function fitSlope(
       over: NaN,
       entries: m,
       places: [],
+      err: [],
       error: e instanceof Error ? e.message : String(e),
     };
   }
