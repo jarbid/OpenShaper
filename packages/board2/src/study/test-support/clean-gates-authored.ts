@@ -173,7 +173,7 @@ function planCrossings(
 }
 
 /**
- * The fill against the authored height: E6 by station (corner zones included), the body, the profile by
+ * The fill against the authored height: E6 by station `xs` (default `STATIONS`; corner zones included), the body, the profile by
  * depth. A station that no sample of the u grid falls in is read at its own x (its line says `points
  * read at the station's own x`), never left at 0 samples; a station that has grid samples is read as before.
  */
@@ -182,6 +182,7 @@ export function againstAuthored(
   H: Height,
   xTip: number,
   half: number,
+  xs: readonly number[] = STATIONS,
 ): { lines: string[]; body: number; stations: { name: string; max: number }[] } {
   const us = uGrid(F.sN, F.sT, 1200);
   const ws: number[] = Array.from({ length: 201 }, (_, j) => (0.5 * j) / 200);
@@ -217,8 +218,8 @@ export function againstAuthored(
     return d;
   };
   const stations: [string, number][] = [
-    ...STATIONS.map((d): [string, number] => [`tail x ${d}`, d]),
-    ...STATIONS.map((d): [string, number] => [`nose tip - ${d}`, xTip - d]),
+    ...xs.map((d): [string, number] => [`tail x ${d}`, d]),
+    ...xs.map((d): [string, number] => [`nose tip - ${d}`, xTip - d]),
   ];
   const st = stations.map(() => ({ max: 0, n: 0, corner: 0 }));
   let body = 0;

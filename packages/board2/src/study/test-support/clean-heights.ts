@@ -30,8 +30,16 @@
  * - **The interior.** Each interior column's remaining heights: geom's fair solve in w (bending,
  *   parametric), through the contour rows' law heights (clean-fills.ts's row laws) and the
  *   stringer rows, rows 0 and 1 and their mirrors held.
+ * - **`ties: 'g0'`** (a study's option, docs/design/clean-ends-formulation.md section 9; never a default).
+ *   The fill is tied to the ring by G0 only: rows 0 and nw - 1 and columns 0 and nu - 1 stay the ring's
+ *   heights, and nothing reads a slope of the ring or of the authored panel. No row 1 and no end column 1
+ *   are collocated: every column 1 to nu - 2 goes through the fair solve with no derivative row at the
+ *   feet, through one more height row (the same construction as the contour rows, on the same U0, then
+ *   the same knot insertions) at w = gw(1), W's first interior Greville point, and its mirror. The
+ *   fill's slope at the foot is then whatever its heights imply.
  */
 import {
+  approximateCurve,
   curvePoint as curvePointOf,
   makeCurve,
   makeDofMap,
@@ -41,6 +49,7 @@ import {
   refineKnotsSurface,
   solveFairInto,
   surfaceDerivatives,
+  surfacePoint,
 } from '@openshaper/geom';
 import type {
   Basis,
@@ -49,7 +58,8 @@ import type {
   NurbsCurve,
   NurbsSurface,
 } from '@openshaper/geom';
-import { FILL_REFINE, FILL_REFINE_REACH, fillOf } from './clean-fills';
+import { LAW_BEND } from './clean-curves';
+import { FILL_LAW_SAMPLES, FILL_REFINE, FILL_REFINE_REACH, fillOf } from './clean-fills';
 import type { FillWhich } from './clean-fills';
 
 /** A refinement factor: the same at both ends, or per end. */
@@ -72,6 +82,8 @@ export interface HeightsOptions {
   readonly stringer?: 'smooth' | 'authored';
   /** Which chains are solved first at the corners (module comment); default `'rows'`. */
   readonly first?: 'rows' | 'columns';
+  /** How the fill meets the ring (module comment): `'g1'` (the default) or `'g0'`. */
+  readonly ties?: 'g1' | 'g0';
   /** The plan map's end blends' reach (cm; clean-fills.ts's `FillStudy.blend`), `FILL_BLEND` if omitted: a study's switch. */
   readonly blend?: number;
   /**
@@ -181,10 +193,12 @@ export interface Heights {
   readonly columns: { readonly rows: number; readonly rank: number; readonly residual: number };
   /** The row height laws' largest held-out and fitted-sample errors (cm; clean-fills.ts's `Fill.lawHeld` and `lawFit`). */
   readonly law: { readonly held: number; readonly fit: number };
+  /** `ties: 'g0'` only: the extra height row's w, and its law's fit and held-out errors (cm). */
+  readonly extraRow?: { readonly w: number; readonly fit: number; readonly held: number };
   readonly ms: number;
 }
 
-const greville = (b: Basis, i: number): number =>
+export const greville = (b: Basis, i: number): number =>
   (b.knots[i + 1]! + b.knots[i + 2]! + b.knots[i + 3]!) / 3;
 
 /**
@@ -298,6 +312,7 @@ export function heightsOf(band: NurbsSurface, O: NurbsCurve<2>, o: HeightsOption
   const zRows =
     ins.length > 0 ? base.frame.zRows.map((z) => refined(U0, 1, z, ins)) : base.frame.zRows;
   const vFoot = o.which === 'deck' ? 1 : 3;
+  const g0 = (o.ties ?? 'g1') === 'g0';
 
   // the plan, fixed: the plan map's controls with z = 0, for its partials
   const xy = new Float64Array(nu * nw * 3);
@@ -465,7 +480,9 @@ export function heightsOf(band: NurbsSurface, O: NurbsCurve<2>, o: HeightsOption
       }
     }
   };
-  if (rowsFirst) {
+  if (g0) {
+    // G0 only: no collocation chain at the feet (module comment)
+  } else if (rowsFirst) {
     solveRow();
     solveCol('nose');
     solveCol('tail');
@@ -500,13 +517,65 @@ export function heightsOf(band: NurbsSurface, O: NurbsCurve<2>, o: HeightsOption
   const rowW = base.rowW;
   const m = (rowW.length - 1) / 2;
   const zOf = (i: number, k: number): number => zRows[k <= m ? k : 2 * m - k]![i]!;
-  const cons: LinearConstraint[] = [
-    { kind: 'point', t: 0, value: 0 },
-    { kind: 'derivative', t: 0, order: 1, value: 0 },
-    ...rowW.map((t) => ({ kind: 'point' as const, t, value: 0 })),
-    { kind: 'point', t: 1, value: 0 },
-    { kind: 'derivative', t: 1, order: 1, value: 0 },
-  ];
+  // `ties: 'g0'`: one more height row at w = gw(1) and its mirror, the contour rows' construction (module comment)
+  const wE = gw(1);
+  const wEm = gw(nw - 2);
+  let zE: Float64Array | null = null;
+  let extraRow: Heights['extraRow'];
+  if (g0) {
+    const params: number[] = [];
+    for (let k = 3; k < U0.knots.length - 4; k++) {
+      const a = U0.knots[k]!;
+      const b = U0.knots[k + 1]!;
+      if (b > a)
+        for (let q = 0; q < FILL_LAW_SAMPLES; q++)
+          params.push(a + ((b - a) * q) / FILL_LAW_SAMPLES);
+    }
+    params.push(sT);
+    const z = params.map((s) => {
+      const p = surfacePoint(plan, s, wE);
+      return o.height(p.x, p.y);
+    });
+    const used = (k: number): boolean => k % 2 === 0 || k === params.length - 1;
+    const r = approximateCurve(
+      z.filter((_, k) => used(k)),
+      1,
+      {
+        params: params.filter((_, k) => used(k)),
+        knots: U0.knots,
+        fairness: { bend: LAW_BEND },
+      },
+    );
+    if (!r.ok)
+      throw new Error(`heightsOf: extra row law: ${r.issues.map((i) => i.message).join('; ')}`);
+    let [fit, held] = [0, 0];
+    params.forEach((s, k) => {
+      const e = Math.abs((curvePointOf(r.value.curve, s) as number) - z[k]!);
+      if (used(k)) fit = Math.max(fit, e);
+      else held = Math.max(held, e);
+    });
+    const c0 = Float64Array.from(
+      { length: U0.count },
+      (_, i) => r.value.curve.cw[2 * i]! / r.value.curve.cw[2 * i + 1]!,
+    );
+    zE = ins.length > 0 ? refined(U0, 1, c0, ins) : c0;
+    extraRow = { w: wE, fit, held };
+  }
+  const cons: LinearConstraint[] = g0
+    ? [
+        { kind: 'point', t: 0, value: 0 },
+        { kind: 'point', t: wE, value: 0 },
+        ...rowW.map((t) => ({ kind: 'point' as const, t, value: 0 })),
+        { kind: 'point', t: wEm, value: 0 },
+        { kind: 'point', t: 1, value: 0 },
+      ]
+    : [
+        { kind: 'point', t: 0, value: 0 },
+        { kind: 'derivative', t: 0, order: 1, value: 0 },
+        ...rowW.map((t) => ({ kind: 'point' as const, t, value: 0 })),
+        { kind: 'point', t: 1, value: 0 },
+        { kind: 'derivative', t: 1, order: 1, value: 0 },
+      ];
   if (sigma !== null)
     for (const side of [c - 1, c + 1])
       cons.push({
@@ -530,15 +599,19 @@ export function heightsOf(band: NurbsSurface, O: NurbsCurve<2>, o: HeightsOption
   const vals = new Float64Array(3 * cons.length);
   const col = new Float64Array(nw * 2);
   let residual = 0;
-  for (let i = 2; i < nu - 2; i++) {
+  for (let i = g0 ? 1 : 2; i < (g0 ? nu - 1 : nu - 2); i++) {
     const z0 = Z[at(i, 0)]!;
-    const d1 = (3 / hw) * (Z[at(i, 1)]! - z0);
-    const v = [z0, d1, ...rowW.map((_, k) => zOf(i, k)), z0, -d1];
+    let v: number[];
+    if (g0) v = [z0, zE![i]!, ...rowW.map((_, k) => zOf(i, k)), zE![i]!, z0];
+    else {
+      const d1 = (3 / hw) * (Z[at(i, 1)]! - z0);
+      v = [z0, d1, ...rowW.map((_, k) => zOf(i, k)), z0, -d1];
+    }
     if (sigma !== null) v.push(-(hl / 3) * sigma[i]!, -(hr / 3) * sigma[i]!);
     v.forEach((x, k) => (vals[3 * k] = x));
     const rep = solveFairInto(prep.value, vals, col);
     residual = Math.max(residual, rep.constraintResidual);
-    for (let j = 2; j < nw - 2; j++) Z[at(i, j)] = col[2 * j]!;
+    for (let j = g0 ? 1 : 2; j < (g0 ? nw - 1 : nw - 2); j++) Z[at(i, j)] = col[2 * j]!;
   }
 
   const pts = new Float64Array(nu * nw * 3);
@@ -562,6 +635,7 @@ export function heightsOf(band: NurbsSurface, O: NurbsCurve<2>, o: HeightsOption
     stringerTarget,
     columns: { rows: prep.value.constraintCount, rank: prep.value.rank, residual },
     law: { held: base.lawHeld, fit: base.lawFit },
+    ...(extraRow !== undefined ? { extraRow } : {}),
     ms: performance.now() - t0,
   };
 }
