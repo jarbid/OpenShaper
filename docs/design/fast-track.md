@@ -1,6 +1,6 @@
 # Fast track to the clean engine (plan of 2026-12-11)
 
-Status: a plan; Wave 1 is done and Wave 2 has begun (F done). The owner lifted the cost and process limits on 2026-12-11 ("no restrictions, no worries about cost, but no waste"), which replaces the economy rules of the 2026-12-10 audit (fresh agent per round, 60 tool calls, one stream at a time, approval per round). Tags: M measured, A argued, P proposal.
+Status: a plan; Wave 1 is done; Wave 2 is running (F done; G, H and P0 started 2026-12-12 after the owner's "Go"). The owner lifted the cost and process limits on 2026-12-11 ("no restrictions, no worries about cost, but no waste"), which replaces the economy rules of the 2026-12-10 audit (fresh agent per round, 60 tool calls, one stream at a time, approval per round). Tags: M measured, A argued, P proposal.
 
 ## 1. How we work now
 
@@ -39,6 +39,9 @@ Items 1 and 2 decide whether 3 is possible; the reader boundary and the inventor
 | D2    | Sonnet | Compile profile; quiet re-run confirms 1.4 to 2.5 s                                                                 | `compile-perf.md`, `rounds/d2`          |
 | E     | Sonnet | Fill-first premise test (`ties: 'g0'`): the tie was the cause; the free ends remain; rules 2 and 3 trip at the ends | `clean-ends.md` 13.7, `rounds/e`        |
 | F     | Sonnet | Done (13.8): the existing refine is the wrong ladder; refit on refined U 0.449 to 0.018; finer than F 16 worsens    | `clean-ends.md` 13.8, `rounds/f`        |
+| G     | Opus   | Running: the end-treatment spec (fill-first, the ring reads the fill, the rung-2 falsifier)                         | `clean-ends-spec.md`, `rounds/g`        |
+| H     | Sonnet | Running: geom re-solve with new data values against a kept factor, then the frozen-K drag floor                     | `solver-redata.md`, `rounds/h`          |
+| P0    | Sonnet | Running: slice 1b-0a, digests of today's production engine on the nine fixtures (test files only)                   | `rounds/p0`, branch `s-p0`              |
 
 Spend: Wave 1 cost about $31 of list price in 28 minutes (five agents in parallel) and hit the 5-hour limit; one window holds roughly $22 to $30 shared by every agent, so work is now sequenced by what decides the most (section 5).
 
@@ -52,13 +55,13 @@ Spend: Wave 1 cost about $31 of list price in 28 minutes (five agents in paralle
 
 ## 6. Gates (what "done" means for each stage)
 
-- Surface: every judged row on the nine-board zoo met, or the unmet row named as an owner decision with its numbers; no fold; G0 to 1e-9; G1 within 0.05 degrees outside cornerZone; E6, body and thickness within their budgets against the authored panels; today's mesh rays are reported beside every such row and gate nothing until the owner decides (section 7); one valid solid by OpenCascade.
-- Speed: drag to pixels at most 30 ms (p99), compile warm at most 10 ms, or the measured floor and the owner's decision.
+- Surface: every judged row on the nine-board zoo met, or the unmet row named as an owner decision with its numbers; no fold; G0 to 1e-9; G1 within 0.05 degrees outside cornerZone; E6, body and thickness within their budgets against the authored panels; in the strips beyond the first and last authored station the target is today's mesh rays, creases are rounded and slope laws are judged by their height effect (the owner's calls of 2026-12-12, section 7); one valid solid by OpenCascade.
+- Speed: drag to pixels at most 30 ms (p99) by frozen-K local re-solve, with the exact rebuild on release in a worker (the owner's call of 2026-12-12; it replaces the warm-compile 10 ms target), or the measured floor and the owner's decision.
 - Production: lint, typecheck, test, build and both e2e suites green; characterization snapshots unchanged for refactors; canvas hashes unchanged where nothing should look different; docs registry entries for every user-visible piece.
 
 ## 7. The owner's calls
 
-Next on the path, each changes what gets built (sent to the owner on 2026-12-11 with recommendations):
+The four calls that change what gets built. Sent to the owner on 2026-12-11 with recommendations; answered on 2026-12-12 with the one word "Go" to the question that asked for approval of all four, read as approving each recommendation (if the owner meant otherwise: items 1 and 2 change what the end spec's gates read, item 3 the speed gate, item 4 the zoo gate):
 
 1. The target in the strips beyond the first and last authored station (the panel is the held end station there). Recommend today's mesh rays, the plain reading of "today's tail edge and corner thickness".
 2. The authored creases (the fixtures' non-collinear station knots, `smooth: false`). Recommend that the clean model rounds them (about 4e-3 cm of height) and that slope laws are judged by their height effect, not by a pointwise gradient.
