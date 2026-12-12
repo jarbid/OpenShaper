@@ -71,6 +71,11 @@ export interface CompileOptions {
   readonly refine?: HeightsOptions['refine'];
   /** Skip what the ring and the fills do not read (module comment). */
   readonly construction?: boolean;
+  /**
+   * Build on this knot vector instead of the own fits' (a frozen-K rebuild, clean-frozen.ts): the own
+   * fits that only decide K are skipped. Implies the construction route.
+   */
+  readonly frozenK?: Construction['K'];
   readonly stage?: Stage;
 }
 
@@ -128,23 +133,33 @@ export function constructionOf(
     readonly k: NonNullable<ProbeOptions['k']>;
     readonly minData: number;
     readonly panelAt: NonNullable<ProbeOptions['panelAt']>;
+    readonly frozenK?: Construction['K'];
   },
   stage: Stage = noStage,
 ): Construction {
   const { today, dense } = src;
   const { fit } = fitEntries(today);
-  const Oown = stage('own outline fit', () => fitOutline(dense, null));
+  const frozen = o.frozenK;
+  const Oown =
+    frozen === undefined ? stage('own outline fit', () => fitOutline(dense, null)) : null;
   const own = new Map<LawName, NurbsCurve<1>>();
   const drivers: LawName[] =
-    o.k === 'all' ? [...LAW_NAMES] : o.k === 'rail' ? ['band', 'tuck'] : [];
+    frozen !== undefined
+      ? []
+      : o.k === 'all'
+        ? [...LAW_NAMES]
+        : o.k === 'rail'
+          ? ['band', 'tuck']
+          : [];
   for (const name of drivers)
     own.set(
       name,
       stage(`own fit ${name}`, () => fitLaw(today.laws[name], today, fit, null, tolOf(name))),
     );
-  const lists: number[][] = [interiorOf(Oown), ...drivers.map((n) => interiorOf(own.get(n)!))];
+  const lists: number[][] =
+    Oown === null ? [] : [interiorOf(Oown), ...drivers.map((n) => interiorOf(own.get(n)!))];
   const fitParams = fit.map((e) => today.s[e]!);
-  const K = cubicKnots(unionKnots(lists, fitParams, o.minData));
+  const K = frozen ?? cubicKnots(unionKnots(lists, fitParams, o.minData));
   const laws = stage(
     'laws on K',
     () =>
@@ -205,9 +220,21 @@ export function compileOf(board: RailsBoard, o: CompileOptions = {}): Compiled {
   const k = o.k ?? 'rail';
   const minData = o.minData ?? 2;
   const pb: Construction =
-    o.construction === true
+    o.construction === true || o.frozenK !== undefined
       ? st('construction', () =>
-          constructionOf(src, { gs, railTs, tuckTs, k, minData, panelAt }, st),
+          constructionOf(
+            src,
+            {
+              gs,
+              railTs,
+              tuckTs,
+              k,
+              minData,
+              panelAt,
+              ...(o.frozenK !== undefined ? { frozenK: o.frozenK } : {}),
+            },
+            st,
+          ),
         )
       : st('fits and native net', () =>
           probeFrom(src, {
