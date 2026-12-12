@@ -33,10 +33,9 @@
  * first CI run differs in every row at once, suspect that and not the engine, and do not `vitest -u`:
  * compare the `.snap` entries first.
  *
- * Cost (4-core machine, idle): STEP is the only heavy row (about 12 s of 23 s), so it runs on all nine boards
- * only with `DIGESTS_FULL=1` (about 23 s); the default set, which `pnpm test` runs, does it on `STEP_DEFAULT`
- * (a mirror, a notched and the two-sided board) and every other row on all nine (about 14 s). A slice that
- * must leave the STEP bytes of the other six boards unchanged runs the full set.
+ * Cost (4-core machine, idle): about 23 s for the file, of which STEP on the nine boards is about 12 s, and
+ * no environment flag: `pnpm test` proves every STEP output, which a slice that wraps `railsStep` needs. If
+ * CI time ever has to give, gate the STEP rows (the only heavy ones) and say so here.
  */
 import { reviveRails, type RailsBoard } from '@openshaper/board2';
 import { paperSizeById, type BoardPdf1to1Options } from '@openshaper/export';
@@ -62,8 +61,6 @@ import {
   type SectionProbe,
 } from './nurbs-protocol';
 
-const FULL = process.env['DIGESTS_FULL'] === '1';
-
 /** The nine boards of the zoo: the four made boards, then the five starter templates. */
 const BOARD_NAMES = [
   'mirror',
@@ -76,9 +73,6 @@ const BOARD_NAMES = [
   'shortboard',
   'swallow-shortboard',
 ] as const;
-
-/** The boards whose STEP runs in the default set: a mirror board, a notched one with a wing tail, and the two-sided one. */
-const STEP_DEFAULT: readonly string[] = ['shortboard', 'swallow', 'asymmetric'];
 
 const FIXTURES = join(
   dirname(fileURLToPath(import.meta.url)),
@@ -335,13 +329,9 @@ describe.each(BOARD_NAMES)('%s', (name) => {
     expect(digests).toMatchSnapshot();
   });
 
-  it.skipIf(!FULL && !STEP_DEFAULT.includes(name))(
-    'exports STEP',
-    () => {
-      const doc = fixture(name);
-      resetCore();
-      expect(digestExport(doc, JOBS['step']!)).toMatchSnapshot();
-    },
-    120_000,
-  );
+  it('exports STEP', () => {
+    const doc = fixture(name);
+    resetCore();
+    expect(digestExport(doc, JOBS['step']!)).toMatchSnapshot();
+  }, 120_000);
 });
