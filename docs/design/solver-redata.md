@@ -75,3 +75,5 @@ right-hand side is 12.8 of it). Ring-column size (nz 111, m 77): prepare + solve
   it would be about 6 ms (A: the right-hand side without its scatter). About a tenth of a refinement pass; opt-in, about 30 lines.
 - P, untested: a knot insertion maps the basis by a local matrix, so the refined Gram is `T' Gram T` and the refined force `T' g`: the 0.66 s of
   assembly need not be repeated per pass. Not bit-identical to a fresh prepare, so an owner call.
+
+**Cost to existing callers (M, plain Node).** The prepared solver now keeps the factor `L` and the data state, which `prepareFairSolver` used to drop: memory of one envelope factor per solver (ring-like problem: 111 unknowns). Prepare time at ring size was about 3 % slower in two interleaved old-against-new runs (1.2195 to 1.2603 ms and 1.2155 to 1.2527 ms); the data-heavy cases were not slower (global fill 0.80 s old, 0.77 s new). Small, but not zero.
