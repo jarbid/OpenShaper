@@ -198,8 +198,20 @@ export { fairnessEnergy } from './solver/fairness';
 export type { FairnessWeights } from './solver/fairness';
 export { makeDofMap } from './solver/dof';
 export type { DofMap, DofRule } from './solver/dof';
-export { fairInfluenceInto, prepareFairSolver, solveFair, solveFairInto } from './solver/solver';
-export type { FairProblem, FairSolver, LinearConstraint, SolveReport } from './solver/solver';
+export {
+  fairInfluenceInto,
+  prepareFairSolver,
+  solveFair,
+  solveFairInto,
+  solveFairRedataInto,
+} from './solver/solver';
+export type {
+  FairProblem,
+  FairRedata,
+  FairSolver,
+  LinearConstraint,
+  SolveReport,
+} from './solver/solver';
 
 // Projection (§6.14; `closestPointOnTrimmed` B2)
 export {

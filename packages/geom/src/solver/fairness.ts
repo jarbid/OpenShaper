@@ -1034,7 +1034,7 @@ export function euclidean(cw: ArrayLike<number>, count: number, dim: number): Fl
   return out;
 }
 
-function sameBasis(a: Basis, b: Basis): boolean {
+export function sameBasis(a: Basis, b: Basis): boolean {
   if (a === b) return true;
   if (a.kind !== b.kind || a.degree !== b.degree || a.count !== b.count) return false;
   if (a.kind === 'periodic' && b.kind === 'periodic' && a.period !== b.period) return false;

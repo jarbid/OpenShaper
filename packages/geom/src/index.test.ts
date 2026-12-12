@@ -193,6 +193,7 @@ const PUBLIC_VALUES: readonly string[] = [
   'skinCurves',
   'solveFair',
   'solveFairInto',
+  'solveFairRedataInto',
   'sphere',
   'splitCurve',
   'splitSurface',

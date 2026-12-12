@@ -158,6 +158,7 @@ import {
   prepareFairSolver,
   solveFair,
   solveFairInto,
+  solveFairRedataInto,
   closestPointOnCurve,
   closestPointOnSurface,
   curveOnSurface,
@@ -1054,6 +1055,12 @@ function cases(seed: number): Case[] {
       name: 'solveFairInto',
       inputs: [S, moved],
       run: () => solveFairInto(solver, moved, new Float64Array(S.cw.length)),
+      frozen: same,
+    },
+    {
+      name: 'solveFairRedataInto',
+      inputs: [S, moved, dof],
+      run: () => solveFairRedataInto(solver, moved, { dof }, new Float64Array(S.cw.length)),
       frozen: same,
     },
     {

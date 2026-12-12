@@ -56,6 +56,12 @@
  * row cannot pull the solution. Only the multipliers change, by
  * `ρ (C′_I z + Γᵀ C′_D z)`, which the solve adds back.
  *
+ * **New values against the kept factor** (`solveFairRedataInto`, docs/design/solver-redata.md):
+ * `K`, its factor, `Y` and `S` read no data value, so new data points `q`, a new reference
+ * `x_ref` (with its DOF map's constants) and new right-hand sides are solved against the
+ * prepared factor. Only `g`, `z₀ = K⁻¹ g′` and `C′ z₀` are recomputed, by prepare's own
+ * loops, so the result equals a fresh prepare and solve bit for bit.
+ *
  * Separable problems (every rule axis-diagonal, every row on one axis) give a
  * `K` that is block-diagonal by axis; RCM numbers the blocks one after the
  * other, so the envelope factor costs what three per-axis factors cost.
@@ -93,7 +99,7 @@ import type {
 } from '../types';
 import { derivedOps } from './dof';
 import type { DerivedOp, DofMap } from './dof';
-import { checkFairness, euclidean, fairnessMatrixOf } from './fairness';
+import { checkFairness, euclidean, fairnessMatrixOf, sameBasis } from './fairness';
 import type { FairnessWeights } from './fairness';
 import { curveLocal, surfaceLocal } from './local';
 
@@ -154,20 +160,68 @@ export interface SolveReport {
   readonly residuals: ReadonlyF64;
 }
 
+/**
+ * New values for a kept factor ({@link solveFairRedataInto}); a field left out keeps the prepared
+ * value. Everything else of the problem (bases, weights, data parameters and weights, stiffness,
+ * fairness, DOF structure, constraint rows) is part of the factor.
+ */
+export interface FairRedata {
+  /** New data values `q` (stride `dim`): required when the problem was prepared with data, refused without. */
+  readonly points?: ArrayLike<number>;
+  /** New reference `x_ref`: a target on the prepared bases and weights. Refused for a `scaled` fairness metric, whose speeds come from the target. */
+  readonly target?: NurbsCurve | NurbsSurface;
+  /** The DOF map of the new target: `makeDofMap(target, the same rules)`; its structure must equal the prepared one. */
+  readonly dof?: DofMap;
+}
+
+/** The data term's rows (the local basis at each data parameter) and weights, kept for new values. */
+interface DataRows {
+  readonly count: number;
+  readonly K: number;
+  readonly idx: Int32Array;
+  readonly val: Float64Array;
+  readonly w: Float64Array;
+}
+
+/** What a solve reads that depends on values: the prepared problem's, or one made by `redataState`. */
+interface DataState {
+  readonly xRef: Float64Array;
+  /** The target's homogeneous net (a coordinate equal to `x_ref` keeps its stored value). */
+  readonly cw0: ReadonlyF64;
+  readonly fixed: ReadonlyF64;
+  readonly derived: readonly DerivedOp[];
+  /** δ-space right-hand side `g` (interleaved) and the objective at `δ = 0`. */
+  readonly g: Float64Array;
+  readonly energy0: number;
+  /** `C_r · x_fixed / ‖C_r‖`. */
+  readonly cfix: Float64Array;
+  readonly z0: Float64Array;
+  /** `C′ z₀`. */
+  readonly cz0: Float64Array;
+}
+
+/** What a kept factor needs to take new values: the factor and the structure of the problem. */
+interface RedataKit {
+  readonly L: Envelope;
+  readonly dof: DofMap;
+  readonly data: DataRows | null;
+  /** The fairness matrix when its energy is on the shape (its force `−F x_ref` depends on the values). */
+  readonly Fm: Csr | null;
+  /** The scaled metric is active: its speeds come from the target's control points. */
+  readonly speedsFromTarget: boolean;
+}
+
 /** The solver's internals (opaque to callers). */
 interface SolverImpl extends FairSolver {
   readonly target: NurbsCurve | NurbsSurface;
   readonly surface: boolean;
   readonly n: number;
   readonly dim: number;
-  readonly xRef: Float64Array;
-  readonly fixed: ReadonlyF64;
+  readonly base: DataState;
+  readonly kit: RedataKit;
   /** `T` with columns renumbered into the factor's order. */
   readonly T: Csr;
   readonly Hs: Csr;
-  /** δ-space right-hand side `g` (interleaved). */
-  readonly g: Float64Array;
-  readonly energy0: number;
   readonly m: number;
   /** Rows: x-space sparse (interleaved indices), unscaled. */
   readonly rowIdx: readonly Int32Array[];
@@ -177,20 +231,15 @@ interface SolverImpl extends FairSolver {
   readonly rowValue: Int32Array;
   readonly rowSrc: Int32Array;
   readonly rowComp: Int32Array;
-  /** `C_r · x_fixed / ‖C_r‖`. */
-  readonly cfix: Float64Array;
   /** C′ rows in z (factor order), scaled. */
   readonly cpIdx: readonly Int32Array[];
   readonly cpVal: readonly Float64Array[];
-  readonly z0: Float64Array;
   /** `Y`, column `k` at `[k·nz, (k+1)·nz)`. */
   readonly Y: Float64Array;
   readonly S: Float64Array;
   readonly F: PivotedCholesky;
   readonly independent: Uint8Array;
-  readonly cz0: Float64Array;
   readonly rho: number;
-  readonly derived: readonly DerivedOp[];
   /** `constraints.length` of the problem (values has 3 per constraint). */
   readonly ncons: number;
   /** The `constraint` tolerance used to classify dependent rows. */
@@ -545,6 +594,124 @@ function factor(
   return { ok: true, L, perm, iperm };
 }
 
+/** The data term at `δ = 0`: adds `Σ ω Aᵀ (q − A x_ref)` to `g`, returns `½ Σ ω |q − A x_ref|²`. */
+function dataForce(
+  d: DataRows,
+  points: ArrayLike<number>,
+  xRef: Float64Array,
+  dim: number,
+  g: Float64Array,
+): number {
+  let energy = 0;
+  const res = [0, 0, 0];
+  for (let k = 0; k < d.count; k++) {
+    const w = d.w[k]!;
+    if (w === 0) continue;
+    const o = k * d.K;
+    // Residual of the reference: q − S_ref(ξ).
+    let r2 = 0;
+    for (let c = 0; c < dim; c++) {
+      let s = 0;
+      for (let a = 0; a < d.K; a++) s += d.val[o + a]! * xRef[d.idx[o + a]! * dim + c]!;
+      res[c] = points[k * dim + c]! - s;
+      r2 += res[c]! * res[c]!;
+    }
+    energy += 0.5 * w * r2;
+    for (let a = 0; a < d.K; a++) {
+      const ia = d.idx[o + a]!;
+      const wa = w * d.val[o + a]!;
+      if (wa === 0) continue;
+      for (let c = 0; c < dim; c++) g[ia * dim + c] = g[ia * dim + c]! + wa * res[c]!;
+    }
+  }
+  return energy;
+}
+
+/** Shape fairness's force `−F x_ref` into `g`; returns `energy0` plus `½ x_refᵀ F x_ref`. */
+function shapeForce(
+  Fm: Csr,
+  xRef: Float64Array,
+  dim: number,
+  g: Float64Array,
+  energy0: number,
+): number {
+  const nr = g.length;
+  const Fx = new Float64Array(nr);
+  csrMulStrided(Fm, xRef, Fx, dim);
+  let energy = energy0;
+  for (let i = 0; i < nr; i++) {
+    g[i] = g[i]! - Fx[i]!;
+    energy += 0.5 * xRef[i]! * Fx[i]!;
+  }
+  return energy;
+}
+
+/** `g − Hs δ_f` with `δ_f = x_fixed − x_ref` (a copy of `g` when `δ_f` is zero). */
+function shiftedForce(
+  Hs: Csr,
+  g: Float64Array,
+  fixed: ReadonlyF64,
+  xRef: Float64Array,
+  dim: number,
+): Float64Array {
+  const nr = g.length;
+  const df = new Float64Array(nr);
+  let anyDf = false;
+  for (let i = 0; i < nr; i++) {
+    df[i] = fixed[i]! - xRef[i]!;
+    if (df[i] !== 0) anyDf = true;
+  }
+  const gx = g.slice();
+  if (anyDf) {
+    const Hd = new Float64Array(nr);
+    csrMulStrided(Hs, df, Hd, dim);
+    for (let i = 0; i < nr; i++) gx[i] = gx[i]! - Hd[i]!;
+  }
+  return gx;
+}
+
+/** `z₀ = K⁻¹ g′` with `g′ = Tᵀ gx`, in the factor's order. */
+function startOf(T: Csr, L: Envelope, gx: Float64Array, nz: number): Float64Array {
+  const z0 = new Float64Array(nz);
+  for (let r = 0; r < gx.length; r++) {
+    for (let q = T.rowPtr[r]!; q < T.rowPtr[r + 1]!; q++)
+      z0[T.col[q]!] = z0[T.col[q]!]! + T.val[q]! * gx[r]!;
+  }
+  envCholSolve(L, z0);
+  return z0;
+}
+
+/** `C′ z`: each scaled row against `z`. */
+function czOf(
+  cpIdx: readonly Int32Array[],
+  cpVal: readonly Float64Array[],
+  z: Float64Array,
+): Float64Array {
+  const out = new Float64Array(cpIdx.length);
+  for (let i = 0; i < cpIdx.length; i++) {
+    const ri = cpIdx[i]!;
+    const rv = cpVal[i]!;
+    let c0 = 0;
+    for (let e = 0; e < ri.length; e++) c0 += rv[e]! * z[ri[e]!]!;
+    out[i] = c0;
+  }
+  return out;
+}
+
+/** `C_r · x_fixed / ‖C_r‖` per row: the arithmetic of the row loop of `prepareFairSolver`. */
+function cfixOf(s: SolverImpl, fixed: ReadonlyF64): Float64Array {
+  const out = new Float64Array(s.m);
+  for (let k = 0; k < s.m; k++) {
+    const idx = s.rowIdx[k]!;
+    const val = s.rowVal[k]!;
+    const nrm = s.rowNorm[k]!;
+    let cf = 0;
+    for (let e = 0; e < idx.length; e++) cf += (val[e]! / nrm) * fixed[idx[e]!]!;
+    out[k] = cf;
+  }
+  return out;
+}
+
 /** Everything a solve is built from, shared with the test-only reference solver. */
 export interface FairAssembly {
   readonly target: NurbsCurve | NurbsSurface;
@@ -573,6 +740,12 @@ export interface FairAssembly {
   readonly ncons: number;
   /** False when a rational span's fairness quadrature stopped at `quadMaxSplits` (fairness.ts). */
   readonly fairnessConverged: boolean;
+  /** The data term's rows and weights (kept for new values), or null without data. */
+  readonly data: DataRows | null;
+  /** The fairness matrix when its energy is on the shape (its force depends on `x_ref`), else null. */
+  readonly shapeFm: Csr | null;
+  /** The scaled metric is active: its speeds come from the target's control points. */
+  readonly speedsFromTarget: boolean;
 }
 
 /** Validates a {@link FairProblem} and assembles it (internal; module comment). */
@@ -611,6 +784,7 @@ export function assembleFair(p: FairProblem, tol: Tolerances): FairAssembly {
   const g = new Float64Array(nr);
   let energy0 = 0;
   for (let i = 0; i < n; i++) if (mu[i]! > 0) cooAdd(H, i, i, mu[i]!);
+  let data: DataRows | null = null;
   if (p.data !== undefined) {
     const { params, points, weights } = p.data;
     const count = points.length / dim;
@@ -629,43 +803,35 @@ export function assembleFair(p: FairProblem, tol: Tolerances): FairAssembly {
     }
     const rows = dataRows(target, params, count, tol);
     const K = rows.K;
+    const wts = new Float64Array(count);
     for (let k = 0; k < count; k++) {
-      const w = weights === undefined ? 1 : checkNonNeg(weights[k]!, 'data weight', k);
-      if (w === 0) continue;
+      wts[k] = weights === undefined ? 1 : checkNonNeg(weights[k]!, 'data weight', k);
+    }
+    for (let k = 0; k < count; k++) {
+      if (wts[k] === 0) continue;
       const o = k * K;
-      // Residual of the reference: q − S_ref(ξ).
-      let r2 = 0;
-      const res = [0, 0, 0];
-      for (let c = 0; c < dim; c++) {
-        let s = 0;
-        for (let a = 0; a < K; a++) s += rows.val[o + a]! * xRef[rows.idx[o + a]! * dim + c]!;
-        res[c] = points[k * dim + c]! - s;
-        r2 += res[c]! * res[c]!;
-      }
-      energy0 += 0.5 * w * r2;
       for (let a = 0; a < K; a++) {
         const ia = rows.idx[o + a]!;
-        const wa = w * rows.val[o + a]!;
+        const wa = wts[k]! * rows.val[o + a]!;
         if (wa === 0) continue;
         for (let b = 0; b < K; b++) cooAdd(H, ia, rows.idx[o + b]!, wa * rows.val[o + b]!);
-        for (let c = 0; c < dim; c++) g[ia * dim + c] = g[ia * dim + c]! + wa * res[c]!;
       }
     }
+    data = { count, K, idx: rows.idx, val: rows.val, w: wts };
+    energy0 = dataForce(data, points, xRef, dim, g);
   }
   let fairnessConverged = true;
-  if (fw.stretch > 0 || fw.bend > 0 || fw.jerk > 0) {
+  let shapeFm: Csr | null = null;
+  const fairnessOn = fw.stretch > 0 || fw.bend > 0 || fw.jerk > 0;
+  if (fairnessOn) {
     const Fm = fairnessMatrixOf(target, fw, target, tol);
     fairnessConverged = Fm.converged;
     for (let i = 0; i < n; i++) {
       for (let q = Fm.rowPtr[i]!; q < Fm.rowPtr[i + 1]!; q++) cooAdd(H, i, Fm.col[q]!, Fm.val[q]!);
     }
     if (fw.on === 'shape') {
-      const Fx = new Float64Array(nr);
-      csrMulStrided(Fm, xRef, Fx, dim);
-      for (let i = 0; i < nr; i++) {
-        g[i] = g[i]! - Fx[i]!;
-        energy0 += 0.5 * xRef[i]! * Fx[i]!;
-      }
+      shapeFm = Fm;
+      energy0 = shapeForce(Fm, xRef, dim, g, energy0);
     }
   }
   const Hs = cooToCsr(H);
@@ -678,18 +844,7 @@ export function assembleFair(p: FairProblem, tol: Tolerances): FairAssembly {
     col: dof.col as Int32Array,
     val: dof.val as Float64Array,
   };
-  const df = new Float64Array(nr);
-  let anyDf = false;
-  for (let i = 0; i < nr; i++) {
-    df[i] = dof.fixed[i]! - xRef[i]!;
-    if (df[i] !== 0) anyDf = true;
-  }
-  const gx = g.slice();
-  if (anyDf) {
-    const Hd = new Float64Array(nr);
-    csrMulStrided(Hs, df, Hd, dim);
-    for (let i = 0; i < nr; i++) gx[i] = gx[i]! - Hd[i]!;
-  }
+  const gx = shiftedForce(Hs, g, dof.fixed, xRef, dim);
 
   // Constraint rows.
   const cons = p.constraints;
@@ -735,6 +890,9 @@ export function assembleFair(p: FairProblem, tol: Tolerances): FairAssembly {
     rowValue: rows.value,
     ncons: cons.length,
     fairnessConverged,
+    data,
+    shapeFm,
+    speedsFromTarget: fairnessOn && fw.metric === 'scaled',
   };
 }
 
@@ -850,13 +1008,7 @@ export function prepareFairSolver(p: FairProblem, tolIn?: Partial<Tolerances>): 
   };
   const cpIdx = cpIdxZ.map((r) => Int32Array.from(r, (c) => iperm[c]!));
   const cpVal = cpValZ;
-  const gp = new Float64Array(nz);
-  for (let r = 0; r < nr; r++) {
-    for (let q = T.rowPtr[r]!; q < T.rowPtr[r + 1]!; q++)
-      gp[T.col[q]!] = gp[T.col[q]!]! + T.val[q]! * gx[r]!;
-  }
-  const z0 = gp;
-  envCholSolve(L, z0);
+  const z0 = startOf(T, L, gx, nz);
   const Y = new Float64Array(m * nz);
   for (let k = 0; k < m; k++) {
     const y = Y.subarray(k * nz, (k + 1) * nz);
@@ -869,13 +1021,10 @@ export function prepareFairSolver(p: FairProblem, tolIn?: Partial<Tolerances>): 
     if (start < nz) envCholSolve(L, y, start);
   }
   const S = new Float64Array(m * m);
-  const cz0 = new Float64Array(m);
+  const cz0 = czOf(cpIdx, cpVal, z0);
   for (let i = 0; i < m; i++) {
     const ri = cpIdx[i]!;
     const rv = cpVal[i]!;
-    let c0 = 0;
-    for (let e = 0; e < ri.length; e++) c0 += rv[e]! * z0[ri[e]!]!;
-    cz0[i] = c0;
     for (let j = 0; j <= i; j++) {
       let s = 0;
       const oj = j * nz;
@@ -947,12 +1096,20 @@ export function prepareFairSolver(p: FairProblem, tolIn?: Partial<Tolerances>): 
     surface: surf,
     n,
     dim,
-    xRef,
-    fixed: dof.fixed,
+    base: {
+      xRef,
+      cw0: target.cw,
+      fixed: dof.fixed,
+      derived: derivedOps(dof),
+      g,
+      energy0,
+      cfix,
+      z0,
+      cz0,
+    },
+    kit: { L, dof, data: A.data, Fm: A.shapeFm, speedsFromTarget: A.speedsFromTarget },
     T,
     Hs,
-    g,
-    energy0,
     m,
     rowIdx: rows.idx,
     rowVal: rows.val,
@@ -960,17 +1117,13 @@ export function prepareFairSolver(p: FairProblem, tolIn?: Partial<Tolerances>): 
     rowValue: Int32Array.from(rows.value),
     rowSrc: Int32Array.from(rows.src),
     rowComp: Int32Array.from(rows.comp),
-    cfix,
     cpIdx,
     cpVal,
-    z0,
     Y,
     S,
     F: PF,
     independent,
-    cz0,
     rho,
-    derived: derivedOps(dof),
     ncons: A.ncons,
     tolConstraint: tol.constraint,
     wz: new Float64Array(nz),
@@ -994,11 +1147,16 @@ function implOf(s: FairSolver): SolverImpl {
 }
 
 /** `e′_k`: the scaled right-hand side of row `k` in z (`(d − C x_fixed)/‖C_r‖`). */
-function rhsInto(s: SolverImpl, values: ArrayLike<number>, out: Float64Array): void {
+function rhsInto(
+  s: SolverImpl,
+  cfix: Float64Array,
+  values: ArrayLike<number>,
+  out: Float64Array,
+): void {
   for (let k = 0; k < s.m; k++) {
     const vi = s.rowValue[k]!;
     const d = vi < 0 ? 0 : values[vi]!;
-    out[k] = d / s.rowNorm[k]! - s.cfix[k]!;
+    out[k] = d / s.rowNorm[k]! - cfix[k]!;
   }
 }
 
@@ -1025,6 +1183,16 @@ export function solveFairInto(
   outCw: Float64Array,
 ): SolveReport {
   const s = implOf(solver);
+  return solveWith(s, s.base, values, outCw);
+}
+
+/** Step 3 of the module comment on the value-dependent state `ds` (the prepared one, or new values'). */
+function solveWith(
+  s: SolverImpl,
+  ds: DataState,
+  values: ArrayLike<number>,
+  outCw: Float64Array,
+): SolveReport {
   const { m, dim, n, dofCount: nz } = s;
   const h = dim + 1;
   const ncons = s.ncons;
@@ -1049,13 +1217,13 @@ export function solveFairInto(
   const lam = s.wm2;
   const w = s.wm3;
   const z = s.wz;
-  z.set(s.z0);
-  rhsInto(s, values, e);
+  z.set(ds.z0);
+  rhsInto(s, ds.cfix, values, e);
   if (m > 0) {
     // λ = S⁻¹ (C′ z₀ − e′) on the independent rows, z = z₀ − Y λ. With the
     // augmented factor this is the same point (the added term is constant on
     // the constraint set); its multipliers are recovered below.
-    for (let k = 0; k < m; k++) w[k] = s.independent[k] ? s.cz0[k]! - e[k]! : 0;
+    for (let k = 0; k < m; k++) w[k] = s.independent[k] ? ds.cz0[k]! - e[k]! : 0;
     pivotedCholeskySolve(s.F, w, lam, s.wy);
     subY(s, lam, z);
     // Refinement on the constraint residual: Δλ = S⁻¹ (C′_I z − e′_I), z −= Y Δλ.
@@ -1106,9 +1274,9 @@ export function solveFairInto(
   for (let r = 0; r < n * dim; r++) {
     let v = 0;
     for (let q = T.rowPtr[r]!; q < T.rowPtr[r + 1]!; q++) v += T.val[q]! * z[T.col[q]!]!;
-    x[r] = T.rowPtr[r + 1] === T.rowPtr[r] ? s.fixed[r]! : s.fixed[r]! + v;
+    x[r] = T.rowPtr[r + 1] === T.rowPtr[r] ? ds.fixed[r]! : ds.fixed[r]! + v;
   }
-  for (const op of s.derived) {
+  for (const op of ds.derived) {
     const a = op.cp * dim;
     const b = op.master * dim;
     if (op.kind === 'copy') {
@@ -1124,12 +1292,12 @@ export function solveFairInto(
       }
     }
   }
-  const cw0 = s.target.cw;
+  const cw0 = ds.cw0;
   for (let i = 0; i < n; i++) {
     const wt = cw0[i * h + dim]!;
     for (let c = 0; c < dim; c++) {
       const v = x[i * dim + c]!;
-      outCw[i * h + c] = v === s.xRef[i * dim + c] ? cw0[i * h + c]! : wt === 1 ? v : wt * v;
+      outCw[i * h + c] = v === ds.xRef[i * dim + c] ? cw0[i * h + c]! : wt === 1 ? v : wt * v;
     }
     outCw[i * h + dim] = wt;
   }
@@ -1160,13 +1328,13 @@ export function solveFairInto(
   }
   // ∇E = H δ − g with δ = x − x_ref; energy = ½ δᵀHδ − gᵀδ + E₀.
   const d = s.wx2;
-  for (let i = 0; i < n * dim; i++) d[i] = x[i]! - s.xRef[i]!;
+  for (let i = 0; i < n * dim; i++) d[i] = x[i]! - ds.xRef[i]!;
   const Hd = x; // x is no longer needed once δ is formed
   csrMulStrided(s.Hs, d, Hd, dim);
-  let energy = s.energy0;
+  let energy = ds.energy0;
   for (let i = 0; i < n * dim; i++) {
-    energy += 0.5 * d[i]! * Hd[i]! - s.g[i]! * d[i]!;
-    Hd[i] = Hd[i]! - s.g[i]!;
+    energy += 0.5 * d[i]! * Hd[i]! - ds.g[i]! * d[i]!;
+    Hd[i] = Hd[i]! - ds.g[i]!;
   }
   for (let k = 0; k < m; k++) {
     const l = multipliers[k]!;
@@ -1191,6 +1359,133 @@ export function solveFairInto(
     multipliers,
     residuals,
   });
+}
+
+function checkSameTarget(a: NurbsCurve | NurbsSurface, b: NurbsCurve | NurbsSurface): void {
+  if (typeof b !== 'object' || b === null || isSurface(a) !== isSurface(b)) {
+    fail(
+      'dimension-mismatch',
+      'redata.target must be the same kind of geometry (curve or surface) as the prepared target',
+    );
+  }
+  let dim = 3;
+  if (isSurface(a)) {
+    const t = b as NurbsSurface;
+    checkSurfaceShape(t);
+    if (!sameBasis(a.u, t.u) || !sameBasis(a.v, t.v)) {
+      fail('size-mismatch', 'redata.target must have the prepared surface bases');
+    }
+  } else {
+    const t = b as NurbsCurve;
+    checkCurveShape(t);
+    dim = a.dim;
+    if (t.dim !== a.dim || !sameBasis(a.basis, t.basis)) {
+      fail('size-mismatch', 'redata.target must have the prepared curve basis and dimension');
+    }
+  }
+  const h = dim + 1;
+  for (let i = 0; i < a.cw.length / h; i++) {
+    if (a.cw[i * h + dim] !== b.cw[i * h + dim]) {
+      fail('size-mismatch', 'redata.target must have the prepared weights', { index: i });
+    }
+  }
+}
+
+function checkSameDof(a: DofMap, b: DofMap): void {
+  const same = (x: ArrayLike<number>, y: ArrayLike<number>): boolean => {
+    if (x.length !== y.length) return false;
+    for (let i = 0; i < x.length; i++) if (x[i] !== y[i]) return false;
+    return true;
+  };
+  if (
+    typeof b !== 'object' ||
+    b === null ||
+    b.cpCount !== a.cpCount ||
+    b.dim !== a.dim ||
+    b.dofCount !== a.dofCount ||
+    !same(a.rowPtr, b.rowPtr) ||
+    !same(a.col, b.col) ||
+    !same(a.val, b.val)
+  ) {
+    fail(
+      'size-mismatch',
+      'redata.dof must have the prepared DOF structure (the same rules on the same points): it is part of the factor',
+    );
+  }
+}
+
+/**
+ * The value-dependent state of the prepared problem with the values of `r`: prepare's own steps
+ * in its own order on the kept factor (docs/design/solver-redata.md).
+ */
+function redataState(s: SolverImpl, r: FairRedata): DataState {
+  if (typeof r !== 'object' || r === null) fail('unsupported', 'redata must be an object');
+  const { n, dim, kit, base } = s;
+  let { xRef, cw0, fixed, derived, cfix } = base;
+  if (r.target !== undefined) {
+    if (kit.speedsFromTarget) {
+      fail(
+        'unsupported',
+        "a new target changes the scaled fairness metric's speeds, which are part of the factor: prepare again, or use the 'parametric' metric",
+      );
+    }
+    checkSameTarget(s.target, r.target);
+    cw0 = r.target.cw;
+    xRef = euclidean(cw0, n, dim);
+  }
+  if (r.dof !== undefined) {
+    checkSameDof(kit.dof, r.dof);
+    fixed = r.dof.fixed;
+    derived = derivedOps(r.dof);
+    cfix = cfixOf(s, fixed);
+  }
+  const data = kit.data;
+  const points = r.points;
+  if (data === null) {
+    if (points !== undefined && points.length !== 0) {
+      fail(
+        'size-mismatch',
+        `points: the problem was prepared without data; got ${points.length} values`,
+      );
+    }
+  } else {
+    if (points === undefined || points.length !== data.count * dim) {
+      fail(
+        'size-mismatch',
+        `points: expected ${data.count * dim} values (${data.count} data points of dimension ${dim}); got ${points === undefined ? 'none' : points.length}`,
+      );
+    }
+    for (let k = 0; k < points.length; k++) {
+      if (!Number.isFinite(points[k]!))
+        fail('non-finite', `data point coordinate ${k} is not finite`, { index: k });
+    }
+  }
+  let { g, energy0 } = base;
+  if (data !== null || r.target !== undefined) {
+    g = new Float64Array(n * dim);
+    energy0 = data === null ? 0 : dataForce(data, points!, xRef, dim, g);
+    if (kit.Fm !== null) energy0 = shapeForce(kit.Fm, xRef, dim, g, energy0);
+  }
+  const z0 = startOf(s.T, kit.L, shiftedForce(s.Hs, g, fixed, xRef, dim), s.dofCount);
+  return { xRef, cw0, fixed, derived, g, energy0, cfix, z0, cz0: czOf(s.cpIdx, s.cpVal, z0) };
+}
+
+/**
+ * {@link solveFairInto} with new values for the data, the reference and the DOF map's constants
+ * ({@link FairRedata}) against the kept factor: no assembly, ordering or factorisation, only the
+ * value-dependent steps of `prepareFairSolver` and then the same move. The result equals a fresh
+ * prepare and solve with those values bit for bit; the prepared solver is not changed. Throws on a
+ * contract violation (module comment, docs/design/solver-redata.md): points of the wrong length,
+ * a target or DOF map of another structure, a new target under a `scaled` fairness metric.
+ */
+export function solveFairRedataInto(
+  solver: FairSolver,
+  values: ArrayLike<number>,
+  redata: FairRedata,
+  outCw: Float64Array,
+): SolveReport {
+  const s = implOf(solver);
+  return solveWith(s, redataState(s, redata), values, outCw);
 }
 
 /** {@link solveFairInto} into a new curve or surface on the target's bases and weights. */
