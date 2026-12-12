@@ -20,8 +20,10 @@
  * NEVER `vitest -u` in a refactor. A diff here is a behaviour change: revert the change, or record it as a
  * deliberate one and regenerate in that commit only.
  *
- * Exact-byte digests hold for the Node the repository pins (`.node-version`): `Math.*` may differ in the
- * last bit between V8 versions, and then every row here changes at once (not a behaviour change).
+ * Exact-byte digests rest on the last bit of `Math.*`, which a Node (V8) update may change. They were
+ * written on Node 22.23.5; `.node-version` and CI pin 22.23.3, and the two have not been compared. If the
+ * first CI run differs in every row at once, suspect that and not the engine, and do not `vitest -u`:
+ * compare the `.snap` entries first.
  */
 import { defaultFinConfig, resolveFins, type Spline } from '@openshaper/kernel';
 import { createHash } from 'node:crypto';

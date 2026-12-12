@@ -28,12 +28,15 @@
  * deliberate one (the engine swap legitimately changes meshes, curvature, seams, DXF and PDF section bytes
  * and STEP bytes, see section 5 of the inventory) and regenerate in that commit only.
  *
- * Exact-byte digests hold for the Node the repository pins (`.node-version`): `Math.*` may differ in the
- * last bit between V8 versions, and then every row here changes at once (not a behaviour change).
+ * Exact-byte digests rest on the last bit of `Math.*`, which a Node (V8) update may change. They were
+ * written on Node 22.23.5; `.node-version` and CI pin 22.23.3, and the two have not been compared. If the
+ * first CI run differs in every row at once, suspect that and not the engine, and do not `vitest -u`:
+ * compare the `.snap` entries first.
  *
- * Cost (4-core machine, idle): STEP is the only heavy row (12 s of 21 s), so it runs on all nine boards only
- * with `DIGESTS_FULL=1` (about 21 s); the default set, which `pnpm test` runs, does it on `STEP_DEFAULT`
- * and every other row on all nine (about 11 s). A slice that must leave STEP bytes unchanged runs the full set.
+ * Cost (4-core machine, idle): STEP is the only heavy row (about 12 s of 23 s), so it runs on all nine boards
+ * only with `DIGESTS_FULL=1` (about 23 s); the default set, which `pnpm test` runs, does it on `STEP_DEFAULT`
+ * (a mirror, a notched and the two-sided board) and every other row on all nine (about 14 s). A slice that
+ * must leave the STEP bytes of the other six boards unchanged runs the full set.
  */
 import { reviveRails, type RailsBoard } from '@openshaper/board2';
 import { paperSizeById, type BoardPdf1to1Options } from '@openshaper/export';
@@ -74,8 +77,8 @@ const BOARD_NAMES = [
   'swallow-shortboard',
 ] as const;
 
-/** The boards whose STEP runs in the default set: one mirror, one notched with a wing tail. */
-const STEP_DEFAULT: readonly string[] = ['shortboard', 'swallow'];
+/** The boards whose STEP runs in the default set: a mirror board, a notched one with a wing tail, and the two-sided one. */
+const STEP_DEFAULT: readonly string[] = ['shortboard', 'swallow', 'asymmetric'];
 
 const FIXTURES = join(
   dirname(fileURLToPath(import.meta.url)),
@@ -252,14 +255,21 @@ describe.each(BOARD_NAMES)('%s', (name) => {
   it('meshes at draft, view and settled quality', () => {
     const doc = fixture(name);
     const { stations, off } = placesOf(doc);
+    const places = [...stations, ...off];
+    resetCore();
+    const probed = probeDocument(doc, places);
+    if (!probed.ok) throw new Error(probed.error);
     const digests: Record<string, unknown> = {};
     for (const [quality, options] of Object.entries(QUALITIES)) {
       // cold, as the first request of a session; and again warm, as the next one (the build reuses the
       // last build's loop and laws by value): the two must not differ by a bit
       resetCore();
-      const cold = digestMesh(meshDocument(doc, null, options, undefined, [...stations, ...off]));
-      const warm = digestMesh(meshDocument(doc, null, options, undefined, [...stations, ...off]));
+      const first = meshDocument(doc, null, options, undefined, places);
+      const cold = digestMesh(first);
+      const warm = digestMesh(meshDocument(doc, null, options, undefined, places));
       expect(warm).toEqual(cold);
+      // the sections a mesh job carries (the viewer feeds them to the slice panes) are the probe job's, to the bit
+      if (first.ok) expect(first.probes).toEqual(probed.probes);
       digests[quality] = cold;
     }
     expect(digests).toMatchSnapshot();
