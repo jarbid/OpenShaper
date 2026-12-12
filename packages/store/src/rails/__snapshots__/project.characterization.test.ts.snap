@@ -1,0 +1,1121 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`the projection of asymmetric > gives the lines, the stand-in closed sections and the stations curves, and the minus half 1`] = `
+{
+  "bottom": "3:6183078d29ed21336827e3df79e26582932ad8a5af494734cbe10244be058619",
+  "crossSections": [
+    {
+      "position": "0",
+      "spline": "1:8a578cfd3930363e8abc5069d2104f417f093ef38cfccf4b779ff0c0eab61b9d",
+    },
+    {
+      "position": "0",
+      "spline": "8:4aa6164814d4f215bcf684a0d5fb6b3e8156c6d617fa198e4a15607a929f0429",
+    },
+    {
+      "position": "20",
+      "spline": "8:819f7ea16b3e18486772f79d9e43893bdc9c3dd4ac381e395ec0f30fb2d914d3",
+    },
+    {
+      "position": "45",
+      "spline": "8:e1eea2eb1ed961eb52ceb29bac1a53c0fde7c4e4619f8433ba33e9fd8d8c103e",
+    },
+    {
+      "position": "80",
+      "spline": "8:91334ff6244671a3601657c687460bb8b609c729d8e30184c10895973876d925",
+    },
+    {
+      "position": "115",
+      "spline": "8:26f41c3249b3b96a17cc2bf33c45cd4a5ed3a9c1c11322e454e94f745e994345",
+    },
+    {
+      "position": "165",
+      "spline": "8:cd51a86eff46898041a6192156c1026305730dd1952d17058d86560b1db6739c",
+    },
+    {
+      "position": "180",
+      "spline": "8:31d52c877ba8e4c753ed0e7468120a84c0c5bdfe6e70d029ebc5b60769164fca",
+    },
+    {
+      "position": "180",
+      "spline": "1:8a578cfd3930363e8abc5069d2104f417f093ef38cfccf4b779ff0c0eab61b9d",
+    },
+  ],
+  "deck": "5:d7f1f176efe19fceb6c5dd6913f285889e183bcd7962e1f1246dfb704c8c1fb2",
+  "fins": "ce74d1b9d0a3a5e20c42bb573bb11e3200491bc3ffa7f91f0d75fcb5334ed45b",
+  "interpolationType": "controlPoint",
+  "minus": {
+    "bottom": "3:6183078d29ed21336827e3df79e26582932ad8a5af494734cbe10244be058619",
+    "crossSections": [
+      {
+        "position": "0",
+        "spline": "1:8a578cfd3930363e8abc5069d2104f417f093ef38cfccf4b779ff0c0eab61b9d",
+      },
+      {
+        "position": "0",
+        "spline": "8:f7656d6d25fdf343c7cb819e1435ba090d548d6d66de93da5d40c3d86d9c1988",
+      },
+      {
+        "position": "20",
+        "spline": "8:2448c2f3d877596246e7d03f50fe64d779dd6bb1c5bc82f627a74334b4d751be",
+      },
+      {
+        "position": "45",
+        "spline": "8:0179c5019a5dd1f4eb13e3e742948ed76ea87ad2213bd533fbb88a4ad1db1b26",
+      },
+      {
+        "position": "80",
+        "spline": "8:a697178dca0340d66ade3a9bded3f3a03f3463e813b8ac33a40e3bbb5d676de1",
+      },
+      {
+        "position": "115",
+        "spline": "8:632e7b0699b12716a3a7366a167a2db2c5aa78d876bd1cf08d7e055d40fbc05b",
+      },
+      {
+        "position": "165",
+        "spline": "8:feef95f186d363084cd843167fcda58823fe5ea3b857313f232c89e2942c857b",
+      },
+      {
+        "position": "180",
+        "spline": "8:c6a80f3bca4b80b6ca618f5507b6297ffe291706cf4664457daad44028f49e2b",
+      },
+      {
+        "position": "180",
+        "spline": "1:8a578cfd3930363e8abc5069d2104f417f093ef38cfccf4b779ff0c0eab61b9d",
+      },
+    ],
+    "deck": "5:d7f1f176efe19fceb6c5dd6913f285889e183bcd7962e1f1246dfb704c8c1fb2",
+    "fins": "ce74d1b9d0a3a5e20c42bb573bb11e3200491bc3ffa7f91f0d75fcb5334ed45b",
+    "interpolationType": "controlPoint",
+    "outline": "5:4337b14547697dd954fd03249d490725dc80a64bc4cc959bc981dd07685a49d3",
+    "stationCurves": [
+      {
+        "T": "0.5",
+        "bottom": "4:6dacb8d73db069a036fddf857cf49dbb8752fe6fb770e6d874f06dbd9e108f8c",
+        "deck": "4:ea05f81d81a2aeb1291c5708da9707b89becf914f0796d1e16488165bdce1be6",
+        "w": "0",
+      },
+      {
+        "T": "2.502657537768713",
+        "bottom": "4:30e313cee0dd194e6a614d37c7b91fbd6dc98f08bf456c10d0f90079ad32c13d",
+        "deck": "4:31878a2388f907ac2209aa9649efa97f576b6d319ee2da145ea0ee19d386e188",
+        "w": "17.300722572094617",
+      },
+      {
+        "T": "4.517577586058503",
+        "bottom": "4:b76b99ff1c7f6441cc5055db2a5a9bff53d0f02e691a6c3d18b00c260f7a0594",
+        "deck": "4:b1bc24e57bf845e0facc349b61f9fb95e4f032bb2c301fcedb20e81cc89c7025",
+        "w": "22.072199442571765",
+      },
+      {
+        "T": "6.025651452711206",
+        "bottom": "4:cbe74db585002fa82617f62cd5c26395d01eccad0325820a982b52b6955de915",
+        "deck": "4:8ae9457114324e6524232fc43c6f9ff045ff15149d9fc73d7e0b54f2ce6d4179",
+        "w": "24.545821135172368",
+      },
+      {
+        "T": "5.846009798839187",
+        "bottom": "4:3765234eed3086c4b3020816d54652124584e7c6fb1bafca6bff334292282d58",
+        "deck": "4:a7f48af7710e6d9bb2ecae97105008654f055b55246c18d7efbd2197e33d6d5b",
+        "w": "23.78177459952537",
+      },
+      {
+        "T": "2.652208612915473",
+        "bottom": "4:118b3bec4d24473d372693589f75eaff5fdcb72e2d860a2d59ed59a299e22bd5",
+        "deck": "4:1fcdeac23084b2052914e91913aac5c308ec66bf1d33cb75e20c23d8011d7350",
+        "w": "12.113844147412616",
+      },
+      {
+        "T": "0.5999999999999996",
+        "bottom": "4:d369ff1b9fdd4136efbfe82e90398597ae006f48bd553e85fa09426cc48dd285",
+        "deck": "4:d67754bc6385eda2e94e15eb3bd4ca39e88b00307dd204168fd5405295fd77ee",
+        "w": "0",
+      },
+    ],
+  },
+  "outline": "5:419f2065b4237c6ecf0ab4058ea06ff3c309416a0120d5c553c8738fbee273ea",
+  "stationCurves": [
+    {
+      "T": "0.5",
+      "bottom": "4:8cc37bf8b0906534c07613b1e25f58c292281e6c7759462a008be80d9892c4b8",
+      "deck": "4:e9a32439f790a95b921a4292a6ce7a80124c72f63c958b2d2d44b493587a92d2",
+      "w": "0",
+    },
+    {
+      "T": "2.502657537768713",
+      "bottom": "4:cdc52f8dcf75bbcc1f43c92edcd31d9002f8cc18bb25dd95ae6e526cb3791c9e",
+      "deck": "4:3e4b12075defaac552723aa87605f05c3f3da82a7b24be04fe11fe3560404a2e",
+      "w": "15.880974582084082",
+    },
+    {
+      "T": "4.517577586058503",
+      "bottom": "4:99140713ae3054fa140885574d2e2633b317bb1ca283d586bbd5661791fc4368",
+      "deck": "4:d58ba99ff2ae499c72bd0c1d50f3fbaf43c55b6e04e155eaf16ef60afe6f253a",
+      "w": "20.63642013764424",
+    },
+    {
+      "T": "6.025651452711206",
+      "bottom": "4:c2d1cef7f44eaa1d9854ba851ae354103d126a603064b190a34015105ad8b72f",
+      "deck": "4:88fc642ebec3592d4e14e364b0fb0cc4682d53c213bb179552f32fa1e6ca8c9b",
+      "w": "23.398694584134958",
+    },
+    {
+      "T": "5.846009798839187",
+      "bottom": "4:7657737277170c2635b738c5b25aefdb140575e54bc1a7332309bbab7ddec3c7",
+      "deck": "4:aa9bfb03a1549d5dd10f1528bc1092ab9316929e63c6ab92e30dff3b76a1c85b",
+      "w": "22.779229750761733",
+    },
+    {
+      "T": "2.652208612915473",
+      "bottom": "4:8cb9ecd14c6d44a9a2eedc1d9a12613bd4dac4653a9909299bc2f2344aff124b",
+      "deck": "4:522da22f5b74c12f93be377cf35cc6800245ee800fddc126336c5417abcd45a4",
+      "w": "11.800221602802067",
+    },
+    {
+      "T": "0.5999999999999996",
+      "bottom": "4:af242758851a0eb92cf8a053035710cfef978d7c22678cafd5f921bc4194c94f",
+      "deck": "4:b0e5dfc80399a0126ec6dc898ee3cf9950fb1976edd9e1a74b9ba7c282d09a64",
+      "w": "0",
+    },
+  ],
+}
+`;
+
+exports[`the projection of asymmetric > places a thruster and a single fin on it (no fixture holds a fin setup of its own) 1`] = `
+{
+  "single": "8e74c67670fdb4a23d16970eaf1ae8474fe0217bee5214de1399260e8fb69811",
+  "thruster": "a01d89a3c0a2585556064883f31207099db5d6727ac8fe747825403dd8605888",
+}
+`;
+
+exports[`the projection of asymmetric > reads the 19 specs of the projection (the four integrals are not taken from it) 1`] = `
+{
+  "area": "NaN",
+  "centerOfMass": "NaN",
+  "centerWidth": "47.027549535619734",
+  "length": "180",
+  "lengthOverCurve": "180.92833905704939",
+  "maxRocker": "2.8",
+  "maxThickness": "6.100660106888871",
+  "maxThicknessPos": "89.2",
+  "maxWidth": "47.03236341633511",
+  "maxWidthPos": "88.74580760527792",
+  "noseRocker": "9.998566733332341",
+  "noseRocker1": "3.446855273124822",
+  "noseRocker2": "0.5885084245046742",
+  "noseThickness": "4.17926806380555",
+  "noseWidth": "34.32451054325268",
+  "tailRocker": "2.799943333555556",
+  "tailRocker1": "1.2986729054814814",
+  "tailRocker2": "0.32677844385185173",
+  "tailThickness": "3.42444888206375",
+  "tailWidth": "37.148975541031966",
+  "thickness": "6.1",
+  "volume": "NaN",
+  "volumeLiters": "NaN",
+}
+`;
+
+exports[`the projection of fish > gives the lines, the stand-in closed sections and the stations curves, and the minus half 1`] = `
+{
+  "bottom": "3:1c792ede417d09160e0cef9f0d68ea14fe0ca6ad128a1daf0aaf2d6f008300d1",
+  "crossSections": [
+    {
+      "position": "0",
+      "spline": "1:8a578cfd3930363e8abc5069d2104f417f093ef38cfccf4b779ff0c0eab61b9d",
+    },
+    {
+      "position": "6",
+      "spline": "8:34129c7f17d2a69b2a89c519ff2e4a6679b278009187001e3c7ede62df7a313b",
+    },
+    {
+      "position": "16",
+      "spline": "8:66cb3ac9be27dac1344be448d42d498e9c60617626b7fd44c762a62f8c553c0a",
+    },
+    {
+      "position": "32",
+      "spline": "8:f7b2b2ab9f581392b478f32b71f9513cb3615af922398a4c526c4cec4b027b68",
+    },
+    {
+      "position": "64",
+      "spline": "8:0d673d8b92f9106e45145e93cd4b8d361f9fed073db6c6cd5511b87413b961b8",
+    },
+    {
+      "position": "100",
+      "spline": "8:a97d89be9d89485d2c9ddc06b0dacd4d8bc4d4026cd61c50df58cb5604ab8113",
+    },
+    {
+      "position": "120",
+      "spline": "8:7b67d9d5f45a232a8fcf91497eff9a62b46066919df5444e222ae5a5648d9b77",
+    },
+    {
+      "position": "150",
+      "spline": "8:cd291249f338417bf6eda46f4c0cc2ba0103cc470c09c4428a5d1fafb3e94cbf",
+    },
+    {
+      "position": "170",
+      "spline": "8:4aad9388bcb6d502dc1d520a1d85adfdfe43fde3ea8148f7059f44e6337dc44d",
+    },
+    {
+      "position": "170",
+      "spline": "1:8a578cfd3930363e8abc5069d2104f417f093ef38cfccf4b779ff0c0eab61b9d",
+    },
+  ],
+  "deck": "5:3bf71cde7d1c4bf2c9b3f68b30f004e2b4f56424b889bc2ede6933e5af22979f",
+  "fins": "ce74d1b9d0a3a5e20c42bb573bb11e3200491bc3ffa7f91f0d75fcb5334ed45b",
+  "interpolationType": "controlPoint",
+  "minus": null,
+  "outline": "6:f1ed795cd420c2cb6083c7d04c50e5726d200e926df2e27c459ec7c8b5996f3d",
+  "stationCurves": [
+    {
+      "T": "1.236468286538913",
+      "bottom": "4:4de5fbdda5cfaffd4cb86d90b08a6d4c59ddf17bb78027be9f6be18c82e94a8e",
+      "deck": "4:32c1e5913d2266aeae191f89aea2b45a409623441b50047b571e45736bd27dfb",
+      "w": "15.513336546413852",
+    },
+    {
+      "T": "2.26029461579801",
+      "bottom": "4:0264bed05f3ff48571a2972dbee89d8dc42364733f327bf08731eb312f234380",
+      "deck": "4:c8824bef990caf48b09469ad77bc5c2aad64698b4abc580438e906e2ed02261f",
+      "w": "18.76804307562866",
+    },
+    {
+      "T": "3.758427668892089",
+      "bottom": "4:36cce166315a6096307897f147935ea6e97077c3f76c9a7f7f7d9648237b19d2",
+      "deck": "4:d6fe21a83057f6bd6b1f18e564ade2281d1cac3621ac275cadf633b61e722af5",
+      "w": "22.19646093524697",
+    },
+    {
+      "T": "5.922963846019069",
+      "bottom": "4:54e259c485ecfb2c56b52b52e5fc21a61bef0ede54531e2749d1884a49d27a15",
+      "deck": "4:37a0e199deea28b4e481669ebe95cea1d6544378278ada997988c7754f2130f2",
+      "w": "24.798549929950763",
+    },
+    {
+      "T": "6.283362967585794",
+      "bottom": "4:55f94cc0744103e1edf847ee1d7ced04c037e24b0cb3b4d32c8308834edfce7d",
+      "deck": "4:6390f847546b89c804a509b5db1914f588039ad8915dc3d9bef0c6f6a3ee49cb",
+      "w": "24.662436368796058",
+    },
+    {
+      "T": "5.71758079929189",
+      "bottom": "4:8ab8c737a0422fb38ff4152a15ddd0b9ff127f986510805354907d37db07af00",
+      "deck": "4:9cae0ce5ef4c962a8627ae60b4d5ef7df78460b0817d7a7762b037bcb39e6e83",
+      "w": "22.797640097882248",
+    },
+    {
+      "T": "3.4707023697465313",
+      "bottom": "4:af5a3265187c63cdc73bd0c4ef5adecc7c3eeaafe8cfeeb69288bbf2f56f676e",
+      "deck": "4:caf72b3763da41f20d96788c2aeca81dae2c1a33926b013d6dcd6a98f1528062",
+      "w": "14.319574127478063",
+    },
+    {
+      "T": "0.6999999999999993",
+      "bottom": "4:b8eceb643dd04c563744ee66d796954aba14a5f24b9a12bd9c3093a91e5b0179",
+      "deck": "4:457627275f89b4fd6175981bf074286dd0cd696209886129b5580c1ebebbe04c",
+      "w": "0",
+    },
+  ],
+}
+`;
+
+exports[`the projection of fish > places a thruster and a single fin on it (no fixture holds a fin setup of its own) 1`] = `
+{
+  "single": "863a343fdd6c74604fcefd9bacb07fd6cf0d5b1b4de9ab62fb9a6d639afc073a",
+  "thruster": "6bee539664fbf9359e3f454d8609f54f7d4a522370f74c038d2c4e7d387f8621",
+}
+`;
+
+exports[`the projection of fish > reads the 19 specs of the projection (the four integrals are not taken from it) 1`] = `
+{
+  "area": "NaN",
+  "centerOfMass": "NaN",
+  "centerWidth": "50.04357438339812",
+  "length": "170",
+  "lengthOverCurve": "170.8979794234647",
+  "maxRocker": "2.6",
+  "maxThickness": "6.400525345181794",
+  "maxThicknessPos": "84.4",
+  "maxWidth": "50.06625373576901",
+  "maxWidthPos": "80.92794396540612",
+  "noseRocker": "9.49853536781887",
+  "noseRocker1": "2.9587524967676244",
+  "noseRocker2": "0.39060267482731065",
+  "noseThickness": "4.488428646910565",
+  "noseWidth": "36.354811098969805",
+  "tailRocker": "2.5999435296609006",
+  "tailRocker1": "1.1357676448171885",
+  "tailRocker2": "0.2409114205497782",
+  "tailThickness": "3.6253058128642506",
+  "tailWidth": "43.893932873117414",
+  "thickness": "6.4",
+  "volume": "NaN",
+  "volumeLiters": "NaN",
+}
+`;
+
+exports[`the projection of fish-shortboard > gives the lines, the stand-in closed sections and the stations curves, and the minus half 1`] = `
+{
+  "bottom": "3:eb05eae3a618888951af259ab9aa08071f05bea1f56bdbae573b0a988aa04a8a",
+  "crossSections": [
+    {
+      "position": "0",
+      "spline": "1:8a578cfd3930363e8abc5069d2104f417f093ef38cfccf4b779ff0c0eab61b9d",
+    },
+    {
+      "position": "30.48",
+      "spline": "8:66c4eb2401b205c9c3f40f600be14e5010a54a726a077f3d6455d63625eef250",
+    },
+    {
+      "position": "92.71",
+      "spline": "8:d770579a3aed50de79393c870ed9e5ace3519cc28a19d06929aaf40c09242895",
+    },
+    {
+      "position": "157.48",
+      "spline": "8:28276921d5207ad4edee5936a851ff6ba0cb8151c9ff4af1cbcbdebade8efebc",
+    },
+    {
+      "position": "185.35000000000002",
+      "spline": "7:9792a5834df7ee7b01ecda7277ddae6c9271c5fe8549c38865f0e8baccf26e02",
+    },
+    {
+      "position": "187.96",
+      "spline": "1:8a578cfd3930363e8abc5069d2104f417f093ef38cfccf4b779ff0c0eab61b9d",
+    },
+  ],
+  "deck": "5:9cfba7a045667987d5d0d741f23affa0ae596ef1f0668f2c6cd699d98d10aa7f",
+  "fins": "ce74d1b9d0a3a5e20c42bb573bb11e3200491bc3ffa7f91f0d75fcb5334ed45b",
+  "interpolationType": "controlPoint",
+  "minus": null,
+  "outline": "5:b4893169ab5b179285212fe956a4e78d35a35bbe24213ccb3a64088cc60d75e2",
+  "stationCurves": [
+    {
+      "T": "3.8899321518996106",
+      "bottom": "4:3a8d93ed6361f069fd60b99fb7794b63511541a6647d95950b9a1775055f16ba",
+      "deck": "4:7fbf60f9a456555bd214c50cb60c1f227fa1e954bd4a1889500d46801d28544b",
+      "w": "19.976108390312515",
+    },
+    {
+      "T": "5.963589196579556",
+      "bottom": "4:c5806da4eaa73576dd3a8c6dd71cc5b1c96b6850b6232e468d1d31ee01be8147",
+      "deck": "4:ae01abe9507838ebf6d4cfe5e4b707d3e455309dd5a912409b119b3a1fb2e7b5",
+      "w": "23.48475256557566",
+    },
+    {
+      "T": "3.3290981649626747",
+      "bottom": "4:5c9a0eeaa6d2ec57f81f8c2f61d950ef7d3f8979d5561dbd6e9cea359bbb9eeb",
+      "deck": "4:316fd7621fa6daef68cecb6c6865e0972a5e27c2b70ba78eb88a29db31016713",
+      "w": "14.869462307728844",
+    },
+    {
+      "T": "0.7329855211480396",
+      "bottom": "3:64f5e4d56c62fe5ce2a609696fd370cba7f118198ba1be6687e4ff0422e3d4e2",
+      "deck": "4:ab24d319dc494e389a62a432fac69408aa50bc739a06f3e42082ba3a75bc73fb",
+      "w": "2.2949509731325897",
+    },
+  ],
+}
+`;
+
+exports[`the projection of fish-shortboard > places a thruster and a single fin on it (no fixture holds a fin setup of its own) 1`] = `
+{
+  "single": "340956ba18d19f723c148441f80fe986ceb3ab4db8323788db29f3bee90f9199",
+  "thruster": "d0c6b395500cb2c6a00ce8c56c6ca3a62fceb5a732a0826a890036ef47c17563",
+}
+`;
+
+exports[`the projection of fish-shortboard > reads the 19 specs of the projection (the four integrals are not taken from it) 1`] = `
+{
+  "area": "NaN",
+  "centerOfMass": "NaN",
+  "centerWidth": "46.943993126359295",
+  "length": "187.96",
+  "lengthOverCurve": "190.10448289639575",
+  "maxRocker": "6.440318626382614",
+  "maxThickness": "5.964195386071527",
+  "maxThicknessPos": "93.8",
+  "maxWidth": "46.99000571149439",
+  "maxWidthPos": "90.04997074270165",
+  "noseRocker": "13.364632425642874",
+  "noseRocker1": "3.7750341134920093",
+  "noseRocker2": "0.7575395979626427",
+  "noseThickness": "3.329318350101543",
+  "noseWidth": "29.73874281125999",
+  "tailRocker": "6.440260717326236",
+  "tailRocker1": "2.6434966067295953",
+  "tailRocker2": "0.6473295016612557",
+  "tailThickness": "3.8898758813916112",
+  "tailWidth": "39.95135132121427",
+  "thickness": "5.9641867671285596",
+  "volume": "NaN",
+  "volumeLiters": "NaN",
+}
+`;
+
+exports[`the projection of funboard > gives the lines, the stand-in closed sections and the stations curves, and the minus half 1`] = `
+{
+  "bottom": "3:e1be9bab76df4e2aa6ca0c4fc31751b9561351abff6d91a7636e276c1eed9a5c",
+  "crossSections": [
+    {
+      "position": "0",
+      "spline": "1:8a578cfd3930363e8abc5069d2104f417f093ef38cfccf4b779ff0c0eab61b9d",
+    },
+    {
+      "position": "0.9525",
+      "spline": "6:6db855cc8d4b26119d1ba614c11e597707b1197232bc25338522dde54f67a1a3",
+    },
+    {
+      "position": "30.5",
+      "spline": "8:75a92e0073132c319d462ebf053ce589128fbe681462dcad94c6326293b9418a",
+    },
+    {
+      "position": "109.2",
+      "spline": "8:168fef9caea05646f900abf8d957fa2eb8910080b9465a439509c4a420889d1b",
+    },
+    {
+      "position": "198.12",
+      "spline": "8:53ed282693ddad58467769829783f44d42edaafe8f65ef02879693e2455e6b4f",
+    },
+    {
+      "position": "226.06",
+      "spline": "8:223d4b7cc061e08df8eccd9c3ae11842cec31c9c164963910a54e36dd1ee16e0",
+    },
+    {
+      "position": "228.60000000000002",
+      "spline": "1:8a578cfd3930363e8abc5069d2104f417f093ef38cfccf4b779ff0c0eab61b9d",
+    },
+  ],
+  "deck": "5:8bb04320ae07520fe10349ba3d730f3c544df661a721fa52f82697d47ae440fb",
+  "fins": "ce74d1b9d0a3a5e20c42bb573bb11e3200491bc3ffa7f91f0d75fcb5334ed45b",
+  "interpolationType": "controlPoint",
+  "minus": null,
+  "outline": "3:34428b1f4167718f79c005b52a730b248b425c49814499bc96709b95526b9241",
+  "stationCurves": [
+    {
+      "T": "1.3696102924551212",
+      "bottom": "3:253c2d507c9d61b411e44109254cc6299c38fffa18c9f128f121633860a2366e",
+      "deck": "3:404efd4f377b6eaa074bbbb1aaae3b41baee3fa3598d3816863267e67ce729f0",
+      "w": "3.9409286577748484",
+    },
+    {
+      "T": "4.27817477616086",
+      "bottom": "4:59ee62366d7346c17c0c4da2c7e5d54046695ded8025166198e8b81024315530",
+      "deck": "4:6f148b698c3109daee86476a09dc4e2351e93a2f4c18933940eb6051318c569a",
+      "w": "19.27123518543467",
+    },
+    {
+      "T": "6.9657720571206845",
+      "bottom": "4:61b38ec18f69a850af040cf95ed11f5ef5513c2522e277fd04a01972850c9d11",
+      "deck": "4:3b1492354de014bac791730ae83849d713949fcc69bce664c9ce9b28fb8ad650",
+      "w": "27.28051525296959",
+    },
+    {
+      "T": "3.6116025747219913",
+      "bottom": "4:0514ba367ff383901a40a91bdc27add50e926120333f7d985682250cb9256eaa",
+      "deck": "4:bbc00c5075a24fb228e13fe11345c8b9e3f4646ef4057826f642ff6ae8f0c286",
+      "w": "18.51497311368222",
+    },
+    {
+      "T": "0.8269908147049136",
+      "bottom": "4:69a6422ce8b633fc80fa80c61a6a2b667836d4e2a3c4fd4d6af0c43b13a68307",
+      "deck": "4:12d4fc1b426801c8d3119a3a79fe69a35ef4d6421310d9322e13b1ed53a6382c",
+      "w": "5.999853028596804",
+    },
+  ],
+}
+`;
+
+exports[`the projection of funboard > places a thruster and a single fin on it (no fixture holds a fin setup of its own) 1`] = `
+{
+  "single": "cf7e70a6ab8d84eec21e9ccd343d8589c7ea72ad53c56c2bd08c45ff7daf489e",
+  "thruster": "77a899f162db75652193f917fccd0c494d63d06c1a689ab4aaaaca4d8d78bf2d",
+}
+`;
+
+exports[`the projection of funboard > reads the 19 specs of the projection (the four integrals are not taken from it) 1`] = `
+{
+  "area": "NaN",
+  "centerOfMass": "NaN",
+  "centerWidth": "54.60998614234329",
+  "length": "228.60000000000002",
+  "lengthOverCurve": "231.3093927673094",
+  "maxRocker": "7.890430282032292",
+  "maxThickness": "6.985416517254997",
+  "maxThicknessPos": "116.7",
+  "maxWidth": "54.60999986963448",
+  "maxWidthPos": "114.38680340884174",
+  "noseRocker": "16.212278011943727",
+  "noseRocker1": "5.673953876121258",
+  "noseRocker2": "1.860148169246923",
+  "noseThickness": "3.611601643849216",
+  "noseWidth": "37.02995963141965",
+  "tailRocker": "7.890372957476002",
+  "tailRocker1": "3.8683044171994734",
+  "tailRocker2": "1.5605423629592856",
+  "tailThickness": "4.276765778215587",
+  "tailWidth": "38.532889957656",
+  "thickness": "6.983077540247305",
+  "volume": "NaN",
+  "volumeLiters": "NaN",
+}
+`;
+
+exports[`the projection of longboard > gives the lines, the stand-in closed sections and the stations curves, and the minus half 1`] = `
+{
+  "bottom": "3:87911c26d66856e1c1b32571968fc03f767cb76adc125f34407ccee81e64e376",
+  "crossSections": [
+    {
+      "position": "0",
+      "spline": "1:8a578cfd3930363e8abc5069d2104f417f093ef38cfccf4b779ff0c0eab61b9d",
+    },
+    {
+      "position": "0.9525",
+      "spline": "7:e414a163a4687a0f590e8a5f2ca81adb22df27175c92a60046f22477d29414dc",
+    },
+    {
+      "position": "30.5",
+      "spline": "8:eb68f09c0e62d4eeaef2516be7b7ba3b7f1b0aec7e3f21e56592c654e8acb38a",
+    },
+    {
+      "position": "129.54",
+      "spline": "8:39419ee36ff7bd960a18f65e24d426e3d15839bce49ce949c9beda26aec11257",
+    },
+    {
+      "position": "243.84000000000003",
+      "spline": "8:15d58efd01247a6eb3e4efeb63121677366e29667a413cb5bb5ed3fe84ddf57d",
+    },
+    {
+      "position": "271.78000000000003",
+      "spline": "7:94064aabd71fa70e26c09f92fc02974ac6ad4d8f8b527cc0e4d43c10be169e49",
+    },
+    {
+      "position": "274.32",
+      "spline": "1:8a578cfd3930363e8abc5069d2104f417f093ef38cfccf4b779ff0c0eab61b9d",
+    },
+  ],
+  "deck": "5:ae6c9fa37b7d7a1ce15e338d2f2866e9c05d5a0209aaf0faa58566adcece2a62",
+  "fins": "ce74d1b9d0a3a5e20c42bb573bb11e3200491bc3ffa7f91f0d75fcb5334ed45b",
+  "interpolationType": "controlPoint",
+  "minus": null,
+  "outline": "4:e0e26b3123a5db456a069cc920af55d3aa59dacbe71c5c507fa9b43bd1a996bc",
+  "stationCurves": [
+    {
+      "T": "1.590610883908477",
+      "bottom": "3:a9936bf0ff1f8b93ec0129fa6e0f69d5c1e2acdfec61aed6c7076fa129a8d589",
+      "deck": "4:4946bb7c6d25ca119033513fe676b25a39773ea719593f96b04a7bef629d3d06",
+      "w": "6.42915003172103",
+    },
+    {
+      "T": "4.434092427465855",
+      "bottom": "4:f6d49fd257366a5692602993a48b0d2a7ac8b79be6c1e98fa3ff76ff9c108ab3",
+      "deck": "4:192efb22557f76498abb2617a2241e9a97717c1455a80a35fbd35d22f03a0b97",
+      "w": "18.064727529624907",
+    },
+    {
+      "T": "7.5368122671336675",
+      "bottom": "4:290a6e46374250f02d8e737260c60b04119eea907e3b9ac4ad3e9f9c83991b03",
+      "deck": "4:dc8ef653bb4b4c1d0c79482e791986bfaa45ddb3e3694558bf93a351ea4becdc",
+      "w": "28.843781903967926",
+    },
+    {
+      "T": "3.4721179953622814",
+      "bottom": "4:78c9dbefdcfd90eec6ffe97b5d8f7dc4e9cd897330c01cdb1002b8dd943152bd",
+      "deck": "4:a9020cd89a926b38d45520c816fb1cc1ec43b537c68f27152bcfddcdf9258c28",
+      "w": "20.101821202775312",
+    },
+    {
+      "T": "0.7188991142648451",
+      "bottom": "3:f0a83d7e6c69c238664ef9b0708540c0f5ea55c95e277e5214a84f27653ca77f",
+      "deck": "4:30be2b8ab163828577bfccea3a3d60dcd5d5750b8cfa457446bf6ea8582660c2",
+      "w": "6.896001065799739",
+    },
+  ],
+}
+`;
+
+exports[`the projection of longboard > places a thruster and a single fin on it (no fixture holds a fin setup of its own) 1`] = `
+{
+  "single": "1f4fd6ad3eed25ec313be52f4ffca211c1a226d175be998cd5c59a67d374c768",
+  "thruster": "e8481158c63e23b77de8a84aa5fd44b98a7ee7ff811836b0a6f635fbc84b2c73",
+}
+`;
+
+exports[`the projection of longboard > reads the 19 specs of the projection (the four integrals are not taken from it) 1`] = `
+{
+  "area": "NaN",
+  "centerOfMass": "NaN",
+  "centerWidth": "57.784982550068094",
+  "length": "274.32",
+  "lengthOverCurve": "276.23771358153795",
+  "maxRocker": "8.568128155417483",
+  "maxThickness": "7.562775990698199",
+  "maxThicknessPos": "140.9",
+  "maxWidth": "57.78499999996254",
+  "maxWidthPos": "137.2633163961383",
+  "noseRocker": "14.83071493123734",
+  "noseRocker1": "6.547763904749236",
+  "noseRocker2": "2.6968319877827476",
+  "noseThickness": "3.4724210407983582",
+  "noseWidth": "40.203721806214894",
+  "tailRocker": "8.56808038495551",
+  "tailRocker1": "4.395836605110158",
+  "tailRocker2": "2.0259264335603433",
+  "tailThickness": "4.432710621333718",
+  "tailWidth": "36.11966152608363",
+  "thickness": "7.559411482191579",
+  "volume": "NaN",
+  "volumeLiters": "NaN",
+}
+`;
+
+exports[`the projection of mirror > gives the lines, the stand-in closed sections and the stations curves, and the minus half 1`] = `
+{
+  "bottom": "3:eb05eae3a618888951af259ab9aa08071f05bea1f56bdbae573b0a988aa04a8a",
+  "crossSections": [
+    {
+      "position": "0",
+      "spline": "1:8a578cfd3930363e8abc5069d2104f417f093ef38cfccf4b779ff0c0eab61b9d",
+    },
+    {
+      "position": "0.9525",
+      "spline": "6:b64c4f694087d70e810e58f7ee4c930c6eaaba676ad57a68bdc766ea01891835",
+    },
+    {
+      "position": "30.48",
+      "spline": "8:e783ba56f8502f0e023e41e9364fbcb34f9a809013ca6152dac9ad577d091526",
+    },
+    {
+      "position": "92.71",
+      "spline": "8:d770579a3aed50de79393c870ed9e5ace3519cc28a19d06929aaf40c09242895",
+    },
+    {
+      "position": "157.48",
+      "spline": "8:28276921d5207ad4edee5936a851ff6ba0cb8151c9ff4af1cbcbdebade8efebc",
+    },
+    {
+      "position": "185.35000000000002",
+      "spline": "7:9792a5834df7ee7b01ecda7277ddae6c9271c5fe8549c38865f0e8baccf26e02",
+    },
+    {
+      "position": "187.96",
+      "spline": "1:8a578cfd3930363e8abc5069d2104f417f093ef38cfccf4b779ff0c0eab61b9d",
+    },
+  ],
+  "deck": "5:9cfba7a045667987d5d0d741f23affa0ae596ef1f0668f2c6cd699d98d10aa7f",
+  "fins": "ce74d1b9d0a3a5e20c42bb573bb11e3200491bc3ffa7f91f0d75fcb5334ed45b",
+  "interpolationType": "controlPoint",
+  "minus": null,
+  "outline": "5:5b1dbb54cf1007fe4463d088f0da7f95e2509a4d46d212cbaeb5dd7437afcd5e",
+  "stationCurves": [
+    {
+      "T": "1.1110373785094048",
+      "bottom": "3:c3b88c18cfb89e69c2dd103f7b1b547c358a4a90f497290626dd06ac4ba895c7",
+      "deck": "3:7483a2f1ae9139ac45785cc78edce8ccc37058621d04a26398777540e082a075",
+      "w": "5.283729257270689",
+    },
+    {
+      "T": "3.8899321518996106",
+      "bottom": "4:023c3c3207b1d50065b9865dda3beb6b3ee57ea1f362edc5ef7c2927ac55e010",
+      "deck": "4:9c6a01c75aae3c9c04736920689068dfd8fe651b21ac953dbc20b9b5fb2717d1",
+      "w": "17.976459795395154",
+    },
+    {
+      "T": "5.963589196579556",
+      "bottom": "4:c5806da4eaa73576dd3a8c6dd71cc5b1c96b6850b6232e468d1d31ee01be8147",
+      "deck": "4:ae01abe9507838ebf6d4cfe5e4b707d3e455309dd5a912409b119b3a1fb2e7b5",
+      "w": "23.48475256557566",
+    },
+    {
+      "T": "3.3290981649626747",
+      "bottom": "4:5c9a0eeaa6d2ec57f81f8c2f61d950ef7d3f8979d5561dbd6e9cea359bbb9eeb",
+      "deck": "4:316fd7621fa6daef68cecb6c6865e0972a5e27c2b70ba78eb88a29db31016713",
+      "w": "14.869462307728844",
+    },
+    {
+      "T": "0.7329855211480396",
+      "bottom": "3:64f5e4d56c62fe5ce2a609696fd370cba7f118198ba1be6687e4ff0422e3d4e2",
+      "deck": "4:ab24d319dc494e389a62a432fac69408aa50bc739a06f3e42082ba3a75bc73fb",
+      "w": "2.2949509731325897",
+    },
+  ],
+}
+`;
+
+exports[`the projection of mirror > places a thruster and a single fin on it (no fixture holds a fin setup of its own) 1`] = `
+{
+  "single": "340956ba18d19f723c148441f80fe986ceb3ab4db8323788db29f3bee90f9199",
+  "thruster": "835d0a7a06cb48db47416a21bafdf5485cfb2c2f7f1207f891d15445f44f1f34",
+}
+`;
+
+exports[`the projection of mirror > reads the 19 specs of the projection (the four integrals are not taken from it) 1`] = `
+{
+  "area": "NaN",
+  "centerOfMass": "NaN",
+  "centerWidth": "46.94468582356897",
+  "length": "187.96",
+  "lengthOverCurve": "190.10448289639575",
+  "maxRocker": "6.440318626382614",
+  "maxThickness": "5.964195386071527",
+  "maxThicknessPos": "93.8",
+  "maxWidth": "46.990002339168086",
+  "maxWidthPos": "90.0762513998237",
+  "noseRocker": "13.364632425642874",
+  "noseRocker1": "3.7750341134920093",
+  "noseRocker2": "0.7575395979626427",
+  "noseThickness": "3.329318350101543",
+  "noseWidth": "29.73895379654158",
+  "tailRocker": "6.440260717326236",
+  "tailRocker1": "2.6434966067295953",
+  "tailRocker2": "0.6473295016612557",
+  "tailThickness": "3.8898758813916112",
+  "tailWidth": "35.953444276628126",
+  "thickness": "5.9641867671285596",
+  "volume": "NaN",
+  "volumeLiters": "NaN",
+}
+`;
+
+exports[`the projection of shortboard > gives the lines, the stand-in closed sections and the stations curves, and the minus half 1`] = `
+{
+  "bottom": "3:eb05eae3a618888951af259ab9aa08071f05bea1f56bdbae573b0a988aa04a8a",
+  "crossSections": [
+    {
+      "position": "0",
+      "spline": "1:8a578cfd3930363e8abc5069d2104f417f093ef38cfccf4b779ff0c0eab61b9d",
+    },
+    {
+      "position": "0.9525",
+      "spline": "6:b64c4f694087d70e810e58f7ee4c930c6eaaba676ad57a68bdc766ea01891835",
+    },
+    {
+      "position": "30.48",
+      "spline": "8:e783ba56f8502f0e023e41e9364fbcb34f9a809013ca6152dac9ad577d091526",
+    },
+    {
+      "position": "92.71",
+      "spline": "8:d770579a3aed50de79393c870ed9e5ace3519cc28a19d06929aaf40c09242895",
+    },
+    {
+      "position": "157.48",
+      "spline": "8:28276921d5207ad4edee5936a851ff6ba0cb8151c9ff4af1cbcbdebade8efebc",
+    },
+    {
+      "position": "185.35000000000002",
+      "spline": "7:9792a5834df7ee7b01ecda7277ddae6c9271c5fe8549c38865f0e8baccf26e02",
+    },
+    {
+      "position": "187.96",
+      "spline": "1:8a578cfd3930363e8abc5069d2104f417f093ef38cfccf4b779ff0c0eab61b9d",
+    },
+  ],
+  "deck": "5:9cfba7a045667987d5d0d741f23affa0ae596ef1f0668f2c6cd699d98d10aa7f",
+  "fins": "ce74d1b9d0a3a5e20c42bb573bb11e3200491bc3ffa7f91f0d75fcb5334ed45b",
+  "interpolationType": "controlPoint",
+  "minus": null,
+  "outline": "5:5b1dbb54cf1007fe4463d088f0da7f95e2509a4d46d212cbaeb5dd7437afcd5e",
+  "stationCurves": [
+    {
+      "T": "1.1110373785094048",
+      "bottom": "3:c3b88c18cfb89e69c2dd103f7b1b547c358a4a90f497290626dd06ac4ba895c7",
+      "deck": "3:7483a2f1ae9139ac45785cc78edce8ccc37058621d04a26398777540e082a075",
+      "w": "5.283729257270689",
+    },
+    {
+      "T": "3.8899321518996106",
+      "bottom": "4:023c3c3207b1d50065b9865dda3beb6b3ee57ea1f362edc5ef7c2927ac55e010",
+      "deck": "4:9c6a01c75aae3c9c04736920689068dfd8fe651b21ac953dbc20b9b5fb2717d1",
+      "w": "17.976459795395154",
+    },
+    {
+      "T": "5.963589196579556",
+      "bottom": "4:c5806da4eaa73576dd3a8c6dd71cc5b1c96b6850b6232e468d1d31ee01be8147",
+      "deck": "4:ae01abe9507838ebf6d4cfe5e4b707d3e455309dd5a912409b119b3a1fb2e7b5",
+      "w": "23.48475256557566",
+    },
+    {
+      "T": "3.3290981649626747",
+      "bottom": "4:5c9a0eeaa6d2ec57f81f8c2f61d950ef7d3f8979d5561dbd6e9cea359bbb9eeb",
+      "deck": "4:316fd7621fa6daef68cecb6c6865e0972a5e27c2b70ba78eb88a29db31016713",
+      "w": "14.869462307728844",
+    },
+    {
+      "T": "0.7329855211480396",
+      "bottom": "3:64f5e4d56c62fe5ce2a609696fd370cba7f118198ba1be6687e4ff0422e3d4e2",
+      "deck": "4:ab24d319dc494e389a62a432fac69408aa50bc739a06f3e42082ba3a75bc73fb",
+      "w": "2.2949509731325897",
+    },
+  ],
+}
+`;
+
+exports[`the projection of shortboard > places a thruster and a single fin on it (no fixture holds a fin setup of its own) 1`] = `
+{
+  "single": "340956ba18d19f723c148441f80fe986ceb3ab4db8323788db29f3bee90f9199",
+  "thruster": "835d0a7a06cb48db47416a21bafdf5485cfb2c2f7f1207f891d15445f44f1f34",
+}
+`;
+
+exports[`the projection of shortboard > reads the 19 specs of the projection (the four integrals are not taken from it) 1`] = `
+{
+  "area": "NaN",
+  "centerOfMass": "NaN",
+  "centerWidth": "46.94468582356897",
+  "length": "187.96",
+  "lengthOverCurve": "190.10448289639575",
+  "maxRocker": "6.440318626382614",
+  "maxThickness": "5.964195386071527",
+  "maxThicknessPos": "93.8",
+  "maxWidth": "46.990002339168086",
+  "maxWidthPos": "90.0762513998237",
+  "noseRocker": "13.364632425642874",
+  "noseRocker1": "3.7750341134920093",
+  "noseRocker2": "0.7575395979626427",
+  "noseThickness": "3.329318350101543",
+  "noseWidth": "29.73895379654158",
+  "tailRocker": "6.440260717326236",
+  "tailRocker1": "2.6434966067295953",
+  "tailRocker2": "0.6473295016612557",
+  "tailThickness": "3.8898758813916112",
+  "tailWidth": "35.953444276628126",
+  "thickness": "5.9641867671285596",
+  "volume": "NaN",
+  "volumeLiters": "NaN",
+}
+`;
+
+exports[`the projection of swallow > gives the lines, the stand-in closed sections and the stations curves, and the minus half 1`] = `
+{
+  "bottom": "3:1e556a9999af5c7c726bf9f5952a75680002fac9b3528e62c4da5d50511f929c",
+  "crossSections": [
+    {
+      "position": "0",
+      "spline": "1:8a578cfd3930363e8abc5069d2104f417f093ef38cfccf4b779ff0c0eab61b9d",
+    },
+    {
+      "position": "11",
+      "spline": "8:952382485ff4538e3db9a944b3a3d9267c22417776ace000f81f963e418db43c",
+    },
+    {
+      "position": "24",
+      "spline": "8:b299de46ac04506e194f657261bf33856eb4d4244f791f68110a4e94c28c55bb",
+    },
+    {
+      "position": "40",
+      "spline": "8:dd35aaff773cc3a147e71f5af70c5ddcf39b1aaa6fe1b7f3b1e2e7f2ed6df5e9",
+    },
+    {
+      "position": "70",
+      "spline": "8:15257001f518e9072f4795fd0ae93d32312896c39bf5336c329bfe75bbc7ac08",
+    },
+    {
+      "position": "100",
+      "spline": "8:1256d2bdbbff3cbf66b11b9d97bb56a21113f73080d25996be906b9497b3dde2",
+    },
+    {
+      "position": "130",
+      "spline": "8:3f7f69f101218670f252c45ec82edabea456eb21d8a3dcb27dea9b21b6d733c5",
+    },
+    {
+      "position": "160",
+      "spline": "8:71fd34b1c7e4f36d9388a6c21e057258e821f14a93dd8c5077dc83e676303aa0",
+    },
+    {
+      "position": "185",
+      "spline": "8:570ed9052e5c29dd1466b30b461c6df510fdb780fc6603e7e00d51386d4341cc",
+    },
+    {
+      "position": "185",
+      "spline": "1:8a578cfd3930363e8abc5069d2104f417f093ef38cfccf4b779ff0c0eab61b9d",
+    },
+  ],
+  "deck": "5:f91501081c1d7429528256004b6b81b53906df33f443c925c31d8e9188c9c71b",
+  "fins": "ce74d1b9d0a3a5e20c42bb573bb11e3200491bc3ffa7f91f0d75fcb5334ed45b",
+  "interpolationType": "controlPoint",
+  "minus": null,
+  "outline": "6:015c27bcf588ce896cce8705b0601507797cfb297edd20d3ff5876964760ff42",
+  "stationCurves": [
+    {
+      "T": "1.7166173834106395",
+      "bottom": "4:f11088a03549470d3103e477edf0ae0c714c3b8526b7361cebe18cbc82aa2799",
+      "deck": "4:2cb3b3a091c978274740911a27a8b8aa5ed9ccf9f68ec91504d59720c8c43ab9",
+      "w": "14.449901564543264",
+    },
+    {
+      "T": "2.981217964978878",
+      "bottom": "4:a9be587ed31d2fbe7b7251d4d2ebd7547e9a064ca543f1567ebbf9b9c227d2f1",
+      "deck": "4:599552e3495c5e852c285181cfabd8db00ea3f99a4c714f60bdf1622ed346b4a",
+      "w": "17.775308766040425",
+    },
+    {
+      "T": "4.273153199487057",
+      "bottom": "4:a78d80783372e30bf9dbadce1ecbb5a6451b3d0ed72446394e0c94c137328806",
+      "deck": "4:a4ffb9376d91e670e1318169464c4d2f67fc703c41842c999800a6266d38754a",
+      "w": "21.065135214332656",
+    },
+    {
+      "T": "5.847626032188127",
+      "bottom": "4:f4c284fec6b54690b4ea762029a1975846d025963992e81f5b42b46929224a5f",
+      "deck": "4:a62175b722b5790db2827e0c0fc7c2d0124ce1c73e00fd8cc7a31dfe890de375",
+      "w": "23.373406390792745",
+    },
+    {
+      "T": "6.173843705002546",
+      "bottom": "4:351c380cad1bf89720985379d0a61e684b9933e0e91865f7d49ea00a457b68fa",
+      "deck": "4:f70f94e12a644aa7d845316090c73425c34be504261c6f30da1e6c0740fa291b",
+      "w": "23.547471515491473",
+    },
+    {
+      "T": "5.624703955775273",
+      "bottom": "4:9b0f59e8f21456a832af5dabf00a6fc31f6c77c026dd1d73f029ffb3ff5ca0ee",
+      "deck": "4:3f91c7dd5cbb461b069cae6d22dfc67bde66835eca4ba2bafef20c72b4c29b2e",
+      "w": "22.204368324079976",
+    },
+    {
+      "T": "3.7339810822385378",
+      "bottom": "4:43acf5addf8edb5c40fe2541aa283553216e89e095ae57355c5e309e6c1250be",
+      "deck": "4:c607757117a0529a5840e3d5a779f2de80ea50e28faca4d18708c04d790fc89f",
+      "w": "15.841626371353692",
+    },
+    {
+      "T": "0.5",
+      "bottom": "4:976ec4aa686b77c2aa964726dad8f33595383b623065d98d3529de7e0d1f267e",
+      "deck": "4:04de530170c08c6e8b8b1ac9741573d935c1daed8503295389a992428e856740",
+      "w": "0",
+    },
+  ],
+}
+`;
+
+exports[`the projection of swallow > places a thruster and a single fin on it (no fixture holds a fin setup of its own) 1`] = `
+{
+  "single": "c9f38d70dbe90ccdd4dfe5fa25467b16751c1238fa2c4ea0d1428374077c10ef",
+  "thruster": "5e1825f81495e963b225fd5b8d17341b89f1b1b00dd4af2bc6155bed2c2df8e1",
+}
+`;
+
+exports[`the projection of swallow > reads the 19 specs of the projection (the four integrals are not taken from it) 1`] = `
+{
+  "area": "NaN",
+  "centerOfMass": "NaN",
+  "centerWidth": "47.23296484599405",
+  "length": "185",
+  "lengthOverCurve": "186.0126539821583",
+  "maxRocker": "3.2",
+  "maxThickness": "6.200677401056826",
+  "maxThicknessPos": "91.1",
+  "maxWidth": "47.256087957515305",
+  "maxWidthPos": "88.20284381238045",
+  "noseRocker": "10.498548452132264",
+  "noseRocker1": "3.721261686777934",
+  "noseRocker2": "0.7184009832157221",
+  "noseThickness": "4.2193588134450675",
+  "noseWidth": "35.31352860773266",
+  "tailRocker": "3.1999347828922504",
+  "tailRocker1": "1.4832552537112662",
+  "tailRocker2": "0.39804067915491803",
+  "tailThickness": "3.5402556391211952",
+  "tailWidth": "38.62466772114376",
+  "thickness": "6.199195639941851",
+  "volume": "NaN",
+  "volumeLiters": "NaN",
+}
+`;
+
+exports[`the projection of swallow-shortboard > gives the lines, the stand-in closed sections and the stations curves, and the minus half 1`] = `
+{
+  "bottom": "3:eb05eae3a618888951af259ab9aa08071f05bea1f56bdbae573b0a988aa04a8a",
+  "crossSections": [
+    {
+      "position": "0",
+      "spline": "1:8a578cfd3930363e8abc5069d2104f417f093ef38cfccf4b779ff0c0eab61b9d",
+    },
+    {
+      "position": "30.48",
+      "spline": "8:fb5c62b9026863207ad093e09125d815409a8948f6eac72a160a2755d6c7d791",
+    },
+    {
+      "position": "92.71",
+      "spline": "8:d770579a3aed50de79393c870ed9e5ace3519cc28a19d06929aaf40c09242895",
+    },
+    {
+      "position": "157.48",
+      "spline": "8:28276921d5207ad4edee5936a851ff6ba0cb8151c9ff4af1cbcbdebade8efebc",
+    },
+    {
+      "position": "185.35000000000002",
+      "spline": "7:9792a5834df7ee7b01ecda7277ddae6c9271c5fe8549c38865f0e8baccf26e02",
+    },
+    {
+      "position": "187.96",
+      "spline": "1:8a578cfd3930363e8abc5069d2104f417f093ef38cfccf4b779ff0c0eab61b9d",
+    },
+  ],
+  "deck": "5:9cfba7a045667987d5d0d741f23affa0ae596ef1f0668f2c6cd699d98d10aa7f",
+  "fins": "ce74d1b9d0a3a5e20c42bb573bb11e3200491bc3ffa7f91f0d75fcb5334ed45b",
+  "interpolationType": "controlPoint",
+  "minus": null,
+  "outline": "5:27db19d32f53891e64eb607c35244206c1aa116f9a885aa009e2d330f8ab5542",
+  "stationCurves": [
+    {
+      "T": "3.8899321518996106",
+      "bottom": "4:351c70083c90d2d4f56214bb295f612029330cb841daf761dbfcee4187bb4287",
+      "deck": "4:6d21f278ff0261d2ccc8de405414d16e1779d50f99d08f2f5dc23ae290af500b",
+      "w": "19.234723405591335",
+    },
+    {
+      "T": "5.963589196579556",
+      "bottom": "4:c5806da4eaa73576dd3a8c6dd71cc5b1c96b6850b6232e468d1d31ee01be8147",
+      "deck": "4:ae01abe9507838ebf6d4cfe5e4b707d3e455309dd5a912409b119b3a1fb2e7b5",
+      "w": "23.48475256557566",
+    },
+    {
+      "T": "3.3290981649626747",
+      "bottom": "4:5c9a0eeaa6d2ec57f81f8c2f61d950ef7d3f8979d5561dbd6e9cea359bbb9eeb",
+      "deck": "4:316fd7621fa6daef68cecb6c6865e0972a5e27c2b70ba78eb88a29db31016713",
+      "w": "14.869462307728844",
+    },
+    {
+      "T": "0.7329855211480396",
+      "bottom": "3:64f5e4d56c62fe5ce2a609696fd370cba7f118198ba1be6687e4ff0422e3d4e2",
+      "deck": "4:ab24d319dc494e389a62a432fac69408aa50bc739a06f3e42082ba3a75bc73fb",
+      "w": "2.2949509731325897",
+    },
+  ],
+}
+`;
+
+exports[`the projection of swallow-shortboard > places a thruster and a single fin on it (no fixture holds a fin setup of its own) 1`] = `
+{
+  "single": "340956ba18d19f723c148441f80fe986ceb3ab4db8323788db29f3bee90f9199",
+  "thruster": "8f54caceeb91cb9510fc13596684cc88c93699eb2090f8f94d5f8564a68a198e",
+}
+`;
+
+exports[`the projection of swallow-shortboard > reads the 19 specs of the projection (the four integrals are not taken from it) 1`] = `
+{
+  "area": "NaN",
+  "centerOfMass": "NaN",
+  "centerWidth": "46.943993126359295",
+  "length": "187.96",
+  "lengthOverCurve": "190.10448289639575",
+  "maxRocker": "6.440318626382614",
+  "maxThickness": "5.964195386071527",
+  "maxThicknessPos": "93.8",
+  "maxWidth": "46.99000372306441",
+  "maxWidthPos": "90.06544983164133",
+  "noseRocker": "13.364632425642874",
+  "noseRocker1": "3.7750341134920093",
+  "noseRocker2": "0.7575395979626427",
+  "noseThickness": "3.329318350101543",
+  "noseWidth": "29.73874281125999",
+  "tailRocker": "6.440260717326236",
+  "tailRocker1": "2.6434966067295953",
+  "tailRocker2": "0.6473295016612557",
+  "tailThickness": "3.8898758813916112",
+  "tailWidth": "38.46844496350753",
+  "thickness": "5.9641867671285596",
+  "volume": "NaN",
+  "volumeLiters": "NaN",
+}
+`;

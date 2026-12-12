@@ -1,0 +1,2831 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`asymmetric > exports STEP 1`] = `
+[
+  {
+    "bytes": "1277310:58f70b2688e53c6e6c5425e890643e83a2718b4fde2f73df861291941a909ecf",
+    "name": "b.step",
+    "type": "model/step",
+  },
+]
+`;
+
+exports[`asymmetric > exports STL, DXF, DXF spline and PDF 1`] = `
+{
+  "dxf": [
+    {
+      "bytes": "126250:8a55cfe9e6623262ab33aa9fdc15fa26f77bdcf9bc1c7d8f0e1341d571997bd8",
+      "name": "b.dxf",
+      "type": "application/dxf",
+    },
+  ],
+  "dxfSpline": [
+    {
+      "bytes": "58941:2758f1beb305d5331ed2d7b758e311d657eb2313f410f0748aebb5a76e3c515e",
+      "name": "b-spline.dxf",
+      "type": "application/dxf",
+    },
+  ],
+  "pdf": [
+    {
+      "bytes": "128488:97f6131913940144e39448b477a5cfe0b4deb7e00ea8f7fb4f344a79ddbf07ca",
+      "name": "b-1to1.pdf",
+      "type": "application/pdf",
+    },
+  ],
+  "pdfOnePage": [
+    {
+      "bytes": "22210:d45b459a33e24f626e22e5d50fa5971abf851a3f080ff0453e67b9c95435fb1e",
+      "name": "b-1to1.pdf",
+      "type": "application/pdf",
+    },
+  ],
+  "stl": [
+    {
+      "bytes": "5979684:7b3ef225375da14fc6a835d6566d7e8386d040a6f1845d41df9bcd9bfd5c4416",
+      "name": "b.stl",
+      "type": "model/stl",
+    },
+  ],
+}
+`;
+
+exports[`asymmetric > feeds the station probes to the projection: the closed sections the slice panes draw 1`] = `
+{
+  "minus": [
+    {
+      "knots": 1,
+      "position": "0",
+      "spline": "9b0c070af0810d21bdacf259510d3b57e4e5741d4b8eb7ba40575440b370a0bd",
+    },
+    {
+      "knots": 64,
+      "position": "0",
+      "spline": "d8e1e0309140df4108f337590f690be967ae32c99983717529e40e5399829752",
+    },
+    {
+      "knots": 64,
+      "position": "20",
+      "spline": "7f92a47a701a842e044f1601a6d1cc45075bc18f1d6c1ee0ca73303126ae855b",
+    },
+    {
+      "knots": 64,
+      "position": "45",
+      "spline": "9045cb3eca02c42a01262dd08882b4047655def33b0f795bfc4f2ce6655b24b1",
+    },
+    {
+      "knots": 64,
+      "position": "80",
+      "spline": "7bfa9542b5ac50ecdc2773ae212332e0b9b761d4a333ff1c94a6f7ee530a3500",
+    },
+    {
+      "knots": 64,
+      "position": "115",
+      "spline": "83c99e6f3b974be29f0d82b2fbcf81b19dcdd5335f4596faa0e4fd3e1cf3dd14",
+    },
+    {
+      "knots": 64,
+      "position": "165",
+      "spline": "446ba6379a950f3e5c722c922699a60574ba8bff9a07b5c8122b037daabe3531",
+    },
+    {
+      "knots": 64,
+      "position": "180",
+      "spline": "655d221c9e9613c6494695a4394ad739996679231e16f79d6b1803f65c96ae4e",
+    },
+    {
+      "knots": 1,
+      "position": "180",
+      "spline": "9b0c070af0810d21bdacf259510d3b57e4e5741d4b8eb7ba40575440b370a0bd",
+    },
+  ],
+  "plus": [
+    {
+      "knots": 1,
+      "position": "0",
+      "spline": "9b0c070af0810d21bdacf259510d3b57e4e5741d4b8eb7ba40575440b370a0bd",
+    },
+    {
+      "knots": 64,
+      "position": "0",
+      "spline": "77508ea0bad5503e0b01d9fcca14c05c5b0dbc582a3969ee18d80ab73d25348c",
+    },
+    {
+      "knots": 64,
+      "position": "20",
+      "spline": "a4205b309b3128b6b924d644164c5270e6436bed4b6affccea80682a08dbc70a",
+    },
+    {
+      "knots": 64,
+      "position": "45",
+      "spline": "e557e323f0e77aa5d7d43b729bec2b8116a6c2f68b77bcf6c5f099b81e253dcd",
+    },
+    {
+      "knots": 64,
+      "position": "80",
+      "spline": "75a4a3a451ef4ef44338031168daac1610f7e02e5699fae8bf2301802a383afa",
+    },
+    {
+      "knots": 64,
+      "position": "115",
+      "spline": "494d5164324b2c6eb523389d23f7c5606b608327ba7a26e456df6e871e5a197e",
+    },
+    {
+      "knots": 64,
+      "position": "165",
+      "spline": "bb8424f93e06a1ccf601517b0daca30ee1e2f29c011c0a88d001e2dd8966efe3",
+    },
+    {
+      "knots": 64,
+      "position": "180",
+      "spline": "255a0134b9c2f6522602e230afede0b5d5450a72a7b5fee19e2d1a7f2a1bf0d9",
+    },
+    {
+      "knots": 1,
+      "position": "180",
+      "spline": "9b0c070af0810d21bdacf259510d3b57e4e5741d4b8eb7ba40575440b370a0bd",
+    },
+  ],
+}
+`;
+
+exports[`asymmetric > measures volume, plan area, surface area and the volume centre 1`] = `
+{
+  "centreX": "90.92272783359752",
+  "ok": true,
+  "planArea": "6812.727221349672",
+  "surfaceArea": "14162.64603830147",
+  "volume": "27370.743346265608",
+}
+`;
+
+exports[`asymmetric > meshes at draft, view and settled quality 1`] = `
+{
+  "draft": {
+    "curvature": null,
+    "deviation": null,
+    "deviationNoData": 0,
+    "deviationRange": null,
+    "indices": "135492:2b7dfad0fa857d494b4ef16bf8da9dec05c7fbc81dbfcc5961df561695d6bc3e",
+    "issues": [],
+    "laddersReused": false,
+    "normals": "72048:4550cb2c415adc14366ac02870cd74c0c2de1e06832323577f0ebdb192721ee4",
+    "ok": true,
+    "patch": "24016:ba9d5119af3b1b4dc359917b1c87054858030a283f5021811184981692c3fa6f",
+    "positions": "72048:fb5bac0f538f7ae4209f60148c3fcf9e06e8b5df9e09b99915b7cea2a4bded96",
+    "probes": 17,
+    "seams": {
+      "bandEdges": 1432,
+      "positions": "13140:8af3ebb3f5a208af28f610f2ff66fbc9fc38e1869ffafaa222374a9fc2a3b112",
+    },
+    "summary": {
+      "blendOvershoot": "0",
+      "clampedControls": 0,
+      "conversion": null,
+      "engine": "rails",
+      "planArea": "6812.727221349672",
+      "source": "doc",
+      "stationFitError": "0",
+      "surfaceArea": "14152.435086351512",
+      "volume": "27369.12409230354",
+    },
+  },
+  "settled": {
+    "curvature": {
+      "gaussian": "44046:1dcfac933039fcf542ba46234dc2604c593cdc0e217a095b65dfb9913aec5155",
+      "mean": "44046:b3bd466c6872310345a86af60d96b35bfe1d388b08360891bad57ae2436e5cff",
+      "minRadius": "44046:6888fd6b02ec583f50816d48a8a2a817a2948f7b7ea7a1088d9b16bafc50a22d",
+      "scale": {
+        "gaussian": "0.000057817870531828784",
+        "mean": "0.02383747110538341",
+        "radius": [
+          "1.1265216186082418",
+          "153.876061625946",
+        ],
+      },
+    },
+    "deviation": null,
+    "deviationNoData": 0,
+    "deviationRange": null,
+    "indices": "255672:07c5335d4218727fe1bbc0f8e41f8a550ba01e07cca3eddd96825c4d5fa11fe0",
+    "issues": [],
+    "laddersReused": false,
+    "normals": "132138:99a04cf7f7cfd5df90775df2c04ad53268bf754ebfcbe4871548a10f9f4a6bf5",
+    "ok": true,
+    "patch": "44046:3427b8a5a939b0cb26a223a0cd5cbf72dcd79b572f6a1c0972da11e7bb68a659",
+    "positions": "132138:32b0ca1847566c9842ef99f072a36db154759eb3f42110a830de95bb4b211a43",
+    "probes": 17,
+    "seams": {
+      "bandEdges": 1432,
+      "positions": "13320:0d3140c86254bc4d5ea953f150233ded80a7b7e5f9cf761e05ac019a15003c5a",
+    },
+    "summary": {
+      "blendOvershoot": "0",
+      "clampedControls": 0,
+      "conversion": null,
+      "engine": "rails",
+      "planArea": "6812.727221349672",
+      "source": "doc",
+      "stationFitError": "0",
+      "surfaceArea": "14162.64603830147",
+      "volume": "27370.743346265608",
+    },
+  },
+  "view": {
+    "curvature": null,
+    "deviation": null,
+    "deviationNoData": 0,
+    "deviationRange": null,
+    "indices": "255672:07c5335d4218727fe1bbc0f8e41f8a550ba01e07cca3eddd96825c4d5fa11fe0",
+    "issues": [],
+    "laddersReused": false,
+    "normals": "132138:99a04cf7f7cfd5df90775df2c04ad53268bf754ebfcbe4871548a10f9f4a6bf5",
+    "ok": true,
+    "patch": "44046:3427b8a5a939b0cb26a223a0cd5cbf72dcd79b572f6a1c0972da11e7bb68a659",
+    "positions": "132138:32b0ca1847566c9842ef99f072a36db154759eb3f42110a830de95bb4b211a43",
+    "probes": 17,
+    "seams": {
+      "bandEdges": 1432,
+      "positions": "13320:0d3140c86254bc4d5ea953f150233ded80a7b7e5f9cf761e05ac019a15003c5a",
+    },
+    "summary": {
+      "blendOvershoot": "0",
+      "clampedControls": 0,
+      "conversion": null,
+      "engine": "rails",
+      "planArea": "6812.727221349672",
+      "source": "doc",
+      "stationFitError": "0",
+      "surfaceArea": "14162.64603830147",
+      "volume": "27370.743346265608",
+    },
+  },
+}
+`;
+
+exports[`asymmetric > probes every station and places between and beyond them, at 64 and fine samples 1`] = `
+{
+  "off": [
+    "-1",
+    "2",
+    "10",
+    "32.5",
+    "62.5",
+    "97.5",
+    "140",
+    "172.5",
+    "178",
+    "181",
+  ],
+  "offProbes": [
+    {
+      "fine": "800/800:a2ee5159d6c551f013d7ea996f90940670776bdd3ecfa61072f3b07c686e9d63",
+      "s64": "128/128:d876bc4904145b2a173175caa611c2c79efc7f84811f140b95cc0cf78c1568a3",
+      "xi": "-1",
+    },
+    {
+      "fine": "800/800:2c0755de10c12256db43bed197f55b49e9083b6af69b4fa97f02a0179d9b92c2",
+      "s64": "128/128:0797e6f21c53326656720b47f6819a900b9338c8792bf6a43981400e17caa77e",
+      "xi": "2",
+    },
+    {
+      "fine": "800/800:874d452f26e76cbe9952f3d7b0caaaed8db0845a55b37d7aec4f2911b84f6885",
+      "s64": "128/128:4843f0cb2f2f8934376b07b9bae567293ff4fcc874abe18856cdf52738a4cb0b",
+      "xi": "10",
+    },
+    {
+      "fine": "800/800:1f8889ca19f3e6a1579fca1f0a306824755ba5ae35bc5311d59db3c66520b48a",
+      "s64": "128/128:ff299fec988bf3ebc06247fbde0295aea7a0cede5a386545e3a81774d71a638a",
+      "xi": "32.5",
+    },
+    {
+      "fine": "800/800:de5cb5bc7525d188f89d0338ee1958dde7c4fc5350144c21f9349faf6775c383",
+      "s64": "128/128:889b12fcb1169f22800fa99130743881361c7843164cc540530689e3e947f46e",
+      "xi": "62.5",
+    },
+    {
+      "fine": "800/800:925814e0604c60d7662c9efab38f8b215039f99f0a7211166889768812134a21",
+      "s64": "128/128:fc4fdc7b92d200dee158343fda878b0dc7aee36d0fb9d5194127e86acea30603",
+      "xi": "97.5",
+    },
+    {
+      "fine": "800/800:f503f76bcf28b7a6e87dcf175f201a73f298ff751969faa923007290ef1d4489",
+      "s64": "128/128:2c84ba17649da6cb421d5f42c0d9f56c29a8a517abb2d9f6cceae6642a03d1e1",
+      "xi": "140",
+    },
+    {
+      "fine": "800/800:a5773ef43a55318a3a6f139d856ea1e8aa70862f489a7d9c71f9caa780f320dd",
+      "s64": "128/128:572c1ce1cc17f2ffc4b228e1fdc4e1aff78b4bec2ae25af4fb2a7178906a6601",
+      "xi": "172.5",
+    },
+    {
+      "fine": "800/800:a0241a4bbb6d1e607119a46b23a93d134fdffcc6f117a33fbd43c4edd95f6540",
+      "s64": "128/128:ea680bc41efaceda74c1ef008ad1d237a81acd2fd04d6b9952519bb750e7e7f2",
+      "xi": "178",
+    },
+    {
+      "fine": "800/800:83f56fd5b6ffde5e62891fd861998d860e9abc88e59b37f9997826c7a2ce5b1a",
+      "s64": "128/128:f1a70a00b0d63fbe6251b624f89ec17cc50a8418a439ea7a774bc17cd0461745",
+      "xi": "181",
+    },
+  ],
+  "stationProbes": [
+    {
+      "fine": "800/800:a2ee5159d6c551f013d7ea996f90940670776bdd3ecfa61072f3b07c686e9d63",
+      "s64": "128/128:d876bc4904145b2a173175caa611c2c79efc7f84811f140b95cc0cf78c1568a3",
+      "xi": "0",
+    },
+    {
+      "fine": "800/800:783c2654383e65cd09f09635eb2b7d052a2a8e5e2ff69bf4f8b494a9615c60c7",
+      "s64": "128/128:cb67b129f0002b4109f3078457fd0976af59c8103d6065f4b13491f010d64555",
+      "xi": "20",
+    },
+    {
+      "fine": "800/800:6ca1cd3e88f8213e45a6e579cf3a8f2c65e8d34559d0d2346871712c4d1d12df",
+      "s64": "128/128:757125b5fb9bd4940ce813565783456d9734cc8c26cededba34b760d2a467d55",
+      "xi": "45",
+    },
+    {
+      "fine": "800/800:cc0f13e05e4b5dba660648f6638064338a5a021a3078fe3f3098f7b9fb0e2e9f",
+      "s64": "128/128:54ba494b5a0af93f850ef01e8e942278530d22c2a4ade2e97fdf23a792e79399",
+      "xi": "80",
+    },
+    {
+      "fine": "800/800:5461937f4352ce7b9cd952282498807887ed086ce8e230088c08c108446243eb",
+      "s64": "128/128:39fbaa2e304462bf1125908ad081f10b260ca701bffc8bf974c9af723a042333",
+      "xi": "115",
+    },
+    {
+      "fine": "800/800:689015599a1114a41d09bc784d408bcc450a852af8c36e9a88c803f574e260a4",
+      "s64": "128/128:8f150e9e84e9e386c9eaad1cd44b80d92b61d21768899ae91e7acd0bc1d8f46f",
+      "xi": "165",
+    },
+    {
+      "fine": "800/800:83f56fd5b6ffde5e62891fd861998d860e9abc88e59b37f9997826c7a2ce5b1a",
+      "s64": "128/128:f1a70a00b0d63fbe6251b624f89ec17cc50a8418a439ea7a774bc17cd0461745",
+      "xi": "180",
+    },
+  ],
+  "stations": [
+    "0",
+    "20",
+    "45",
+    "80",
+    "115",
+    "165",
+    "180",
+  ],
+}
+`;
+
+exports[`fish > exports STEP 1`] = `
+[
+  {
+    "bytes": "529790:9f2244e0502f3959c156e92ff9151323edfe1ce7e1326d54729cd0a513e171ed",
+    "name": "b.step",
+    "type": "model/step",
+  },
+]
+`;
+
+exports[`fish > exports STL, DXF, DXF spline and PDF 1`] = `
+{
+  "dxf": [
+    {
+      "bytes": "122274:50f90289d393dc38da8071a53ebc4e6bd6eca480536162f9c6f721fd09dad54b",
+      "name": "b.dxf",
+      "type": "application/dxf",
+    },
+  ],
+  "dxfSpline": [
+    {
+      "bytes": "55536:5efaf18ed137a2a74e5de32b68fe9fabb619f0dafe0c59def554cc9ed60b1f94",
+      "name": "b-spline.dxf",
+      "type": "application/dxf",
+    },
+  ],
+  "pdf": [
+    {
+      "bytes": "86521:3db8be0964b6d27f9719c42477747195168c34e7917bc067a783399f62274c5a",
+      "name": "b-1to1.pdf",
+      "type": "application/pdf",
+    },
+  ],
+  "pdfOnePage": [
+    {
+      "bytes": "15388:7d5f429b0641fb24fcec8cd0df0ca068daaf23fa1b810fbd35b22e30a9b99cf2",
+      "name": "b-1to1.pdf",
+      "type": "application/pdf",
+    },
+  ],
+  "stl": [
+    {
+      "bytes": "6141984:1ee3881201c06a620a0006d839a77d51c6242d1eb2efda88ecc0e9f54bd5d36b",
+      "name": "b.stl",
+      "type": "model/stl",
+    },
+  ],
+}
+`;
+
+exports[`fish > feeds the station probes to the projection: the closed sections the slice panes draw 1`] = `
+{
+  "minus": null,
+  "plus": [
+    {
+      "knots": 1,
+      "position": "0",
+      "spline": "9b0c070af0810d21bdacf259510d3b57e4e5741d4b8eb7ba40575440b370a0bd",
+    },
+    {
+      "knots": 64,
+      "position": "6",
+      "spline": "8de7d4a1a06b9d0ca41669cf908defe426b5e476a635a0caee6e477b2771932e",
+    },
+    {
+      "knots": 64,
+      "position": "16",
+      "spline": "fbb428d307fd89f4244f3b1796b2b6909e1e8a4a2af6f6ce766d40c78cef27db",
+    },
+    {
+      "knots": 64,
+      "position": "32",
+      "spline": "4f790657def50a24de1d106ee10b8777769a0e6db4c92ab5cdb6208509ddabd0",
+    },
+    {
+      "knots": 64,
+      "position": "64",
+      "spline": "275a8e3a1ed9abc7ba8e933a1f17a6ecb82697d0d22bb5598955e0f27d98f9ea",
+    },
+    {
+      "knots": 64,
+      "position": "100",
+      "spline": "de9faf0dbc0ba5cf4d15ee4e10609606ccfe56623163598b56a4ac4fa78d3db9",
+    },
+    {
+      "knots": 64,
+      "position": "120",
+      "spline": "2732035a670d0d9f749e0d38bd5bd79e943f65b907d0ec5ac73815540172a46b",
+    },
+    {
+      "knots": 64,
+      "position": "150",
+      "spline": "e9b76e061f2684ae3e0af10d47e2c90d08ec7dcf08b481f82bb139d98e0e019e",
+    },
+    {
+      "knots": 64,
+      "position": "170",
+      "spline": "0795bf3090f980075874591eac14a630bc82e5f2e5774fe3832adeb62e45a893",
+    },
+    {
+      "knots": 1,
+      "position": "170",
+      "spline": "9b0c070af0810d21bdacf259510d3b57e4e5741d4b8eb7ba40575440b370a0bd",
+    },
+  ],
+}
+`;
+
+exports[`fish > measures volume, plan area, surface area and the volume centre 1`] = `
+{
+  "centreX": "85.25758313331677",
+  "ok": true,
+  "planArea": "6915.682448189937",
+  "surfaceArea": "14403.582119439163",
+  "volume": "28467.00427656078",
+}
+`;
+
+exports[`fish > meshes at draft, view and settled quality 1`] = `
+{
+  "draft": {
+    "curvature": null,
+    "deviation": null,
+    "deviationNoData": 0,
+    "deviationRange": null,
+    "indices": "138978:014835e782d3bd549ccad9fe13cc4ce7fed504a397e615af126db91fcee2093d",
+    "issues": [],
+    "laddersReused": false,
+    "normals": "73941:5419ee5a5f78af3c5f0b6ad3e88091a218a8c2afac11ba41ba6db8dbefdcf3f8",
+    "ok": true,
+    "patch": "24647:678c612220d03d4fb56a78d49ed5f88a6f45b8f4688ba8e34839affd5113963e",
+    "positions": "73941:70287457f8c1f4fd1f8b96d25fb7fe0d643e3a233231bc9ac36cb6355b0f9ce8",
+    "probes": 19,
+    "seams": {
+      "bandEdges": 1482,
+      "positions": "13926:97d8452138e0acf7e665015b85df008233ab1b0571d1e1fc84a15dbc217f0ab0",
+    },
+    "summary": {
+      "blendOvershoot": "0",
+      "clampedControls": 0,
+      "conversion": null,
+      "engine": "rails",
+      "planArea": "6915.682448189937",
+      "source": "doc",
+      "stationFitError": "0",
+      "surfaceArea": "14401.58925188078",
+      "volume": "28462.036557191692",
+    },
+  },
+  "settled": {
+    "curvature": {
+      "gaussian": "45119:b310af10bbd745dfac2e3115b81f1a0a4b1ace10f3815e7316e11d28f87dbaae",
+      "mean": "45119:fd820bb25ea4f65a65855b2cf351563c018173fb724bff59e6917bf52a1d8a0e",
+      "minRadius": "45119:6ddf6bdc2472c647579ab4e30a5aa4e89e6dcbfbd7f40056c719f02e9cc30f46",
+      "scale": {
+        "gaussian": "0.00004362833674291901",
+        "mean": "0.013870128847863447",
+        "radius": [
+          "1.3109612115247644",
+          "171.47744307882277",
+        ],
+      },
+    },
+    "deviation": null,
+    "deviationNoData": 0,
+    "deviationRange": null,
+    "indices": "261810:d4309ab8a6c13485ff99c89afff3adc321a91a3026986745b9d7b036b16b70ae",
+    "issues": [],
+    "laddersReused": false,
+    "normals": "135357:d75138f1ec4adb09de174512bf9f7721eba75308623d5687f194445182f7ab25",
+    "ok": true,
+    "patch": "45119:ea82e53f20551026ba17308553ce78d23ca1c3d5042f5bda455844a0ee11ffe7",
+    "positions": "135357:e3fe70289ff5577cf3246c79456002befe88c29b7c81d692e7ed46cbcbce829b",
+    "probes": 19,
+    "seams": {
+      "bandEdges": 1482,
+      "positions": "14346:5c2990083e929e147161a43aa9f9b8a002943b18875b9c13e14d579062f89657",
+    },
+    "summary": {
+      "blendOvershoot": "0",
+      "clampedControls": 0,
+      "conversion": null,
+      "engine": "rails",
+      "planArea": "6915.682448189937",
+      "source": "doc",
+      "stationFitError": "0",
+      "surfaceArea": "14403.582119439163",
+      "volume": "28467.00427656078",
+    },
+  },
+  "view": {
+    "curvature": null,
+    "deviation": null,
+    "deviationNoData": 0,
+    "deviationRange": null,
+    "indices": "261810:d4309ab8a6c13485ff99c89afff3adc321a91a3026986745b9d7b036b16b70ae",
+    "issues": [],
+    "laddersReused": false,
+    "normals": "135357:d75138f1ec4adb09de174512bf9f7721eba75308623d5687f194445182f7ab25",
+    "ok": true,
+    "patch": "45119:ea82e53f20551026ba17308553ce78d23ca1c3d5042f5bda455844a0ee11ffe7",
+    "positions": "135357:e3fe70289ff5577cf3246c79456002befe88c29b7c81d692e7ed46cbcbce829b",
+    "probes": 19,
+    "seams": {
+      "bandEdges": 1482,
+      "positions": "14346:5c2990083e929e147161a43aa9f9b8a002943b18875b9c13e14d579062f89657",
+    },
+    "summary": {
+      "blendOvershoot": "0",
+      "clampedControls": 0,
+      "conversion": null,
+      "engine": "rails",
+      "planArea": "6915.682448189937",
+      "source": "doc",
+      "stationFitError": "0",
+      "surfaceArea": "14403.582119439163",
+      "volume": "28467.00427656078",
+    },
+  },
+}
+`;
+
+exports[`fish > probes every station and places between and beyond them, at 64 and fine samples 1`] = `
+{
+  "off": [
+    "-1",
+    "2",
+    "11",
+    "24",
+    "48",
+    "82",
+    "110",
+    "135",
+    "160",
+    "168",
+    "171",
+  ],
+  "offProbes": [
+    {
+      "fine": "800/-:cd06a56e80d7f2b7fb424b8989ac8cc3f8251b9a3058764b742c9c961b6ffa52",
+      "s64": "128/-:403ad6e388efa725d7832670d5b5e5cf4b40535c5e4810be140ec201e4211b9b",
+      "xi": "-1",
+    },
+    {
+      "fine": "800/-:455eb85ec11953e50b84c6dbf0cb88708160669a5f2f2719690e35bcee47a902",
+      "s64": "128/-:c28a4860aeb76ce4ac900d48d4df55706f23b5d280d0fb3cf5d90b528164e78c",
+      "xi": "2",
+    },
+    {
+      "fine": "800/-:49ccff46c5c32b2c9a936e8f693dd3ea900676d2f55f3df3b3ed0c50edef0ada",
+      "s64": "128/-:9ff926124651d8690a7f8ab2604b424cc778497b21b20f7104cffdd5ae064269",
+      "xi": "11",
+    },
+    {
+      "fine": "800/-:a10fbcede2501fedcdacc74aa746e293307f17bf09dde7abe46017bc7f31cd09",
+      "s64": "128/-:059e7a6fd1ff49c373d19f3d1951327b204b718638816993bc53b2ffd69f763b",
+      "xi": "24",
+    },
+    {
+      "fine": "800/-:8087665e39985024f165abe96f6cb8f3f547922f8ab2a415ef9245c3fe4887f6",
+      "s64": "128/-:df1a5b3434dc3057de01e92691f4adafbbde1f12710d5a35b60d23d114d21179",
+      "xi": "48",
+    },
+    {
+      "fine": "800/-:b4a1994a088873e82e24f2a776237710f717bafe337349b28018787211693432",
+      "s64": "128/-:68148758ea29c9c5a42207f450b1317f48d6b578e53722ffd913848b45a14837",
+      "xi": "82",
+    },
+    {
+      "fine": "800/-:3568576beebd927aad6870d4999faabd347d093cd46aee721fc503f555759bc3",
+      "s64": "128/-:b9848da9b2a06e621ad6835aa56e5edc205fb67dbdf539628164bdf1b445f082",
+      "xi": "110",
+    },
+    {
+      "fine": "800/-:a5dc63ff77a32e6ef2a215c96e288895bfe433db60aac61027afb37c2f3208d1",
+      "s64": "128/-:cdf64b40662f93bdb29d321e8b75f8c6654ffd0cf2ee3574fda847749cd7bc9e",
+      "xi": "135",
+    },
+    {
+      "fine": "800/-:d9899810081f5b6e7e32778034d2f6e4eabd4a1e9bac8012c6bebc585f0d3d54",
+      "s64": "128/-:a21c97756ffad6f474c247544393d76c7168671e9ac42709a10833d21ad3d743",
+      "xi": "160",
+    },
+    {
+      "fine": "800/-:99b44a6989d0222312fbab7ebdf4d227fa8eb5d547601b11de15224fc260509e",
+      "s64": "128/-:95070ee86894be42306739a1a73253d99f53beb7af074dc1adeadcfdfa6a396a",
+      "xi": "168",
+    },
+    {
+      "fine": "800/-:19c723651223ea7c33c77e00d4e28c9576b7d494934d6cf95e2d49ee9d202ed5",
+      "s64": "128/-:67578d76e88f18cc92a081586440cd6296a04e1fc332ba088c6767d5d1adc5f1",
+      "xi": "171",
+    },
+  ],
+  "stationProbes": [
+    {
+      "fine": "800/-:435b7a0e1cd5864785bdecc26b35fa42c5813288e261c0b9b58c9b46a0ec8541",
+      "s64": "128/-:4e82ebfc1cffd0f8fb365daa8b9bb2c986bbb537e34d7963e563eb674ee347cf",
+      "xi": "6",
+    },
+    {
+      "fine": "800/-:a6acde75cc3aabbbb74d67e51e708282bbac070d3a58734621a309a00fb9f47b",
+      "s64": "128/-:53f2ae2bf015ae6176acde04422942d3eb4399136048712abf84dd84fe73c754",
+      "xi": "16",
+    },
+    {
+      "fine": "800/-:023e69b1365d607075bdf37a6eec0c3c72d535b745fcc6cba9d3e952cdf02d92",
+      "s64": "128/-:7517ccaf7d85457ad47e4d2bdcb510cb25e01a42a140f10d123079eb9467d07a",
+      "xi": "32",
+    },
+    {
+      "fine": "800/-:ced5e3d63d56aeea9580afb91410bbc603a226402df4feac702727e219f47d29",
+      "s64": "128/-:1282d22b14802b4dfe3129c0bd925089e5811ab690f5464b91860c1bcf8f128f",
+      "xi": "64",
+    },
+    {
+      "fine": "800/-:a4c41913e0e1f0cfbb2ce963235808ffdb219df6e46e82fd70c674b927532d0a",
+      "s64": "128/-:fcb996405b36ecaf7c01f4fe36dd0ef772aba34b0f2f7162a69ab875f8e544b5",
+      "xi": "100",
+    },
+    {
+      "fine": "800/-:7a8dfb96331fc56c3332f7b3c1c125c8fd0d7598dda6853ecabe24db522c3bf6",
+      "s64": "128/-:e04f350b96761ae6968b8f9d0b87eb26fa60027acd26f32c5268934f2c00ce22",
+      "xi": "120",
+    },
+    {
+      "fine": "800/-:75908863c95f51c2c861f5a276950b13b2176d3f222c646af9750a9581b2e626",
+      "s64": "128/-:cca4363dcd6d22e265356f2ed14ca43a561fdf30a8ed1f1206c50757167dbd95",
+      "xi": "150",
+    },
+    {
+      "fine": "800/-:19c723651223ea7c33c77e00d4e28c9576b7d494934d6cf95e2d49ee9d202ed5",
+      "s64": "128/-:67578d76e88f18cc92a081586440cd6296a04e1fc332ba088c6767d5d1adc5f1",
+      "xi": "170",
+    },
+  ],
+  "stations": [
+    "6",
+    "16",
+    "32",
+    "64",
+    "100",
+    "120",
+    "150",
+    "170",
+  ],
+}
+`;
+
+exports[`fish-shortboard > exports STEP 1`] = `
+[
+  {
+    "bytes": "509545:589804ec281d49f965b8861f382fcbf252ea303f1a9d83b452bbc4f7a735c768",
+    "name": "b.step",
+    "type": "model/step",
+  },
+]
+`;
+
+exports[`fish-shortboard > exports STL, DXF, DXF spline and PDF 1`] = `
+{
+  "dxf": [
+    {
+      "bytes": "120508:16c5129cb2dfa8bf36095bd49716dd55175ec0dfd56cdb07b36d4b3b231af376",
+      "name": "b.dxf",
+      "type": "application/dxf",
+    },
+  ],
+  "dxfSpline": [
+    {
+      "bytes": "50866:4fdc2e096d176532bd718b62add537d1fa47a86440b82f27bfb678545ad4f50a",
+      "name": "b-spline.dxf",
+      "type": "application/dxf",
+    },
+  ],
+  "pdf": [
+    {
+      "bytes": "88690:328250cba588b19216a7b786345793ae4f9d22bf634626f907cbc47397d0cb0f",
+      "name": "b-1to1.pdf",
+      "type": "application/pdf",
+    },
+  ],
+  "pdfOnePage": [
+    {
+      "bytes": "14704:380f61d265a4bbefe11ecea6149e7fad899d71434d5c960417620ce839a497c9",
+      "name": "b-1to1.pdf",
+      "type": "application/pdf",
+    },
+  ],
+  "stl": [
+    {
+      "bytes": "6503584:80b83f61398bae05be183967fcb711f2360ef6eab297b7873c557b621e22bfef",
+      "name": "b.stl",
+      "type": "model/stl",
+    },
+  ],
+}
+`;
+
+exports[`fish-shortboard > feeds the station probes to the projection: the closed sections the slice panes draw 1`] = `
+{
+  "minus": null,
+  "plus": [
+    {
+      "knots": 1,
+      "position": "0",
+      "spline": "9b0c070af0810d21bdacf259510d3b57e4e5741d4b8eb7ba40575440b370a0bd",
+    },
+    {
+      "knots": 64,
+      "position": "30.48",
+      "spline": "e6f7526865f71038754fba96a0380fe8f13e38b65e052b5aa7984a02b69a81fd",
+    },
+    {
+      "knots": 64,
+      "position": "92.71",
+      "spline": "cdcf3b10abab168259fd2eb762794016c7556c7a04aabfad361cffaebcf8d80c",
+    },
+    {
+      "knots": 64,
+      "position": "157.48",
+      "spline": "d456fa716f55d0ee8b12f575ec84a97a8c1a17e52c50c578775af1b330ddb798",
+    },
+    {
+      "knots": 64,
+      "position": "185.35000000000002",
+      "spline": "f0824883ec52b2064ab1ad23118acda7eb526c4ba194b61e3ff482856bb9bac3",
+    },
+    {
+      "knots": 1,
+      "position": "187.96",
+      "spline": "9b0c070af0810d21bdacf259510d3b57e4e5741d4b8eb7ba40575440b370a0bd",
+    },
+  ],
+}
+`;
+
+exports[`fish-shortboard > measures volume, plan area, surface area and the volume centre 1`] = `
+{
+  "centreX": "88.47191543822984",
+  "ok": true,
+  "planArea": "6973.562000883983",
+  "surfaceArea": "14649.147741478513",
+  "volume": "28029.156141869214",
+}
+`;
+
+exports[`fish-shortboard > meshes at draft, view and settled quality 1`] = `
+{
+  "draft": {
+    "curvature": null,
+    "deviation": null,
+    "deviationNoData": 0,
+    "deviationRange": null,
+    "indices": "145674:17e2885f285bff9fa871594caac451d7daf6fa5f5058a85faf4a0ee998745990",
+    "issues": [],
+    "laddersReused": false,
+    "normals": "77721:eee90261a44326a06ec583f0631af0a174e68a3ba0976eca1a9b7e445c2831e1",
+    "ok": true,
+    "patch": "25907:d1527102e5f69380d654b52516dedaefdb8e8f18754e44f95cac2ea7ac3e2de4",
+    "positions": "77721:723f2662f5ad609767e06693643fc68337cbdccc81cc6c16dbb84d0140a97733",
+    "probes": 11,
+    "seams": {
+      "bandEdges": 1626,
+      "positions": "15558:810bbee7ffdc4d8bf8d94ff236d62e409e89245222c8bb61c219d8aba352aa55",
+    },
+    "summary": {
+      "blendOvershoot": "0",
+      "clampedControls": 0,
+      "conversion": null,
+      "engine": "rails",
+      "planArea": "6973.562000883983",
+      "source": "doc",
+      "stationFitError": "0",
+      "surfaceArea": "14647.144270668847",
+      "volume": "28024.186015916293",
+    },
+  },
+  "settled": {
+    "curvature": {
+      "gaussian": "47151:795bed1e45bbe75351f4ba0b68bad536c7aaafd59c50c3bdb73eda9d9cbac17d",
+      "mean": "47151:6f546a4e86cbc587394eff9f2234abcdb29285973143e95d0cbb275e2f00ec15",
+      "minRadius": "47151:570f70956f6cd4bed3a580807f61b3be0e777ce2ee34052b6d72e50aaae623c8",
+      "scale": {
+        "gaussian": "0.000021346735725987412",
+        "mean": "0.010022422000615455",
+        "radius": [
+          "1.0787607977571199",
+          "121.2528628215658",
+        ],
+      },
+    },
+    "deviation": null,
+    "deviationNoData": 0,
+    "deviationRange": null,
+    "indices": "273138:d0563cf70f3848bbd2e510e8096e66b48eff5910a835e4a499c33d4de1e91920",
+    "issues": [],
+    "laddersReused": false,
+    "normals": "141453:790337eef672508ce53f3ab3601e21fd06bc1220120d734ebf59059faf7a8e3d",
+    "ok": true,
+    "patch": "47151:7794402d4e954bc48902d78e4c6ad4d4014565c1f1836c671628d8b5f40159e4",
+    "positions": "141453:9634aeb5e97a99b9b07373c776fc3a93e5b9e98ab09b541002755979a1999b91",
+    "probes": 11,
+    "seams": {
+      "bandEdges": 1626,
+      "positions": "16218:7d655ac38b1ddec7560bc2f81bd5957dff7defa10e641448f6af231fe93ae7dd",
+    },
+    "summary": {
+      "blendOvershoot": "0",
+      "clampedControls": 0,
+      "conversion": null,
+      "engine": "rails",
+      "planArea": "6973.562000883983",
+      "source": "doc",
+      "stationFitError": "0",
+      "surfaceArea": "14649.147741478513",
+      "volume": "28029.156141869214",
+    },
+  },
+  "view": {
+    "curvature": null,
+    "deviation": null,
+    "deviationNoData": 0,
+    "deviationRange": null,
+    "indices": "273138:d0563cf70f3848bbd2e510e8096e66b48eff5910a835e4a499c33d4de1e91920",
+    "issues": [],
+    "laddersReused": false,
+    "normals": "141453:790337eef672508ce53f3ab3601e21fd06bc1220120d734ebf59059faf7a8e3d",
+    "ok": true,
+    "patch": "47151:7794402d4e954bc48902d78e4c6ad4d4014565c1f1836c671628d8b5f40159e4",
+    "positions": "141453:9634aeb5e97a99b9b07373c776fc3a93e5b9e98ab09b541002755979a1999b91",
+    "probes": 11,
+    "seams": {
+      "bandEdges": 1626,
+      "positions": "16218:7d655ac38b1ddec7560bc2f81bd5957dff7defa10e641448f6af231fe93ae7dd",
+    },
+    "summary": {
+      "blendOvershoot": "0",
+      "clampedControls": 0,
+      "conversion": null,
+      "engine": "rails",
+      "planArea": "6973.562000883983",
+      "source": "doc",
+      "stationFitError": "0",
+      "surfaceArea": "14649.147741478513",
+      "volume": "28029.156141869214",
+    },
+  },
+}
+`;
+
+exports[`fish-shortboard > probes every station and places between and beyond them, at 64 and fine samples 1`] = `
+{
+  "off": [
+    "-1",
+    "2",
+    "61.595",
+    "125.095",
+    "171.41500000000002",
+    "185.96",
+    "188.96",
+  ],
+  "offProbes": [
+    {
+      "fine": "800/-:ffd79b97f9e516bbfc66ac382c0dafcf02771997e72b0a1296b41e1dbb43dc5c",
+      "s64": "128/-:a9579b0fc88ab721ccb783d15b2a496656359ba61f7d77e406f8bcbc9377cbab",
+      "xi": "-1",
+    },
+    {
+      "fine": "800/-:6c44428a2f9764b07b2cc995f9294b0579adeca6de26b5050fb84dd8d202ce3b",
+      "s64": "128/-:cd33d105c4f60d5f7633bce822542d8ed47afce58639f64d5ed33c78cbe125a6",
+      "xi": "2",
+    },
+    {
+      "fine": "800/-:a229082f363885e485b2e3623770df0a5f0242b6854948c67c4b159d74ca3fab",
+      "s64": "128/-:ad3e64071864052b6a11fb7170e96a8ee0203dd6775e4e3aca2adf698ce37605",
+      "xi": "61.595",
+    },
+    {
+      "fine": "800/-:5545e2d79ecc0733a6efdb7496a64064d6a4d6edbec29efa5184189d821ec864",
+      "s64": "128/-:f3d2815f1f43c1bff1ec6251f00c38c948aa0077746de73290f831259cbefe13",
+      "xi": "125.095",
+    },
+    {
+      "fine": "800/-:bb83995febd9bfb89d368669bac1ceaae3d50900b51902a2f0a452bf6be3a68c",
+      "s64": "128/-:e6e3da614d67a3d950ac2bb8b2c3dbe68c688ba1efedd806b6a0687ecb09b1e3",
+      "xi": "171.41500000000002",
+    },
+    {
+      "fine": "800/-:3452c1df1fac84529fc53477b501c0474edf2faac87d4d78bfa4195f03e6c54f",
+      "s64": "128/-:531d42d5413c4f6cb190550a00c6bee07373769c5f55fb01e939fb5f9b92312e",
+      "xi": "185.96",
+    },
+    {
+      "fine": "800/-:23b093e2f0b4edc38cdee5a858f226201aeb1b54c39cdb74a453435afaf6705e",
+      "s64": "128/-:f8d352de7783600775ded8d99c994a8d7ab1c9ca2adafa4f6366c6f6c2bda903",
+      "xi": "188.96",
+    },
+  ],
+  "stationProbes": [
+    {
+      "fine": "800/-:3a6387a6ef545e3bcad0c38ce5fc81c8324dd95fabe20d410344f38c0d59f864",
+      "s64": "128/-:8b9f5d2238d6eb1e0bc3f2245d1be6d959fa360504c918384089384c63bb2cd4",
+      "xi": "30.48",
+    },
+    {
+      "fine": "800/-:f2e958bccfcfdd907a43050480e915bbe37b56f472cca8c9f4d08c059202a4d2",
+      "s64": "128/-:c2dcfb98bd2b43a9b457379a36bd4866043836ced4990da14a344028942b581c",
+      "xi": "92.71",
+    },
+    {
+      "fine": "800/-:e4cea3a940aa0f10f1c931c7d4c5fdbaa6ded8a0985eef1805438d80eacb45b4",
+      "s64": "128/-:518ffa79009fa0c8b9e9611872cd8240d6deb0fa844effe58747c49946eb8768",
+      "xi": "157.48",
+    },
+    {
+      "fine": "800/-:f700cabdddbe2c64d25fcb4aa5b782b84b72f34ddda67545c7787ac4466bfc4d",
+      "s64": "128/-:3c985977bd456cdd825e9b6d9e48c003a7cbce4ca468da93a224a45e31ed76b9",
+      "xi": "185.35000000000002",
+    },
+  ],
+  "stations": [
+    "30.48",
+    "92.71",
+    "157.48",
+    "185.35000000000002",
+  ],
+}
+`;
+
+exports[`funboard > exports STEP 1`] = `
+[
+  {
+    "bytes": "827486:45ea9f1359f53afbea29ad179f284c2e6a7344858b5c04091245a7ec38bf6bf5",
+    "name": "b.step",
+    "type": "model/step",
+  },
+]
+`;
+
+exports[`funboard > exports STL, DXF, DXF spline and PDF 1`] = `
+{
+  "dxf": [
+    {
+      "bytes": "143878:fdee8c96f37a9a459791477211b5c203c94ebae5f1168ed78ed4948aadc17514",
+      "name": "b.dxf",
+      "type": "application/dxf",
+    },
+  ],
+  "dxfSpline": [
+    {
+      "bytes": "54235:320907d1a97c4291512a33740eab14c9acc64558b3ab28c46e48c4ce95949703",
+      "name": "b-spline.dxf",
+      "type": "application/dxf",
+    },
+  ],
+  "pdf": [
+    {
+      "bytes": "124564:45d75dec0a45d5fd9f9807b2c6528fc63124a0d64b75fd7d0d1f5d600d411abf",
+      "name": "b-1to1.pdf",
+      "type": "application/pdf",
+    },
+  ],
+  "pdfOnePage": [
+    {
+      "bytes": "15206:ce11589b0357237cdefd05ef9a5e51034a202707c92890f6eeef46d06e25568e",
+      "name": "b-1to1.pdf",
+      "type": "application/pdf",
+    },
+  ],
+  "stl": [
+    {
+      "bytes": "7987484:c988ab504cb026c1a627dbcf83b37c48638661638daccbbe66a0863bd199f5e0",
+      "name": "b.stl",
+      "type": "model/stl",
+    },
+  ],
+}
+`;
+
+exports[`funboard > feeds the station probes to the projection: the closed sections the slice panes draw 1`] = `
+{
+  "minus": null,
+  "plus": [
+    {
+      "knots": 1,
+      "position": "0",
+      "spline": "9b0c070af0810d21bdacf259510d3b57e4e5741d4b8eb7ba40575440b370a0bd",
+    },
+    {
+      "knots": 64,
+      "position": "0.9525",
+      "spline": "40c127b567d81a60ce68fb111b51757915f4588cb605654aed4c93def7f70a47",
+    },
+    {
+      "knots": 64,
+      "position": "30.5",
+      "spline": "e3a081b878afa59fbaf74b4a54c9c5923e482410853da886505342e719f2614e",
+    },
+    {
+      "knots": 64,
+      "position": "109.2",
+      "spline": "11014ad093ba1b3c35c6ef8d9b96dcb4b97b04bbee8eaaba5a5a83399a740e4a",
+    },
+    {
+      "knots": 64,
+      "position": "198.12",
+      "spline": "224532f7f7041fc097c6ca782838d78ddfb73505117b1c13595e3272f6b78dde",
+    },
+    {
+      "knots": 64,
+      "position": "226.06",
+      "spline": "301ac49918ef484893666c4cf5c4386a9d6bb703a7faf022308b4cedb1d07940",
+    },
+    {
+      "knots": 1,
+      "position": "228.60000000000002",
+      "spline": "9b0c070af0810d21bdacf259510d3b57e4e5741d4b8eb7ba40575440b370a0bd",
+    },
+  ],
+}
+`;
+
+exports[`funboard > measures volume, plan area, surface area and the volume centre 1`] = `
+{
+  "centreX": "111.93245872798705",
+  "ok": true,
+  "planArea": "9877.949070622763",
+  "surfaceArea": "20813.840554225488",
+  "volume": "47474.248162309304",
+}
+`;
+
+exports[`funboard > meshes at draft, view and settled quality 1`] = `
+{
+  "draft": {
+    "curvature": null,
+    "deviation": null,
+    "deviationNoData": 0,
+    "deviationRange": null,
+    "indices": "184794:057db7d2094a1cd93a1e916eb254064bbc1ec977a0c6ea8a37ca96526f930486",
+    "issues": [],
+    "laddersReused": false,
+    "normals": "97743:033e5a4e0f1ca4cb76024c2037948c2c11d766060592e4cf3cdd7289c1391828",
+    "ok": true,
+    "patch": "32581:131467d31b681bc3305b4c285f336bfe92df102280c4129b1b257dc097f3956f",
+    "positions": "97743:3440cee9e92fd78c582fb6d1301de039ac7806158c426996bae0d99b701124f3",
+    "probes": 13,
+    "seams": {
+      "bandEdges": 1780,
+      "positions": "16188:8fcc13e737220adec8ea93a7456b3f4f76c842e309a935a2fa5fea3c97a3fc83",
+    },
+    "summary": {
+      "blendOvershoot": "0",
+      "clampedControls": 0,
+      "conversion": null,
+      "engine": "rails",
+      "planArea": "9877.949070622763",
+      "source": "doc",
+      "stationFitError": "0",
+      "surfaceArea": "20811.138296460587",
+      "volume": "47465.891608703736",
+    },
+  },
+  "settled": {
+    "curvature": {
+      "gaussian": "60296:3529b1e59471e7dd892e5aa4df7a60c5ff8018b20f2f0c1c493c3d56753dd3f2",
+      "mean": "60296:ea2da237057a047cd04b418a02f20e8daff6ab7a3e43563e606027f007145875",
+      "minRadius": "60296:8e182be69c4ce1d602055bfabe1a2ddd6b4e46cbdca9c6c028c4d4243efa4fc1",
+      "scale": {
+        "gaussian": "0.000023278780376350986",
+        "mean": "0.012997473283802628",
+        "radius": [
+          "1.3690024229745905",
+          "186.9974776551228",
+        ],
+      },
+    },
+    "deviation": null,
+    "deviationNoData": 0,
+    "deviationRange": null,
+    "indices": "351084:bfd8e96395396d03d8cc2f118d5adffc36d447fcfe731b8da10af5723fc34e13",
+    "issues": [],
+    "laddersReused": false,
+    "normals": "180888:c1da33c631ca6208ef297f95e29c83da630a8842fcfb2b052bd0ea409b61a550",
+    "ok": true,
+    "patch": "60296:41e3922394715d579a0822545972a3d2d9bda01fe8e15ca4d2cc737a3971128a",
+    "positions": "180888:edfbaacea2a0c66b9c959141409f8624cee45323e569e6d04b16c2098a466e1b",
+    "probes": 13,
+    "seams": {
+      "bandEdges": 1780,
+      "positions": "16308:820a9cf8986b5afc49dbb21b395ae3464f00238f8538d9545a873efbb3a263a0",
+    },
+    "summary": {
+      "blendOvershoot": "0",
+      "clampedControls": 0,
+      "conversion": null,
+      "engine": "rails",
+      "planArea": "9877.949070622763",
+      "source": "doc",
+      "stationFitError": "0",
+      "surfaceArea": "20813.840554225488",
+      "volume": "47474.248162309304",
+    },
+  },
+  "view": {
+    "curvature": null,
+    "deviation": null,
+    "deviationNoData": 0,
+    "deviationRange": null,
+    "indices": "351084:bfd8e96395396d03d8cc2f118d5adffc36d447fcfe731b8da10af5723fc34e13",
+    "issues": [],
+    "laddersReused": false,
+    "normals": "180888:c1da33c631ca6208ef297f95e29c83da630a8842fcfb2b052bd0ea409b61a550",
+    "ok": true,
+    "patch": "60296:41e3922394715d579a0822545972a3d2d9bda01fe8e15ca4d2cc737a3971128a",
+    "positions": "180888:edfbaacea2a0c66b9c959141409f8624cee45323e569e6d04b16c2098a466e1b",
+    "probes": 13,
+    "seams": {
+      "bandEdges": 1780,
+      "positions": "16308:820a9cf8986b5afc49dbb21b395ae3464f00238f8538d9545a873efbb3a263a0",
+    },
+    "summary": {
+      "blendOvershoot": "0",
+      "clampedControls": 0,
+      "conversion": null,
+      "engine": "rails",
+      "planArea": "9877.949070622763",
+      "source": "doc",
+      "stationFitError": "0",
+      "surfaceArea": "20813.840554225488",
+      "volume": "47474.248162309304",
+    },
+  },
+}
+`;
+
+exports[`funboard > probes every station and places between and beyond them, at 64 and fine samples 1`] = `
+{
+  "off": [
+    "-1",
+    "2",
+    "15.72625",
+    "69.85",
+    "153.66",
+    "212.09",
+    "226.60000000000002",
+    "229.60000000000002",
+  ],
+  "offProbes": [
+    {
+      "fine": "800/-:ba879697a54b9da50a3f144c82983280d3f2087b13ac28443f92e23686765836",
+      "s64": "128/-:ac011c28ce86c32dce7c8520e7c0633965c44d9c27ef423fbd98a241770ebee7",
+      "xi": "-1",
+    },
+    {
+      "fine": "800/-:4faec83041914e7d7e99b4c78d43bfc48c5b4c689061eb9f4a425928637f0c9e",
+      "s64": "128/-:a2520fd9e3befd6d6cc60853064c9afe803dbcde14bf995d0fb42da0a35254f1",
+      "xi": "2",
+    },
+    {
+      "fine": "800/-:10b873e5fc141f788dfe533fd75bb1f6e0fc054c3d7d4d8c0a403a17f4efbd1f",
+      "s64": "128/-:15d2783a6ca177fa6b8cf3ab791a02b79a58a1a43926177de0641c176f49de3c",
+      "xi": "15.72625",
+    },
+    {
+      "fine": "800/-:943e629c73f8f3f21e7994f5d20770d8ff2fba5c05052f3732aaf593b5fc6d8b",
+      "s64": "128/-:d91a342eee4e113d355ae40a3279107a7f1e01861a1df455f21a6bbb1c2df8bf",
+      "xi": "69.85",
+    },
+    {
+      "fine": "800/-:f64d87cda3211a746af0998c7a26299f58499b98a886ceb1b6db02df92f87442",
+      "s64": "128/-:8199af18bb6a2776e27ce33b9cd150ab5d134373bad8c36d07e806055a562f79",
+      "xi": "153.66",
+    },
+    {
+      "fine": "800/-:d715921250fd7cc952df10016062d570a2ae1d2cede97d0b1b0f12467277e444",
+      "s64": "128/-:351253047d2455218382e7ff6d3fa7e6eb245f278dbd59c40ac30374fd2d6d4d",
+      "xi": "212.09",
+    },
+    {
+      "fine": "800/-:043c188ab8bde0030398b505093e0b77f684cfcd3e5f963134f636e03fc1235e",
+      "s64": "128/-:6ab12fa6fcb519d60323d6f35d21670721ae0f721d2a11f19c063d6e4750fc64",
+      "xi": "226.60000000000002",
+    },
+    {
+      "fine": "800/-:1535c03053fd9728f04c52b336665930597305c3bb581608085688b783a1aaf5",
+      "s64": "128/-:7779a9b49ba4df1814a78ddbc08ec491bf119c8ac969a84e71d0cc9455e9ab19",
+      "xi": "229.60000000000002",
+    },
+  ],
+  "stationProbes": [
+    {
+      "fine": "800/-:f0dc591670dd7c9d94bddf602137ca3d20297a63d7acf3d6546aa0cb515f79e7",
+      "s64": "128/-:8e7fea5a7d1455e2c87698da456784d34e842f5ce5b6603cd6d1f3f254595683",
+      "xi": "0.9525",
+    },
+    {
+      "fine": "800/-:046efd1ca3ef445d553694982ba5d198ff7d58fd01b0723fb6a8673234861b64",
+      "s64": "128/-:0244edcc766903967609e014955ed484e2eb644e17b1bb2d07fed77e27e6ce59",
+      "xi": "30.5",
+    },
+    {
+      "fine": "800/-:9dbd471ef09fcd4fa006911fc601d2827622b4710dde9c56f5db3a1d1077c1c2",
+      "s64": "128/-:ddc5503fdec4c3b2306d72be839d05ffec43f706d0d4e0e1f163c935c28eed6b",
+      "xi": "109.2",
+    },
+    {
+      "fine": "800/-:8ce22ccc18cfbbb70a387574b4e7f3f21a54f22e3454bb05db55835a9bf8d440",
+      "s64": "128/-:f3ab7656a92a6f99c539fff0e29b1c93f4da710a3ff012dd513f27b7942e2c8f",
+      "xi": "198.12",
+    },
+    {
+      "fine": "800/-:be780834c32c73b517502f276d647fba4e8b2630c7f61cf5fa3525d14ece3996",
+      "s64": "128/-:b3db78c1d87a33f19b3a7257a19d3439e7c6fc6833e2dcbc0baf21f2a402ccff",
+      "xi": "226.06",
+    },
+  ],
+  "stations": [
+    "0.9525",
+    "30.5",
+    "109.2",
+    "198.12",
+    "226.06",
+  ],
+}
+`;
+
+exports[`longboard > exports STEP 1`] = `
+[
+  {
+    "bytes": "1161892:e967ad290a6db37310009fdc6e1a2f0e2ff0ca416fdf9dd7232c322ab3c8b42a",
+    "name": "b.step",
+    "type": "model/step",
+  },
+]
+`;
+
+exports[`longboard > exports STL, DXF, DXF spline and PDF 1`] = `
+{
+  "dxf": [
+    {
+      "bytes": "147384:3c9d3d01eb5e8c8e41ef8ef32bac84b9024376441bcff79ae8356a96f3e8da87",
+      "name": "b.dxf",
+      "type": "application/dxf",
+    },
+  ],
+  "dxfSpline": [
+    {
+      "bytes": "57834:1a2eb9ab5e9f0c7991478655e73047c11c8c074a56d8a7ebae0753ca91169e2d",
+      "name": "b-spline.dxf",
+      "type": "application/dxf",
+    },
+  ],
+  "pdf": [
+    {
+      "bytes": "154071:ff94cb7058ae024007ef9224dc02fc8f4524386a0871de76f50737a3ae66025e",
+      "name": "b-1to1.pdf",
+      "type": "application/pdf",
+    },
+  ],
+  "pdfOnePage": [
+    {
+      "bytes": "15741:f4cd4c29331fb699726c170c29dbe4791e3d4656b0d22fc35c6ad2ec4f47885a",
+      "name": "b-1to1.pdf",
+      "type": "application/pdf",
+    },
+  ],
+  "stl": [
+    {
+      "bytes": "9841484:df15e1437e3029bf74d09fd8e6fc143382f2022437fba22b7a0045f9099b67f9",
+      "name": "b.stl",
+      "type": "model/stl",
+    },
+  ],
+}
+`;
+
+exports[`longboard > feeds the station probes to the projection: the closed sections the slice panes draw 1`] = `
+{
+  "minus": null,
+  "plus": [
+    {
+      "knots": 1,
+      "position": "0",
+      "spline": "9b0c070af0810d21bdacf259510d3b57e4e5741d4b8eb7ba40575440b370a0bd",
+    },
+    {
+      "knots": 64,
+      "position": "0.9525",
+      "spline": "e919464dfb8c57858d8b38f73576f50eb6e9cce2aeaee6a8c848a356938311b0",
+    },
+    {
+      "knots": 64,
+      "position": "30.5",
+      "spline": "fb863524a89b4132222f232ed14acb01a9dc0ed404fdbd0db5bc8b07b9032b6b",
+    },
+    {
+      "knots": 64,
+      "position": "129.54",
+      "spline": "12ef4908f3ae4daf3b9ce3470a6a5eeea177982a8dbbac2f7f41380390382bac",
+    },
+    {
+      "knots": 64,
+      "position": "243.84000000000003",
+      "spline": "ea6312b21dbe47942750e3a9a8fd4c2553f7b102ef1e21ab990582440514cdb0",
+    },
+    {
+      "knots": 64,
+      "position": "271.78000000000003",
+      "spline": "815ce1e5a506cb260f9ac4b7f3a574a70612f4536548ce6b01e642b7b22e5c20",
+    },
+    {
+      "knots": 1,
+      "position": "274.32",
+      "spline": "9b0c070af0810d21bdacf259510d3b57e4e5741d4b8eb7ba40575440b370a0bd",
+    },
+  ],
+}
+`;
+
+exports[`longboard > measures volume, plan area, surface area and the volume centre 1`] = `
+{
+  "centreX": "135.57239831247432",
+  "ok": true,
+  "planArea": "12742.731603681585",
+  "surfaceArea": "26722.500378364126",
+  "volume": "66339.6727739455",
+}
+`;
+
+exports[`longboard > meshes at draft, view and settled quality 1`] = `
+{
+  "draft": {
+    "curvature": null,
+    "deviation": null,
+    "deviationNoData": 0,
+    "deviationRange": null,
+    "indices": "229608:4b2ac948e6bd80faf9af648dd78f67c7d440e4d2a2945e61cc2f7d57e8c0d6b8",
+    "issues": [],
+    "laddersReused": false,
+    "normals": "121188:27264511364dc6466789a7530aa50a40f319d2d3c1f3cbb95312a56c334bcb48",
+    "ok": true,
+    "patch": "40396:6662d356efd899efdb4e2bfabf71cd22df70e1600d1373099d2c9a159f6e0af7",
+    "positions": "121188:17d1cdba54871483bb6f5f06c03b983544c738a075c64f7a9ebab2daa00a26c0",
+    "probes": 13,
+    "seams": {
+      "bandEdges": 2126,
+      "positions": "19302:89e7e5bb204fe09eff8d0083123f1ac94cb9600253c7282e9613e3cdefe5c3f0",
+    },
+    "summary": {
+      "blendOvershoot": "0",
+      "clampedControls": 0,
+      "conversion": null,
+      "engine": "rails",
+      "planArea": "12742.731603681585",
+      "source": "doc",
+      "stationFitError": "0",
+      "surfaceArea": "26718.85831195303",
+      "volume": "66326.44262323274",
+    },
+  },
+  "settled": {
+    "curvature": {
+      "gaussian": "75030:09ed69e3110376b853fa616888bf0f8b39adddb5ed077ba438587dd5441e933f",
+      "mean": "75030:ba44932f42e59f58b097d098122071622f305942f236e6f0611b6c3a405c54ad",
+      "minRadius": "75030:7098fd1809295327469c6513d44e6f9ec24568b41bccc50bbd7706876ffd6c68",
+      "scale": {
+        "gaussian": "0.000018343455985301255",
+        "mean": "0.015456687706155867",
+        "radius": [
+          "1.4929077282912648",
+          "164.20736205808362",
+        ],
+      },
+    },
+    "deviation": null,
+    "deviationNoData": 0,
+    "deviationRange": null,
+    "indices": "437412:8eb2189362959928f1d240037baf9828c7828b4d8554fa1377111d763b74de06",
+    "issues": [],
+    "laddersReused": false,
+    "normals": "225090:be63dea5e93916d6bb0c3db21aa8ceaf6e8b95cd84576206d9144f798d9d2439",
+    "ok": true,
+    "patch": "75030:92c6e6313f495f05a731e3363cf1220651b56b061bcabdb1da5201e7c04cb7ae",
+    "positions": "225090:a4f45ed54785f3c4864667d107d2e0f187a2365731f3a7dda6f31a69319991a4",
+    "probes": 13,
+    "seams": {
+      "bandEdges": 2126,
+      "positions": "19422:4e24697f4eccf7aa6f2dfb2ecb67fe83e31232d1ab225c2bc0a48f459decc66d",
+    },
+    "summary": {
+      "blendOvershoot": "0",
+      "clampedControls": 0,
+      "conversion": null,
+      "engine": "rails",
+      "planArea": "12742.731603681585",
+      "source": "doc",
+      "stationFitError": "0",
+      "surfaceArea": "26722.500378364126",
+      "volume": "66339.6727739455",
+    },
+  },
+  "view": {
+    "curvature": null,
+    "deviation": null,
+    "deviationNoData": 0,
+    "deviationRange": null,
+    "indices": "437412:8eb2189362959928f1d240037baf9828c7828b4d8554fa1377111d763b74de06",
+    "issues": [],
+    "laddersReused": false,
+    "normals": "225090:be63dea5e93916d6bb0c3db21aa8ceaf6e8b95cd84576206d9144f798d9d2439",
+    "ok": true,
+    "patch": "75030:92c6e6313f495f05a731e3363cf1220651b56b061bcabdb1da5201e7c04cb7ae",
+    "positions": "225090:a4f45ed54785f3c4864667d107d2e0f187a2365731f3a7dda6f31a69319991a4",
+    "probes": 13,
+    "seams": {
+      "bandEdges": 2126,
+      "positions": "19422:4e24697f4eccf7aa6f2dfb2ecb67fe83e31232d1ab225c2bc0a48f459decc66d",
+    },
+    "summary": {
+      "blendOvershoot": "0",
+      "clampedControls": 0,
+      "conversion": null,
+      "engine": "rails",
+      "planArea": "12742.731603681585",
+      "source": "doc",
+      "stationFitError": "0",
+      "surfaceArea": "26722.500378364126",
+      "volume": "66339.6727739455",
+    },
+  },
+}
+`;
+
+exports[`longboard > probes every station and places between and beyond them, at 64 and fine samples 1`] = `
+{
+  "off": [
+    "-1",
+    "2",
+    "15.72625",
+    "80.02",
+    "186.69",
+    "257.81000000000006",
+    "272.32",
+    "275.32",
+  ],
+  "offProbes": [
+    {
+      "fine": "800/-:17fc0b9a16c86b44503ea55b100eab559c60f2fab232277506bfdb88b42ce3c5",
+      "s64": "128/-:cb556c17a14649175f724e871de77260c6fe14bb5d7454b278395d58b0d275b0",
+      "xi": "-1",
+    },
+    {
+      "fine": "800/-:16abe5c04417ef5f40d4c11507d0c5c59b30ba15b3cbccbbdf56cdfb35eb3860",
+      "s64": "128/-:c5a00f24fea64d0fc8422b368ae0f94eaa25e17ec56e6af1af7da7ab2eac71cd",
+      "xi": "2",
+    },
+    {
+      "fine": "800/-:371083d7d67980e75d78603de9b0ba62f7fbc777f280d30a235c7dadbd5f0691",
+      "s64": "128/-:a6b5a15488a192c2f75c90a4496cb73e0ff44d150a7054d74dc1ccf2eec91d92",
+      "xi": "15.72625",
+    },
+    {
+      "fine": "800/-:fd82fc435f918bf8d3788dca728f3b7b62f82cd584aa51b57b3628fb7ec685d1",
+      "s64": "128/-:dc76eb8c8228792ca2a00028a84e57f08457e94bad533b62b5e6dd905b15913c",
+      "xi": "80.02",
+    },
+    {
+      "fine": "800/-:f07ba0f620bbf77953c0f17ab434a60d771e5b0889ae0d910f26287076ecb8db",
+      "s64": "128/-:f0dde5269f5a24cdc3f7646802e7f9e6bcf7a524864e529f6f09fc0a253dec7a",
+      "xi": "186.69",
+    },
+    {
+      "fine": "800/-:c388b0972b14fb795883d3121afe288dabb50c55fba9c61e54423b487b3f777f",
+      "s64": "128/-:f745cdda0778b3e595c978af27f53afaef7cda5617390199ed73376ebc88d71b",
+      "xi": "257.81000000000006",
+    },
+    {
+      "fine": "800/-:f035f3367e5561f8b125718b0eb409f8b6d944ff8fa81ae59fbb195840b9276b",
+      "s64": "128/-:4e88cb5f1a82336ba106a99efb22f67ad1f9255b7ace2e4d6e88f2a0a9c4d4e7",
+      "xi": "272.32",
+    },
+    {
+      "fine": "800/-:16e60593867ad9d5ad2e22dabda61911b16f85b712936e54640bc615c251bbae",
+      "s64": "128/-:8e8d6582e7d4e74512efd2041eb416a05c2da19bb86645a0c7ad538bbef42491",
+      "xi": "275.32",
+    },
+  ],
+  "stationProbes": [
+    {
+      "fine": "800/-:54f1878a954ca135a7ae13b81b60281210d68cf1475e374d020a155b035c8b17",
+      "s64": "128/-:e74334c78cff23a2e5644a0d85de98887868086f8fd900f7a50254ea53259911",
+      "xi": "0.9525",
+    },
+    {
+      "fine": "800/-:c1da169cf2d4526dc4bb2956ebd330ea8208f1a537b5d7226ad0def968865c74",
+      "s64": "128/-:28b9ee53723b1f88096ad555cfa7cf129f8743691bb980fe701ed8ffd980fe00",
+      "xi": "30.5",
+    },
+    {
+      "fine": "800/-:05cd66e7fd364a8b7999167256efd67d5ce5dd28e32f71e42b6eb24dad9c34d1",
+      "s64": "128/-:3f3b54b3302e6890c8185c44bb1c5c6f0bda69a8b1fa85e9c83bbe42cd5be11f",
+      "xi": "129.54",
+    },
+    {
+      "fine": "800/-:19f51dc2780ec3582998ee0dcceeb924874cf725bf11ae3d6f80a8989c654e0f",
+      "s64": "128/-:c986af99dbdb6f3a8651e305785e81802aa9083686abc013216525ab24fac80f",
+      "xi": "243.84000000000003",
+    },
+    {
+      "fine": "800/-:9a5c2e28b12b928bf88c37dfd70d3e8ad4387ef340da5eb167bb48bad585273e",
+      "s64": "128/-:ab802b1cac0548f8bac213ea29be236f98534b09f9c8d90b7e50c56b889f2f54",
+      "xi": "271.78000000000003",
+    },
+  ],
+  "stations": [
+    "0.9525",
+    "30.5",
+    "129.54",
+    "243.84000000000003",
+    "271.78000000000003",
+  ],
+}
+`;
+
+exports[`mirror > exports STEP 1`] = `
+[
+  {
+    "bytes": "1024090:df90ef716cf929c08dc9e9d8671a666342d4214d1ac1cde7af348c7705734ae0",
+    "name": "b.step",
+    "type": "model/step",
+  },
+]
+`;
+
+exports[`mirror > exports STL, DXF, DXF spline and PDF 1`] = `
+{
+  "dxf": [
+    {
+      "bytes": "125707:d82dbc2e3cfb30989d9038e9480d3da584813d4dc14290a43321642f64da815d",
+      "name": "b.dxf",
+      "type": "application/dxf",
+    },
+  ],
+  "dxfSpline": [
+    {
+      "bytes": "50145:9c1b9bd7c567019d6a7f616245a2dc4ece0311b6913eed7f2cacefc3f8e32f48",
+      "name": "b-spline.dxf",
+      "type": "application/dxf",
+    },
+  ],
+  "pdf": [
+    {
+      "bytes": "85999:36bd2f49ab5e85431ddcffe4d0d588c07865d7d46eec9fbb3b957b0f7cdde25c",
+      "name": "b-1to1.pdf",
+      "type": "application/pdf",
+    },
+  ],
+  "pdfOnePage": [
+    {
+      "bytes": "14592:8980a2da1ca51932500da10a863ed8b16fe62cbe2b30d5b6cade22044716de54",
+      "name": "b-1to1.pdf",
+      "type": "application/pdf",
+    },
+  ],
+  "stl": [
+    {
+      "bytes": "6094284:9e928ff52d0e01700986b4b3047a9a75a7bfd33f0c70c89754a81172d608b56a",
+      "name": "b.stl",
+      "type": "model/stl",
+    },
+  ],
+}
+`;
+
+exports[`mirror > feeds the station probes to the projection: the closed sections the slice panes draw 1`] = `
+{
+  "minus": null,
+  "plus": [
+    {
+      "knots": 1,
+      "position": "0",
+      "spline": "9b0c070af0810d21bdacf259510d3b57e4e5741d4b8eb7ba40575440b370a0bd",
+    },
+    {
+      "knots": 64,
+      "position": "0.9525",
+      "spline": "922664c0460b44aea21415c695a4392bd21334533d63f86fd0f7b25854a76b60",
+    },
+    {
+      "knots": 64,
+      "position": "30.48",
+      "spline": "f615f7b5d2ce9b23b410ba5c2c44b45566eb17327793e5d42ecf787b09393bd6",
+    },
+    {
+      "knots": 64,
+      "position": "92.71",
+      "spline": "cdcf3b10abab168259fd2eb762794016c7556c7a04aabfad361cffaebcf8d80c",
+    },
+    {
+      "knots": 64,
+      "position": "157.48",
+      "spline": "d456fa716f55d0ee8b12f575ec84a97a8c1a17e52c50c578775af1b330ddb798",
+    },
+    {
+      "knots": 64,
+      "position": "185.35000000000002",
+      "spline": "f0824883ec52b2064ab1ad23118acda7eb526c4ba194b61e3ff482856bb9bac3",
+    },
+    {
+      "knots": 1,
+      "position": "187.96",
+      "spline": "9b0c070af0810d21bdacf259510d3b57e4e5741d4b8eb7ba40575440b370a0bd",
+    },
+  ],
+}
+`;
+
+exports[`mirror > measures volume, plan area, surface area and the volume centre 1`] = `
+{
+  "centreX": "89.79831216405701",
+  "ok": true,
+  "planArea": "6719.016994916541",
+  "surfaceArea": "14151.792497310536",
+  "volume": "27390.95263303033",
+}
+`;
+
+exports[`mirror > meshes at draft, view and settled quality 1`] = `
+{
+  "draft": {
+    "curvature": null,
+    "deviation": null,
+    "deviationNoData": 0,
+    "deviationRange": null,
+    "indices": "137280:01dc69f6a8735dfc9015ce0a923b222a7af96ba674db7854bda55eac28310861",
+    "issues": [],
+    "laddersReused": false,
+    "normals": "73128:009e0cc870e801f0062d337fb9f442f95d429f26dce191e582911fcb882c0c40",
+    "ok": true,
+    "patch": "24376:5b0f6104ecbaf8f397e338c2bdd4a444b058f032f2e5aa53244d000e678abd21",
+    "positions": "73128:36c8af88ff1fafc70bf019a1a8ee83b8a74d53ad8472e20908f258bc1694ceca",
+    "probes": 13,
+    "seams": {
+      "bandEdges": 1494,
+      "positions": "13950:79362d4e521d5da5cf642fc56be1d20307082d3b4466076efbecc609a8247236",
+    },
+    "summary": {
+      "blendOvershoot": "0",
+      "clampedControls": 0,
+      "conversion": null,
+      "engine": "rails",
+      "planArea": "6719.016994916541",
+      "source": "doc",
+      "stationFitError": "0",
+      "surfaceArea": "14149.843457425717",
+      "volume": "27386.11977823642",
+    },
+  },
+  "settled": {
+    "curvature": {
+      "gaussian": "44510:09bd32646e73214f83aa8fec04e477cfdd3cd482a95638d2621220e75ab6f657",
+      "mean": "44510:03b1394854d40131a665d0073ea12195977bf2abe441acf4b7096159016687b3",
+      "minRadius": "44510:5cd834375842e99e1a629fd0bb5846c13a6db6b80fc965ce0b5bf52bcf261b7c",
+      "scale": {
+        "gaussian": "0.000028289476395925685",
+        "mean": "0.010466152531666429",
+        "radius": [
+          "1.1265216186082418",
+          "111.1893654575172",
+        ],
+      },
+    },
+    "deviation": null,
+    "deviationNoData": 0,
+    "deviationRange": null,
+    "indices": "258084:d17ff00fb4e2d9c1dfb6c874f7f16dbbe8cb546f03438b843c7f8ea6b39364f4",
+    "issues": [],
+    "laddersReused": false,
+    "normals": "133530:9e0b743863d9cb5ee8cd96d82c80f7188011e835949e3b9f942ce7715283bc21",
+    "ok": true,
+    "patch": "44510:22f3feb868ba684930ce8d79d48a97346b018060f6571849ff93e72398e87b5b",
+    "positions": "133530:c35c0be8572d8e4ec14afb4f8ca266fb5ff4f6827b402824c7da4cb5a30c2941",
+    "probes": 13,
+    "seams": {
+      "bandEdges": 1494,
+      "positions": "14310:bc285672c9a79336a51994b2f86fe45da4f79a0c64810781ea74d66f9052e6ff",
+    },
+    "summary": {
+      "blendOvershoot": "0",
+      "clampedControls": 0,
+      "conversion": null,
+      "engine": "rails",
+      "planArea": "6719.016994916541",
+      "source": "doc",
+      "stationFitError": "0",
+      "surfaceArea": "14151.792497310536",
+      "volume": "27390.95263303033",
+    },
+  },
+  "view": {
+    "curvature": null,
+    "deviation": null,
+    "deviationNoData": 0,
+    "deviationRange": null,
+    "indices": "258084:d17ff00fb4e2d9c1dfb6c874f7f16dbbe8cb546f03438b843c7f8ea6b39364f4",
+    "issues": [],
+    "laddersReused": false,
+    "normals": "133530:9e0b743863d9cb5ee8cd96d82c80f7188011e835949e3b9f942ce7715283bc21",
+    "ok": true,
+    "patch": "44510:22f3feb868ba684930ce8d79d48a97346b018060f6571849ff93e72398e87b5b",
+    "positions": "133530:c35c0be8572d8e4ec14afb4f8ca266fb5ff4f6827b402824c7da4cb5a30c2941",
+    "probes": 13,
+    "seams": {
+      "bandEdges": 1494,
+      "positions": "14310:bc285672c9a79336a51994b2f86fe45da4f79a0c64810781ea74d66f9052e6ff",
+    },
+    "summary": {
+      "blendOvershoot": "0",
+      "clampedControls": 0,
+      "conversion": null,
+      "engine": "rails",
+      "planArea": "6719.016994916541",
+      "source": "doc",
+      "stationFitError": "0",
+      "surfaceArea": "14151.792497310536",
+      "volume": "27390.95263303033",
+    },
+  },
+}
+`;
+
+exports[`mirror > probes every station and places between and beyond them, at 64 and fine samples 1`] = `
+{
+  "off": [
+    "-1",
+    "2",
+    "15.71625",
+    "61.595",
+    "125.095",
+    "171.41500000000002",
+    "185.96",
+    "188.96",
+  ],
+  "offProbes": [
+    {
+      "fine": "800/-:bf8a2cbb93cb7c841af6f944b639757631d5704541cd74fe9e59618d0252a9f5",
+      "s64": "128/-:8d2ebd6828526cc90a6b0b22774b7285e50c57822706fa6de11718f4ac8a676a",
+      "xi": "-1",
+    },
+    {
+      "fine": "800/-:0d4d3d41925cf09d4171f7e49212516c84ab3634fd98fcde811af78473bcd23b",
+      "s64": "128/-:c2ee5b2007053af7da5be1f4865fc6292b587844dcf697ffe07a942849517074",
+      "xi": "2",
+    },
+    {
+      "fine": "800/-:bdd4588fd7b962a5205d0cdc70059b64ec0f0f4cf491e0a87dae284aab555c96",
+      "s64": "128/-:38de757f9d14a2859bbb21563959efb26b6eb65f1b3b3b59efbe38bd990f5685",
+      "xi": "15.71625",
+    },
+    {
+      "fine": "800/-:26d041273609508b03916c172d1d6b225c74d408c25973f7c26694f9c078d700",
+      "s64": "128/-:a831dbb924ad1fd258672685809ab6320cbba1a80f8b0a2b0fb8d57c74735fc9",
+      "xi": "61.595",
+    },
+    {
+      "fine": "800/-:43f4fb5339eb48a08a0aec93cf17b666d7a3fd1629feaa2410836572ac534395",
+      "s64": "128/-:94db002daa1009858d0a646005970b743d21936b4e85515c3f9323a6de7c2f28",
+      "xi": "125.095",
+    },
+    {
+      "fine": "800/-:bb83995febd9bfb89d368669bac1ceaae3d50900b51902a2f0a452bf6be3a68c",
+      "s64": "128/-:e6e3da614d67a3d950ac2bb8b2c3dbe68c688ba1efedd806b6a0687ecb09b1e3",
+      "xi": "171.41500000000002",
+    },
+    {
+      "fine": "800/-:3452c1df1fac84529fc53477b501c0474edf2faac87d4d78bfa4195f03e6c54f",
+      "s64": "128/-:531d42d5413c4f6cb190550a00c6bee07373769c5f55fb01e939fb5f9b92312e",
+      "xi": "185.96",
+    },
+    {
+      "fine": "800/-:23b093e2f0b4edc38cdee5a858f226201aeb1b54c39cdb74a453435afaf6705e",
+      "s64": "128/-:f8d352de7783600775ded8d99c994a8d7ab1c9ca2adafa4f6366c6f6c2bda903",
+      "xi": "188.96",
+    },
+  ],
+  "stationProbes": [
+    {
+      "fine": "800/-:031c2b2941b602dae2d02ededeafc8997fbfc14b03d78bcfb708c83d27e294a9",
+      "s64": "128/-:228249f703f87c7b6f6483aa544cb720aaf931582e32dd664fd263dcccc2b165",
+      "xi": "0.9525",
+    },
+    {
+      "fine": "800/-:1cbe570de26cd73ba320356850090f261ebe92db1691f55dc82a7d8224ee699f",
+      "s64": "128/-:63fb4b60174154143d7f92d58701312ffa1c9c829563ceb38030bfe96ccf57b7",
+      "xi": "30.48",
+    },
+    {
+      "fine": "800/-:f2e958bccfcfdd907a43050480e915bbe37b56f472cca8c9f4d08c059202a4d2",
+      "s64": "128/-:c2dcfb98bd2b43a9b457379a36bd4866043836ced4990da14a344028942b581c",
+      "xi": "92.71",
+    },
+    {
+      "fine": "800/-:e4cea3a940aa0f10f1c931c7d4c5fdbaa6ded8a0985eef1805438d80eacb45b4",
+      "s64": "128/-:518ffa79009fa0c8b9e9611872cd8240d6deb0fa844effe58747c49946eb8768",
+      "xi": "157.48",
+    },
+    {
+      "fine": "800/-:f700cabdddbe2c64d25fcb4aa5b782b84b72f34ddda67545c7787ac4466bfc4d",
+      "s64": "128/-:3c985977bd456cdd825e9b6d9e48c003a7cbce4ca468da93a224a45e31ed76b9",
+      "xi": "185.35000000000002",
+    },
+  ],
+  "stations": [
+    "0.9525",
+    "30.48",
+    "92.71",
+    "157.48",
+    "185.35000000000002",
+  ],
+}
+`;
+
+exports[`shortboard > exports STEP 1`] = `
+[
+  {
+    "bytes": "1024090:df90ef716cf929c08dc9e9d8671a666342d4214d1ac1cde7af348c7705734ae0",
+    "name": "b.step",
+    "type": "model/step",
+  },
+]
+`;
+
+exports[`shortboard > exports STL, DXF, DXF spline and PDF 1`] = `
+{
+  "dxf": [
+    {
+      "bytes": "125707:d82dbc2e3cfb30989d9038e9480d3da584813d4dc14290a43321642f64da815d",
+      "name": "b.dxf",
+      "type": "application/dxf",
+    },
+  ],
+  "dxfSpline": [
+    {
+      "bytes": "50145:9c1b9bd7c567019d6a7f616245a2dc4ece0311b6913eed7f2cacefc3f8e32f48",
+      "name": "b-spline.dxf",
+      "type": "application/dxf",
+    },
+  ],
+  "pdf": [
+    {
+      "bytes": "85999:36bd2f49ab5e85431ddcffe4d0d588c07865d7d46eec9fbb3b957b0f7cdde25c",
+      "name": "b-1to1.pdf",
+      "type": "application/pdf",
+    },
+  ],
+  "pdfOnePage": [
+    {
+      "bytes": "14592:8980a2da1ca51932500da10a863ed8b16fe62cbe2b30d5b6cade22044716de54",
+      "name": "b-1to1.pdf",
+      "type": "application/pdf",
+    },
+  ],
+  "stl": [
+    {
+      "bytes": "6094284:9e928ff52d0e01700986b4b3047a9a75a7bfd33f0c70c89754a81172d608b56a",
+      "name": "b.stl",
+      "type": "model/stl",
+    },
+  ],
+}
+`;
+
+exports[`shortboard > feeds the station probes to the projection: the closed sections the slice panes draw 1`] = `
+{
+  "minus": null,
+  "plus": [
+    {
+      "knots": 1,
+      "position": "0",
+      "spline": "9b0c070af0810d21bdacf259510d3b57e4e5741d4b8eb7ba40575440b370a0bd",
+    },
+    {
+      "knots": 64,
+      "position": "0.9525",
+      "spline": "922664c0460b44aea21415c695a4392bd21334533d63f86fd0f7b25854a76b60",
+    },
+    {
+      "knots": 64,
+      "position": "30.48",
+      "spline": "f615f7b5d2ce9b23b410ba5c2c44b45566eb17327793e5d42ecf787b09393bd6",
+    },
+    {
+      "knots": 64,
+      "position": "92.71",
+      "spline": "cdcf3b10abab168259fd2eb762794016c7556c7a04aabfad361cffaebcf8d80c",
+    },
+    {
+      "knots": 64,
+      "position": "157.48",
+      "spline": "d456fa716f55d0ee8b12f575ec84a97a8c1a17e52c50c578775af1b330ddb798",
+    },
+    {
+      "knots": 64,
+      "position": "185.35000000000002",
+      "spline": "f0824883ec52b2064ab1ad23118acda7eb526c4ba194b61e3ff482856bb9bac3",
+    },
+    {
+      "knots": 1,
+      "position": "187.96",
+      "spline": "9b0c070af0810d21bdacf259510d3b57e4e5741d4b8eb7ba40575440b370a0bd",
+    },
+  ],
+}
+`;
+
+exports[`shortboard > measures volume, plan area, surface area and the volume centre 1`] = `
+{
+  "centreX": "89.79831216405701",
+  "ok": true,
+  "planArea": "6719.016994916541",
+  "surfaceArea": "14151.792497310536",
+  "volume": "27390.95263303033",
+}
+`;
+
+exports[`shortboard > meshes at draft, view and settled quality 1`] = `
+{
+  "draft": {
+    "curvature": null,
+    "deviation": null,
+    "deviationNoData": 0,
+    "deviationRange": null,
+    "indices": "137280:01dc69f6a8735dfc9015ce0a923b222a7af96ba674db7854bda55eac28310861",
+    "issues": [],
+    "laddersReused": false,
+    "normals": "73128:009e0cc870e801f0062d337fb9f442f95d429f26dce191e582911fcb882c0c40",
+    "ok": true,
+    "patch": "24376:5b0f6104ecbaf8f397e338c2bdd4a444b058f032f2e5aa53244d000e678abd21",
+    "positions": "73128:36c8af88ff1fafc70bf019a1a8ee83b8a74d53ad8472e20908f258bc1694ceca",
+    "probes": 13,
+    "seams": {
+      "bandEdges": 1494,
+      "positions": "13950:79362d4e521d5da5cf642fc56be1d20307082d3b4466076efbecc609a8247236",
+    },
+    "summary": {
+      "blendOvershoot": "0",
+      "clampedControls": 0,
+      "conversion": null,
+      "engine": "rails",
+      "planArea": "6719.016994916541",
+      "source": "doc",
+      "stationFitError": "0",
+      "surfaceArea": "14149.843457425717",
+      "volume": "27386.11977823642",
+    },
+  },
+  "settled": {
+    "curvature": {
+      "gaussian": "44510:09bd32646e73214f83aa8fec04e477cfdd3cd482a95638d2621220e75ab6f657",
+      "mean": "44510:03b1394854d40131a665d0073ea12195977bf2abe441acf4b7096159016687b3",
+      "minRadius": "44510:5cd834375842e99e1a629fd0bb5846c13a6db6b80fc965ce0b5bf52bcf261b7c",
+      "scale": {
+        "gaussian": "0.000028289476395925685",
+        "mean": "0.010466152531666429",
+        "radius": [
+          "1.1265216186082418",
+          "111.1893654575172",
+        ],
+      },
+    },
+    "deviation": null,
+    "deviationNoData": 0,
+    "deviationRange": null,
+    "indices": "258084:d17ff00fb4e2d9c1dfb6c874f7f16dbbe8cb546f03438b843c7f8ea6b39364f4",
+    "issues": [],
+    "laddersReused": false,
+    "normals": "133530:9e0b743863d9cb5ee8cd96d82c80f7188011e835949e3b9f942ce7715283bc21",
+    "ok": true,
+    "patch": "44510:22f3feb868ba684930ce8d79d48a97346b018060f6571849ff93e72398e87b5b",
+    "positions": "133530:c35c0be8572d8e4ec14afb4f8ca266fb5ff4f6827b402824c7da4cb5a30c2941",
+    "probes": 13,
+    "seams": {
+      "bandEdges": 1494,
+      "positions": "14310:bc285672c9a79336a51994b2f86fe45da4f79a0c64810781ea74d66f9052e6ff",
+    },
+    "summary": {
+      "blendOvershoot": "0",
+      "clampedControls": 0,
+      "conversion": null,
+      "engine": "rails",
+      "planArea": "6719.016994916541",
+      "source": "doc",
+      "stationFitError": "0",
+      "surfaceArea": "14151.792497310536",
+      "volume": "27390.95263303033",
+    },
+  },
+  "view": {
+    "curvature": null,
+    "deviation": null,
+    "deviationNoData": 0,
+    "deviationRange": null,
+    "indices": "258084:d17ff00fb4e2d9c1dfb6c874f7f16dbbe8cb546f03438b843c7f8ea6b39364f4",
+    "issues": [],
+    "laddersReused": false,
+    "normals": "133530:9e0b743863d9cb5ee8cd96d82c80f7188011e835949e3b9f942ce7715283bc21",
+    "ok": true,
+    "patch": "44510:22f3feb868ba684930ce8d79d48a97346b018060f6571849ff93e72398e87b5b",
+    "positions": "133530:c35c0be8572d8e4ec14afb4f8ca266fb5ff4f6827b402824c7da4cb5a30c2941",
+    "probes": 13,
+    "seams": {
+      "bandEdges": 1494,
+      "positions": "14310:bc285672c9a79336a51994b2f86fe45da4f79a0c64810781ea74d66f9052e6ff",
+    },
+    "summary": {
+      "blendOvershoot": "0",
+      "clampedControls": 0,
+      "conversion": null,
+      "engine": "rails",
+      "planArea": "6719.016994916541",
+      "source": "doc",
+      "stationFitError": "0",
+      "surfaceArea": "14151.792497310536",
+      "volume": "27390.95263303033",
+    },
+  },
+}
+`;
+
+exports[`shortboard > probes every station and places between and beyond them, at 64 and fine samples 1`] = `
+{
+  "off": [
+    "-1",
+    "2",
+    "15.71625",
+    "61.595",
+    "125.095",
+    "171.41500000000002",
+    "185.96",
+    "188.96",
+  ],
+  "offProbes": [
+    {
+      "fine": "800/-:bf8a2cbb93cb7c841af6f944b639757631d5704541cd74fe9e59618d0252a9f5",
+      "s64": "128/-:8d2ebd6828526cc90a6b0b22774b7285e50c57822706fa6de11718f4ac8a676a",
+      "xi": "-1",
+    },
+    {
+      "fine": "800/-:0d4d3d41925cf09d4171f7e49212516c84ab3634fd98fcde811af78473bcd23b",
+      "s64": "128/-:c2ee5b2007053af7da5be1f4865fc6292b587844dcf697ffe07a942849517074",
+      "xi": "2",
+    },
+    {
+      "fine": "800/-:bdd4588fd7b962a5205d0cdc70059b64ec0f0f4cf491e0a87dae284aab555c96",
+      "s64": "128/-:38de757f9d14a2859bbb21563959efb26b6eb65f1b3b3b59efbe38bd990f5685",
+      "xi": "15.71625",
+    },
+    {
+      "fine": "800/-:26d041273609508b03916c172d1d6b225c74d408c25973f7c26694f9c078d700",
+      "s64": "128/-:a831dbb924ad1fd258672685809ab6320cbba1a80f8b0a2b0fb8d57c74735fc9",
+      "xi": "61.595",
+    },
+    {
+      "fine": "800/-:43f4fb5339eb48a08a0aec93cf17b666d7a3fd1629feaa2410836572ac534395",
+      "s64": "128/-:94db002daa1009858d0a646005970b743d21936b4e85515c3f9323a6de7c2f28",
+      "xi": "125.095",
+    },
+    {
+      "fine": "800/-:bb83995febd9bfb89d368669bac1ceaae3d50900b51902a2f0a452bf6be3a68c",
+      "s64": "128/-:e6e3da614d67a3d950ac2bb8b2c3dbe68c688ba1efedd806b6a0687ecb09b1e3",
+      "xi": "171.41500000000002",
+    },
+    {
+      "fine": "800/-:3452c1df1fac84529fc53477b501c0474edf2faac87d4d78bfa4195f03e6c54f",
+      "s64": "128/-:531d42d5413c4f6cb190550a00c6bee07373769c5f55fb01e939fb5f9b92312e",
+      "xi": "185.96",
+    },
+    {
+      "fine": "800/-:23b093e2f0b4edc38cdee5a858f226201aeb1b54c39cdb74a453435afaf6705e",
+      "s64": "128/-:f8d352de7783600775ded8d99c994a8d7ab1c9ca2adafa4f6366c6f6c2bda903",
+      "xi": "188.96",
+    },
+  ],
+  "stationProbes": [
+    {
+      "fine": "800/-:031c2b2941b602dae2d02ededeafc8997fbfc14b03d78bcfb708c83d27e294a9",
+      "s64": "128/-:228249f703f87c7b6f6483aa544cb720aaf931582e32dd664fd263dcccc2b165",
+      "xi": "0.9525",
+    },
+    {
+      "fine": "800/-:1cbe570de26cd73ba320356850090f261ebe92db1691f55dc82a7d8224ee699f",
+      "s64": "128/-:63fb4b60174154143d7f92d58701312ffa1c9c829563ceb38030bfe96ccf57b7",
+      "xi": "30.48",
+    },
+    {
+      "fine": "800/-:f2e958bccfcfdd907a43050480e915bbe37b56f472cca8c9f4d08c059202a4d2",
+      "s64": "128/-:c2dcfb98bd2b43a9b457379a36bd4866043836ced4990da14a344028942b581c",
+      "xi": "92.71",
+    },
+    {
+      "fine": "800/-:e4cea3a940aa0f10f1c931c7d4c5fdbaa6ded8a0985eef1805438d80eacb45b4",
+      "s64": "128/-:518ffa79009fa0c8b9e9611872cd8240d6deb0fa844effe58747c49946eb8768",
+      "xi": "157.48",
+    },
+    {
+      "fine": "800/-:f700cabdddbe2c64d25fcb4aa5b782b84b72f34ddda67545c7787ac4466bfc4d",
+      "s64": "128/-:3c985977bd456cdd825e9b6d9e48c003a7cbce4ca468da93a224a45e31ed76b9",
+      "xi": "185.35000000000002",
+    },
+  ],
+  "stations": [
+    "0.9525",
+    "30.48",
+    "92.71",
+    "157.48",
+    "185.35000000000002",
+  ],
+}
+`;
+
+exports[`swallow > exports STEP 1`] = `
+[
+  {
+    "bytes": "480997:2c74b1ad079a438fd4f3003e4a34ac0f4f141535bb2974a1d68f6dcfddb903df",
+    "name": "b.step",
+    "type": "model/step",
+  },
+]
+`;
+
+exports[`swallow > exports STL, DXF, DXF spline and PDF 1`] = `
+{
+  "dxf": [
+    {
+      "bytes": "123935:6ba4e8b9d18016be294a7ae6bf48129cc3dba6400a232534f0f3ec13b59c6c20",
+      "name": "b.dxf",
+      "type": "application/dxf",
+    },
+  ],
+  "dxfSpline": [
+    {
+      "bytes": "56570:90457527636dcac4b3de00d9f610528c4af6a6b963777b2922453cdc53aba211",
+      "name": "b-spline.dxf",
+      "type": "application/dxf",
+    },
+  ],
+  "pdf": [
+    {
+      "bytes": "90316:95e7e4d756077f3f20862a51fdfa92aed0b0ce6092b5164edf92c807347e1419",
+      "name": "b-1to1.pdf",
+      "type": "application/pdf",
+    },
+  ],
+  "pdfOnePage": [
+    {
+      "bytes": "15519:22444c17b561f8945135083435a63abb06e76db4a4afcb73cf0b2c2051d85c26",
+      "name": "b-1to1.pdf",
+      "type": "application/pdf",
+    },
+  ],
+  "stl": [
+    {
+      "bytes": "6506284:4c0968d7a3e68b10088db35648d9322be2a98e9d8b13d6a5e2c7c74c8d6b50a1",
+      "name": "b.stl",
+      "type": "model/stl",
+    },
+  ],
+}
+`;
+
+exports[`swallow > feeds the station probes to the projection: the closed sections the slice panes draw 1`] = `
+{
+  "minus": null,
+  "plus": [
+    {
+      "knots": 1,
+      "position": "0",
+      "spline": "9b0c070af0810d21bdacf259510d3b57e4e5741d4b8eb7ba40575440b370a0bd",
+    },
+    {
+      "knots": 64,
+      "position": "11",
+      "spline": "e92ade0363a860928ecbedcd002db5e1a7aa26cff85cf27ec27e81d85e585937",
+    },
+    {
+      "knots": 64,
+      "position": "24",
+      "spline": "5152748bc82f0bd39aaea1c0427cbe3508f9409d6174db20e92ed4273026ee0b",
+    },
+    {
+      "knots": 64,
+      "position": "40",
+      "spline": "ff870bac809e252d7fd9d57c349151c9b355103c08d16c9b495f774b36acdbef",
+    },
+    {
+      "knots": 64,
+      "position": "70",
+      "spline": "90e7a0d3303be3c264399f646ba53f8fd19c9d8b00067709174242ee50abac8c",
+    },
+    {
+      "knots": 64,
+      "position": "100",
+      "spline": "6cb8ecb4f600c29eef635c13b222025f13556d0bc950184395a525d3c4d3f222",
+    },
+    {
+      "knots": 64,
+      "position": "130",
+      "spline": "fd901e175a8ae1b5d12207be99a29f4297371e386b3b7fa0df94f83315dbb54b",
+    },
+    {
+      "knots": 64,
+      "position": "160",
+      "spline": "554e9dadcb72098061f6038d5e8544c7496e9d04d4995d431783fdac1734e3cf",
+    },
+    {
+      "knots": 64,
+      "position": "185",
+      "spline": "ebfd9ba33da1b0a6c683b34543d59f229cd24ec91f63283a53a5d971ae929249",
+    },
+    {
+      "knots": 1,
+      "position": "185",
+      "spline": "9b0c070af0810d21bdacf259510d3b57e4e5741d4b8eb7ba40575440b370a0bd",
+    },
+  ],
+}
+`;
+
+exports[`swallow > measures volume, plan area, surface area and the volume centre 1`] = `
+{
+  "centreX": "93.46565411855204",
+  "ok": true,
+  "planArea": "7081.231690118557",
+  "surfaceArea": "14757.747839322405",
+  "volume": "28870.366456330954",
+}
+`;
+
+exports[`swallow > meshes at draft, view and settled quality 1`] = `
+{
+  "draft": {
+    "curvature": null,
+    "deviation": null,
+    "deviationNoData": 0,
+    "deviationRange": null,
+    "indices": "145878:d35bef7d27512b25f396bbc7ea664a683e439e5cc8cd7d9f17a1fbdaba2bc1ba",
+    "issues": [],
+    "laddersReused": false,
+    "normals": "77787:dc5e88592298d6871e2a8570d7f701eef3b460a925236b171b94a970e523a043",
+    "ok": true,
+    "patch": "25929:aa501a36d419ed679c554f977ff52fdd3ff0db8396f86d4bc0c1d35936e9715d",
+    "positions": "77787:46d495e1cb1cd046b60c827c25e5c514182ac7a33d0c6a742996baef9d0fa515",
+    "probes": 19,
+    "seams": {
+      "bandEdges": 1614,
+      "positions": "15114:b5b62ead164c0e0cd03936479838e0e3ee8d200a701685d48ecb8f3f9d01aa2f",
+    },
+    "summary": {
+      "blendOvershoot": "0",
+      "clampedControls": 0,
+      "conversion": null,
+      "engine": "rails",
+      "planArea": "7081.231690118557",
+      "source": "doc",
+      "stationFitError": "0",
+      "surfaceArea": "14755.584907166452",
+      "volume": "28865.39792819796",
+    },
+  },
+  "settled": {
+    "curvature": {
+      "gaussian": "47310:5a4e7a31d10d3e254dc005a339b3658813c256dea10f288ac0a2ec152a7bde5a",
+      "mean": "47310:a63a6e0911935f10a66c036dcf6043ba6194230767b3ac8ff1fe499d43f541d6",
+      "minRadius": "47310:24903b0aa9b5ca16786d30f5ab0a87dcd081c5afaca52d508b57b03e7aa8fe60",
+      "scale": {
+        "gaussian": "0.00004757703858147696",
+        "mean": "0.016494455911883706",
+        "radius": [
+          "1.1763969916502812",
+          "135.12258283015132",
+        ],
+      },
+    },
+    "deviation": null,
+    "deviationNoData": 0,
+    "deviationRange": null,
+    "indices": "274164:6576aa63cbb1d11f4a847e1bfc7845509a67db64b59ea74e7304554f71a301db",
+    "issues": [],
+    "laddersReused": false,
+    "normals": "141930:18f00ba468caecf8e4fdce9a902b6a88334c7842e216f4d653aee645058ba9d6",
+    "ok": true,
+    "patch": "47310:ee3b09fe101e132da27d01b5d6be57dbbc96fadddaae21017d888495ca16730d",
+    "positions": "141930:dde845f7ef1ab84cc62341f3ff08b08dc474ccc4a5b1f749af649769d2b2bf86",
+    "probes": 19,
+    "seams": {
+      "bandEdges": 1614,
+      "positions": "15534:f79ee2758a476d2857a76263987f2a704e304ae812cf3644fbf74fc3dd20e222",
+    },
+    "summary": {
+      "blendOvershoot": "0",
+      "clampedControls": 0,
+      "conversion": null,
+      "engine": "rails",
+      "planArea": "7081.231690118557",
+      "source": "doc",
+      "stationFitError": "0",
+      "surfaceArea": "14757.747839322405",
+      "volume": "28870.366456330954",
+    },
+  },
+  "view": {
+    "curvature": null,
+    "deviation": null,
+    "deviationNoData": 0,
+    "deviationRange": null,
+    "indices": "274164:6576aa63cbb1d11f4a847e1bfc7845509a67db64b59ea74e7304554f71a301db",
+    "issues": [],
+    "laddersReused": false,
+    "normals": "141930:18f00ba468caecf8e4fdce9a902b6a88334c7842e216f4d653aee645058ba9d6",
+    "ok": true,
+    "patch": "47310:ee3b09fe101e132da27d01b5d6be57dbbc96fadddaae21017d888495ca16730d",
+    "positions": "141930:dde845f7ef1ab84cc62341f3ff08b08dc474ccc4a5b1f749af649769d2b2bf86",
+    "probes": 19,
+    "seams": {
+      "bandEdges": 1614,
+      "positions": "15534:f79ee2758a476d2857a76263987f2a704e304ae812cf3644fbf74fc3dd20e222",
+    },
+    "summary": {
+      "blendOvershoot": "0",
+      "clampedControls": 0,
+      "conversion": null,
+      "engine": "rails",
+      "planArea": "7081.231690118557",
+      "source": "doc",
+      "stationFitError": "0",
+      "surfaceArea": "14757.747839322405",
+      "volume": "28870.366456330954",
+    },
+  },
+}
+`;
+
+exports[`swallow > probes every station and places between and beyond them, at 64 and fine samples 1`] = `
+{
+  "off": [
+    "-1",
+    "2",
+    "17.5",
+    "32",
+    "55",
+    "85",
+    "115",
+    "145",
+    "172.5",
+    "183",
+    "186",
+  ],
+  "offProbes": [
+    {
+      "fine": "800/-:afe88b062285bfe5f7c0adc46112576fd520b6c831796b8b59e96339ed7e9217",
+      "s64": "128/-:26959d5de85706a5c71753c039ffe2b8f49f74453443477bf46d14f3c733d4e8",
+      "xi": "-1",
+    },
+    {
+      "fine": "800/-:4b773f11eddee0fe29455655622a40012d8ad2b48a308ddd665f660745120b2e",
+      "s64": "128/-:acf7efe0af5d54e767bf995b88a49b003f1aea7bb217d6bd2b2e19d3c189d645",
+      "xi": "2",
+    },
+    {
+      "fine": "800/-:f3e48a72730dea492a4900e6f77fb8e72c0d9ddbf1670eb5e40057faf656dfd6",
+      "s64": "128/-:8caa92d1facda9fb6618a4c7e9d612d2f5ebe4b46cb8a334e7edc15710bc8451",
+      "xi": "17.5",
+    },
+    {
+      "fine": "800/-:9307c2d5880881ed9521f0d520c92e873ed59bbe18b3439093ad821e1c3142e1",
+      "s64": "128/-:c68a3045c93bca027e1b0d0b6919693bc537130546fe97ab1c5baafcef6a07d3",
+      "xi": "32",
+    },
+    {
+      "fine": "800/-:1fc902d205db3458dff461828ff7cdbc721ea30fc5e8ca96245be0f960bd95f6",
+      "s64": "128/-:f50f62d4b8b52c23af77c293b4566764ecfd66eb8c799f96687e16bc6884e364",
+      "xi": "55",
+    },
+    {
+      "fine": "800/-:d1a5646b8dc8824db26b98dd7524924c9d948ec490457c7e026edd2d408832a1",
+      "s64": "128/-:7f43ec25d3c9958f4661a918224e9f51604ac2affe94f25edc0936fac023d57d",
+      "xi": "85",
+    },
+    {
+      "fine": "800/-:a0d7e65c0415eef31daa6f357fef90ca038b26fcc11247d82f6da3529de8be4d",
+      "s64": "128/-:f2ca411b75de4a720a4276579adb6e27aa72bf3af3e1b4b20eeb09cb58498d5f",
+      "xi": "115",
+    },
+    {
+      "fine": "800/-:5e482cc350ea74f3c01848b8b26ebfdc2f485a3185f249271ba5455e62d94372",
+      "s64": "128/-:4b650950ba5ad55a829d52d18b5d2b12c5acd845a1ccf8e51cadfcd5edf06ace",
+      "xi": "145",
+    },
+    {
+      "fine": "800/-:97c359dcc20df99db470b9fde07d875f329ca829dc59607ac3f2186c7e032947",
+      "s64": "128/-:3b4eeaeaa7879be34db9757571942cf02bce3a140ecc83bb70aeba82c4f18fc1",
+      "xi": "172.5",
+    },
+    {
+      "fine": "800/-:4945bf9af86aecc7ab3fd73b5bdaa402e84c3770ea5d96688e33b489c6f680e7",
+      "s64": "128/-:519dfa56355fc971addda468e5fdd4634110e8322bec8f9e586fd91cb2f4d16f",
+      "xi": "183",
+    },
+    {
+      "fine": "800/-:927b9d42cacfdf7e6bc08467af66fc2fdc610a521ddd37e62349a268a0f70cf1",
+      "s64": "128/-:6713a35d8c0e6d516c54c587240d8d0d2da95e86b831f3ed8d7ad73452fe6858",
+      "xi": "186",
+    },
+  ],
+  "stationProbes": [
+    {
+      "fine": "800/-:dcfe7b9523a11f27aa8dfa4e9551842b70566ce6abf87e1fca4cf7d3591d4955",
+      "s64": "128/-:1444eb3d2cd8c4b21646d51a72c2a608ff199715ae22753d7f19c3d2ce850805",
+      "xi": "11",
+    },
+    {
+      "fine": "800/-:b4f87b2e4be26f259de243acd059c60c467b0d97189b334c315d0180b6fb8051",
+      "s64": "128/-:67878af455c0e8189e2969903efa37815df3f07db34b9fbc29e820d54e9b1627",
+      "xi": "24",
+    },
+    {
+      "fine": "800/-:da198702ed3beb67a8cac5f66f22acbcae53550fc9ee7a1687911da6cc3cb374",
+      "s64": "128/-:097743a69323b448f75472a2f40c89ef8e079d7e4557e415d2088058d5194e79",
+      "xi": "40",
+    },
+    {
+      "fine": "800/-:be8de1f674e05c1a8b398537fe815b1e4a9fceb1eda3bd334cf34d3536cb9029",
+      "s64": "128/-:bad2f42c2b8ef7a024ab26beeaf9b7d4d92703cc04e8a42d91ae7bae827d389f",
+      "xi": "70",
+    },
+    {
+      "fine": "800/-:7cec1cab102f043977e32d88c86cbb811dfe65dddfa0b2f64a9a4728018cd4ea",
+      "s64": "128/-:4efa109ec40d348da5f712b36e300ff388ae313275067757f28200d03be11308",
+      "xi": "100",
+    },
+    {
+      "fine": "800/-:2e776caf428de456b5966bafdf28298b05e43f4f23b06ca3ec8451470be1fa94",
+      "s64": "128/-:d583429ebfaac683c5672bca168f7b1c94b6590b737d51b49ddae41f314df2c3",
+      "xi": "130",
+    },
+    {
+      "fine": "800/-:d971c0888481633e24754ed11979d23524790b68cb87c2358bd6ac9fcc6e738f",
+      "s64": "128/-:93764243fc98ed3c05545f03f403f0c6f9ef7969427b4c6b7c966e0ada39493f",
+      "xi": "160",
+    },
+    {
+      "fine": "800/-:927b9d42cacfdf7e6bc08467af66fc2fdc610a521ddd37e62349a268a0f70cf1",
+      "s64": "128/-:6713a35d8c0e6d516c54c587240d8d0d2da95e86b831f3ed8d7ad73452fe6858",
+      "xi": "185",
+    },
+  ],
+  "stations": [
+    "11",
+    "24",
+    "40",
+    "70",
+    "100",
+    "130",
+    "160",
+    "185",
+  ],
+}
+`;
+
+exports[`swallow-shortboard > exports STEP 1`] = `
+[
+  {
+    "bytes": "490014:b6d1600a8aec7ce10ae039f9de4e5223201880cd05066473bf03c60082316a29",
+    "name": "b.step",
+    "type": "model/step",
+  },
+]
+`;
+
+exports[`swallow-shortboard > exports STL, DXF, DXF spline and PDF 1`] = `
+{
+  "dxf": [
+    {
+      "bytes": "117103:04fab35fd8842a11affbf99b76e2714e8da49758e19eb695944cd6104a1ceb15",
+      "name": "b.dxf",
+      "type": "application/dxf",
+    },
+  ],
+  "dxfSpline": [
+    {
+      "bytes": "50876:7c4c46e5f832106ab24b8a10e43a24b9a79d2fc553793155da239ca066fa1a91",
+      "name": "b-spline.dxf",
+      "type": "application/dxf",
+    },
+  ],
+  "pdf": [
+    {
+      "bytes": "88726:62ca08d9ef2b007e90260d7d90174c42aa5010c2e822b96ff34bbc5a38d7207c",
+      "name": "b-1to1.pdf",
+      "type": "application/pdf",
+    },
+  ],
+  "pdfOnePage": [
+    {
+      "bytes": "14732:d0615f4d5fe43a47ede64a9590ab968c9791b43cb5eba24129587c93b5df724a",
+      "name": "b-1to1.pdf",
+      "type": "application/pdf",
+    },
+  ],
+  "stl": [
+    {
+      "bytes": "6521884:05ef2767db45ba6f0d4167347e694c8c975bd92b94e376c49afca7d0083854ba",
+      "name": "b.stl",
+      "type": "model/stl",
+    },
+  ],
+}
+`;
+
+exports[`swallow-shortboard > feeds the station probes to the projection: the closed sections the slice panes draw 1`] = `
+{
+  "minus": null,
+  "plus": [
+    {
+      "knots": 1,
+      "position": "0",
+      "spline": "9b0c070af0810d21bdacf259510d3b57e4e5741d4b8eb7ba40575440b370a0bd",
+    },
+    {
+      "knots": 64,
+      "position": "30.48",
+      "spline": "883212495dcf5ac7ee0c612acc2df64fea1d7a884b46438d3277d4bbcdc4b985",
+    },
+    {
+      "knots": 64,
+      "position": "92.71",
+      "spline": "cdcf3b10abab168259fd2eb762794016c7556c7a04aabfad361cffaebcf8d80c",
+    },
+    {
+      "knots": 64,
+      "position": "157.48",
+      "spline": "d456fa716f55d0ee8b12f575ec84a97a8c1a17e52c50c578775af1b330ddb798",
+    },
+    {
+      "knots": 64,
+      "position": "185.35000000000002",
+      "spline": "f0824883ec52b2064ab1ad23118acda7eb526c4ba194b61e3ff482856bb9bac3",
+    },
+    {
+      "knots": 1,
+      "position": "187.96",
+      "spline": "9b0c070af0810d21bdacf259510d3b57e4e5741d4b8eb7ba40575440b370a0bd",
+    },
+  ],
+}
+`;
+
+exports[`swallow-shortboard > measures volume, plan area, surface area and the volume centre 1`] = `
+{
+  "centreX": "89.27376372757269",
+  "ok": true,
+  "planArea": "6822.7805429611835",
+  "surfaceArea": "14358.41128969883",
+  "volume": "27685.40121434038",
+}
+`;
+
+exports[`swallow-shortboard > meshes at draft, view and settled quality 1`] = `
+{
+  "draft": {
+    "curvature": null,
+    "deviation": null,
+    "deviationNoData": 0,
+    "deviationRange": null,
+    "indices": "145260:6690b53a92235cd0dd4f63bab5707867accad5b219eecb0e5a0b9613bded00fa",
+    "issues": [],
+    "laddersReused": false,
+    "normals": "77616:3b2632e504a61419ac9d66799f5f52da6c88c2beb9190189d2a65f8c520156b7",
+    "ok": true,
+    "patch": "25872:c7965f1763b54f42742b6666577479f50fd5fbc0ea212f76353a5f3d0c4aec41",
+    "positions": "77616:2c20c37ce8b559218d79488102028791de808a9bf7d4755fd280cc1889ce7898",
+    "probes": 11,
+    "seams": {
+      "bandEdges": 1660,
+      "positions": "15864:165c895e0bfbd91d59e75300c0b09ff198b11e0ea8618e51c827399aae79d4ac",
+    },
+    "summary": {
+      "blendOvershoot": "0",
+      "clampedControls": 0,
+      "conversion": null,
+      "engine": "rails",
+      "planArea": "6822.7805429611835",
+      "source": "doc",
+      "stationFitError": "0",
+      "surfaceArea": "14356.38242351636",
+      "volume": "27680.392877781993",
+    },
+  },
+  "settled": {
+    "curvature": {
+      "gaussian": "46960:ee6c4000d3e2e4182f0255b423d6adca2bce8e1656493c86d43fa6abd0924eb7",
+      "mean": "46960:4e9137fac013357f70c0abf285cc6dac2f4ab03bc21dde61edc43cc5f0a28346",
+      "minRadius": "46960:3cb2c7d885870b3ff767392bea61faf51681f3eaeecb291976ef5bb94c0cd411",
+      "scale": {
+        "gaussian": "0.000022779964115772474",
+        "mean": "0.010466152531666429",
+        "radius": [
+          "1.0556451783605572",
+          "118.65466400533668",
+        ],
+      },
+    },
+    "deviation": null,
+    "deviationNoData": 0,
+    "deviationRange": null,
+    "indices": "271788:dfc9a9760b50c85315670b1337a55b509605f94972354e9b952b91c9fd332a7b",
+    "issues": [],
+    "laddersReused": false,
+    "normals": "140880:0ef286014096358dde74ba0b38a840f695a20947179168c9fdcd3b1cc7764208",
+    "ok": true,
+    "patch": "46960:09a0234ccfdafbb40e3729c2cb94a117a15505d51e5a6cd3755d6aea07fe39d6",
+    "positions": "140880:7ef480c2fb107e0c9780439b16af65b79f5a82ebe54d075af22e1e65fa0710c2",
+    "probes": 11,
+    "seams": {
+      "bandEdges": 1660,
+      "positions": "16524:c8773c9941984aac6490f9298f6a0dc1ea0e4015cb8511e30e2ff6598f21da3f",
+    },
+    "summary": {
+      "blendOvershoot": "0",
+      "clampedControls": 0,
+      "conversion": null,
+      "engine": "rails",
+      "planArea": "6822.7805429611835",
+      "source": "doc",
+      "stationFitError": "0",
+      "surfaceArea": "14358.41128969883",
+      "volume": "27685.40121434038",
+    },
+  },
+  "view": {
+    "curvature": null,
+    "deviation": null,
+    "deviationNoData": 0,
+    "deviationRange": null,
+    "indices": "271788:dfc9a9760b50c85315670b1337a55b509605f94972354e9b952b91c9fd332a7b",
+    "issues": [],
+    "laddersReused": false,
+    "normals": "140880:0ef286014096358dde74ba0b38a840f695a20947179168c9fdcd3b1cc7764208",
+    "ok": true,
+    "patch": "46960:09a0234ccfdafbb40e3729c2cb94a117a15505d51e5a6cd3755d6aea07fe39d6",
+    "positions": "140880:7ef480c2fb107e0c9780439b16af65b79f5a82ebe54d075af22e1e65fa0710c2",
+    "probes": 11,
+    "seams": {
+      "bandEdges": 1660,
+      "positions": "16524:c8773c9941984aac6490f9298f6a0dc1ea0e4015cb8511e30e2ff6598f21da3f",
+    },
+    "summary": {
+      "blendOvershoot": "0",
+      "clampedControls": 0,
+      "conversion": null,
+      "engine": "rails",
+      "planArea": "6822.7805429611835",
+      "source": "doc",
+      "stationFitError": "0",
+      "surfaceArea": "14358.41128969883",
+      "volume": "27685.40121434038",
+    },
+  },
+}
+`;
+
+exports[`swallow-shortboard > probes every station and places between and beyond them, at 64 and fine samples 1`] = `
+{
+  "off": [
+    "-1",
+    "2",
+    "61.595",
+    "125.095",
+    "171.41500000000002",
+    "185.96",
+    "188.96",
+  ],
+  "offProbes": [
+    {
+      "fine": "800/-:bf924900d9540d2c8c56c91f75e51a5a46ad84b403c724d59e53f0b06ac894df",
+      "s64": "128/-:7f4140db2bd0fca4b25ed8b52df6d2e4ab8710dd9d9782429e2e6d0a0ff2eae7",
+      "xi": "-1",
+    },
+    {
+      "fine": "800/-:34a1c435995ef522d37b285389d34318f14a389cf8557f83956db456d8f776c8",
+      "s64": "128/-:e621569f9520c4929cd61d0ef9512447b0425116a30542052a8ee2bf0fba586a",
+      "xi": "2",
+    },
+    {
+      "fine": "800/-:548e7af6969e12eeb92a9277f2628c5d281a206e72d852280c9bbdaf728b965a",
+      "s64": "128/-:6c9f53518664787c1ef9304a4037e35a1438db4c9a7845749d8a91d69112f94b",
+      "xi": "61.595",
+    },
+    {
+      "fine": "800/-:97c6faf0461a4aa70897247335520d45f1f4ca49d255eb23a74451eb14bec625",
+      "s64": "128/-:db8c507b7bd3e4cf0761f0c6d4a5a1ba2231b1850678437ae0521edede764aae",
+      "xi": "125.095",
+    },
+    {
+      "fine": "800/-:bb83995febd9bfb89d368669bac1ceaae3d50900b51902a2f0a452bf6be3a68c",
+      "s64": "128/-:e6e3da614d67a3d950ac2bb8b2c3dbe68c688ba1efedd806b6a0687ecb09b1e3",
+      "xi": "171.41500000000002",
+    },
+    {
+      "fine": "800/-:3452c1df1fac84529fc53477b501c0474edf2faac87d4d78bfa4195f03e6c54f",
+      "s64": "128/-:531d42d5413c4f6cb190550a00c6bee07373769c5f55fb01e939fb5f9b92312e",
+      "xi": "185.96",
+    },
+    {
+      "fine": "800/-:23b093e2f0b4edc38cdee5a858f226201aeb1b54c39cdb74a453435afaf6705e",
+      "s64": "128/-:f8d352de7783600775ded8d99c994a8d7ab1c9ca2adafa4f6366c6f6c2bda903",
+      "xi": "188.96",
+    },
+  ],
+  "stationProbes": [
+    {
+      "fine": "800/-:666642d2c6a64aa698f3246bbb4383713766e24abe655e82cd901ab2b1cda56d",
+      "s64": "128/-:0795158de9f4a211754bd380e5a94fc203f9e2f485c4ce4dbd4adf936515ef45",
+      "xi": "30.48",
+    },
+    {
+      "fine": "800/-:f2e958bccfcfdd907a43050480e915bbe37b56f472cca8c9f4d08c059202a4d2",
+      "s64": "128/-:c2dcfb98bd2b43a9b457379a36bd4866043836ced4990da14a344028942b581c",
+      "xi": "92.71",
+    },
+    {
+      "fine": "800/-:e4cea3a940aa0f10f1c931c7d4c5fdbaa6ded8a0985eef1805438d80eacb45b4",
+      "s64": "128/-:518ffa79009fa0c8b9e9611872cd8240d6deb0fa844effe58747c49946eb8768",
+      "xi": "157.48",
+    },
+    {
+      "fine": "800/-:f700cabdddbe2c64d25fcb4aa5b782b84b72f34ddda67545c7787ac4466bfc4d",
+      "s64": "128/-:3c985977bd456cdd825e9b6d9e48c003a7cbce4ca468da93a224a45e31ed76b9",
+      "xi": "185.35000000000002",
+    },
+  ],
+  "stations": [
+    "30.48",
+    "92.71",
+    "157.48",
+    "185.35000000000002",
+  ],
+}
+`;
