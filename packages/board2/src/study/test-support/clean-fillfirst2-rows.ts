@@ -45,6 +45,8 @@ export function gapRead(
   F0: Heights,
   which: Which,
   step = 1500,
+  /** Rung 2b-1 (additive): called at every covered plan point with its x, y and rays less panel. */
+  visit?: (x: number, y: number, gap: number) => void,
 ): { reads: GapRead[]; uncovered: number } {
   const [x0, x1] = stationRange(run);
   const bins: [string, number, number][] = [
@@ -71,6 +73,7 @@ export function gapRead(
         continue;
       }
       const g = r - H(p.x, p.y);
+      visit?.(p.x, p.y, g);
       const a = acc[k]!;
       a.n++;
       if (Math.abs(g) > a.max) Object.assign(a, { max: Math.abs(g), signed: g, x: p.x, y: p.y });
