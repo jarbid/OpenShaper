@@ -239,7 +239,7 @@ study(`fill-first 2a, part ${PART}`, () => {
             const [d1, d2] = [dep(s, 0.25), dep(s, 0.5)];
             const hist = ser[k]!.map(e2).join(' -> ');
             say(
-              `foot x ${fx}: edge slope error (fill less panel, along -n) ${e2(r.fill - r.panel)}; passes ${hist}; 0.25 in ${e2(d1.fill - d1.panel)}, 0.5 in ${e2(d2.fill - d2.panel)}; secant over 0.25: vs gate ${e2(a.secant)} (edge ${e2(a.edge)}, in ${e2(a.inner)}), vs panel ${e2(b.secant)}; foot e ${e2(r.e)}`,
+              `foot x ${fx}: edge slope error (fill less panel, along -n) ${e2(r.fill - r.panel)}; passes ${hist}; 0.25 in ${e2(d1.fill - d1.panel)}, 0.5 in ${e2(d2.fill - d2.panel)}; secant over 0.25: vs gate ${e2(a.secant)} (edge ${e2(a.edge)}, in ${e2(a.inner)}), vs panel ${e2(b.secant)}; foot e ${e2(r.e)}; nearest fill corner ${f(r.corner, 2)} cm`,
             );
             if (k < 3) {
               if (!(Math.abs(a.secant) <= 0.04)) rowFail.push(`1 (secant at x ${fx})`);
