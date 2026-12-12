@@ -45,7 +45,8 @@ Items 1 and 2 decide whether 3 is possible; the reader boundary and the inventor
 | H     | Sonnet | Done: `solveFairRedataInto` (geom); the drag floor is the value production, 0.77 to 1.1 s, not the solves           | `solver-redata.md`, `rounds/h`          |
 | P0    | Sonnet | Done: slice 1b-0a, digests of today's production engine on the nine fixtures (test files only), pushed, CI green    | `swap-inventory.md`, `rounds/p0`        |
 | I     | Sonnet | Done: rung 2a, the Funboard deck as a values-only 2-D fit; heights met, the pointwise edge row fails (0.107)        | `clean-ends.md` 13.9, `rounds/i`        |
-| G2    | Opus   | Running: the author's answer to the edge layer, the nose strip rule, the cost, and the brief for rung 2b            | `clean-ends-spec.md`, `rounds/g2`       |
+| G2    | Opus   | Done: spec section 10 (the layer is the Markov price; end spans marked on the shoulder; the nose gap is the rail)   | `clean-ends-spec.md` 10, `rounds/g2`    |
+| J     | Sonnet | Running: rung 2b-1, the bottom fill, the end-span rule E2, row 0' (the nose gap against the rail)                   | `rounds/j`, branch `s-j`                |
 
 Spend: Wave 1 cost about $31 of list price in 28 minutes (five agents in parallel) and hit the 5-hour limit; one window holds roughly $22 to $30 shared by every agent, so work is now sequenced by what decides the most (section 5).
 
