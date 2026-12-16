@@ -48,6 +48,12 @@ export interface SkyDome {
 
 export interface StudioRig {
   dome: SkyDome;
+  /**
+   * Scales every panel's intensity. A panel mirrored in a glossy hull reads as pure
+   * white well before its own number looks large, so the gain is where "how harsh are
+   * the reflections" is tuned, without editing each panel.
+   */
+  panelGain: number;
   /** `toneMappingExposure`: the ACES curve's pivot, per rig. */
   exposure: number;
   /** Radial backdrop: centre colour, edge colour. */
@@ -72,12 +78,13 @@ const bayTube = (y: number, z: number): PanelSpec => ({
 
 export const STUDIO_RIGS: Record<LightingPreset, StudioRig> = {
   'shaping-bay': {
-    exposure: 1.05,
+    exposure: 0.95,
     backdrop: { inner: '#1a2433', outer: '#06101a' },
     envIntensity: 1,
     ambient: 0.05,
+    panelGain: 0.75,
     dome: { zenith: '#34425a', horizon: '#46505e', ground: '#0d0a08', intensity: 0.3 },
-    direct: [{ direction: [0.2, -0.6, 1], intensity: 0.9, color: '#fff4e0', castShadow: true }],
+    direct: [{ direction: [0.2, -0.6, 1], intensity: 0.72, color: '#fff4e0', castShadow: true }],
     panels: [
       bayTube(-3.2, 8),
       bayTube(3.2, 8),
@@ -91,12 +98,13 @@ export const STUDIO_RIGS: Record<LightingPreset, StudioRig> = {
     contactOpacity: 0.4,
   },
   studio: {
-    exposure: 1.05,
+    exposure: 0.9,
     backdrop: { inner: '#243449', outer: '#0a1424' },
     envIntensity: 0.7,
     ambient: 0.05,
+    panelGain: 0.72,
     dome: { zenith: '#b8cce8', horizon: '#e8e4dc', ground: '#1a1714', intensity: 0.28 },
-    direct: [{ direction: [0.6, -1, 1.4], intensity: 0.8, color: '#fff8ee', castShadow: true }],
+    direct: [{ direction: [0.6, -1, 1.4], intensity: 0.64, color: '#fff8ee', castShadow: true }],
     panels: [
       // Warm key softbox, overhead and slightly in front.
       { form: 'rect', color: '#fff8ee', intensity: 1.8, position: [0, -5, 8], scale: [9, 6] },
@@ -120,12 +128,13 @@ export const STUDIO_RIGS: Record<LightingPreset, StudioRig> = {
     contactOpacity: 0.38,
   },
   neutral: {
-    exposure: 1,
+    exposure: 0.9,
     backdrop: { inner: '#2b3d57', outer: '#14233a' },
     envIntensity: 0.9,
     ambient: 0.25,
+    panelGain: 0.8,
     dome: { zenith: '#ffffff', horizon: '#eef2f8', ground: '#5a5f68', intensity: 0.5 },
-    direct: [{ direction: [1, 1, 1], intensity: 0.4, color: '#ffffff', castShadow: false }],
+    direct: [{ direction: [1, 1, 1], intensity: 0.32, color: '#ffffff', castShadow: false }],
     panels: [
       { form: 'rect', color: '#ffffff', intensity: 1.2, position: [0, 0, 9], scale: [18, 18] },
       { form: 'rect', color: '#e8eef8', intensity: 0.6, position: [-9, 0, 2], scale: [10, 6] },
@@ -134,14 +143,15 @@ export const STUDIO_RIGS: Record<LightingPreset, StudioRig> = {
     contactOpacity: 0.3,
   },
   outdoor: {
-    exposure: 0.95,
+    exposure: 0.85,
     // The same cyclorama as the other rigs: only the light changes, not the room.
     backdrop: { inner: '#243449', outer: '#0a1424' },
     envIntensity: 1.1,
     ambient: 0.12,
+    panelGain: 0.7,
     dome: { zenith: '#6fa3e8', horizon: '#f3e6d0', ground: '#4a4034', intensity: 0.55 },
     // Low, warm sun raking across the deck from the side.
-    direct: [{ direction: [-0.8, -1, 0.55], intensity: 1.8, color: '#ffd9a8', castShadow: true }],
+    direct: [{ direction: [-0.8, -1, 0.55], intensity: 1.44, color: '#ffd9a8', castShadow: true }],
     panels: [
       { form: 'circle', color: '#ffd9a8', intensity: 6, position: [-8, -9, 5], scale: [2.2, 2.2] },
       // Soft cloud bank high on the opposite side, for a second, gentler reflection.

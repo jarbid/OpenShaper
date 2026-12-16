@@ -14,6 +14,7 @@ import {
 } from 'react';
 import {
   ACESFilmicToneMapping,
+  CanvasTexture,
   BufferGeometry,
   DoubleSide,
   OrthographicCamera,
@@ -31,7 +32,8 @@ import { Fins3D } from './Fins3D';
 import { StudioDirectLights, StudioEnvironment, RigExposure } from './StudioLights';
 import { SurfaceMaterial } from './SurfaceMaterial';
 import { STUDIO_RIGS, backdropCss, type LightingPreset } from './studio-presets';
-import type { MaterialPreset } from './surface-presets';
+import { paintMatcap } from './matcap';
+import type { MaterialPreset, PhysicalPreset } from './surface-presets';
 import { useBoardOffset } from './use-board-offset';
 import { useSettled } from './use-settled';
 import { Guides3D } from './Guides3D';
@@ -441,6 +443,15 @@ function BoardMesh({
   }, [analysis, analysisMaterial, invalidate]);
   useEffect(() => () => analysisMaterial.dispose(), [analysisMaterial]);
 
+  // The matcap sphere is painted once, lazily, the first time the finish is chosen.
+  const matcapTexture = useMemo(() => {
+    if (material !== 'matcap' || typeof document === 'undefined') return null;
+    const t = new CanvasTexture(paintMatcap());
+    t.colorSpace = SRGBColorSpace;
+    return t;
+  }, [material]);
+  useEffect(() => () => matcapTexture?.dispose(), [matcapTexture]);
+
   // The baked contact shadow is rebuilt only once the hull has settled: it allocates
   // two render targets, which a control-point drag must not do on every move.
   const settledGeometry = useSettled(geometry, 250);
@@ -451,7 +462,9 @@ function BoardMesh({
   // material when analysis was switched on and rebuilding it on the way back left the
   // hull rendering flat white; a material that is never torn down cannot lose its state,
   // and flipping back costs no shader recompile.
-  const lit = analysis === 'none' && mode !== 'normals';
+  const shown = analysis === 'none' && mode !== 'normals';
+  const matcap = material === 'matcap';
+  const lit = shown && !matcap;
   const floor = settledGeometry?.boundingBox;
   const height = floor ? floor.max.z - floor.min.z : 0;
   return (
@@ -462,8 +475,21 @@ function BoardMesh({
       <mesh geometry={geometry} visible={analysis === 'none' && mode === 'normals'}>
         <meshNormalMaterial side={DoubleSide} />
       </mesh>
+      {/* Matcap: shaded by view-space normal alone, so no rig and no reflections. */}
+      <mesh geometry={geometry} visible={shown && matcap}>
+        <meshMatcapMaterial
+          matcap={matcapTexture ?? undefined}
+          color={color}
+          side={DoubleSide}
+          wireframe={mode === 'wireframe'}
+        />
+      </mesh>
       <mesh geometry={geometry} castShadow receiveShadow visible={lit}>
-        <SurfaceMaterial preset={material} color={color} wireframe={mode === 'wireframe'} />
+        <SurfaceMaterial
+          preset={matcap ? 'gloss' : (material as PhysicalPreset)}
+          color={color}
+          wireframe={mode === 'wireframe'}
+        />
       </mesh>
       {lit && settledGeometry && floor && (
         // drei's shadow plane faces +Y; the board's up is +Z, so stand it up on the floor.
@@ -480,7 +506,7 @@ function BoardMesh({
         </group>
       )}
       {/* Shaded + an overlaid wireframe: a second pass in a contrasting color. */}
-      {lit && mode === 'shaded-wire' && (
+      {shown && mode === 'shaded-wire' && (
         <mesh geometry={geometry}>
           <meshBasicMaterial color="#0A1424" wireframe transparent opacity={0.25} />
         </mesh>

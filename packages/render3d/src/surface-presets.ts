@@ -9,7 +9,7 @@
  */
 
 /** Surface material look. */
-export type MaterialPreset = 'foam' | 'gloss' | 'matte' | 'timber' | 'clay';
+export type MaterialPreset = 'foam' | 'gloss' | 'matte' | 'timber' | 'clay' | 'matcap';
 
 /** Which procedural pattern the fragment shader adds. */
 export type SurfacePattern = 'foam' | 'stringer' | 'sanded' | 'timber' | 'clay';
@@ -21,6 +21,12 @@ export interface SurfaceSpec {
   clearcoat: number;
   clearcoatRoughness: number;
   ior: number;
+  /**
+   * How much of the environment the surface mirrors (`specularIntensity`; three ignores `envMapIntensity` for a scene-wide environment). Below 1 on every
+   * finish: at full strength the rig's panels read as pure white and the board's own form
+   * disappears at some angles.
+   */
+  reflectivity: number;
   /** Multiplies the user's board colour: glassed boards read warmer than raw foam. */
   tint: string;
   /**
@@ -30,14 +36,18 @@ export interface SurfaceSpec {
   usesBoardColor: boolean;
 }
 
-export const SURFACE_PRESETS: Record<MaterialPreset, SurfaceSpec> = {
+/** Finishes that are lit physical materials; `matcap` is a separate, rig-independent look. */
+export type PhysicalPreset = Exclude<MaterialPreset, 'matcap'>;
+
+export const SURFACE_PRESETS: Record<PhysicalPreset, SurfaceSpec> = {
   gloss: {
     pattern: 'stringer',
-    roughness: 0.08,
+    roughness: 0.14,
     metalness: 0,
-    clearcoat: 1,
-    clearcoatRoughness: 0.05,
+    clearcoat: 0.68,
+    clearcoatRoughness: 0.1,
     ior: 1.52,
+    reflectivity: 0.78,
     tint: '#faf9f5',
     usesBoardColor: true,
   },
@@ -48,37 +58,41 @@ export const SURFACE_PRESETS: Record<MaterialPreset, SurfaceSpec> = {
     clearcoat: 0,
     clearcoatRoughness: 0.5,
     ior: 1.4,
+    reflectivity: 0.4,
     tint: '#ffffff',
     usesBoardColor: true,
   },
   matte: {
     // 400-grit wet-sanded polyurethane.
     pattern: 'sanded',
-    roughness: 0.42,
+    roughness: 0.5,
     metalness: 0,
-    clearcoat: 0.15,
-    clearcoatRoughness: 0.35,
+    clearcoat: 0.1,
+    clearcoatRoughness: 0.4,
     ior: 1.5,
+    reflectivity: 0.45,
     tint: '#ffffff',
     usesBoardColor: true,
   },
   timber: {
     pattern: 'timber',
-    roughness: 0.38,
+    roughness: 0.42,
     metalness: 0,
-    clearcoat: 0.75,
-    clearcoatRoughness: 0.14,
+    clearcoat: 0.5,
+    clearcoatRoughness: 0.18,
     ior: 1.5,
+    reflectivity: 0.5,
     tint: '#ffffff',
     usesBoardColor: false,
   },
   clay: {
     pattern: 'clay',
-    roughness: 0.65,
+    roughness: 0.7,
     metalness: 0,
     clearcoat: 0,
     clearcoatRoughness: 0.5,
     ior: 1.45,
+    reflectivity: 0.4,
     tint: '#d8d2c7',
     usesBoardColor: false,
   },

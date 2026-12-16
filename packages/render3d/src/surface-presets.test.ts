@@ -8,7 +8,7 @@ import {
 } from './surface-patterns';
 import { SURFACE_PRESETS, type MaterialPreset } from './surface-presets';
 
-const IDS = Object.keys(SURFACE_PRESETS) as MaterialPreset[];
+const IDS = Object.keys(SURFACE_PRESETS) as Exclude<MaterialPreset, 'matcap'>[];
 
 describe('surface presets', () => {
   it('keeps the pre-existing ids, which are stored in saved view state', () => {
@@ -28,21 +28,26 @@ describe('surface presets', () => {
     }
   });
 
-  it('gloss is the high-polish hero, sanded is rougher with a thin coat, per spec', () => {
+  it('gloss is still the glossiest finish, but toned down from a mirror', () => {
     const { gloss, matte } = SURFACE_PRESETS;
-    expect(gloss).toMatchObject({
-      roughness: 0.08,
-      clearcoat: 1,
-      clearcoatRoughness: 0.05,
-      ior: 1.52,
-    });
-    expect(matte).toMatchObject({ roughness: 0.42, clearcoat: 0.15, clearcoatRoughness: 0.35 });
     expect(gloss.roughness).toBeLessThan(matte.roughness);
+    expect(gloss.clearcoat).toBeGreaterThan(matte.clearcoat);
+    // Full-strength clearcoat and mirror roughness washed the hull out to pure white.
+    expect(gloss.clearcoat).toBeLessThanOrEqual(0.7);
+    expect(gloss.roughness).toBeGreaterThanOrEqual(0.12);
   });
 
-  it('timber carries its spec clearcoat; clay is the neutral stone', () => {
-    expect(SURFACE_PRESETS.timber).toMatchObject({ clearcoat: 0.75, clearcoatRoughness: 0.14 });
-    expect(SURFACE_PRESETS.clay).toMatchObject({ roughness: 0.65, tint: '#d8d2c7' });
+  it('no finish mirrors the environment at full strength', () => {
+    for (const id of IDS) {
+      expect(SURFACE_PRESETS[id].reflectivity, id).toBeGreaterThan(0);
+      expect(SURFACE_PRESETS[id].reflectivity, id).toBeLessThan(1);
+    }
+  });
+
+  it('timber is the satin-varnished finish; clay is the neutral stone', () => {
+    expect(SURFACE_PRESETS.timber.clearcoat).toBeGreaterThan(SURFACE_PRESETS.matte.clearcoat);
+    expect(SURFACE_PRESETS.clay).toMatchObject({ tint: '#d8d2c7' });
+    expect(SURFACE_PRESETS.clay.roughness).toBeGreaterThan(0.6);
   });
 
   it('finishes that fix their own colour ignore the board swatch', () => {

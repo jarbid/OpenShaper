@@ -10,10 +10,10 @@ import {
   PATTERN_VERTEX_DECLS,
   PATTERN_VERTEX_SET,
 } from './surface-patterns';
-import { SURFACE_PRESETS, type MaterialPreset } from './surface-presets';
+import { SURFACE_PRESETS, type PhysicalPreset } from './surface-presets';
 
 /** The material colour for a finish: the board swatch × tint, or the finish's own colour. */
-export const surfaceColor = (preset: MaterialPreset, boardColor: string): Color => {
+export const surfaceColor = (preset: PhysicalPreset, boardColor: string): Color => {
   const spec = SURFACE_PRESETS[preset];
   const c = new Color(spec.tint);
   return spec.usesBoardColor ? c.multiply(new Color(boardColor)) : c;
@@ -31,7 +31,7 @@ export function SurfaceMaterial({
   color,
   wireframe,
 }: {
-  preset: MaterialPreset;
+  preset: PhysicalPreset;
   color: string;
   wireframe: boolean;
 }) {
@@ -69,6 +69,7 @@ export function SurfaceMaterial({
     material.clearcoat = spec.clearcoat;
     material.clearcoatRoughness = spec.clearcoatRoughness;
     material.ior = spec.ior;
+    material.specularIntensity = spec.reflectivity;
     material.wireframe = wireframe;
     uniforms.uPattern.value = PATTERN_ID[spec.pattern];
     material.needsUpdate = false;

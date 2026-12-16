@@ -13,6 +13,13 @@ import { STUDIO_RIGS, type LightingPreset, type SkyDome } from './studio-presets
  * Memoised on `preset`: drei re-bakes the cube whenever its children change, and the
  * panels are rebuilt only when the preset is.
  */
+/** Core panel (nearest the board), then two softer, larger rings behind it. */
+const HALOS = [
+  { size: 1, gain: 1 },
+  { size: 1.35, gain: 0.35 },
+  { size: 1.8, gain: 0.12 },
+];
+
 const DOME_VERT = /* glsl */ `
   varying vec3 vDir;
   void main() {
@@ -69,16 +76,21 @@ export const StudioEnvironment = memo(function StudioEnvironment({
   const rig = STUDIO_RIGS[preset];
   const panels = useMemo(
     () =>
-      rig.panels.map((p, i) => (
-        <Lightformer
-          key={i}
-          form={p.form}
-          color={p.color}
-          intensity={p.intensity}
-          position={p.position}
-          scale={p.scale}
-        />
-      )),
+      rig.panels.flatMap((p, i) =>
+        // A hard-edged panel reflects as a hard white shape. Each is wrapped in two
+        // larger, dimmer, slightly more distant copies, so its edge falls off in steps
+        // (the cube's own blur smooths the steps) instead of cutting off.
+        HALOS.map((h, n) => (
+          <Lightformer
+            key={`${i}:${n}`}
+            form={p.form}
+            color={p.color}
+            intensity={p.intensity * rig.panelGain * h.gain}
+            position={p.position.map((v) => v * (1 + n * 0.015)) as [number, number, number]}
+            scale={[p.scale[0] * h.size, p.scale[1] * h.size]}
+          />
+        )),
+      ),
     [rig],
   );
   return (

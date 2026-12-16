@@ -36,6 +36,7 @@ export const MATERIAL_3D: { value: MaterialPreset; label: string }[] = [
   { value: 'foam', label: 'Raw foam' },
   { value: 'timber', label: 'Cedar / paulownia' },
   { value: 'clay', label: 'Clay' },
+  { value: 'matcap', label: 'Matcap' },
 ];
 
 export const ANALYSIS_3D: { value: AnalysisMode; label: string }[] = [
