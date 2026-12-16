@@ -2,8 +2,8 @@
 import { Environment, Lightformer } from '@react-three/drei';
 import { useThree } from '@react-three/fiber';
 import { memo, useLayoutEffect, useMemo } from 'react';
-import { Vector3 } from 'three';
-import { STUDIO_RIGS, type LightingPreset } from './studio-presets';
+import { BackSide, Color, ShaderMaterial, Vector3 } from 'three';
+import { STUDIO_RIGS, type LightingPreset, type SkyDome } from './studio-presets';
 
 /**
  * The procedural image-based-lighting rig: light-former panels rendered once into a
@@ -13,6 +13,54 @@ import { STUDIO_RIGS, type LightingPreset } from './studio-presets';
  * Memoised on `preset`: drei re-bakes the cube whenever its children change, and the
  * panels are rebuilt only when the preset is.
  */
+const DOME_VERT = /* glsl */ `
+  varying vec3 vDir;
+  void main() {
+    vDir = normalize(position);
+    gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+  }
+`;
+// Elevation z (the world's up) picks ground → horizon → zenith; no texture, no fetch.
+const DOME_FRAG = /* glsl */ `
+  varying vec3 vDir;
+  uniform vec3 uZenith;
+  uniform vec3 uHorizon;
+  uniform vec3 uGround;
+  uniform float uIntensity;
+  void main() {
+    float z = normalize(vDir).z;
+    vec3 c = mix(uGround, uHorizon, smoothstep(-0.45, 0.02, z));
+    c = mix(c, uZenith, smoothstep(0.0, 0.85, z));
+    gl_FragColor = vec4(c * uIntensity, 1.0);
+  }
+`;
+
+const SkyDomeMesh = memo(function SkyDomeMesh({ dome }: { dome: SkyDome }) {
+  const material = useMemo(
+    () =>
+      new ShaderMaterial({
+        vertexShader: DOME_VERT,
+        fragmentShader: DOME_FRAG,
+        uniforms: {
+          uZenith: { value: new Color(dome.zenith) },
+          uHorizon: { value: new Color(dome.horizon) },
+          uGround: { value: new Color(dome.ground) },
+          uIntensity: { value: dome.intensity },
+        },
+        side: BackSide,
+        depthWrite: false,
+        toneMapped: false,
+      }),
+    [dome],
+  );
+  useLayoutEffect(() => () => material.dispose(), [material]);
+  return (
+    <mesh scale={100} material={material}>
+      <sphereGeometry args={[1, 32, 16]} />
+    </mesh>
+  );
+});
+
 export const StudioEnvironment = memo(function StudioEnvironment({
   preset,
 }: {
@@ -35,6 +83,7 @@ export const StudioEnvironment = memo(function StudioEnvironment({
   );
   return (
     <Environment key={preset} resolution={256} frames={1} environmentIntensity={rig.envIntensity}>
+      <SkyDomeMesh dome={rig.dome} />
       {panels}
     </Environment>
   );

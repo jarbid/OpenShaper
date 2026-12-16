@@ -1,4 +1,4 @@
-import { getLength, getMaxWidth, type BezierBoard } from '@openshaper/kernel';
+import { getLength, type BezierBoard } from '@openshaper/kernel';
 import type { BoardState } from '@openshaper/store';
 import { ContactShadows, GizmoHelper, OrbitControls } from '@react-three/drei';
 import { Canvas, useThree, type ThreeEvent } from '@react-three/fiber';
@@ -83,13 +83,6 @@ export interface Board3DViewProps {
   activeSectionX?: number | null;
   /** Draw the fins (defaults to true). */
   showFins?: boolean;
-  /** Width/thickness badges at the active station (needs `formatLength`; defaults to false). */
-  showStationDims?: boolean;
-  /**
-   * Formats a length in cm in the editor's display unit, for the station badges. This
-   * package never picks a unit itself, so without it no badge is drawn.
-   */
-  formatLength?: (cm: number) => string;
   /** Fly the camera to a preset; a new `id` re-runs the same preset. */
   cameraCommand?: CameraCommand | null;
   /** Draw the board's reference points on the hull (defaults to false). */
@@ -427,20 +420,25 @@ function BoardMesh({
   // Free the previous geometry when it changes, and on unmount.
   useEffect(() => () => geometry?.dispose(), [geometry]);
 
-  const analysisMaterial = useMemo(() => {
-    const uMode = analysis === 'zebra' ? 1 : analysis === 'curvature' ? 2 : 3;
-    const m = new ShaderMaterial({
-      vertexShader: ANALYSIS_VERT,
-      fragmentShader: ANALYSIS_FRAG,
-      uniforms: {
-        uMode: { value: uMode },
-        uFreq: { value: analysis === 'none' ? 1.0 : ANALYSIS_FREQ[analysis] },
-      },
-      side: DoubleSide,
-    });
-    // fwidth() in the curvature path is core in WebGL2 (the renderer used here).
-    return m;
-  }, [analysis]);
+  // One analysis material for the life of the mesh: its mode is a uniform, so
+  // switching analysis never rebuilds or disposes it.
+  const analysisMaterial = useMemo(
+    () =>
+      new ShaderMaterial({
+        vertexShader: ANALYSIS_VERT,
+        fragmentShader: ANALYSIS_FRAG,
+        uniforms: { uMode: { value: 3 }, uFreq: { value: 1.0 } },
+        side: DoubleSide,
+      }),
+    [],
+  );
+  const invalidate = useThree((s) => s.invalidate);
+  useEffect(() => {
+    analysisMaterial.uniforms.uMode!.value =
+      analysis === 'zebra' ? 1 : analysis === 'curvature' ? 2 : 3;
+    analysisMaterial.uniforms.uFreq!.value = analysis === 'none' ? 1.0 : ANALYSIS_FREQ[analysis];
+    invalidate();
+  }, [analysis, analysisMaterial, invalidate]);
   useEffect(() => () => analysisMaterial.dispose(), [analysisMaterial]);
 
   // The baked contact shadow is rebuilt only once the hull has settled: it allocates
@@ -449,35 +447,25 @@ function BoardMesh({
 
   if (!geometry) return null;
 
-  // Analysis overlay replaces the lit surface entirely.
-  if (analysis !== 'none') {
-    return <mesh geometry={geometry} material={analysisMaterial} />;
-  }
-
-  // `normals` mode swaps in a debug material that colors faces by orientation —
-  // a flipped shell is then immediately obvious.
-  if (mode === 'normals') {
-    return (
-      <mesh geometry={geometry}>
-        <meshNormalMaterial side={DoubleSide} />
-      </mesh>
-    );
-  }
-
+  // Every surface stays mounted and only `visible` changes. Unmounting the finish
+  // material when analysis was switched on and rebuilding it on the way back left the
+  // hull rendering flat white; a material that is never torn down cannot lose its state,
+  // and flipping back costs no shader recompile.
+  const lit = analysis === 'none' && mode !== 'normals';
   const floor = settledGeometry?.boundingBox;
   const height = floor ? floor.max.z - floor.min.z : 0;
   return (
     <>
-      <mesh geometry={geometry} castShadow receiveShadow>
-        <SurfaceMaterial
-          preset={material}
-          color={color}
-          wireframe={mode === 'wireframe'}
-          length={getLength(board)}
-          width={getMaxWidth(board)}
-        />
+      {/* Analysis overlay replaces the lit surface entirely. */}
+      <mesh geometry={geometry} material={analysisMaterial} visible={analysis !== 'none'} />
+      {/* `normals` colours faces by orientation: a flipped shell is then obvious. */}
+      <mesh geometry={geometry} visible={analysis === 'none' && mode === 'normals'}>
+        <meshNormalMaterial side={DoubleSide} />
       </mesh>
-      {settledGeometry && floor && (
+      <mesh geometry={geometry} castShadow receiveShadow visible={lit}>
+        <SurfaceMaterial preset={material} color={color} wireframe={mode === 'wireframe'} />
+      </mesh>
+      {lit && settledGeometry && floor && (
         // drei's shadow plane faces +Y; the board's up is +Z, so stand it up on the floor.
         <group position={[0, 0, floor.min.z - 0.5]} rotation={[Math.PI / 2, 0, 0]}>
           <ContactShadows
@@ -492,7 +480,7 @@ function BoardMesh({
         </group>
       )}
       {/* Shaded + an overlaid wireframe: a second pass in a contrasting color. */}
-      {mode === 'shaded-wire' && (
+      {lit && mode === 'shaded-wire' && (
         <mesh geometry={geometry}>
           <meshBasicMaterial color="#0A1424" wireframe transparent opacity={0.25} />
         </mesh>
@@ -536,8 +524,6 @@ export function Board3DView({
   showSections = false,
   activeSectionX = null,
   showFins = true,
-  showStationDims = false,
-  formatLength,
   cameraCommand = null,
   showRefPoints = false,
   refTolerance,
@@ -629,7 +615,6 @@ export function Board3DView({
             showStringer={showStringer}
             showSections={showSections}
             activeSectionX={activeSectionX}
-            formatLength={showStationDims ? formatLength : undefined}
           />
         )}
         <ObjectCenteredNavigation

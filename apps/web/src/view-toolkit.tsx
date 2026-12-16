@@ -387,14 +387,6 @@ export function ThreeDControls({
       </Button>
       {!compact && (
         <>
-          <Button
-            size="sm"
-            variant={settings.showStationDims ? 'secondary' : 'ghost'}
-            onClick={() => set({ showStationDims: !settings.showStationDims })}
-            title="Label the active cross-section's width and thickness (needs Sections)"
-          >
-            Dims
-          </Button>
           <Sel
             value={settings.material}
             onChange={(material) => set({ material })}

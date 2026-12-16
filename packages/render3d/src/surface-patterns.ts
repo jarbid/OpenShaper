@@ -15,9 +15,7 @@ export const PATTERN_VERTEX_SET = /* glsl */ `vObj = position;`;
 
 const NOISE = /* glsl */ `
   varying vec3 vObj;
-  uniform float uHalfLength;
-  uniform float uHalfWidth;
-  uniform int uPattern; // 0 foam, 1 stringer, 2 sanded, 3 timber, 4 carbon, 5 clay
+  uniform int uPattern; // 0 foam, 1 stringer, 2 sanded, 3 timber, 5 clay
 
   float hash21(vec2 p) {
     p = fract(p * vec2(123.34, 456.21));
@@ -80,21 +78,6 @@ const NOISE = /* glsl */ `
       gPatternRough = (grain - 0.5) * 0.05;
       return wood;
     }
-    if (uPattern == 4) {
-      // White EPS with woven carbon on the rail bands and a tail patch.
-      float edge = abs(p.y) / max(uHalfWidth, 1.0);
-      float railBand = smoothstep(0.80, 0.86, edge);
-      float tail = 1.0 - smoothstep(0.0, 1.0, (p.x + uHalfLength) / 28.0);
-      float carbon = max(railBand, tail * step(edge, 0.97));
-      // 2x2 twill: diagonal bands of alternating tow direction, ~3 mm tows.
-      vec2 q = vec2(p.x, p.y * 1.0 + p.z) * 3.2;
-      float tw = fract((floor(q.x) + floor(q.y)) * 0.5);
-      float weave = mix(0.55, 1.0, step(0.25, tw)) * (0.85 + 0.15 * vnoise(q * 3.0));
-      vec3 carbonCol = vec3(0.045) * (0.6 + 0.9 * weave);
-      vec3 eps = base * (0.97 + 0.06 * cell);
-      gPatternRough = carbon * (weave - 0.7) * 0.15;
-      return mix(eps, carbonCol, carbon);
-    }
     if (uPattern == 5) {
       // Clay: uniform sculptor's clay, a whisper of tooth.
       gPatternRough = (cell - 0.5) * 0.04;
@@ -123,6 +106,5 @@ export const PATTERN_ID: Record<SurfacePattern, number> = {
   stringer: 1,
   sanded: 2,
   timber: 3,
-  carbon: 4,
   clay: 5,
 };

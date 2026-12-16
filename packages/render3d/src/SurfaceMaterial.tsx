@@ -24,29 +24,21 @@ export const surfaceColor = (preset: MaterialPreset, boardColor: string): Color 
  * foam grain, sanding, timber, carbon weave) injected into its shader. One program
  * serves every finish — the pattern is a uniform — so switching finishes never
  * recompiles.
- *
- * `length` and `width` are the board's, in cm: the carbon rail bands are placed as a
- * fraction of the half-width and the tail patch from the tail end.
+
  */
 export function SurfaceMaterial({
   preset,
   color,
   wireframe,
-  length,
-  width,
 }: {
   preset: MaterialPreset;
   color: string;
   wireframe: boolean;
-  length: number;
-  width: number;
 }) {
   const invalidate = useThree((s) => s.invalidate);
 
   const uniforms = useMemo(
     () => ({
-      uHalfLength: { value: 100 },
-      uHalfWidth: { value: 25 },
       uPattern: { value: 0 },
     }),
     [],
@@ -79,11 +71,9 @@ export function SurfaceMaterial({
     material.ior = spec.ior;
     material.wireframe = wireframe;
     uniforms.uPattern.value = PATTERN_ID[spec.pattern];
-    uniforms.uHalfLength.value = Math.max(1, length / 2);
-    uniforms.uHalfWidth.value = Math.max(1, width / 2);
     material.needsUpdate = false;
     invalidate();
-  }, [material, uniforms, preset, color, wireframe, length, width, invalidate]);
+  }, [material, uniforms, preset, color, wireframe, invalidate]);
 
   return <primitive object={material} attach="material" />;
 }

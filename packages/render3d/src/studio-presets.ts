@@ -33,7 +33,21 @@ export interface DirectLight {
   castShadow: boolean;
 }
 
+/**
+ * A seamless gradient sky around the board: the continuous part of the reflection.
+ * Panels alone leave dark gaps, so a surface turning through a few degrees can lose its
+ * highlight altogether; the dome guarantees something plausible to mirror at every angle.
+ */
+export interface SkyDome {
+  zenith: string;
+  horizon: string;
+  ground: string;
+  /** Overall brightness multiplier (HDR: may exceed 1). */
+  intensity: number;
+}
+
 export interface StudioRig {
+  dome: SkyDome;
   /** `toneMappingExposure`: the ACES curve's pivot, per rig. */
   exposure: number;
   /** Radial backdrop: centre colour, edge colour. */
@@ -62,10 +76,15 @@ export const STUDIO_RIGS: Record<LightingPreset, StudioRig> = {
     backdrop: { inner: '#1a2433', outer: '#06101a' },
     envIntensity: 1,
     ambient: 0.05,
+    dome: { zenith: '#34425a', horizon: '#46505e', ground: '#0d0a08', intensity: 0.3 },
     direct: [{ direction: [0.2, -0.6, 1], intensity: 0.9, color: '#fff4e0', castShadow: true }],
     panels: [
       bayTube(-3.2, 8),
       bayTube(3.2, 8),
+      // A second, dimmer row further out, as in a real bay: the reflection keeps a line
+      // in it as the surface rolls away from the centre tubes.
+      { ...bayTube(-7, 6), intensity: 2 },
+      { ...bayTube(7, 6), intensity: 2 },
       { form: 'rect', color: '#dce8ff', intensity: 2.2, position: [0, 9, 3], scale: [14, 0.6] },
       { form: 'rect', color: '#ffe9cc', intensity: 0.35, position: [0, 0, -8], scale: [16, 8] },
     ],
@@ -74,14 +93,27 @@ export const STUDIO_RIGS: Record<LightingPreset, StudioRig> = {
   studio: {
     exposure: 1.05,
     backdrop: { inner: '#243449', outer: '#0a1424' },
-    envIntensity: 1,
-    ambient: 0.1,
-    direct: [{ direction: [0.6, -1, 1.4], intensity: 1.1, color: '#fff8ee', castShadow: true }],
+    envIntensity: 0.7,
+    ambient: 0.05,
+    dome: { zenith: '#b8cce8', horizon: '#e8e4dc', ground: '#1a1714', intensity: 0.28 },
+    direct: [{ direction: [0.6, -1, 1.4], intensity: 0.8, color: '#fff8ee', castShadow: true }],
     panels: [
       // Warm key softbox, overhead and slightly in front.
       { form: 'rect', color: '#fff8ee', intensity: 1.8, position: [0, -5, 8], scale: [9, 6] },
       // Cool rim kicker from high on the far side: catches the rail apexes.
       { form: 'rect', color: '#dce8ff', intensity: 2.2, position: [0, 9, 4], scale: [14, 1.4] },
+      // Tall window to each side, at different heights, so the rails pick up a
+      // highlight from whichever side the board is turned towards.
+      { form: 'rect', color: '#f4f8ff', intensity: 0.9, position: [-9, -3, 3], scale: [5, 7] },
+      { form: 'rect', color: '#fff2e0', intensity: 0.7, position: [9, 2, 2], scale: [4, 6] },
+      // Low strip along the horizon, so a side-on view always has a line to reflect.
+      {
+        form: 'rect',
+        color: '#ffffff',
+        intensity: 1.4,
+        position: [0, -9.5, 0.8],
+        scale: [18, 0.8],
+      },
       // Floor bounce so the bottom contours stay legible from underneath.
       { form: 'rect', color: '#ffe9cc', intensity: 0.35, position: [0, 0, -8], scale: [16, 8] },
     ],
@@ -92,6 +124,7 @@ export const STUDIO_RIGS: Record<LightingPreset, StudioRig> = {
     backdrop: { inner: '#2b3d57', outer: '#14233a' },
     envIntensity: 0.9,
     ambient: 0.25,
+    dome: { zenith: '#ffffff', horizon: '#eef2f8', ground: '#5a5f68', intensity: 0.5 },
     direct: [{ direction: [1, 1, 1], intensity: 0.4, color: '#ffffff', castShadow: false }],
     panels: [
       { form: 'rect', color: '#ffffff', intensity: 1.2, position: [0, 0, 9], scale: [18, 18] },
@@ -102,14 +135,17 @@ export const STUDIO_RIGS: Record<LightingPreset, StudioRig> = {
   },
   outdoor: {
     exposure: 0.95,
-    backdrop: { inner: '#f4f3ef', outer: '#e6e4dd' },
+    // The same cyclorama as the other rigs: only the light changes, not the room.
+    backdrop: { inner: '#243449', outer: '#0a1424' },
     envIntensity: 1.1,
     ambient: 0.12,
+    dome: { zenith: '#6fa3e8', horizon: '#f3e6d0', ground: '#4a4034', intensity: 0.55 },
     // Low, warm sun raking across the deck from the side.
     direct: [{ direction: [-0.8, -1, 0.55], intensity: 1.8, color: '#ffd9a8', castShadow: true }],
     panels: [
       { form: 'circle', color: '#ffd9a8', intensity: 6, position: [-8, -9, 5], scale: [2.2, 2.2] },
-      { form: 'rect', color: '#bcd6ff', intensity: 1.1, position: [0, 0, 9], scale: [20, 20] },
+      // Soft cloud bank high on the opposite side, for a second, gentler reflection.
+      { form: 'rect', color: '#f4f7ff', intensity: 1.4, position: [7, 6, 6], scale: [9, 4] },
       { form: 'rect', color: '#f1e3cf', intensity: 0.5, position: [0, 0, -8], scale: [16, 8] },
     ],
     contactOpacity: 0.32,

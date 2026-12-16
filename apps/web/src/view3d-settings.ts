@@ -35,7 +35,6 @@ export const MATERIAL_3D: { value: MaterialPreset; label: string }[] = [
   { value: 'matte', label: 'Sanded PU' },
   { value: 'foam', label: 'Raw foam' },
   { value: 'timber', label: 'Cedar / paulownia' },
-  { value: 'carbon', label: 'Carbon rails' },
   { value: 'clay', label: 'Clay' },
 ];
 
@@ -75,8 +74,6 @@ export interface View3DSettings {
   showSections: boolean;
   /** Draw the fins. */
   showFins: boolean;
-  /** Width and thickness badges at the active cross-section. */
-  showStationDims: boolean;
 }
 
 export const DEFAULT_VIEW_3D: View3DSettings = {
@@ -89,5 +86,4 @@ export const DEFAULT_VIEW_3D: View3DSettings = {
   showStringer: false,
   showSections: false,
   showFins: true,
-  showStationDims: false,
 };

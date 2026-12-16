@@ -40,9 +40,8 @@ describe('surface presets', () => {
     expect(gloss.roughness).toBeLessThan(matte.roughness);
   });
 
-  it('timber and carbon carry their spec clearcoats; clay is the neutral stone', () => {
+  it('timber carries its spec clearcoat; clay is the neutral stone', () => {
     expect(SURFACE_PRESETS.timber).toMatchObject({ clearcoat: 0.75, clearcoatRoughness: 0.14 });
-    expect(SURFACE_PRESETS.carbon).toMatchObject({ roughness: 0.28, clearcoat: 0.85 });
     expect(SURFACE_PRESETS.clay).toMatchObject({ roughness: 0.65, tint: '#d8d2c7' });
   });
 

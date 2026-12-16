@@ -79,7 +79,6 @@ import { clearRecentBoards, getRecentBoards, recordRecentBoard } from './recent-
 import {
   DEFAULT_LENGTH_UNIT,
   fmtDimsHeadline,
-  fmtLen,
   fmtVol,
   LENGTH_UNITS,
   lengthUnitByKey,
@@ -502,8 +501,6 @@ function AppShell() {
     () => readRaw('bs.lengthUnit') ?? DEFAULT_LENGTH_UNIT.key,
   );
   const units = lengthUnitByKey(unitKey);
-  // Stable between renders so the memoised 3D pane is not re-rendered by every drag move.
-  const formatLength3d = useCallback((cm: number) => fmtLen(cm, units), [units]);
   useEffect(() => {
     writeRaw('bs.lengthUnit', unitKey);
   }, [unitKey]);
@@ -1407,8 +1404,6 @@ function AppShell() {
       showStringer={view3d.showStringer}
       showSections={view3d.showSections}
       showFins={view3d.showFins}
-      showStationDims={view3d.showStationDims}
-      formatLength={formatLength3d}
       cameraCommand={cameraCommand}
       activeSectionX={activeSectionX}
       showRefPoints={refPointsShown}

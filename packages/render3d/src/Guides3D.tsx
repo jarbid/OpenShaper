@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import type { BezierBoard } from '@openshaper/kernel';
-import { Html, Line } from '@react-three/drei';
+import { Line } from '@react-three/drei';
 import { useMemo } from 'react';
 import { DoubleSide } from 'three';
 import { useBoardOffset } from './use-board-offset';
@@ -36,18 +36,12 @@ export function Guides3D({
   showStringer,
   showSections,
   activeSectionX,
-  formatLength,
 }: {
   board: BezierBoard;
   targetFaceSize: number;
   showStringer: boolean;
   showSections: boolean;
   activeSectionX: number | null;
-  /**
-   * Formats a length in cm for the station badges, in the editor's display unit. The
-   * badges are drawn only when this is given: this package must not pick a unit.
-   */
-  formatLength?: (cm: number) => string;
 }) {
   // Lines come from the board the hull on screen was meshed from, so they move with
   // it rather than ahead of it (and are not re-lofted on every drag move).
@@ -130,18 +124,6 @@ export function Guides3D({
             transparent
             opacity={0.45}
           />
-          {formatLength && (
-            <>
-              <StationBadge
-                position={[extent.x, extent.yMid, extent.zMax + extent.depth * 0.25]}
-                text={`W ${formatLength(extent.width)}`}
-              />
-              <StationBadge
-                position={[extent.x, extent.yMax + extent.width * 0.2, extent.zMid]}
-                text={`T ${formatLength(extent.depth)}`}
-              />
-            </>
-          )}
         </>
       )}
     </group>
@@ -162,23 +144,3 @@ const planeFrame = (e: Extent): [number, number, number][] => {
     [e.x, e.yMid - hy, e.zMid - hz],
   ];
 };
-
-/** A small floating dimension label, styled by the app's `.station-badge` rule. */
-function StationBadge({ position, text }: { position: [number, number, number]; text: string }) {
-  return (
-    <Html position={position} center style={{ pointerEvents: 'none' }}>
-      <span
-        style={{
-          font: '600 11px/1 system-ui, sans-serif',
-          color: '#06202a',
-          background: 'rgba(34,211,238,0.92)',
-          padding: '3px 6px',
-          borderRadius: 4,
-          whiteSpace: 'nowrap',
-        }}
-      >
-        {text}
-      </span>
-    </Html>
-  );
-}

@@ -159,7 +159,6 @@ const sanitizeView3D = (v: unknown): View3DSettings | undefined => {
     showStringer: bool(o.showStringer, d.showStringer),
     showSections: bool(o.showSections, d.showSections),
     showFins: bool(o.showFins, d.showFins),
-    showStationDims: bool(o.showStationDims, d.showStationDims),
   };
 };
 

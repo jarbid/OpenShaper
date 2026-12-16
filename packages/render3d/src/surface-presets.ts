@@ -5,14 +5,14 @@
  *
  * The ids `foam`, `gloss` and `matte` predate this table and are stored in users'
  * saved view state, so they keep their meaning: `gloss` is glassed polyester, `matte`
- * the sanded finish. `timber`, `carbon` and `clay` are new.
+ * the sanded finish. `timber` and `clay` are new.
  */
 
 /** Surface material look. */
-export type MaterialPreset = 'foam' | 'gloss' | 'matte' | 'timber' | 'carbon' | 'clay';
+export type MaterialPreset = 'foam' | 'gloss' | 'matte' | 'timber' | 'clay';
 
 /** Which procedural pattern the fragment shader adds. */
-export type SurfacePattern = 'foam' | 'stringer' | 'sanded' | 'timber' | 'carbon' | 'clay';
+export type SurfacePattern = 'foam' | 'stringer' | 'sanded' | 'timber' | 'clay';
 
 export interface SurfaceSpec {
   pattern: SurfacePattern;
@@ -24,7 +24,7 @@ export interface SurfaceSpec {
   /** Multiplies the user's board colour: glassed boards read warmer than raw foam. */
   tint: string;
   /**
-   * False when the pattern fixes the surface colour itself (timber, carbon), so the
+   * False when the pattern fixes the surface colour itself (timber), so the
    * board-colour swatch would fight it. True blends the swatch in.
    */
   usesBoardColor: boolean;
@@ -71,16 +71,6 @@ export const SURFACE_PRESETS: Record<MaterialPreset, SurfaceSpec> = {
     ior: 1.5,
     tint: '#ffffff',
     usesBoardColor: false,
-  },
-  carbon: {
-    pattern: 'carbon',
-    roughness: 0.28,
-    metalness: 0,
-    clearcoat: 0.85,
-    clearcoatRoughness: 0.1,
-    ior: 1.5,
-    tint: '#ffffff',
-    usesBoardColor: true,
   },
   clay: {
     pattern: 'clay',

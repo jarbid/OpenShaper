@@ -33,18 +33,18 @@ describe('studio rigs', () => {
 
   it('the shaping bay runs two long tubes parallel to the stringer, either side of it', () => {
     const tubes = STUDIO_RIGS['shaping-bay'].panels.filter(
-      (p) => p.scale[0] >= 14 && p.scale[1] <= 0.5,
+      (p) => p.scale[0] >= 14 && p.scale[1] <= 0.5 && p.intensity >= 4,
     );
-    expect(tubes).toHaveLength(2);
+    expect(tubes).toHaveLength(2); // the centre pair; a dimmer outer pair sits beyond
     const [a, b] = tubes;
     expect(a!.position[1]).toBeCloseTo(-b!.position[1], 12); // mirrored about Y = 0
     expect(a!.position[2]).toBeGreaterThan(0); // overhead
     expect(a!.position[0]).toBe(0); // centred along the board
   });
 
-  it('only the studio rig carries the warm key, cool rim and floor bounce of the spec', () => {
+  it('the studio rig carries the warm key, cool rim and floor bounce of the spec', () => {
     const colors = STUDIO_RIGS.studio.panels.map((p) => p.color);
-    expect(colors).toEqual(['#fff8ee', '#dce8ff', '#ffe9cc']);
+    for (const c of ['#fff8ee', '#dce8ff', '#ffe9cc']) expect(colors).toContain(c);
     const bounce = STUDIO_RIGS.studio.panels.find((p) => p.position[2] < 0)!;
     expect(bounce.intensity).toBeCloseTo(0.35, 12);
   });
@@ -56,5 +56,34 @@ describe('studio rigs', () => {
       expect(css).toContain(STUDIO_RIGS[id].backdrop.inner);
       expect(css).toContain(STUDIO_RIGS[id].backdrop.outer);
     }
+  });
+});
+
+describe('sky dome and backdrop', () => {
+  it('every rig has a dome, brighter overhead than underfoot', () => {
+    const lum = (hex: string) => {
+      const n = parseInt(hex.slice(1), 16);
+      return ((n >> 16) & 255) * 0.2126 + ((n >> 8) & 255) * 0.7152 + (n & 255) * 0.0722;
+    };
+    for (const id of PRESETS) {
+      const d = STUDIO_RIGS[id].dome;
+      expect(d.intensity, id).toBeGreaterThan(0);
+      expect(lum(d.zenith), id).toBeGreaterThan(lum(d.ground));
+      expect(lum(d.horizon), id).toBeGreaterThan(lum(d.ground));
+    }
+  });
+
+  it('gives the side-on view something to reflect in every rig that has windows or strips', () => {
+    // A highlight that vanishes as the surface turns is the failure this guards: the
+    // studio rig keeps panels on both sides and a low horizon strip, not one overhead box.
+    const sides = STUDIO_RIGS.studio.panels.filter((p) => Math.abs(p.position[0]) > 5);
+    expect(sides.length).toBeGreaterThanOrEqual(2);
+    expect(STUDIO_RIGS.studio.panels.some((p) => p.position[1] < -8 && p.position[2] < 2)).toBe(
+      true,
+    );
+  });
+
+  it('sunset uses the same cyclorama as the studio rigs, not a light backdrop', () => {
+    expect(STUDIO_RIGS.outdoor.backdrop).toEqual(STUDIO_RIGS.studio.backdrop);
   });
 });
