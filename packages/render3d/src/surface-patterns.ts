@@ -10,11 +10,14 @@
  */
 import type { SurfacePattern } from './surface-presets';
 
-export const PATTERN_VERTEX_DECLS = /* glsl */ `varying vec3 vObj;`;
-export const PATTERN_VERTEX_SET = /* glsl */ `vObj = position;`;
+export const PATTERN_VERTEX_DECLS = /* glsl */ `varying vec3 vObj;
+varying vec3 vObjN;`;
+export const PATTERN_VERTEX_SET = /* glsl */ `vObj = position;
+vObjN = normal;`;
 
 const NOISE = /* glsl */ `
   varying vec3 vObj;
+  varying vec3 vObjN;
   uniform int uPattern; // 0 foam, 1 stringer, 2 sanded, 3 timber, 5 clay
 
   float hash21(vec2 p) {
@@ -61,21 +64,39 @@ const NOISE = /* glsl */ `
       return base * (0.97 + 0.05 * scratch);
     }
     if (uPattern == 3) {
-      // Cedar / paulownia planks, book-matched about the stringer (use |y|).
-      float w = abs(p.y);
-      float plank = floor(w / 2.4);
-      float tone = hash21(vec2(plank, 3.1));
-      vec3 light = vec3(0.86, 0.66, 0.42);   // paulownia
-      vec3 red = vec3(0.62, 0.30, 0.16);     // western red cedar
-      vec3 wood = mix(light, red, step(0.5, tone) * (0.55 + 0.45 * tone));
-      float grain = fbm(vec2(p.x * 0.22 + plank * 7.7, w * 14.0 + p.z * 2.0));
-      wood *= 0.82 + 0.34 * grain;
-      // Dark glue line between planks, and a darker stringer strip down the middle.
-      float seam = smoothstep(0.0, 0.07, abs(fract(w / 2.4) - 0.5) - 0.44) ;
-      wood *= 1.0 - 0.25 * (1.0 - seam) * step(0.1, w);
-      float stringer = 1.0 - smoothstep(0.5, 0.75, w);
-      wood = mix(wood, vec3(0.30, 0.17, 0.09) * (0.85 + 0.3 * grain), stringer);
-      gPatternRough = (grain - 0.5) * 0.05;
+      // Hollow wooden surfboard (HWS), paulownia. The deck and bottom skins are projected
+      // from above and below (X-Y) and read as 150 mm planks running the board's
+      // length; the rails are projected from the side (X-Z) and read as one plank.
+      vec3 n = normalize(vObjN);
+      float skin = smoothstep(0.45, 0.75, abs(n.z)); // 1 = deck or bottom, 0 = rail
+      vec3 paulownia = vec3(0.86, 0.72, 0.50);
+
+      // Skins: planks centred on the stringer line, each a little different in tone,
+      // with end joints every ~1.2 m at a per-plank offset.
+      float plankW = 15.0;
+      float u = (p.y + plankW * 0.5) / plankW;
+      float plank = floor(u);
+      float edge = min(fract(u), 1.0 - fract(u));
+      float jointAt = hash21(vec2(plank, 7.0)) * 120.0;
+      float jointU = (p.x + jointAt) / 120.0;
+      float seg = floor(jointU);
+      float tone = hash21(vec2(plank, seg));
+      float streak = fbm(vec2(p.x * 0.12 + plank * 5.3, p.y * 5.0));
+      float fine = vnoise(vec2(p.x * 0.5, p.y * 38.0));
+      vec3 skinCol = paulownia * (0.90 + 0.18 * tone) * (0.88 + 0.24 * streak) * (0.95 + 0.10 * fine);
+      float plankSeam = 1.0 - smoothstep(0.0, 0.012, edge);
+      float jointSeam = 1.0 - smoothstep(0.0, 0.004, min(fract(jointU), 1.0 - fract(jointU)));
+      skinCol *= 1.0 - 0.32 * plankSeam - 0.18 * jointSeam;
+
+      // Rails: one plank, grain along X, no seams.
+      float streakR = fbm(vec2(p.x * 0.12 + 41.0, p.z * 5.0));
+      float fineR = vnoise(vec2(p.x * 0.5, p.z * 38.0));
+      vec3 railCol = paulownia * (0.94 + 0.08 * hash21(vec2(99.0, 1.0))) * (0.88 + 0.24 * streakR) * (0.95 + 0.10 * fineR);
+
+      // A faint line where the 6 mm skin meets the rail strip.
+      float skinEdge = 1.0 - smoothstep(0.0, 0.06, abs(abs(n.z) - 0.6));
+      vec3 wood = mix(railCol, skinCol, skin) * (1.0 - 0.14 * skinEdge);
+      gPatternRough = (mix(streakR, streak, skin) - 0.5) * 0.05;
       return wood;
     }
     if (uPattern == 5) {

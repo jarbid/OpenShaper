@@ -34,7 +34,7 @@ export const MATERIAL_3D: { value: MaterialPreset; label: string }[] = [
   { value: 'gloss', label: 'Gloss polish' },
   { value: 'matte', label: 'Sanded PU' },
   { value: 'foam', label: 'Raw foam' },
-  { value: 'timber', label: 'Cedar / paulownia' },
+  { value: 'timber', label: 'Timber (HWS)' },
   { value: 'clay', label: 'Clay' },
   { value: 'matcap', label: 'Matcap' },
 ];
