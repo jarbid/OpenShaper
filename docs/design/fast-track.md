@@ -1,6 +1,6 @@
 # Fast track to the clean engine (plan of 2026-12-11)
 
-Status: a plan; Wave 1 is done; Wave 2 is running (F done; G, H and P0 started 2026-12-12 after the owner's "Go"). The owner lifted the cost and process limits on 2026-12-11 ("no restrictions, no worries about cost, but no waste"), which replaces the economy rules of the 2026-12-10 audit (fresh agent per round, 60 tool calls, one stream at a time, approval per round). Tags: M measured, A argued, P proposal.
+Status: superseded in part by `one-time-conversion-plan.md` (2026-12-16: one-time conversion, no run-time fit); a plan; Wave 1 is done; Wave 2 is running (F done; G, H and P0 started 2026-12-12 after the owner's "Go"). The owner lifted the cost and process limits on 2026-12-11 ("no restrictions, no worries about cost, but no waste"), which replaces the economy rules of the 2026-12-10 audit (fresh agent per round, 60 tool calls, one stream at a time, approval per round). Tags: M measured, A argued, P proposal.
 
 ## 1. How we work
 
