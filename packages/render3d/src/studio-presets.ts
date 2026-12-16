@@ -13,8 +13,12 @@
  * cubemap only cares about where the light is and how large it looks.
  */
 
-/** Lighting rig. `shaping-bay` mimics fluorescent tubes running the length of the blank. */
-export type LightingPreset = 'studio' | 'shaping-bay' | 'neutral' | 'outdoor';
+/**
+ * Lighting rig. `shaping-bay` (blue walls) and `shaping-bay-grey` (charcoal walls) model a
+ * narrow shaping room: dark walls, a pale dusty floor and two LED strips along the side
+ * benches, parallel to the board.
+ */
+export type LightingPreset = 'studio' | 'shaping-bay' | 'shaping-bay-grey' | 'neutral' | 'outdoor';
 
 export interface PanelSpec {
   form: 'rect' | 'circle';
@@ -67,36 +71,42 @@ export interface StudioRig {
   contactOpacity: number;
 }
 
-/** Long, thin tubes laid along the stringer axis, left and right of the board. */
-const bayTube = (y: number, z: number): PanelSpec => ({
+/** A bench LED strip running the board's length, at bench height beside the board. */
+const bayStrip = (y: number): PanelSpec => ({
   form: 'rect',
-  color: '#ffffff',
-  intensity: 4,
-  position: [0, y, z],
-  scale: [14, 0.45],
+  color: '#eef3ff',
+  intensity: 8,
+  position: [0, y, -0.4],
+  scale: [18, 0.5],
+});
+
+/** The room itself, shared by both wall colours: only the walls and backdrop differ. */
+const shapingBay = (wall: string, ceiling: string, backdrop: StudioRig['backdrop']): StudioRig => ({
+  exposure: 0.95,
+  backdrop,
+  envIntensity: 1,
+  ambient: 0.04,
+  panelGain: 0.75,
+  // Walls all round the horizon, a dim ceiling above, a pale dusty floor below.
+  dome: { zenith: ceiling, horizon: wall, ground: '#b8b3a8', intensity: 0.55 },
+  direct: [{ direction: [0.15, -0.3, 1], intensity: 0.9, color: '#fff4e0', castShadow: true }],
+  panels: [
+    bayStrip(-8),
+    bayStrip(8),
+    // A softer glow line just above each strip, where the light spills up the wall.
+    { ...bayStrip(-8.6), position: [0, -8.6, 1.6], intensity: 3, scale: [18, 5] },
+    { ...bayStrip(8.6), position: [0, 8.6, 1.6], intensity: 3, scale: [18, 5] },
+    // The single dim overhead fitting.
+    { form: 'rect', color: '#f4f6ff', intensity: 3, position: [0, 0, 9], scale: [9, 5] },
+    // Light off the pale floor, so the rails and bottom keep a soft fill.
+    { form: 'rect', color: '#f3ece0', intensity: 1.1, position: [0, 0, -8], scale: [16, 12] },
+  ],
+  contactOpacity: 0.4,
 });
 
 export const STUDIO_RIGS: Record<LightingPreset, StudioRig> = {
-  'shaping-bay': {
-    exposure: 0.95,
-    backdrop: { inner: '#1a2433', outer: '#06101a' },
-    envIntensity: 1,
-    ambient: 0.05,
-    panelGain: 0.75,
-    dome: { zenith: '#34425a', horizon: '#46505e', ground: '#0d0a08', intensity: 0.3 },
-    direct: [{ direction: [0.2, -0.6, 1], intensity: 0.72, color: '#fff4e0', castShadow: true }],
-    panels: [
-      bayTube(-3.2, 8),
-      bayTube(3.2, 8),
-      // A second, dimmer row further out, as in a real bay: the reflection keeps a line
-      // in it as the surface rolls away from the centre tubes.
-      { ...bayTube(-7, 6), intensity: 2 },
-      { ...bayTube(7, 6), intensity: 2 },
-      { form: 'rect', color: '#dce8ff', intensity: 2.2, position: [0, 9, 3], scale: [14, 0.6] },
-      { form: 'rect', color: '#ffe9cc', intensity: 0.35, position: [0, 0, -8], scale: [16, 8] },
-    ],
-    contactOpacity: 0.4,
-  },
+  'shaping-bay': shapingBay('#0f2468', '#0b1230', { inner: '#16327d', outer: '#050d2a' }),
+  'shaping-bay-grey': shapingBay('#33363b', '#16171a', { inner: '#2a2d32', outer: '#0c0d10' }),
   studio: {
     exposure: 0.9,
     backdrop: { inner: '#243449', outer: '#0a1424' },

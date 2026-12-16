@@ -31,15 +31,23 @@ describe('studio rigs', () => {
     }
   });
 
-  it('the shaping bay runs two long tubes parallel to the stringer, either side of it', () => {
-    const tubes = STUDIO_RIGS['shaping-bay'].panels.filter(
-      (p) => p.scale[0] >= 14 && p.scale[1] <= 0.5 && p.intensity >= 4,
-    );
-    expect(tubes).toHaveLength(2); // the centre pair; a dimmer outer pair sits beyond
-    const [a, b] = tubes;
-    expect(a!.position[1]).toBeCloseTo(-b!.position[1], 12); // mirrored about Y = 0
-    expect(a!.position[2]).toBeGreaterThan(0); // overhead
-    expect(a!.position[0]).toBe(0); // centred along the board
+  it('both shaping bays run two long strips parallel to the stringer, either side of it', () => {
+    for (const id of ['shaping-bay', 'shaping-bay-grey'] as const) {
+      const strips = STUDIO_RIGS[id].panels.filter(
+        (p) => p.scale[0] >= 14 && p.scale[1] <= 0.5 && p.intensity >= 4,
+      );
+      expect(strips, id).toHaveLength(2);
+      const [a, b] = strips;
+      expect(a!.position[1]).toBeCloseTo(-b!.position[1], 12); // mirrored about Y = 0
+      expect(a!.position[0]).toBe(0); // centred along the board
+    }
+  });
+
+  it('the two shaping bays differ only in wall colour and backdrop', () => {
+    const blue = STUDIO_RIGS['shaping-bay'];
+    const grey = STUDIO_RIGS['shaping-bay-grey'];
+    expect(grey.panels).toEqual(blue.panels);
+    expect(grey.dome.horizon).not.toBe(blue.dome.horizon);
   });
 
   it('the studio rig carries the warm key, cool rim and floor bounce of the spec', () => {
@@ -60,7 +68,7 @@ describe('studio rigs', () => {
 });
 
 describe('sky dome and backdrop', () => {
-  it('every rig has a dome, brighter overhead than underfoot', () => {
+  it('every open-sky rig has a dome, brighter overhead than underfoot', () => {
     const lum = (hex: string) => {
       const n = parseInt(hex.slice(1), 16);
       return ((n >> 16) & 255) * 0.2126 + ((n >> 8) & 255) * 0.7152 + (n & 255) * 0.0722;
@@ -68,6 +76,8 @@ describe('sky dome and backdrop', () => {
     for (const id of PRESETS) {
       const d = STUDIO_RIGS[id].dome;
       expect(d.intensity, id).toBeGreaterThan(0);
+      // A shaping room is the exception: dark walls and ceiling over a pale floor.
+      if (id.startsWith('shaping-bay')) continue;
       expect(lum(d.zenith), id).toBeGreaterThan(lum(d.ground));
       expect(lum(d.horizon), id).toBeGreaterThan(lum(d.ground));
     }

@@ -25,7 +25,8 @@ export const MODE_3D: { value: Board3DMode; label: string }[] = [
 
 export const LIGHTING_3D: { value: LightingPreset; label: string }[] = [
   { value: 'studio', label: 'Studio' },
-  { value: 'shaping-bay', label: 'Shaping bay' },
+  { value: 'shaping-bay', label: 'Shaping bay (blue)' },
+  { value: 'shaping-bay-grey', label: 'Shaping bay (grey)' },
   { value: 'neutral', label: 'Studio soft' },
   { value: 'outdoor', label: 'Sunset' },
 ];
