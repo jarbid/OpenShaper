@@ -43,11 +43,13 @@ describe('studio rigs', () => {
     }
   });
 
-  it('the two shaping bays differ only in wall colour and backdrop', () => {
+  it('the two shaping bays differ only in wall colour, and share the common backdrop', () => {
     const blue = STUDIO_RIGS['shaping-bay'];
     const grey = STUDIO_RIGS['shaping-bay-grey'];
     expect(grey.panels).toEqual(blue.panels);
     expect(grey.dome.horizon).not.toBe(blue.dome.horizon);
+    expect(grey.backdrop).toEqual(blue.backdrop);
+    expect(blue.backdrop).toEqual(STUDIO_RIGS.studio.backdrop);
   });
 
   it('the studio rig carries the warm key, cool rim and floor bounce of the spec', () => {

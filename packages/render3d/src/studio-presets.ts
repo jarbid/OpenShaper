@@ -81,9 +81,10 @@ const bayStrip = (y: number): PanelSpec => ({
 });
 
 /** The room itself, shared by both wall colours: only the walls and backdrop differ. */
-const shapingBay = (wall: string, ceiling: string, backdrop: StudioRig['backdrop']): StudioRig => ({
+const shapingBay = (wall: string, ceiling: string): StudioRig => ({
   exposure: 0.95,
-  backdrop,
+  // The same cyclorama as the other rigs: only the lighting changes, not the backdrop.
+  backdrop: { inner: '#243449', outer: '#0a1424' },
   envIntensity: 1,
   ambient: 0.04,
   panelGain: 0.75,
@@ -105,8 +106,8 @@ const shapingBay = (wall: string, ceiling: string, backdrop: StudioRig['backdrop
 });
 
 export const STUDIO_RIGS: Record<LightingPreset, StudioRig> = {
-  'shaping-bay': shapingBay('#0f2468', '#0b1230', { inner: '#16327d', outer: '#050d2a' }),
-  'shaping-bay-grey': shapingBay('#33363b', '#16171a', { inner: '#2a2d32', outer: '#0c0d10' }),
+  'shaping-bay': shapingBay('#0f2468', '#0b1230'),
+  'shaping-bay-grey': shapingBay('#33363b', '#16171a'),
   studio: {
     exposure: 0.9,
     backdrop: { inner: '#243449', outer: '#0a1424' },
