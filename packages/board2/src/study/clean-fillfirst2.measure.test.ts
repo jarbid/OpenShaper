@@ -35,6 +35,8 @@ import { CLEAN_BUDGET } from './test-support/clean-budget';
 import { LAW_BEND } from './test-support/clean-curves';
 import { RING_LINES, runRing } from './test-support/clean-ends';
 import { fitFill } from './test-support/clean-fillfirst2';
+import { endRuleOf } from './test-support/clean-fillfirst2-e2';
+import { authoredPointsOf, outlineOf, reservedOf } from './test-support/clean-fillfirst2-rail';
 import { footReader } from './test-support/clean-fillfirst';
 import { depthReader } from './test-support/clean-fillfirst-ladder';
 import { DEVICE, e2, emit, f, foldsOf, study, uGrid } from './test-support/clean-gates';
@@ -60,6 +62,10 @@ const RUNS = JSON.parse(process.env.FF2_RUNS ?? '["1a"]') as string[];
 const FOOT_X = [0.32, 0.5, 1, 2];
 const STATION_X = [0.32, 0.5, 1, 2, 3];
 const OWNS = 0.25;
+/** Rung 2b-1 (additive): FF2_WHICH=bottom fits the bottom fill; FF2_E2=1 turns the end-span rule E2 of spec 10.2 on (default: 2a exactly). */
+const WHICH = (process.env.FF2_WHICH ?? 'deck') as Which;
+const E2ON = process.env.FF2_E2 === '1';
+const SUFFIX = `${WHICH === 'deck' ? '' : '-' + WHICH}${E2ON ? '-e2' : ''}`;
 
 /** Run 1d's ring: the same board at sample step 0.05 (the rest of the run, its rays and panel, does not depend on it). */
 function runAtStep(run: BoardRun, step: number): BoardRun {
@@ -81,20 +87,8 @@ function runAtStep(run: BoardRun, step: number): BoardRun {
   };
 }
 
-/** Plan points read from the authored side (spec 4 (b)): each station's line across the fill, and the end strips on a grid. */
-function authoredPoints(run: BoardRun): [number, number][] {
-  const [x0, x1] = stationRange(run);
-  const out: [number, number][] = [];
-  const across = (x: number, n: number): void => {
-    const wd = widthAt(run.rr.half.dense, x);
-    for (let k = 0; k <= n; k++) out.push([x, ((wd - 0.1) * k) / n]);
-  };
-  for (const s of run.board.stations) across(s.x, 120);
-  for (let x = 0.3; x <= 3; x += 0.05) across(x, 60);
-  for (let x = x1 - 1; x <= run.to; x += 0.1) across(x, 60);
-  void x0;
-  return out;
-}
+/** Rung 2b-1: the authored-side points moved to clean-fillfirst2-rail.ts (shared with clean-fillfirst2b.measure.test.ts), unchanged. */
+const authoredPoints = authoredPointsOf;
 
 study(`fill-first 2a, part ${PART}`, () => {
   if (PART === 'row0')
@@ -152,20 +146,27 @@ study(`fill-first 2a, part ${PART}`, () => {
           let run = boardRunOf(name);
           if (tag === '1d') run = runAtStep(run, 0.05);
           const [x0, x1] = stationRange(run);
-          const which: Which = 'deck';
+          const which: Which = WHICH;
           const F0 = heightsOf(run.band, run.rr.pb.O, {
             ...run.base(which),
             ties: 'g0',
             refine: 'off',
           });
           const panel = run.heightOf(which);
+          const near = outlineOf(run);
+          const endRule = endRuleOf(
+            panel,
+            (x, y) => near(x, y).d,
+            CLEAN_BUDGET.endThickness / 2,
+            CLEAN_BUDGET.cornerZone,
+          );
           const strip = (x: number): boolean => x < x0 || x > x1;
           const gate = (x: number, y: number): number =>
             strip(x) ? (raysAt(run, which, x, y) ?? panel(x, y)) : panel(x, y);
           const data = tag === '1b' ? gate : panel;
           const beta = LAW_BEND * (tag === '1c-lo' ? 0.1 : tag === '1c-hi' ? 10 : 1);
           say(
-            `# ${name} deck, run ${tag}: data ${tag === '1b' ? 'the rays in the strips (x < ' + f(x0, 4) + ' or > ' + f(x1, 4) + '), the panel elsewhere' : 'the extrapolated panel'}; beta ${beta}; ring K ${run.rr.pb.K.count} controls, plan net ${F0.surface.u.count} x ${F0.surface.v.count}`,
+            `# ${name} ${which}${E2ON ? ' with the end-span rule E2' : ''}, run ${tag}: data ${tag === '1b' ? 'the rays in the strips (x < ' + f(x0, 4) + ' or > ' + f(x1, 4) + '), the panel elsewhere' : 'the extrapolated panel'}; beta ${beta}; ring K ${run.rr.pb.K.count} controls, plan net ${F0.surface.u.count} x ${F0.surface.v.count}`,
           );
           // row 5, first: the stringer plan is square (x_i,c-1 = x_i,c)
           const [nu, nw] = [F0.surface.u.count, F0.surface.v.count];
@@ -195,6 +196,8 @@ study(`fill-first 2a, part ${PART}`, () => {
               beta,
               extra: Number(process.env.FF2_EXTRA ?? 0),
               points: authoredPoints(run),
+              ...(E2ON ? { end: endRule } : {}),
+              reserved: reservedOf(run, which, 10),
               onPass: (_, net, forced) => (forced ? ladder : series).push(edge(net)),
             },
             say,
@@ -202,6 +205,9 @@ study(`fill-first 2a, part ${PART}`, () => {
           const Fw: Heights = { ...F0, surface: res.net };
           const net = res.net;
           const last = res.passes[res.passes.length - 1]!;
+          const hcm =
+            (net.u.knots[net.u.knots.length - 4]! - net.u.knots[net.u.knots.length - 5]!) *
+            run.half;
           say(
             `passes ${res.passes.length}; controls ${res.nu0} x ${res.nw0} -> ${net.u.count} x ${net.v.count}; refused spans ${res.refused.length}`,
           );
@@ -239,7 +245,7 @@ study(`fill-first 2a, part ${PART}`, () => {
             const [d1, d2] = [dep(s, 0.25), dep(s, 0.5)];
             const hist = ser[k]!.map(e2).join(' -> ');
             say(
-              `foot x ${fx}: edge slope error (fill less panel, along -n) ${e2(r.fill - r.panel)}; passes ${hist}; 0.25 in ${e2(d1.fill - d1.panel)}, 0.5 in ${e2(d2.fill - d2.panel)}; secant over 0.25: vs gate ${e2(a.secant)} (edge ${e2(a.edge)}, in ${e2(a.inner)}), vs panel ${e2(b.secant)}; foot e ${e2(r.e)}; nearest fill corner ${f(r.corner, 2)} cm`,
+              `foot x ${fx}: edge slope error (fill less panel, along -n) ${e2(r.fill - r.panel)}; passes ${hist}; 0.25 in ${e2(d1.fill - d1.panel)}, 0.5 in ${e2(d2.fill - d2.panel)}; secant over 0.25: vs gate ${e2(a.secant)} (edge ${e2(a.edge)}, in ${e2(a.inner)}), vs panel ${e2(b.secant)}; foot e ${e2(r.e)}; nearest fill corner ${f(r.corner, 2)} cm; Markov indicator 18 delta / h ${e2((18 * last.outside) / hcm)} (delta ${e2(last.outside)}, h ${f(hcm, 4)} cm)`,
             );
             if (k < 3) {
               if (!(Math.abs(a.secant) <= 0.04)) rowFail.push(`1 (secant at x ${fx})`);
@@ -306,16 +312,36 @@ study(`fill-first 2a, part ${PART}`, () => {
             rowFail.push(`2 (${e2(last.outside)} outside refused spans at x <= 10)`);
           if (net.u.count - res.nu0 > 20 || (net.v.count - res.nw0) / 2 > 6)
             rowFail.push(`9 (${net.u.count - res.nu0} U, ${(net.v.count - res.nw0) / 2} W pairs)`);
+          // rung 2b-1 rows: B1 (no refusal inside the authored range), B2 (E2 met at the tail end span; no F9)
+          for (const r of res.refused)
+            if (r.x >= x0 && r.x <= x1)
+              rowFail.push(`B1 (refusal inside the authored range at x ${f(r.x, 2)})`);
+          const tailE = last.ends?.tail;
+          const lim = CLEAN_BUDGET.endThickness / 2;
+          if (tailE !== undefined && !(tailE.e2 <= lim))
+            rowFail.push(`B2 (E2 ${e2(tailE.e2)} at the tail end span over ${lim})`);
+          if (res.stop === 'F9')
+            rowFail.push('B2 (F9 signature: E2 rose while the edge height fell: STOP)');
+          say(
+            `2b-1: U ${res.nu0} -> ${net.u.count} (${net.u.count - res.nu0} inserted), W pairs ${(net.v.count - res.nw0) / 2}; tail E2 at the stop ${tailE === undefined ? 'n/a (rule off)' : e2(tailE.e2) + ' at x ' + f(tailE.x, 2) + ', y ' + f(tailE.y, 2) + ' (inside the corner zone ' + e2(tailE.e2In) + ')'}; E2 refusals ${res.e2Refused.length}${res.e2Refused.map((s) => '; ' + s).join('')}; guard-blocked ${res.guarded.length}${res.guarded
+              .slice(0, 4)
+              .map((s) => '; ' + s)
+              .join('')}; loop stop ${res.stop}`,
+          );
+          for (const [k, v] of Object.entries(last.reserved))
+            say(
+              `reserved ${k} (not chased): largest residual ${e2(v.max)} at x ${f(v.x, 2)}, y ${f(v.y, 2)}`,
+            );
           const ms = res.passes.reduce((a, p) => a + p.ms.data + p.ms.prep + p.ms.solve, 0);
           say(
             `row 8: ${res.passes.length} passes, fit time (data + prepare + solve) ${f(ms, 0)} ms in the vitest runner (about 5x inflated); last pass: data ${f(last.ms.data, 0)}, prepare ${f(last.ms.prep, 0)}, solve ${f(last.ms.solve, 0)} ms; whole test ${f(performance.now() - t0, 0)} ms`,
           );
           say(`ROWS NOT MET: ${rowFail.length === 0 ? 'none' : rowFail.join('; ')}`);
-          emit(`fit-${name}-${tag}.txt`, out.join('\n'));
+          emit(`fit-${name}-${tag}${SUFFIX}.txt`, out.join('\n'));
           emit(
-            `summary-${tag}.txt`,
+            `summary-${tag}${SUFFIX}.txt`,
             out
-              .filter((l) => /^(#|passes|row|foot x|E6|corner|ROWS)/.test(l))
+              .filter((l) => /^(#|passes|row|foot x|E6|corner|ROWS|2b-1|reserved)/.test(l))
               .map((l) => `${name}: ${l}`)
               .join('\n'),
           );

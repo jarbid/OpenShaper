@@ -47,10 +47,19 @@ import { it } from 'vitest';
 import { CLEAN_BUDGET } from './test-support/clean-budget';
 import { e2, emit, f, study } from './test-support/clean-gates';
 import { heightsOf } from './test-support/clean-heights';
-import { boardRunOf } from './test-support/clean-run';
-import { outlineOf, ringRails, todayRails } from './test-support/clean-fillfirst2-rail';
+import { heightOver } from './test-support/clean-gates-authored';
+import { boardRunOf, widthAt } from './test-support/clean-run';
+import { fitFill } from './test-support/clean-fillfirst2';
+import { endRuleOf } from './test-support/clean-fillfirst2-e2';
+import {
+  authoredPointsOf,
+  outlineOf,
+  reservedOf,
+  ringRails,
+  todayRails,
+} from './test-support/clean-fillfirst2-rail';
 import type { Rails } from './test-support/clean-fillfirst2-rail';
-import { gapRead, stationRange } from './test-support/clean-fillfirst2-rows';
+import { gapRead, raysAt, stationRange } from './test-support/clean-fillfirst2-rows';
 import type { Which } from './test-support/clean-fillfirst2-rows';
 
 const NAMES = JSON.parse(process.env.FF2B_BOARDS ?? '["funboard"]') as string[];
@@ -106,11 +115,13 @@ study(`fill-first 2b-1, part ${PART}`, () => {
             worst: '',
           }));
           const worstIn = bins.map(() => 0);
+          const reach = bins.map(() => 0);
           const { reads } = gapRead(run, F0, which, 1500, (x, y, g) => {
             if (!(Math.abs(g) > CLEAN_BUDGET.curveFit)) return;
             const k = binOf(x);
             const [r, a] = [rowOf(x, y), acc[k]!];
             a.n++;
+            reach[k] = Math.max(reach[k]!, r.n.d - r.bC);
             a[r.cls as 'between' | 'inboard' | 'outboard']++;
             if (r.cls !== 'between' && Math.abs(g) > worstIn[k]!) {
               worstIn[k] = Math.abs(g);
@@ -127,7 +138,7 @@ study(`fill-first 2b-1, part ${PART}`, () => {
                   : `; d to outline ${f(r.n.d, 3)} (outline point x ${f(r.n.ox, 3)}, y ${f(r.n.oy, 3)}); today ${which === 'deck' ? 'band' : 'tuck'} ${f(r.bT, 3)} (other ${f(which === 'deck' ? today(r.n.ox, r.n.oy).tuck : today(r.n.ox, r.n.oy).band, 3)}); clean ${which === 'deck' ? 'band' : 'tuck'} ${f(r.bC, 3)} (other ${f(which === 'deck' ? clean(r.n.ox, r.n.oy).tuck : clean(r.n.ox, r.n.oy).band, 3)}); ${r.cls}`),
             );
             out(
-              `  points above curveFit ${a.n}: between ${a.between}, inboard of both ${a.inboard}, outboard of both ${a.outboard}${a.worst === '' ? '' : '; worst outside: ' + a.worst}`,
+              `  points above curveFit ${a.n}: between ${a.between}, inboard of both ${a.inboard}, outboard of both ${a.outboard}${a.worst === '' ? '' : '; worst outside: ' + a.worst}; the gap exceeds curveFit up to ${f(reach[k]!, 3)} cm inboard of the clean foot`,
             );
             const nose = bins[k]![0] === 'nose strip' && r !== null;
             if (nose && !(r.bC < r.bT))
@@ -143,5 +154,72 @@ study(`fill-first 2b-1, part ${PART}`, () => {
         out(
           `B4 ${verdict.length === 0 ? "PREDICTION HOLDS: every |rays - panel| above curveFit lies between today's band edge and the clean foot" : 'FALSIFIED: ' + verdict.join('; ')}`,
         );
+      }, 900_000);
+
+  if (PART === 'thick')
+    for (const name of NAMES)
+      it(`${name}: B3, the thickness of the two fills at the tail`, () => {
+        const run = boardRunOf(name);
+        const [x0] = stationRange(run);
+        const near = outlineOf(run);
+        const E2ON = process.env.FF2B_E2 !== '0';
+        const out = (l: string): void => emit(`thick${E2ON ? '-e2' : ''}.txt`, l);
+        const at: Record<Which, (x: number, y: number) => number | null> = {
+          deck: () => null,
+          bottom: () => null,
+        };
+        for (const which of ['deck', 'bottom'] as Which[]) {
+          const F0 = heightsOf(run.band, run.rr.pb.O, {
+            ...run.base(which),
+            ties: 'g0',
+            refine: 'off',
+          });
+          const panel = run.heightOf(which);
+          const res = fitFill(
+            F0,
+            {
+              data: panel,
+              points: authoredPointsOf(run),
+              ...(E2ON
+                ? {
+                    end: endRuleOf(
+                      panel,
+                      (x, y) => near(x, y).d,
+                      CLEAN_BUDGET.endThickness / 2,
+                      CLEAN_BUDGET.cornerZone,
+                    ),
+                  }
+                : {}),
+              reserved: reservedOf(run, which, 10),
+            },
+            () => undefined,
+          );
+          at[which] = heightOver(res.net, [F0.sN, F0.sT, 0, 0.5]);
+          const last = res.passes[res.passes.length - 1]!;
+          out(
+            `# ${which}: E2 ${E2ON ? 'on' : 'off'}, ${res.passes.length} passes, U ${res.nu0} -> ${res.net.u.count}, stop ${res.stop}, residual at x <= 10 outside refused and reserved ${e2(last.outside)}, tail E2 ${last.ends === null ? 'n/a' : e2(last.ends.tail.e2)}`,
+          );
+        }
+        const target = (x: number, y: number): number | null => {
+          if (x >= x0) return run.heightOf('deck')(x, y) - run.heightOf('bottom')(x, y);
+          const [a, b] = [raysAt(run, 'deck', x, y), raysAt(run, 'bottom', x, y)];
+          return a === null || b === null ? null : a - b;
+        };
+        const verdict: string[] = [];
+        for (const x of [0.5, 1, 2, 3]) {
+          let [worst, wy, n] = [0, NaN, 0];
+          for (let k = 0; k <= 60; k++) {
+            const y = ((widthAt(run.rr.half.dense, x) - 0.1) * k) / 60;
+            const [zd, zb, t] = [at.deck(x, y), at.bottom(x, y), target(x, y)];
+            if (zd === null || zb === null || t === null) continue;
+            n++;
+            if (Math.abs(zd - zb - t) > Math.abs(worst)) [worst, wy] = [zd - zb - t, y];
+          }
+          out(
+            `thickness at tail x ${x} (${x >= x0 ? 'target: the panels' : 'target: the rays, a gate'}): fill less target ${e2(worst)} at y ${f(wy, 2)} over ${n} points, budget 0.03, predicted at most 1.2e-2`,
+          );
+          if (!(Math.abs(worst) <= CLEAN_BUDGET.endThickness)) verdict.push(`x ${x}: ${e2(worst)}`);
+        }
+        out(`B3 ${verdict.length === 0 ? 'MET' : 'NOT MET: ' + verdict.join('; ')}`);
       }, 900_000);
 });

@@ -27,6 +27,8 @@ import { LAW_BEND } from './clean-curves';
 import type { Height } from './clean-gates-authored';
 import type { Heights } from './clean-heights';
 import { dataOf, distinct, latticeOf, planInverse, solveNet } from './clean-fillfirst2-net';
+import { endPassOf, judgeEnd, newEndState } from './clean-fillfirst2-e2';
+import type { EndPass, EndRule } from './clean-fillfirst2-e2';
 
 export interface FitOptions {
   /** The data height at a plan point: the extrapolated panel (run 1a) or the mesh rays in the strips (run 1b). */
@@ -50,6 +52,14 @@ export interface FitOptions {
   readonly extra?: number;
   /** Called after every solve with the pass number and its net (row 1b reads the edge slope over the last passes). */
   readonly onPass?: (pass: number, net: NurbsSurface, forced: boolean) => void;
+  /**
+   * Rung 2b-1 (additive, off by default: absent = 2a's loop exactly). The end-span rule E2 of spec 10.2 (clean-fillfirst2-e2.ts):
+   * the end u spans are also marked, in u, when E2 exceeds `end.limit`, only where the edge lies within `window`; the guard
+   * (closed once E2 and curveFit are met in every pair of the column: never split in u again) and the F9 stop.
+   */
+  readonly end?: EndRule;
+  /** Rung 2b-1 (additive): owner-reserved features (spec 4). A labelled sample does not mark a span; its residual is only reported. */
+  readonly reserved?: (x: number, y: number, stringerSpan: boolean) => string | null;
 }
 
 export interface Peak {
@@ -81,6 +91,11 @@ export interface PassRead {
     readonly read: number;
   };
   readonly rows: string;
+  /** Rung 2b-1: the labelled owner-reserved samples' largest residuals, the end columns' E2 reading (null: rule off). */
+  readonly reserved: Record<string, Peak>;
+  readonly ends: Record<'nose' | 'tail', EndPass> | null;
+  readonly e2Marked: number;
+  readonly guardBlocked: number;
 }
 export interface Refused {
   readonly key: string;
@@ -97,6 +112,10 @@ export interface FitResult {
   readonly passes: PassRead[];
   readonly refused: Refused[];
   readonly forced: NurbsSurface[];
+  /** Rung 2b-1: 'F9' when the loop stopped on the F9 signature; E2 refusals and guard-blocked u marks, as text. */
+  readonly stop: 'done' | 'F9';
+  readonly e2Refused: string[];
+  readonly guarded: string[];
 }
 
 const spanOf = (k: readonly number[], v: number): number => {
@@ -133,6 +152,10 @@ export function fitFill(F0: Heights, o: FitOptions, say: (line: string) => void)
   let dead = new Set<string>();
   const refused = new Map<string, Refused>();
   const passes: PassRead[] = [];
+  const endStates = { nose: newEndState(), tail: newEndState() };
+  const e2Refused: string[] = [];
+  const guarded: string[] = [];
+  let stop: 'done' | 'F9' = 'done';
   let net = plan;
   for (let pass = 0; ; pass++) {
     const t0 = performance.now();
@@ -150,6 +173,7 @@ export function fitFill(F0: Heights, o: FitOptions, say: (line: string) => void)
     const rw = new Float64Array(mu * mw);
     const where = Array.from({ length: mu * mw }, () => peakOf());
     const pk = { fit: peakOf(), held: peakOf(), auth: peakOf(), window: peakOf(), body: peakOf() };
+    const rsv: Record<string, { max: number; x: number; y: number }> = {};
     const see = (
       kind: 'fit' | 'held' | 'auth',
       p: number,
@@ -157,6 +181,8 @@ export function fitFill(F0: Heights, o: FitOptions, say: (line: string) => void)
       x: number,
       y: number,
     ): void => {
+      const lab = o.reserved?.(x, y, Math.abs(kw[(p % mw) + 1]! - 0.5) < 1e-12) ?? null;
+      if (lab !== null) return take((rsv[lab] ??= peakOf()), r, x, y);
       take(pk[kind], r, x, y);
       take(x <= win ? pk.window : pk.body, r, x, y);
       take(where[p]!, r, x, y);
@@ -203,14 +229,41 @@ export function fitFill(F0: Heights, o: FitOptions, say: (line: string) => void)
     const hasW = (b: number): boolean => kw[b + 1]! <= 0.5 + 1e-12;
     let refusedNew = 0;
     const want: { err: number; dir: 'u' | 'w'; t: number }[] = [];
+    // rule E2 (spec 10.2) on the end u spans: read, judge (closure, F9, refusal), mark; all off unless o.end is given
+    const limit = o.end?.limit ?? Infinity;
+    const ends = o.end?.read(net) ?? null;
+    const endPass: Record<'nose' | 'tail', EndPass> | null =
+      ends === null
+        ? null
+        : {
+            nose: endPassOf(ends.nose, eAll, 0, mw, ku[1]! - ku[0]!, limit, tol),
+            tail: endPassOf(ends.tail, eAll, mu - 1, mw, ku[mu]! - ku[mu - 1]!, limit, tol),
+          };
+    let [f9, e2Marked, guardBlocked] = [false, 0, 0];
+    if (endPass !== null)
+      for (const side of ['nose', 'tail'] as const) {
+        const j = judgeEnd(endStates[side], endPass[side], limit);
+        f9 ||= j.f9;
+        if (j.refusedNow)
+          e2Refused.push(
+            `${side} end, pass ${pass}: E2 ${endPass[side].e2.toExponential(2)} at x ${endPass[side].x.toFixed(2)}, y ${endPass[side].y.toFixed(2)} not halved over two bisections of the end span`,
+          );
+      }
     for (let p = 0; p < mu * mw; p++) {
       const [a, b] = [Math.floor(p / mw), p % mw];
       const key = keyOf(ku, kw, a, b);
       const list = hist.get(key) ?? [];
       list[Math.max(0, list.length - 1)] = eAll[p]!;
       hist.set(key, list);
-      if (!hasW(b) || !(eWin[p]! > tol) || dead.has(key)) continue;
-      if (list.length >= 3 && eAll[p]! > list[list.length - 3]! / 2) {
+      const side = endPass === null ? null : a === 0 ? 'nose' : a === mu - 1 ? 'tail' : null;
+      const st = side === null ? null : endStates[side];
+      const [eE, xE] =
+        side === null || ends === null ? [NaN, NaN] : [ends[side].e2[b]!, ends[side].x[b]!];
+      const markE = st !== null && !st.dead && eE > limit && xE <= win;
+      const markH = hasW(b) && eWin[p]! > tol && !dead.has(key);
+      if (!markE && !markH) continue;
+      const reqs: { err: number; dir: 'u' | 'w' }[] = [];
+      if (markH && list.length >= 3 && eAll[p]! > list[list.length - 3]! / 2) {
         dead.add(key);
         refusedNew++;
         refused.set(key, {
@@ -221,14 +274,25 @@ export function fitFill(F0: Heights, o: FitOptions, say: (line: string) => void)
           uSpan: ku[a + 1]! - ku[a]!,
           wSpan: kw[b + 1]! - kw[b]!,
         });
-        continue;
+      } else if (markH) reqs.push({ err: eAll[p]!, dir: ru[p]! >= rw[p]! ? 'u' : 'w' });
+      if (markE) {
+        reqs.push({ err: eE, dir: 'u' });
+        e2Marked++;
       }
-      const dir = ru[p]! >= rw[p]! ? 'u' : 'w';
-      want.push({
-        err: eAll[p]!,
-        dir,
-        t: dir === 'u' ? (ku[a]! + ku[a + 1]!) / 2 : (kw[b]! + kw[b + 1]!) / 2,
-      });
+      for (const r of reqs) {
+        if (st !== null && st.closed && r.dir === 'u') {
+          guardBlocked++;
+          guarded.push(
+            `${side} end, pass ${pass}: u mark of the closed end span blocked (error ${r.err.toExponential(2)}, pair ${b}, x ${where[p]!.x.toFixed(2)}, y ${where[p]!.y.toFixed(2)})`,
+          );
+          continue;
+        }
+        want.push({
+          err: r.err,
+          dir: r.dir,
+          t: r.dir === 'u' ? (ku[a]! + ku[a + 1]!) / 2 : (kw[b]! + kw[b + 1]!) / 2,
+        });
+      }
     }
     want.sort((x, y) => y.err - x.err);
     const insU: number[] = [];
@@ -267,11 +331,44 @@ export function fitFill(F0: Heights, o: FitOptions, say: (line: string) => void)
       insW: insW.length,
       ms: { data: t1 - t0, prep: sol.prep, solve: sol.solve, read: t3 - t2 },
       rows: sol.rows,
+      reserved: rsv,
+      ends: endPass,
+      e2Marked,
+      guardBlocked,
     });
     say(
       `pass ${pass}: ${plan.u.count} x ${plan.v.count} controls, ${d.lat.us.length} data; fit max ${L(pk.fit)}; held-out ${L(pk.held)}; authored ${L(pk.auth)}; x <= ${win}: ${L(pk.window)}; x > ${win}: ${L(pk.body)}; marked ${want.length}, refused now ${refusedNew}, cap-blocked ${blocked}; insert ${insU.length} U + ${insW.length} W pairs; ms data ${(t1 - t0).toFixed(0)} prep ${sol.prep.toFixed(0)} solve ${sol.solve.toFixed(0)} read ${(t3 - t2).toFixed(0)}; ${sol.rows}`,
     );
+    if (endPass !== null) {
+      const E = (r: EndPass): string =>
+        `${r.e2.toExponential(2)} (x ${r.x.toFixed(2)}, y ${r.y.toFixed(2)}; inside the corner zone ${r.e2In.toExponential(2)}), edge dz ${r.dz.toExponential(1)}, column ${r.col.toExponential(1)}, end span ${r.hU.toExponential(3)}`;
+      say(
+        `  E2 (limit ${limit}): nose ${E(endPass.nose)}; tail ${E(endPass.tail)}; closed ${endStates.nose.closed}/${endStates.tail.closed}; e2 marks ${e2Marked}, guard-blocked ${guardBlocked}${f9 ? '; F9 SIGNATURE, stop' : ''}`,
+      );
+    }
+    if (ends !== null)
+      say(
+        `  E2 along the tail edge, per W span from the tip (x of the largest point: E2): ${Array.from(
+          ends.tail.e2,
+          (e, b) => (Number.isNaN(e) ? '' : `${ends.tail.x[b]!.toFixed(2)}:${e.toExponential(1)}`),
+        )
+          .filter((s) => s !== '')
+          .slice(0, 16)
+          .join(' ')}`,
+      );
+    for (const [k, v] of Object.entries(rsv))
+      say(
+        `  reserved ${k}: largest residual ${v.max.toExponential(2)} at x ${v.x.toFixed(2)}, y ${v.y.toFixed(2)} (does not mark)`,
+      );
+    if (f9) {
+      stop = 'F9';
+      break;
+    }
     if (o.refine === false || (insU.length === 0 && insW.length === 0)) break;
+    if (o.end !== undefined) {
+      endStates.nose.split = insU.includes((ku[0]! + ku[1]!) / 2);
+      endStates.tail.split = insU.includes((ku[mu - 1]! + ku[mu]!) / 2);
+    }
 
     // insert (exact), carry the lineage: a child of a split pair opens a new generation
     const hist2 = new Map<string, number[]>();
@@ -309,5 +406,15 @@ export function fitFill(F0: Heights, o: FitOptions, say: (line: string) => void)
     forced.push(net);
     o.onPass?.(passes.length + e, net, true);
   }
-  return { net: formal, nu0, nw0, passes, refused: [...refused.values()], forced };
+  return {
+    net: formal,
+    nu0,
+    nw0,
+    passes,
+    refused: [...refused.values()],
+    forced,
+    stop,
+    e2Refused,
+    guarded,
+  };
 }

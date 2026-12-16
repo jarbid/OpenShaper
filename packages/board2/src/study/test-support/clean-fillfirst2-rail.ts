@@ -12,8 +12,23 @@ import { TRIM } from '../../params';
 import { lawsFromKeys, railsAlong } from '../../trim/keys';
 import { buildLoop } from '../../trim/loop';
 import { loopDefOf } from '../../trim/outline';
-import { MESH } from './clean-run';
+import { MESH, widthAt } from './clean-run';
 import type { BoardRun } from './clean-run';
+import { stationRange } from './clean-fillfirst2-rows';
+
+/** Plan points read from the authored side (spec 4 (b)): each station's line across the fill, and the end strips on a grid (moved here from rung 2a's test, unchanged). */
+export function authoredPointsOf(run: BoardRun): [number, number][] {
+  const [, x1] = stationRange(run);
+  const out: [number, number][] = [];
+  const across = (x: number, n: number): void => {
+    const wd = widthAt(run.rr.half.dense, x);
+    for (let k = 0; k <= n; k++) out.push([x, ((wd - 0.1) * k) / n]);
+  };
+  for (const s of run.board.stations) across(s.x, 120);
+  for (let x = 0.3; x <= 3; x += 0.05) across(x, 60);
+  for (let x = x1 - 1; x <= run.to; x += 0.1) across(x, 60);
+  return out;
+}
 
 export interface Near {
   /** Plan distance to the outline (cm), the nearest outline point and the index of the segment's first vertex. */
