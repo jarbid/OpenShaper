@@ -68,7 +68,7 @@ const NOISE = /* glsl */ `
       // Glassed foam: faint foam grain, and the wooden stringer showing through the
       // resin as a soft band along Y = 0.
       float cell = foamCell(p);
-      float band = 1.0 - smoothstep(0.28, 0.5, abs(p.y));
+      float band = 1.0 - smoothstep(0.12, 0.24, abs(p.y));
       vec3 wood = vec3(0.62, 0.43, 0.24);
       if (band > 0.0) {
         float ring = fbm(vec2(p.x * 0.35, p.y * 22.0 + p.z * 3.0), 22.0);
@@ -97,41 +97,39 @@ const NOISE = /* glsl */ `
       vec3 railCol = vec3(0.0);
       float streak = 0.5;
       float streakR = 0.5;
+      // Grain melts into a flat colour with distance and at grazing angles (where
+      // the pixel footprint on the surface grows).
+      float grain = 1.0 - smoothstep(0.03, 0.16, gPx);
 
       // The skin and rail paths are each the same across a whole face, so only the
       // blend zone pays for both.
       if (skin > 0.001) {
-        // Planks centred on the stringer line, each a little different in tone, with
-        // end joints every ~1.2 m at a per-plank offset.
+        // Full-length planks centred on the stringer line, each only a hair different
+        // in tone. No end joints: a plank runs tail to nose.
         float plankW = 15.0;
         float u = (p.y + plankW * 0.5) / plankW;
         float plank = floor(u);
         float edge = min(fract(u), 1.0 - fract(u));
-        float jointAt = hash21(vec2(plank, 7.0)) * 120.0;
-        float jointU = (p.x + jointAt) / 120.0;
-        float seg = floor(jointU);
-        float tone = hash21(vec2(plank, seg));
+        float tone = hash21(vec2(plank, 3.0));
         streak = fbm(vec2(p.x * 0.12 + plank * 5.3, p.y * 5.0), 5.0);
         float fine = vn(vec2(p.x * 0.5, p.y * 38.0), 38.0);
-        skinCol = paulownia * (0.90 + 0.18 * tone) * (0.88 + 0.24 * streak) * (0.95 + 0.10 * fine);
-        // Seams are at least ~1.5 px wide, so they stay lines instead of crawling.
-        float seamW = max(0.012, 1.5 * gPx / plankW);
-        float jointW = max(0.004, 1.5 * gPx / 120.0);
+        skinCol = paulownia * (0.97 + 0.05 * tone) * (1.0 + grain * 0.16 * (streak - 0.5)) * (1.0 + grain * 0.08 * (fine - 0.5));
+        // Hairline seam, about 1 px wide and faint.
+        float seamW = max(0.004, 1.0 * gPx / plankW);
         float plankSeam = 1.0 - smoothstep(0.0, seamW, edge);
-        float jointSeam = 1.0 - smoothstep(0.0, jointW, min(fract(jointU), 1.0 - fract(jointU)));
-        skinCol *= 1.0 - 0.32 * plankSeam - 0.18 * jointSeam;
+        skinCol *= 1.0 - 0.16 * plankSeam;
       }
       if (skin < 0.999) {
         // Rails: one plank, grain along X, no seams.
         streakR = fbm(vec2(p.x * 0.12 + 41.0, p.z * 5.0), 5.0);
         float fineR = vn(vec2(p.x * 0.5, p.z * 38.0), 38.0);
-        railCol = paulownia * (0.88 + 0.24 * streakR) * (0.95 + 0.10 * fineR);
+        railCol = paulownia * (1.0 + grain * 0.16 * (streakR - 0.5)) * (1.0 + grain * 0.08 * (fineR - 0.5));
       }
 
       // A faint line where the 6 mm skin meets the rail strip.
       float skinEdge = 1.0 - smoothstep(0.0, 0.06, abs(abs(n.z) - 0.6));
       vec3 wood = mix(railCol, skinCol, skin) * (1.0 - 0.14 * skinEdge);
-      gPatternRough = (mix(streakR, streak, skin) - 0.5) * 0.05;
+      gPatternRough = (mix(streakR, streak, skin) - 0.5) * 0.05 * grain;
       return wood;
     }
     if (uPattern == 5) {
