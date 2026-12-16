@@ -46,3 +46,16 @@ export const CLEAN_BUDGET = {
    */
   endThickness: 0.03,
 } as const;
+
+/**
+ * The one-time conversion of a template or imported board to the clean surface
+ * (docs/design/one-time-conversion-plan.md, section 2). Owner-confirmed 2026-12-16:
+ * "0.3 cm max and 0.1 cm typical". It is a separate budget, not a loosening of CLEAN_BUDGET: the
+ * engine's own checks (joins, curvature, flips) keep CLEAN_BUDGET's G1/G2 limits.
+ */
+export const CONVERSION_BUDGET = {
+  /** Largest deviation of the converted surface from the original board anywhere, cm (3 mm). */
+  maxDeviation: 0.3,
+  /** Typical deviation (the 95th percentile of the samples), cm (1 mm). */
+  typicalDeviation: 0.1,
+} as const;

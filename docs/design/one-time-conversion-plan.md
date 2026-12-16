@@ -9,9 +9,9 @@ Status: a plan, replacing the run-time-fit route in `fast-track.md` sections 3 t
 - **Engine** is everything after: edits move controls or laws of the clean surface directly; viewer, specs, 2D, STEP and tap-a-patch read that one surface. Nothing in the engine reads the old authored panel.
 - Edits keep one surface definition. Geometry edited = exported.
 
-## 2. Tolerance (P, owner to confirm the number)
+## 2. Tolerance (owner-confirmed 2026-12-16: 0.3 cm max, 0.1 cm typical)
 
-"A few mm" is read as: conversion deviation from the original at most 0.3 cm everywhere, typically below 0.1 cm; every join G2 except designed creases; curvature smooth (no sign flips, no spikes) judged by the existing measured checks. These are looser than CLEAN_BUDGET (0.005 cm curve fit, 0.03 cm end thickness), and the budget file is NOT changed until the owner confirms. A: the measured end steps (4e-3 to 3e-2 cm) and nose gap (about 5.8e-2 cm) already sit well inside this, so the end-treatment work (E2 rule, row 1b) stops being a blocker.
+"A few mm" is read as: conversion deviation from the original at most 0.3 cm everywhere, typically below 0.1 cm; every join G2 except designed creases; curvature smooth (no sign flips, no spikes) judged by the existing measured checks. These are looser than CLEAN_BUDGET (0.005 cm curve fit, 0.03 cm end thickness), and they live as a separate `CONVERSION_BUDGET` beside `CLEAN_BUDGET` (maxDeviation 0.3, typicalDeviation 0.1 as the 95th percentile); `CLEAN_BUDGET` itself is unchanged. A: the measured end steps (4e-3 to 3e-2 cm) and nose gap (about 5.8e-2 cm) already sit well inside this, so the end-treatment work (E2 rule, row 1b) stops being a blocker.
 
 ## 3. Steps
 
@@ -31,6 +31,6 @@ Status: a plan, replacing the run-time-fit route in `fast-track.md` sections 3 t
 
 ## 5. Owner calls this plan needs
 
-1. The tolerance number (section 2): 0.3 cm max and 0.1 cm typical, or other.
+1. (Answered 2026-12-16: 0.3 cm max, 0.1 cm typical.)
 2. Plan edits (outline, band, tuck) move knots: exact rebuild with visible latency in a worker, or a coarser preview.
 3. The nose gap and bottom-map flips are handled by section 2 and step 2, not by owner choice, unless the report says otherwise.
