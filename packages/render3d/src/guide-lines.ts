@@ -87,3 +87,54 @@ export function activeGuideKey(
   }
   return key;
 }
+
+/** Bounding box of a station's ring(s), in board cm. */
+export interface StationExtent {
+  /** Station position along the board. */
+  x: number;
+  yMin: number;
+  yMax: number;
+  zMin: number;
+  zMax: number;
+  yMid: number;
+  zMid: number;
+  /** Rail-to-rail width at the station (across every lobe of a notched tail). */
+  width: number;
+  /** Deck-to-bottom thickness at the station. */
+  depth: number;
+}
+
+/**
+ * The extent of a drawn ring: what the cutting plane is sized to and what the width
+ * and thickness badges read. Null for a ring with no points.
+ */
+export function stationExtent(line: GuideLine): StationExtent | null {
+  let yMin = Infinity;
+  let yMax = -Infinity;
+  let zMin = Infinity;
+  let zMax = -Infinity;
+  let sumX = 0;
+  let n = 0;
+  for (const path of line.paths) {
+    for (const [px, py, pz] of path) {
+      yMin = Math.min(yMin, py);
+      yMax = Math.max(yMax, py);
+      zMin = Math.min(zMin, pz);
+      zMax = Math.max(zMax, pz);
+      sumX += px;
+      n++;
+    }
+  }
+  if (n === 0) return null;
+  return {
+    x: sumX / n,
+    yMin,
+    yMax,
+    zMin,
+    zMax,
+    yMid: (yMin + yMax) / 2,
+    zMid: (zMin + zMax) / 2,
+    width: yMax - yMin,
+    depth: zMax - zMin,
+  };
+}

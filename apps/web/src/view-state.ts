@@ -158,6 +158,8 @@ const sanitizeView3D = (v: unknown): View3DSettings | undefined => {
     meshQuality: oneOf(o.meshQuality, QUALITY_3D, d.meshQuality),
     showStringer: bool(o.showStringer, d.showStringer),
     showSections: bool(o.showSections, d.showSections),
+    showFins: bool(o.showFins, d.showFins),
+    showStationDims: bool(o.showStationDims, d.showStationDims),
   };
 };
 

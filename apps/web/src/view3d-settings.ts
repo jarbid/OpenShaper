@@ -26,13 +26,17 @@ export const MODE_3D: { value: Board3DMode; label: string }[] = [
 export const LIGHTING_3D: { value: LightingPreset; label: string }[] = [
   { value: 'studio', label: 'Studio' },
   { value: 'shaping-bay', label: 'Shaping bay' },
-  { value: 'neutral', label: 'Neutral' },
+  { value: 'neutral', label: 'Studio soft' },
+  { value: 'outdoor', label: 'Sunset' },
 ];
 
 export const MATERIAL_3D: { value: MaterialPreset; label: string }[] = [
-  { value: 'gloss', label: 'Glassed gloss' },
+  { value: 'gloss', label: 'Gloss polish' },
+  { value: 'matte', label: 'Sanded PU' },
   { value: 'foam', label: 'Raw foam' },
-  { value: 'matte', label: 'Matte' },
+  { value: 'timber', label: 'Cedar / paulownia' },
+  { value: 'carbon', label: 'Carbon rails' },
+  { value: 'clay', label: 'Clay' },
 ];
 
 export const ANALYSIS_3D: { value: AnalysisMode; label: string }[] = [
@@ -69,6 +73,10 @@ export interface View3DSettings {
   showStringer: boolean;
   /** Draw a ring at every real cross-section, the active one highlighted. */
   showSections: boolean;
+  /** Draw the fins. */
+  showFins: boolean;
+  /** Width and thickness badges at the active cross-section. */
+  showStationDims: boolean;
 }
 
 export const DEFAULT_VIEW_3D: View3DSettings = {
@@ -80,4 +88,6 @@ export const DEFAULT_VIEW_3D: View3DSettings = {
   meshQuality: 'standard',
   showStringer: false,
   showSections: false,
+  showFins: true,
+  showStationDims: false,
 };

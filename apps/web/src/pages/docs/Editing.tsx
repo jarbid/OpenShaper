@@ -106,9 +106,19 @@ export default function DocsEditing() {
           <Term name="Sections">
             A red ring around the board at every cross-section, with the station you are currently
             editing drawn in cyan. Useful for judging whether your stations are spaced sensibly, and
-            for seeing which one a change belongs to.
+            for seeing which one a change belongs to. The active ring also shows through the hull as
+            a faint ghost, with a translucent cutting plane at the station. Turn on{' '}
+            <strong>Dims</strong> to label its width and thickness in your display unit.
           </Term>
         </Terms>
+        <p>
+          The lighting menu offers Studio, Shaping bay (long tubes down the blank, so bumps and flat
+          spots show as kinks in the reflection), Studio soft and Sunset. All of them are built in
+          the browser, so the 3D view works offline. The material menu adds sanded, cedar/paulownia,
+          carbon-rail and clay finishes. <strong>Sight nose</strong>, <strong>Sight tail</strong>,{' '}
+          <strong>Station</strong> and <strong>3/4</strong> fly the camera to a shaper's-eye view;
+          the view cube eases the same way. The selected fin gets a cyan outline.
+        </p>
         <p>
           The lines are computed from the same surface the mesh is built from, so they sit on the
           board rather than floating near it. Both toggles are remembered between sessions, along

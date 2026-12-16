@@ -1,6 +1,6 @@
-import type { BezierBoard } from '@openshaper/kernel';
+import { getLength, getMaxWidth, type BezierBoard } from '@openshaper/kernel';
 import type { BoardState } from '@openshaper/store';
-import { GizmoHelper, OrbitControls } from '@react-three/drei';
+import { ContactShadows, GizmoHelper, OrbitControls } from '@react-three/drei';
 import { Canvas, useThree, type ThreeEvent } from '@react-three/fiber';
 import {
   memo,
@@ -10,20 +10,30 @@ import {
   useState,
   useSyncExternalStore,
   type ComponentRef,
+  type MutableRefObject,
 } from 'react';
 import {
+  ACESFilmicToneMapping,
   BufferGeometry,
   DoubleSide,
   OrthographicCamera,
   Quaternion,
   ShaderMaterial,
+  SRGBColorSpace,
   Vector3,
 } from 'three';
 import type { StoreApi } from 'zustand/vanilla';
 import { boardSpan, meshToGeometry, tessellateAsync } from './geometry';
 import { BoardViewcube } from './BoardViewcube';
 import { orthographicZoomFor, upForViewDirection } from './view-framing';
+import { CameraRig, type CameraCommand, type FlyTo } from './CameraRig';
 import { Fins3D } from './Fins3D';
+import { StudioDirectLights, StudioEnvironment, RigExposure } from './StudioLights';
+import { SurfaceMaterial } from './SurfaceMaterial';
+import { STUDIO_RIGS, backdropCss, type LightingPreset } from './studio-presets';
+import type { MaterialPreset } from './surface-presets';
+import { useBoardOffset } from './use-board-offset';
+import { useSettled } from './use-settled';
 import { Guides3D } from './Guides3D';
 import { RefPoints3D } from './RefPoints3D';
 import {
@@ -34,10 +44,7 @@ import {
 
 /** How the board surface is drawn. */
 export type Board3DMode = 'shaded' | 'wireframe' | 'shaded-wire' | 'normals';
-/** Lighting rig. `shaping-bay` mimics a shaper's side-lit room (raking rail shadows). */
-export type LightingPreset = 'studio' | 'shaping-bay' | 'neutral';
-/** Surface material look. */
-export type MaterialPreset = 'foam' | 'gloss' | 'matte';
+export type { LightingPreset, MaterialPreset };
 /** Surface-analysis overlay (replaces the shaded material). */
 export type AnalysisMode = 'none' | 'zebra' | 'curvature' | 'slope';
 
@@ -46,6 +53,9 @@ export interface CameraPose {
   position: [number, number, number];
   target: [number, number, number];
 }
+
+export type { CameraCommand } from './CameraRig';
+export type { CameraPresetId } from './camera-presets';
 
 export interface Board3DViewProps {
   store: StoreApi<BoardState>;
@@ -71,6 +81,17 @@ export interface Board3DViewProps {
   showSections?: boolean;
   /** Board-length position of the active cross-section, drawn in cyan. */
   activeSectionX?: number | null;
+  /** Draw the fins (defaults to true). */
+  showFins?: boolean;
+  /** Width/thickness badges at the active station (needs `formatLength`; defaults to false). */
+  showStationDims?: boolean;
+  /**
+   * Formats a length in cm in the editor's display unit, for the station badges. This
+   * package never picks a unit itself, so without it no badge is drawn.
+   */
+  formatLength?: (cm: number) => string;
+  /** Fly the camera to a preset; a new `id` re-runs the same preset. */
+  cameraCommand?: CameraCommand | null;
   /** Draw the board's reference points on the hull (defaults to false). */
   showRefPoints?: boolean;
   /** Gap (cm) reference points are judged against, for their colour; omitted = plain. */
@@ -249,7 +270,13 @@ function ObjectCenteredNavigation({
  * through R3F context (and so still re-render it). Without this, every board edit
  * re-rendered the view cube's 20 hit areas through a fresh `snapToView`.
  */
-const BoardGizmo = memo(function BoardGizmo({ lineColor }: { lineColor: string }) {
+const BoardGizmo = memo(function BoardGizmo({
+  lineColor,
+  flyRef,
+}: {
+  lineColor: string;
+  flyRef: MutableRefObject<FlyTo | null>;
+}) {
   const { camera, controls, invalidate } = useThree();
   const fallbackTarget = useMemo(() => new Vector3(), []);
 
@@ -268,8 +295,15 @@ const BoardGizmo = memo(function BoardGizmo({ lineColor }: { lineColor: string }
     if (!direction?.lengthSq()) return null;
     direction.normalize();
 
+    const up = upForViewDirection(direction);
+    const fly = flyRef.current;
+    if (fly) {
+      // Eased flight (CameraRig); the final pose is the same as the old instant snap.
+      fly([direction.x, direction.y, direction.z], up);
+      return null;
+    }
     camera.position.copy(target).addScaledVector(direction, radius);
-    camera.up.set(...upForViewDirection(direction));
+    camera.up.set(...up);
     camera.lookAt(target);
     orbit?.update();
     invalidate();
@@ -288,13 +322,6 @@ const BoardGizmo = memo(function BoardGizmo({ lineColor }: { lineColor: string }
     </GizmoHelper>
   );
 });
-
-/** Background color per lighting preset (dark room makes side-lit rails pop). */
-const BACKGROUND: Record<LightingPreset, string> = {
-  studio: '#0A1424',
-  'shaping-bay': '#06101A',
-  neutral: '#14233A',
-};
 
 // --- analysis shader (zebra / curvature / slope) ---------------------------
 
@@ -358,76 +385,6 @@ const ANALYSIS_FREQ: Record<Exclude<AnalysisMode, 'none'>, number> = {
   slope: 1.0,
 };
 
-/** Light rig for the given preset, scaled to the board span. */
-function Lights({ preset, span }: { preset: LightingPreset; span: number }) {
-  if (preset === 'shaping-bay') {
-    // Side lighting: grazing light from both rails in a dark room, plus a faint
-    // fill, so subtle high/low spots cast shadows along the rail — the way a
-    // shaper reads contours in a side-lit bay.
-    return (
-      <>
-        <ambientLight intensity={0.06} />
-        <directionalLight position={[0, span, span * 0.16]} intensity={1.5} />
-        <directionalLight position={[0, -span, span * 0.16]} intensity={1.5} />
-        <directionalLight position={[span * 0.5, 0, span * 0.08]} intensity={0.2} />
-      </>
-    );
-  }
-  if (preset === 'neutral') {
-    return (
-      <>
-        <hemisphereLight args={['#ffffff', '#9a9a9a', 0.9]} />
-        <ambientLight intensity={0.5} />
-        <directionalLight position={[span, span, span]} intensity={0.5} />
-      </>
-    );
-  }
-  // studio (default)
-  return (
-    <>
-      <hemisphereLight args={['#cfd6e4', '#0F1C30', 0.55]} />
-      <ambientLight intensity={0.35} />
-      <directionalLight position={[span, -span, span * 1.5]} intensity={1.1} />
-      <directionalLight position={[-span, span, span]} intensity={0.4} />
-    </>
-  );
-}
-
-/** Standard material for a surface preset. */
-function SurfaceMaterial({
-  preset,
-  color,
-  wireframe,
-}: {
-  preset: MaterialPreset;
-  color: string;
-  wireframe: boolean;
-}) {
-  if (preset === 'gloss') {
-    return (
-      <meshPhysicalMaterial
-        color={color}
-        roughness={0.15}
-        metalness={0.0}
-        clearcoat={1.0}
-        clearcoatRoughness={0.12}
-        side={DoubleSide}
-        wireframe={wireframe}
-      />
-    );
-  }
-  // foam = matte off-white-ish high roughness; matte = mid roughness.
-  return (
-    <meshStandardMaterial
-      color={color}
-      roughness={preset === 'foam' ? 0.95 : 0.7}
-      metalness={0.0}
-      side={DoubleSide}
-      wireframe={wireframe}
-    />
-  );
-}
-
 function BoardMesh({
   board,
   mode,
@@ -435,6 +392,7 @@ function BoardMesh({
   color,
   analysis,
   targetFaceSize,
+  lighting,
 }: {
   board: BezierBoard;
   mode: Board3DMode;
@@ -442,6 +400,7 @@ function BoardMesh({
   color: string;
   analysis: AnalysisMode;
   targetFaceSize: number;
+  lighting: LightingPreset;
 }) {
   // Tessellation runs in a worker; while a new mesh computes we keep showing the
   // previous geometry so dragging control points stays smooth. A superseded board's
@@ -484,6 +443,10 @@ function BoardMesh({
   }, [analysis]);
   useEffect(() => () => analysisMaterial.dispose(), [analysisMaterial]);
 
+  // The baked contact shadow is rebuilt only once the hull has settled: it allocates
+  // two render targets, which a control-point drag must not do on every move.
+  const settledGeometry = useSettled(geometry, 250);
+
   if (!geometry) return null;
 
   // Analysis overlay replaces the lit surface entirely.
@@ -501,11 +464,33 @@ function BoardMesh({
     );
   }
 
+  const floor = settledGeometry?.boundingBox;
+  const height = floor ? floor.max.z - floor.min.z : 0;
   return (
     <>
       <mesh geometry={geometry} castShadow receiveShadow>
-        <SurfaceMaterial preset={material} color={color} wireframe={mode === 'wireframe'} />
+        <SurfaceMaterial
+          preset={material}
+          color={color}
+          wireframe={mode === 'wireframe'}
+          length={getLength(board)}
+          width={getMaxWidth(board)}
+        />
       </mesh>
+      {settledGeometry && floor && (
+        // drei's shadow plane faces +Y; the board's up is +Z, so stand it up on the floor.
+        <group position={[0, 0, floor.min.z - 0.5]} rotation={[Math.PI / 2, 0, 0]}>
+          <ContactShadows
+            key={settledGeometry.uuid}
+            frames={1}
+            opacity={STUDIO_RIGS[lighting].contactOpacity}
+            blur={2.4}
+            scale={getLength(board) * 1.5}
+            far={height * 2 + 2}
+            resolution={512}
+          />
+        </group>
+      )}
       {/* Shaded + an overlaid wireframe: a second pass in a contrasting color. */}
       {mode === 'shaded-wire' && (
         <mesh geometry={geometry}>
@@ -514,6 +499,26 @@ function BoardMesh({
       )}
     </>
   );
+}
+
+/**
+ * Hosts the camera rig with the hull's centre, so the `station` preset can target a
+ * board-cm station on the centred hull. Read from the same cached tessellation as the
+ * hull, so it never disagrees with it.
+ */
+function PresetRig({
+  board,
+  targetFaceSize,
+  command,
+  flyRef,
+}: {
+  board: BezierBoard;
+  targetFaceSize: number;
+  command: CameraCommand | null;
+  flyRef: MutableRefObject<FlyTo | null>;
+}) {
+  const placed = useBoardOffset(board, targetFaceSize);
+  return <CameraRig command={command} centerX={placed ? -placed.offset[0] : 0} flyRef={flyRef} />;
 }
 
 /** Orbitable 3D view of the board, meshed from the kernel tessellation. */
@@ -530,6 +535,10 @@ export function Board3DView({
   showStringer = false,
   showSections = false,
   activeSectionX = null,
+  showFins = true,
+  showStationDims = false,
+  formatLength,
+  cameraCommand = null,
   showRefPoints = false,
   refTolerance,
   initialCamera,
@@ -539,6 +548,8 @@ export function Board3DView({
   const board = useSyncExternalStore(store.subscribe, () => store.getState().board);
   const refPoints = useSyncExternalStore(store.subscribe, () => store.getState().refPoints);
   const selectedRef = useSyncExternalStore(store.subscribe, () => store.getState().selectedRef);
+  const selectedFin = useSyncExternalStore(store.subscribe, () => store.getState().selectedFin);
+  const flyRef = useRef<FlyTo | null>(null);
   const span = board ? boardSpan(board) : 200;
   const d = span * 1.1;
   const resolved: Board3DMode = mode ?? 'shaded';
@@ -546,7 +557,17 @@ export function Board3DView({
   const [flipHovered, setFlipHovered] = useState(false);
 
   return (
-    <div className={className} style={{ width: '100%', height: '100%', position: 'relative' }}>
+    <div
+      className={className}
+      // The canvas is transparent: the cyclorama is plain CSS behind it, so it costs
+      // no GPU and a theme change needs no scene rebuild.
+      style={{
+        width: '100%',
+        height: '100%',
+        position: 'relative',
+        background: backdropCss(lighting),
+      }}
+    >
       <Canvas
         // Render only when something changed, not 60 times a second while idle.
         // R3F invalidates on every prop/state change in the scene and drei's
@@ -555,6 +576,12 @@ export function Board3DView({
         // invalidate() themselves.
         frameloop="demand"
         dpr={[1, 2]}
+        // Soft shadow maps for the key light; the contact shadow is baked separately.
+        shadows="percentage"
+        gl={{ antialias: true, alpha: true, toneMapping: ACESFilmicToneMapping }}
+        onCreated={({ gl }) => {
+          gl.outputColorSpace = SRGBColorSpace;
+        }}
         orthographic
         camera={{
           position: initialCamera?.position ?? [0, -d, d * 0.45],
@@ -564,8 +591,9 @@ export function Board3DView({
         }}
       >
         <OrthographicFit span={span} />
-        <color attach="background" args={[BACKGROUND[lighting]]} />
-        <Lights preset={lighting} span={span} />
+        <RigExposure preset={lighting} />
+        <StudioEnvironment preset={lighting} />
+        <StudioDirectLights preset={lighting} span={span} />
         {board && (
           <BoardMesh
             board={board}
@@ -574,10 +602,16 @@ export function Board3DView({
             color={color}
             analysis={analysis}
             targetFaceSize={targetFaceSize}
+            lighting={lighting}
           />
         )}
-        {board && board.fins.setup !== 'none' && (
-          <Fins3D board={board} targetFaceSize={targetFaceSize} color={finColor} />
+        {board && showFins && board.fins.setup !== 'none' && (
+          <Fins3D
+            board={board}
+            targetFaceSize={targetFaceSize}
+            color={finColor}
+            selectedIndex={selectedFin}
+          />
         )}
         {board && showRefPoints && refPoints.length > 0 && (
           <RefPoints3D
@@ -595,6 +629,7 @@ export function Board3DView({
             showStringer={showStringer}
             showSections={showSections}
             activeSectionX={activeSectionX}
+            formatLength={showStationDims ? formatLength : undefined}
           />
         )}
         <ObjectCenteredNavigation
@@ -602,7 +637,15 @@ export function Board3DView({
           onCameraChange={onCameraChange}
           flipViewSequence={flipViewSequence}
         />
-        <BoardGizmo lineColor={viewCubeLineColor} />
+        {board && (
+          <PresetRig
+            board={board}
+            targetFaceSize={targetFaceSize}
+            command={cameraCommand}
+            flyRef={flyRef}
+          />
+        )}
+        <BoardGizmo lineColor={viewCubeLineColor} flyRef={flyRef} />
       </Canvas>
       <button
         type="button"

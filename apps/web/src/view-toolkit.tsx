@@ -18,6 +18,7 @@ import {
   type EditorOverlays,
   type SectionMarker,
 } from '@openshaper/render2d';
+import type { CameraPresetId } from '@openshaper/render3d';
 import type { SplineTarget } from '@openshaper/store';
 import {
   Button,
@@ -310,6 +311,14 @@ export function OverlayToggle({
 
 // --- 3D appearance controls ------------------------------------------------
 
+/** One-click camera moves: sight down the blank from either end, or back to the 3/4 view. */
+const CAMERA_SHORTCUTS: { preset: CameraPresetId; label: string; title: string }[] = [
+  { preset: 'sight-nose', label: 'Sight nose', title: 'Look from the nose down the board' },
+  { preset: 'sight-tail', label: 'Sight tail', title: 'Look from the tail down the board' },
+  { preset: 'station', label: 'Station', title: 'Frame the active cross-section' },
+  { preset: 'hero', label: '3/4', title: 'Reset to the 3/4 view' },
+];
+
 /**
  * 3D appearance + analysis controls. `compact` (quad view) shows render mode,
  * lighting, the section toggle, analysis, and mesh quality; the full 3D view also
@@ -318,10 +327,13 @@ export function OverlayToggle({
 export function ThreeDControls({
   settings,
   onChange,
+  onCameraPreset,
   compact = false,
 }: {
   settings: View3DSettings;
   onChange: (patch: Partial<View3DSettings>) => void;
+  /** Fly the 3D camera to a preset; omitted, the sightline buttons are not drawn. */
+  onCameraPreset?: (preset: CameraPresetId) => void;
   compact?: boolean;
 }) {
   const set = onChange;
@@ -363,8 +375,26 @@ export function ThreeDControls({
       >
         Sections
       </Button>
+      <Button
+        size="sm"
+        variant={settings.showFins ? 'secondary' : 'ghost'}
+        onClick={() => set({ showFins: !settings.showFins })}
+        title="Show or hide the fins"
+        aria-label="Show fins in 3D"
+        aria-pressed={settings.showFins}
+      >
+        Fins
+      </Button>
       {!compact && (
         <>
+          <Button
+            size="sm"
+            variant={settings.showStationDims ? 'secondary' : 'ghost'}
+            onClick={() => set({ showStationDims: !settings.showStationDims })}
+            title="Label the active cross-section's width and thickness (needs Sections)"
+          >
+            Dims
+          </Button>
           <Sel
             value={settings.material}
             onChange={(material) => set({ material })}
@@ -392,6 +422,21 @@ export function ThreeDControls({
         options={QUALITY_3D}
         title="Mesh quality"
       />
+      {onCameraPreset && (
+        <div className="flex gap-1" role="group" aria-label="Camera sightlines">
+          {CAMERA_SHORTCUTS.map((c) => (
+            <Button
+              key={c.preset}
+              size="sm"
+              variant="ghost"
+              onClick={() => onCameraPreset(c.preset)}
+              title={c.title}
+            >
+              {c.label}
+            </Button>
+          ))}
+        </div>
+      )}
     </div>
   );
 }

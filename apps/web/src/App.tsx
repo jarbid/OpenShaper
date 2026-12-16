@@ -15,7 +15,7 @@ import {
   type Spline,
 } from '@openshaper/kernel';
 import { type EditorOverlays, type SimilarityParams } from '@openshaper/render2d';
-import type { Board3DViewProps } from '@openshaper/render3d';
+import type { Board3DViewProps, CameraCommand, CameraPresetId } from '@openshaper/render3d';
 import { selectSpecs } from '@openshaper/store';
 import {
   BottomSheet,
@@ -79,6 +79,7 @@ import { clearRecentBoards, getRecentBoards, recordRecentBoard } from './recent-
 import {
   DEFAULT_LENGTH_UNIT,
   fmtDimsHeadline,
+  fmtLen,
   fmtVol,
   LENGTH_UNITS,
   lengthUnitByKey,
@@ -501,6 +502,8 @@ function AppShell() {
     () => readRaw('bs.lengthUnit') ?? DEFAULT_LENGTH_UNIT.key,
   );
   const units = lengthUnitByKey(unitKey);
+  // Stable between renders so the memoised 3D pane is not re-rendered by every drag move.
+  const formatLength3d = useCallback((cm: number) => fmtLen(cm, units), [units]);
   useEffect(() => {
     writeRaw('bs.lengthUnit', unitKey);
   }, [unitKey]);
@@ -644,6 +647,19 @@ function AppShell() {
   // The active station's length position. Derived unconditionally — the toggle
   // governs whether the guide is drawn, not whether the position is known.
   const activeSectionX = board ? (board.crossSections[clampedCs]?.position ?? null) : null;
+
+  // Camera presets are commands, not settings: a fresh id each click, never persisted.
+  // `station` frames the active cross-section.
+  const [cameraCommand, setCameraCommand] = useState<CameraCommand | null>(null);
+  const flyCamera = useCallback(
+    (preset: CameraPresetId) =>
+      setCameraCommand((c) => ({
+        id: (c?.id ?? 0) + 1,
+        preset,
+        stationX: preset === 'station' ? activeSectionX : null,
+      })),
+    [activeSectionX],
+  );
 
   // Real cross-sections (skip the nose/tail dummies) as pickable outline markers.
   const sectionMarkers = board
@@ -1390,6 +1406,10 @@ function AppShell() {
       targetFaceSize={faceSizeFor(view3d.meshQuality)}
       showStringer={view3d.showStringer}
       showSections={view3d.showSections}
+      showFins={view3d.showFins}
+      showStationDims={view3d.showStationDims}
+      formatLength={formatLength3d}
+      cameraCommand={cameraCommand}
       activeSectionX={activeSectionX}
       showRefPoints={refPointsShown}
       refTolerance={refTolerance}
@@ -1440,7 +1460,12 @@ function AppShell() {
             {titleControl ?? (
               <ViewToggleTitle onDoubleClick={() => selectView('3d')}>3D</ViewToggleTitle>
             )}
-            <ThreeDControls settings={view3d} onChange={patchView3d} compact />
+            <ThreeDControls
+              settings={view3d}
+              onChange={patchView3d}
+              onCameraPreset={flyCamera}
+              compact
+            />
           </ViewPaneHeader>
           <PanelBody className="min-h-0 flex-1 p-0">{threeDPane}</PanelBody>
         </Panel>
@@ -1719,7 +1744,11 @@ function AppShell() {
                     drag to orbit • scroll to zoom
                   </span>
                 </div>
-                <ThreeDControls settings={view3d} onChange={patchView3d} />
+                <ThreeDControls
+                  settings={view3d}
+                  onChange={patchView3d}
+                  onCameraPreset={flyCamera}
+                />
               </ViewPaneHeader>
               <PanelBody className="min-h-0 flex-1 p-0">{threeDPane}</PanelBody>
             </Panel>
