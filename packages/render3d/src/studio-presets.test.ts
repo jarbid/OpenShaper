@@ -31,25 +31,18 @@ describe('studio rigs', () => {
     }
   });
 
-  it('both shaping bays run two long strips parallel to the stringer, either side of it', () => {
-    for (const id of ['shaping-bay', 'shaping-bay-grey'] as const) {
-      const strips = STUDIO_RIGS[id].panels.filter(
-        (p) => p.scale[0] >= 14 && p.scale[1] <= 0.5 && p.intensity >= 4,
-      );
-      expect(strips, id).toHaveLength(2);
-      const [a, b] = strips;
-      expect(a!.position[1]).toBeCloseTo(-b!.position[1], 12); // mirrored about Y = 0
-      expect(a!.position[0]).toBe(0); // centred along the board
-    }
+  it('the shaping bay runs two long strips parallel to the stringer, either side of it', () => {
+    const strips = STUDIO_RIGS['shaping-bay'].panels.filter(
+      (p) => p.scale[0] >= 14 && p.scale[1] <= 0.5 && p.intensity >= 4,
+    );
+    expect(strips).toHaveLength(2);
+    const [a, b] = strips;
+    expect(a!.position[1]).toBeCloseTo(-b!.position[1], 12); // mirrored about Y = 0
+    expect(a!.position[0]).toBe(0); // centred along the board
   });
 
-  it('the two shaping bays differ only in wall colour, and share the common backdrop', () => {
-    const blue = STUDIO_RIGS['shaping-bay'];
-    const grey = STUDIO_RIGS['shaping-bay-grey'];
-    expect(grey.panels).toEqual(blue.panels);
-    expect(grey.dome.horizon).not.toBe(blue.dome.horizon);
-    expect(grey.backdrop).toEqual(blue.backdrop);
-    expect(blue.backdrop).toEqual(STUDIO_RIGS.studio.backdrop);
+  it('the shaping bay shares the common backdrop with the studio rig', () => {
+    expect(STUDIO_RIGS['shaping-bay'].backdrop).toEqual(STUDIO_RIGS.studio.backdrop);
   });
 
   it('the studio rig carries the warm key, cool rim and floor bounce of the spec', () => {

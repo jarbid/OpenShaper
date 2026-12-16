@@ -14,11 +14,10 @@
  */
 
 /**
- * Lighting rig. `shaping-bay` (blue walls) and `shaping-bay-grey` (charcoal walls) model a
- * narrow shaping room: dark walls, a pale dusty floor and two LED strips along the side
+ * Lighting rig. `shaping-bay` models a narrow shaping room: dark walls, a pale dusty floor and two LED strips along the side
  * benches, parallel to the board.
  */
-export type LightingPreset = 'studio' | 'shaping-bay' | 'shaping-bay-grey' | 'neutral' | 'outdoor';
+export type LightingPreset = 'studio' | 'shaping-bay' | 'neutral' | 'outdoor';
 
 export interface PanelSpec {
   form: 'rect' | 'circle';
@@ -80,7 +79,7 @@ const bayStrip = (y: number): PanelSpec => ({
   scale: [18, 0.5],
 });
 
-/** The room itself, shared by both wall colours: only the walls and backdrop differ. */
+/** The shaping room: dark blue walls, a dim ceiling and a pale dusty floor. */
 const shapingBay = (wall: string, ceiling: string): StudioRig => ({
   exposure: 0.95,
   // The same cyclorama as the other rigs: only the lighting changes, not the backdrop.
@@ -107,7 +106,6 @@ const shapingBay = (wall: string, ceiling: string): StudioRig => ({
 
 export const STUDIO_RIGS: Record<LightingPreset, StudioRig> = {
   'shaping-bay': shapingBay('#0f2468', '#0b1230'),
-  'shaping-bay-grey': shapingBay('#33363b', '#16171a'),
   studio: {
     exposure: 0.9,
     backdrop: { inner: '#243449', outer: '#0a1424' },
