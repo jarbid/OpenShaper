@@ -2,12 +2,9 @@
 
 Status: a plan; Wave 1 is done; Wave 2 is running (F done; G, H and P0 started 2026-12-12 after the owner's "Go"). The owner lifted the cost and process limits on 2026-12-11 ("no restrictions, no worries about cost, but no waste"), which replaces the economy rules of the 2026-12-10 audit (fresh agent per round, 60 tool calls, one stream at a time, approval per round). Tags: M measured, A argued, P proposal.
 
-## 1. How we work now
+## 1. How we work
 
-- Parallel streams, each agent in its own worktree on its own local branch, started from one frozen commit; the coordinator merges them one at a time, runs the checks and CI, and records every result in the design docs, negative ones included. 4 CPUs: at most one heavy test process per agent.
-- No tool-call caps and no per-round approval. Waste is cut at the source instead: every run has a falsifier written before it; nothing recorded is re-measured; a result that kills an idea ends that idea's polishing; hand-backs are reviewed before anything is built on them.
-- Opus for formulation, diagnosis and adversarial review (as CLAUDE.md asks); Sonnet for implementation, measurement and mechanical slices; the advisor at each fork and before declaring a stage done.
-- Unchanged: the quality rules (budgets never loosened; no clamps or smoothing to hide a defect; one surface definition; kernel math written up before code; proof by diff or sha256), the owner-only decisions (section 7) and the git rules (branch `experiment/nurbs-overhaul` only, no force, no PR unless asked).
+No plan-specific working rules. The owner reset these on 2026-12-16 ("keep the implementation plan and drop all rules"): the economy and process rules, the fast-track working mode and the agent-run conventions are gone. Only the repository's own `CLAUDE.md` / `AGENTS.md` apply. Sections 2 to 7 (state, critical path, waves, gates, owner calls) stay as the implementation plan.
 
 ## 2. Where we stand (M; after Wave 1, 2026-12-11)
 
