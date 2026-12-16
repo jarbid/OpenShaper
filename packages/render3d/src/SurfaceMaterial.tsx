@@ -21,10 +21,8 @@ export const surfaceColor = (preset: PhysicalPreset, boardColor: string): Color 
 
 /**
  * The board's finish: a `MeshPhysicalMaterial` with a procedural pattern (stringer,
- * foam grain, sanding, timber, carbon weave) injected into its shader. One program
- * serves every finish — the pattern is a uniform — so switching finishes never
- * recompiles.
-
+ * foam grain, sanding, timber) injected into its shader. One program serves every
+ * finish — the pattern is a uniform — so switching finishes never recompiles.
  */
 export function SurfaceMaterial({
   preset,
@@ -72,7 +70,6 @@ export function SurfaceMaterial({
     material.specularIntensity = spec.reflectivity;
     material.wireframe = wireframe;
     uniforms.uPattern.value = PATTERN_ID[spec.pattern];
-    material.needsUpdate = false;
     invalidate();
   }, [material, uniforms, preset, color, wireframe, invalidate]);
 

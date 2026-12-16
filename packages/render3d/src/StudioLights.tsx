@@ -142,7 +142,7 @@ export function StudioDirectLights({ preset, span }: { preset: LightingPreset; s
           castShadow={l.castShadow}
           shadow-mapSize={[2048, 2048]}
           shadow-bias={-0.0002}
-          shadow-normalBias={0.02}
+          shadow-normalBias={0.12}
           shadow-camera-left={-half}
           shadow-camera-right={half}
           shadow-camera-top={half}

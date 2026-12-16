@@ -1,6 +1,6 @@
 import { getLength, type BezierBoard } from '@openshaper/kernel';
 import type { BoardState } from '@openshaper/store';
-import { ContactShadows, GizmoHelper, OrbitControls } from '@react-three/drei';
+import { GizmoHelper, OrbitControls } from '@react-three/drei';
 import { Canvas, useThree, type ThreeEvent } from '@react-three/fiber';
 import {
   memo,
@@ -29,6 +29,7 @@ import { BoardViewcube } from './BoardViewcube';
 import { orthographicZoomFor, upForViewDirection } from './view-framing';
 import { CameraRig, type CameraCommand, type FlyTo } from './CameraRig';
 import { Fins3D } from './Fins3D';
+import { BakedContactShadow, ShadowRefresh, contactShadowSize } from './ShadowTools';
 import { StudioDirectLights, StudioEnvironment, RigExposure } from './StudioLights';
 import { SurfaceMaterial } from './SurfaceMaterial';
 import { STUDIO_RIGS, backdropCss, type LightingPreset } from './studio-presets';
@@ -106,6 +107,8 @@ export interface Board3DViewProps {
 const DEFAULT_FACE_SIZE = 0.9;
 
 const BOARD_COLOR = '#E8EEF5';
+
+const COARSE_POINTER = typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches;
 
 /** Gizmo placement, shared by the view cube and the flip button stacked above it. */
 const GIZMO_MARGIN = 56;
@@ -491,20 +494,18 @@ function BoardMesh({
           wireframe={mode === 'wireframe'}
         />
       </mesh>
-      {lit && settledGeometry && floor && (
-        // drei's shadow plane faces +Y; the board's up is +Z, so stand it up on the floor.
-        <group position={[0, 0, floor.min.z - 0.5]} rotation={[Math.PI / 2, 0, 0]}>
-          <ContactShadows
-            key={settledGeometry.uuid}
-            frames={1}
-            opacity={STUDIO_RIGS[lighting].contactOpacity}
-            blur={2.4}
-            scale={getLength(board) * 1.5}
-            far={height * 2 + 2}
-            resolution={512}
-          />
-        </group>
+      {settledGeometry && floor && (
+        <BakedContactShadow
+          floorZ={floor.min.z - 0.5}
+          size={contactShadowSize(getLength(board))}
+          height={height}
+          opacity={STUDIO_RIGS[lighting].contactOpacity}
+          visible={lit}
+          settled={settledGeometry.uuid}
+        />
       )}
+      {/* What casts a shadow changed: redraw the (otherwise static) shadow map once. */}
+      <ShadowRefresh on={[geometry, lit]} />
       {/* Shaded + an overlaid wireframe: a second pass in a contrasting color. */}
       {shown && mode === 'shaded-wire' && (
         <mesh geometry={geometry}>
@@ -587,12 +588,17 @@ export function Board3DView({
         // (flip, object-centred orbit, view-cube snap, orthographic fit) call
         // invalidate() themselves.
         frameloop="demand"
-        dpr={[1, 2]}
+        // Phones and tablets fill-rate-limit before desktops do: cap their pixel ratio.
+        dpr={[1, COARSE_POINTER ? 1.5 : 2]}
         // Soft shadow maps for the key light; the contact shadow is baked separately.
         shadows="percentage"
         gl={{ antialias: true, alpha: true, toneMapping: ACESFilmicToneMapping }}
         onCreated={({ gl }) => {
-          gl.outputColorSpace = SRGBColorSpace;
+          // The board and key light do not move while the camera does: draw the shadow
+          // map when `ShadowRefresh` asks, not on every orbit frame. The first frame
+          // needs asking for too.
+          gl.shadowMap.autoUpdate = false;
+          gl.shadowMap.needsUpdate = true;
         }}
         orthographic
         camera={{
@@ -606,6 +612,7 @@ export function Board3DView({
         <RigExposure preset={lighting} />
         <StudioEnvironment preset={lighting} />
         <StudioDirectLights preset={lighting} span={span} />
+        <ShadowRefresh on={[lighting, span, showFins, selectedFin]} />
         {board && (
           <BoardMesh
             board={board}

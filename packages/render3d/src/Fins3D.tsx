@@ -6,6 +6,7 @@ import {
 } from '@openshaper/kernel';
 import { useEffect, useMemo } from 'react';
 import { BackSide, BufferAttribute, BufferGeometry, DoubleSide, MeshBasicMaterial } from 'three';
+import { ShadowRefresh } from './ShadowTools';
 import { useBoardOffset } from './use-board-offset';
 
 /** On-brand cyan-blue resin (the OpenShaper accent) so the blades read against the hull. */
@@ -83,6 +84,8 @@ export function Fins3D({
   );
   return (
     <group position={placed.offset}>
+      {/* New fin meshes land a commit after the hull's: refresh the static shadow map. */}
+      <ShadowRefresh on={[geometries]} />
       {geometries.map((g, i) => (
         <group key={i}>
           <mesh geometry={g} castShadow>
