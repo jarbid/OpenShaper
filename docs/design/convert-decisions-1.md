@@ -1,0 +1,164 @@
+# Decisions after the failed rungs R1 (channels) and R2/R3 (notch trim), 2026-12-17
+
+A formulation review, written before any more code. It answers three questions: why R1's ripple falsifier tripped and which route to take; what R2/R3 built and what to build next; and what the owner must decide. Tags: M measured (number or file given), A argued, P proposal. Lengths in cm, angles in degrees. Budgets are unchanged: `CLEAN_BUDGET`, `CONVERSION_BUDGET` (0.3 max, 0.1 p95), and the proposed `FEATURE_GATE` (0.03) and `NOTCH_TRIM_BUDGET` (trimDegrees 0.05), all in `test-support/clean-budget.ts`. Sources: `convert-features.md` (sections 2, 4, 6, 8, "Results: R0, R1"), `rounds/r1b/RESULT.md`, `rounds/r2/RESULT.md`, `clean-ends.md` 12.2 and 13.6, and the code in `test-support/convert-features.ts`, `notch-trim.ts` and `clean-rows.ts`. One new run (H1 below); raw output in `scratchpad/rounds/o1/h1/channels.md` and `h1.log`.
+
+## A. R1 channels: the cause of the ripple, and the route
+
+**What the closed form is (M, from `features.ts` and convert-features 1).** A channel is the bump `(1 - t^2)^2` across, 0.8 wide, 0.3 deep. At each edge its slope is continuous, but its curvature across jumps from 0 to +15 /cm. At the trough the curvature is -7.5 /cm. The flats between the channels are 0.4 wide, and the band margins are 0.3. So the authored surface is C1 along four lines per side. It is not G2, and no conversion that is G2 (the owner's rule, with no designed crease here) can follow it there.
+
+**The four candidate causes, each judged.**
+
+1. **Fit tolerance: ruled out (M).** In the refine-loop row of r1b, the term's residual fell from 3.8e-2 to 6.6e-3. Over the same change the sign changes rose from 3675 to 6604 (dead band 0.05). Across the W ladder, a residual falling from 7.4e-2 to 2.1e-2 never lowered the count at the 2 /cm dead band (2123, 2206, 2246, 2193). So a tighter fit does not reduce the ripple.
+2. **Basis and knot spacing: this is the mechanism (A, with M support from H1).** A cubic least-squares fit is C2. Fitted to a curvature step of size J, it rings: its curvature overshoots next to the step by a share of J that does not depend on the span h, and the lobes then alternate, decaying by about 0.27 per span (the cubic-spline decay ratio). There are two consequences:
+   - Lobes above a large threshold stay the same in number whatever h is. Lobes above a small threshold grow in number as h shrinks, because more spans fit into the same 0.3 to 0.4 flat before the lobes fall under the threshold. That is the r1b pattern exactly.
+   - The agent's "e/h^2 ~ 1 /cm" is this same effect, seen from the height side. Near the step e is about J h^2/24, so e/h^2 stays near J/24 whatever h is. Refining narrows the ripple; it never removes it.
+3. **The product error of scaling column i by a_i: real, but along x, and not the ripple (A).**
+   - a_i is constant down each column, so the product error cannot create curvature sign changes across a column.
+   - It is of order h_u^2 (a' H_u + a'' H). At x 133 on the ramp (U span about 2.3, a' about 0.05 /cm at unit peak, H_u about 0.17) that gives 1e-2 to 2e-2.
+   - That matches the gate floor. The floor's worst point sits at x 133.2 to 133.6 at every W from 0.2 to 0.1 (M, `r1d/channels.md`). With U refined from 81 to 116, the h_u^2 scaling predicts 1.0e-2, and 9.3e-3 was measured.
+4. **The criterion: it is wrong (A).**
+   - "No more sign changes than the closed form, in any column" asks a C2 surface to match the sign pattern of a C1 one. Near each step the best C2 fit rings, so the count trips at every h.
+   - A count with a dead band does not measure smoothness either. It is blind to amplitude above the band, and it counts lobes of 0.06 /cm, which nobody can see.
+
+**H1, run with the existing test (M).** Hypothesis: the excess is ringing of fixed amplitude, so it should vanish at the same dead band whatever the spacing. Command: `CONVERT_PART=channels CONVERT_SPACINGS='[0.2,0.1]' CONVERT_DEAD='[2,4,8,15]'`, 61 s. Columns are 500, and each cell reads converted / closed form (columns with more than the closed form).
+
+| dead band (/cm) | spacing 0.2 (111 W) | spacing 0.1 (171 W) |
+| --------------- | ------------------- | ------------------- |
+| 2               | 2206 / 1572 (255)   | 2075 / 1572 (184)   |
+| 4               | 1345 / 1336 (37)    | 1397 / 1336 (43)    |
+| 8               | 460 / 0 (222)       | 111 / 0 (63)        |
+| 15              | 0 / 0 (0)           | 0 / 0 (0)           |
+
+How to read it:
+
+- **Most of the excess is gone at 4 /cm at both spacings, and none is left at 15 (M).** Lobes of at least 4 /cm remain in about 40 columns at both spacings (37 and 43). So the lobes are mostly 2 to 4 /cm, a few are larger, and the size does not change with h. The hypothesis holds (A).
+- **The 8 /cm row is a different effect (A).** The closed form's trough sits at -7.5, just inside the band. The fit's trough overshoots past -8, and that overshoot converges: 460 falls to 111, about 4x, as h halves, which supports this reading.
+- **H1 bounds the lobe amplitude only.** It says nothing about where the lobes sit; the test prints no location.
+
+**What the ripple means physically (A).** Take a lobe of curvature amplitude k over one span h:
+
+- its height wiggle is about k h^2 / pi^2;
+- its slope wiggle is about k h / pi;
+- each span farther from the edge multiplies both by about 0.27.
+
+With k fixed, a finer h makes both smaller. For k = 2 to 4, beside an edge where the authored slope turns 49 degrees in 4 mm:
+
+- at h = 0.1 the wiggle is 0.02 to 0.04 mm high and 4 to 7 degrees of slope, within 1 mm of the edge;
+- at h = 0.15 it is 0.05 to 0.09 mm and 5 to 11 degrees, within 1.5 mm;
+- at h = 0.2 it is 0.08 to 0.16 mm and 7 to 15 degrees.
+
+What that means for the shaper and the screen:
+
+- **Height:** at h = 0.1 it is far below a sanding pass, the glass laminate and a CNC scallop; a shaper cannot see or feel it.
+- **Slope:** the 3D view at board scale shows nothing. A zoomed reflection-line view shows a wiggle beside a line where the authored surface already has a curvature step. Two spans out (0.2 at h = 0.1) it is under 0.3 /cm and about 1 degree.
+- **Verdict (A, judgement):** acceptable at h = 0.1. At 0.15 the 11 degrees is the owner's to judge.
+
+**Route: a better criterion (P). It is the only one of the four that fixes the cause.**
+
+- _Not a tighter fit._ Ruled out by M above.
+- _Not a fairness weight._ A bending-energy weight in geom's fit damps the lobes by rounding the channel itself. It spends gate margin that is already thin (2.5e-2 against 0.03 at spacing 0.2). It also needs a tuned beta for each feature width, which is a magic number.
+- _Not plan rows on an offset of the outline._ They do not remove the ringing unless the edges also get double knots. Those make C1 lines, which the owner's "G2 except designed creases" forbids. They would remove the slant, but W-only refinement already meets the gate (below).
+
+The criterion, read per column across the feature band, with c_ref the closed form's curvature across:
+
+1. **The height gate, as now:** the converted bottom less the original is at most min(0.1 x peak, 0.03).
+2. **Away from the steps:** more than 2 W spans from every line where c_ref jumps, |c - c_ref| is at most 0.5 /cm.
+3. **Within 2 W spans of a step:** the slope wiggle (|slope - slope_ref|) and the height wiggle are each under a bound in physical units, degrees and mm, that the owner sets (C1). Outside the zone, |slope - slope_ref| is at most 1 degree.
+4. **Report:** the lobe amplitude in /cm, the zone width in cm, and both wiggles.
+
+The values 0.5 /cm, 2 spans and 1 degree are proposals (P). The bound inside the zone is deliberately not a share of J: choosing a share after seeing H1 would be picking a threshold to pass.
+
+**R1 stays recorded as tripped (M).** This criterion is a proposal for a new rung. Its prediction and falsifier must be written into the test header before its first run. It does not re-judge R1.
+
+- **Its continuity class (A).** It judges a C2 surface against a C1 reference, and it admits exactly the deviation that C2 forces.
+- **Where it applies (A).** It is defined only inside a feature's support, so the nose, tail and apex are untouched (no feature reaches them, M convert-features 1). The stringer is unaffected because channels sit 3 or more from the outline.
+- **Assumptions (A).** The closed form's step lines are known analytically (bump edges, the vee blend at `stringerRadius`), and the samples across are at most 0.03 apart.
+- **Failure mode (A).** A fit could meet it with a broad, low ripple, more than 2 spans out. Item 2 catches that.
+
+**Gaps the run cannot close without code (A):**
+
+- the location of the lobes;
+- B's own curvature against the panel;
+- whether the asymmetric board's other side behaves the same.
+
+**The cost and the U claim (A).**
+
+- **The gate is met with W alone (M, r1d).** At spacing 0.2 (111 W) the worst is 2.52e-2. At spacing 0.1 (171 W, +9.7k controls on this bottom) it is 2.31e-2, and H1's 8 /cm excess is 4x smaller there. Spacing 0.1 is 3.35x today's W, over R1's 3x stop rule, so it is a cost call for the owner (C2).
+- **"U must refine too" holds only for edits (A).** It rests on H's residual of 3.7e-2 at x 150.7 to 151.2. That is past the support's end at x 150, where the authored a is about 0, and the gate reads only x up to 150. S's gate worst is at x 133 (M).
+- **So the 17k-control loop route is not needed for the gate at conversion.** But the engine edits a by moving its controls, and an end control of a spreads over columns that reach past x 150, where H misses by 3.7e-2. Either the depth handles must stay away from the support ends, or U must be refined over the last few cm where H's residual exceeds the gate.
+
+## B. R2/R3 notch
+
+**(1) Is W x4 enough for the swallow? Probably yes (A; not runnable, because `notchFill` takes `wFactor: 1 | 2` and no code may be added).**
+
+- The least-squares ratios from x1 to x2 were 4.1, 6.5, 3.7 and 5.3 (M, r2 table). At the worst of them the swallow at x4 lands at 0.011 to 0.016 (deck) and 0.020 to 0.028 (bottom), against 0.05.
+- Cost: the tail stretch adds about 120 W, so 145 becomes about 265. The fill is a tensor surface, so every added W row runs the full length of the board.
+- The order seen, h^1.9 to h^2.7 rather than the h^4 of a smooth target, says the tangent-plane target has a curvature-class kink near the knots (A; most likely the blend's shifted notch chains or the stretch joins).
+- The maximum sits on the wall next to the crotch, at w 0.47 to 0.52 (M). So refine only there: bisect a K span whose seam angle exceeds trimDegrees, repeat, cap at 4x the tail stretch, and refuse if the cap is reached.
+  - This is the data-chosen refinement of principle 3, not a fixed resolution.
+  - The ring is unchanged, because the insertion is exact.
+- These numbers hold only for an edge on a knot line. A trim curve crosses spans obliquely and would not inherit them (A).
+
+**(2) Is the no-trim fill the owner's "trim the notch only"? No. It is a different design, so the owner must be asked (A).**
+
+What r2 built:
+
+- It is the no-trim route of `clean-ends.md` 12.2 and 13.6: the fill's own tail edge is the ring's foot chain, so nothing is trimmed. Its collocation column reproduced 13.6 (P1 held, M).
+- Calling that edge "the trim curve" is relabelling. 12.2 says in so many words that if this route works, "the no-trim route ... goes back to the owner"; 13.6 kept "trim the notch only".
+
+What has changed since the owner decided:
+
+- **`CONVERSION_BUDGET` now covers 13.6's rejection reasons.**
+  - Those reasons were a bottom body of -2.4e-2 to -5.2e-2 against 0.005, and thickness 4.3e-2 to 5.7e-2 against 0.03 (M, 13.6). Under 0.3 / 0.1 they are inside the budget.
+  - What remains of them is the seam G1, which is B(1).
+- **No-trim gives one deck and one bottom, each an untrimmed tensor face.**
+  - The edge is an exact iso-line, and STEP carries it without a fitted pcurve.
+  - Owner call 9 disappears: there is no projection at run time and no second representation of the edge.
+  - So it meets principle 2 more strictly than the trim does.
+- **Its costs:**
+  - a tail blend of 3 notch depths (19 to 35 of outline) whose rows follow shifted notch chains, with a stringer aspect of up to 3.8 (M, 12.2);
+  - a notch edit rebuilds that blend's plan, which is plan step 5's "plan edits move knots" (owner call 2 of the plan).
+- **The trim route is unbuilt.** It needs a notch-filled plan map whose sides are the real ring's foot, plus a closure, and that would need its own Opus note. Its G1 across a curve that is not a knot line can only be met within tolerance.
+
+**(3) The fish deck's shared-corner fold: drop the shared corner (A; falsified by OpenCascade).**
+
+- **The cause (M and A).** The shared corner is the mean of the two feet's own -135-degree points, 0.12 apart along the foot (M, 13.6). On the fish deck the foot's heading moves 21.8 degrees over that 0.06 shift (M, -156.8 against -135). That means the deck foot turns at a radius of about 0.16 at the wing tip (A). Any single s for both feet is therefore hypersensitive on that board.
+- **The requirement is the harness's, not proven of the B-rep (M, code).** The "solid closure" row (`clean-rows.ts:233-250`) passes only if `deck.sN === bottom.sN && deck.sT === bottom.sT`, and it reads deck minus bottom at the same (u, w). 13.6's throw came from that harness.
+- **Own corners are legal topology (A).** A ring face whose deck foot edge (v = 1) carries a vertex at s_d and whose bottom foot edge (v = 3) carries one at s_b is valid: edges are split by vertices, and faces are not split.
+- **The formulation (P).** Each fill's corner is the point of its own foot heading -135 degrees, exactly as `footCorner` computes it today. Knots are inserted at both s_d and s_b in K, which is exact, so each fill edge runs on a knot-delimited stretch.
+- **Its continuity class (A).** It is unchanged. The fill is C2 inside. The corner is a degenerate 180-degree patch corner on a smooth boundary (det J = 0 at the point only), with its 3 x 3 tangent-plane block. G1 to the ring comes from the tie outside the corner zone.
+- **Its behaviour by place (A).**
+  - Tail: corner zones as today.
+  - Crotch: the stringer at w = 1/2, unchanged.
+  - Nose and apex: untouched.
+  - Thickness: must be read by plan point, not at the same (u, w).
+- **The evidence (M, 12.2 and 13.6).** Own corners at -135 were fold-free on all four feet: det J > 0 on 2.0 to 3.3 million samples, no flips, no plan-wrong samples.
+- **Failure modes (A).**
+  - The B-rep might demand that the ring's faces be split at the fill corners. That happens if the named-face split (`splitSurface` for wing-tip fillet, wall and crotch) is placed there. Place those splits at the stretch boundaries instead.
+  - If OpenCascade still refuses, write a minimax shared-s rule (the s that minimises the larger heading error of the two feet) in an Opus note, with its fold scan. That rule is new kernel math and is not written here.
+- **An alternative, recorded only (A):** exact G1 by the owner's tie, as on the side rows. That means the column next to the edge equals the edge less lambda times the ring's v-difference, giving G1 to round-off. It fixes the plan's x and y there to an inward offset of the notch chain. That offset can fold at the fish deck's 0.16 wing-tip radius, and it is new plan-map math. Keep it for the case where the bisection reaches its cap.
+
+**(4) Route and build list for a Sonnet agent.**
+
+- **The route.** No-trim, if the owner accepts it (C2); own corners; a least-squares column; W bisection by seam angle.
+- **The rules for every stage.** Each stage writes its prediction and falsifier into the test header before its first run. It is study code, off by default, and the flag-off hash stays `9da3f921...ce93`. It tunes nothing. It stops at the first trip.
+
+| Stage                         | What                                                                                                                 | Falsifier (stop if)                                                                       |
+| ----------------------------- | -------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
+| S0 (read-only, now)           | Find every reader that demands a shared corner (`clean-rows.ts` closure, ring face splits, STEP assembly); list them | a reader that OpenCascade topology truly needs (then an Opus note on a shared-s rule)     |
+| S0b (now)                     | The nose side-seam G1 of 0.15 / 0.10 on both notched boards (13.6, cause unknown)                                    | trips on either route; give it its own probe before S4                                    |
+| S1 (after the owner says yes) | Own corners on all four fills; thickness and closure read by plan point                                              | any fold (plan-wrong or det J <= 0) in the kept region; G1 at W x2 more than 1.5x r2's    |
+| S2                            | OpenCascade route T solid, fish-shortboard first, own corners                                                        | not one valid solid; volume more than 0.002 % off ours                                    |
+| S3                            | Bisection of K spans with angle > 0.05, cap 4x the tail stretch                                                      | swallow bottom over 0.05 at the cap; W added more than 2x the uniform x4 prediction (120) |
+| S4                            | Stage 2: wing interior and walls against `CONVERSION_BUDGET` (reference of owner call 2)                             | any region over 0.3 / 0.1                                                                 |
+
+If the owner keeps the trim, S1 to S3 are replaced by an Opus note on the notch-filled plan map (sides on the real foot, the closure, the pcurve's G1 tie across spans) before any code.
+
+## C. What the owner must decide (with my recommendation)
+
+1. **Channel smoothness.** Judge the converted channels by curvature error outside a 2-span zone round each authored curvature step, with a bounded overshoot inside it, instead of counting sign changes, because no G2 surface can match a C1 bump's sign pattern. _Recommend yes, with 0.5 /cm, 2 spans and 1 degree; set the bound inside the zone yourself, in degrees and mm (at W spacing 0.1 the wiggle measured there is 4 to 7 degrees and 0.02 to 0.04 mm high, A)._
+2. **Channel cost.** Refine W only, to a 0.1 spacing: about 9.7k more controls on that bottom, which is over R1's 3x stop rule. Refine U only over the last few cm of each support, or keep the depth handles away from the support ends. _Recommend yes._
+3. **Channel shape.** Keep the authored C1 bump as the reference rather than changing the profile to a C2 one such as (1 - t^2)^3, which would alter the authored shape. _Recommend keep._
+4. **Notch design.** The swallow-tail and fish-tail notches become the fills' own untrimmed edge, one deck and one bottom with an exact edge, no pcurve and no projection at run time, in place of a trimmed fill. _Recommend yes; it reverses "trim the notch only", so it is yours._
+5. **Notch corners.** Each fill takes its own corner on its own foot rather than one corner shared by deck and bottom, provided OpenCascade builds the solid. _Recommend yes._
+6. **Notch seam.** Keep trimDegrees at 0.05 degrees, the same as the board's G1 budget, and meet it by refining W only where the seam angle exceeds it, capped at 4x. _Recommend yes (this is call 8)._
