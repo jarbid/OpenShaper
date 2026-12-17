@@ -12,9 +12,10 @@
  * and rolls about its length axis. Lights stay fixed in the world, so the reflections
  * slide over the hull as it turns, exactly as they would for a board on a rack.
  */
-import { createRoot } from '@react-three/fiber';
+import { createRoot, extend } from '@react-three/fiber';
 import { getLength, type BezierBoard } from '@openshaper/kernel';
 import { useEffect, useRef, useState } from 'react';
+import * as THREE from 'three';
 import { ACESFilmicToneMapping, Vector3, type BufferGeometry, type Group } from 'three';
 import { Fins3D } from './Fins3D';
 import { meshToGeometry, tessellateAsync } from './geometry';
@@ -36,6 +37,8 @@ export interface ReelRendererOptions {
   lighting?: LightingPreset;
   /** Cm per mesh face; finer than the live view because a frame is a still. */
   targetFaceSize?: number;
+  /** Give up (rejecting) if the board is not meshed and in the scene by then. */
+  timeoutMs?: number;
 }
 
 export interface ReelRenderer {
@@ -57,9 +60,18 @@ interface SceneProps {
   lighting: LightingPreset;
   targetFaceSize: number;
   onReady: () => void;
+  onError: (error: Error) => void;
 }
 
-function ReelScene({ board, color, finColor, lighting, targetFaceSize, onReady }: SceneProps) {
+function ReelScene({
+  board,
+  color,
+  finColor,
+  lighting,
+  targetFaceSize,
+  onReady,
+  onError,
+}: SceneProps) {
   const span = getLength(board);
   const [geometry, setGeometry] = useState<BufferGeometry | null>(null);
   const finsGroup = useRef<Group>(null);
@@ -67,14 +79,20 @@ function ReelScene({ board, color, finColor, lighting, targetFaceSize, onReady }
   useEffect(() => {
     let cancelled = false;
     const abort = new AbortController();
-    void tessellateAsync(board, targetFaceSize, abort.signal).then((mesh) => {
-      if (!cancelled) setGeometry(meshToGeometry(mesh));
-    });
+    tessellateAsync(board, targetFaceSize, abort.signal).then(
+      (mesh) => {
+        if (!cancelled) setGeometry(meshToGeometry(mesh));
+      },
+      (e: unknown) => {
+        // A failed or superseded mesh must end the wait, not leave it hanging.
+        if (!cancelled) onError(e instanceof Error ? e : new Error('Could not mesh the board'));
+      },
+    );
     return () => {
       cancelled = true;
       abort.abort();
     };
-  }, [board, targetFaceSize]);
+  }, [board, targetFaceSize, onError]);
   useEffect(() => () => geometry?.dispose(), [geometry]);
 
   // Tell the caller when the hull and every fin are in the scene.
@@ -134,7 +152,13 @@ export async function createReelRenderer(options: ReelRendererOptions): Promise<
     finColor,
     lighting = 'studio',
     targetFaceSize = 0.5,
+    timeoutMs = 60_000,
   } = options;
+
+  // R3F fills its JSX catalogue (<sphereGeometry>, <mesh>, …) inside the <Canvas> component,
+  // not in createRoot. With no live 3D view mounted — the phone layout — it would be empty and
+  // the scene would throw, so register it here. Idempotent.
+  extend(THREE as unknown as Parameters<typeof extend>[0]);
 
   const canvas = document.createElement('canvas');
   canvas.width = width;
@@ -161,7 +185,11 @@ export async function createReelRenderer(options: ReelRendererOptions): Promise<
   const position = target.clone().addScaledVector(dir.clone().negate(), -dist);
 
   let resolveReady!: () => void;
-  const ready = new Promise<void>((r) => (resolveReady = r));
+  let rejectReady!: (e: Error) => void;
+  const ready = new Promise<void>((res, rej) => {
+    resolveReady = res;
+    rejectReady = rej;
+  });
 
   await root.configure({
     frameloop: 'never',
@@ -171,7 +199,7 @@ export async function createReelRenderer(options: ReelRendererOptions): Promise<
     gl: {
       antialias: true,
       alpha: true,
-      preserveDrawingBuffer: true,
+      powerPreference: 'high-performance',
       toneMapping: ACESFilmicToneMapping,
     },
     camera: { position: position.toArray(), up: [1, 0, 0], zoom, near: 1, far: length * 50 },
@@ -189,11 +217,39 @@ export async function createReelRenderer(options: ReelRendererOptions): Promise<
       lighting={lighting}
       targetFaceSize={targetFaceSize}
       onReady={resolveReady}
+      onError={rejectReady}
     />,
   );
-  await ready;
-
   const state = () => store.getState();
+  const teardown = async () => {
+    // React tears the scene down on a later task (drei's Environment disposes its cube
+    // target there), so the GL context must outlive that: dispose it only afterwards.
+    root.unmount();
+    const { gl } = state();
+    await new Promise<void>((r) => setTimeout(r, 50));
+    gl.dispose();
+    // Previews make a context each time; browsers cap how many may be live.
+    gl.forceContextLoss();
+  };
+
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    await Promise.race([
+      ready,
+      new Promise<never>((_, rej) => {
+        timer = setTimeout(
+          () => rej(new Error('Timed out building the board scene — this device may be too slow')),
+          timeoutMs,
+        );
+      }),
+    ]);
+  } catch (e) {
+    await teardown();
+    throw e;
+  } finally {
+    clearTimeout(timer);
+  }
+
   // The hull is centred by `meshToGeometry`; fins are built in board coordinates and
   // offset to match (see Fins3D), so rolling the one group rolls both.
   let time = 0;
@@ -205,15 +261,6 @@ export async function createReelRenderer(options: ReelRendererOptions): Promise<
       time += 1 / 30;
       state().advance(time * 1000);
     },
-    async dispose() {
-      // React tears the scene down on a later task (drei's Environment disposes its cube
-      // target there), so the GL context must outlive that: dispose it only afterwards.
-      root.unmount();
-      const { gl } = state();
-      await new Promise<void>((r) => setTimeout(r, 50));
-      gl.dispose();
-      // Previews make a context each time; browsers cap how many may be live.
-      gl.forceContextLoss();
-    },
+    dispose: teardown,
   };
 }

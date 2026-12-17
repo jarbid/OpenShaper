@@ -10,7 +10,7 @@
 import type { BezierBoard } from '@openshaper/kernel';
 import { createReelRenderer } from '@openshaper/render3d';
 import { ArrayBufferTarget, Muxer } from 'mp4-muxer';
-import { REEL, REEL_FRAMES, reelAngle, type ReelSpecRow } from './reel-content';
+import { REEL, REEL_FRAMES, REEL_PREVIEW_SCALE, reelAngle, type ReelSpecRow } from './reel-content';
 import { isTauri } from '../share-url';
 import { drawReelBackground, loadReelFonts } from './reel-draw';
 
@@ -60,30 +60,53 @@ function encoderConfig(): VideoEncoderConfig {
   };
 }
 
-const createBoardRenderer = (board: BezierBoard, finColor: string | undefined) =>
+const isCoarsePointer = (): boolean =>
+  typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
+
+/**
+ * Mesh density (cm per face). The preview matches the live view's own density, so its mesh is
+ * already cached and the preview is near-instant. The export is finer, except on touch
+ * devices, where meshing at 0.5 cm is the slowest step.
+ */
+const PREVIEW_FACE_SIZE = 0.9;
+const exportFaceSize = (): number => (isCoarsePointer() ? 0.8 : 0.5);
+
+const createBoardRenderer = (
+  board: BezierBoard,
+  finColor: string | undefined,
+  scale: number,
+  targetFaceSize: number,
+) =>
   createReelRenderer({
     board,
-    width: REEL.width,
-    height: REEL.height,
-    boardPx: REEL.board.boardPx,
-    centre: { x: REEL.board.centreX, y: (REEL.safe.top + REEL.safe.bottom) / 2 },
+    width: Math.round(REEL.width * scale),
+    height: Math.round(REEL.height * scale),
+    boardPx: REEL.board.boardPx * scale,
+    centre: { x: REEL.board.centreX * scale, y: REEL.board.centreY * scale },
     finColor,
+    targetFaceSize,
   });
 
 /**
- * One frame of just the board (transparent elsewhere), for the dialog's preview. Kept apart
- * from the text layer so editing the name redraws text only, not the 3D scene.
+ * One frame of just the board (transparent elsewhere), for the dialog's preview, at
+ * `REEL_PREVIEW_SCALE` of the real size. Kept apart from the text layer so editing the name
+ * redraws text only, not the 3D scene.
  */
 export async function renderReelStill(
   board: BezierBoard,
   finColor: string | undefined,
 ): Promise<HTMLCanvasElement> {
-  const renderer = await createBoardRenderer(board, finColor);
+  const renderer = await createBoardRenderer(
+    board,
+    finColor,
+    REEL_PREVIEW_SCALE,
+    PREVIEW_FACE_SIZE,
+  );
   try {
     renderer.renderFrame(0.6);
     const out = document.createElement('canvas');
-    out.width = REEL.width;
-    out.height = REEL.height;
+    out.width = renderer.canvas.width;
+    out.height = renderer.canvas.height;
     out.getContext('2d')!.drawImage(renderer.canvas, 0, 0);
     return out;
   } finally {
@@ -99,6 +122,8 @@ export interface ExportReelOptions {
   finColor?: string;
   /** Frames to render; defaults to the full 12 s reel. One full turn always fits it. */
   frames?: number;
+  /** `preparing` covers fonts, meshing and the first frame — the part with no progress to show. */
+  onStage?: (stage: 'preparing' | 'rendering' | 'finishing') => void;
   onProgress?: (fraction: number) => void;
   signal?: AbortSignal;
 }
@@ -107,11 +132,12 @@ const nextTask = () => new Promise<void>((r) => setTimeout(r, 0));
 
 /** Resolves with the MP4, or rejects with an `AbortError` if `signal` fires. */
 export async function exportReel(opts: ExportReelOptions): Promise<Blob> {
-  const { board, name, rows, finColor, frames = REEL_FRAMES, onProgress, signal } = opts;
+  const { board, name, rows, finColor, frames = REEL_FRAMES, onStage, onProgress, signal } = opts;
   const aborted = () => {
     if (signal?.aborted) throw new DOMException('Export cancelled', 'AbortError');
   };
 
+  onStage?.('preparing');
   await loadReelFonts();
   aborted();
 
@@ -122,7 +148,8 @@ export async function exportReel(opts: ExportReelOptions): Promise<Blob> {
   const layerCtx = layer.getContext('2d')!;
   drawReelBackground(layerCtx, name, rows);
 
-  const renderer = await createBoardRenderer(board, finColor);
+  const renderer = await createBoardRenderer(board, finColor, 1, exportFaceSize());
+  aborted();
 
   const frame = document.createElement('canvas');
   frame.width = REEL.width;
@@ -145,6 +172,7 @@ export async function exportReel(opts: ExportReelOptions): Promise<Blob> {
   encoder.configure(encoderConfig());
 
   try {
+    onStage?.('rendering');
     for (let i = 0; i < frames; i++) {
       aborted();
       if (encodeError) throw encodeError;
@@ -165,6 +193,7 @@ export async function exportReel(opts: ExportReelOptions): Promise<Blob> {
       // Let the page paint progress and handle Cancel between frames.
       await nextTask();
     }
+    onStage?.('finishing');
     await encoder.flush();
     if (encodeError) throw encodeError;
     muxer.finalize();

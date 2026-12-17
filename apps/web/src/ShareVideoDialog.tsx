@@ -29,7 +29,7 @@ import {
   renderReelStill,
   type ReelSupport,
 } from './share-video/export-reel';
-import { REEL, reelFileName, reelSpecRows } from './share-video/reel-content';
+import { REEL, REEL_PREVIEW_SCALE, reelFileName, reelSpecRows } from './share-video/reel-content';
 import { drawReelBackground, loadReelFonts } from './share-video/reel-draw';
 
 export interface ShareVideoDialogProps {
@@ -48,10 +48,11 @@ export interface ShareVideoDialogProps {
 
 type Phase =
   | { kind: 'idle' }
-  | { kind: 'exporting'; fraction: number }
+  | { kind: 'exporting'; stage: 'preparing' | 'rendering' | 'finishing'; fraction: number }
   | { kind: 'failed'; message: string };
 
-const PREVIEW_W = 216;
+/** CSS width of the preview; its backing store is `REEL_PREVIEW_SCALE` of the real frame. */
+const PREVIEW_CSS_W = 216;
 
 export function ShareVideoDialog({
   board,
@@ -93,6 +94,7 @@ export function ShareVideoDialog({
   // Preview: the 3D frame is rendered when the board or fin choices change; the text is
   // redrawn over it as the name is typed.
   const [still, setStill] = useState<HTMLCanvasElement | null>(null);
+  const [previewError, setPreviewError] = useState<string | null>(null);
   const [fontsReady, setFontsReady] = useState(false);
   const previewRef = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
@@ -106,8 +108,17 @@ export function ShareVideoDialog({
     let live = true;
     const t = setTimeout(() => {
       renderReelStill(reelBoard, finColor).then(
-        (c) => live && setStill(c),
-        () => live && setStill(null),
+        (c) => {
+          if (!live) return;
+          setStill(c);
+          setPreviewError(null);
+        },
+        (e: unknown) => {
+          if (!live) return;
+          console.error('Share video preview failed', e);
+          setStill(null);
+          setPreviewError(e instanceof Error ? e.message : 'Could not draw the preview.');
+        },
       );
     }, 150);
     return () => {
@@ -118,15 +129,13 @@ export function ShareVideoDialog({
   useEffect(() => {
     const canvas = previewRef.current;
     if (!canvas || !fontsReady) return;
-    const full = document.createElement('canvas');
-    full.width = REEL.width;
-    full.height = REEL.height;
-    const fctx = full.getContext('2d')!;
-    drawReelBackground(fctx, name, rows);
-    if (still) fctx.drawImage(still, 0, 0);
+    // The layer is authored in real 1080×1920 units; scale the context, not the layout.
     const ctx = canvas.getContext('2d')!;
-    ctx.clearRect(0, 0, canvas.width, canvas.height);
-    ctx.drawImage(full, 0, 0, canvas.width, canvas.height);
+    ctx.save();
+    ctx.scale(REEL_PREVIEW_SCALE, REEL_PREVIEW_SCALE);
+    drawReelBackground(ctx, name, rows);
+    ctx.restore();
+    if (still) ctx.drawImage(still, 0, 0, canvas.width, canvas.height);
   }, [still, name, rows, fontsReady]);
 
   const exporting = phase.kind === 'exporting';
@@ -135,7 +144,7 @@ export function ShareVideoDialog({
   const start = async () => {
     const ctl = new AbortController();
     abortRef.current = ctl;
-    setPhase({ kind: 'exporting', fraction: 0 });
+    setPhase({ kind: 'exporting', stage: 'preparing', fraction: 0 });
     try {
       const blob = await exportReel({
         board: reelBoard,
@@ -143,7 +152,8 @@ export function ShareVideoDialog({
         rows,
         finColor,
         signal: ctl.signal,
-        onProgress: (fraction) => setPhase({ kind: 'exporting', fraction }),
+        onStage: (stage) => setPhase({ kind: 'exporting', stage, fraction: 0 }),
+        onProgress: (fraction) => setPhase({ kind: 'exporting', stage: 'rendering', fraction }),
       });
       await deliver(blob, reelFileName(name));
       onDone();
@@ -151,6 +161,7 @@ export function ShareVideoDialog({
       if ((e as Error).name === 'AbortError') {
         setPhase({ kind: 'idle' });
       } else {
+        console.error('Share video export failed', e);
         setPhase({ kind: 'failed', message: (e as Error).message || 'Export failed.' });
       }
     }
@@ -178,9 +189,10 @@ export function ShareVideoDialog({
           <div className="flex gap-4">
             <canvas
               ref={previewRef}
-              width={PREVIEW_W}
-              height={Math.round((PREVIEW_W * REEL.height) / REEL.width)}
-              className="shrink-0 rounded border border-border bg-background"
+              width={Math.round(REEL.width * REEL_PREVIEW_SCALE)}
+              height={Math.round(REEL.height * REEL_PREVIEW_SCALE)}
+              style={{ width: PREVIEW_CSS_W }}
+              className="h-auto shrink-0 self-start rounded border border-border bg-background"
               aria-label="Video preview"
               role="img"
             />
@@ -199,6 +211,7 @@ export function ShareVideoDialog({
                 <span className="text-muted-foreground">Fins</span>
                 <Select
                   aria-label="Fin setup"
+                  className="w-full min-w-0 max-w-full"
                   value={finSetup}
                   disabled={exporting}
                   onChange={(e) => setFinSetup(e.target.value as typeof finSetup)}
@@ -231,6 +244,11 @@ export function ShareVideoDialog({
           </p>
 
           {support && !support.ok && <p className="text-destructive">{support.reason}</p>}
+          {previewError && (
+            <p className="text-xs text-destructive">
+              The preview could not be drawn on this device: {previewError}
+            </p>
+          )}
           {phase.kind === 'failed' && (
             <p className="text-destructive">Could not make the video: {phase.message}</p>
           )}
@@ -250,7 +268,9 @@ export function ShareVideoDialog({
                 />
               </div>
               <p className="text-xs text-muted-foreground">
-                Rendering… {Math.round(phase.fraction * 100)}%
+                {phase.stage === 'preparing' && 'Preparing the board…'}
+                {phase.stage === 'rendering' && `Rendering… ${Math.round(phase.fraction * 100)}%`}
+                {phase.stage === 'finishing' && 'Finishing the file…'}
               </p>
             </div>
           )}

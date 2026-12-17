@@ -71,15 +71,26 @@ describe('template geometry', () => {
     expect([REEL.width, REEL.height, REEL.fps, REEL_FRAMES]).toEqual([1080, 1920, 30, 360]);
   });
 
-  it('keeps the text column inside the right-hand safe zone and clear of the board column', () => {
-    expect(REEL.text.x + REEL.text.width).toBeLessThanOrEqual(REEL.safe.right);
-    const boardHalfWidth = 150; // a wide board rolled edge-on to flat, in px
-    expect(REEL.board.centreX + boardHalfWidth).toBeLessThan(REEL.text.x);
+  it('keeps the spec column and the headline inside the safe zones', () => {
+    expect(REEL.specs.x + REEL.specs.width).toBeLessThanOrEqual(REEL.safe.right);
+    expect(REEL.head.x + REEL.head.maxWidth).toBeLessThanOrEqual(REEL.safe.right);
+    expect(REEL.head.y).toBeGreaterThanOrEqual(REEL.safe.top);
   });
 
-  it('fits the board between the top and bottom safe zones', () => {
-    const top = (REEL.safe.top + REEL.safe.bottom) / 2 - REEL.board.boardPx / 2;
-    expect(top).toBeGreaterThanOrEqual(REEL.safe.top - 40);
-    expect(top + REEL.board.boardPx).toBeLessThanOrEqual(REEL.safe.bottom + 40);
+  it('keeps the board column clear of the spec column', () => {
+    const boardHalfWidth = 150; // a wide board rolled flat, in px
+    expect(REEL.board.centreX + boardHalfWidth).toBeLessThan(REEL.specs.x);
+  });
+
+  it('fits the board between the headline and the bottom safe zone', () => {
+    const top = REEL.board.centreY - REEL.board.boardPx / 2;
+    const bottom = REEL.board.centreY + REEL.board.boardPx / 2;
+    const headlineBottom = REEL.head.y + 2 * 100 * 1.04; // two lines at the largest size
+    expect(top).toBeGreaterThanOrEqual(headlineBottom);
+    expect(bottom).toBeLessThanOrEqual(REEL.safe.bottom);
+  });
+
+  it('keeps the lockup above the bottom safe zone', () => {
+    expect(REEL.lockup.top + 190).toBeLessThanOrEqual(REEL.safe.bottom);
   });
 });

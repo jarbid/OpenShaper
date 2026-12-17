@@ -10,20 +10,30 @@ import { FIN_SETUP_LABELS, type FinSetup } from '@openshaper/kernel';
 import { slugifyName } from '../file-io';
 import { fmtLen, fmtVol, type LengthUnit } from '../format';
 
-/** The fixed template. There are deliberately no layout controls. */
+/**
+ * The fixed template — no layout controls. Positions follow the 9:16 launch reels in
+ * openshaper_media: headline top-left, content below it, everything inside the Reels safe
+ * zones (platform UI covers the top 220 px, bottom 420 px and right 160 px).
+ */
 export const REEL = {
   width: 1080,
   height: 1920,
   fps: 30,
   seconds: 12,
-  /** Instagram Reels keep platform UI over the top 220 px, bottom 420 px and right 160 px. */
   safe: { left: 64, right: 1080 - 160, top: 220, bottom: 1920 - 420 },
-  /** The board stands in the left column; the text sits to its right. */
-  board: { centreX: 290, boardPx: 1180 },
-  text: { x: 560, width: 1080 - 160 - 560 },
-  /** The URL runs down the left edge, reading bottom-to-top. */
+  /** The board name, as the headline: Bricolage 800, top-left, as large as fits. */
+  head: { x: 72, y: 252, maxWidth: 840 },
+  /** The board stands nose-up in the left column, under the headline. */
+  board: { centreX: 300, centreY: 1000, boardPx: 880 },
+  /** Spec rows, then the "Made with OpenShaper" lockup, in the right column. */
+  specs: { x: 580, width: 340, top: 600 },
+  lockup: { x: 580, top: 1290 },
+  /** The URL also runs down the left edge, reading bottom-to-top. */
   url: 'OPENSHAPER.COM',
 } as const;
+
+/** The dialog's preview is drawn at this fraction of the real size: cheap, and sharp at 2x. */
+export const REEL_PREVIEW_SCALE = 0.4;
 
 export const REEL_FRAMES = REEL.fps * REEL.seconds;
 

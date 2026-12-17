@@ -105,3 +105,33 @@ test('cancelling an export stops it and leaves the dialog usable', async ({ page
   await expect(progress).toBeHidden();
   await expect(page.getByRole('button', { name: 'Export' })).toBeEnabled();
 });
+
+test.describe('on a phone', () => {
+  // The compact layout does not mount the live 3D view. The reel renderer once relied on
+  // that view having registered R3F's JSX catalogue, so on a phone the preview stayed empty
+  // and an export never started.
+  test.use({ viewport: { width: 412, height: 915 }, hasTouch: true, isMobile: true });
+
+  test('the preview shows the board and nothing throws', async ({ page }) => {
+    const errors: string[] = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+    await openDialog(page);
+    const preview = page.getByRole('img', { name: 'Video preview' });
+    await expect
+      .poll(
+        () =>
+          preview.evaluate((c: HTMLCanvasElement) => {
+            // Light, board-coloured pixels in the board column — the navy background has none.
+            const d = c
+              .getContext('2d')!
+              .getImageData(Math.round(c.width * 0.2), Math.round(c.height * 0.45), 40, 60).data;
+            let bright = 0;
+            for (let i = 0; i < d.length; i += 4) if (d[i]! > 120 && d[i + 1]! > 120) bright++;
+            return bright;
+          }),
+        { timeout: 60_000 },
+      )
+      .toBeGreaterThan(50);
+    expect(errors).toEqual([]);
+  });
+});
