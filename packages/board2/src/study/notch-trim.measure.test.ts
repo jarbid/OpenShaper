@@ -3,7 +3,7 @@
  * Rungs R2 (fish-shortboard) and R3 (swallow-shortboard) of docs/design/convert-features.md, section 6: the notch trim.
  * Stage 1, the tangent plane along the notch edge (trimDegrees, trimGap) as W is refined. A study, run on demand:
  *
- *   COMPILE_STUDY=1 COMPILE_OUT=<dir> pnpm --filter @openshaper/board2 exec vitest run src/study/convert/notch-trim.measure.test.ts
+ *   COMPILE_STUDY=1 COMPILE_OUT=<dir> pnpm --filter @openshaper/board2 exec vitest run src/study/test-support/notch-trim.measure.test.ts
  *
  * WRITTEN BEFORE THE FIRST RUN (committed first).
  *
@@ -44,11 +44,11 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, it } from 'vitest';
-import { NOTCH_TRIM_BUDGET } from '../test-support/clean-budget';
-import { foldsOf, study } from '../test-support/clean-gates';
-import { boardRunOf } from '../test-support/clean-run';
-import { edgeRead, notchFill, sharedCorner } from './notch-trim';
-import type { Which } from './notch-trim';
+import { NOTCH_TRIM_BUDGET } from './test-support/clean-budget';
+import { foldsOf, study } from './test-support/clean-gates';
+import { boardRunOf } from './test-support/clean-run';
+import { edgeRead, notchFill, sharedCorner } from './test-support/notch-trim';
+import type { Which } from './test-support/notch-trim';
 
 const OUT = process.env.COMPILE_OUT ?? 'compile-out';
 const NAMES = JSON.parse(

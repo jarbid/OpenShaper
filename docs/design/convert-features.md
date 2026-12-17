@@ -243,7 +243,7 @@ Why this order (A): R1 is cheap and could change the plan map; the trim is unbui
 11. **The vee on the rail.** Reuse today's `reliefFade` on the ring's tuck lines. _Recommend: reuse; no new law._
 12. **The swallow's vee is kept.** Your decision "the stringer is smooth; the authored vee crease is not copied" (clean-ends 11.6) was about the Funboard's station crease. The swallow's vee feature is a C1 blend of half-width 0.3, not a crease. _Recommend: keep it._
 
-## 8. Results: R2, R3 (stage 1, 2026-12-17, branch `s-r2`, `convert/notch-trim*.ts`; raw `rounds/r2/RESULT.md`)
+## 8. Results: R2, R3 (stage 1, 2026-12-17, branch `s-r2`, `test-support/notch-trim*.ts`; raw `rounds/r2/RESULT.md`)
 
 M. Built on the no-trim notch plan map (the notch chain is the fill's edge; pcurve exact) rather than the notch-filled domain of section 4, which needs a plan map with the real ring's foot as its sides and a closure (not built). Tail-zone solve: least squares on the column that sets z_u at the edge. Predictions and falsifier were committed before the first run (3b5a979).
 
@@ -253,7 +253,7 @@ M. Built on the no-trim notch plan map (the notch chain is the fill's edge; pcur
 
 ## Results: R0, R1 (2026-12-17, branch `s-r1`)
 
-M measured; A argued. Raw numbers and the full tables: `scratchpad/rounds/r1b/RESULT.md`. Code: `packages/board2/src/study/convert/convert-report.ts`, `convert-features.ts`, `convert-features.measure.test.ts` (parts `report`, `channels`).
+M measured; A argued. Raw numbers and the full tables: `scratchpad/rounds/r1b/RESULT.md`. Code: `packages/board2/src/study/test-support/convert-report.ts`, `convert-features.ts`, `convert-features.measure.test.ts` (parts `report`, `channels`).
 
 **R0 (report harness): reproduced (M).** The ring's rows against today's mesh for the Funboard and Longboard equal convert-k2's to 4 decimals in every region and both directions (Funboard all 0.0532 / 0.0041, Longboard all 0.0698 / 0.0038). The default family's deck and bottom body rows match to 3 digits for the Shortboard, Funboard and Longboard (-2.71e-3 / -6.37e-3, -7.80e-3 / -2.50e-2, -1.12e-2 / -8.33e-3). Convert-k2 read the ring with a g2 foot and no foot tangent; the fills use the device ring (g1 foot with tangent). The two differ in the fourth digit (Funboard 0.0533 against 0.0532). The OpenCascade solid and the fish-shortboard and swallow-shortboard rings are not in the harness yet.
 

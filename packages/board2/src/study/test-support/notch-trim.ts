@@ -25,13 +25,13 @@ import {
   surfaceDerivatives,
 } from '@openshaper/geom';
 import type { NurbsSurface } from '@openshaper/geom';
-import { stretchesOf } from '../test-support/clean-ends';
-import { seamOf } from '../test-support/clean-gates';
-import { heightsOf } from '../test-support/clean-heights';
-import type { Heights } from '../test-support/clean-heights';
-import { footCorner, wingCorner } from '../test-support/clean-notch';
-import type { BoardRun } from '../test-support/clean-run';
-import { CLEAN_BUDGET } from '../test-support/clean-budget';
+import { stretchesOf } from './clean-ends';
+import { seamOf } from './clean-gates';
+import { heightsOf } from './clean-heights';
+import type { Heights } from './clean-heights';
+import { footCorner, wingCorner } from './clean-notch';
+import type { BoardRun } from './clean-run';
+import { CLEAN_BUDGET } from './clean-budget';
 
 /** The tail blend, in notch depths (clean-ends.md, 12.2 and 13.6: fold-free from 2.5). */
 export const NOTCH_BLEND = 3;

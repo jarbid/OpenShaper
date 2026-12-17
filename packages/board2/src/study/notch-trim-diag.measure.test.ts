@@ -2,14 +2,14 @@
 /**
  * Diagnostic after the stage 1 trip (notch-trim.measure.test.ts): the headings of each foot at the shared corner. Measurement only; nothing here changes a fill.
  *
- *   COMPILE_STUDY=1 pnpm --filter @openshaper/board2 exec vitest run src/study/convert/notch-trim-diag.measure.test.ts
+ *   COMPILE_STUDY=1 pnpm --filter @openshaper/board2 exec vitest run src/study/test-support/notch-trim-diag.measure.test.ts
  */
 import { surfaceDerivatives } from '@openshaper/geom';
 import { expect, it } from 'vitest';
-import { footCorner, wingCorner } from '../test-support/clean-notch';
-import { study } from '../test-support/clean-gates';
-import { boardRunOf } from '../test-support/clean-run';
-import { DEG, sharedCorner } from './notch-trim';
+import { footCorner, wingCorner } from './test-support/clean-notch';
+import { study } from './test-support/clean-gates';
+import { boardRunOf } from './test-support/clean-run';
+import { DEG, sharedCorner } from './test-support/notch-trim';
 
 study('notch trim diagnostic: the shared corner', () => {
   it('headings at the shared corner and the fold runs', () => {

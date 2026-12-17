@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 /**
  * Test-only: the ring against today's view mesh, both ways (moved unchanged out of clean-ends.measure.test.ts so
- * that the conversion report, study/convert/convert-report.ts, reads the same code): a grid on the ring's band, its
+ * that the conversion report, study/test-support/convert-report.ts, reads the same code): a grid on the ring's band, its
  * distance to the mesh, and the mesh's vertices projected onto the band.
  */
 import { curvePoint, projectPointsToSurfaceInto, surfacePoint } from '@openshaper/geom';

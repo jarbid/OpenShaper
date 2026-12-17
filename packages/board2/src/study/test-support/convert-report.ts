@@ -10,17 +10,17 @@
  * `featureGateRow`). Not read here: OpenCascade's solid (rung R7), curvature sign changes per section (rung R1 reads
  * them in the feature band).
  */
-import type { Kernel } from '../test-support/strip';
-import type { ProbeBase } from '../test-support/clean-assemble';
-import type { HalfLoop } from '../test-support/clean-ends';
-import { CLEAN_BUDGET, CONVERSION_BUDGET } from '../test-support/clean-budget';
-import { stats } from '../test-support/boards';
-import { containFace } from '../test-support/clean-contain';
-import { e2, foldsOf } from '../test-support/clean-gates';
-import { againstAuthored } from '../test-support/clean-gates-authored';
-import type { Heights } from '../test-support/clean-heights';
-import { meshOnto, toMesh } from '../test-support/clean-ring-mesh';
-import type { BoardRun, SeamsFor } from '../test-support/clean-run';
+import type { Kernel } from './strip';
+import type { ProbeBase } from './clean-assemble';
+import type { HalfLoop } from './clean-ends';
+import { CLEAN_BUDGET, CONVERSION_BUDGET } from './clean-budget';
+import { stats } from './boards';
+import { containFace } from './clean-contain';
+import { e2, foldsOf } from './clean-gates';
+import { againstAuthored } from './clean-gates-authored';
+import type { Heights } from './clean-heights';
+import { meshOnto, toMesh } from './clean-ring-mesh';
+import type { BoardRun, SeamsFor } from './clean-run';
 import type { NurbsSurface } from '@openshaper/geom';
 
 export const REGIONS = ['nose', 'rails', 'corners', 'tail', 'all'] as const;

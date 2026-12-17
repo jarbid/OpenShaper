@@ -111,7 +111,7 @@ export function sectionOf(board: RailsBoard, from: number, to: number): Section 
   if (board.symmetry !== 'mirror') throw new Error('the native route reads mirror boards only');
   // Only an enabled feature refuses (as `compileRelief` counts them). The study route of docs/design/convert-features.md
   // (CONVERT_FEATURES=1) reads the section without relief: the feature is the conversion's own term, read through
-  // features.ts (study/convert/convert-features.ts), not part of this section.
+  // features.ts (study/test-support/convert-features.ts), not part of this section.
   if (!FEATURES_STUDY && board.features.some((f) => f.enabled))
     throw new Error('the native route has no bottom features yet');
   const stations = [...board.stations].sort((a, b) => a.x - b.x);

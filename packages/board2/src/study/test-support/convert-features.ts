@@ -30,8 +30,8 @@ import type { NurbsCurve, NurbsSurface } from '@openshaper/geom';
 import { featureDisplacement, keyedEvaluator } from '../../features';
 import type { BottomFeature } from '../../types';
 import type { RailsBoard } from '../../trim/board';
-import { fitFill } from '../test-support/clean-fillfirst2';
-import type { Heights } from '../test-support/clean-heights';
+import { fitFill } from './clean-fillfirst2';
+import type { Heights } from './clean-heights';
 
 /** The plus half of a two-sided board as a mirror board: the plus outline, rails, station curves and corners, and the features. */
 export function mirrorPlusOf(b: RailsBoard, name: string): RailsBoard {
