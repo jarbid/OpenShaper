@@ -20,7 +20,8 @@ import {
 import type { BoardSpecs } from '@openshaper/store';
 import { Button, Input, Panel, PanelBody, PanelHeader, PanelTitle, Select } from '@openshaper/ui';
 import { useEffect, useMemo, useRef, useState, type Dispatch, type SetStateAction } from 'react';
-import { track } from './analytics';
+import { captureError, track } from './analytics';
+import { markExport } from './session-metrics';
 import type { BoardMeta } from './file-io';
 import { Modal } from './components/modal';
 import {
@@ -170,14 +171,18 @@ export function ShareVideoDialog({
         onStage: (stage) => setPhase({ kind: 'exporting', stage, fraction: 0 }),
         onProgress: (fraction) => setPhase({ kind: 'exporting', stage: 'rendering', fraction }),
       });
-      await deliver(blob, reelFileName(name));
-      // Fixed-vocabulary choices only: never the name, the board or its dimensions.
-      track('share_video_exported', {
-        fin_setup: finSetup,
-        fins_changed: finSetup !== board.fins.setup,
-        fin_color_changed: finColor !== editorFinColor,
-        named: name.length > 0,
-      });
+      const delivered = await deliver(blob, reelFileName(name));
+      // A dismissed share sheet delivered nothing, so it is not an export.
+      if (delivered) {
+        markExport();
+        // Fixed-vocabulary choices only: never the name, the board or its dimensions.
+        track('share_video_exported', {
+          fin_setup: finSetup,
+          fins_changed: finSetup !== board.fins.setup,
+          fin_color_changed: finColor !== editorFinColor,
+          named: name.length > 0,
+        });
+      }
       onDone();
     } catch (e) {
       if ((e as Error).name === 'AbortError') {
@@ -185,6 +190,7 @@ export function ShareVideoDialog({
       } else {
         console.error('Share video export failed', e);
         track('share_video_failed');
+        captureError('share_video_export', e);
         setPhase({ kind: 'failed', message: (e as Error).message || 'Export failed.' });
       }
     }
@@ -320,16 +326,17 @@ export function ShareVideoDialog({
   );
 }
 
-/** Native share sheet on touch devices that can share files; a plain download otherwise. */
-async function deliver(blob: Blob, fileName: string): Promise<void> {
+/** Native share sheet on touch devices that can share files; a plain download otherwise.
+ * Resolves false only when the share sheet was dismissed. */
+async function deliver(blob: Blob, fileName: string): Promise<boolean> {
   const file = new File([blob], fileName, { type: 'video/mp4' });
   const touch = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
   if (touch && navigator.canShare?.({ files: [file] })) {
     try {
       await navigator.share({ files: [file], title: fileName });
-      return;
+      return true;
     } catch (e) {
-      if ((e as Error).name === 'AbortError') return; // they dismissed the sheet; that is an answer
+      if ((e as Error).name === 'AbortError') return false; // they dismissed the sheet; that is an answer
       // Anything else: fall through to a download rather than lose the video.
     }
   }
@@ -341,4 +348,5 @@ async function deliver(blob: Blob, fileName: string): Promise<void> {
   a.click();
   a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 10_000);
+  return true;
 }
