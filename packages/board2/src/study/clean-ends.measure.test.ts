@@ -39,7 +39,10 @@ import type { ProbeBase } from './test-support/clean-assemble';
 import { foldGrid, foldScan } from './test-support/clean-tips';
 import { kernelOf } from './test-support/strip';
 import { ringVizRecords } from './test-support/clean-viz';
-import { CLEAN_BUDGET } from './test-support/clean-budget';
+import { CLEAN_BUDGET, CONVERSION_BUDGET } from './test-support/clean-budget';
+import { stats } from './test-support/boards';
+import { heightsOf } from './test-support/clean-heights';
+import { boardRunOf } from './test-support/clean-run';
 import { LAW_NAMES } from './test-support/clean-curves';
 import { conic } from './test-support/clean-net';
 import type { Kernel } from './test-support/strip';
@@ -325,8 +328,7 @@ function keptBody(board: string): {
 }
 
 /** `A` on a grid over u in `[u0, u1]`, v in [1, 3]: its points, and their (u, v) as seeds. */
-function gridOf(A: NurbsSurface, u0: number, u1: number): [Float64Array, Float64Array] {
-  const nU = 401;
+function gridOf(A: NurbsSurface, u0: number, u1: number, nU = 401): [Float64Array, Float64Array] {
   const nV = 21;
   const P = new Float64Array(3 * nU * nV);
   const seeds = new Float64Array(2 * nU * nV);
@@ -371,15 +373,19 @@ function toMesh(
   K: Kernel,
   u0: number,
   u1: number,
-): { max: number; at: number } {
-  const [P, seeds] = gridOf(band, u0, u1);
+  nU = 401,
+): { max: number; at: number; us: number[]; ds: number[] } {
+  const [P, seeds] = gridOf(band, u0, u1, nU);
   let max = 0;
   let at = 0;
+  const [us, ds]: [number[], number[]] = [[], []];
   for (let k = 0; k < seeds.length / 2; k++) {
     const dm = K.index.distance(P[3 * k]!, P[3 * k + 1]!, P[3 * k + 2]!, 1);
+    us.push(seeds[2 * k]!);
+    ds.push(dm);
     if (dm > max) [max, at] = [dm, seeds[2 * k]!];
   }
-  return { max, at };
+  return { max, at, us, ds };
 }
 
 /**
@@ -394,7 +400,7 @@ function meshOnto(
   half: HalfLoop,
   pb: ProbeBase,
   [u0, u1]: [number, number],
-): { max: number; at: number; n: number } {
+): { max: number; at: number; n: number; us: number[]; ds: number[] } {
   const d = half.dense;
   const cell = 1;
   const grid = new Map<string, number[]>();
@@ -438,13 +444,16 @@ function meshOnto(
   let max = 0;
   let at = 0;
   let kept = 0;
+  const [us, ds]: [number[], number[]] = [[], []];
   for (let k = 0; k < n; k++) {
     const v = uv[2 * k + 1]!;
     if (v <= 1 + 1e-6 || v >= 3 - 1e-6) continue;
     kept++;
+    us.push(uv[2 * k]!);
+    ds.push(dist[k]!);
     if (dist[k]! > max) [max, at] = [dist[k]!, uv[2 * k]!];
   }
-  return { max, at, n: kept };
+  return { max, at, n: kept, us, ds };
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -713,6 +722,51 @@ study('the ring (docs/design/clean-ends.md, stage 1a)', () => {
           `(${control.failed + toKept.failed} projections did not converge.)`,
           '',
         );
+        if (env('ENDS_CONVERT', '0') === '1') {
+          // Additive (off by default): the ring against today's mesh over the WHOLE outline (s 0 to 1), by region, both
+          // ways, max and p95 in cm against CONVERSION_BUDGET. Regions by the ring's s: nose s < 0.02; corners = within
+          // cornerZone (cm of outline) of a default fill's corner sN / sT; tail s > 0.85; rails the rest.
+          const run = boardRunOf(board);
+          const F0 = heightsOf(run.band, run.rr.pb.O, {
+            ...run.base('deck'),
+            ties: 'g0',
+            refine: 'off',
+          });
+          const nU = Number(env('ENDS_NU', '4001'));
+          const A = toMesh(band, K, 0, 1, nU);
+          const B = meshOnto(band, K, half, pb, [0, 1]);
+          const hl = run.half;
+          const region = (u: number): string =>
+            Math.abs(u - F0.sN) * hl < CLEAN_BUDGET.cornerZone ||
+            Math.abs(u - F0.sT) * hl < CLEAN_BUDGET.cornerZone
+              ? 'corners'
+              : u < 0.02
+                ? 'nose'
+                : u > 0.85
+                  ? 'tail'
+                  : 'rails';
+          out.push(
+            `Conversion budget (CONVERSION_BUDGET max ${CONVERSION_BUDGET.maxDeviation}, typical p95 ${CONVERSION_BUDGET.typicalDeviation} cm): fill corners at s ${f(F0.sN, 4)} (nose, x ${f(planAt(pb, F0.sN).x, 2)}) and ${f(F0.sT, 4)} (tail, x ${f(planAt(pb, F0.sT).x, 2)}); ${nU} s samples x 21 v for ring to mesh; mesh vertices kept for mesh to ring ${B.n}`,
+            '',
+            '| Region | direction | n | max (cm) | at s | p95 (cm) | p99 (cm) | max <= 0.3 | p95 <= 0.1 |',
+            '| --- | --- | ---: | ---: | ---: | ---: | ---: | --- | --- |',
+          );
+          for (const reg of ['nose', 'rails', 'corners', 'tail', 'all'])
+            for (const [dir, R] of [
+              ['ring to mesh', A],
+              ['mesh to ring', B],
+            ] as const) {
+              const idx = R.us
+                .map((_u, k) => k)
+                .filter((k) => reg === 'all' || region(R.us[k]!) === reg);
+              const st = stats(idx.map((k) => R.ds[k]!));
+              const at = idx.reduce((m, k) => (R.ds[k]! > (R.ds[m] ?? -1) ? k : m), idx[0] ?? 0);
+              out.push(
+                `| ${reg} | ${dir} | ${st.n} (${st.far} off) | ${f(st.max, 4)} | ${f(R.us[at] ?? NaN, 4)} | ${f(st.p95, 4)} | ${f(st.p99, 4)} | ${st.max <= CONVERSION_BUDGET.maxDeviation ? 'yes' : 'NO'} | ${st.p95 <= CONVERSION_BUDGET.typicalDeviation ? 'yes' : 'NO'} |`,
+              );
+            }
+          out.push('');
+        }
         // the widths: the ring's rule against the native yield, where they part by more than 0.05 mm
         {
           const parts: string[] = [];

@@ -38,8 +38,9 @@ import { fitFill } from './test-support/clean-fillfirst2';
 import { endRuleOf } from './test-support/clean-fillfirst2-e2';
 import { authoredPointsOf, outlineOf, reservedOf } from './test-support/clean-fillfirst2-rail';
 import { footReader } from './test-support/clean-fillfirst';
+import { locateFolds } from './test-support/clean-fold-locate';
 import { depthReader } from './test-support/clean-fillfirst-ladder';
-import { DEVICE, e2, emit, f, foldsOf, study, uGrid } from './test-support/clean-gates';
+import { DEVICE, e2, emit, f, foldsOf, planSign, study, uGrid } from './test-support/clean-gates';
 import { againstAuthored, heightOver } from './test-support/clean-gates-authored';
 import { heightsOf } from './test-support/clean-heights';
 import type { Heights } from './test-support/clean-heights';
@@ -307,6 +308,18 @@ study(`fill-first 2a, part ${PART}`, () => {
           const fold = foldsOf(Fw, run.half);
           say(`row 6: ${fold.line.trim()}; outside the corner zones ${fold.outside}`);
           if (fold.outside > 0) rowFail.push('6');
+          if (process.env.FF2_FOLDS === '1')
+            locateFolds(
+              {
+                net,
+                sN: Fw.sN,
+                sT: Fw.sT,
+                half: run.half,
+                planSign: planSign(net),
+                outline: run.rr.half.dense,
+              },
+              say,
+            );
           if (sq > 0) rowFail.push('5');
           if (!(last.outside <= CLEAN_BUDGET.curveFit))
             rowFail.push(`2 (${e2(last.outside)} outside refused spans at x <= 10)`);

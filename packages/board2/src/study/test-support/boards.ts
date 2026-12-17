@@ -43,13 +43,14 @@ export function studyBoard(name: string): RailsBoard {
 }
 
 /**
- * Statistics of a list of non-negative numbers: max, mean and 99th percentile of the finite
+ * Statistics of a list of non-negative numbers: max, mean, 95th and 99th percentile of the finite
  * ones, how many there are, and how many are not finite (a point off the other surface).
  */
 export interface Stats {
   readonly n: number;
   readonly max: number;
   readonly mean: number;
+  readonly p95: number;
   readonly p99: number;
   readonly far: number;
 }
@@ -57,7 +58,7 @@ export interface Stats {
 export function stats(all: readonly number[]): Stats {
   const v = all.filter((x) => Number.isFinite(x));
   const far = all.length - v.length;
-  if (v.length === 0) return { n: 0, max: 0, mean: 0, p99: 0, far };
+  if (v.length === 0) return { n: 0, max: 0, mean: 0, p95: 0, p99: 0, far };
   const s = [...v].sort((a, b) => a - b);
   let sum = 0;
   for (const x of s) sum += x;
@@ -65,6 +66,7 @@ export function stats(all: readonly number[]): Stats {
     n: s.length,
     max: s[s.length - 1]!,
     mean: sum / s.length,
+    p95: s[Math.min(s.length - 1, Math.floor(0.95 * s.length))]!,
     p99: s[Math.min(s.length - 1, Math.floor(0.99 * s.length))]!,
     far,
   };
