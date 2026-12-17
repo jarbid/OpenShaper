@@ -2,7 +2,7 @@
 /**
  * Rungs R0 and R1 of docs/design/convert-features.md (section 6). A study, run on demand, one part at a time:
  *
- *   COMPILE_STUDY=1 CLEAN_SOURCE=native CONVERT_PART=<report|channels> COMPILE_OUT=<dir> \
+ *   COMPILE_STUDY=1 CLEAN_SOURCE=native CONVERT_PART=<report|channels|channels-criterion> COMPILE_OUT=<dir> \
  *     pnpm --filter @openshaper/board2 exec vitest run src/study/convert-features.measure.test.ts
  *
  * ===== R0, part `report` (written before the first run) =====
@@ -37,6 +37,52 @@
  *     in cm of y, than the channel's near edge does, at any x of the support;
  *   - the fill ripples: more curvature sign changes in the feature band than the closed form's, in any column.
  * Nothing is tuned: a miss is reported with its numbers.
+ *
+ * ===== R1c, part `channels-criterion` (written before the first run; CONVERT_FEATURES=1 CONVERT_PART=channels-criterion) =====
+ * What: the same term as R1 (B + diag(a) H, W refined only, to CONVERT_SPACINGS, default 0.1 and for comparison 0.2; U not
+ * refined) judged by the criterion of docs/design/convert-decisions-1.md section A with the owner's answers of section D
+ * (CHANNEL_CRITERION in test-support/clean-budget.ts, proposed values), per column (500 columns over the support, 1601
+ * samples across, at most 0.03 cm apart in the band) across the band, against the closed form (authored panel plus the
+ * engine's own relief). c_ref is the closed form's curvature along the same column; the converted bottom and the closed form
+ * are read by the same 3-point formulas. The jump lines of c_ref are a channel's edges, at distances railInset + width/2 +
+ * k pitch -+ width/2 from the outline (3.0, 3.8, 4.2, 5.0 cm). A zone is within 2 local W spans (cm of y) of a line.
+ *   1. the height gate: |converted - original| <= min(0.1 peak, 0.03 cm) over the support;
+ *   2. outside the zones: |c - c_ref| <= 0.5 /cm and the slope angle differs by <= 1 degree;
+ *   3. inside the zones: slope angle <= 7 degrees, height wiggle <= 0.005 cm (the deviation less its straight trend across
+ *      the run of zone samples);
+ *   4. reported: lobe amplitude (/cm, zone samples at least half a span from the line), zone width (cm), the farthest
+ *      distance from a line at which |c - c_ref| > 0.5, both wiggles, B alone against the panel outside the zones.
+ * Also: control count against today's, run time, normal flips and wrong-sense normals by the closed-form comparison (the
+ * converted count against the closed form's, at the same 0.02 cm sampling; foldScan's count is not used), the term's miss
+ * H against its own data past the support's ends (the 3.7e-2 of R1 near x 150.7 to 151.2: reported, not a gate inside the
+ * support), and the depth edits: the law's end control moved (end key s 150 to 153 and to 156; the 130 key dragged to
+ * 150 with the end at 156; the start key 70 to 64; the 100 key dragged to 70 with the start at 64), a refitted on the same
+ * U, H not refitted, the gate re-read against the edited closed form over the edited support.
+ * Prediction (A):
+ *   - gate (1) met at 0.1 (about 2.3e-2, R1's number) and at 0.2 (about 2.5e-2), the term alone (the base is 4e-3 off).
+ *   - the lobes beside each line are 2 to 4 /cm (H1) and decay by about 0.27 per span: the zone slope wiggle is 4 to 7
+ *     degrees at 0.1 and the height wiggle 0.02 to 0.04 mm, so item 3 is met, narrowly on the slope. The farthest distance
+ *     from a line at which |c - c_ref| > 0.5 is about one span (0.1), inside the zone, in the columns away from the ramps.
+ *   - Item 2 is the one I expect to trip, in the columns where the depth law bends (the ramps and their ends, x about 95 to
+ *     140): the column-scaling product error (R1: 2e-2 at x 133, 7 per cent of the 0.3 peak) is a smooth multiple of the
+ *     channel shape, so it adds about 7 per cent of 7.5 to 15 /cm = 0.5 to 1 /cm of curvature and up to 7 per cent of the
+ *     49 degree flank slope = 3 to 4 degrees at the flanks (they lie 0.17 from an edge: inside the zone at 0.1, outside at
+ *     0.05; so the slope miss lands in the zone bound of 7, and the 1 degree bound is tripped by the same error in the
+ *     flat-to-flank stretch beyond 2 spans). I predict item 2 fails (curvature up to about 1 /cm, slope a few degrees) at
+ *     x about 125 to 140 and passes at the others; I do not predict where else.
+ *   - zero rows and zero extra normal flips as R1 (the third W control 0.8 to 1.0 cm inside the near edge; no wrong-sense
+ *     normal; no more flips than the closed form).
+ *   - depth edits: the end key moved to 153 or 156 keeps the gate (a is under 0.1 where H misses by 3.7e-2, so the added
+ *     miss is under 4e-3); dragging the 130 key to 150 (the plateau reaching the end) puts a near 1 over x 150 to 151.2 where
+ *     H misses by 3.7e-2, so the gate FAILS there (about 3e-2 to 3.7e-2): U refinement near the support's end is needed for
+ *     that edit and not for the simple end move. The start end: not predicted (H was fitted with the same taper).
+ * Falsifier (the run STOPS and reports, nothing tuned):
+ *   - the gate is unmet at 0.1;
+ *   - any column has an outside-zone sample with |c - c_ref| > 0.5 or a slope difference > 1 degree;
+ *   - any column has an in-zone slope difference > 7 degrees or a height wiggle > 0.005 cm;
+ *   - the converted surface has more flips than the closed form, or a wrong-sense normal, or the zero rows reach the channel;
+ *   - a depth edit fails the gate (reported as the answer to the U question, not as a stop of the rung).
+ * By my prediction the falsifier trips on item 2: the numbers are the result.
  */
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -45,9 +91,19 @@ import type { NurbsSurface } from '@openshaper/geom';
 import { describe, expect, it } from 'vitest';
 import { compileRelief } from '../trim/relief';
 import { registerStudyBoard, stats, studyBoard } from './test-support/boards';
-import { CONVERSION_BUDGET, FEATURE_GATE } from './test-support/clean-budget';
+import { CHANNEL_CRITERION, CONVERSION_BUDGET, FEATURE_GATE } from './test-support/clean-budget';
+import { judgeColumn, slopeCurv, stepLinesOf } from './test-support/channels-criterion';
+import type { ColumnInput } from './test-support/channels-criterion';
+import type { ColumnVerdict } from './test-support/channels-criterion';
 import { FEATURES_STUDY } from './test-support/clean-native';
-import { channelsReach, featureLaw, fitTerm, mirrorPlusOf } from './test-support/convert-features';
+import {
+  channelsReach,
+  depthColumns,
+  featureLaw,
+  fitTerm,
+  mirrorPlusOf,
+  sumNet,
+} from './test-support/convert-features';
 import type { FittedTerm } from './test-support/convert-features';
 import { RING_LINES, runRing } from './test-support/clean-ends';
 import type { RingRun } from './test-support/clean-ends';
@@ -417,6 +473,417 @@ study('conversion rungs R0 and R1 (docs/design/convert-features.md, section 6)',
         if (T.S.v.count > 3 * W0) break;
       }
       emit('channels.md', `total ${((performance.now() - T0) / 1000).toFixed(0)} s`);
+    },
+    7_200_000,
+  );
+  it.runIf(PART === 'channels-criterion')(
+    'R1c: the channel criterion (decisions note 1, sections A and D) on the W-refined term',
+    () => {
+      expect(FEATURES_STUDY, 'run with CONVERT_FEATURES=1').toBe(true);
+      const K = CHANNEL_CRITERION;
+      const T0 = performance.now();
+      registerStudyBoard('asym-plus', mirrorPlusOf(studyBoard('asymmetric'), 'asym-plus'));
+      const run = boardRunOf('asym-plus');
+      const board = run.board;
+      const feature = board.features.find((f) => f.enabled && f.kind === 'channels')!;
+      if (feature.kind !== 'channels') throw new Error('no channels');
+      const wOf = run.sec.width;
+      const law = featureLaw(feature, wOf);
+      const reliefOf = (fs: typeof board.features) => {
+        const r = compileRelief(fs, [wOf, wOf])!;
+        const o = new Float64Array(3);
+        return {
+          z: (x: number, y: number): number => (r(x, y, o), o[0]!),
+          g: (x: number, y: number): [number, number] => (r(x, y, o), [o[1]!, o[2]!]),
+        };
+      };
+      const rel0 = reliefOf(board.features);
+      const panel = (x: number, y: number): number => run.sec.height('bottom', x, y);
+      const base = heightsOf(run.band, run.rr.pb.O, run.base('bottom'));
+      const W0 = base.surface.v.count;
+      const U0 = base.surface.u.count;
+      const edges: number[] = [];
+      for (let k = 0; k < feature.count; k++) {
+        const c = feature.railInset + feature.width / 2 + k * feature.pitch;
+        edges.push(c - feature.width / 2, c + feature.width / 2);
+      }
+      const dLo = feature.railInset - 0.3;
+      const dHi = channelsReach(feature) + 0.3;
+      const gateOf = (peak: number): number => Math.min(FEATURE_GATE.share * peak, FEATURE_GATE.cm);
+      emit(
+        'channels-criterion.md',
+        `## R1c channel criterion: asym-plus\n\nToday's bottom fill ${U0} x ${W0} controls; authored peak ${law.peak}, support x ${law.from} to ${law.to}; jump lines at ${edges.join(', ')} cm from the outline; criterion (proposed): away ${K.awayCurvature} /cm and ${K.awaySlopeDegrees} deg beyond ${K.zoneSpans} spans, zone ${K.zoneSlopeDegrees} deg and ${(10 * K.zoneHeightCm).toFixed(2)} mm, gate ${gateOf(law.peak)} cm\n`,
+      );
+      /** The first and last u whose x lies in [x0, x1]. */
+      const uSpan = (S: NurbsSurface, x0: number, x1: number): [number, number] => {
+        let [lo, hi] = [Infinity, -Infinity];
+        const [a, b] = [S.u.knots[0]!, S.u.knots[S.u.knots.length - 1]!];
+        for (let i = 0; i <= 4000; i++) {
+          const u = a + ((b - a) * i) / 4000;
+          const x = surfacePoint(S, u, 0).x;
+          if (x >= x0 && x <= x1) {
+            lo = Math.min(lo, u);
+            hi = Math.max(hi, u);
+          }
+        }
+        return [lo, hi];
+      };
+      const gp = new Float64Array(3);
+      const nrm = (d: ReturnType<typeof surfaceDerivatives>): [number, number, number] => {
+        const nx = d.Su.y * d.Sv.z - d.Su.z * d.Sv.y;
+        const ny = d.Su.z * d.Sv.x - d.Su.x * d.Sv.z;
+        const nz = d.Su.x * d.Sv.y - d.Su.y * d.Sv.x;
+        const l = Math.hypot(nx, ny, nz);
+        return [nx / l, ny / l, nz / l];
+      };
+      /** the gate of a net S against `original`, over x in [x0, x1], at nu columns and nw samples across */
+      const gateScan = (
+        S: NurbsSurface,
+        original: (x: number, y: number) => number,
+        x0: number,
+        x1: number,
+        nu: number,
+        nw: number,
+      ): { worst: number; at: string } => {
+        const [u0, u1] = uSpan(S, x0, x1);
+        let worst = 0;
+        let at = '';
+        for (let i = 0; i < nu; i++) {
+          const u = u0 + ((u1 - u0) * i) / (nu - 1);
+          for (let j = 0; j < nw; j++) {
+            const q = surfacePoint(S, u, (0.5 * j) / (nw - 1));
+            const e = Math.abs(q.z - original(q.x, q.y));
+            if (e > worst) [worst, at] = [e, `x ${q.x.toFixed(2)} y ${q.y.toFixed(3)}`];
+          }
+        }
+        return { worst, at };
+      };
+      const spacings = JSON.parse(env('CONVERT_SPACINGS', '[0.2,0.1]')) as number[];
+      const trips: string[] = [];
+      for (const spacing of spacings) {
+        const tFit = performance.now();
+        const T = fitTerm(base, run.rr.pb.O, law, wOf, {
+          spacing,
+          refine: false,
+          cap: 1,
+          q: Number(env('CONVERT_Q', '4')),
+          margin: Number(env('CONVERT_MARGIN', '0.5')),
+          pad: Number(env('CONVERT_PAD', '8')),
+          zeroRows: 3,
+        });
+        const msFit = performance.now() - tFit;
+        const S = T.S;
+        const [u0, u1] = uSpan(S, law.from, law.to);
+        const nu = 500;
+        const nw = 1601;
+        const tJudge = performance.now();
+        const verdicts: { x: number; v: ColumnVerdict }[] = [];
+        const flips = { pairs: 0, conv: 0, orig: 0, wrong: 0, colsMore: 0 };
+        let zeroReach = -Infinity;
+        let worstCol: { v: number; x: number; input: ColumnInput | null } = {
+          v: -1,
+          x: NaN,
+          input: null,
+        };
+        let gateWorst = 0;
+        let gateAt = '';
+        for (let i = 0; i < nu; i++) {
+          const u = u0 + ((u1 - u0) * i) / (nu - 1);
+          const ys = new Float64Array(nw);
+          const zs = new Float64Array(nw);
+          const os = new Float64Array(nw);
+          const zb = new Float64Array(nw);
+          const ps = new Float64Array(nw);
+          const ds = new Float64Array(nw);
+          const ws = new Float64Array(nw);
+          let xc = NaN;
+          let colGate = 0;
+          let prevC: [number, number, number] | null = null;
+          let prevO: [number, number, number] | null = null;
+          let cConv = 0;
+          let cOrig = 0;
+          for (let j = 0; j < nw; j++) {
+            const w = (0.5 * j) / (nw - 1);
+            const dv = surfaceDerivatives(S, u, w, 1);
+            const q = dv.S;
+            ws[j] = w;
+            ys[j] = q.y;
+            zs[j] = q.z;
+            os[j] = panel(q.x, q.y) + rel0.z(q.x, q.y);
+            ps[j] = panel(q.x, q.y);
+            zb[j] = surfacePoint(T.B, u, w).z;
+            ds[j] = wOf(q.x) - q.y;
+            xc = q.x;
+            const e = Math.abs(zs[j]! - os[j]!);
+            colGate = Math.max(colGate, e);
+            if (e > gateWorst) [gateWorst, gateAt] = [e, `x ${q.x.toFixed(2)} y ${q.y.toFixed(3)}`];
+            // normals: the converted surface's and the closed form's (gradient of panel plus relief) at the same plan point
+            const nC = nrm(dv);
+            run.sec.panel('bottom', q.x, q.y, gp);
+            const [rx, ry] = rel0.g(q.x, q.y);
+            const gx = gp[1]! + rx;
+            const gy = gp[2]! + ry;
+            const lo2 = Math.hypot(gx, gy, 1);
+            const nO: [number, number, number] = [-gx / lo2, -gy / lo2, 1 / lo2];
+            if (nC[2] < 0) flips.wrong++;
+            if (prevC !== null && prevO !== null) {
+              flips.pairs++;
+              if (prevC[0] * nC[0] + prevC[1] * nC[1] + prevC[2] * nC[2] < 0) cConv++;
+              if (prevO[0] * nO[0] + prevO[1] * nO[1] + prevO[2] * nO[2] < 0) cOrig++;
+            }
+            prevC = nC;
+            prevO = nO;
+          }
+          flips.conv += cConv;
+          flips.orig += cOrig;
+          if (cConv > cOrig) flips.colsMore++;
+          const steps = stepLinesOf(
+            S,
+            u,
+            edges,
+            ds,
+            ws,
+            ys,
+            env('CONVERT_ZONE_SPAN', 'nominal') === 'nominal',
+          );
+          const input: ColumnInput = { y: ys, z: zs, o: os, zB: zb, p: ps, d: ds, dLo, dHi, steps };
+          const v = judgeColumn(input);
+          verdicts.push({ x: xc, v });
+          if (v.awayC > worstCol.v) worstCol = { v: v.awayC, x: xc, input };
+          const g2 = (S.v.knots[3]! + S.v.knots[4]! + S.v.knots[5]!) / 3;
+          const reachRow = ys[0]! - surfacePoint(S, u, g2).y;
+          zeroReach = Math.max(zeroReach, reachRow - (ys[0]! - (wOf(xc) - feature.railInset)));
+        }
+        const msJudge = performance.now() - tJudge;
+        // aggregate: by 10 cm bins of x, and the worst of each item over the columns
+        const binW = 10;
+        const bins = new Map<number, ColumnVerdict[]>();
+        for (const { x, v } of verdicts) {
+          const b = Math.floor(x / binW) * binW;
+          bins.set(b, [...(bins.get(b) ?? []), v]);
+        }
+        const mx = (vs: ColumnVerdict[], f: (v: ColumnVerdict) => number): number =>
+          Math.max(...vs.map(f));
+        const all = verdicts.map((r) => r.v);
+        const rows = [...bins.entries()]
+          .sort((a, b) => a[0] - b[0])
+          .map(
+            ([b, vs]) =>
+              `| ${b} to ${b + binW} | ${vs.length} | ${mx(vs, (v) => v.awayC).toFixed(3)} | ${mx(vs, (v) => v.awayAngle).toFixed(2)} | ${mx(vs, (v) => v.zoneAngle).toFixed(2)} | ${(10 * mx(vs, (v) => v.zoneHeight)).toFixed(3)} | ${mx(vs, (v) => v.zoneLobe).toFixed(2)} | ${mx(vs, (v) => v.reach).toFixed(3)} |`,
+          );
+        const worstOf = (f: (v: ColumnVerdict) => number, at: (v: ColumnVerdict) => number) => {
+          let best = verdicts[0]!;
+          for (const r of verdicts) if (f(r.v) > f(best.v)) best = r;
+          return { value: f(best.v), x: best.x, d: at(best.v) };
+        };
+        const wC = worstOf(
+          (v) => v.awayC,
+          (v) => v.awayCAt,
+        );
+        const wA = worstOf(
+          (v) => v.awayAngle,
+          (v) => v.awayAngleAt,
+        );
+        const wZA = worstOf(
+          (v) => v.zoneAngle,
+          () => NaN,
+        );
+        const wZH = worstOf(
+          (v) => v.zoneHeight,
+          () => NaN,
+        );
+        const xr = (f: (v: ColumnVerdict) => boolean): string => {
+          const xs = verdicts.filter((r) => f(r.v)).map((r) => r.x);
+          return xs.length === 0
+            ? 'none'
+            : `${xs.length} columns, x ${Math.min(...xs).toFixed(1)} to ${Math.max(...xs).toFixed(1)}`;
+        };
+        const gate = gateOf(law.peak);
+        const failC = xr((v) => v.awayC > K.awayCurvature);
+        const failA = xr((v) => v.awayAngle > K.awaySlopeDegrees);
+        const failZA = xr((v) => v.zoneAngle > K.zoneSlopeDegrees);
+        const failZH = xr((v) => v.zoneHeight > K.zoneHeightCm);
+        const tag = `spacing ${spacing}`;
+        if (gateWorst > gate) trips.push(`${tag}: gate ${gateWorst.toExponential(2)} > ${gate}`);
+        if (failC !== 'none')
+          trips.push(
+            `${tag}: away curvature ${wC.value.toFixed(2)} /cm > ${K.awayCurvature} (${failC})`,
+          );
+        if (failA !== 'none')
+          trips.push(
+            `${tag}: away slope ${wA.value.toFixed(2)} deg > ${K.awaySlopeDegrees} (${failA})`,
+          );
+        if (failZA !== 'none')
+          trips.push(
+            `${tag}: zone slope ${wZA.value.toFixed(2)} deg > ${K.zoneSlopeDegrees} (${failZA})`,
+          );
+        if (failZH !== 'none')
+          trips.push(
+            `${tag}: zone height ${(10 * wZH.value).toFixed(3)} mm > ${10 * K.zoneHeightCm} (${failZH})`,
+          );
+        if (flips.conv > flips.orig || flips.colsMore > 0 || flips.wrong > 0)
+          trips.push(
+            `${tag}: flips converted ${flips.conv} against closed form ${flips.orig}, wrong-sense ${flips.wrong}`,
+          );
+        if (zeroReach > 0)
+          trips.push(`${tag}: zero rows reach the channel by ${zeroReach.toFixed(3)} cm`);
+        const Wn = S.v.count;
+        const zones = all.map((v) => v.zoneHalf);
+        const lines = [
+          `### spacing ${spacing} cm (W only, U not refined)`,
+          '',
+          ...T.log.map((l) => `- ${l}`),
+          '',
+          `| quantity | value | tag |`,
+          `| --- | ---: | --- |`,
+          `| controls U x W / today's | ${S.u.count} x ${Wn} = ${S.u.count * Wn} / ${U0} x ${W0} = ${U0 * W0} (+${S.u.count * Wn - U0 * W0}); W ${(Wn / W0).toFixed(2)}x | M |`,
+          `| run time: fit ${(msFit / 1000).toFixed(1)} s (${T.passes} pass), criterion over ${nu} columns ${(msJudge / 1000).toFixed(1)} s | | M |`,
+          `| (1) gate: worst of the support, limit ${gate} | ${e2(gateWorst)} at ${gateAt}: ${gateWorst <= gate ? 'MET' : 'NOT MET'} | M |`,
+          `| (2) away, curvature: worst |c - c_ref| (/cm), limit ${K.awayCurvature} | ${wC.value.toFixed(3)} at x ${wC.x.toFixed(1)}, ${wC.d.toFixed(2)} cm from the outline; ${failC} | M |`,
+          `| (2) away, slope: worst angle (deg), limit ${K.awaySlopeDegrees} | ${wA.value.toFixed(2)} at x ${wA.x.toFixed(1)}, ${wA.d.toFixed(2)} cm; ${failA} | M |`,
+          `| decomposition (away zone, worst over columns): curvature of B less the panel's ${mx(all, (v) => v.baseC).toFixed(3)}; of the term (converted - B) less the relief's ${mx(all, (v) => v.awayCTerm).toFixed(3)} (/cm); slope of the term ${mx(all, (v) => v.awayAngleTerm).toFixed(2)} deg away, ${mx(all, (v) => v.zoneAngleTerm).toFixed(2)} deg in the zones | | M |`,
+          `| (3) zone, slope wiggle (deg), limit ${K.zoneSlopeDegrees} | ${wZA.value.toFixed(2)} at x ${wZA.x.toFixed(1)}; over the limit: ${failZA} | M |`,
+          `| (3) zone, height wiggle (mm), limit ${10 * K.zoneHeightCm} | ${(10 * wZH.value).toFixed(3)} at x ${wZH.x.toFixed(1)}; over the limit: ${failZH} | M |`,
+          `| (4) lobe amplitude, worst zone |c - c_ref| at least half a span from a line (/cm) / worst of all zone samples | ${mx(all, (v) => v.zoneLobe).toFixed(2)} / ${mx(all, (v) => v.zoneCurvAll).toFixed(2)} | M |`,
+          `| (4) zone half-width, 2 spans (cm), min / max over columns | ${Math.min(...zones).toFixed(3)} / ${Math.max(...zones).toFixed(3)} | M |`,
+          `| (4) farthest distance from a jump line at which |c - c_ref| > ${K.awayCurvature} (cm), worst column | ${mx(all, (v) => v.reach).toFixed(3)} | M |`,
+          `| B alone against the panel outside the zones: worst |c_B - c_panel| (/cm) | ${mx(all, (v) => v.baseC).toFixed(3)} at x ${worstOf(
+            (v) => v.baseC,
+            (v) => v.baseCAt,
+          ).x.toFixed(1)}, ${worstOf(
+            (v) => v.baseC,
+            (v) => v.baseCAt,
+          ).d.toFixed(2)} cm from the outline | M |`,
+          `| assumption checks: widest sample gap in the band (cm; limit ${K.sampleSpacing}) / closed-form curvature jumps not at an analytic line (columns summed) | ${mx(all, (v) => v.maxGap).toFixed(4)} / ${all.reduce((a, v) => a + v.strayJumps, 0)} | M |`,
+          `| normal flips at 0.02 cm of y (${flips.pairs} pairs): converted ${flips.conv}, closed form ${flips.orig} (columns with more ${flips.colsMore}); wrong-sense normals ${flips.wrong} | | M |`,
+          `| zero rows: Greville of row 2 less the near edge, cm (negative: inside), worst | ${zeroReach.toExponential(2)} | M |`,
+          '',
+          `Per 10 cm of x, worst over the columns (away /cm, away deg, zone deg, zone height mm, lobe /cm, reach cm):`,
+          '',
+          '| x | columns | away c | away deg | zone deg | zone mm | lobe | reach |',
+          '| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |',
+          ...rows,
+          '',
+        ];
+        emit('channels-criterion.md', lines.join('\n'));
+        if (worstCol.input !== null) {
+          const c = worstCol.input;
+          const sc = slopeCurv(c.y, c.z);
+          const so = slopeCurv(c.y, c.o);
+          const sb = slopeCurv(c.y, c.zB);
+          const sp = slopeCurv(c.y, c.p);
+          const prof: string[] = [];
+          for (let k = 1; k + 1 < c.y.length; k += 4)
+            if (c.d[k]! >= c.dLo && c.d[k]! <= c.dHi)
+              prof.push(
+                `| ${c.d[k]!.toFixed(3)} | ${sc.curv[k]!.toFixed(2)} | ${so.curv[k]!.toFixed(2)} | ${(sb.curv[k]! - sp.curv[k]!).toFixed(2)} | ${(1e3 * (c.z[k]! - c.o[k]!)).toFixed(1)} |`,
+              );
+          emit(
+            'channels-criterion.md',
+            [
+              `Worst away-curvature column (x ${worstCol.x.toFixed(2)}, spacing ${spacing}): step lines at y ${c.steps.map((s) => s.y.toFixed(3) + ' (span ' + s.span.toFixed(3) + ')').join(', ')}`,
+              '',
+              '| d | c | c_ref | c_B - c_panel | z - original (um) |',
+              '| ---: | ---: | ---: | ---: | ---: |',
+              ...prof,
+              '',
+            ].join('\n'),
+          );
+        }
+        if (spacing === K.spacing) {
+          // the term's miss against its own data past the support's ends (H alone, the data of fitTerm)
+          const pad = Number(env('CONVERT_PAD', '8'));
+          const taper = (x: number): number => {
+            const d = x < law.from ? law.from - x : x > law.to ? x - law.to : 0;
+            const t = Math.min(1, d / pad);
+            return 1 - t * t * t * (10 - 15 * t + 6 * t * t);
+          };
+          const segs: [string, number, number][] = [
+            ['x below start - 3', law.from - pad, law.from - 3],
+            ['start - 3 to start', law.from - 3, law.from],
+            ['support', law.from, law.to],
+            ['end to end + 1', law.to, law.to + 1],
+            ['end + 1 to end + 3', law.to + 1, law.to + 3],
+            ['end + 3 to end + 8', law.to + 3, law.to + pad],
+          ];
+          const rs = segs.map(([name, x0, x1]) => {
+            const [a, b] = uSpan(T.H, x0, x1);
+            let worst = 0;
+            let at = '';
+            for (let i = 0; i < 300; i++) {
+              const u = a + ((b - a) * i) / 299;
+              for (let j = 0; j <= 400; j++) {
+                const q = surfacePoint(T.H, u, (0.5 * j) / 400);
+                if (q.x < x0 || q.x > x1) continue;
+                const e = Math.abs(q.z - law.peak * taper(q.x) * law.shape(q.x, q.y));
+                if (e > worst) [worst, at] = [e, `x ${q.x.toFixed(2)} y ${q.y.toFixed(3)}`];
+              }
+            }
+            return `| ${name} | ${e2(worst)} at ${at} | M |`;
+          });
+          emit(
+            'channels-criterion.md',
+            [
+              `### the term H against its own data (cm), spacing ${spacing}: past the support (reported; inside the support the gate above reads it)`,
+              '',
+              '| segment | worst |H - data| | tag |',
+              '| --- | ---: | --- |',
+              ...rs,
+              '',
+            ].join('\n'),
+          );
+          // depth edits: a refitted on the same U, H and B kept, the gate re-read against the edited closed form
+          const keys = feature.depth.keys;
+          const k = (s0: number, s1: number, s2: number, s3: number) =>
+            [
+              { s: s0, value: 0 },
+              { s: s1, value: 0.3 },
+              { s: s2, value: 0.3 },
+              { s: s3, value: 0 },
+            ] as const;
+          const edits: [string, readonly { s: number; value: number }[]][] = [
+            ['authored (70, 100, 130, 150)', keys],
+            ['end key 150 to 153', k(70, 100, 130, 153)],
+            ['end key 150 to 156', k(70, 100, 130, 156)],
+            ['130 key dragged to 150, end 156', k(70, 100, 150, 156)],
+            ['start key 70 to 64', k(64, 100, 130, 150)],
+            ['100 key dragged to 70, start 64', k(64, 70, 130, 150)],
+          ];
+          const er = edits.map(([name, ks]) => {
+            const f2 = { ...feature, depth: { keys: ks } };
+            const law2 = featureLaw(f2, wOf);
+            const cols = depthColumns(T.H.u, run.rr.pb.O, law2);
+            const S2 = sumNet(T.B, T.H, cols.a);
+            const rl = reliefOf([f2]);
+            const g = gateScan(
+              S2,
+              (x, y) => panel(x, y) + rl.z(x, y),
+              ks[0]!.s - 2,
+              ks[ks.length - 1]!.s + 2,
+              400,
+              201,
+            );
+            const lim = gateOf(law2.peak);
+            return `| ${name} | ${e2(g.worst)} at ${g.at} | ${lim}: ${g.worst <= lim ? 'MET' : 'NOT MET'} | ${e2(cols.fitMax)} |`;
+          });
+          emit(
+            'channels-criterion.md',
+            [
+              `### depth edits near the support ends (spacing ${spacing}, U ${S.u.count} unrefined): gate over the edited support plus 2 cm each side`,
+              '',
+              '| edit | worst |converted - original| | gate | law fit error (peak 1) |',
+              '| --- | ---: | --- | ---: |',
+              ...er,
+              '',
+            ].join('\n'),
+          );
+        }
+      }
+      emit(
+        'channels-criterion.md',
+        `trips: ${trips.length === 0 ? 'none' : '\n- ' + trips.join('\n- ')}\n\ntotal ${((performance.now() - T0) / 1000).toFixed(0)} s`,
+      );
+      expect(trips).toEqual([]);
     },
     7_200_000,
   );

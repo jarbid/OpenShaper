@@ -85,3 +85,26 @@ export const FEATURE_GATE = {
   /** Largest miss, cm. */
   cm: 0.03,
 } as const;
+
+/**
+ * Proposed, coordinator values pending owner review (docs/design/convert-decisions-1.md, sections A and D): the channel
+ * criterion of rung R1c. Per column across the feature band, the converted bottom is judged against the closed form's
+ * curvature `c_ref`, whose jump lines (a channel's edges, where the authored bump is C1 and not C2) are known analytically.
+ * The height gate (`FEATURE_GATE`) is read as well; none of the budgets above is changed.
+ */
+export const CHANNEL_CRITERION = {
+  /** Farther than `zoneSpans` W spans from every jump line: largest |c - c_ref|, 1/cm. */
+  awayCurvature: 0.5,
+  /** The same region: largest angle between the converted and the closed form's slope across, degrees. */
+  awaySlopeDegrees: 1,
+  /** Half width of the zone round a jump line, in W spans (local, in cm of y). */
+  zoneSpans: 2,
+  /** Inside the zone: largest slope wiggle, degrees (coordinator proposal, the owner left it to review). */
+  zoneSlopeDegrees: 7,
+  /** Inside the zone: largest height wiggle (the deviation less its straight trend across the zone), cm = 0.05 mm. */
+  zoneHeightCm: 0.005,
+  /** The W spacing the owner chose (cm of y). */
+  spacing: 0.1,
+  /** Largest sample spacing across the band the closed-form comparison assumes, cm. */
+  sampleSpacing: 0.03,
+} as const;
