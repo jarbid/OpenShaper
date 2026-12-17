@@ -1604,18 +1604,23 @@ function AppShell() {
             <Share2 className="size-4" />
             <span className="hidden sm:inline">Share</span>
           </Button>
-          <Button
-            size="sm"
-            variant="secondary"
-            className="shrink-0"
-            disabled={!board || !specs}
-            title="Make a 12-second rolling-board video of this board"
-            aria-label="Share video"
-            onClick={() => setShareVideoOpen(true)}
-          >
-            <Video className="size-4" />
-            <span className="hidden sm:inline">Share video</span>
-          </Button>
+          {/* Not on a short landscape phone: the tab strip shares this row there and has no
+              room to spare (it is still in File → Share video…). */}
+          {!isShort && (
+            <Button
+              size="sm"
+              variant="secondary"
+              className="shrink-0"
+              disabled={!board || !specs}
+              title="Make a 12-second rolling-board video of this board"
+              aria-label="Share video"
+              onClick={() => setShareVideoOpen(true)}
+            >
+              <Video className="size-4" />
+              {/* Icon-only until there is room for the label. */}
+              <span className="hidden lg:inline">Share video</span>
+            </Button>
+          )}
           {!isShort && <div className="flex-1" />}
           {SUPPORT_URL && !isShort && (
             <a
