@@ -43,6 +43,16 @@ export function studyBoard(name: string): RailsBoard {
 }
 
 /**
+ * Study only: adds a derived board to the same cache `studyBoard` reads, under a name no fixture has (rung R1 of
+ * docs/design/convert-features.md: the asymmetric board's plus half as a mirror board).
+ */
+export function registerStudyBoard(name: string, board: RailsBoard): void {
+  if ((BOARD_NAMES as readonly string[]).includes(name))
+    throw new Error(`registerStudyBoard: ${name} is a fixture`);
+  cache.set(name, board);
+}
+
+/**
  * Statistics of a list of non-negative numbers: max, mean, 95th and 99th percentile of the finite
  * ones, how many there are, and how many are not finite (a point off the other surface).
  */

@@ -250,3 +250,18 @@ M. Built on the no-trim notch plan map (the notch chain is the fill's edge; pcur
 - trimGap 3.6e-14 to 8.6e-14 cm (shared controls). trimDegrees (outside cornerZone, W x2, least squares): fish deck 0.0185, fish bottom 0.0272 (hold); swallow deck 0.0588, swallow bottom 0.105 (trip 0.05). Collocation x1 reproduces 13.6 (0.10, 0.24, 0.31, 0.76); one doubling of W lowers it 3.7 to 6.1x. The maximum is on the wall next to the crotch.
 - A fold the note did not predict: the shared corner (needed by the closed solid) heads at -156.8 deg on the fish deck foot (not -135), and its end blend has 12 plan-wrong and 16 normal-flip samples; the other three fills 0.
 - Falsifier tripped on two counts; development stopped. Stage 2 (CONVERSION_BUDGET against the call-2 reference, volume, OpenCascade solid) not run. `NOTCH_TRIM_BUDGET` (trimGap 1e-4, trimDegrees 0.05) is a proposed export, owner call 8 pending.
+
+## Results: R0, R1 (2026-12-17, branch `s-r1`)
+
+M measured; A argued. Raw numbers and the full tables: `scratchpad/rounds/r1b/RESULT.md`. Code: `packages/board2/src/study/convert/convert-report.ts`, `convert-features.ts`, `convert-features.measure.test.ts` (parts `report`, `channels`).
+
+**R0 (report harness): reproduced (M).** The ring's rows against today's mesh for the Funboard and Longboard equal convert-k2's to 4 decimals in every region and both directions (Funboard all 0.0532 / 0.0041, Longboard all 0.0698 / 0.0038). The default family's deck and bottom body rows match to 3 digits for the Shortboard, Funboard and Longboard (-2.71e-3 / -6.37e-3, -7.80e-3 / -2.50e-2, -1.12e-2 / -8.33e-3). Convert-k2 read the ring with a g2 foot and no foot tangent; the fills use the device ring (g1 foot with tangent). The two differ in the fourth digit (Funboard 0.0533 against 0.0532). The OpenCascade solid and the fish-shortboard and swallow-shortboard rings are not in the harness yet.
+
+**R1 (channels alone): the falsifier on curvature ripple tripped, so the rung stopped (M).** The gate (proposed, 0.03 cm) and the zero tie rows held:
+
+- W alone: gate met at 111 W (2.18x today's 51), worst 2.5e-2; not met at 91 W (3.9e-2). 171 W (3.35x) gives 2.3e-2. The floor of about 2e-2 does not fall with W. It is the column-scaling product error (A).
+- W alone does not resolve the slanted channel near x 150: the term's fit residual stays at 3.7e-2 there for every W. U must refine too. The `fitFill` loop (U 116, W 149 = 2.92x) gives gate 9.3e-3 at 17284 controls (+13153).
+- Zero rows: the third W control lies 0.8 to 1.0 cm inside the channel's near edge at every x.
+- Curvature sign changes in the feature band: more than the closed form's in 467 to 500 of 500 columns at every spacing and dead band tried (0.05, 0.5, 2 /cm), and growing as W refines (6331 against 2133 at 0.1 cm). The ripple is the fit's, about 1 /cm in the flat stretches between channels where the closed form has exactly 0 (A). This is the case owner call 4 decides.
+
+Two corrections to this note: (1) `foldScan`'s flip count cannot gate a channel: at its spacing the closed form itself gives 110 of 30000 pairs and the converted surface 90 to 125; at 0.02 cm across there are 0 flips and 0 wrong-sense normals. (2) The harness reads the feature gate on the summed net, with the term alone accounting for all of it (the base is 4e-3 off the panel).

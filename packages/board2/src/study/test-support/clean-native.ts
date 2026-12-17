@@ -86,6 +86,12 @@ const GRADIENT_STEP = 1e-4;
 /** A half width below this is the stringer (the panel's `u` is 0 there). */
 const TIP_WIDTH = 1e-6;
 
+/**
+ * Study route of the feature conversion (docs/design/convert-features.md, rung R1), off by default: with
+ * CONVERT_FEATURES=1 a board with enabled bottom features is read as its feature-free section.
+ */
+export const FEATURES_STUDY = process.env.CONVERT_FEATURES === '1';
+
 /** The board's heights, read from the authored curves alone. */
 export interface Section {
   readonly rocker: (x: number) => number;
@@ -103,7 +109,11 @@ export interface Section {
 /** The section of a mirror board with no relief: its heights from its curves. `from`, `to`: the board's ends in x. */
 export function sectionOf(board: RailsBoard, from: number, to: number): Section {
   if (board.symmetry !== 'mirror') throw new Error('the native route reads mirror boards only');
-  if (board.features.length > 0) throw new Error('the native route has no bottom features yet');
+  // Only an enabled feature refuses (as `compileRelief` counts them). The study route of docs/design/convert-features.md
+  // (CONVERT_FEATURES=1) reads the section without relief: the feature is the conversion's own term, read through
+  // features.ts (study/convert/convert-features.ts), not part of this section.
+  if (!FEATURES_STUDY && board.features.some((f) => f.enabled))
+    throw new Error('the native route has no bottom features yet');
   const stations = [...board.stations].sort((a, b) => a.x - b.x);
   if (stations.length === 0) throw new Error('the native route needs at least one station');
   const xs = Float64Array.from(stations, (s) => s.x);

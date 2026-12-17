@@ -145,9 +145,17 @@ function structure(plan: NurbsSurface): { rules: DofRule[]; cons: LinearConstrai
 }
 
 /** One fit: the net (the plan's x, y exactly; the fitted z), the solver's report line and the times. */
-export function solveNet(plan: NurbsSurface, d: ReturnType<typeof dataOf>, beta: number) {
+export function solveNet(
+  plan: NurbsSurface,
+  d: ReturnType<typeof dataOf>,
+  beta: number,
+  extra?: (plan: NurbsSurface) => LinearConstraint[],
+) {
   const n = plan.u.count * plan.v.count;
-  const { rules, cons } = structure(plan);
+  const s0 = structure(plan);
+  const { rules } = s0;
+  // `extra` (rung R1, additive): more hard rows, e.g. the homogeneous tie rows of a feature term
+  const cons = extra === undefined ? s0.cons : [...s0.cons, ...extra(plan)];
   const t0 = performance.now();
   const prep = prepareFairSolver({
     target: plan,

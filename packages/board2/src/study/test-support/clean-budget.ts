@@ -71,3 +71,17 @@ export const NOTCH_TRIM_BUDGET = {
   /** Largest tangent-plane angle across the notch edge outside `cornerZone`, degrees (`CLEAN_BUDGET.g1Degrees`'s value). */
   trimDegrees: 0.05,
 } as const;
+
+/**
+ * PROPOSED, owner call 1 of docs/design/convert-features.md (section 7) is pending: the feature gate of the one-time
+ * conversion. Over a bottom feature's support, the converted bottom less the original (the authored panel plus the
+ * feature's own relief) is at most `share` times that feature's authored peak depth and at most `cm`. A separate
+ * budget: `CLEAN_BUDGET` and `CONVERSION_BUDGET` above are unchanged. `CONVERSION_BUDGET` alone cannot tell whether a
+ * feature survived: its depths (0.2 to 0.35 cm) are about its own 0.3 cm maximum.
+ */
+export const FEATURE_GATE = {
+  /** Largest miss as a share of the feature's authored peak depth. */
+  share: 0.1,
+  /** Largest miss, cm. */
+  cm: 0.03,
+} as const;

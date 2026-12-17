@@ -21,7 +21,7 @@
  * Failure modes: spec section 6 (F1 W rows explode, F2 beta bias at a free edge, F3 facets in the strips, F5 corners).
  */
 import { refineKnotsSurface, surfacePoint } from '@openshaper/geom';
-import type { NurbsSurface } from '@openshaper/geom';
+import type { LinearConstraint, NurbsSurface } from '@openshaper/geom';
 import { CLEAN_BUDGET } from './clean-budget';
 import { LAW_BEND } from './clean-curves';
 import type { Height } from './clean-gates-authored';
@@ -60,6 +60,11 @@ export interface FitOptions {
   readonly end?: EndRule;
   /** Rung 2b-1 (additive): owner-reserved features (spec 4). A labelled sample does not mark a span; its residual is only reported. */
   readonly reserved?: (x: number, y: number, stringerSpan: boolean) => string | null;
+  /**
+   * Rung R1 (additive, off by default): more hard rows on every net of the loop (the homogeneous tie rows of a feature
+   * term, docs/design/convert-features.md section 2), as a function of the plan being solved.
+   */
+  readonly rows?: (plan: NurbsSurface) => LinearConstraint[];
 }
 
 export interface Peak {
@@ -161,7 +166,7 @@ export function fitFill(F0: Heights, o: FitOptions, say: (line: string) => void)
     const t0 = performance.now();
     const d = dataOf(plan, H, q);
     const t1 = performance.now();
-    const sol = solveNet(plan, d, beta);
+    const sol = solveNet(plan, d, beta, o.rows);
     net = sol.net;
     o.onPass?.(pass, net, false);
     const t2 = performance.now();
@@ -402,7 +407,7 @@ export function fitFill(F0: Heights, o: FitOptions, say: (line: string) => void)
   for (let e = 0; e < (o.extra ?? 0); e++) {
     const ku = distinct(net.u);
     plan = refineKnotsSurface(net, 'u', [(ku[ku.length - 1]! + ku[ku.length - 2]!) / 2]);
-    net = solveNet(plan, dataOf(plan, H, q), beta).net;
+    net = solveNet(plan, dataOf(plan, H, q), beta, o.rows).net;
     forced.push(net);
     o.onPass?.(passes.length + e, net, true);
   }
