@@ -242,3 +242,11 @@ Why this order (A): R1 is cheap and could change the plan map; the trim is unbui
 10. **Tool location and file format** (section 5). _Recommend: study directory now, promoted at plan step 6._
 11. **The vee on the rail.** Reuse today's `reliefFade` on the ring's tuck lines. _Recommend: reuse; no new law._
 12. **The swallow's vee is kept.** Your decision "the stringer is smooth; the authored vee crease is not copied" (clean-ends 11.6) was about the Funboard's station crease. The swallow's vee feature is a C1 blend of half-width 0.3, not a crease. _Recommend: keep it._
+
+## 8. Results: R2, R3 (stage 1, 2026-12-17, branch `s-r2`, `convert/notch-trim*.ts`; raw `rounds/r2/RESULT.md`)
+
+M. Built on the no-trim notch plan map (the notch chain is the fill's edge; pcurve exact) rather than the notch-filled domain of section 4, which needs a plan map with the real ring's foot as its sides and a closure (not built). Tail-zone solve: least squares on the column that sets z_u at the edge. Predictions and falsifier were committed before the first run (3b5a979).
+
+- trimGap 3.6e-14 to 8.6e-14 cm (shared controls). trimDegrees (outside cornerZone, W x2, least squares): fish deck 0.0185, fish bottom 0.0272 (hold); swallow deck 0.0588, swallow bottom 0.105 (trip 0.05). Collocation x1 reproduces 13.6 (0.10, 0.24, 0.31, 0.76); one doubling of W lowers it 3.7 to 6.1x. The maximum is on the wall next to the crotch.
+- A fold the note did not predict: the shared corner (needed by the closed solid) heads at -156.8 deg on the fish deck foot (not -135), and its end blend has 12 plan-wrong and 16 normal-flip samples; the other three fills 0.
+- Falsifier tripped on two counts; development stopped. Stage 2 (CONVERSION_BUDGET against the call-2 reference, volume, OpenCascade solid) not run. `NOTCH_TRIM_BUDGET` (trimGap 1e-4, trimDegrees 0.05) is a proposed export, owner call 8 pending.
