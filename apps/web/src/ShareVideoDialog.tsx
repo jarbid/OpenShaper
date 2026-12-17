@@ -87,7 +87,12 @@ export function ShareVideoDialog({
 
   useEffect(() => {
     let live = true;
-    void reelEncoderSupport().then((s) => live && setSupport(s));
+    void reelEncoderSupport().then((s) => {
+      if (!live) return;
+      setSupport(s);
+      // Why "opened" and "exported" can diverge: this device cannot encode at all.
+      if (!s.ok) track('share_video_unsupported');
+    });
     return () => {
       live = false;
     };
@@ -186,6 +191,7 @@ export function ShareVideoDialog({
       onDone();
     } catch (e) {
       if ((e as Error).name === 'AbortError') {
+        track('share_video_cancelled');
         setPhase({ kind: 'idle' });
       } else {
         console.error('Share video export failed', e);
