@@ -519,6 +519,7 @@ Three rules govern every event:
 | `consent_banner`          | `action` (`shown` \| `accepted` \| `rejected`)                                                                           | Distinguishes bad copy from a banner nobody sees                           |
 | `landscape_hint`          | `action` (`shown` \| `dismissed`)                                                                                        | Whether the cheapest phone win is one anybody takes                        |
 | `pwa_installed`           | —                                                                                                                        | The install conversion; fires online, so unlike offline usage it sends     |
+| `first_edit`              | —                                                                                                                        | Sent at the first edit, so it survives a closed tab; see below             |
 | `session_summary`         | `edits`, `views_used`, `view_count`, `exported`, `saved`, `imported`, `template_used`, `duration_s`                      | Session depth without a per-action stream                                  |
 
 ### Share links carry nothing but the fact that one happened
@@ -582,6 +583,16 @@ a row exists, never that the properties beside it are complete.
 `pagehide`. `edits` is read from the undo stack's depth at flush time rather
 than counted per edit, so the drag path is untouched. `views_used` is how editor
 usage is measured — autocapture cannot see the panes, because they are canvases.
+
+`first_edit` (`watchFirstEdit` in the same file) is sent once per page load, at the
+moment the undo history first holds a step. It exists because `pagehide` is not
+reliable: measured over 60 days to 2026-12-17, `session_summary` reached 41
+sessions while about 500 sessions loaded a template and about 250 saved or
+exported, so it reached roughly 5-8% of sessions with demonstrable activity. Do
+not build retention on `session_summary`; use `first_edit`, or the action events
+(`template_loaded`, `board_imported`, `save_board`, `export_board`). No
+properties, and the listener removes itself after firing, so the drag path pays
+nothing once it has. Data starts at the deploy date, so it has no history.
 
 ### `display_mode` (super property)
 
