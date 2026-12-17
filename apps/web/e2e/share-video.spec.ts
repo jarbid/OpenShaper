@@ -1,0 +1,107 @@
+import { expect, test, type Page } from '@playwright/test';
+import { editorReady } from './helpers';
+
+/**
+ * Share video, in a real browser with a real H.264 encoder.
+ *
+ * A full 12 s reel is 360 frames — about a minute on the software GL a CI runner has — so
+ * the file-format assertions run a 30-frame clip through the same `exportReel` the dialog
+ * calls (the clip length is its only difference). The dialog itself is covered separately:
+ * its preview, its name write-back and its gating.
+ */
+
+const shareVideoButton = (page: Page) => page.getByRole('button', { name: 'Share video' });
+
+async function openDialog(page: Page): Promise<void> {
+  await page.goto('/app');
+  await editorReady(page);
+  await expect(shareVideoButton(page)).toBeEnabled({ timeout: 60_000 });
+  await shareVideoButton(page).click();
+  await expect(page.getByRole('dialog', { name: 'Share video' })).toBeVisible();
+}
+
+test('the dialog previews the board and writes the name back to Board Info', async ({ page }) => {
+  await openDialog(page);
+  const preview = page.getByRole('img', { name: 'Video preview' });
+  await expect(preview).toBeVisible();
+
+  await page.getByLabel('Board name').fill('E2E Twin');
+  await page.getByRole('button', { name: 'Close' }).click();
+  await expect(page.getByRole('dialog', { name: 'Share video' })).toBeHidden();
+
+  // The name stayed on the board: the dialog, reopened, shows it.
+  await shareVideoButton(page).click();
+  await expect(page.getByLabel('Board name')).toHaveValue('E2E Twin');
+});
+
+test('fin setup and colour are offered, starting from the design', async ({ page }) => {
+  await openDialog(page);
+  const setup = page.getByLabel('Fin setup');
+  await expect(setup.locator('option:checked')).toContainText('(your design)');
+  await setup.selectOption('thruster');
+  await expect(page.getByLabel('Fin colour')).toHaveValue(/^#[0-9a-f]{6}$/i);
+});
+
+test('exports a valid 1080x1920 H.264 MP4', async ({ page }) => {
+  test.setTimeout(180_000);
+  await page.goto('/app');
+  await editorReady(page);
+
+  const FRAMES = 30;
+  const bytes = await page.evaluate(async (frames) => {
+    const [
+      { exportReel },
+      { reelSpecRows },
+      { BOARD_TEMPLATES },
+      { parseBrd },
+      { lengthUnitByKey },
+    ] = await Promise.all([
+      import('/src/share-video/export-reel.ts'),
+      import('/src/share-video/reel-content.ts'),
+      import('/src/templates.ts'),
+      import('/@id/@openshaper/io'),
+      import('/src/format.ts'),
+    ]);
+    const board = parseBrd(BOARD_TEMPLATES[0]!.brd).board;
+    const rows = reelSpecRows(
+      { length: 187.96, maxWidth: 46.99, thickness: 5.87, volume: 27_400 },
+      lengthUnitByKey('mm'),
+      board.fins.setup,
+    );
+    const blob = await exportReel({ board, name: 'E2E Clip', rows, frames });
+    return Array.from(new Uint8Array(await blob.arrayBuffer()));
+  }, FRAMES);
+
+  const buf = Buffer.from(bytes);
+  // ISO base media: `ftyp` is the first box.
+  expect(buf.subarray(4, 8).toString('latin1')).toBe('ftyp');
+  expect(buf.indexOf('moov')).toBeGreaterThan(0);
+  // Fast-start: the index precedes the media data, so it plays while it downloads.
+  expect(buf.indexOf('moov')).toBeLessThan(buf.indexOf('mdat'));
+
+  // `avc1` sample entry (inside `stsd`; `ftyp` also lists avc1 as a compatible brand):
+  // width and height are 28 and 30 bytes after the box type.
+  const avc1 = buf.indexOf('avc1', buf.indexOf('stsd'));
+  expect(avc1).toBeGreaterThan(0);
+  expect(buf.readUInt16BE(avc1 + 28)).toBe(1080);
+  expect(buf.readUInt16BE(avc1 + 30)).toBe(1920);
+  expect(buf.indexOf('avcC')).toBeGreaterThan(avc1);
+
+  // `stsz`: version/flags, default size, then the sample count — one per frame.
+  const stsz = buf.indexOf('stsz');
+  expect(buf.readUInt32BE(stsz + 12)).toBe(FRAMES);
+
+  // Silent on purpose: no audio track.
+  expect(buf.indexOf('mp4a')).toBe(-1);
+});
+
+test('cancelling an export stops it and leaves the dialog usable', async ({ page }) => {
+  test.setTimeout(120_000);
+  await openDialog(page);
+  await page.getByRole('button', { name: 'Export' }).click();
+  const progress = page.getByRole('progressbar', { name: 'Export progress' });
+  await expect(progress).toBeVisible();
+  await page.getByRole('button', { name: 'Cancel' }).click();
+  await expect(progress).toBeHidden();
+  await expect(page.getByRole('button', { name: 'Export' })).toBeEnabled();
+});
