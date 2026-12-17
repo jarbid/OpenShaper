@@ -242,7 +242,8 @@ no-ops if the corresponding product is off for the project. An earlier privacy
 pass had set `autocapture_opt_out: true`, which would have silently overridden
 a consenting visitor's client-side `autocapture: true`.
 
-All of it was read back from project `521211` on 2026-07-28 and is correct:
+All of it was read back from project `521211` on 2026-07-28 and is correct. It
+was re-read on 2026-12-17 and is unchanged; the last two rows were added then:
 
 | Setting                         | Value   |
 | ------------------------------- | ------- |
@@ -255,6 +256,8 @@ All of it was read back from project `521211` on 2026-07-28 and is correct:
 | `anonymize_ips`                 | `true`  |
 | `surveys_opt_in`                | `true`  |
 | `cookieless_server_hash_mode`   | `1`     |
+| `capture_performance_opt_in`    | `true`  |
+| `capture_console_log_opt_in`    | `true`  |
 
 `surveys_opt_in` was `false` until 2026-08-15; see [surveys](#surveys) for why
 it was turned on and what gates them. No error-tracking rate limits are
@@ -621,7 +624,9 @@ warning _kinds_ analysable.
 ## Dashboards
 
 - [OpenShaper — Product](https://us.posthog.com/project/521211/dashboard/1916803)
-  (primary): funnels, template and format splits, plus a consent-tier section.
+  (primary): funnels, template and format splits, share and export reach, share
+  video outcomes, editing sessions (`first_edit`), adoption signals, plus a
+  consent-tier section (consent banner outcomes and editing-visitor retention).
 - [OpenShaper — Health & UX](https://us.posthog.com/project/521211/dashboard/1916806):
   Web Vitals, exceptions, and the dead-click signal.
 - [Starter (archived)](https://us.posthog.com/project/521211/dashboard/1878189):
@@ -630,6 +635,19 @@ warning _kinds_ analysable.
 
 Each dashboard leads with a text tile restating the caveats, so a number is
 never read out of context.
+
+**Keep the caveat tiles free of counts.** They were rewritten on 2026-12-18
+because they still described `persistence: 'memory'`, "one consenting visitor"
+and an uninstrumented banner, all of which had been overtaken. A hard-coded
+number in a caveat goes stale silently; describe the mechanism and point here.
+
+**Retention tile.** _Editing-visitor retention (consenting)_ is a SQL insight
+because typed retention takes one event and "editing" is four
+(`template_loaded`, `board_imported`, `save_board`, `export_board`). It is built
+on those action events, not `session_summary`: `session_summary` leaves on
+`pagehide`, and over 60 days to 2026-12-17 it reached 41 sessions while about
+500 loaded a template. `first_edit` replaces it as the "this visitor edited"
+signal from 2026-12-18 and has no earlier history.
 
 ## Reverse proxy (added 2026-08-11)
 
