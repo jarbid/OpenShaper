@@ -2,6 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   REEL,
+  REEL_END_HOLD_FRAMES,
   REEL_FRAMES,
   REEL_SETTLED_AT,
   REVEAL,
@@ -68,15 +69,31 @@ describe('reelFileName', () => {
 });
 
 describe('reelAngle', () => {
-  it('rolls exactly one full turn over the clip and loops seamlessly', () => {
+  it('completes exactly one full turn, then holds for 0.3 s before the clip ends', () => {
+    expect(REEL_END_HOLD_FRAMES).toBe(9);
+    const last = REEL_FRAMES - 1;
+    const landed = REEL_FRAMES - REEL_END_HOLD_FRAMES;
     expect(reelAngle(0)).toBe(0);
-    expect(reelAngle(REEL_FRAMES / 2)).toBeCloseTo(Math.PI, 12);
-    expect(reelAngle(REEL_FRAMES)).toBeCloseTo(2 * Math.PI, 12);
-    expect(reelAngle(REEL_FRAMES - 1)).toBeLessThan(2 * Math.PI);
+    expect(reelAngle(landed)).toBeCloseTo(2 * Math.PI, 12);
+    expect(reelAngle(landed - 1)).toBeLessThan(2 * Math.PI);
+    // Every frame from the landing to the last is the same finished pose: 9 frames = 0.3 s.
+    for (let f = landed; f <= last; f++) expect(reelAngle(f)).toBeCloseTo(2 * Math.PI, 12);
+    expect((last - landed + 1) / REEL.fps).toBeCloseTo(0.3, 12);
   });
 
-  it('spreads a custom frame count over the same single turn', () => {
-    expect(reelAngle(15, 30)).toBeCloseTo(Math.PI, 12);
+  it('rolls at a steady rate until it lands', () => {
+    const step = reelAngle(1) - reelAngle(0);
+    expect(reelAngle(100) - reelAngle(99)).toBeCloseTo(step, 12);
+  });
+
+  it('spreads a custom frame count over the same single turn and hold', () => {
+    expect(reelAngle(10, 30, 10)).toBeCloseTo(Math.PI, 12);
+    expect(reelAngle(29, 30, 10)).toBeCloseTo(2 * Math.PI, 12);
+  });
+
+  it('still rolls in a clip shorter than the hold', () => {
+    expect(reelAngle(0, 5)).toBe(0);
+    expect(reelAngle(4, 5)).toBeCloseTo(2 * Math.PI, 12);
   });
 });
 

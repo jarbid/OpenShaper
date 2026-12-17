@@ -37,12 +37,23 @@ export const REEL_PREVIEW_SCALE = 0.4;
 
 export const REEL_FRAMES = REEL.fps * REEL.seconds;
 
+/** The board holds still on its finished turn for this long before the clip ends. */
+export const REEL_END_HOLD_SECONDS = 0.3;
+export const REEL_END_HOLD_FRAMES = Math.round(REEL.fps * REEL_END_HOLD_SECONDS);
+
 /**
- * Roll angle (radians) of frame `frame` of `total`: exactly one full turn over the clip, so
- * it loops seamlessly (the last frame stops one step short of the first).
+ * Roll angle (radians) of frame `frame` of `total`: one full turn that lands on exactly 2π
+ * (the starting pose) with `hold` frames left, then stays there until the clip ends. The
+ * default hold is 0.3 s; it is capped so a very short clip still rolls.
  */
-export const reelAngle = (frame: number, total: number = REEL_FRAMES): number =>
-  (frame / total) * Math.PI * 2;
+export const reelAngle = (
+  frame: number,
+  total: number = REEL_FRAMES,
+  hold: number = REEL_END_HOLD_FRAMES,
+): number => {
+  const rollFrames = Math.max(1, total - Math.min(hold, total - 1));
+  return Math.min(1, frame / rollFrames) * Math.PI * 2;
+};
 
 // --- motion ------------------------------------------------------------------
 
