@@ -105,7 +105,9 @@ study('notch own corners, S1: own corners on all four fills', () => {
       pairRows(run, deck.F, bottom.F, seamsFor, sinkOf(rows));
       for (const r of rows)
         if (!r.name.startsWith('solid closure'))
-          say(`- ${r.name}: ${r.value} (budget ${r.budget}; ${r.met === null ? 'reported' : r.met ? 'met' : 'NOT met'})`);
+          say(
+            `- ${r.name}: ${r.value} (budget ${r.budget}; ${r.met === null ? 'reported' : r.met ? 'met' : 'NOT met'})`,
+          );
       void tripped;
       mkdirSync(OUT, { recursive: true });
       writeFileSync(join(OUT, `notch-own-s1-${name}.md`), lines.join('\n') + '\n');

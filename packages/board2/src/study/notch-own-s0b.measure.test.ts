@@ -98,8 +98,7 @@ study('notch own corners, S0b: the nose side-seam G1', () => {
         ];
         if (notched) {
           const s = footCorner(band, FOOT[which], wc!.s0, wc!.s1, (-3 * Math.PI) / 4);
-          const d =
-            surfacePoint(band, 1, FOOT[which]).x - surfacePoint(band, s, FOOT[which]).x;
+          const d = surfacePoint(band, 1, FOOT[which]).x - surfacePoint(band, s, FOOT[which]).x;
           for (const nose of [4, 8, 16])
             settings.push([
               `notched own-3, nose refine ${nose}`,
