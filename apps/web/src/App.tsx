@@ -61,6 +61,7 @@ import {
 import { captureError, track } from './analytics';
 import {
   installSessionSummary,
+  watchFirstEdit,
   markExport,
   markImport,
   markSave,
@@ -577,6 +578,12 @@ function AppShell() {
   // nothing is added to the drag path. See session-metrics.ts for why this is
   // an aggregate rather than a per-action stream.
   useEffect(() => installSessionSummary(() => boardStore.getState().past.length), []);
+  // `first_edit` leaves at the moment of the first edit rather than on pagehide, so it
+  // survives the tab closing; see watchFirstEdit in session-metrics.ts.
+  useEffect(
+    () => watchFirstEdit(boardStore.subscribe, () => boardStore.getState().past.length),
+    [],
+  );
   const [resize, setResize] = useState<ResizeFields>({ l: '', w: '', t: '' });
   const [templateKind, setTemplateKind] = useState<'hws' | null>(null);
   const [paletteOpen, setPaletteOpen] = useState(false);

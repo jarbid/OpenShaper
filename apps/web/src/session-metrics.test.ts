@@ -8,6 +8,7 @@ import {
   markTemplate,
   markView,
   resetSessionMetrics,
+  watchFirstEdit,
 } from './session-metrics';
 import * as analytics from './analytics';
 
@@ -90,5 +91,59 @@ describe('session metrics', () => {
     installSessionSummary(() => 0);
     flushSessionSummary(() => 0);
     expect(track.mock.calls[0]![1]).toMatchObject({ duration_s: 12 });
+  });
+
+  describe('first edit', () => {
+    /** A store stand-in: `edit()` bumps the count and notifies, like a commit would. */
+    function fakeStore() {
+      let count = 0;
+      const listeners = new Set<() => void>();
+      return {
+        subscribe: (l: () => void) => {
+          listeners.add(l);
+          return () => listeners.delete(l);
+        },
+        count: () => count,
+        edit: () => {
+          count += 1;
+          listeners.forEach((l) => l());
+        },
+        notify: () => listeners.forEach((l) => l()),
+        listeners,
+      };
+    }
+
+    it('fires once, on the first edit, with no properties', () => {
+      const track = vi.spyOn(analytics, 'track').mockImplementation(() => {});
+      const store = fakeStore();
+      watchFirstEdit(store.subscribe, store.count);
+
+      store.notify(); // a store change that is not an edit
+      expect(track).not.toHaveBeenCalled();
+
+      store.edit();
+      store.edit();
+      expect(track).toHaveBeenCalledTimes(1);
+      expect(track).toHaveBeenCalledWith('first_edit');
+    });
+
+    it('stops listening after the first edit', () => {
+      vi.spyOn(analytics, 'track').mockImplementation(() => {});
+      const store = fakeStore();
+      watchFirstEdit(store.subscribe, store.count);
+      store.edit();
+      expect(store.listeners.size).toBe(0);
+    });
+
+    it('does not fire a second time after a re-install in the same page load', () => {
+      const track = vi.spyOn(analytics, 'track').mockImplementation(() => {});
+      const first = fakeStore();
+      watchFirstEdit(first.subscribe, first.count);
+      first.edit();
+      const second = fakeStore();
+      watchFirstEdit(second.subscribe, second.count);
+      second.edit();
+      expect(track).toHaveBeenCalledTimes(1);
+    });
   });
 });

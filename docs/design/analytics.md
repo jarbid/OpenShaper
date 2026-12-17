@@ -493,28 +493,34 @@ Three rules govern every event:
 3. **All calls live in `apps/web`**, behind `track()`. Nothing analytics-related
    enters `kernel` / `store` / `io` — that would violate the pure-kernel rule.
 
-| Event                   | Properties                                                                                                               | Why                                                                        |
-| ----------------------- | ------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------- |
-| `template_loaded`       | `template`                                                                                                               | Which starter board people begin from                                      |
-| `save_board`            | `format` (`board` \| `brd`)                                                                                              | Native vs legacy round-tripping                                            |
-| `export_board`          | `format` (`stl` \| `step` \| `dxf` \| `dxf-spline` \| `pdf-1to1-custom` \| `rail-bands`)                                 | The "got real value" action                                                |
-| `recent_board_opened`   | `position`                                                                                                               | The only return-visitor proof on the baseline                              |
-| `board_imported`        | `source`, `warning_count`, `dropped_count`                                                                               | The BoardCAD on-ramp, previously unmeasured                                |
-| `import_failed`         | `source`, `reason`                                                                                                       | Worst outcome in the app; used to fail silently                            |
-| `units_changed`         | `units`, `from`                                                                                                          | Imperial vs metric vs fractions — who the audience actually is             |
-| `overlay_toggled`       | `overlay`, `enabled`                                                                                                     | Whether the comb / CoM / distribution overlays earn their upkeep           |
-| `hws_template_opened`   | —                                                                                                                        | Templating is the roadmap phase in progress                                |
-| `hws_template_exported` | `format`, `nested`, `parts`                                                                                              | …and this is it actually being used; the gap between the two is the signal |
-| `rail_bands_opened`     | —                                                                                                                        | The dialog asks for a marking mode before it gives anything — see below    |
-| `rail_bands_exported`   | `angle_mode`, `manual_by`, `bands`, `stations`, `paper`, `detail_pages`, `varied_along_board`, `cuts_inside`, `warnings` | …and this is a shaper who got through it                                   |
-| `spec_sheet_opened`     | —                                                                                                                        | Cheapest thing in the Export menu; the floor the others are read against   |
-| `share_link_copied`     | —                                                                                                                        | Whether share links are made at all; strictly count-only, see below        |
-| `shared_board_opened`   | —                                                                                                                        | The other half of the pair: whether a link ever reaches anyone             |
-| `trace_image_loaded`    | `target`                                                                                                                 | Distinctive feature, zero prior visibility                                 |
-| `consent_banner`        | `action` (`shown` \| `accepted` \| `rejected`)                                                                           | Distinguishes bad copy from a banner nobody sees                           |
-| `landscape_hint`        | `action` (`shown` \| `dismissed`)                                                                                        | Whether the cheapest phone win is one anybody takes                        |
-| `pwa_installed`         | —                                                                                                                        | The install conversion; fires online, so unlike offline usage it sends     |
-| `session_summary`       | `edits`, `views_used`, `view_count`, `exported`, `saved`, `imported`, `template_used`, `duration_s`                      | Session depth without a per-action stream                                  |
+| Event                     | Properties                                                                                                               | Why                                                                        |
+| ------------------------- | ------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------- |
+| `template_loaded`         | `template`                                                                                                               | Which starter board people begin from                                      |
+| `save_board`              | `format` (`board` \| `brd`)                                                                                              | Native vs legacy round-tripping                                            |
+| `export_board`            | `format` (`stl` \| `step` \| `dxf` \| `dxf-spline` \| `pdf-1to1-custom` \| `rail-bands`)                                 | The "got real value" action                                                |
+| `recent_board_opened`     | `position`                                                                                                               | The only return-visitor proof on the baseline                              |
+| `board_imported`          | `source`, `warning_count`, `dropped_count`                                                                               | The BoardCAD on-ramp, previously unmeasured                                |
+| `import_failed`           | `source`, `reason`                                                                                                       | Worst outcome in the app; used to fail silently                            |
+| `units_changed`           | `units`, `from`                                                                                                          | Imperial vs metric vs fractions — who the audience actually is             |
+| `overlay_toggled`         | `overlay`, `enabled`                                                                                                     | Whether the comb / CoM / distribution overlays earn their upkeep           |
+| `hws_template_opened`     | —                                                                                                                        | Templating is the roadmap phase in progress                                |
+| `hws_template_exported`   | `format`, `nested`, `parts`                                                                                              | …and this is it actually being used; the gap between the two is the signal |
+| `rail_bands_opened`       | —                                                                                                                        | The dialog asks for a marking mode before it gives anything — see below    |
+| `rail_bands_exported`     | `angle_mode`, `manual_by`, `bands`, `stations`, `paper`, `detail_pages`, `varied_along_board`, `cuts_inside`, `warnings` | …and this is a shaper who got through it                                   |
+| `spec_sheet_opened`       | —                                                                                                                        | Cheapest thing in the Export menu; the floor the others are read against   |
+| `share_link_copied`       | —                                                                                                                        | Whether share links are made at all; strictly count-only, see below        |
+| `shared_board_opened`     | —                                                                                                                        | The other half of the pair: whether a link ever reaches anyone             |
+| `share_video_opened`      | —                                                                                                                        | Whether the share video is discovered; the floor for the two below         |
+| `share_video_exported`    | `fin_setup`, `fins_changed`, `fin_color_changed`, `named`                                                                | A reel actually produced; whether the fin choices are used at all          |
+| `share_video_failed`      | —                                                                                                                        | Encoder/device failures; count only, the error itself is in the console    |
+| `share_video_unsupported` | —                                                                                                                        | This device cannot encode video; splits "couldn't" from "chose not to"     |
+| `share_video_cancelled`   | —                                                                                                                        | A render the user abandoned; count only                                    |
+| `trace_image_loaded`      | `target`                                                                                                                 | Distinctive feature, zero prior visibility                                 |
+| `consent_banner`          | `action` (`shown` \| `accepted` \| `rejected`)                                                                           | Distinguishes bad copy from a banner nobody sees                           |
+| `landscape_hint`          | `action` (`shown` \| `dismissed`)                                                                                        | Whether the cheapest phone win is one anybody takes                        |
+| `pwa_installed`           | —                                                                                                                        | The install conversion; fires online, so unlike offline usage it sends     |
+| `first_edit`              | —                                                                                                                        | Sent at the first edit, so it survives a closed tab; see below             |
+| `session_summary`         | `edits`, `views_used`, `view_count`, `exported`, `saved`, `imported`, `template_used`, `duration_s`                      | Session depth without a per-action stream                                  |
 
 ### Share links carry nothing but the fact that one happened
 
@@ -577,6 +583,16 @@ a row exists, never that the properties beside it are complete.
 `pagehide`. `edits` is read from the undo stack's depth at flush time rather
 than counted per edit, so the drag path is untouched. `views_used` is how editor
 usage is measured — autocapture cannot see the panes, because they are canvases.
+
+`first_edit` (`watchFirstEdit` in the same file) is sent once per page load, at the
+moment the undo history first holds a step. It exists because `pagehide` is not
+reliable: measured over 60 days to 2026-12-17, `session_summary` reached 41
+sessions while about 500 sessions loaded a template and about 250 saved or
+exported, so it reached roughly 5-8% of sessions with demonstrable activity. Do
+not build retention on `session_summary`; use `first_edit`, or the action events
+(`template_loaded`, `board_imported`, `save_board`, `export_board`). No
+properties, and the listener removes itself after firing, so the drag path pays
+nothing once it has. Data starts at the deploy date, so it has no history.
 
 ### `display_mode` (super property)
 
