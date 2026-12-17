@@ -31,7 +31,7 @@ import {
   type MenuItem,
   type SheetSnap,
 } from '@openshaper/ui';
-import { Menu as MenuIcon, Share2, SlidersHorizontal } from 'lucide-react';
+import { Menu as MenuIcon, Share2, SlidersHorizontal, Video } from 'lucide-react';
 import {
   Fragment,
   lazy,
@@ -92,6 +92,7 @@ import { CommandPalette, commandsFromMenus } from './CommandPalette';
 import { ConstructionPanel } from './ConstructionPanel';
 import { SettingsDialog } from './SettingsDialog';
 import { ShareDialog } from './ShareDialog';
+import { ShareVideoDialog } from './ShareVideoDialog';
 import { SharedBoardPrompt } from './SharedBoardPrompt';
 import { clearSharedPayload, peekSharedPayload } from './share-bootstrap';
 import { shareLinkMessage } from './share-url';
@@ -584,6 +585,7 @@ function AppShell() {
   const [pdfDialogOpen, setPdfDialogOpen] = useState(false);
   const [stepDialogOpen, setStepDialogOpen] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
+  const [shareVideoOpen, setShareVideoOpen] = useState(false);
   const [stepSettings, setStepSettings] = useState<StepSettings>(() => loadStep());
   const [railBandsDialogOpen, setRailBandsDialogOpen] = useState(false);
   const [railBandsSettings, setRailBandsSettings] = useState<RailBandsSettings>(() =>
@@ -1110,6 +1112,12 @@ function AppShell() {
       disabled: !board,
       onSelect: () => setShareOpen(true),
     },
+    {
+      kind: 'action',
+      label: 'Share video…',
+      disabled: !board || !specs,
+      onSelect: () => setShareVideoOpen(true),
+    },
     { kind: 'separator' },
     // Open recent: one named entry per recorded board, newest first.
     ...(recentBoards.length > 0
@@ -1596,6 +1604,23 @@ function AppShell() {
             <Share2 className="size-4" />
             <span className="hidden sm:inline">Share</span>
           </Button>
+          {/* Not on a short landscape phone: the tab strip shares this row there and has no
+              room to spare (it is still in File → Share video…). */}
+          {!isShort && (
+            <Button
+              size="sm"
+              variant="secondary"
+              className="shrink-0"
+              disabled={!board || !specs}
+              title="Make a 12-second rolling-board video of this board"
+              aria-label="Share video"
+              onClick={() => setShareVideoOpen(true)}
+            >
+              <Video className="size-4" />
+              {/* Icon-only until there is room for the label. */}
+              <span className="hidden lg:inline">Share video</span>
+            </Button>
+          )}
           {!isShort && <div className="flex-1" />}
           {SUPPORT_URL && !isShort && (
             <a
@@ -1840,6 +1865,21 @@ function AppShell() {
           }}
           onDownloadBoard={saveBoardFile}
           onClose={() => setShareOpen(false)}
+        />
+      )}
+
+      {shareVideoOpen && board && specs && (
+        <ShareVideoDialog
+          board={board}
+          specs={specs}
+          meta={meta}
+          setMeta={setMeta}
+          finColor={settings.finColor}
+          onDone={() => {
+            setShareVideoOpen(false);
+            showToast('Share video ready');
+          }}
+          onClose={() => setShareVideoOpen(false)}
         />
       )}
 
