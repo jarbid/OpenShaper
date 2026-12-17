@@ -184,8 +184,24 @@ export function planSign(S: NurbsSurface): -1 | 1 {
   return d.Su.x * d.Sv.y - d.Su.y * d.Sv.x > 0 ? 1 : -1;
 }
 
-/** The fold scan over the whole of w, by zone along u (cm of outline from the nearer corner). */
-export function foldsOf(F: Heights, half: number): { line: string; outside: number } {
+/**
+ * The fold scan over the whole of w, by zone along u (cm of outline from the nearer corner). `outside` is what is gated:
+ * plan-wrong samples (the plan map's det J of the wrong sign) in every zone, plus normal flips in the end blends and the
+ * body. Normal flips inside the corner zones are counted in `cornerFlips` and printed 'reported, not gated': the plan map
+ * is singular at a fill corner by design (180 degrees, det J 0), so the normal Su x Sv turns through a large angle over a
+ * few micrometres there (clean-fold-locate.ts; docs/design/convert-regate.md). `cornerReach` is the farthest flipped iso
+ * from its corner (cm), 0 when none.
+ */
+export function foldsOf(
+  F: Heights,
+  half: number,
+): {
+  line: string;
+  outside: number;
+  cornerFlips: number;
+  cornerPlanWrong: number;
+  cornerReach: number;
+} {
   const us = uGrid(F.sN, F.sT);
   const zone = (lo: number, hi: number): Float64Array =>
     us.filter((u) => {
@@ -200,16 +216,30 @@ export function foldsOf(F: Heights, half: number): { line: string; outside: numb
     ['body', FILL_BLEND, Infinity],
   ];
   let outside = 0;
+  let cornerFlips = 0;
+  let cornerPlanWrong = 0;
+  let cornerReach = 0;
   const line = parts
     .map(([name, lo, hi]) => {
       const g = zone(lo, hi);
       if (g.length === 0) return `${name}: no isos`;
       const r = foldScan(F.surface, [{ name, v0: 0, v1: 1, planSign: sign }], g)[0]!;
+      if (lo === 0) {
+        cornerFlips += r.flips;
+        cornerPlanWrong += r.planWrong;
+        for (const [a, b] of r.runs)
+          cornerReach = Math.max(
+            cornerReach,
+            a < 0.5 * (F.sN + F.sT) ? (b - F.sN) * half : (F.sT - a) * half,
+          );
+        outside += r.planWrong;
+        return `${name} (${g.length} isos) plan-wrong ${r.planWrong} skipped ${r.skipped}; normal flips ${r.flips} (reported, not gated)`;
+      }
       outside += r.flips + r.planWrong;
       return `${name} (${g.length} isos) flips ${r.flips} plan-wrong ${r.planWrong} skipped ${r.skipped}`;
     })
     .join('; ');
-  return { line: `  folds: ${line}`, outside };
+  return { line: `  folds: ${line}`, outside, cornerFlips, cornerPlanWrong, cornerReach };
 }
 
 /** The device ring's options for runRing (the foot's tie and tangent): the ring every table here is read on. */

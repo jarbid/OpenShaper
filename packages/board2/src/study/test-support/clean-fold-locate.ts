@@ -61,7 +61,64 @@ function evalZone(S: NurbsSurface, us: Float64Array, vs: Float64Array, sign: num
 const range = (v: number[]): string =>
   v.length === 0 ? 'none' : `${e2(Math.min(...v))} .. ${e2(Math.max(...v))}`;
 
+/** Angle (deg) between the unit normals of S at two parameter points. */
+function normalAngle(S: NurbsSurface, u: number, w0: number, w1: number): number {
+  const sc2 = createScratch({ maxDegree: 3, maxDerivs: 1 });
+  const o = new Float64Array(18);
+  surfaceEvalGridInto(S, Float64Array.of(u), Float64Array.of(w0, w1), 1, o, sc2);
+  const n = (k: number): number[] => {
+    const [ux, uy, uz, vx, vy, vz] = [
+      o[k + 3]!,
+      o[k + 4]!,
+      o[k + 5]!,
+      o[k + 6]!,
+      o[k + 7]!,
+      o[k + 8]!,
+    ];
+    const v = [uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx];
+    const l = Math.hypot(v[0]!, v[1]!, v[2]!);
+    return v.map((c) => c / l);
+  };
+  const [a, b] = [n(0), n(9)];
+  const d = a[0]! * b[0]! + a[1]! * b[1]! + a[2]! * b[2]!;
+  return (Math.acos(Math.max(-1, Math.min(1, d))) * 180) / Math.PI;
+}
+
+/**
+ * Continuity check of the corner turn: at each d (cm of outline from the nose corner), the largest angle between normals
+ * at neighbouring w, over the w stretch [0, 3/120] and [1 - 3/120, 1], at step h and h/10 (a continuous turn shrinks with h;
+ * a jump does not), and the total turn over the stretch.
+ */
+export function turnProfile(
+  net: NurbsSurface,
+  sN: number,
+  half: number,
+  say: (line: string) => void,
+  ds: readonly number[] = [1e-5, 1e-4, 1e-3],
+): void {
+  for (const d of ds) {
+    const u = sN + d / half;
+    for (const [name, w0] of [
+      ['w 0 side', 0],
+      ['w 1 side', 1 - 3 / 120],
+    ] as const) {
+      const read = (h: number): { max: number; total: number } => {
+        const n = Math.round(3 / 120 / h);
+        let max = 0;
+        for (let k = 0; k < n; k++)
+          max = Math.max(max, normalAngle(net, u, w0 + k * h, w0 + (k + 1) * h));
+        return { max, total: normalAngle(net, u, w0, w0 + n * h) };
+      };
+      const [a, b] = [read(1e-3), read(1e-4)];
+      say(
+        `turn d ${e2(d)} cm ${name}: step 1e-3 max ${f(a.max, 3)} deg, step 1e-4 max ${f(b.max, 3)} deg; total over 3/120 ${f(b.total, 2)} deg`,
+      );
+    }
+  }
+}
+
 export function locateFolds(I: LocateInput, say: (line: string) => void): void {
+  turnProfile(I.net, I.sN, I.half, say);
   const { net, sN, sT, half } = I;
   const sign = I.planSign;
   const cz = CLEAN_BUDGET.cornerZone;

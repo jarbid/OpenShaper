@@ -306,8 +306,12 @@ study(`fill-first 2a, part ${PART}`, () => {
               rowFail.push(`3 (x ${x})`);
           }
           const fold = foldsOf(Fw, run.half);
-          say(`row 6: ${fold.line.trim()}; outside the corner zones ${fold.outside}`);
+          say(
+            `row 6: ${fold.line.trim()}; gated (plan-wrong anywhere, flips outside the corner zones) ${fold.outside}`,
+          );
           if (fold.outside > 0) rowFail.push('6');
+          if (fold.cornerReach > 1.1e-2)
+            rowFail.push(`6 (corner flips reach ${e2(fold.cornerReach)} cm of outline)`);
           if (process.env.FF2_FOLDS === '1')
             locateFolds(
               {
