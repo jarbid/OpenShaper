@@ -20,6 +20,7 @@ import {
 import type { BoardSpecs } from '@openshaper/store';
 import { Button, Input, Panel, PanelBody, PanelHeader, PanelTitle, Select } from '@openshaper/ui';
 import { useEffect, useMemo, useRef, useState, type Dispatch, type SetStateAction } from 'react';
+import { track } from './analytics';
 import type { BoardMeta } from './file-io';
 import { Modal } from './components/modal';
 import {
@@ -77,6 +78,11 @@ export function ShareVideoDialog({
   const [finSetup, setFinSetup] = useState(board.fins.setup);
   const [finColor, setFinColor] = useState(editorFinColor);
   const abortRef = useRef<AbortController | null>(null);
+
+  useEffect(() => {
+    // Count only — nothing from the board, its name or its dimensions (analytics.md).
+    track('share_video_opened');
+  }, []);
 
   useEffect(() => {
     let live = true;
@@ -165,12 +171,20 @@ export function ShareVideoDialog({
         onProgress: (fraction) => setPhase({ kind: 'exporting', stage: 'rendering', fraction }),
       });
       await deliver(blob, reelFileName(name));
+      // Fixed-vocabulary choices only: never the name, the board or its dimensions.
+      track('share_video_exported', {
+        fin_setup: finSetup,
+        fins_changed: finSetup !== board.fins.setup,
+        fin_color_changed: finColor !== editorFinColor,
+        named: name.length > 0,
+      });
       onDone();
     } catch (e) {
       if ((e as Error).name === 'AbortError') {
         setPhase({ kind: 'idle' });
       } else {
         console.error('Share video export failed', e);
+        track('share_video_failed');
         setPhase({ kind: 'failed', message: (e as Error).message || 'Export failed.' });
       }
     }
