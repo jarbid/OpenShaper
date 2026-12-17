@@ -59,3 +59,15 @@ export const CONVERSION_BUDGET = {
   /** Typical deviation (the 95th percentile of the samples), cm (1 mm). */
   typicalDeviation: 0.1,
 } as const;
+
+/**
+ * The notch trim's two gates (docs/design/convert-features.md, section 4): the gap between a fill's notch edge and the
+ * ring's foot, and the angle between their tangent planes along it outside `cornerZone`. Proposed, owner call 8 pending
+ * (G1 with G2 reported, or extra rows for G2); a new export beside the others, so `CLEAN_BUDGET` and `CONVERSION_BUDGET` are unchanged.
+ */
+export const NOTCH_TRIM_BUDGET = {
+  /** Largest gap between the fill's notch edge and the ring's foot, cm (1e-4 cm = 1 micrometre). */
+  trimGap: 1e-4,
+  /** Largest tangent-plane angle across the notch edge outside `cornerZone`, degrees (`CLEAN_BUDGET.g1Degrees`'s value). */
+  trimDegrees: 0.05,
+} as const;
