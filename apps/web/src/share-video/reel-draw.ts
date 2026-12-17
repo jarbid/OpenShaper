@@ -1,17 +1,18 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 /**
- * The reel's static layer, in the look of the launch reels in openshaper_media: the site's
- * blueprint atmosphere (ink navy, construction grid, cyan glow from above, vignette), a big
- * Bricolage Grotesque headline top-left, JetBrains Mono labels and the brandmark lockup.
- * Drawn once; every frame is this plus the rolling board (`createReelRenderer`) on top.
+ * The reel's 2D layers, in the look of the launch reel in openshaper_media: the site's
+ * blueprint atmosphere (ink navy, construction grid, cyan glow from above, a soft halo behind
+ * the board, vignette), a Bricolage Grotesque headline, JetBrains Mono for labels and values,
+ * and the address running down the left edge.
  *
- * Coordinates are always the real 1080×1920; the preview scales the context instead.
+ * Two layers: `drawReelBackground` is static; `drawReelText` is the part that staggers in
+ * (`t` seconds into the reel). Coordinates are always the real 1080×1920; the preview scales
+ * the context instead.
  */
-import { REEL, type ReelSpecRow } from './reel-content';
+import { REEL, REVEAL, reveal, rowReveal, type ReelSpecRow } from './reel-content';
 
 const C = {
   bg: '#0A1424',
-  card: '#0F1C30',
   cyan: '#22D3EE',
   fg: '#E6EDF5',
   muted: '#8A9BB3',
@@ -34,8 +35,8 @@ export interface FitOptions {
   maxLines: number;
 }
 
-/** The headline: as large as 100 px, down to 56, on at most two lines. */
-export const HEADLINE_FIT: FitOptions = { maxPx: 100, minPx: 56, maxLines: 2 };
+/** The headline: as large as 96 px, down to 52, on at most two lines. */
+export const HEADLINE_FIT: FitOptions = { maxPx: 96, minPx: 52, maxLines: 2 };
 
 /** Greedy word wrap at `size`; null when a single word is wider than the column. */
 function wrap(words: string[], maxWidth: number, size: number, measure: Measure): string[] | null {
@@ -103,7 +104,7 @@ const withTimeout = <T>(p: Promise<T>, ms: number): Promise<T | undefined> =>
   Promise.race([p, new Promise<undefined>((r) => setTimeout(() => r(undefined), ms))]);
 
 /**
- * Load the reel's three faces from the app's own bundle — never from a font CDN, so it works
+ * Load the reel's two faces from the app's own bundle — never from a font CDN, so it works
  * offline. They are imported here, on demand, so the editor does not carry them until a reel
  * is made. If one cannot load (offline and uncached), drawing falls back to system fonts
  * rather than blocking the export.
@@ -114,15 +115,16 @@ export async function loadReelFonts(): Promise<void> {
     Promise.all([
       import('@fontsource-variable/bricolage-grotesque/opsz.css'),
       import('@fontsource/jetbrains-mono/500.css'),
+      import('@fontsource/jetbrains-mono/700.css'),
     ]).catch(() => undefined),
     8000,
   );
   await withTimeout(
     Promise.all(
       [
-        "800 100px 'Bricolage Grotesque Variable'",
-        "700 40px 'Bricolage Grotesque Variable'",
-        "500 22px 'JetBrains Mono'",
+        "800 96px 'Bricolage Grotesque Variable'",
+        "500 58px 'JetBrains Mono'",
+        "700 34px 'JetBrains Mono'",
       ].map((f) => document.fonts.load(f).catch(() => [])),
     ),
     8000,
@@ -131,50 +133,11 @@ export async function loadReelFonts(): Promise<void> {
 
 type SpacedContext = CanvasRenderingContext2D & { letterSpacing?: string };
 
-// The brandmark from apps/web/public/favicon.svg: a cyan planshape on an ink tile.
-const PLAN =
-  'M0 0 L0.0236 0 L0.0665 0.0001 L0.1041 0.0003 L0.1211 0.0005 L0.2943 0.0145 L0.4056 0.0357 L0.5284 0.0671 L0.6535 0.1101 L0.7718 0.1659 L0.8741 0.2357 L0.9513 0.3207 L0.9943 0.4222 L1 0.4795 L0.9862 0.5565 L0.9441 0.6314 L0.8724 0.7036 L0.7696 0.7724 L0.6344 0.8372 L0.4656 0.8972 L0.2616 0.9517 L0.0213 1 L-0.0213 1 L-0.2616 0.9517 L-0.4656 0.8972 L-0.6344 0.8372 L-0.7696 0.7724 L-0.8724 0.7036 L-0.9441 0.6314 L-0.9862 0.5565 L-1 0.4795 L-0.9943 0.4222 L-0.9513 0.3207 L-0.8741 0.2357 L-0.7718 0.1659 L-0.6535 0.1101 L-0.5284 0.0671 L-0.4056 0.0357 L-0.2943 0.0145 L-0.1211 0.0005 L-0.1041 0.0003 L-0.0665 0.0001 L-0.0236 0 Z';
-const PLAN_PATH = typeof Path2D === 'undefined' ? null : new Path2D(PLAN);
-
-function drawBrandMark(c: CanvasRenderingContext2D, x: number, y: number, size: number): void {
-  const k = size / 32;
-  c.save();
-  c.translate(x, y);
-  c.scale(k, k);
-  c.fillStyle = C.card;
-  c.beginPath();
-  c.roundRect(0, 0, 32, 32, 8);
-  c.fill();
-  c.strokeStyle = C.cyan;
-  c.globalAlpha = 0.3;
-  c.lineWidth = 0.8;
-  c.beginPath();
-  c.roundRect(0.6, 0.6, 30.8, 30.8, 7.4);
-  c.stroke();
-  c.globalAlpha = 1;
-  c.translate(16, 16);
-  c.rotate((-26 * Math.PI) / 180);
-  c.translate(-16, -16);
-  if (PLAN_PATH) {
-    c.save();
-    c.translate(16, 4.3);
-    c.scale(4.5, 23.4);
-    c.fillStyle = C.cyan;
-    c.fill(PLAN_PATH);
-    c.restore();
-  }
-  c.strokeStyle = C.bg;
-  c.lineWidth = 0.9;
-  c.beginPath();
-  c.moveTo(16, 5.6);
-  c.lineTo(16, 27.1);
-  c.stroke();
-  c.restore();
-}
-
 /** The site's "blueprint" atmosphere, as in openshaper_media's Backgrounds.tsx. */
-function drawBlueprint(c: CanvasRenderingContext2D): void {
+export function drawReelBackground(ctx: CanvasRenderingContext2D): void {
+  const c = ctx;
   const { width: W, height: H } = REEL;
+  c.clearRect(0, 0, W, H);
   c.fillStyle = C.bg;
   c.fillRect(0, 0, W, H);
   const grid = (step: number, alpha: number, width: number) => {
@@ -202,6 +165,16 @@ function drawBlueprint(c: CanvasRenderingContext2D): void {
   glow.addColorStop(1, 'rgba(34, 211, 238, 0)');
   c.fillStyle = glow;
   c.fillRect(0, 0, W, H);
+  // A tall, soft halo behind the board, so its white reads against the navy.
+  c.save();
+  c.translate(REEL.board.centreX, REEL.board.centreY);
+  c.scale(0.45, 1);
+  const halo = c.createRadialGradient(0, 0, 0, 0, 0, 760);
+  halo.addColorStop(0, 'rgba(70, 104, 170, 0.34)');
+  halo.addColorStop(1, 'rgba(70, 104, 170, 0)');
+  c.fillStyle = halo;
+  c.fillRect(-1200, -1200, 2400, 2400);
+  c.restore();
   const vignette = c.createRadialGradient(W / 2, H / 2, 0.6 * R, W / 2, H / 2, R);
   vignette.addColorStop(0, 'rgba(0, 0, 0, 0)');
   vignette.addColorStop(1, 'rgba(0, 0, 0, 0.45)');
@@ -209,86 +182,104 @@ function drawBlueprint(c: CanvasRenderingContext2D): void {
   c.fillRect(0, 0, W, H);
 }
 
-export function drawReelBackground(
+/** What the text layer shows, measured once so the per-frame draw does no layout work. */
+export interface ReelTextPlan {
+  name: NameLayout;
+  rows: readonly ReelSpecRow[];
+}
+
+const display = (c: SpacedContext, size: number, weight: number) => {
+  c.font = `${weight} ${size}px ${FONT_DISPLAY}`;
+  c.letterSpacing = `${-0.03 * size}px`;
+};
+const mono = (c: SpacedContext, size: number, weight: number, tracking: number) => {
+  c.font = `${weight} ${size}px ${FONT_MONO}`;
+  c.letterSpacing = `${tracking}px`;
+};
+
+export function planReelText(
   ctx: CanvasRenderingContext2D,
   name: string,
   rows: readonly ReelSpecRow[],
-): void {
+): ReelTextPlan {
   const c = ctx as SpacedContext;
-  const { width: W, height: H } = REEL;
-  c.clearRect(0, 0, W, H);
-  drawBlueprint(c);
-
-  // Headline: the board name, Bricolage 800 with the reels' tight tracking and soft shadow.
-  const display = (size: number, weight: number) => {
-    c.font = `${weight} ${size}px ${FONT_DISPLAY}`;
-    c.letterSpacing = `${-0.025 * size}px`;
-  };
   const measure: Measure = (t, size) => {
-    display(size, 800);
+    display(c, size, 800);
     return c.measureText(t).width;
   };
-  const fit = fitName(name, REEL.head.maxWidth, measure);
+  return { name: fitName(name, REEL.text.nameMaxWidth, measure), rows };
+}
+
+/**
+ * The text that staggers in, `t` seconds into the reel: the address first, then the kicker
+ * and name, then the five spec rows one after another, each rising a few pixels as it fades.
+ * Drawn over the (already drawn) background.
+ */
+export function drawReelText(ctx: CanvasRenderingContext2D, plan: ReelTextPlan, t: number): void {
+  const c = ctx as SpacedContext;
+  const { text, url } = REEL;
   c.textAlign = 'left';
   c.textBaseline = 'alphabetic';
-  c.save();
-  c.fillStyle = C.fg;
-  c.shadowColor = 'rgba(0, 0, 0, 0.35)';
-  c.shadowBlur = 24;
-  c.shadowOffsetY = 4;
-  display(fit.sizePx, 800);
-  fit.lines.forEach((line, i) => {
-    c.fillText(line, REEL.head.x, REEL.head.y + fit.sizePx * (0.86 + 1.04 * i));
-  });
-  c.restore();
 
-  // OPENSHAPER.COM down the left edge, reading bottom-to-top.
-  const midY = (REEL.safe.top + REEL.safe.bottom) / 2;
-  c.save();
-  c.translate(REEL.safe.left - 8, midY + 80);
-  c.rotate(-Math.PI / 2);
-  c.fillStyle = C.cyan;
-  c.font = `500 24px ${FONT_MONO}`;
-  c.letterSpacing = '8px';
-  c.textAlign = 'center';
-  c.textBaseline = 'middle';
-  c.fillText(REEL.url, 0, 0);
-  c.restore();
-
-  // Spec rows: mono tracked label over a Bricolage value, as the site's figure labels.
-  let y = REEL.specs.top;
-  c.textAlign = 'left';
-  c.textBaseline = 'alphabetic';
-  for (const row of rows) {
-    c.fillStyle = C.muted;
-    c.font = `500 22px ${FONT_MONO}`;
-    c.letterSpacing = '3.5px';
-    c.fillText(row.label, REEL.specs.x, y);
-    c.fillStyle = C.fg;
-    display(46, 700);
-    c.fillText(row.value, REEL.specs.x, y + 52);
-    y += 112;
+  // The address down the left edge, reading top-to-bottom, over a thin rule.
+  const u = reveal(t, REVEAL.url.start, REVEAL.url.dur);
+  if (u > 0) {
+    c.save();
+    c.globalAlpha = u;
+    c.translate(url.x, url.y);
+    c.rotate(Math.PI / 2);
+    c.fillStyle = C.cyan;
+    mono(c, 34, 700, 16);
+    c.textBaseline = 'middle';
+    c.fillText(url.text, 0, 0);
+    c.restore();
+    c.save();
+    c.globalAlpha = 0.4 * u;
+    c.strokeStyle = C.cyan;
+    c.lineWidth = 2;
+    c.beginPath();
+    c.moveTo(url.x + 2, url.ruleTop);
+    c.lineTo(url.x + 2, url.ruleBottom);
+    c.stroke();
+    c.restore();
   }
 
-  // "Made with OpenShaper": the brandmark and wordmark, then the address.
-  const lx = REEL.lockup.x;
-  const ly = REEL.lockup.top;
-  c.fillStyle = C.muted;
-  c.font = `500 22px ${FONT_MONO}`;
-  c.letterSpacing = '3.5px';
-  c.fillText('MADE WITH', lx, ly);
-  drawBrandMark(c, lx, ly + 24, 64);
-  c.textBaseline = 'middle';
-  const wordSize = 44;
-  display(wordSize, 800);
-  c.fillStyle = C.fg;
-  const wy = ly + 24 + 32;
-  c.fillText('Open', lx + 64 + 14, wy);
-  const openW = c.measureText('Open').width;
-  c.fillStyle = C.cyan;
-  c.fillText('Shaper', lx + 64 + 14 + openW, wy);
-  c.textBaseline = 'alphabetic';
-  display(36, 800);
-  c.fillStyle = C.cyan;
-  c.fillText('openshaper.com', lx, ly + 24 + 64 + 56);
+  // Kicker and name.
+  const h = reveal(t, REVEAL.head.start, REVEAL.head.dur);
+  if (h > 0) {
+    c.save();
+    c.globalAlpha = h;
+    c.translate(0, (1 - h) * REVEAL.rise);
+    c.fillStyle = C.cyan;
+    mono(c, 22, 700, 5);
+    c.fillText(REEL.kicker, text.x, text.kickerY);
+    if (plan.name.lines.length > 0) {
+      c.fillStyle = C.fg;
+      c.shadowColor = 'rgba(0, 0, 0, 0.35)';
+      c.shadowBlur = 24;
+      c.shadowOffsetY = 4;
+      display(c, plan.name.sizePx, 800);
+      plan.name.lines.forEach((line, i) => {
+        c.fillText(line, text.x, text.nameY + plan.name.sizePx * 1.04 * i);
+      });
+    }
+    c.restore();
+  }
+
+  // Spec rows: tracked mono label over a large mono value.
+  plan.rows.forEach((row, i) => {
+    const r = rowReveal(t, i);
+    if (r <= 0) return;
+    c.save();
+    c.globalAlpha = r;
+    c.translate(0, (1 - r) * REVEAL.rise);
+    const y = text.rowsTop + text.rowPitch * i;
+    c.fillStyle = C.muted;
+    mono(c, 24, 500, 6);
+    c.fillText(row.label, text.x, y);
+    c.fillStyle = C.fg;
+    mono(c, 58, 500, 0);
+    c.fillText(row.value, text.x, y + 70);
+    c.restore();
+  });
 }

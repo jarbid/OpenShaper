@@ -22,20 +22,29 @@ import { Button, Input, Panel, PanelBody, PanelHeader, PanelTitle, Select } from
 import { useEffect, useMemo, useRef, useState, type Dispatch, type SetStateAction } from 'react';
 import type { BoardMeta } from './file-io';
 import { Modal } from './components/modal';
-import type { LengthUnit } from './format';
 import {
   exportReel,
   reelEncoderSupport,
   renderReelStill,
   type ReelSupport,
 } from './share-video/export-reel';
-import { REEL, REEL_PREVIEW_SCALE, reelFileName, reelSpecRows } from './share-video/reel-content';
-import { drawReelBackground, loadReelFonts } from './share-video/reel-draw';
+import {
+  REEL,
+  REEL_PREVIEW_SCALE,
+  REEL_SETTLED_AT,
+  reelFileName,
+  reelSpecRows,
+} from './share-video/reel-content';
+import {
+  drawReelBackground,
+  drawReelText,
+  loadReelFonts,
+  planReelText,
+} from './share-video/reel-draw';
 
 export interface ShareVideoDialogProps {
   board: BezierBoard;
   specs: BoardSpecs;
-  units: LengthUnit;
   meta: BoardMeta;
   /** The same setter the sidebar's Board info panel and ShareDialog use. */
   setMeta: Dispatch<SetStateAction<BoardMeta>>;
@@ -57,7 +66,6 @@ const PREVIEW_CSS_W = 216;
 export function ShareVideoDialog({
   board,
   specs,
-  units,
   meta,
   setMeta,
   finColor: editorFinColor,
@@ -89,7 +97,7 @@ export function ShareVideoDialog({
   );
 
   const name = meta.model?.trim() ?? '';
-  const rows = useMemo(() => reelSpecRows(specs, units, finSetup), [specs, units, finSetup]);
+  const rows = useMemo(() => reelSpecRows(specs, finSetup), [specs, finSetup]);
 
   // Preview: the 3D frame is rendered when the board or fin choices change; the text is
   // redrawn over it as the name is typed.
@@ -133,7 +141,8 @@ export function ShareVideoDialog({
     const ctx = canvas.getContext('2d')!;
     ctx.save();
     ctx.scale(REEL_PREVIEW_SCALE, REEL_PREVIEW_SCALE);
-    drawReelBackground(ctx, name, rows);
+    drawReelBackground(ctx);
+    drawReelText(ctx, planReelText(ctx, name, rows), REEL_SETTLED_AT);
     ctx.restore();
     if (still) ctx.drawImage(still, 0, 0, canvas.width, canvas.height);
   }, [still, name, rows, fontsReady]);

@@ -17,3 +17,7 @@ in a fixed unit.
   read the unit themselves or assume a default. Dimensionless fields (counts, fractions)
   stay unitless.
 - Exception by design: **volume** is always litres (`fmtVol`), matching legacy.
+- Exception by design: the **share video** (`apps/web/src/share-video/`) always shows
+  length, width and thickness in feet and inches, whatever the selector says. It is
+  something you post, and ft·in is the surfboard standard everyone reads. It formats with
+  the same `fmtLen` (the `ftin` unit), so it is never a hand-rolled conversion.

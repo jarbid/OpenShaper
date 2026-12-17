@@ -49,23 +49,17 @@ test('exports a valid 1080x1920 H.264 MP4', async ({ page }) => {
 
   const FRAMES = 30;
   const bytes = await page.evaluate(async (frames) => {
-    const [
-      { exportReel },
-      { reelSpecRows },
-      { BOARD_TEMPLATES },
-      { parseBrd },
-      { lengthUnitByKey },
-    ] = await Promise.all([
-      import('/src/share-video/export-reel.ts'),
-      import('/src/share-video/reel-content.ts'),
-      import('/src/templates.ts'),
-      import('/@id/@openshaper/io'),
-      import('/src/format.ts'),
-    ]);
+    const [{ exportReel }, { reelSpecRows }, { BOARD_TEMPLATES }, { parseBrd }] = await Promise.all(
+      [
+        import('/src/share-video/export-reel.ts'),
+        import('/src/share-video/reel-content.ts'),
+        import('/src/templates.ts'),
+        import('/@id/@openshaper/io'),
+      ],
+    );
     const board = parseBrd(BOARD_TEMPLATES[0]!.brd).board;
     const rows = reelSpecRows(
       { length: 187.96, maxWidth: 46.99, thickness: 5.87, volume: 27_400 },
-      lengthUnitByKey('mm'),
       board.fins.setup,
     );
     const blob = await exportReel({ board, name: 'E2E Clip', rows, frames });

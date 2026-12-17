@@ -14,7 +14,7 @@ describe('fitName', () => {
   it('keeps a short name on one line at the largest size', () => {
     const fit = fitName('Twin', MAX, measure);
     expect(fit.lines).toEqual(['Twin']);
-    expect(fit.sizePx).toBe(100);
+    expect(fit.sizePx).toBe(96);
   });
 
   it('wraps on words and shrinks until at most two lines fit', () => {
@@ -39,7 +39,7 @@ describe('fitName', () => {
   it('cuts a name that needs more than two lines at the floor size, ending in an ellipsis', () => {
     const fit = fitName(Array.from({ length: 40 }, (_, i) => `word${i}`).join(' '), MAX, measure);
     expect(fit.lines).toHaveLength(2);
-    expect(fit.sizePx).toBe(56);
+    expect(fit.sizePx).toBe(52);
     expect(fit.lines[1]!.endsWith('…')).toBe(true);
     for (const l of fit.lines) expect(measure(l, fit.sizePx)).toBeLessThanOrEqual(MAX);
   });

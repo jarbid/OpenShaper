@@ -10,9 +10,16 @@
 import type { BezierBoard } from '@openshaper/kernel';
 import { createReelRenderer } from '@openshaper/render3d';
 import { ArrayBufferTarget, Muxer } from 'mp4-muxer';
-import { REEL, REEL_FRAMES, REEL_PREVIEW_SCALE, reelAngle, type ReelSpecRow } from './reel-content';
+import {
+  REEL,
+  REEL_FRAMES,
+  REEL_PREVIEW_SCALE,
+  REEL_SETTLED_AT,
+  reelAngle,
+  type ReelSpecRow,
+} from './reel-content';
 import { isTauri } from '../share-url';
-import { drawReelBackground, loadReelFonts } from './reel-draw';
+import { drawReelBackground, drawReelText, loadReelFonts, planReelText } from './reel-draw';
 
 /** H.264 High profile, level 4.0 — the lowest level that admits 1080×1920 at 30 fps. */
 const CODEC = 'avc1.640028';
@@ -141,12 +148,21 @@ export async function exportReel(opts: ExportReelOptions): Promise<Blob> {
   await loadReelFonts();
   aborted();
 
-  // The static layer, drawn once.
-  const layer = document.createElement('canvas');
-  layer.width = REEL.width;
-  layer.height = REEL.height;
-  const layerCtx = layer.getContext('2d')!;
-  drawReelBackground(layerCtx, name, rows);
+  // Two cached layers: the background alone (the text is still staggering in), and the
+  // background with the settled text, which is every frame from the end of the intro on.
+  const makeCanvas = () => {
+    const c = document.createElement('canvas');
+    c.width = REEL.width;
+    c.height = REEL.height;
+    return c;
+  };
+  const background = makeCanvas();
+  drawReelBackground(background.getContext('2d')!);
+  const settled = makeCanvas();
+  const settledCtx = settled.getContext('2d')!;
+  settledCtx.drawImage(background, 0, 0);
+  const plan = planReelText(settledCtx, name, rows);
+  drawReelText(settledCtx, plan, REEL_SETTLED_AT);
 
   const renderer = await createBoardRenderer(board, finColor, 1, exportFaceSize());
   aborted();
@@ -177,7 +193,13 @@ export async function exportReel(opts: ExportReelOptions): Promise<Blob> {
       aborted();
       if (encodeError) throw encodeError;
       renderer.renderFrame(reelAngle(i, frames));
-      ctx.drawImage(layer, 0, 0);
+      const t = i / REEL.fps;
+      if (t >= REEL_SETTLED_AT) {
+        ctx.drawImage(settled, 0, 0);
+      } else {
+        ctx.drawImage(background, 0, 0);
+        drawReelText(ctx, plan, t);
+      }
       ctx.drawImage(renderer.canvas, 0, 0);
       const vf = new VideoFrame(frame, {
         timestamp: Math.round((i * 1_000_000) / REEL.fps),

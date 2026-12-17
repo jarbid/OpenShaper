@@ -3,13 +3,15 @@
  * Offscreen "turntable" renderer for the share video.
  *
  * It draws the board with the SAME pieces the live 3D view uses — `SurfaceMaterial`
- * (the gloss finish and its stringer pattern), the studio image-based-lighting rig and
- * direct lights, and `Fins3D` — through an R3F root on a detached canvas, advanced by
+ * (the gloss finish and its stringer pattern), the app's image-based-lighting rig and direct
+ * lights, and `Fins3D` — through an R3F root on a detached canvas, advanced by
  * hand (`frameloop: 'never'`). No second material or second surface exists: the hull
  * comes from `tessellateAsync` like everywhere else.
  *
  * The board stands nose-up in the frame (screen-up is board +x; the tail is at x=0)
- * and rolls about its length axis. Lights stay fixed in the world, so the reflections
+ * and rolls about its length axis. It is lit by the `shaping-bay` rig, whatever the editor's
+ * 3D view is set to: it renders the board near-white, as the launch reels do (the `studio`
+ * rig averages about 25% darker on the deck). Lights stay fixed in the world, so the reflections
  * slide over the hull as it turns, exactly as they would for a board on a rack.
  */
 import { createRoot, extend } from '@react-three/fiber';
@@ -18,6 +20,7 @@ import { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { ACESFilmicToneMapping, Vector3, type BufferGeometry, type Group } from 'three';
 import { Fins3D } from './Fins3D';
+import { Guides3D } from './Guides3D';
 import { meshToGeometry, tessellateAsync } from './geometry';
 import { StudioDirectLights, StudioEnvironment, RigExposure } from './StudioLights';
 import { SurfaceMaterial } from './SurfaceMaterial';
@@ -127,6 +130,16 @@ function ReelScene({
             <SurfaceMaterial preset="gloss" color={color} wireframe={false} />
           </mesh>
         )}
+        {/* The stringer, drawn as in the editor's 3D view: an amber line down the centre of
+            the deck and bottom. The glass finish alone only tints a 5 mm band, which is
+            faint at reel size. It rolls with the board. */}
+        <Guides3D
+          board={board}
+          targetFaceSize={targetFaceSize}
+          showStringer
+          showSections={false}
+          activeSectionX={null}
+        />
         <group ref={finsGroup}>
           {board.fins.setup !== 'none' && (
             <Fins3D board={board} targetFaceSize={targetFaceSize} color={finColor} />
@@ -150,7 +163,7 @@ export async function createReelRenderer(options: ReelRendererOptions): Promise<
     centre,
     color = '#F4F7FA',
     finColor,
-    lighting = 'studio',
+    lighting = 'shaping-bay',
     targetFaceSize = 0.5,
     timeoutMs = 60_000,
   } = options;

@@ -1872,7 +1872,6 @@ function AppShell() {
         <ShareVideoDialog
           board={board}
           specs={specs}
-          units={units}
           meta={meta}
           setMeta={setMeta}
           finColor={settings.finColor}
