@@ -233,3 +233,7 @@ M measured. Code: `packages/board2/src/study/test-support/feature-term.ts`, `fea
 - **Light configuration** (law 4, single 3, vee 5), information only: fish 0.217 mm (profile fit 6.1 % of peak), vee 0.060 mm, double 0.082 mm; zone height 0.061 mm on the fish concave.
 - **Cost.** The stored term is 13 handles for the fish and the vee, 12 for the double; the whole build (fits and exact term) is 0.1 to 0.3 s; U is unchanged and W grows by the profile's knots.
 - **Not tested here:** the vee's ring lift (F4) and the ties of its foot rows (its term is nonzero at the foot).
+
+## 9. Owner answer on the F1 pass mark (typed, 2026-12-18)
+
+The pass mark is **0.5 mm** (0.05 cm). On that mark F1 passes for all four cases (worst deviation of the term alone 0.077 mm, over the union of supports, within the caps of 6 law points and 7 profile controls). `FEATURE_GATE` (0.03 cm) stays unchanged and is stricter than the pass mark; the 0.05 mm zone-height item of `CHANNEL_CRITERION` belongs to channels and is not the feature pass mark. The profile-cap question (full width or per half) is not needed at this pass mark and stays at the note's 7 controls on the full width unless a later rung needs more.
