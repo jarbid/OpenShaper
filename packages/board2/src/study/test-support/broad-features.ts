@@ -195,6 +195,9 @@ export interface Rolled {
   readonly zoneHeightMm: number;
   readonly zoneHeightOver: number;
   readonly lobe: number;
+  /** B alone against the authored panel outside the zones: worst |c_B - c_panel| (/cm) and its x. */
+  readonly baseC: number;
+  readonly baseCX: number;
   readonly zoneHalfMax: number;
   readonly strayJumps: number;
   readonly maxGap: number;
@@ -203,11 +206,18 @@ export interface Rolled {
 function roll(vs: readonly { x: number; v: ColumnVerdict }[]): Rolled {
   let awayCX = NaN;
   let awayC = 0;
-  for (const r of vs)
+  let baseC = 0;
+  let baseCX = NaN;
+  for (const r of vs) {
     if (r.v.awayC > awayC) {
       awayC = r.v.awayC;
       awayCX = r.x;
     }
+    if (r.v.baseC > baseC) {
+      baseC = r.v.baseC;
+      baseCX = r.x;
+    }
+  }
   const mx = (f: (v: ColumnVerdict) => number): number => Math.max(...vs.map((r) => f(r.v)));
   const over = (f: (v: ColumnVerdict) => number, lim: number): number =>
     vs.filter((r) => f(r.v) > lim).length;
@@ -222,6 +232,8 @@ function roll(vs: readonly { x: number; v: ColumnVerdict }[]): Rolled {
     zoneHeightMm: 10 * mx((v) => v.zoneHeight),
     zoneHeightOver: over((v) => v.zoneHeight, K.zoneHeightCm),
     lobe: mx((v) => v.zoneLobe),
+    baseC,
+    baseCX,
     zoneHalfMax: mx((v) => v.zoneHalf),
     strayJumps: vs.reduce((a, r) => a + r.v.strayJumps, 0),
     maxGap: mx((v) => v.maxGap),

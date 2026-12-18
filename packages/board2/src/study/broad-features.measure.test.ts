@@ -142,7 +142,7 @@ function linesOf(
       `| ${f.kind}: extent across at x ${f.xPeak.toFixed(1)} (cm, both sides) / W controls across it | ${f.extent.toFixed(1)} / ${f.wControlsAcross} (${(f.wControlsAcross / f.extent).toFixed(2)} per cm) | M |`,
     );
   const row = (name: string, t: BroadRead['term']): string =>
-    `| ${name} | away c ${t.awayC.toFixed(4)} /cm (x ${t.awayCX.toFixed(1)}; ${t.awayCOver} over), away slope ${t.awayAngle.toFixed(3)} deg (${t.awayAngleOver} over), zone slope ${t.zoneAngle.toFixed(3)} deg (${t.zoneAngleOver} over), zone height ${t.zoneHeightMm.toFixed(4)} mm (${t.zoneHeightOver} over), lobe ${t.lobe.toFixed(4)} /cm, zone half-width up to ${t.zoneHalfMax.toFixed(2)} cm, stray jumps ${t.strayJumps}, widest sample gap ${t.maxGap.toFixed(4)} cm | M |`;
+    `| ${name} | away c ${t.awayC.toFixed(4)} /cm (x ${t.awayCX.toFixed(1)}; ${t.awayCOver} over), away slope ${t.awayAngle.toFixed(3)} deg (${t.awayAngleOver} over), zone slope ${t.zoneAngle.toFixed(3)} deg (${t.zoneAngleOver} over), zone height ${t.zoneHeightMm.toFixed(4)} mm (${t.zoneHeightOver} over), lobe ${t.lobe.toFixed(4)} /cm, B alone vs panel ${t.baseC.toFixed(4)} /cm (x ${t.baseCX.toFixed(1)}), zone half-width up to ${t.zoneHalfMax.toFixed(2)} cm, stray jumps ${t.strayJumps}, widest sample gap ${t.maxGap.toFixed(4)} cm | M |`;
   L.push(
     row('criterion on the TERM (limits 0.5 /cm, 1 deg, 7 deg, 0.05 mm)', r.term),
     row('criterion on the TOTAL (base fill included)', r.total),
