@@ -173,4 +173,5 @@ P0 is the cheapest rung and proves the exactness claims. P1 is the cheapest rung
 ## 9. Owner answers (typed, 2026-12-18)
 
 - **Decision 1 approved: each channel becomes its own face** (the bottom is cut along the lip lines into untrimmed faces). The owner's follow-up intent: the edge curvature must stay controllable along the lips (answered in the session: the continuity class and crease angle law with fade per lip, and the lip profile choice; see decision 2).
-- Decisions 2 to 8 are still open.
+- **Decision 2 approved ("Yeah."): the authored C1 lip is a designed curvature line.** Its curvature step sits exactly on the face boundary (G1 exact, no G2 claimed there); its crease angle and fade can be edited along the board; the smoother (1 - t^2)^3 profile is not adopted (the authored shape stays the reference).
+- Decisions 3 to 8 are still open.
