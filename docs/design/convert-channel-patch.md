@@ -177,4 +177,5 @@ P0 is the cheapest rung and proves the exactness claims. P1 is the cheapest rung
 - **Decision 3 approved ("Yes."): the channel is defined in its own frame:** an exact degree-4 profile across the strip (the authored (1 - t^2)^2), its position by inset laws measured in y.
 - **Decision 4 approved ("Yeah."): strips are bounded** at the channel's support plus a margin, with the bottom cut crosswise there (C2, T-vertices), not run to the tips.
 - **Decision 5 approved ("Yes."): one face per channel,** plus a face for each flat between channels (not one face per group).
-- Decisions 6 to 8 are still open.
+- **Decision 6 approved ("Yes."): plan edits of channels (inset, width, pitch, count) rebuild the base in a worker,** labelled as plan edits. Depth and fade edits stay local and exact. This is also the answer to call 2 of the conversion plan for channels.
+- Decisions 7 and 8 are still open.
