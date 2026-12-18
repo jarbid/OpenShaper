@@ -13,6 +13,10 @@ Status: a plan, replacing the run-time-fit route in `fast-track.md` sections 3 t
 
 "A few mm" is read as: conversion deviation from the original at most 0.3 cm everywhere, typically below 0.1 cm; every join G2 except designed creases; curvature smooth (no sign flips, no spikes) judged by the existing measured checks. These are looser than CLEAN_BUDGET (0.005 cm curve fit, 0.03 cm end thickness), and they live as a separate `CONVERSION_BUDGET` beside `CLEAN_BUDGET` (maxDeviation 0.3, typicalDeviation 0.1 as the 95th percentile); `CLEAN_BUDGET` itself is unchanged. A: the measured end steps (4e-3 to 3e-2 cm) and nose gap (about 5.8e-2 cm) already sit well inside this, so the end-treatment work (E2 rule, row 1b) stops being a blocker.
 
+## 2b. Design principle: simple on the surface, deep on demand (owner, 2026-12-18)
+
+It must be super simple to click and place a feature (a channel, a concave, a vee) with very light, minimal tools. Whoever wants to get granular can dig deeper and control the fine details. Three tiers over ONE stored definition: click and place with board-derived defaults; a few sliders; the granular laws, profile and creases. Going deeper never changes what is stored, and going back to simple never loses detail. Work follows established aerospace and nautical surface-design workflow (control curves in plan, spines with laws, profiles, continuity per curve, curvature feedback), not new inventions. See `bottom-features-authoring.md`.
+
 ## 3. Steps
 
 1. **Re-gate, no new code (M).** Re-read the recorded clean-model measurements (ends, ring laws, fills, rows 0 to 9, thickness) against section 2. Output: which boards and regions already pass, which do not. Cheap; reuses what is on the branch.
