@@ -228,3 +228,33 @@ GProp is -3.31e-4 throughout. The prediction held (inside the bound at every def
 ## E. Owner answer on the solid's volume bound (2026-12-18: "the error deflection ... 0.5mm")
 
 The owner set the mesh deflection for the notch solids' volume check at 0.5 mm. Measured at that setting (fish-shortboard, own corners, M): mesh volume less ours is -2.59e-3 relative at 0.5 mm, -1.26e-3 at 0.25 mm, -3.71e-4 at 0.1 mm (earlier: -8.61e-5 at 0.01 mm, -2.33e-5 at 0.0025 mm); GProp stays -3.31e-4. The error is linear in the deflection with no plateau, so the solid agrees with our integral. Gate for the routine volume check, derived from that measurement and proposed (P): relative volume error at most 5e-3 at 0.5 mm deflection (about 2x the measured value; it catches a missing or wrong face, which is a percent-level error, not a 1e-5 one). The 2e-5 figure stays as a one-off check at conversion time (deflection 0.0025 mm, 5.5 min) and is not part of the routine gate. Neither CLEAN_BUDGET nor CONVERSION_BUDGET changes.
+
+## Results: S2b, S3, S4 (2026-12-18, branch `s-n3`; raw `rounds/n3/RESULT.md`)
+
+Tags M measured, A argued. Each test's prediction and falsifier were committed in its header before its first run (`notch-own-s2b.occt.test.ts`, `notch-own-s3.measure.test.ts`, `notch-own-s4.measure.test.ts`; new study code in `test-support/notch-own-bisect.ts`). The volume gate is section E's: OpenCascade's mesh volume at 0.5 mm, relative error at most 5e-3. No budget changed (`CLEAN_BUDGET`, `CONVERSION_BUDGET`, `NOTCH_TRIM_BUDGET`: trimDegrees 0.05). **No falsifier tripped; S2b, S3 and S4 all held.**
+
+**S2b (swallow-shortboard solid; held).** M. `checkBrep` ok (edge gap 1.7e-13 cm, segment ends within 7.2e-15 cm). OpenCascade: type solid, valid, 1 solid, 8 faces, 18 edges, 12 vertices (the fish's topology), grown tolerance 1e-7 mm, inside point inside, far point outside. Mesh volume at 0.5 mm (672 k triangles) 27,623,758 mm3 against ours 27,688,992: relative -2.36e-3, inside 5e-3 (predicted -1.5e-3 to -4e-3; the fish is -2.59e-3). The solid is the W x2 one of n1; S3's refined band was not rebuilt as a solid.
+
+**S3 (bisection of the K spans by the seam angle; held).** M. Both fills on one ring band; spans with a tail-edge sample over 0.05 deg at least 1 cm from a corner are bisected (exact), cap 4x the tail spans (a span never goes below a quarter of its width), both fills rebuilt each round. Worst angle outside cornerZone (deg) and W controls:
+
+| board   | band                                                   | W controls       | deck                     | bottom                  |
+| ------- | ------------------------------------------------------ | ---------------- | ------------------------ | ----------------------- |
+| swallow | uniform x1 / x2 / x4                                   | 85 / 145 / 265   | 0.216 / 0.0576 / 0.0146  | 0.562 / 0.107 / 0.0252  |
+| swallow | bisected, 3 reads (30 -> 38 -> 42 tail spans, cap 120) | 85 -> 101 -> 109 | 0.0145                   | 0.0245                  |
+| fish    | uniform x1 / x2 / x4                                   | 73 / 121 / 217   | 0.0714 / 0.0176 / 0.0037 | 0.183 / 0.0279 / 0.0066 |
+| fish    | bisected, 2 reads (24 -> 30 tail spans, cap 96)        | 73 -> 85         | 0.0262                   | 0.0279                  |
+
+The swallow needs two bisection rounds (8, then 4 spans flagged, none at the cap) and adds 24 W controls (uniform x4 adds 180 from x1, 120 from x2; the note's 120 is the x2 to x4 step); the fish adds 12. Final: both boards inside 0.05 on deck and bottom, gap 7.6e-14 cm at most, folds gated 0 and corner-zone normal flips 0. The maxima sit on the wall next to the crotch (w 0.48, or 0.94 and 0.52 on the fish), as B1 said. Prediction P2 asked for 30 to 120 W on the swallow and got 24 (less than predicted, under the falsifier 240). The ring is unchanged by every insertion, so the seams are unchanged; the nose side seam is not part of S3.
+
+**S4 (wing interior and walls against `CONVERSION_BUDGET`; held).** M. Fills of S3's final band, 24 k points each; reference of owner call 2 (authored panel inside the stations' x range 30.48 to 185.35 cm, today's 1/8 mesh rays outside it; no enabled feature, so no relief). Every sample of the wing zone (x under 30.5) lies outside the range, so the gated reference there is the rays; no sample was off the mesh. Walls = within 3 cm of the tail edge (fillet, wall, crotch), wing = 3 to 20 cm. Max / p95 (cm) against call 2 (the rays):
+
+| fill           | walls           | wing interior   |
+| -------------- | --------------- | --------------- |
+| swallow deck   | 0.0123 / 0.0101 | 0.0104 / 0.0066 |
+| swallow bottom | 0.0580 / 0.0512 | 0.0552 / 0.0377 |
+| fish deck      | 0.0133 / 0.0061 | 0.0060 / 0.0031 |
+| fish bottom    | 0.0357 / 0.0304 | 0.0334 / 0.0172 |
+
+All against 0.3 max and 0.1 p95: met, the largest at 0.058 and 0.051 (swallow bottom, the wall at x 10.7, y 1.07, near the crotch). Gated folds 0 on all four fills; corner-zone normal flips 0 (so nothing to report). Against the authored panel the same samples read within 0.012 (deck) and 0.058 (bottom): that is small by construction, because the fills are built from that panel (`heightsOf` takes it as the height); R5b's 0.19 overshoot was the extrapolated panel against the ring, not these fills, so the rays are the comparison that bites. The vertical difference bounds the normal distance from above (slopes are small). Not covered: the ring's own wall faces (the conversion report's both-ways deviation reads them). Prediction P1 was tight in three places and the budget is still met with 2x to 6x margin: the swallow bottom's wall p95 is 0.051 (predicted under 0.05) and its wing max is 0.055 (predicted under 0.05); the deck walls' max (0.012, 0.013) is below the predicted 0.02 to 0.15. P2 (the authored panel misses 0.3) did not appear, for the reason above.
+
+**One-off 0.0025 mm check on the swallow: not completed.** It was started (`notch-own-s2b.occt.test.ts` with `NOTCH_OWN_DEFL=[0.5,0.0025]`) and stopped after more than 30 minutes without output; the fish took 5.5 minutes. It is not a gate and nothing depends on it.
