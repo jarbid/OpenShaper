@@ -207,3 +207,20 @@ The fish deck's shared-corner fold (12 plan-wrong, 16 flips in R2) is gone with 
 **S3 and S4: not run** (stop rule). What S1 already says for them (A): the swallow's wall next to the crotch needs about 1.2x to 2.2x the lowering that W x2 gives to reach 0.05 deck and 0.105 bottom, and the uniform x4 prediction of the note is untested.
 
 **Contradicts or adds to the note.** (1) Own corners are legal topology and OpenCascade builds them with edges split by vertices and no face cut for the fills (note B3: held), but `brepOf` cannot represent them (new assembly needed). (2) The nose seam 0.15 / 0.10 is the nose, not the notch (the note said "cause unknown"). (3) The volume falsifier of S2 names an accuracy GProp does not have.
+
+## Results: S2 redo, S3, S4 (2026-12-18, branch `s-n2`; raw `rounds/n2/RESULT.md`)
+
+Tags M measured, A argued. The owner approved OpenCascade's own mesh volume in place of GProp for the notch solids, with the repo's mesh-oracle bound; the 2e-5 target was kept. The prediction and falsifier are in the header of `notch-own-s2-redo.occt.test.ts`, committed before its first run. **S2 redo tripped the 2e-5 target at the repo's deflection, so the rule stopped the round: S3 and S4 were not run, and the swallow solid was not built.**
+
+**S2 redo (fish-shortboard; M).** The solid is the one n1 read back (one valid solid, 8 faces, 18 edges, 12 vertices). Mesh volume of that solid, OpenCascade tessellation, against our integral 28,032,011.671 mm3:
+
+| deflection (mm)   | triangles | mesh less ours, relative | repo bound (area x deflection) | within bound | meets 2e-5      |
+| ----------------- | --------- | ------------------------ | ------------------------------ | ------------ | --------------- |
+| 0.02              | 1.40 M    | -1.96e-4                 | 1.05e-3                        | yes          | no              |
+| 0.01 (the repo's) | 2.01 M    | -8.61e-5                 | 5.23e-4                        | yes          | no              |
+| 0.005             | 3.33 M    | -4.71e-5                 | 2.61e-4                        | yes          | no              |
+| 0.0025            | 6.11 M    | -2.33e-5                 | 1.31e-4                        | yes          | no (1.17x over) |
+
+GProp is -3.31e-4 throughout. The prediction held (inside the bound at every deflection; about linear in deflection; -2.5e-5 predicted at 0.0025, -2.33e-5 measured). The falsifier tripped: the mesh oracle misses 2e-5 at 0.01 mm by 4.3x and at 0.005 by 2.4x. The error halves with each halving of deflection (ratios 2.3, 1.8, 2.0), so it does not plateau (the solid agrees with our integral, A), and 2e-5 is reached near 0.002 mm (A, extrapolated; 0.00125 mm, about 12 M triangles, was not run: one combined run of 0.0025 and 0.00125 did not finish in 30 minutes, 0.0025 alone took 5.5 minutes). Nothing was loosened. The owner decides the volume bound: (a) 2e-5 at a deflection of about 0.002 mm (costly, 7 M or more triangles per solid), (b) the repo's bound at 0.01 (5.2e-4), or (c) a number between, for example 1e-4 at 0.01 mm, which is what the 0.01 mm mesh measures (8.6e-5).
+
+**S3 and S4: not run** (stop rule).
