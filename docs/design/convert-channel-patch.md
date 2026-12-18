@@ -169,3 +169,8 @@ P0 is the cheapest rung and proves the exactness claims. P1 is the cheapest rung
 6. **Plan edits of channels** (inset, width, pitch, count). Rebuild the base in a worker, like an outline edit, rather than letting its heights ride with the grid. _Recommend the rebuild, labelled as a plan edit (your call 2 of the conversion plan)._
 7. **Scope.** Channels that cross each other, reach the foot, or exit through the tail edge are refused at conversion and left for a later note. _Recommend yes._
 8. **Order.** Pause the 23.6k refined-W route and run P0 and P1 first. _Recommend yes._
+
+## 9. Owner answers (typed, 2026-12-18)
+
+- **Decision 1 approved: each channel becomes its own face** (the bottom is cut along the lip lines into untrimmed faces). The owner's follow-up intent: the edge curvature must stay controllable along the lips (answered in the session: the continuity class and crease angle law with fade per lip, and the lip profile choice; see decision 2).
+- Decisions 2 to 8 are still open.
