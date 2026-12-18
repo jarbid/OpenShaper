@@ -24,8 +24,14 @@
  * derivative difference over 1e-9 (the note's C2 bound); a volume relative miss over 1e-12; or a term nonzero outside
  * its lobes.
  */
-import { clampedBasis, makeSurface, surfaceDerivatives, surfacePoint, gaussLegendre } from '@openshaper/geom';
-import type { NurbsSurface } from '@openshaper/geom';
+import {
+  clampedBasis,
+  makeSurface,
+  surfaceDerivatives,
+  surfacePoint,
+  gaussLegendre,
+} from '@openshaper/geom';
+import type { NurbsSurface, SurfaceDerivs } from '@openshaper/geom';
 import { describe, expect, it } from 'vitest';
 import {
   evalLocal,
@@ -75,9 +81,10 @@ const TERMS: Record<string, FeatureTerm> = {
   },
   double: {
     law,
-    profile: splineOf(lobedLayout(0, 1, [lobe(0.1, 0.4, 6), mirror(lobe(0.1, 0.4, 6))]), [
-      0.3, 0.8, 0.3, 0.3, 0.8, 0.3,
-    ]),
+    profile: splineOf(
+      lobedLayout(0, 1, [lobe(0.1, 0.4, 6), mirror(lobe(0.1, 0.4, 6))]),
+      [0.3, 0.8, 0.3, 0.3, 0.8, 0.3],
+    ),
   },
   vee: {
     law,
@@ -102,7 +109,8 @@ describe('rung F0: the exact tensor term a(u) p(w) on a flat fill', () => {
       const ws = [...new Set(Array.from(S.v.knots))];
       const grid = (k: number[]): number[] => {
         const g: number[] = [...k];
-        for (let i = 0; i + 1 < k.length; i++) g.push(k[i]! + 0.31 * (k[i + 1]! - k[i]!), k[i]! + 0.77 * (k[i + 1]! - k[i]!));
+        for (let i = 0; i + 1 < k.length; i++)
+          g.push(k[i]! + 0.31 * (k[i + 1]! - k[i]!), k[i]! + 0.77 * (k[i + 1]! - k[i]!));
         return g;
       };
       let miss = 0;
@@ -115,7 +123,7 @@ describe('rung F0: the exact tensor term a(u) p(w) on a flat fill', () => {
       console.log(`F0 ${name}: product miss ${miss.toExponential(2)}`);
       expect(miss).toBeLessThan(1e-12);
       // C2 across every interior knot, both directions, from the two sides
-      const dif = (a: ReturnType<typeof surfaceDerivatives>, b: ReturnType<typeof surfaceDerivatives>): number =>
+      const dif = (a: SurfaceDerivs, b: SurfaceDerivs): number =>
         Math.max(
           Math.abs(a.S.z - b.S.z),
           Math.abs(a.Su.z - b.Su.z),
@@ -151,13 +159,19 @@ describe('rung F0: the exact tensor term a(u) p(w) on a flat fill', () => {
               const u = u0 + ((rule.nodes[a]! + 1) / 2) * (u1 - u0);
               const w = w0 + ((rule.nodes[b]! + 1) / 2) * (w1 - w0);
               vol +=
-                (rule.weights[a]! / 2) * (u1 - u0) * (rule.weights[b]! / 2) * (w1 - w0) * surfacePoint(S, u, w).z;
+                (rule.weights[a]! / 2) *
+                (u1 - u0) *
+                (rule.weights[b]! / 2) *
+                (w1 - w0) *
+                surfacePoint(S, u, w).z;
             }
         }
       vol *= 2 * L * Y;
       const exact = 2 * L * Y * splineIntegral(term.law) * splineIntegral(term.profile);
       const rel = Math.abs(vol - exact) / Math.abs(exact);
-      console.log(`F0 ${name}: volume ${vol.toFixed(9)} analytic ${exact.toFixed(9)} relative ${rel.toExponential(2)}`);
+      console.log(
+        `F0 ${name}: volume ${vol.toFixed(9)} analytic ${exact.toFixed(9)} relative ${rel.toExponential(2)}`,
+      );
       expect(rel).toBeLessThan(1e-12);
       // flat ends: everything outside the lobes is exactly zero
       const out = term.law.controls.filter((_, i) => !term.law.layout.free[i]);

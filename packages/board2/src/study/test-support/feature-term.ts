@@ -51,7 +51,11 @@ export interface LocalSpline {
 const PIN_AT: readonly number[] = [0.2, 0.4, 0.6, 0.8];
 
 /** The clamped cubic vector with `lobes` (each a run of at least 5 ascending knots) strictly inside (d, e). */
-export function lobedLayout(d: number, e: number, lobes: readonly (readonly number[])[]): LocalLayout {
+export function lobedLayout(
+  d: number,
+  e: number,
+  lobes: readonly (readonly number[])[],
+): LocalLayout {
   const k: number[] = [d, d, d, d];
   let last = d;
   for (const l of lobes) {
@@ -81,7 +85,8 @@ export function lobedLayout(d: number, e: number, lobes: readonly (readonly numb
 export function openLayout(d: number, e: number, interior: readonly number[]): LocalLayout {
   const k = [d, d, d, d, ...interior, e, e, e, e];
   for (let i = 4; i < k.length - 4; i++)
-    if (!(k[i]! > k[i - 1]! && k[i]! < e)) throw new Error('interior knots must ascend inside (d, e)');
+    if (!(k[i]! > k[i - 1]! && k[i]! < e))
+      throw new Error('interior knots must ascend inside (d, e)');
   const knots = Float64Array.from(k);
   return { knots, free: Array.from({ length: knots.length - 4 }, () => true), zeroSpans: [] };
 }
@@ -99,7 +104,8 @@ export function splineOf(layout: LocalLayout, freeValues: readonly number[]): Lo
   layout.free.forEach((f, i) => {
     if (f) controls[i] = freeValues[k++] ?? Number.NaN;
   });
-  if (k !== freeValues.length) throw new Error(`${freeCount(layout)} free controls, ${freeValues.length} given`);
+  if (k !== freeValues.length)
+    throw new Error(`${freeCount(layout)} free controls, ${freeValues.length} given`);
   return { layout, controls };
 }
 
@@ -150,7 +156,8 @@ export function knotUnion(...vs: ArrayLike<number>[]): Float64Array {
     for (const [k, n] of c) m.set(k, Math.max(m.get(k) ?? 0, n));
   }
   const out: number[] = [];
-  for (const k of [...m.keys()].sort((a, b) => a - b)) for (let i = 0; i < m.get(k)!; i++) out.push(k);
+  for (const k of [...m.keys()].sort((a, b) => a - b))
+    for (let i = 0; i < m.get(k)!; i++) out.push(k);
   return Float64Array.from(out);
 }
 
@@ -219,6 +226,7 @@ export const basisIntegral = (knots: ArrayLike<number>, i: number): number =>
 /** The exact integral of a spline over its domain, from its controls. */
 export function splineIntegral(s: LocalSpline): number {
   let v = 0;
-  for (let i = 0; i < s.controls.length; i++) v += s.controls[i]! * basisIntegral(s.layout.knots, i);
+  for (let i = 0; i < s.controls.length; i++)
+    v += s.controls[i]! * basisIntegral(s.layout.knots, i);
   return v;
 }
