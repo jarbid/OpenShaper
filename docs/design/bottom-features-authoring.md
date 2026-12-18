@@ -203,3 +203,9 @@ F1 is the cheapest rung that can kill the idea. It answers the coordinator's que
 8. **Station-built vees stay in the base unless extracted.** Extraction is opt-in at conversion. _Recommend yes._
 9. **Order: run F0 and F1 before any editor work.** Channels follow the channel note's P0 and P1. _Recommend yes._
 10. **What a feature holds when the board changes.** It rides with the bottom's own parameters: a plan or rocker edit carries it along x with the grid, and a rail edit keeps its width as a share of the bottom, not in cm. _Recommend yes; holding cm positions would need a refit per edit._
+
+## 7. Owner answers (2026-12-18)
+
+- **Decision 8 (typed answer, confirmed): the vee is always extracted into its own feature when an old board file is imported.** This reverses the recommendation (stations keep their vee in the base unless opted in). Reason given by the owner: every board in the new engine then follows one method, with vees and concaves as features on the base surface. Consequence recorded: the conversion must extract the vee from the station-built bottom for every imported board, and must flag any board whose extracted vee does not match the original within the feature gate (FEATURE_GATE) so the owner can see it.
+- Decisions 1 to 7 were discussed on a voice call (answers heard: 1 to 5 and 7 yes, 6 no, phones stay view-only). The call record is unverified, so these are NOT recorded as owner decisions until confirmed in writing.
+- Decisions 9 and 10, and the eight decisions of `convert-channel-patch.md`, are still open.
