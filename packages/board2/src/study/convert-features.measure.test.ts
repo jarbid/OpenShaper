@@ -83,6 +83,48 @@
  *   - the converted surface has more flips than the closed form, or a wrong-sense normal, or the zero rows reach the channel;
  *   - a depth edit fails the gate (reported as the answer to the U question, not as a stop of the rung).
  * By my prediction the falsifier trips on item 2: the numbers are the result.
+ *
+ * ===== P1, part `channel-plan` (docs/design/convert-channel-patch.md, rung P1; CONVERT_FEATURES=1 CONVERT_PART=channel-plan) =====
+ * Written before the first run. What: the plan map alone (no heights) of the R1 board (the asymmetric board's plus half as a
+ * mirror board), with the inset field E(u, w) of the note's section 4, built in test-support/channel-plan.ts: today's plan
+ * with W refined by the four lip knots (and mirrors) by geom's knot insertion, and per column the controls of
+ * `columnE` blended by a C2 step sigma(x) (1 on x 55 to 160, 0 beyond x 40 and 168; the end blends start beyond x 12 and 172).
+ * The lip-1 law e_1(u) = 3.0 - gap(u) is fitted onto U by geom's approximateCurve; lips 2 to 4 are parallel (3.8, 4.2, 5.0).
+ * Free choices, fixed here by one rule and not changed after the run: the lip band must fall inside ONE knot-free interval
+ * of today's W, so that every strip and flat is one W span (the note's one-Bezier-span claim): today's W has knots at
+ * 0.05 and 0.10 and none between (the ring's end stretches put them there), so the band is centred in it: w_1 = 0.055 and a
+ * constant slope dE/dw = 50 cm per unit w, which puts the lips at w 0.055, 0.071, 0.079, 0.095. (Today's own natural w of
+ * lip 1 at the support's middle, 3.0 - 1.87 = 1.13 cm over 2 y_f = 43, is 0.026, which lies at today's knots 0.025 to 0.0389:
+ * that rule would make the strips several spans wide, against the note.) Outboard rows: today's knots 0.0125, 0.025, 0.0389,
+ * 0.05 (5 spans from the foot to lip 1; none inserted). The free controls follow `columnE`'s straight-line rules.
+ * Prediction (A):
+ *   - E's rows are monotone in every sigma > 0 column, and the plan's det J has no sample at or below 0 outside the four corner
+ *     zones (cornerZone 1 cm), with today's map's own count of such samples (0) unchanged: E_w > 0 follows from a positive
+ *     first band control (e_1 - 50 (0.055 - G) with e_1 >= 1.1 on this half: at least 0.7 cm) and a positive foot-to-stringer rise.
+ *   - the lips lie within 5e-4 cm of d_k over the support x 70 to 150 (the 1-D law's fit error; R1c measured 8e-4 cm for the depth
+ *     law on the same U, and this law is smoother), so the 1e-3 bound holds, with less margin than I would like.
+ *   - the map is bit-identical to today's refined plan in every sigma = 0 column (controls: 0 differing bits; by construction),
+ *     and its evaluations differ from today's unrefined plan by at most 1e-12 cm there (knot insertion is exact).
+ *   - at least 5 W spans lie between the foot and lip 1 at every column.
+ *   - d is linear in s on every strip and flat, and across the whole group, to 1e-10 (construction: Greville-linear controls).
+ *   - the fold scan (clean-gates foldScan, zones as foldsOf) finds 0 plan-wrong samples outside the corner zones.
+ *   - reported, not gated: the outboard rows 0.0125 and 0.025 sit 0.4 to 0.8 of today's distance from the foot at the narrowest
+ *     columns (the outboard slope falls to e_1 / w_1, 20 to 30 against today's 43), so the tie rows' y room shrinks.
+ * Falsifier (the rung STOPS and reports, nothing tuned): det J at or below 0 outside the four corners, or E's rows
+ * non-monotone; a lip's distance off d_k by more than 1e-3 on the support; the map where sigma = 0 not bit-identical to today's;
+ * fewer than 3 W spans between the foot and lip 1 at any column; d not linear in s on a strip to 1e-10; fold scan not 0.
+ * On a trip I say which clause and by how much, and whether another narrow-band rule could be the cause. The plus half's gap
+ * is 1.2 to 1.9 cm, so its outboard band is 1.2 to 1.8 cm: the note's worst case (0.66, the minus side) is NOT exercised here.
+ *
+ * Extra named condition (owner requirement, coordinator message 2026-12-19: channels run all the way out to the board outline,
+ * including oblique exits through the rail), part `channel-plan`, reported after the core clauses and gated separately: the same
+ * map with the lips on a line that meets the outline at 15 degrees: d_1(x) = 3.0 - tan 15 deg rho(x - 100), rho a C-infinity
+ * ramp (0.5 (t + sqrt(t^2 + 4))), the other lips parallel in y. Prediction (A): it trips. In a column where e_1 = d_1 - gap falls
+ * below slope (w_1 - G) = 50 (0.055 - 0.048) = 0.35 cm the first band control is not positive, E's rows turn non-monotone, E_w
+ * changes sign inside the outboard band and det J <= 0 there: first at x about 105 to 107 (d_1 = 1.5 to 1.9 = the gap), before the
+ * lip reaches the foot (e_1 = 0) and before it reaches the outline (x 111). Beyond e_1 = 0 the lip would lie outside the fill
+ * (past the foot, in the ring), which the plan map does not cover. This conflicts with decision 7 and section 5 (channels that
+ * reach the foot are refused) and I report it and invent no fix. Falsifier of the prediction: no trip.
  */
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -112,6 +154,19 @@ import type { Heights } from './test-support/clean-heights';
 import { boardRunOf, seamsCacheOf } from './test-support/clean-run';
 import { e2, foldsOf } from './test-support/clean-gates';
 import { kernelOf } from './test-support/strip';
+import { planWithLips } from './test-support/channel-plan';
+import type { PlanBuild, PlanOptions } from './test-support/channel-plan';
+import {
+  controlsMeeting,
+  detScan,
+  monotoneRows,
+  planSign,
+  uGrid,
+  vGrid,
+} from './test-support/channel-plan-scan';
+import { grevilleOf } from './test-support/channel-patch';
+import { FILL_BLEND } from './test-support/clean-fills';
+import { foldScan } from './test-support/clean-tips';
 import { fillReport, renderReport, ringDeviation } from './test-support/convert-report';
 import type { ConvertReport, CornerS } from './test-support/convert-report';
 
@@ -886,5 +941,338 @@ study('conversion rungs R0 and R1 (docs/design/convert-features.md, section 6)',
       expect(trips).toEqual([]);
     },
     7_200_000,
+  );
+  it.runIf(PART === 'channel-plan')(
+    'P1: the plan map with lip rows (docs/design/convert-channel-patch.md, section 4)',
+    () => {
+      expect(FEATURES_STUDY, 'run with CONVERT_FEATURES=1').toBe(true);
+      const T0 = performance.now();
+      registerStudyBoard('asym-plus', mirrorPlusOf(studyBoard('asymmetric'), 'asym-plus'));
+      const run = boardRunOf('asym-plus');
+      const feature = run.board.features.find((f) => f.enabled && f.kind === 'channels')!;
+      const wOf = run.sec.width;
+      const law = featureLaw(feature, wOf);
+      const base = heightsOf(run.band, run.rr.pb.O, run.base('bottom'));
+      const plan0 = base.surface;
+      if (feature.kind !== 'channels') throw new Error('not channels');
+      const d: number[] = [];
+      for (let k = 0; k < feature.count; k++) {
+        const c = feature.railInset + feature.width / 2 + k * feature.pitch;
+        d.push(c - feature.width / 2, c + feature.width / 2);
+      }
+      const opts: PlanOptions = {
+        d,
+        lip1: (_x: number) => d[0]!,
+        w1: 0.055,
+        slope: 50,
+        halfWidth: wOf,
+        fall: [40, 168],
+        plateau: [55, 160],
+      };
+      const lines: string[] = [];
+      const trips: string[] = [];
+      const say = (l: string): void => void lines.push(l);
+      const [sN, sT] = [plan0.u.knots[0]!, plan0.u.knots[plan0.u.knots.length - 1]!];
+      const half = run.half;
+      const sign = planSign(plan0);
+
+      const readOut = (
+        B: PlanBuild,
+        tag: string,
+        lip1: (x: number) => number,
+        xValid = Infinity,
+      ): string[] => {
+        const out: string[] = [];
+        const bad = (m: string): void => void out.push(m);
+        const W = B.plan.v;
+        const U = B.plan.u;
+        const [nu, nw] = [U.count, W.count];
+        say(`### ${tag}`);
+        say('');
+        say(
+          `plan ${nu} x ${nw} controls (today's ${plan0.u.count} x ${plan0.v.count}); lips at w ${B.lips.map((w) => w.toFixed(4)).join(', ')}; band controls ${B.band.from} to ${B.band.to}; d ${d.join(', ')}`,
+        );
+        // support range in u
+        let [uLo, uHi] = [Infinity, -Infinity];
+        for (let q = 0; q <= 4000; q++) {
+          const u = sN + ((sT - sN) * q) / 4000;
+          const x = surfacePoint(B.R, u, 0).x;
+          if (x >= law.from && x <= law.to) [uLo, uHi] = [Math.min(uLo, u), Math.max(uHi, u)];
+        }
+        // (0) sigma covers the support and avoids the end blends
+        const meet = controlsMeeting(B.R, uLo, uHi);
+        const sigmaMin = Math.min(...meet.map((i) => B.sigma[i]!));
+        const reach = FILL_BLEND / half;
+        let blendHit = 0;
+        for (let i = 0; i < nu; i++) {
+          const g = grevilleOf(U, i);
+          if (B.sigma[i]! > 0 && (g - sN < reach || sT - g < reach)) blendHit++;
+        }
+        say(
+          `sigma over the support's controls (${meet.length}): min ${sigmaMin}; sigma > 0 columns inside an end blend: ${blendHit}; columns with sigma in (0,1): ${Array.from(B.sigma).filter((s) => s > 0 && s < 1).length}`,
+        );
+        if (sigmaMin !== 1) bad(`sigma is ${sigmaMin} (not 1) on the support`);
+        if (blendHit > 0) bad(`${blendHit} sigma > 0 columns inside an end blend`);
+        // (1) rows monotone and det J
+        const mono = monotoneRows(B);
+        const fb = Array.from(B.firstBand).filter((v) => !Number.isNaN(v));
+        const lg = Array.from(B.lastGap).filter((v) => !Number.isNaN(v));
+        say(
+          `E rows (sigma > 0 columns): ${mono.violations} non-increasing steps, smallest step ${mono.worstStep.toFixed(4)} cm; first band control min ${Math.min(...fb).toFixed(4)} cm (predicted at least 0.7); stringer rise past the band min ${Math.min(...lg).toFixed(3)} cm`,
+        );
+        if (mono.violations > 0)
+          bad(
+            `E rows non-monotone: ${mono.violations} steps, first at foot x ${mono.firstX.toFixed(2)}`,
+          );
+        const us = uGrid(sN, sT, 600);
+        const vs = vGrid(B.plan, B.lips, 1500);
+        const det = detScan(B.plan, us, vs, sign);
+        const det0 = detScan(B.R, us, vs, sign);
+        say(
+          `det J (sign of today's body): ${det.samples} samples; at or below 0 outside the corner zones: ${det.wrong} (today's refined map: ${det0.wrong}), inside the corner zones ${det.wrongCorner} (today's ${det0.wrongCorner}); smallest ${det.min.toExponential(3)} at (u, w) ${det.minAt.map((v) => v.toFixed(4)).join(', ')} (today's ${det0.min.toExponential(3)})${det.wrong > 0 ? `; first at x ${det.firstX.toFixed(2)}` : ''}`,
+        );
+        if (det.wrong > 0)
+          bad(
+            `det J at or below 0 at ${det.wrong} samples outside the corners, first at x ${det.firstX.toFixed(2)} (today's map: ${det0.wrong})`,
+          );
+        // (2) lip distances on the support
+        const lipRows: string[] = [];
+        let lipWorst = 0;
+        B.lips.forEach((w, k) => {
+          let worst = 0;
+          let at = NaN;
+          for (let q = 0; q <= 4000; q++) {
+            const u = uLo + ((uHi - uLo) * q) / 4000;
+            const p = surfacePoint(B.plan, u, w);
+            if (p.x < law.from || p.x > law.to) continue;
+            const target = lip1(p.x) + (d[k]! - d[0]!);
+            const err = Math.abs(wOf(p.x) - p.y - target);
+            if (err > worst) [worst, at] = [err, p.x];
+          }
+          lipWorst = Math.max(lipWorst, worst);
+          if (k === 0 && Number.isFinite(xValid)) {
+            let wv = 0;
+            for (let q = 0; q <= 4000; q++) {
+              const u = uLo + ((uHi - uLo) * q) / 4000;
+              const p = surfacePoint(B.plan, u, w);
+              if (p.x < law.from || p.x >= xValid) continue;
+              wv = Math.max(wv, Math.abs(wOf(p.x) - p.y - lip1(p.x)));
+            }
+            say(
+              `lip 1 distance error where the target still exceeds the first-band bound (x 70 to ${xValid.toFixed(2)}): ${wv.toExponential(2)} cm`,
+            );
+          }
+          lipRows.push(
+            `| ${k + 1} | ${d[k]} | ${w.toFixed(4)} | ${worst.toExponential(3)} | ${at.toFixed(1)} |`,
+          );
+        });
+        say('');
+        say('| lip | d (cm) | w | worst distance error on the support (cm) | at x |');
+        say('| --- | ---: | ---: | ---: | ---: |');
+        lipRows.forEach(say);
+        say('');
+        // the error's profile along x (reading only): lip 1's distance error and the U span (cm of x) there
+        {
+          const prof: string[] = [];
+          const errs: number[] = [];
+          for (let q = 0; q <= 4000; q++) {
+            const u = uLo + ((uHi - uLo) * q) / 4000;
+            const p = surfacePoint(B.plan, u, B.lips[0]!);
+            if (p.x < law.from || p.x > law.to) continue;
+            errs.push(Math.abs(wOf(p.x) - p.y - lip1(p.x)));
+          }
+          errs.sort((a, b) => a - b);
+          for (let x = law.from; x <= law.to; x += 10) {
+            let [a, b] = [sN, sT];
+            for (let it = 0; it < 60; it++) {
+              const m = 0.5 * (a + b);
+              if (surfacePoint(B.R, m, 0).x > x) a = m;
+              else b = m;
+            }
+            const u = 0.5 * (a + b);
+            const p = surfacePoint(B.plan, u, B.lips[0]!);
+            let k = 0;
+            while (k + 1 < U.knots.length && U.knots[k + 1]! <= u) k++;
+            const span = Math.abs(
+              surfacePoint(B.R, U.knots[k + 1]!, 0).x - surfacePoint(B.R, U.knots[k]!, 0).x,
+            );
+            prof.push(
+              `x ${x.toFixed(0)}: ${(wOf(p.x) - p.y - lip1(p.x)).toExponential(2)} (U span ${span.toFixed(2)} cm)`,
+            );
+          }
+          say(
+            `lip 1 signed distance error along the support: ${prof.join('; ')}; median ${errs[Math.floor(errs.length / 2)]!.toExponential(2)}, p95 ${errs[Math.floor(errs.length * 0.95)]!.toExponential(2)}, max ${errs[errs.length - 1]!.toExponential(2)}`,
+          );
+        }
+        say(
+          `the law e_1 fit: largest miss against its target on 2000 samples ${B.fitMax.toExponential(3)} cm`,
+        );
+        if (lipWorst > 1e-3)
+          bad(`a lip's distance is off by ${lipWorst.toExponential(3)} cm (limit 1e-3)`);
+        // (3) sigma = 0 columns identical to today's
+        let differ = 0;
+        let zero = 0;
+        for (let i = 0; i < nu; i++) {
+          if (B.sigma[i] !== 0) continue;
+          zero++;
+          for (let j = 0; j < nw; j++)
+            for (let a = 0; a < 3; a++)
+              if (B.plan.cw[4 * (i * nw + j) + a] !== B.R.cw[4 * (i * nw + j) + a]) differ++;
+        }
+        // evaluations against the UNREFINED today's plan where every basis function of u has sigma 0
+        let evalDiff = 0;
+        let evalN = 0;
+        for (let q = 0; q <= 3000; q++) {
+          const u = sN + ((sT - sN) * q) / 3000;
+          const live = B.plan.u.knots.some(
+            (_, i) =>
+              i < nu && B.plan.u.knots[i]! <= u && u <= B.plan.u.knots[i + 4]! && B.sigma[i]! > 0,
+          );
+          if (live) continue;
+          for (let r = 0; r <= 100; r++) {
+            const w = r / 100;
+            const [a, b] = [surfacePoint(B.plan, u, w), surfacePoint(plan0, u, w)];
+            evalDiff = Math.max(evalDiff, Math.hypot(a.x - b.x, a.y - b.y));
+            evalN++;
+          }
+        }
+        say(
+          `sigma = 0 columns: ${zero} of ${nu}; control components differing from today's refined net: ${differ}; evaluations against today's unrefined plan over ${evalN} points where no basis function has sigma > 0: worst ${evalDiff.toExponential(2)} cm`,
+        );
+        if (differ > 0)
+          bad(`${differ} control components differ from today's in sigma = 0 columns`);
+        if (evalDiff > 1e-12)
+          bad(`evaluation differs from today's by ${evalDiff.toExponential(2)} cm`);
+        // (4) W spans between the foot and lip 1
+        const inner = Array.from(new Set(Array.from(W.knots))).filter(
+          (k) => k > 0 && k < B.lips[0]!,
+        );
+        const spans = inner.length + 1;
+        // the y width of the outboard rows at the support's columns, against today's
+        const rowsAt = [0.0125, 0.025, 0.0389, 0.05];
+        const ratio: string[] = [];
+        for (const w of rowsAt) {
+          let [mn, mnT] = [Infinity, Infinity];
+          for (let q = 0; q <= 400; q++) {
+            const u = uLo + ((uHi - uLo) * q) / 400;
+            const f = surfacePoint(B.plan, u, 0).y;
+            mn = Math.min(mn, f - surfacePoint(B.plan, u, w).y);
+            mnT = Math.min(mnT, f - surfacePoint(plan0, u, w).y);
+          }
+          ratio.push(`w ${w}: ${mn.toFixed(3)} cm (today's ${mnT.toFixed(3)})`);
+        }
+        say(
+          `W spans between the foot and lip 1: ${spans} (knots ${inner.map((k) => k.toFixed(4)).join(', ')}); outboard rows' least y distance from the foot over the support: ${ratio.join('; ')}`,
+        );
+        if (spans < 3) bad(`only ${spans} W spans between the foot and lip 1`);
+        // (5) d linear in s on each strip, each flat and the whole group
+        let linWorst = 0;
+        const groups: [number, number][] = [];
+        for (let k = 0; k + 1 < B.lips.length; k++) groups.push([B.lips[k]!, B.lips[k + 1]!]);
+        groups.push([B.lips[0]!, B.lips[B.lips.length - 1]!]);
+        for (const [wa, wb] of groups)
+          for (let q = 0; q <= 800; q++) {
+            const u = uLo + ((uHi - uLo) * q) / 800;
+            const [pa, pb] = [surfacePoint(B.plan, u, wa), surfacePoint(B.plan, u, wb)];
+            for (let r = 1; r < 16; r++) {
+              const w = wa + ((wb - wa) * r) / 16;
+              const lin = pa.y + ((pb.y - pa.y) * r) / 16;
+              linWorst = Math.max(linWorst, Math.abs(surfacePoint(B.plan, u, w).y - lin));
+            }
+          }
+        say(
+          `d linear in s on the strips, flats and the whole group: worst |y - linear| ${linWorst.toExponential(2)} cm`,
+        );
+        if (linWorst > 1e-10) bad(`d not linear in s: ${linWorst.toExponential(2)} cm`);
+        // (6) fold scan, zones as foldsOf
+        const zone = (lo: number, hi: number): Float64Array =>
+          us.filter((u) => {
+            const dd = Math.min(u - sN, sT - u) * half;
+            return dd >= lo && dd < hi;
+          });
+        let foldOut = 0;
+        const fparts: string[] = [];
+        for (const [name, lo, hi] of [
+          ['corner zones', 0, 1],
+          ['end blends', 1, FILL_BLEND],
+          ['body', FILL_BLEND, Infinity],
+        ] as [string, number, number][]) {
+          const g = zone(lo, hi);
+          const r = foldScan(B.plan, [{ name, v0: 0, v1: 1, planSign: sign }], g)[0]!;
+          if (lo > 0) foldOut += r.planWrong;
+          fparts.push(`${name}: plan-wrong ${r.planWrong}, flips ${r.flips}`);
+        }
+        say(
+          `fold scan (planSign ${sign}): ${fparts.join('; ')}; outside the corner zones: ${foldOut}`,
+        );
+        if (foldOut > 0) bad(`fold scan: ${foldOut} plan-wrong samples outside the corner zones`);
+        say('');
+        return out;
+      };
+
+      const core = planWithLips(plan0, opts);
+      const coreTrips = readOut(
+        core,
+        `P1 core: plus half of the asymmetric board, lips parallel to the outline, d ${d.join(', ')}`,
+        opts.lip1,
+      );
+      trips.push(...coreTrips.map((t) => `core: ${t}`));
+
+      // the extra named condition: an oblique exit through the rail outline
+      const tau = Math.tan((15 * Math.PI) / 180);
+      const rho = (t: number): number => 0.5 * (t + Math.sqrt(t * t + 4));
+      const oblique = planWithLips(plan0, { ...opts, lip1: (x) => d[0]! - tau * rho(x - 100) });
+      const gFrom = grevilleOf(oblique.plan.v, oblique.band.from);
+      const need = opts.slope * (opts.w1 - gFrom);
+      say(
+        `### extra named condition: oblique exit, d_1(x) = ${d[0]} - tan 15 deg rho(x - 100); predicted trip where e_1 < slope (w_1 - G) = ${need.toFixed(3)} cm`,
+      );
+      // where the law passes the thresholds (analytic, from the target)
+      let xTrip = NaN;
+      let xFoot = NaN;
+      let xOut = NaN;
+      for (let x = 100; x <= 168; x += 0.05) {
+        const gap =
+          wOf(x) -
+          surfacePoint(
+            core.R,
+            (() => {
+              // the u at foot x by bisection on the foot's x (monotone in u)
+              let [a, b] = [sN, sT];
+              for (let it = 0; it < 60; it++) {
+                const m = 0.5 * (a + b);
+                if (surfacePoint(core.R, m, 0).x > x) a = m;
+                else b = m;
+              }
+              return 0.5 * (a + b);
+            })(),
+            0,
+          ).y;
+        const e1 = d[0]! - tau * rho(x - 100) - gap;
+        if (Number.isNaN(xTrip) && e1 < need) xTrip = x;
+        if (Number.isNaN(xFoot) && e1 <= 0) xFoot = x;
+        if (Number.isNaN(xOut) && d[0]! - tau * rho(x - 100) <= 0) xOut = x;
+      }
+      say(
+        `the law's target passes ${need.toFixed(3)} cm at x ${xTrip.toFixed(2)}, reaches the foot (e_1 = 0) at x ${xFoot.toFixed(2)}, and the outline (d_1 = 0) at x ${xOut.toFixed(2)}`,
+      );
+      const obLip1 = (x: number): number => d[0]! - tau * rho(x - 100);
+      const obTrips = readOut(oblique, 'oblique exit: readings', obLip1, xTrip);
+      const obTripsBefore = obTrips.filter(
+        (t) => !/lip's distance|det J|non-monotone|fold scan/.test(t),
+      );
+      void obTripsBefore;
+      emit('channel-plan.md', lines.join('\n'));
+      emit(
+        'channel-plan.md',
+        `core trips: ${coreTrips.length === 0 ? 'none' : '\n- ' + coreTrips.join('\n- ')}\n\noblique exit trips (predicted): ${obTrips.length === 0 ? 'none' : '\n- ' + obTrips.join('\n- ')}\n\ntotal ${((performance.now() - T0) / 1000).toFixed(0)} s`,
+      );
+      expect(trips).toEqual([]);
+      expect(
+        obTrips,
+        'the oblique exit is a named extra condition: a trip is the predicted result and is reported',
+      ).toEqual([]);
+    },
+    1_800_000,
   );
 });
