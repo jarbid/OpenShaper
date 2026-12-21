@@ -112,7 +112,7 @@ export function Navigation({
   onState?: (s: NavState) => void;
 }) {
   const controlsRef = useRef<ComponentRef<typeof OrbitControls>>(null);
-  const { camera, gl, size, invalidate, performance: renderPerf } = useThree();
+  const { camera, gl, size, invalidate } = useThree();
   const history = useRef<ViewHistory>(EMPTY_HISTORY);
   const settleTimer = useRef<number | undefined>(undefined);
   const animation = useRef<number | undefined>(undefined);
@@ -188,8 +188,6 @@ export function Navigation({
     ortho.far = dist + live.current.span * 3;
     ortho.updateProjectionMatrix();
     controls.update();
-    // Moving: let AdaptiveDpr drop the pixel ratio until the camera settles (render tier).
-    renderPerf.regress();
     invalidate();
     emit();
   };
