@@ -613,17 +613,20 @@ function GraphicsOverlay({
   const [imageTick, setImageTick] = useState(0);
   useEffect(() => onDecalImageLoaded(() => setImageTick((t) => t + 1)), []);
 
-  const paintKey = JSON.stringify([settings.stripes, settings.decals]);
+  // A design is immutable, so a layer list or face colour that is the same object needs no
+  // repaint. (The face colours are painted in, so blends have something to act on.)
+  const { layers, deck: deckZone, bottom: bottomZone, enabled } = settings;
   useEffect(() => {
-    if (!settings.enabled || typeof document === 'undefined') return;
+    if (!enabled || typeof document === 'undefined') return;
     const px = graphicsTexturePx();
-    const deck = paintGraphicsSide(settledBoard, settings, 'deck', rect, undefined, px);
-    const bottom = paintGraphicsSide(settledBoard, settings, 'bottom', rect, undefined, px);
+    const paintSettings = { ...settings, layers, deck: deckZone, bottom: bottomZone };
+    const deck = paintGraphicsSide(settledBoard, paintSettings, 'deck', rect, undefined, px);
+    const bottom = paintGraphicsSide(settledBoard, paintSettings, 'bottom', rect, undefined, px);
     setGraphicsTextures(material, deck, bottom);
     invalidate();
-    // `paintKey` stands in for the stripes and decals; zones need no repaint.
+    // `settings` itself changes for zones and strength the painter does not read.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [material, settledBoard, paintKey, imageTick, rect, settings.enabled, invalidate]);
+  }, [material, settledBoard, layers, deckZone, bottomZone, imageTick, rect, enabled, invalidate]);
 
   return <mesh geometry={geometry} material={material} visible={visible} renderOrder={1} />;
 }

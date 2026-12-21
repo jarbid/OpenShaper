@@ -44,10 +44,14 @@ import type { ImportWarning } from './import-warning';
  *       there are some; a reader that predates it ignores it, and a damaged point is
  *       dropped with a warning rather than failing the document.
  *       Later, still 2: an optional top-level `graphics` object (the presentation
- *       design: colour zones, stripes, decals; `kernel/src/graphics.ts`). Written only
+ *       design: colour zones, layers; `kernel/src/graphics.ts`). Written only
  *       when the design is not empty and read through `sanitizeGraphics`, so a damaged
  *       field falls back to its default instead of failing the document; a reader that
  *       predates it ignores it.
+ *       The design's `layers` array (an ordered stack of stripes and decals) replaced
+ *       separate `stripes` and `decals` arrays; a document with those is still read, and
+ *       becomes layers in that order. Only `layers` is written, so a build from before
+ *       the stack opens such a file without its graphics.
  */
 export const BOARD_JSON_VERSION = 2;
 

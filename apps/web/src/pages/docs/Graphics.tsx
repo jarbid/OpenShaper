@@ -10,6 +10,7 @@ export default function DocsGraphics() {
       toc={[
         { id: 'open', label: 'The Graphics view' },
         { id: 'zones', label: 'Colours and rails' },
+        { id: 'layers', label: 'The layer stack' },
         { id: 'stripes', label: 'Stripes and borders' },
         { id: 'pinline', label: 'The pinline tool' },
         { id: 'images', label: 'Logos and images' },
@@ -45,6 +46,50 @@ export default function DocsGraphics() {
         </p>
       </Section>
 
+      <Section id="layers" title="The layer stack">
+        <p>
+          Everything you add to a face — stripes, borders, pinlines, decals, logos and images — is a{' '}
+          <strong>layer</strong>, and the layers of the face you are working on are listed in the
+          designer with the top of the stack first. A layer is drawn over the ones beneath it, so
+          the order decides what covers what: a logo above a stripe hides the part of the stripe
+          under it, and below it the stripe shows through. New layers go on top.
+        </p>
+        <Terms>
+          <Term name="Select">
+            Click a layer in the list, or a decal on the flat canvas, to edit it. Selecting a layer
+            switches the flat canvas to its face.
+          </Term>
+          <Term name="Eye">
+            Hides or shows the layer. A hidden layer stays in the design and is not drawn, in 3D or
+            in the exported image.
+          </Term>
+          <Term name="Lock">
+            A locked layer cannot be edited, dragged, moved in the stack or removed until you unlock
+            it. You can still rename it, hide it and unlock it.
+          </Term>
+          <Term name="Raise and Lower">
+            Move the layer up or down among the layers of that face.
+          </Term>
+          <Term name="Name">
+            Give a layer a name to find it in the list; left empty it is called by what it is
+            (Border, Pinline, Image…).
+          </Term>
+          <Term name="Blend">
+            How the layer combines with what is beneath it. Normal simply covers. Multiply darkens,
+            so a dark stripe tints the colour below rather than hiding it; Screen lightens; Overlay
+            and Soft light add contrast; Darken and Lighten keep whichever of the two is darker or
+            lighter. Blends act on the layers below and on the Deck or Bottom colour, not on the
+            bare foam, so tick the face colour for them to have something to work on.
+          </Term>
+          <Term name="Opacity">How much of the layer shows, 0 to 100%, after its blend.</Term>
+          <Term name="Duplicate">Copies the layer just above itself.</Term>
+        </Terms>
+        <p>
+          A design holds up to 40 layers in all (16 stripes, borders and pinlines and 24 decals, at
+          most 8 of them images).
+        </p>
+      </Section>
+
       <Section id="stripes" title="Stripes and borders">
         <p>
           Stripe adds a band that follows the rail apex; Border adds a band that follows the whole
@@ -68,9 +113,9 @@ export default function DocsGraphics() {
         </Terms>
         <p>
           Use a narrow border with a gap next to a wider one for the classic double rail line.
-          Lengths are in the unit selected in the toolbar. Up to 16 stripes, borders and pinlines in
-          all. Stripes and borders are drawn on the deck or bottom face; they stop where the surface
-          turns into the rail, so the rail colour shows round the edge.
+          Lengths are in the unit selected in the toolbar. Stripes and borders are drawn on the deck
+          or bottom face; they stop where the surface turns into the rail, so the rail colour shows
+          round the edge.
         </p>
       </Section>
 
@@ -99,8 +144,8 @@ export default function DocsGraphics() {
         </p>
         <Terms>
           <Term name="Opacity">
-            How much of the decal shows, 0 to 100%. A semi-transparent logo lets the colour beneath
-            through; transparent areas of a PNG or SVG stay transparent.
+            Like any layer, a decal has an Opacity (0 to 100%). A semi-transparent logo lets the
+            colour beneath through; transparent areas of a PNG or SVG stay transparent.
           </Term>
           <Term name="Fill board / Fit inside">
             For an image: Fill board scales it to cover the whole face, and the board edge crops it
@@ -122,8 +167,8 @@ export default function DocsGraphics() {
       <Section id="presets" title="Presets">
         <p>
           Start from a preset: Clear, Rail stripes, Colour-blocked rails, Border and pinline or Sun
-          logo. A preset replaces the colours, stripes and decals (your Strength setting is kept),
-          so edit from there, and Undo brings your previous design back.
+          logo. A preset replaces the colours and all the layers (your Strength setting is kept), so
+          edit from there, and Undo brings your previous design back.
         </p>
       </Section>
 

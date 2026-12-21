@@ -33,11 +33,30 @@ describe('graphics in .board.json', () => {
     const doc = JSON.parse(writeBoardJson(board, undefined, undefined, design));
     doc.graphics.opacity = 9999;
     doc.graphics.deck.color = 'not-a-colour';
-    doc.graphics.stripes = 'nope';
+    doc.graphics.layers[0].width = 1e9;
+    doc.graphics.layers.push('nope', { kind: 'who-knows' });
     const back = readBoardJson(JSON.stringify(doc)).graphics!;
     expect(back.opacity).toBe(100);
     expect(back.deck.color).toBe(DEFAULT_GRAPHICS.deck.color);
-    expect(back.stripes).toEqual([]);
-    expect(back.decals).toHaveLength(design.decals.length);
+    expect(back.layers).toHaveLength(design.layers.length);
+    expect(back.layers[0]).toMatchObject({ width: 30 });
+  });
+
+  it('writes the stack as `layers` only, not the old stripes and decals arrays', () => {
+    const doc = JSON.parse(writeBoardJson(board, undefined, undefined, design));
+    expect(Array.isArray(doc.graphics.layers)).toBe(true);
+    expect(doc.graphics.stripes).toBeUndefined();
+    expect(doc.graphics.decals).toBeUndefined();
+  });
+
+  it('reads a document saved before the layer stack, stripes then decals', () => {
+    const doc = JSON.parse(writeBoardJson(board, undefined, undefined, design));
+    const [stripe, decal] = doc.graphics.layers;
+    delete doc.graphics.layers;
+    doc.graphics.stripes = [stripe];
+    doc.graphics.decals = [decal];
+    const back = readBoardJson(JSON.stringify(doc)).graphics!;
+    expect(back.layers.map((l) => l.kind)).toEqual(['stripe', 'decal']);
+    expect(back).toEqual(design);
   });
 });

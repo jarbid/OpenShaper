@@ -1,6 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { BezierBoard, Decal, GraphicsSettings } from '@openshaper/kernel';
+import {
+  isDecal,
+  isStripe,
+  type BezierBoard,
+  type Decal,
+  type GraphicsSettings,
+  type Layer,
+} from '@openshaper/kernel';
 import {
   apexLinesOf,
   graphicsPlanRect,
@@ -60,16 +67,17 @@ export function GraphicsCanvas({
   const pxW = Math.max(1, Math.round(cssW * dpr));
   const map = useMemo(() => planMap(rect, pxW, side), [rect, pxW, side]);
 
-  // The painted design: repainted when the design, board, face or size changes.
-  const paintKey = JSON.stringify([design.stripes, design.decals]);
+  // The painted design: repainted when the layers, face colours, board, face or size change.
+  // A design is immutable, so these are compared by reference, never by content.
+  const { layers, deck: deckZone, bottom: bottomZone } = design;
   const painted = useMemo(
     () => {
       if (typeof document === 'undefined' || cssW < 8) return null;
       return paintGraphicsSide(board, design, side, rect, undefined, pxW);
     },
-    // `paintKey` stands in for the stripes and decals.
+    // `design` also holds settings the painter does not read.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [board, paintKey, side, rect, pxW, imageTick, cssW < 8],
+    [board, layers, deckZone, bottomZone, side, rect, pxW, imageTick, cssW < 8],
   );
 
   // Draw everything above the painted design.
@@ -132,29 +140,26 @@ export function GraphicsCanvas({
     const accent = '#2563eb';
     ctx.lineWidth = 1.5 * dpr;
     ctx.strokeStyle = accent;
-    if (selected?.kind === 'decal') {
-      const d = design.decals.find((x) => x.id === selected.id && x.side === side);
-      if (d) {
-        const box = decalBox(d);
-        const c0 = map.toPx(d.x, d.y);
-        ctx.save();
-        ctx.translate(c0.x, c0.y);
-        ctx.rotate((-d.rotation * Math.PI) / 180);
-        ctx.setLineDash([5 * dpr, 4 * dpr]);
-        ctx.strokeRect(
-          (-box.w / 2) * map.pxPerCm,
-          (-box.h / 2) * map.pxPerCm,
-          box.w * map.pxPerCm,
-          box.h * map.pxPerCm,
-        );
-        ctx.restore();
-      }
+    const sel = selected ? layers.find((l) => l.id === selected && l.side === side) : undefined;
+    if (sel && isDecal(sel)) {
+      const box = decalBox(sel);
+      const c0 = map.toPx(sel.x, sel.y);
+      ctx.save();
+      ctx.translate(c0.x, c0.y);
+      ctx.rotate((-sel.rotation * Math.PI) / 180);
+      ctx.setLineDash([5 * dpr, 4 * dpr]);
+      ctx.strokeRect(
+        (-box.w / 2) * map.pxPerCm,
+        (-box.h / 2) * map.pxPerCm,
+        box.w * map.pxPerCm,
+        box.h * map.pxPerCm,
+      );
+      ctx.restore();
     }
-    if (selected?.kind === 'stripe') {
-      const s = design.stripes.find((x) => x.id === selected.id && x.side === side);
-      if (s?.guide === 'custom') {
+    if (sel && isStripe(sel)) {
+      if (sel.guide === 'custom') {
         ctx.fillStyle = accent;
-        for (const p of s.points) {
+        for (const p of sel.points) {
           const q = map.toPx(p.x, p.y);
           ctx.beginPath();
           ctx.arc(q.x, q.y, 3 * dpr, 0, Math.PI * 2);
@@ -185,7 +190,7 @@ export function GraphicsCanvas({
         ctx.stroke();
       }
     }
-  }, [painted, map, board, design, side, selected, tool, draft, hover, rect, dpr]);
+  }, [painted, map, board, design, layers, side, selected, tool, draft, hover, rect, dpr]);
 
   const toBoard = useCallback(
     (e: { clientX: number; clientY: number }) => {
@@ -210,9 +215,9 @@ export function GraphicsCanvas({
       graphicsStore.addDraftPoint(p);
       return;
     }
-    const hit = hitDecal(design.decals, side, p);
+    const hit = hitDecal(layers, side, p);
     if (hit) {
-      graphicsStore.select({ kind: 'decal', id: hit.id });
+      graphicsStore.select(hit.id);
       drag.current = { id: hit.id, dx: hit.x - p.x, dy: hit.y - p.y };
       (e.currentTarget as Element).setPointerCapture(e.pointerId);
     } else {
@@ -245,8 +250,7 @@ export function GraphicsCanvas({
       }
     } else if ((e.key === 'Delete' || e.key === 'Backspace') && selected) {
       e.preventDefault();
-      if (selected.kind === 'decal') graphicsStore.removeDecal(selected.id);
-      else graphicsStore.removeStripe(selected.id);
+      graphicsStore.removeLayer(selected);
     } else if (e.key === 'Escape') {
       graphicsStore.arm(null);
       graphicsStore.select(null);
@@ -304,15 +308,16 @@ export function decalBox(d: Decal): { w: number; h: number } {
   return { w: d.size, h: d.size * d.aspect };
 }
 
-/** The top-most decal on this face containing board point `p`, or undefined. */
+/** The top-most visible decal on this face containing board point `p`, or undefined. */
 export function hitDecal(
-  decals: readonly Decal[],
+  layers: readonly Layer[],
   side: 'deck' | 'bottom',
   p: { x: number; y: number },
 ): Decal | undefined {
-  for (let i = decals.length - 1; i >= 0; i--) {
-    const d = decals[i]!;
-    if (d.side !== side) continue;
+  for (let i = layers.length - 1; i >= 0; i--) {
+    const d = layers[i]!;
+    // A hidden layer cannot be hit; a locked one can (it is selected, but not moved).
+    if (!isDecal(d) || d.side !== side || !d.visible) continue;
     // Into the decal's own frame: undo its rotation (the texture is rotated by −rotation).
     // The deck is seen from above and the bottom from below, so the same angle turns the
     // other way in board coordinates.

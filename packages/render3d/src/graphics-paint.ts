@@ -1,6 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { getLength, shapingLines, type BezierBoard } from '@openshaper/kernel';
-import type { Decal, GraphicsSettings, GraphicsSide, Stripe } from '@openshaper/kernel';
+import {
+  isStripe,
+  type Decal,
+  type GraphicsSettings,
+  type GraphicsSide,
+  type Layer,
+  type Stripe,
+} from '@openshaper/kernel';
 import {
   outlineLoop,
   planMap,
@@ -67,7 +74,6 @@ const defaultCreate: CreateCanvas = (w, h) => {
 function drawDecal(ctx: CanvasRenderingContext2D, d: Decal, map: PlanMap) {
   const c = map.toPx(d.x, d.y);
   ctx.save();
-  ctx.globalAlpha = d.opacity / 100;
   ctx.translate(c.x, c.y);
   // The texture is what a viewer sees on that face, so text reads correctly on both.
   ctx.rotate((-d.rotation * Math.PI) / 180);
@@ -142,10 +148,7 @@ function drawBorder(
     lctx.stroke();
   }
   lctx.restore();
-  ctx.save();
-  ctx.globalAlpha = s.opacity / 100;
   ctx.drawImage(layer, 0, 0);
-  ctx.restore();
 }
 
 function drawStripe(
@@ -161,7 +164,6 @@ function drawStripe(
     return;
   }
   ctx.save();
-  ctx.globalAlpha = s.opacity / 100;
   ctx.strokeStyle = s.color;
   ctx.lineWidth = s.width * map.pxPerCm;
   ctx.lineCap = s.guide === 'custom' ? 'round' : 'butt';
@@ -185,12 +187,31 @@ function drawStripe(
 }
 
 /**
- * Paint one side's stripes, borders, pinlines and decals into a plan-view canvas covering
- * `rect` (board cm). Transparent where nothing is drawn; the zone colours are applied by
- * the shader so recolouring a zone never repaints this. Painting is the only per-edit
- * cost, and it touches no mesh. Stripes are drawn first, then decals over them, in the
- * order they appear in the design.
+ * Draw one layer into `ctx` at full strength.
+ */
+function drawLayer(
+  ctx: CanvasRenderingContext2D,
+  layer: Layer,
+  map: PlanMap,
+  apexLines: Apex[],
+  loop: readonly { x: number; y: number }[],
+  create: CreateCanvas,
+) {
+  if (isStripe(layer)) drawStripe(ctx, layer, map, apexLines, loop, create);
+  else drawDecal(ctx, layer, map);
+}
+
+/**
+ * Paint one face of the design into a plan-view canvas covering `rect` (board cm): the
+ * face colour first, then the visible layers of that face from the bottom of the stack up.
  *
+ * A layer is combined with what is beneath it by its `blend` and `opacity`, so the face
+ * colour has to be in the canvas for a multiply or overlay to have something to act on
+ * (against a transparent backdrop they would look like plain painting). A layer with
+ * normal blending at full strength is drawn straight in; any other is drawn on its own
+ * first and then composited, so a stroke that overlaps itself is not darkened twice.
+ *
+ * The rail colour stays in the shader: this canvas is only sampled on the deck and bottom.
  * Image decals whose pixels are still decoding are skipped; `onDecalImageLoaded` says when
  * to paint again.
  */
@@ -208,15 +229,36 @@ export function paintGraphicsSide(
   if (!ctx) return canvas;
   ctx.clearRect(0, 0, canvas.width, canvas.height);
 
-  const stripes = settings.stripes.filter((s) => s.side === side);
-  if (stripes.length > 0) {
-    const needGuides = stripes.some((s) => s.guide !== 'custom');
-    const apexLines = needGuides ? apexLinesOf(board) : [];
-    const loop = stripes.some((s) => s.guide === 'outline')
-      ? outlineLoop(apexLines.map((l) => l.points))
-      : [];
-    for (const s of stripes) drawStripe(ctx, s, map, apexLines, loop, create);
+  const zone = side === 'deck' ? settings.deck : settings.bottom;
+  if (zone.enabled) {
+    ctx.fillStyle = zone.color;
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
   }
-  for (const d of settings.decals) if (d.side === side) drawDecal(ctx, d, map);
+
+  const layers = settings.layers.filter((l) => l.visible && l.side === side && l.opacity > 0);
+  if (layers.length === 0) return canvas;
+  const stripes = layers.filter(isStripe);
+  const apexLines = stripes.some((s) => s.guide !== 'custom') ? apexLinesOf(board) : [];
+  const loop = stripes.some((s) => s.guide === 'outline')
+    ? outlineLoop(apexLines.map((l) => l.points))
+    : [];
+
+  let scratch: Canvas2 | null = null;
+  for (const layer of layers) {
+    if (layer.blend === 'source-over' && layer.opacity >= 100) {
+      drawLayer(ctx, layer, map, apexLines, loop, create);
+      continue;
+    }
+    scratch ??= create(map.width, map.height);
+    const sctx = scratch.getContext('2d');
+    if (!sctx) continue;
+    sctx.clearRect(0, 0, scratch.width, scratch.height);
+    drawLayer(sctx, layer, map, apexLines, loop, create);
+    ctx.save();
+    ctx.globalAlpha = layer.opacity / 100;
+    ctx.globalCompositeOperation = layer.blend;
+    ctx.drawImage(scratch, 0, 0);
+    ctx.restore();
+  }
   return canvas;
 }

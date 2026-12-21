@@ -19,9 +19,22 @@ view (flat deck/bottom canvas + live 3D) with its own undo.
 
 Where it differs from this document, and why:
 
-- **Not a layer stack yet.** Stripes, borders and pinlines paint first, then decals and
-  images over them, in list order. There is no per-item blend mode and no reordering, so an
-  image decal always covers stripes. This is the next thing to fix.
+- **A flat layer stack, not the full one.** A design is an ordered `layers` array of stripes
+  (including borders and pinlines) and decals (including images), bottom first. Each layer has
+  a name, visibility, lock, blend mode (canvas 2D composite operations: normal, multiply,
+  screen, overlay, darken, lighten, soft light) and opacity, and can be raised, lowered and
+  duplicated. Not built: fill and gradient layers, layer masks, groups, drag-to-reorder, and a
+  layer on both faces at once.
+- **Blends need the face colour in the texture.** The painter fills the enabled deck or bottom
+  colour first and blends each layer onto it, so a multiply layer has something to act on
+  (over a transparent backdrop canvas 2D would just paint the source colour). The rail colour
+  stays in the shader. A layer that is normal-blended at full opacity is drawn straight in;
+  any other is drawn alone and then composited, so a stroke that overlaps itself is not
+  darkened twice. Changing a face colour now repaints the texture.
+- **File format.** Only `layers` is written. A document with the older `stripes` and `decals`
+  arrays is still read and becomes layers, stripes first and then decals (the order the MVP
+  painted them in), so old designs look the same. A build from before the stack opens a file
+  saved in the new format without its graphics.
 - **Image storage.** Images are downscaled (max 1024 px, WebP, alpha kept; SVG is
   rasterised on import) and stored as data URLs **inside the design in the board file**,
   capped at 8 images and ~2 MB of text each. The IndexedDB working copy, flattened-image

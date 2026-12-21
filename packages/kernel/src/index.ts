@@ -45,3 +45,4 @@ export * from './analysis-tolerances';
 export * from './ring-classify';
 export * from './shaping-lines';
 export * from './graphics';
+export * from './graphics-layers';
