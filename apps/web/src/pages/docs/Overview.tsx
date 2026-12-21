@@ -88,6 +88,15 @@ export default function DocsOverview() {
             Volume, dimensions, weight, the readouts and overlays.
           </Term>
           <Term name={<Link to="/docs/fins">Fins</Link>}>Setups, systems, profiles.</Term>
+          <Term name={<Link to="/docs/analysis">Surface analysis</Link>}>
+            Curvature, slope, concave depth, zebra stripes and the mesh check.
+          </Term>
+          <Term name={<Link to="/docs/layers">Layers &amp; comparison</Link>}>
+            Ghost boards, saved versions, layer visibility and 3D navigation.
+          </Term>
+          <Term name={<Link to="/docs/graphics">Graphics designer</Link>}>
+            Colour zones, rail stripes and decals.
+          </Term>
           <Term name={<Link to="/docs/construction">Construction templates</Link>}>
             Hollow wood strip, cutting lists, nesting.
           </Term>
