@@ -36,8 +36,10 @@ import {
   MODE_3D,
   QUALITY_3D,
   RAIL_SIDES,
+  type SavedView,
   type View3DSettings,
 } from './view3d-settings';
+import type { NavView } from '@openshaper/render3d';
 
 const STORAGE_KEY = 'bs.viewState';
 
@@ -62,6 +64,9 @@ export interface View2D {
 export interface Camera3D {
   position: [number, number, number];
   target: [number, number, number];
+  /** Camera up (roll) and orthographic zoom; absent in states saved before navigation. */
+  up?: [number, number, number];
+  zoom?: number;
 }
 
 /** Which pane each half of the split layout is showing. */
@@ -138,11 +143,44 @@ const sanitizeSplit = (v: unknown): SplitPanes | undefined => {
     : undefined;
 };
 
+/** A usable camera up: finite and roughly unit length (a zero or huge one breaks lookAt). */
+const isUp = (v: unknown): v is [number, number, number] =>
+  isVec3(v) && Math.hypot(v[0], v[1], v[2]) > 0.5 && Math.hypot(v[0], v[1], v[2]) < 2;
+const isZoom = (v: unknown): v is number => isFiniteNum(v) && v >= 1e-3 && v <= 1e6;
+
 const sanitizeCamera = (v: unknown): Camera3D | undefined => {
   const o = v as Partial<Camera3D> | null;
-  return o && isVec3(o.position) && isVec3(o.target)
-    ? { position: o.position, target: o.target }
-    : undefined;
+  if (!(o && isVec3(o.position) && isVec3(o.target))) return undefined;
+  // A camera sitting on its target has no view direction.
+  if (o.position.every((c, i) => c === o.target![i])) return undefined;
+  return {
+    position: o.position,
+    target: o.target,
+    ...(isUp(o.up) ? { up: o.up } : {}),
+    ...(isZoom(o.zoom) ? { zoom: o.zoom } : {}),
+  };
+};
+
+export const MAX_SAVED_VIEWS = 8;
+
+const sanitizeSavedViews = (v: unknown): SavedView[] => {
+  if (!Array.isArray(v)) return [];
+  const out: SavedView[] = [];
+  for (const item of v) {
+    const o = item as Partial<SavedView> | null;
+    if (!o || typeof o.name !== 'string') continue;
+    const view = o.view as Partial<NavView> | undefined;
+    if (
+      !(view && isVec3(view.position) && isVec3(view.target) && isUp(view.up) && isZoom(view.zoom))
+    )
+      continue;
+    out.push({
+      name: o.name.slice(0, 40) || 'View',
+      view: { position: view.position, target: view.target, up: view.up, zoom: view.zoom },
+    });
+    if (out.length >= MAX_SAVED_VIEWS) break;
+  }
+  return out;
 };
 
 const oneOf = <T extends string>(v: unknown, allowed: readonly { value: T }[], fallback: T): T =>
@@ -229,6 +267,9 @@ const sanitizeView3D = (v: unknown): View3DSettings | undefined => {
     showFins: bool(o.showFins, d.showFins),
     skeleton: bool(o.skeleton, d.skeleton),
     shapingLines: sanitizeShapingLines(o.shapingLines),
+    navMode: o.navMode === 'free' ? 'free' : 'boardUp',
+    inertia: bool(o.inertia, d.inertia),
+    savedViews: sanitizeSavedViews(o.savedViews),
   };
 };
 

@@ -1,15 +1,18 @@
 import {
   getLength,
   MIN_ANALYSIS_FACE_CM,
+  refPoint3D,
   type BezierBoard,
+  type RefPoints,
   type BoardMesh as KernelMesh,
   type MeshValidity,
 } from '@openshaper/kernel';
 import type { BoardState } from '@openshaper/store';
 import { GizmoHelper, OrbitControls } from '@react-three/drei';
-import { Canvas, useThree, type ThreeEvent } from '@react-three/fiber';
+import { Canvas, useFrame, useThree, type ThreeEvent } from '@react-three/fiber';
 import {
   memo,
+  useCallback,
   useEffect,
   useMemo,
   useRef,
@@ -23,8 +26,8 @@ import {
   CanvasTexture,
   BufferGeometry,
   DoubleSide,
+  type Mesh,
   OrthographicCamera,
-  Quaternion,
   SRGBColorSpace,
   Triangle,
   Vector3,
@@ -66,15 +69,13 @@ import { STUDIO_RIGS, backdropCss, type LightingPreset } from './studio-presets'
 import { paintMatcap } from './matcap';
 import type { MaterialPreset, PhysicalPreset } from './surface-presets';
 import { useBoardOffset } from './use-board-offset';
+import { useHullBox } from './use-hull-box';
+import { Navigation, type NavCommand, type NavMode, type NavState } from './Navigation';
+import type { Box, Insets, V3 } from './navigation';
 import { Ghost3D } from './Ghost3D';
 import { useSettled } from './use-settled';
 import { Guides3D } from './Guides3D';
 import { RefPoints3D } from './RefPoints3D';
-import {
-  objectCenteredRotation,
-  rotateViewAboutOrigin,
-  startsOrbit,
-} from './object-centered-navigation';
 
 /** How the board surface is drawn. */
 export type Board3DMode = 'shaded' | 'wireframe' | 'shaded-wire' | 'normals';
@@ -104,9 +105,13 @@ export interface AnalysisProbe {
 export interface CameraPose {
   position: [number, number, number];
   target: [number, number, number];
+  /** Camera up, and zoom relative to the default framing (1 = fit), so a reload restores the view. */
+  up?: [number, number, number];
+  zoom?: number;
 }
 
 export type { CameraCommand } from './CameraRig';
+export type { NavCommand, NavMode, NavState, NavView } from './Navigation';
 export type { CameraPresetId } from './camera-presets';
 
 export interface Board3DViewProps {
@@ -164,6 +169,18 @@ export interface Board3DViewProps {
   initialCamera?: CameraPose;
   /** Report the orbit pose whenever the user moves the camera (for persistence). */
   onCameraChange?: (pose: CameraPose) => void;
+  /** How a drag turns the board (defaults to board-up: never rolls). */
+  navMode?: NavMode;
+  /** Keep spinning after a flick, then settle (defaults to on; off under reduced motion). */
+  inertia?: boolean;
+  /** Ignore navigation input, e.g. while a control point or fin is being dragged. */
+  navSuspended?: boolean;
+  /** A navigation request (fit, level, back/forward, restore a saved view). */
+  navCommand?: NavCommand | null;
+  /** Called with zoom %, history flags and the live view as they change. */
+  onNavState?: (state: NavState) => void;
+  /** Pixels covered by UI over the canvas, so fit frames the board in the visible part. */
+  getNavInsets?: () => Insets;
   className?: string;
 }
 
@@ -177,16 +194,6 @@ const COARSE_POINTER = typeof matchMedia !== 'undefined' && matchMedia('(pointer
 /** Gizmo placement, shared by the view cube and the flip button stacked above it. */
 const GIZMO_MARGIN = 56;
 const FLIP_BUTTON_SIZE = 60;
-/**
- * How far from the right and bottom edges a press counts as on the view cube. The
- * 60 px cube is centred `GIZMO_MARGIN` in from each edge, and its silhouette at any
- * angle stays within 30·√3 ≈ 52 px of that centre.
- */
-const VIEWCUBE_HIT_EXTENT = 2 * GIZMO_MARGIN;
-
-/** The flip button's turn: 180° about the board's length axis. */
-const FLIP_ABOUT_LENGTH = new Quaternion().setFromAxisAngle(new Vector3(1, 0, 0), Math.PI);
-
 /**
  * Frame the board to the view, for as long as the framing is still ours.
  *
@@ -215,116 +222,6 @@ function OrthographicFit({ span }: { span: number }) {
     invalidate();
   }, [camera, size.width, span, invalidate]);
   return null;
-}
-
-function ObjectCenteredNavigation({
-  initialCamera,
-  onCameraChange,
-  flipViewSequence,
-}: {
-  initialCamera?: CameraPose;
-  onCameraChange?: (pose: CameraPose) => void;
-  flipViewSequence: number;
-}) {
-  const controlsRef = useRef<ComponentRef<typeof OrbitControls>>(null);
-  const { camera, gl, invalidate } = useThree();
-
-  const reportPose = () => {
-    const controls = controlsRef.current;
-    if (!controls || !onCameraChange) return;
-    onCameraChange({
-      position: controls.object.position.toArray() as [number, number, number],
-      target: controls.target.toArray() as [number, number, number],
-    });
-  };
-  // The pointer listeners are registered once, so they read the latest callback here.
-  const reportPoseRef = useRef(reportPose);
-  reportPoseRef.current = reportPose;
-
-  useEffect(() => {
-    if (flipViewSequence === 0) return;
-    const controls = controlsRef.current;
-    if (!controls) return;
-    rotateViewAboutOrigin(camera, controls.target, FLIP_ABOUT_LENGTH);
-    controls.update();
-    invalidate();
-    reportPoseRef.current();
-  }, [camera, flipViewSequence, invalidate]);
-
-  useEffect(() => {
-    const controls = controlsRef.current;
-    const element = gl.domElement;
-    if (!controls) return;
-    let pointerId: number | null = null;
-    let previousX = 0;
-    let previousY = 0;
-    const eye = new Vector3();
-
-    const pointerDown = (event: PointerEvent) => {
-      // A second finger hands the gesture to OrbitControls' pinch-zoom/pan.
-      if (!event.isPrimary) pointerId = null;
-      if (!startsOrbit(event)) return;
-      // The view cube snaps on its own pointerdown; a drag must not also orbit.
-      // (The flip button is an HTML sibling, so its presses never reach the canvas.)
-      if (
-        event.offsetX > element.clientWidth - VIEWCUBE_HIT_EXTENT &&
-        event.offsetY > element.clientHeight - VIEWCUBE_HIT_EXTENT
-      )
-        return;
-      pointerId = event.pointerId;
-      previousX = event.clientX;
-      previousY = event.clientY;
-      element.setPointerCapture(pointerId);
-    };
-    const pointerMove = (event: PointerEvent) => {
-      if (pointerId !== event.pointerId || !(event.buttons & 1)) return;
-      const dx = event.clientX - previousX;
-      const dy = event.clientY - previousY;
-      previousX = event.clientX;
-      previousY = event.clientY;
-
-      eye.copy(camera.position).sub(controls.target);
-      const horizontal = dx / Math.max(1, element.clientWidth);
-      const vertical = -dy / Math.max(1, element.clientHeight);
-      rotateViewAboutOrigin(
-        camera,
-        controls.target,
-        objectCenteredRotation(eye, camera.up, horizontal, vertical),
-      );
-      controls.update();
-      invalidate();
-      reportPoseRef.current();
-    };
-    const pointerUp = (event: PointerEvent) => {
-      if (pointerId !== event.pointerId) return;
-      if (element.hasPointerCapture(pointerId)) element.releasePointerCapture(pointerId);
-      pointerId = null;
-    };
-
-    element.addEventListener('pointerdown', pointerDown);
-    element.addEventListener('pointermove', pointerMove);
-    element.addEventListener('pointerup', pointerUp);
-    element.addEventListener('pointercancel', pointerUp);
-    return () => {
-      element.removeEventListener('pointerdown', pointerDown);
-      element.removeEventListener('pointermove', pointerMove);
-      element.removeEventListener('pointerup', pointerUp);
-      element.removeEventListener('pointercancel', pointerUp);
-    };
-  }, [camera, gl, invalidate]);
-
-  return (
-    <OrbitControls
-      ref={controlsRef}
-      makeDefault
-      enableRotate={false}
-      enableDamping={false}
-      screenSpacePanning
-      zoomToCursor
-      target={initialCamera?.target}
-      onChange={reportPose}
-    />
-  );
 }
 
 /**
@@ -398,6 +295,7 @@ function BoardMesh({
   onAnalysisInfo,
   onAnalysisProbe,
   onValidity,
+  onTap,
 }: {
   board: BezierBoard;
   mode: Board3DMode;
@@ -411,6 +309,8 @@ function BoardMesh({
   onAnalysisInfo?: (info: AnalysisInfo | null) => void;
   onAnalysisProbe?: (probe: AnalysisProbe | null) => void;
   onValidity?: (v: MeshValidity | null) => void;
+  /** A click on the hull, for double-click/tap pivot picking. */
+  onTap?: (e: ThreeEvent<MouseEvent>) => void;
 }) {
   // Tessellation runs in a worker; while a new mesh computes we keep showing the
   // previous geometry so dragging control points stays smooth. A superseded board's
@@ -556,6 +456,7 @@ function BoardMesh({
         geometry={geometry}
         material={analysisMaterial}
         visible={analysing && !skeleton}
+        onClick={onTap}
         onPointerMove={analysing && field ? probe : undefined}
         onPointerOut={analysing && field ? () => onAnalysisProbe?.(null) : undefined}
       />
@@ -572,7 +473,7 @@ function BoardMesh({
           wireframe={mode === 'wireframe'}
         />
       </mesh>
-      <mesh geometry={geometry} castShadow receiveShadow visible={lit}>
+      <mesh geometry={geometry} castShadow receiveShadow visible={lit} onClick={onTap}>
         <SurfaceMaterial
           preset={matcap ? 'gloss' : (material as PhysicalPreset)}
           color={color}
@@ -626,6 +527,85 @@ function PresetRig({
   return <CameraRig command={command} centerX={placed ? -placed.offset[0] : 0} flyRef={flyRef} />;
 }
 
+/** Two taps/clicks within this time (ms) and distance (px) are a double-click or double-tap. */
+const DOUBLE_TAP_MS = 350;
+const DOUBLE_TAP_PX = 24;
+
+/**
+ * A double-click/double-tap detector over plain `click`s, so one path serves mouse and
+ * touch (a touch screen has no reliable `dblclick`). Hull taps get the world point under
+ * the pointer; misses get none.
+ */
+function useDoubleTap(onDouble: (point: Vector3) => void) {
+  const last = useRef<{ t: number; x: number; y: number } | null>(null);
+  const seen = useRef(-1);
+  const cb = useRef(onDouble);
+  cb.current = onDouble;
+  return useCallback((e: ThreeEvent<MouseEvent> | MouseEvent) => {
+    const native = 'nativeEvent' in e ? e.nativeEvent : e;
+    // One click reaches every mesh under the pointer (hull, analysis surface): count it once.
+    if ('stopPropagation' in e) e.stopPropagation();
+    if (seen.current === native.timeStamp) return;
+    seen.current = native.timeStamp;
+    const now = native.timeStamp;
+    const prev = last.current;
+    const double =
+      prev &&
+      now - prev.t <= DOUBLE_TAP_MS &&
+      Math.hypot(native.clientX - prev.x, native.clientY - prev.y) <= DOUBLE_TAP_PX;
+    last.current = double ? null : { t: now, x: native.clientX, y: native.clientY };
+    if (double) cb.current('point' in e ? e.point : new Vector3());
+  }, []);
+}
+
+/** The camera-frame box "fit selection" frames: the active section's slice, or a ref point. */
+function useSelectionBox(
+  board: BezierBoard | null,
+  hull: Box | null,
+  activeSectionX: number | null,
+  refPoints: RefPoints,
+  selectedRef: string | null,
+): Box | null {
+  return useMemo(() => {
+    if (!board || !hull) return null;
+    // Board x → centred frame: the hull's box is centred, so x − (length/2) when the
+    // tail sits at 0 and the hull spans [0, L].
+    const centreX = getLength(board) / 2;
+    const pt = selectedRef ? refPoints.find((p) => p.id === selectedRef) : undefined;
+    const at = pt ? refPoint3D(board, pt) : null;
+    if (at) {
+      const r = 4;
+      const c: V3 = [at.x - centreX, at.y, at.z - (hull.min[2] + hull.max[2]) / 2];
+      return { min: [c[0] - r, c[1] - r, c[2] - r], max: [c[0] + r, c[1] + r, c[2] + r] };
+    }
+    if (activeSectionX != null) {
+      const x = activeSectionX - centreX;
+      return {
+        min: [x - 0.5, hull.min[1], hull.min[2]],
+        max: [x + 0.5, hull.max[1], hull.max[2]],
+      };
+    }
+    return null;
+  }, [board, hull, activeSectionX, refPoints, selectedRef]);
+}
+
+/** A small ring marking the orbit pivot, constant size on screen at any zoom. */
+function PivotMarker({ at }: { at: V3 }) {
+  const ref = useRef<Mesh>(null);
+  useFrame(({ camera }) => {
+    const m = ref.current;
+    if (!m || !(camera instanceof OrthographicCamera)) return;
+    m.scale.setScalar(7 / camera.zoom);
+    m.quaternion.copy(camera.quaternion);
+  });
+  return (
+    <mesh ref={ref} position={at as [number, number, number]} renderOrder={10}>
+      <ringGeometry args={[0.7, 1, 24]} />
+      <meshBasicMaterial color="#facc15" depthTest={false} transparent opacity={0.95} />
+    </mesh>
+  );
+}
+
 /** Orbitable 3D view of the board, meshed from the kernel tessellation. */
 export function Board3DView({
   store,
@@ -647,6 +627,12 @@ export function Board3DView({
   skeleton = false,
   shapingLines: lineSettings = DEFAULT_SHAPING_LINES,
   ghost = null,
+  navMode = 'boardUp',
+  inertia = true,
+  navSuspended = false,
+  navCommand = null,
+  onNavState,
+  getNavInsets,
   cameraCommand = null,
   showRefPoints = false,
   refTolerance,
@@ -659,6 +645,17 @@ export function Board3DView({
   const selectedRef = useSyncExternalStore(store.subscribe, () => store.getState().selectedRef);
   const selectedFin = useSyncExternalStore(store.subscribe, () => store.getState().selectedFin);
   const flyRef = useRef<FlyTo | null>(null);
+  // The point orbits turn about: the hull centre until a double-click/tap picks another.
+  const [pivot, setPivot] = useState<V3 | null>(null);
+  // The pivot is this component's state, so the reset request is answered here.
+  const lastNavCommand = useRef<number | null>(navCommand?.id ?? null);
+  useEffect(() => {
+    if (!navCommand || navCommand.id === lastNavCommand.current) return;
+    lastNavCommand.current = navCommand.id;
+    if (navCommand.type === 'resetPivot') setPivot(null);
+  }, [navCommand]);
+  const tapHull = useDoubleTap((p) => setPivot([p.x, p.y, p.z]));
+  const tapMiss = useDoubleTap(() => setPivot(null));
   // Analysis never reads a mesh coarser than Standard (resolution rule): Draft is refined
   // on demand, and everything that sits on the hull follows so they stay aligned.
   const analysing = analysis.mode !== 'none' || analysis.validity;
@@ -676,6 +673,8 @@ export function Board3DView({
     effectiveLines.tuck ||
     effectiveLines.inset.length > 0;
   const span = board ? boardSpan(board) : 200;
+  const hullBox = useHullBox(board, targetFaceSize);
+  const selectionBox = useSelectionBox(board, hullBox, activeSectionX, refPoints, selectedRef);
   const d = span * 1.1;
   const resolved: Board3DMode = mode ?? 'shaded';
   const [flipViewSequence, setFlipViewSequence] = useState(0);
@@ -684,6 +683,8 @@ export function Board3DView({
   return (
     <div
       className={className}
+      data-board3d-host=""
+      tabIndex={0}
       // The canvas is transparent: the cyclorama is plain CSS behind it, so it costs
       // no GPU and a theme change needs no scene rebuild.
       style={{
@@ -691,6 +692,7 @@ export function Board3DView({
         height: '100%',
         position: 'relative',
         background: backdropCss(lighting),
+        outline: 'none',
       }}
     >
       <Canvas
@@ -712,11 +714,12 @@ export function Board3DView({
           gl.shadowMap.autoUpdate = false;
           gl.shadowMap.needsUpdate = true;
         }}
+        onPointerMissed={tapMiss}
         orthographic
         camera={{
           position: initialCamera?.position ?? [0, -d, d * 0.45],
           up: [0, 0, 1],
-          near: 1,
+          near: 0.1,
           far: span * 50,
         }}
       >
@@ -739,6 +742,7 @@ export function Board3DView({
             onAnalysisInfo={onAnalysisInfo}
             onAnalysisProbe={onAnalysisProbe}
             onValidity={onValidity}
+            onTap={tapHull}
           />
         )}
         {board && showFins && board.fins.setup !== 'none' && (
@@ -772,11 +776,21 @@ export function Board3DView({
         {board && linesOn && (
           <ShapingLines3D board={board} targetFaceSize={targetFaceSize} settings={effectiveLines} />
         )}
-        <ObjectCenteredNavigation
-          initialCamera={initialCamera}
-          onCameraChange={onCameraChange}
+        <Navigation
+          initialView={initialCamera}
+          onViewChange={onCameraChange}
           flipViewSequence={flipViewSequence}
+          mode={navMode}
+          inertia={inertia}
+          suspended={navSuspended}
+          pivot={pivot}
+          span={span}
+          boxes={{ board: hullBox, selection: selectionBox }}
+          getInsets={getNavInsets}
+          command={navCommand}
+          onState={onNavState}
         />
+        {pivot && <PivotMarker at={pivot} />}
         {board && (
           <PresetRig
             board={board}

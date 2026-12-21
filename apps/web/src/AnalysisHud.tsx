@@ -99,6 +99,7 @@ export function AnalysisHud({
     <>
       {showPanel && (
         <div
+          data-nav-obstruction="left"
           className="absolute left-2 top-2 z-10 flex w-60 flex-col gap-1.5 rounded-md border border-border bg-card/95 p-2 text-xs text-card-foreground shadow"
           role="group"
           aria-label="Surface analysis options"

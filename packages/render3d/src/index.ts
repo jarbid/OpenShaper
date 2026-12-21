@@ -12,7 +12,12 @@ export {
   type AnalysisInfo,
   type AnalysisProbe,
   type CameraPose,
+  type NavCommand,
+  type NavMode,
+  type NavState,
+  type NavView,
 } from './Board3DView';
+export type { Insets } from './navigation';
 export {
   DEFAULT_ANALYSIS,
   fieldOf,

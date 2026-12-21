@@ -16,7 +16,7 @@
  */
 import type { View } from './view-toolkit';
 
-export type ShortcutGroup = 'File' | 'Edit' | 'View' | 'Cross-sections';
+export type ShortcutGroup = 'File' | 'Edit' | 'View' | '3D view' | 'Cross-sections';
 
 export interface ShortcutMatch {
   /** Lowercased `KeyboardEvent.key`, or one of several for an either/or binding. */
@@ -156,6 +156,58 @@ export const SHORTCUTS: readonly Shortcut[] = [
     // Coordinate editors clear their own selection locally. Suppress the global
     // action in other fields so Escape can keep its field/dialog-specific meaning.
     match: { keys: ['escape'], notInField: true },
+  },
+  // 3D view navigation. The keys act while the 3D view has focus and are handled by
+  // `keyboardAction` in render3d; they are listed here so tooltips and the docs page
+  // read one table. None clashes with a global binding above.
+  {
+    id: 'nav-orbit',
+    keys: '← ↑ ↓ →',
+    label: 'Orbit the board (3D view focused)',
+    group: '3D view',
+    match: { keys: ['arrowleft', 'arrowright', 'arrowup', 'arrowdown'], notInField: true },
+  },
+  {
+    id: 'nav-zoom',
+    keys: '+ / −',
+    label: 'Zoom in or out (3D view focused)',
+    group: '3D view',
+    match: { keys: ['+', '=', '-', '_'], notInField: true },
+  },
+  {
+    id: 'nav-fit-selection',
+    keys: '⇧F',
+    label: 'Fit the selection (active section or reference point)',
+    group: '3D view',
+    match: { keys: ['f'], shift: true, notInField: true },
+  },
+  {
+    id: 'nav-fit',
+    keys: 'F',
+    label: 'Fit the whole board',
+    group: '3D view',
+    match: { keys: ['f'], notInField: true },
+  },
+  {
+    id: 'nav-level',
+    keys: 'V',
+    label: 'Level the view (remove roll)',
+    group: '3D view',
+    match: { keys: ['v'], notInField: true },
+  },
+  {
+    id: 'nav-back',
+    keys: ',',
+    label: 'Previous view',
+    group: '3D view',
+    match: { keys: [','], notInField: true },
+  },
+  {
+    id: 'nav-forward',
+    keys: '.',
+    label: 'Next view',
+    group: '3D view',
+    match: { keys: ['.'], notInField: true },
   },
   ...VIEW_KEYS.map(
     ({ key, label }): Shortcut => ({

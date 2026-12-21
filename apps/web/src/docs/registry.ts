@@ -105,6 +105,13 @@ export const DOC_ENTRIES: readonly DocEntry[] = [
     'view-4',
     'view-5',
     'view-6',
+    'nav-orbit',
+    'nav-zoom',
+    'nav-fit-selection',
+    'nav-fit',
+    'nav-level',
+    'nav-back',
+    'nav-forward',
   ]),
 ];
 

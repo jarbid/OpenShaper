@@ -25,7 +25,12 @@ import {
   type Spline,
 } from '@openshaper/kernel';
 import { type EditorOverlays, type SimilarityParams } from '@openshaper/render2d';
-import type { Board3DViewProps, CameraCommand, CameraPresetId } from '@openshaper/render3d';
+import type {
+  Board3DViewProps,
+  CameraCommand,
+  CameraPresetId,
+  NavCommand,
+} from '@openshaper/render3d';
 import { selectSpecs } from '@openshaper/store';
 import {
   BottomSheet,
@@ -142,6 +147,8 @@ import {
 import { longitudinalFor, type MeasurementAxis } from './longitudinal';
 import { DEFAULT_VIEW_3D } from './view3d-settings';
 import { AnalysisHud } from './AnalysisHud';
+import { NavBar } from './NavBar';
+import { measureInsets, navHud } from './nav-hud';
 import { analysisHud } from './analysis-hud';
 import { estimateWeight, FOAM_TYPES, GLASS_SCHEDULES } from './weights';
 import { readRaw, writeRaw } from './persisted';
@@ -681,6 +688,18 @@ function AppShell() {
   // Camera presets are commands, not settings: a fresh id each click, never persisted.
   // `station` frames the active cross-section.
   const [cameraCommand, setCameraCommand] = useState<CameraCommand | null>(null);
+  const [navCommand, setNavCommand] = useState<NavCommand | null>(null);
+  const issueNav = useCallback((type: NavCommand['type'], view?: NavCommand['view']) => {
+    setNavCommand((c) => ({ id: (c?.id ?? 0) + 1, type, ...(view ? { view } : {}) }));
+  }, []);
+  const pane3dRef = useRef<HTMLDivElement>(null);
+  const getNavInsets = useCallback(
+    () =>
+      pane3dRef.current
+        ? measureInsets(pane3dRef.current)
+        : { left: 0, right: 0, top: 0, bottom: 0 },
+    [],
+  );
   const flyCamera = useCallback(
     (preset: CameraPresetId) =>
       setCameraCommand((c) => ({
@@ -1540,7 +1559,7 @@ function AppShell() {
       ? `Surface analysis needs at least ${MIN_ANALYSIS_STATIONS} cross-sections (this board has ${board.crossSections.length})`
       : undefined;
   const threeDPane = (
-    <div className="relative h-full w-full">
+    <div ref={pane3dRef} className="relative h-full w-full">
       <ThreeDPane
         store={boardStore}
         mode={view3d.mode}
@@ -1561,12 +1580,27 @@ function AppShell() {
         shapingLines={view3d.shapingLines}
         ghost={layers.ghost ? ghost : null}
         cameraCommand={cameraCommand}
+        navMode={view3d.navMode}
+        inertia={view3d.inertia}
+        navCommand={navCommand}
+        onNavState={navHud.set}
+        getNavInsets={getNavInsets}
         activeSectionX={activeSectionX}
         showRefPoints={refPointsShown}
         refTolerance={refTolerance}
         key={cameraEpoch}
         initialCamera={liveViewState.current.camera3d}
         onCameraChange={onCameraChange}
+      />
+      <NavBar
+        navMode={view3d.navMode}
+        inertia={view3d.inertia}
+        savedViews={view3d.savedViews}
+        hasSelection={activeSectionX != null}
+        onIssue={issueNav}
+        onMode={(navMode) => patchView3d({ navMode })}
+        onInertia={(inertia) => patchView3d({ inertia })}
+        onSavedViews={(savedViews) => patchView3d({ savedViews })}
       />
       <AnalysisHud
         settings={view3d.analysis}
