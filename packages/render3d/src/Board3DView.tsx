@@ -73,6 +73,13 @@ import { useHullBox } from './use-hull-box';
 import { Navigation, type NavCommand, type NavMode, type NavState } from './Navigation';
 import type { Box, Insets, V3 } from './navigation';
 import { Ghost3D } from './Ghost3D';
+import { paintGraphicsSide } from './graphics-paint';
+import {
+  applyGraphicsZones,
+  createGraphicsMaterial,
+  setGraphicsTextures,
+} from './graphics-material';
+import { DEFAULT_GRAPHICS, type GraphicsSettings, type GraphicsSide } from './graphics-settings';
 import { useSettled } from './use-settled';
 import { Guides3D } from './Guides3D';
 import { RefPoints3D } from './RefPoints3D';
@@ -153,6 +160,14 @@ export interface Board3DViewProps {
   skeleton?: boolean;
   /** Shaping lines (apex, deck edge, tuck, plan insets), per rail. */
   shapingLines?: ShapingLinesSettings;
+  /** Presentation layer: colour zones, rail stripes and decals drawn over the hull. */
+  graphics?: GraphicsSettings;
+  /**
+   * While set, a single click on the board reports the board position (cm) and side
+   * instead of orbiting about it, for placing decals.
+   */
+  graphicsPicking?: boolean;
+  onGraphicsPick?: (p: { x: number; y: number; side: GraphicsSide }) => void;
   /** A comparison board drawn translucent over the live one (FR-14). */
   ghost?: BezierBoard | null;
   /** Fly the camera to a preset; a new `id` re-runs the same preset. */
@@ -296,6 +311,9 @@ function BoardMesh({
   onAnalysisProbe,
   onValidity,
   onTap,
+  graphics,
+  picking,
+  onPick,
 }: {
   board: BezierBoard;
   mode: Board3DMode;
@@ -311,6 +329,9 @@ function BoardMesh({
   onValidity?: (v: MeshValidity | null) => void;
   /** A click on the hull, for double-click/tap pivot picking. */
   onTap?: (e: ThreeEvent<MouseEvent>) => void;
+  graphics: GraphicsSettings;
+  picking: boolean;
+  onPick?: (p: { x: number; y: number; side: GraphicsSide }) => void;
 }) {
   // Tessellation runs in a worker; while a new mesh computes we keep showing the
   // previous geometry so dragging control points stays smooth. A superseded board's
@@ -401,6 +422,18 @@ function BoardMesh({
 
   // Hover readout: interpolate the field at the pointer, throttled.
   const centre = useMemo(() => (kernelMesh ? boardCenter(kernelMesh) : null), [kernelMesh]);
+  // Decal placement: a click reports where on the board (and which face) it landed.
+  const tap =
+    picking && onPick && centre
+      ? (e: ThreeEvent<MouseEvent>) => {
+          e.stopPropagation();
+          onPick({
+            x: e.point.x + centre[0],
+            y: e.point.y + centre[1],
+            side: (e.face?.normal.z ?? 1) >= 0 ? 'deck' : 'bottom',
+          });
+        }
+      : onTap;
   const lastProbe = useRef(0);
   const probe = (e: ThreeEvent<PointerEvent>) => {
     if (!onAnalysisProbe || !field || !fieldValues || !kernelMesh || !centre || !e.face) return;
@@ -456,7 +489,7 @@ function BoardMesh({
         geometry={geometry}
         material={analysisMaterial}
         visible={analysing && !skeleton}
-        onClick={onTap}
+        onClick={tap}
         onPointerMove={analysing && field ? probe : undefined}
         onPointerOut={analysing && field ? () => onAnalysisProbe?.(null) : undefined}
       />
@@ -473,13 +506,22 @@ function BoardMesh({
           wireframe={mode === 'wireframe'}
         />
       </mesh>
-      <mesh geometry={geometry} castShadow receiveShadow visible={lit} onClick={onTap}>
+      <mesh geometry={geometry} castShadow receiveShadow visible={lit} onClick={tap}>
         <SurfaceMaterial
           preset={matcap ? 'gloss' : (material as PhysicalPreset)}
           color={color}
           wireframe={mode === 'wireframe'}
         />
       </mesh>
+      {centre && (
+        <GraphicsOverlay
+          board={board}
+          geometry={geometry}
+          centre={centre}
+          settings={graphics}
+          visible={graphics.enabled && !analysing && !skeleton && mode !== 'normals'}
+        />
+      )}
       {wantValidity && kernelMesh?.validity && centre && (
         <group position={[-centre[0], -centre[1], -centre[2]]}>
           <ValidityOverlay validity={kernelMesh.validity} />
@@ -525,6 +567,59 @@ function PresetRig({
 }) {
   const placed = useBoardOffset(board, targetFaceSize);
   return <CameraRig command={command} centerX={placed ? -placed.offset[0] : 0} flyRef={flyRef} />;
+}
+
+/**
+ * The presentation layer over the hull: one shader mesh sharing the hull's geometry, so a
+ * design edit repaints two textures and changes uniforms — it never rebuilds the mesh.
+ * Painting waits for the board to settle, so a control-point drag does not repaint per move.
+ */
+function GraphicsOverlay({
+  board,
+  geometry,
+  centre,
+  settings,
+  visible,
+}: {
+  board: BezierBoard;
+  geometry: BufferGeometry;
+  centre: readonly [number, number, number];
+  settings: GraphicsSettings;
+  visible: boolean;
+}) {
+  const { invalidate } = useThree();
+  const material = useMemo(createGraphicsMaterial, []);
+  useEffect(() => () => material.dispose(), [material]);
+  const settledBoard = useSettled(board, 200);
+  // The plan-view rectangle the textures cover, in board coordinates.
+  const rect = useMemo(() => {
+    geometry.computeBoundingBox();
+    const b = geometry.boundingBox!;
+    return {
+      minX: b.min.x + centre[0],
+      maxX: b.max.x + centre[0],
+      minY: b.min.y + centre[1],
+      maxY: b.max.y + centre[1],
+    };
+  }, [geometry, centre]);
+
+  useEffect(() => {
+    applyGraphicsZones(material, settings, rect, centre);
+    invalidate();
+  }, [material, settings, rect, centre, invalidate]);
+
+  const paintKey = JSON.stringify([settings.stripes, settings.decals]);
+  useEffect(() => {
+    if (!settings.enabled || typeof document === 'undefined') return;
+    const deck = paintGraphicsSide(settledBoard, settings, 'deck', rect);
+    const bottom = paintGraphicsSide(settledBoard, settings, 'bottom', rect);
+    setGraphicsTextures(material, deck, bottom);
+    invalidate();
+    // `paintKey` stands in for the stripes and decals; zones need no repaint.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [material, settledBoard, paintKey, rect, settings.enabled, invalidate]);
+
+  return <mesh geometry={geometry} material={material} visible={visible} renderOrder={1} />;
 }
 
 /** Two taps/clicks within this time (ms) and distance (px) are a double-click or double-tap. */
@@ -627,6 +722,9 @@ export function Board3DView({
   skeleton = false,
   shapingLines: lineSettings = DEFAULT_SHAPING_LINES,
   ghost = null,
+  graphics = DEFAULT_GRAPHICS,
+  graphicsPicking = false,
+  onGraphicsPick,
   navMode = 'boardUp',
   inertia = true,
   navSuspended = false,
@@ -744,6 +842,9 @@ export function Board3DView({
             onAnalysisProbe={onAnalysisProbe}
             onValidity={onValidity}
             onTap={tapHull}
+            graphics={graphics}
+            picking={graphicsPicking}
+            onPick={onGraphicsPick}
           />
         )}
         {board && showFins && board.fins.setup !== 'none' && (

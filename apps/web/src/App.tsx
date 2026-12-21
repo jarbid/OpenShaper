@@ -150,6 +150,8 @@ import { longitudinalFor, type MeasurementAxis } from './longitudinal';
 import { DEFAULT_VIEW_3D } from './view3d-settings';
 import { AnalysisHud } from './AnalysisHud';
 import { NavBar } from './NavBar';
+import { GraphicsPanel } from './GraphicsPanel';
+import { graphicsStore, useGraphics } from './graphics-store';
 import { measureInsets, navHud } from './nav-hud';
 import { analysisHud } from './analysis-hud';
 import { estimateWeight, FOAM_TYPES, GLASS_SCHEDULES } from './weights';
@@ -178,6 +180,8 @@ const Board3DView = lazy(() =>
  * move, a hover scrub) need not re-reconcile the three.js scene.
  */
 const ThreeDPane = memo(function ThreeDPane(props: Board3DViewProps) {
+  // The graphics design is its own store: editing it re-renders this pane, not AppShell.
+  const { design, placing } = useGraphics();
   return (
     <Suspense
       fallback={
@@ -186,7 +190,12 @@ const ThreeDPane = memo(function ThreeDPane(props: Board3DViewProps) {
         </div>
       }
     >
-      <Board3DView {...props} />
+      <Board3DView
+        {...props}
+        graphics={design}
+        graphicsPicking={placing !== null}
+        onGraphicsPick={graphicsStore.place}
+      />
     </Suspense>
   );
 });
@@ -1267,6 +1276,7 @@ function AppShell() {
           height: view === 'side' ? 600 : 900,
           transparent: true,
           color: view3d.color,
+          graphics: graphicsStore.get().design,
         }),
       )
       .then((blob) => downloadBlob(blob, `${slugifyName(meta.model)}-${label}.png`))
@@ -1630,6 +1640,7 @@ function AppShell() {
         initialCamera={liveViewState.current.camera3d}
         onCameraChange={onCameraChange}
       />
+      <GraphicsPanel units={units} length={board ? getLength(board) : 190} />
       <NavBar
         navMode={view3d.navMode}
         inertia={view3d.inertia}

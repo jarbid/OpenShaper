@@ -38,6 +38,7 @@ import { SelectedPointEditor, SelectedRefPointEditor } from './ControlPointInspe
 import { boardStore } from './store';
 import type { EditorSettings } from './settings';
 import { useIsCoarsePointer } from './useMediaQuery';
+import { graphicsStore, useGraphics } from './graphics-store';
 import {
   ANALYSIS_3D,
   RAIL_SIDES,
@@ -429,6 +430,7 @@ export function ThreeDControls({
   compact?: boolean;
 }) {
   const set = onChange;
+  const graphics = useGraphics();
   return (
     <div className="flex flex-wrap items-center gap-1">
       <div className="flex gap-1">
@@ -485,6 +487,15 @@ export function ThreeDControls({
         aria-pressed={settings.skeleton}
       >
         Skeleton
+      </Button>
+      <Button
+        size="sm"
+        variant={graphics.open ? 'secondary' : 'ghost'}
+        onClick={() => graphicsStore.setOpen(!graphics.open)}
+        title="Design colours, rail stripes and decals on the board (looks only)"
+        aria-pressed={graphics.open}
+      >
+        Graphics
       </Button>
       <ShapingLinesMenu
         settings={settings.shapingLines}

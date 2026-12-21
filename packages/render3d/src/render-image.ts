@@ -17,6 +17,13 @@ import {
 import { PRESET_DIRECTION, type CameraPresetId } from './camera-presets';
 import { upForViewDirection } from './view-framing';
 import { FIT_MARGIN } from './navigation';
+import { paintGraphicsSide } from './graphics-paint';
+import {
+  applyGraphicsZones,
+  createGraphicsMaterial,
+  setGraphicsTextures,
+} from './graphics-material';
+import type { GraphicsSettings } from './graphics-settings';
 
 export type ImageView = Extract<CameraPresetId, 'top' | 'bottom' | 'side' | 'hero'>;
 
@@ -33,6 +40,8 @@ export interface RenderImageOptions {
   background?: string;
   /** Tessellation face size, cm (default fine: 0.5). */
   faceSize?: number;
+  /** The presentation layer to draw over the board (only when `enabled`). */
+  graphics?: GraphicsSettings;
 }
 
 /**
@@ -52,6 +61,8 @@ export async function renderBoardImage(
   geometry.computeBoundingBox();
   const box = geometry.boundingBox as Box3;
   const centre = box.getCenter(new Vector3());
+  // Board-coordinate rectangle the graphics textures cover (before the hull is centred).
+  const rect = { minX: box.min.x, maxX: box.max.x, minY: box.min.y, maxY: box.max.y };
   geometry.translate(-centre.x, -centre.y, -centre.z);
   box.setFromBufferAttribute(geometry.getAttribute('position') as BufferAttribute);
 
@@ -76,6 +87,19 @@ export async function renderBoardImage(
     metalness: 0,
   });
   scene.add(new Mesh(geometry, material));
+  let graphicsMaterial: ReturnType<typeof createGraphicsMaterial> | null = null;
+  if (opts.graphics?.enabled) {
+    graphicsMaterial = createGraphicsMaterial();
+    applyGraphicsZones(graphicsMaterial, opts.graphics, rect, [centre.x, centre.y, centre.z]);
+    setGraphicsTextures(
+      graphicsMaterial,
+      paintGraphicsSide(board, opts.graphics, 'deck', rect),
+      paintGraphicsSide(board, opts.graphics, 'bottom', rect),
+    );
+    const overlay = new Mesh(geometry, graphicsMaterial);
+    overlay.renderOrder = 1;
+    scene.add(overlay);
+  }
   scene.add(new AmbientLight('#ffffff', 1.1));
   const key = new DirectionalLight('#ffffff', 2.2);
   key.position.set(-120, -160, 220);
@@ -132,6 +156,7 @@ export async function renderBoardImage(
   );
   geometry.dispose();
   material.dispose();
+  graphicsMaterial?.dispose();
   renderer.dispose();
   renderer.forceContextLoss();
   return blob;
