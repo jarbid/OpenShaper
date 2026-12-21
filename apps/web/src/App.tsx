@@ -1,3 +1,12 @@
+import {
+  EDITING_MODES,
+  VERSION_OVERLAY_COUNT,
+  loadLayers,
+  saveLayers,
+  type Layers,
+} from './layers';
+import { SHAPING_LINE_COLORS } from '@openshaper/render3d/analysis-settings';
+import { deleteVersion, listVersions, saveVersion, type SavedVersion } from './saved-versions';
 import { stepExportSupport } from '@openshaper/export';
 import {
   decodeShareFragment,
@@ -12,6 +21,7 @@ import {
   REF_SECTION_TOLERANCE,
   resolveFins,
   type BezierBoard,
+  shapingLines,
   type Spline,
 } from '@openshaper/kernel';
 import { type EditorOverlays, type SimilarityParams } from '@openshaper/render2d';
@@ -309,6 +319,19 @@ function AppShell() {
   // default, because each one records a measurement and must not move by accident.
   const [refPointsShown, setRefPointsShown] = useState(true);
   const [refPointsUnlocked, setRefPointsUnlocked] = useState(false);
+  // Saved versions (FR-14): named snapshots kept in IndexedDB, loadable as the ghost.
+  const [versions, setVersions] = useState<SavedVersion[]>([]);
+  useEffect(() => {
+    void listVersions().then(setVersions);
+  }, []);
+  const [layers, setLayers] = useState<Layers>(loadLayers);
+  const setLayer = useCallback(<K extends keyof Layers>(key: K, value: Layers[K]) => {
+    setLayers((l) => {
+      const next = { ...l, [key]: value };
+      saveLayers(next);
+      return next;
+    });
+  }, []);
   // The gap each point is judged against (green within, red beyond); a remembered preference.
   const [refTolerance, setRefToleranceState] = useState(loadRefTolerance);
   const setRefTolerance = useCallback((cm: number) => {
@@ -764,7 +787,7 @@ function AppShell() {
     if (longitudinal && overlayToggles.com && specs)
       verticalMarkers.push({ x: specs.centerOfMass, color: '#22D3EE', label: 'CoM' });
     return {
-      grid: overlayToggles.grid,
+      grid: overlayToggles.grid && layers.guides,
       curvatureComb: overlayToggles.comb,
       tunni: overlayToggles.tunni,
       verticalMarkers: verticalMarkers.length ? verticalMarkers : undefined,
@@ -776,7 +799,12 @@ function AppShell() {
       fins:
         (kind === 'outline' || kind === 'rocker') && resolvedFins.length ? resolvedFins : undefined,
       finView: kind === 'rocker' ? 'profile' : 'plan',
-      referencePoints: refPointsShown ? (refPointsUnlocked ? 'unlocked' : 'locked') : undefined,
+      referencePoints:
+        refPointsShown && layers.references
+          ? refPointsUnlocked
+            ? 'unlocked'
+            : 'locked'
+          : undefined,
       refTolerance,
       measuredStations: longitudinal && measuredStations.length ? measuredStations : undefined,
     };
@@ -787,7 +815,7 @@ function AppShell() {
   // neighbour stations (fairing context).
   const ghostSplinesFor = (kind: EditorKind): Spline[] | undefined => {
     const out: Spline[] = [];
-    if (ghost) {
+    if (ghost && layers.ghost) {
       if (kind === 'outline') out.push(ghost.outline);
       else if (kind === 'rocker') out.push(ghost.deck, ghost.bottom);
       else {
@@ -797,6 +825,10 @@ function AppShell() {
           if (cs) out.push(cs.spline);
         }
       }
+    }
+    for (const vb of versionBoards) {
+      if (kind === 'outline') out.push(vb.outline);
+      else if (kind === 'rocker') out.push(vb.deck, vb.bottom);
     }
     if (kind === 'crossSection' && board) {
       if (scrubX != null) {
@@ -811,6 +843,35 @@ function AppShell() {
       const next = clampedCs + 1;
       if (prev >= 1) out.push(board.crossSections[prev]!.spline);
       if (next <= last - 1) out.push(board.crossSections[next]!.spline);
+    }
+    return out.length ? out : undefined;
+  };
+  // Rail lines (FR-14 "rails" layer): the kernel's shaping lines projected into the plan
+  // (x,y) and rocker (x,z) panes. Computed only while the layer is on.
+  const railLines = useMemo(
+    () => (layers.rails && board ? shapingLines(board) : []),
+    [layers.rails, board],
+  );
+  const versionBoards = useMemo(() => {
+    if (!layers.versions) return [];
+    const out: BezierBoard[] = [];
+    for (const v of versions.slice(0, VERSION_OVERLAY_COUNT)) {
+      try {
+        out.push(readBoardJson(v.boardJson).board);
+      } catch {
+        /* a broken snapshot is skipped */
+      }
+    }
+    return out;
+  }, [layers.versions, versions]);
+  const overlayLinesFor = (kind: EditorKind) => {
+    if (kind !== 'outline' && kind !== 'rocker') return undefined;
+    const out: { points: { x: number; y: number }[]; color: string; dash?: boolean }[] = [];
+    for (const l of railLines) {
+      out.push({
+        points: l.points.map((p) => ({ x: p.x, y: kind === 'outline' ? p.y : p.z })),
+        color: SHAPING_LINE_COLORS[l.kind],
+      });
     }
     return out.length ? out : undefined;
   };
@@ -927,6 +988,28 @@ function AppShell() {
   };
 
   const ghostInput = useRef<HTMLInputElement>(null);
+  const saveCurrentVersion = () => {
+    const b = boardStore.getState().board;
+    if (!b) return;
+    const json = writeBoardJson(
+      b,
+      meta as Record<string, unknown>,
+      boardStore.getState().refPoints,
+    );
+    void saveVersion(`Version ${new Date().toLocaleString()}`, json).then(() =>
+      listVersions().then(setVersions),
+    );
+  };
+  const compareVersion = (v: SavedVersion) => {
+    try {
+      setGhost(readBoardJson(v.boardJson).board);
+    } catch (err) {
+      console.error('Failed to open saved version', err);
+    }
+  };
+  const removeVersion = (id: string) => {
+    void deleteVersion(id).then(() => listVersions().then(setVersions));
+  };
   const onOpenGhost = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     e.target.value = '';
@@ -1263,6 +1346,40 @@ function AppShell() {
   ];
 
   const viewMenu: MenuItem[] = [
+    {
+      kind: 'submenu',
+      label: 'Layers',
+      items: [
+        { kind: 'label', label: 'Board curves' },
+        ...EDITING_MODES.map(
+          (m): MenuItem => ({
+            kind: 'checkbox',
+            label:
+              m === 'on' ? 'Editable' : m === 'locked' ? 'Locked (view only)' : 'Hidden handles',
+            checked: layers.editing === m,
+            onSelect: () => setLayer('editing', m),
+          }),
+        ),
+        { kind: 'separator' },
+        ...(
+          [
+            ['guides', 'Grid & guides'],
+            ['references', 'Reference points'],
+            ['ghost', 'Ghost board'],
+            ['rails', 'Rail lines (apex, deck edge, tuck)'],
+            ['versions', 'Saved versions (newest two)'],
+          ] as const
+        ).map(
+          ([key, label]): MenuItem => ({
+            kind: 'checkbox',
+            label,
+            checked: layers[key],
+            onSelect: () => setLayer(key, !layers[key]),
+          }),
+        ),
+      ],
+    },
+    { kind: 'separator' },
     { kind: 'label', label: 'Overlays' },
     {
       kind: 'checkbox',
@@ -1346,6 +1463,24 @@ function AppShell() {
     ghost
       ? { kind: 'action', label: 'Clear ghost', onSelect: () => setGhost(null) }
       : { kind: 'action', label: 'Open ghost…', onSelect: () => ghostInput.current?.click() },
+    { kind: 'action', label: 'Save version', onSelect: saveCurrentVersion },
+    {
+      kind: 'submenu',
+      label: 'Saved versions',
+      disabled: versions.length === 0,
+      items: versions.map((v) => ({
+        kind: 'submenu' as const,
+        label: v.name,
+        items: [
+          {
+            kind: 'action' as const,
+            label: 'Compare (show as ghost)',
+            onSelect: () => compareVersion(v),
+          },
+          { kind: 'action' as const, label: 'Delete', onSelect: () => removeVersion(v.id) },
+        ],
+      })),
+    },
     { kind: 'separator' },
     // The model drives the integrated specs (volume / CoM / distribution); the 2D/3D
     // previews always render the control-point surface (see kernel InterpolationType).
@@ -1424,6 +1559,7 @@ function AppShell() {
         showFins={view3d.showFins}
         skeleton={view3d.skeleton}
         shapingLines={view3d.shapingLines}
+        ghost={layers.ghost ? ghost : null}
         cameraCommand={cameraCommand}
         activeSectionX={activeSectionX}
         showRefPoints={refPointsShown}
@@ -1461,6 +1597,8 @@ function AppShell() {
     overlays: overlaysFor(kind),
     onTunniChange: setTunniOverlay,
     ghostSplines: ghostSplinesFor(kind),
+    editing: layers.editing,
+    overlayLines: overlayLinesFor(kind),
     ...(kind === 'crossSection' ? {} : traceProps(kind)),
     headerActions: kind === 'crossSection' ? csControls : undefined,
     settings,

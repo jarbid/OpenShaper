@@ -137,6 +137,13 @@ export interface SplineEditorProps {
   /** Reference (ghost) splines drawn dashed underneath for comparison. */
   ghostSplines?: Spline[];
   /**
+   * Whether the board's own curves can be edited (`on`), are shown but inert
+   * (`locked`) or drawn as curves only without control points (`hidden`).
+   */
+  editing?: 'on' | 'locked' | 'hidden';
+  /** Read-only polylines in world cm drawn over the ghost (rail lines, saved versions). */
+  overlayLines?: { points: { x: number; y: number }[]; color: string; dash?: boolean }[];
+  /**
    * Reference image drawn behind the curves for tracing. Placed by a similarity
    * transform (translate + uniform scale + rotation + mirror) mapping image-pixel
    * space to world cm; see `trace-transform.ts`.
@@ -468,6 +475,8 @@ export function SplineEditor({
   overlays,
   onTunniChange,
   ghostSplines,
+  editing = 'on',
+  overlayLines,
   background,
   traceInteractive = false,
   onTraceTransform,
@@ -764,6 +773,27 @@ export function SplineEditor({
     if (ghostSplines) {
       for (const g of ghostSplines) drawGhostSpline(ctx, g, vp, { mirrorX, mirrorY }, ghostColor);
     }
+    if (overlayLines) {
+      ctx.save();
+      ctx.lineWidth = 1.5;
+      for (const l of overlayLines) {
+        ctx.strokeStyle = l.color;
+        ctx.setLineDash(l.dash ? [6, 4] : []);
+        const variants: [number, number][] = [[1, 1]];
+        if (mirrorX) variants.push([-1, 1]);
+        if (mirrorY) variants.push([1, -1]);
+        for (const [sx, sy] of variants) {
+          ctx.beginPath();
+          l.points.forEach((pt, i) => {
+            const q = worldToScreen(vp, { x: pt.x * sx, y: pt.y * sy });
+            if (i === 0) ctx.moveTo(q.x, q.y);
+            else ctx.lineTo(q.x, q.y);
+          });
+          ctx.stroke();
+        }
+      }
+      ctx.restore();
+    }
     const palette = colors ?? PALETTE;
     if (referenceSplines) {
       ctx.save();
@@ -802,20 +832,21 @@ export function SplineEditor({
           : {}),
       };
       drawSpline(ctx, spline, vp, style, { mirrorX, mirrorY });
-      if (tunniEnabled) drawTunniControls(ctx, spline, vp);
+      if (tunniEnabled && editing === 'on') drawTunniControls(ctx, spline, vp);
       const sel = selection && sameTarget(selection.target, t) ? selection.index : null;
       const hovered =
         hoveredControl && sameTarget(hoveredControl.target, t) ? hoveredControl.hit : null;
-      drawControlPoints(
-        ctx,
-        spline,
-        vp,
-        style,
-        sel,
-        controlPointSize,
-        selection?.kind ?? 'end',
-        hovered,
-      );
+      if (editing !== 'hidden')
+        drawControlPoints(
+          ctx,
+          spline,
+          vp,
+          style,
+          sel,
+          controlPointSize,
+          selection?.kind ?? 'end',
+          hovered,
+        );
     });
     // Over the curves: a measurement must stay visible where it sits on a line.
     const tolerance = overlays?.refTolerance;
@@ -876,6 +907,8 @@ export function SplineEditor({
     formatSectionPosition,
     overlays,
     ghostSplines,
+    editing,
+    overlayLines,
     referenceSplines,
     refPoints,
     selectedRef,
@@ -948,7 +981,7 @@ export function SplineEditor({
       p: { x: number; y: number },
       tolPx = HIT_TOL_PX,
     ): { target: SplineTarget; hit: Hit } | null => {
-      if (!vp || !board) return null;
+      if (!vp || !board || editing !== 'on') return null;
       for (const t of targets) {
         const preferred =
           selection && sameTarget(selection.target, t)
@@ -959,19 +992,19 @@ export function SplineEditor({
       }
       return null;
     },
-    [vp, board, targets, selection],
+    [vp, board, targets, selection, editing],
   );
 
   const hitTunni = useCallback(
     (p: Vec2, tolerance = HIT_TOL_PX) => {
-      if (!tunniEnabled || !vp || !board) return null;
+      if (!tunniEnabled || !vp || !board || editing !== 'on') return null;
       for (const target of targets) {
         const hit = hitTunniControls(getTargetSpline(board, target), vp, p, tolerance);
         if (hit) return { target, hit };
       }
       return null;
     },
-    [tunniEnabled, vp, board, targets],
+    [tunniEnabled, vp, board, targets, editing],
   );
 
   /** Reference point under a screen point (knots are tested first by every caller). */

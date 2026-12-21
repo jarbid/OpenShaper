@@ -2,16 +2,10 @@
 import { shapingLines, type BezierBoard } from '@openshaper/kernel';
 import { Line } from '@react-three/drei';
 import { useMemo } from 'react';
-import type { ShapingLinesSettings } from './analysis-settings';
+import { SHAPING_LINE_COLORS, type ShapingLinesSettings } from './analysis-settings';
 import { useBoardOffset } from './use-board-offset';
 
-/** Distinct hues, none shared with the stringer (amber), sections (red) or active ring (cyan). */
-export const SHAPING_LINE_COLORS = {
-  apex: '#a3e635',
-  deckEdge: '#f472b6',
-  tuck: '#38bdf8',
-  inset: '#c084fc',
-} as const;
+export { SHAPING_LINE_COLORS };
 
 /**
  * The lines a shaper reads a board by — rail apex, deck edge, tuck and plan insets —

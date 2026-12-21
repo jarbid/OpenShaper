@@ -66,6 +66,7 @@ import { STUDIO_RIGS, backdropCss, type LightingPreset } from './studio-presets'
 import { paintMatcap } from './matcap';
 import type { MaterialPreset, PhysicalPreset } from './surface-presets';
 import { useBoardOffset } from './use-board-offset';
+import { Ghost3D } from './Ghost3D';
 import { useSettled } from './use-settled';
 import { Guides3D } from './Guides3D';
 import { RefPoints3D } from './RefPoints3D';
@@ -147,6 +148,8 @@ export interface Board3DViewProps {
   skeleton?: boolean;
   /** Shaping lines (apex, deck edge, tuck, plan insets), per rail. */
   shapingLines?: ShapingLinesSettings;
+  /** A comparison board drawn translucent over the live one (FR-14). */
+  ghost?: BezierBoard | null;
   /** Fly the camera to a preset; a new `id` re-runs the same preset. */
   cameraCommand?: CameraCommand | null;
   /** Draw the board's reference points on the hull (defaults to false). */
@@ -643,6 +646,7 @@ export function Board3DView({
   showFins = true,
   skeleton = false,
   shapingLines: lineSettings = DEFAULT_SHAPING_LINES,
+  ghost = null,
   cameraCommand = null,
   showRefPoints = false,
   refTolerance,
@@ -764,6 +768,7 @@ export function Board3DView({
             activeSectionX={activeSectionX}
           />
         )}
+        {board && ghost && <Ghost3D live={board} ghost={ghost} targetFaceSize={targetFaceSize} />}
         {board && linesOn && (
           <ShapingLines3D board={board} targetFaceSize={targetFaceSize} settings={effectiveLines} />
         )}

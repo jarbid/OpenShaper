@@ -646,6 +646,8 @@ export function EditorPane({
   overlays,
   onTunniChange,
   ghostSplines,
+  editing,
+  overlayLines,
   background,
   traceInteractive,
   onTraceTransform,
@@ -677,6 +679,8 @@ export function EditorPane({
   overlays?: EditorOverlays;
   onTunniChange?: (enabled: boolean) => void;
   ghostSplines?: Spline[];
+  editing?: 'on' | 'locked' | 'hidden';
+  overlayLines?: { points: { x: number; y: number }[]; color: string; dash?: boolean }[];
   background?: React.ComponentProps<typeof SplineEditor>['background'];
   traceInteractive?: React.ComponentProps<typeof SplineEditor>['traceInteractive'];
   onTraceTransform?: React.ComponentProps<typeof SplineEditor>['onTraceTransform'];
@@ -762,6 +766,8 @@ export function EditorPane({
           overlays={overlays}
           onTunniChange={onTunniChange}
           ghostSplines={ghostSplines}
+          editing={editing}
+          overlayLines={overlayLines}
           background={background}
           traceInteractive={traceInteractive}
           onTraceTransform={onTraceTransform}

@@ -61,3 +61,11 @@ export const DEFAULT_SHAPING_LINES: ShapingLinesSettings = {
   inset: [],
   rails: 'both',
 };
+
+/** Distinct hues, none shared with the stringer (amber), sections (red) or active ring (cyan). */
+export const SHAPING_LINE_COLORS = {
+  apex: '#a3e635',
+  deckEdge: '#f472b6',
+  tuck: '#38bdf8',
+  inset: '#c084fc',
+} as const;
