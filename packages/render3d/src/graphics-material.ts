@@ -34,6 +34,7 @@ const FRAG = /* glsl */ `
   uniform vec4 uBottom;
   uniform vec4 uRails;
   uniform float uOpacity;
+  uniform float uRailWidth;
   varying vec3 vBoard;
   varying vec3 vObjNormal;
   varying vec3 vViewNormal;
@@ -42,7 +43,7 @@ const FRAG = /* glsl */ `
     vec2 uvDeck = vec2(uv.x, 1.0 - uv.y);   // +y is up when looking down at the deck
     float nz = normalize(vObjNormal).z;
     // Rails are where the surface turns edge-on to the plan; deck/bottom either side.
-    float rail = 1.0 - smoothstep(0.35, 0.6, abs(nz));
+    float rail = 1.0 - smoothstep(uRailWidth, uRailWidth + 0.25, abs(nz));
     bool deckSide = nz >= 0.0;
     vec4 tex = deckSide ? texture2D(uDeckTex, uvDeck) : texture2D(uBottomTex, uv);
     vec4 zone = deckSide ? uDeck : uBottom;
@@ -93,6 +94,7 @@ export function createGraphicsMaterial(): ShaderMaterial {
       uBottom: { value: new Vector4() },
       uRails: { value: new Vector4() },
       uOpacity: { value: 1 },
+      uRailWidth: { value: 0.35 },
     },
   });
   return m;
@@ -115,6 +117,7 @@ export function applyGraphicsZones(
   zoneUniform(u.uBottom!.value as Vector4, s.bottom);
   zoneUniform(u.uRails!.value as Vector4, s.rails);
   u.uOpacity!.value = s.opacity / 100;
+  u.uRailWidth!.value = s.railWidth;
   (u.uCentre!.value as Vector3).set(centre[0], centre[1], centre[2]);
   (u.uMin!.value as Vector2).set(rect.minX, rect.minY);
   (u.uSize!.value as Vector2).set(rect.maxX - rect.minX, rect.maxY - rect.minY);

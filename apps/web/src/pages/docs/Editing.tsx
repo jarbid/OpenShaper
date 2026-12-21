@@ -57,6 +57,11 @@ export default function DocsEditing() {
           number key are not offered below 1024px wide.
         </p>
         <p>
+          <strong>Graphics view</strong> (key 7, desktop only) is the layout for painting the board:
+          the designer, a flat deck/bottom canvas and the live 3D board side by side. See{' '}
+          <Link to="/docs/graphics">Graphics designer</Link>.
+        </p>
+        <p>
           With a mouse there is a shortcut that skips the tabs:{' '}
           <strong>double-click a pane title</strong> in the quad view to blow that pane up to the
           full viewport, and double-click the title again to drop back to quad. The controls in the

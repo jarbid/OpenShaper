@@ -12,23 +12,45 @@
  */
 export type GraphicsSide = 'deck' | 'bottom';
 export type StripeRails = 'both' | 'left' | 'right';
-export type DecalShape = 'circle' | 'rect' | 'text';
+export type DecalShape = 'circle' | 'rect' | 'text' | 'image';
+/**
+ * What a stripe follows. `apex` runs along each rail's apex line (the original stripe);
+ * `outline` runs around the whole planshape outline, tips included, so it is a border;
+ * `custom` is a hand-drawn line (the pinstripe tool), in board coordinates.
+ */
+export type StripeGuide = 'apex' | 'outline' | 'custom';
+
+export interface GraphicsPoint {
+  x: number;
+  y: number;
+}
 
 export interface Zone {
   enabled: boolean;
   color: string;
 }
 
-/** A band that follows the rail apex, `inset` cm in from it toward the stringer. */
+/**
+ * A band that follows a guide (see `StripeGuide`). For `apex` and `outline` it sits
+ * `inset` cm in from the guide; for `custom` it is drawn along `points` and `inset`
+ * and `rails` are ignored.
+ */
 export interface Stripe {
   id: string;
   side: GraphicsSide;
+  guide: StripeGuide;
   rails: StripeRails;
-  /** cm from the rail apex toward the stringer, on the plan view. */
+  /** cm from the guide toward the stringer, on the plan view. */
   inset: number;
   /** cm across. */
   width: number;
   color: string;
+  /** Percent, 0 (invisible) to 100. */
+  opacity: number;
+  /** `custom` only: the line's control points, board cm. Drawn as a smooth curve. */
+  points: GraphicsPoint[];
+  /** `custom` only: also draw the line reflected across the stringer. */
+  mirror: boolean;
 }
 
 export interface Decal {
@@ -46,6 +68,12 @@ export interface Decal {
   rotation: number;
   color: string;
   text: string;
+  /** Percent, 0 (invisible) to 100. */
+  opacity: number;
+  /** Mirror left to right (as seen looking at the face), before rotation. */
+  flipX: boolean;
+  /** `image` shape only: a `data:image/(png|jpeg|webp);base64,` URL, else ''. */
+  image: string;
 }
 
 export interface GraphicsSettings {
@@ -55,12 +83,25 @@ export interface GraphicsSettings {
   deck: Zone;
   bottom: Zone;
   rails: Zone;
+  /**
+   * How far the rail colour reaches around the rail, as the cosine of the surface angle
+   * from the plan view below which the surface counts as rail: larger = wider band.
+   */
+  railWidth: number;
   stripes: Stripe[];
   decals: Decal[];
 }
 
-export const MAX_STRIPES = 12;
+export const MAX_STRIPES = 16;
 export const MAX_DECALS = 24;
+/** Image decals carry their pixels in the document, so they are limited more tightly. */
+export const MAX_IMAGE_DECALS = 8;
+/** Longest accepted image data URL, characters (~1.5 MB of image). */
+export const MAX_IMAGE_CHARS = 2_000_000;
+export const MAX_PINLINE_POINTS = 200;
+export const DEFAULT_RAIL_WIDTH = 0.35;
+
+const IMAGE_URL = /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/]+=*$/;
 
 export const DEFAULT_GRAPHICS: GraphicsSettings = {
   enabled: false,
@@ -68,9 +109,41 @@ export const DEFAULT_GRAPHICS: GraphicsSettings = {
   deck: { enabled: false, color: '#f5f1e6' },
   bottom: { enabled: false, color: '#f5f1e6' },
   rails: { enabled: false, color: '#1f6fb2' },
+  railWidth: DEFAULT_RAIL_WIDTH,
   stripes: [],
   decals: [],
 };
+
+/** A stripe with every field set, from the few a caller cares about. */
+export const makeStripe = (p: Partial<Stripe> & Pick<Stripe, 'id'>): Stripe => ({
+  side: 'deck',
+  guide: 'apex',
+  rails: 'both',
+  inset: 3,
+  width: 2,
+  color: '#1f6fb2',
+  opacity: 100,
+  points: [],
+  mirror: false,
+  ...p,
+});
+
+/** A decal with every field set, from the few a caller cares about. */
+export const makeDecal = (p: Partial<Decal> & Pick<Decal, 'id'>): Decal => ({
+  side: 'deck',
+  shape: 'circle',
+  x: 90,
+  y: 0,
+  size: 10,
+  aspect: 1,
+  rotation: 0,
+  color: '#d62828',
+  text: '',
+  opacity: 100,
+  flipX: false,
+  image: '',
+  ...p,
+});
 
 const HEX = /^#[0-9a-fA-F]{6}$/;
 const color = (v: unknown, fallback: string): string =>
@@ -98,26 +171,54 @@ export function sanitizeGraphics(raw: unknown): GraphicsSettings {
     for (const item of o.stripes) {
       if (!item || typeof item !== 'object') continue;
       const s = item as Record<string, unknown>;
+      const guide = oneOf<StripeGuide>(s.guide, ['apex', 'outline', 'custom'], 'apex');
+      const points: GraphicsPoint[] = [];
+      if (guide === 'custom' && Array.isArray(s.points)) {
+        for (const q of s.points) {
+          if (!q || typeof q !== 'object') continue;
+          const r = q as Record<string, unknown>;
+          if (typeof r.x !== 'number' || typeof r.y !== 'number') continue;
+          if (!Number.isFinite(r.x) || !Number.isFinite(r.y)) continue;
+          points.push({ x: num(r.x, 0, -1000, 1000), y: num(r.y, 0, -500, 500) });
+          if (points.length >= MAX_PINLINE_POINTS) break;
+        }
+      }
+      // A hand-drawn line with fewer than two points draws nothing: drop it.
+      if (guide === 'custom' && points.length < 2) continue;
       stripes.push({
         id: id(s.id, `s${stripes.length + 1}`),
         side: oneOf(s.side, ['deck', 'bottom'], 'deck'),
+        guide,
         rails: oneOf(s.rails, ['both', 'left', 'right'], 'both'),
         inset: num(s.inset, 3, 0, 60),
         width: num(s.width, 2, 0.1, 30),
         color: color(s.color, '#ffffff'),
+        opacity: num(s.opacity, 100, 0, 100),
+        points,
+        mirror: guide === 'custom' ? bool(s.mirror, false) : false,
       });
       if (stripes.length >= MAX_STRIPES) break;
     }
   }
   const decals: Decal[] = [];
+  let images = 0;
   if (Array.isArray(o.decals)) {
     for (const item of o.decals) {
       if (!item || typeof item !== 'object') continue;
       const s = item as Record<string, unknown>;
+      const shape = oneOf<DecalShape>(s.shape, ['circle', 'rect', 'text', 'image'], 'circle');
+      let image = '';
+      if (shape === 'image') {
+        // Only an inline, bounded, raster data URL is accepted: nothing is ever fetched.
+        if (typeof s.image !== 'string' || s.image.length > MAX_IMAGE_CHARS) continue;
+        if (!IMAGE_URL.test(s.image) || images >= MAX_IMAGE_DECALS) continue;
+        image = s.image;
+        images++;
+      }
       decals.push({
         id: id(s.id, `d${decals.length + 1}`),
         side: oneOf(s.side, ['deck', 'bottom'], 'deck'),
-        shape: oneOf(s.shape, ['circle', 'rect', 'text'], 'circle'),
+        shape,
         x: num(s.x, 90, -1000, 1000),
         y: num(s.y, 0, -500, 500),
         size: num(s.size, 10, 0.5, 300),
@@ -125,6 +226,9 @@ export function sanitizeGraphics(raw: unknown): GraphicsSettings {
         rotation: num(s.rotation, 0, -360, 360),
         color: color(s.color, '#d62828'),
         text: typeof s.text === 'string' ? s.text.slice(0, 40) : '',
+        opacity: num(s.opacity, 100, 0, 100),
+        flipX: bool(s.flipX, false),
+        image,
       });
       if (decals.length >= MAX_DECALS) break;
     }
@@ -135,6 +239,7 @@ export function sanitizeGraphics(raw: unknown): GraphicsSettings {
     deck: zone(o.deck, d.deck),
     bottom: zone(o.bottom, d.bottom),
     rails: zone(o.rails, d.rails),
+    railWidth: num(o.railWidth, d.railWidth, 0.05, 0.85),
     stripes,
     decals,
   };
@@ -144,7 +249,10 @@ export function sanitizeGraphics(raw: unknown): GraphicsSettings {
 export const GRAPHICS_PRESETS: readonly {
   id: string;
   label: string;
-  make: () => Pick<GraphicsSettings, 'deck' | 'bottom' | 'rails' | 'stripes' | 'decals'>;
+  make: () => Pick<
+    GraphicsSettings,
+    'deck' | 'bottom' | 'rails' | 'railWidth' | 'stripes' | 'decals'
+  >;
 }[] = [
   {
     id: 'clear',
@@ -153,6 +261,7 @@ export const GRAPHICS_PRESETS: readonly {
       deck: { ...DEFAULT_GRAPHICS.deck },
       bottom: { ...DEFAULT_GRAPHICS.bottom },
       rails: { ...DEFAULT_GRAPHICS.rails },
+      railWidth: DEFAULT_RAIL_WIDTH,
       stripes: [],
       decals: [],
     }),
@@ -164,9 +273,10 @@ export const GRAPHICS_PRESETS: readonly {
       deck: { enabled: true, color: '#f5f1e6' },
       bottom: { enabled: true, color: '#f5f1e6' },
       rails: { enabled: false, color: '#1f6fb2' },
+      railWidth: DEFAULT_RAIL_WIDTH,
       stripes: [
-        { id: 's1', side: 'deck', rails: 'both', inset: 2, width: 2.5, color: '#1f6fb2' },
-        { id: 's2', side: 'deck', rails: 'both', inset: 5.5, width: 1, color: '#d62828' },
+        makeStripe({ id: 's1', inset: 2, width: 2.5, color: '#1f6fb2' }),
+        makeStripe({ id: 's2', inset: 5.5, width: 1, color: '#d62828' }),
       ],
       decals: [],
     }),
@@ -178,7 +288,23 @@ export const GRAPHICS_PRESETS: readonly {
       deck: { enabled: true, color: '#fdfdfb' },
       bottom: { enabled: true, color: '#fdfdfb' },
       rails: { enabled: true, color: '#0b3c5d' },
+      railWidth: DEFAULT_RAIL_WIDTH,
       stripes: [],
+      decals: [],
+    }),
+  },
+  {
+    id: 'border-pinline',
+    label: 'Border and pinline',
+    make: () => ({
+      deck: { enabled: true, color: '#f4e9d2' },
+      bottom: { enabled: true, color: '#f4e9d2' },
+      rails: { enabled: false, color: '#1f6fb2' },
+      railWidth: DEFAULT_RAIL_WIDTH,
+      stripes: [
+        makeStripe({ id: 's1', guide: 'outline', inset: 2.5, width: 2, color: '#0b3c5d' }),
+        makeStripe({ id: 's2', guide: 'outline', inset: 5.5, width: 0.4, color: '#d62828' }),
+      ],
       decals: [],
     }),
   },
@@ -189,24 +315,22 @@ export const GRAPHICS_PRESETS: readonly {
       deck: { enabled: true, color: '#f4e9d2' },
       bottom: { enabled: true, color: '#f4e9d2' },
       rails: { enabled: false, color: '#1f6fb2' },
-      stripes: [{ id: 's1', side: 'deck', rails: 'both', inset: 3, width: 1.5, color: '#e76f51' }],
-      decals: [
-        {
-          id: 'd1',
-          side: 'deck',
-          shape: 'circle',
-          x: 120,
-          y: 0,
-          size: 14,
-          aspect: 1,
-          rotation: 0,
-          color: '#e76f51',
-          text: '',
-        },
-      ],
+      railWidth: DEFAULT_RAIL_WIDTH,
+      stripes: [makeStripe({ id: 's1', inset: 3, width: 1.5, color: '#e76f51' })],
+      decals: [makeDecal({ id: 'd1', x: 120, size: 14, color: '#e76f51' })],
     }),
   },
 ];
+
+/**
+ * The design without the pixels of its image decals, for places that cannot carry them
+ * (a share link is a URL). An image decal with no image draws nothing, so it is dropped
+ * rather than kept as an empty placeholder.
+ */
+export const withoutImages = (g: GraphicsSettings): GraphicsSettings =>
+  g.decals.some((d) => d.shape === 'image')
+    ? { ...g, decals: g.decals.filter((d) => d.shape !== 'image') }
+    : g;
 
 /** True when the design is indistinguishable from an empty one (nothing to save). */
 export const isDefaultGraphics = (g: GraphicsSettings): boolean =>

@@ -38,7 +38,6 @@ import { SelectedPointEditor, SelectedRefPointEditor } from './ControlPointInspe
 import { boardStore } from './store';
 import type { EditorSettings } from './settings';
 import { useIsCoarsePointer } from './useMediaQuery';
-import { graphicsStore, useGraphics } from './graphics-store';
 import {
   ANALYSIS_3D,
   RAIL_SIDES,
@@ -52,7 +51,7 @@ import {
 export type EditorKind = 'outline' | 'rocker' | 'crossSection';
 /** What a single pane can show — one of the 2D editors or the 3D surface. */
 export type SplitPaneKind = EditorKind | '3d';
-export type View = 'quad' | 'split' | EditorKind | '3d';
+export type View = 'quad' | 'split' | EditorKind | '3d' | 'graphics';
 
 /** The panes a split half can be pointed at, in picker order. */
 export const SPLIT_PANE_KINDS: readonly SplitPaneKind[] = [
@@ -93,7 +92,7 @@ export interface ViewTier {
  */
 export const isViewAvailable = (view: View, { isPhone, isDesktop }: ViewTier): boolean => {
   if (view === 'quad') return !isPhone;
-  if (view === 'split') return isDesktop;
+  if (view === 'split' || view === 'graphics') return isDesktop;
   return true;
 };
 
@@ -415,6 +414,7 @@ export function ThreeDControls({
   settings,
   onChange,
   onCameraPreset,
+  onOpenGraphics,
   compact = false,
   analysisDisabledReason,
   units,
@@ -427,10 +427,11 @@ export function ThreeDControls({
   onChange: (patch: Partial<View3DSettings>) => void;
   /** Fly the 3D camera to a preset; omitted, the sightline buttons are not drawn. */
   onCameraPreset?: (preset: CameraPresetId) => void;
+  /** Switch to the Graphics view; omitted, the Graphics button is not drawn. */
+  onOpenGraphics?: () => void;
   compact?: boolean;
 }) {
   const set = onChange;
-  const graphics = useGraphics();
   return (
     <div className="flex flex-wrap items-center gap-1">
       <div className="flex gap-1">
@@ -488,15 +489,16 @@ export function ThreeDControls({
       >
         Skeleton
       </Button>
-      <Button
-        size="sm"
-        variant={graphics.open ? 'secondary' : 'ghost'}
-        onClick={() => graphicsStore.setOpen(!graphics.open)}
-        title="Design colours, rail stripes and decals on the board (looks only)"
-        aria-pressed={graphics.open}
-      >
-        Graphics
-      </Button>
+      {onOpenGraphics && (
+        <Button
+          size="sm"
+          variant="ghost"
+          onClick={onOpenGraphics}
+          title="Open the Graphics designer: colours, stripes, pinlines, decals and images (looks only)"
+        >
+          Graphics
+        </Button>
+      )}
       <ShapingLinesMenu
         settings={settings.shapingLines}
         onChange={(shapingLines) => set({ shapingLines })}

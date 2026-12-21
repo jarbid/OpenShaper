@@ -73,7 +73,8 @@ import { useHullBox } from './use-hull-box';
 import { Navigation, type NavCommand, type NavMode, type NavState } from './Navigation';
 import type { Box, Insets, V3 } from './navigation';
 import { Ghost3D } from './Ghost3D';
-import { paintGraphicsSide } from './graphics-paint';
+import { graphicsTexturePx, paintGraphicsSide } from './graphics-paint';
+import { onDecalImageLoaded } from './graphics-images';
 import {
   applyGraphicsZones,
   createGraphicsMaterial,
@@ -608,16 +609,21 @@ function GraphicsOverlay({
     invalidate();
   }, [material, settings, rect, centre, invalidate]);
 
+  // A decoded image decal arriving is a reason to paint again.
+  const [imageTick, setImageTick] = useState(0);
+  useEffect(() => onDecalImageLoaded(() => setImageTick((t) => t + 1)), []);
+
   const paintKey = JSON.stringify([settings.stripes, settings.decals]);
   useEffect(() => {
     if (!settings.enabled || typeof document === 'undefined') return;
-    const deck = paintGraphicsSide(settledBoard, settings, 'deck', rect);
-    const bottom = paintGraphicsSide(settledBoard, settings, 'bottom', rect);
+    const px = graphicsTexturePx();
+    const deck = paintGraphicsSide(settledBoard, settings, 'deck', rect, undefined, px);
+    const bottom = paintGraphicsSide(settledBoard, settings, 'bottom', rect, undefined, px);
     setGraphicsTextures(material, deck, bottom);
     invalidate();
     // `paintKey` stands in for the stripes and decals; zones need no repaint.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [material, settledBoard, paintKey, rect, settings.enabled, invalidate]);
+  }, [material, settledBoard, paintKey, imageTick, rect, settings.enabled, invalidate]);
 
   return <mesh geometry={geometry} material={material} visible={visible} renderOrder={1} />;
 }

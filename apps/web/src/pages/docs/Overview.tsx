@@ -95,7 +95,7 @@ export default function DocsOverview() {
             Ghost boards, saved versions, layer visibility and 3D navigation.
           </Term>
           <Term name={<Link to="/docs/graphics">Graphics designer</Link>}>
-            Colour zones, rail stripes and decals.
+            Colours, rail stripes, borders, pinlines, logos and artwork images.
           </Term>
           <Term name={<Link to="/docs/construction">Construction templates</Link>}>
             Hollow wood strip, cutting lists, nesting.

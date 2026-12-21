@@ -31,18 +31,28 @@ describe('the split view tab', () => {
   it('is offered on a desktop', () => {
     setTier('desktop');
     render(<App />);
-    expect(tabNames()).toEqual(['Quad', 'Outline', 'Rocker', 'Cross-section', '3D', 'Split']);
+    expect(tabNames()).toEqual([
+      'Quad',
+      'Outline',
+      'Rocker',
+      'Cross-section',
+      '3D',
+      'Split',
+      'Graphics',
+    ]);
   });
 
   it('is withheld on a tablet and on a phone', () => {
     setTier('tablet');
     const tablet = render(<App />);
     expect(tabNames()).not.toContain('Split');
+    expect(tabNames()).not.toContain('Graphics');
     tablet.unmount();
 
     setTier('phone');
     render(<App />);
     expect(tabNames()).not.toContain('Split');
+    expect(tabNames()).not.toContain('Graphics');
   });
 
   it('renders Outline over Rocker by default', () => {

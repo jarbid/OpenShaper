@@ -67,6 +67,7 @@ export const VIEW_KEYS: readonly { key: string; view: View; label: string; tabLa
   // *and* numbers the keys, so giving Split the place its kinship with Quad
   // suggests would renumber four bindings people already have in their hands.
   { key: '6', view: 'split', label: 'Split view', tabLabel: 'Split' },
+  { key: '7', view: 'graphics', label: 'Graphics view', tabLabel: 'Graphics' },
 ];
 
 export const SHORTCUTS: readonly Shortcut[] = [

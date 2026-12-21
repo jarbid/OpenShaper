@@ -1,7 +1,7 @@
 # Graphics designer — a layered paint-and-artwork mode
 
-Status: **proposal, not implemented.** Agreed in a design interview; the open
-questions at the end need an owner decision before step 1 starts.
+Status: **MVP built** (see "MVP as built" below); the rest is a proposal. Agreed in a
+design interview; the open questions at the end still need an owner decision.
 
 Today's designer (`apps/web/src/GraphicsPanel.tsx`, model in
 `packages/kernel/src/graphics.ts`, paint in `packages/render3d/src/graphics-paint.ts`)
@@ -9,6 +9,39 @@ is a side panel in the 3D view: three flat colour zones, up to 12 rail-following
 stripes and up to 24 decals (circle, rect, text). It has no gradients, masks, brushes,
 image mapping, per-element alpha or undo. This document replaces it with a dedicated
 **Graphics** layout mode.
+
+## MVP as built
+
+The first slice extends the existing `GraphicsSettings` model rather than introducing the
+layer stack. It covers: decals and logos with opacity, an image mapped over the board,
+rail colour and width, stripes, borders and the pinline tool, in a dedicated Graphics
+view (flat deck/bottom canvas + live 3D) with its own undo.
+
+Where it differs from this document, and why:
+
+- **Not a layer stack yet.** Stripes, borders and pinlines paint first, then decals and
+  images over them, in list order. There is no per-item blend mode and no reordering, so an
+  image decal always covers stripes. This is the next thing to fix.
+- **Image storage.** Images are downscaled (max 1024 px, WebP, alpha kept; SVG is
+  rasterised on import) and stored as data URLs **inside the design in the board file**,
+  capped at 8 images and ~2 MB of text each. The IndexedDB working copy, flattened-image
+  export and locked-base-layer behaviour of the Storage section are not built; they only
+  matter once raster painting exists.
+- **Share links drop image decals** (`withoutImages`), so a link stays short.
+- **Mapping.** Plan-view projection as designed; the rail strip is not built, so nothing
+  is drawn on the rail itself (the shader hides decals and stripes there and shows the rail
+  colour). `railWidth` controls how far round the rail that colour reaches.
+- **Borders** are the set of points whose distance to the planshape outline lies in
+  `[inset, inset + width]`, drawn as a clipped stroke minus a narrower one, so corners are
+  round and an offset curve can never fold over itself near the tips.
+- **Pinlines** are Catmull-Rom curves through hand-placed points, optionally mirrored across
+  the stringer. Brush, airbrush, masks, tape lines and the swatch/asset libraries are not
+  built.
+- **Undo** is a separate in-memory stack in `graphics-store.ts` holding whole designs
+  (unchanged parts are shared), coalescing rapid edits to one item into one step.
+- **Texture resolution** rose from 2048 to 4096 px along the board (about 20 px/cm on a
+  190 cm board); touch devices keep 2048.
+- The old floating panel is gone: the 3D toolbar's Graphics button opens the Graphics view.
 
 ## Goals
 

@@ -26,6 +26,7 @@
  * running byte cap so a small compressed payload cannot expand into a large
  * allocation.
  */
+import { withoutImages } from '@openshaper/kernel';
 import type { BezierBoard, GraphicsSettings, RefPoints } from '@openshaper/kernel';
 import { readBoardJson, writeBoardJson, type ReadBoardJsonResult } from './board-json';
 
@@ -197,7 +198,9 @@ export async function encodeShareFragment(
   graphics?: GraphicsSettings,
 ): Promise<string> {
   requireCodec();
-  const bytes = new TextEncoder().encode(writeBoardJson(b, metadata, referencePoints, graphics));
+  const bytes = new TextEncoder().encode(
+    writeBoardJson(b, metadata, referencePoints, graphics && withoutImages(graphics)),
+  );
   const gzipped = await pump(bytes, new CompressionStream('gzip'));
   return `${SHARE_ENVELOPE_VERSION}.${toBase64Url(gzipped)}`;
 }

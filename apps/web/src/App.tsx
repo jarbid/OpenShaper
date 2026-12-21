@@ -150,7 +150,7 @@ import { longitudinalFor, type MeasurementAxis } from './longitudinal';
 import { DEFAULT_VIEW_3D } from './view3d-settings';
 import { AnalysisHud } from './AnalysisHud';
 import { NavBar } from './NavBar';
-import { GraphicsPanel } from './GraphicsPanel';
+import { GraphicsView } from './GraphicsView';
 import { graphicsStore, useGraphics } from './graphics-store';
 import { measureInsets, navHud } from './nav-hud';
 import { analysisHud } from './analysis-hud';
@@ -492,6 +492,8 @@ function AppShell() {
     },
     [isPhone, isDesktop],
   );
+
+  const openGraphics = isDesktop ? () => selectView('graphics') : undefined;
 
   // A short viewport (a phone held landscape) starts with the sheet out of the
   // way: its 112px peek is more than a quarter of the screen there, and the
@@ -1668,7 +1670,6 @@ function AppShell() {
         initialCamera={liveViewState.current.camera3d}
         onCameraChange={onCameraChange}
       />
-      <GraphicsPanel units={units} length={board ? getLength(board) : 190} />
       <NavBar
         navMode={view3d.navMode}
         inertia={view3d.inertia}
@@ -1737,6 +1738,7 @@ function AppShell() {
               settings={view3d}
               onChange={patchView3d}
               onCameraPreset={flyCamera}
+              onOpenGraphics={openGraphics}
               compact
             />
           </ViewPaneHeader>
@@ -2008,6 +2010,15 @@ function AppShell() {
                 />,
               )}
             </div>
+          ) : view === 'graphics' ? (
+            board ? (
+              <GraphicsView
+                board={board}
+                units={units}
+                length={getLength(board)}
+                threeDPane={threeDPane}
+              />
+            ) : null
           ) : view === '3d' ? (
             <Panel className="flex h-full flex-col">
               <ViewPaneHeader className="flex items-center justify-between gap-3">
@@ -2023,6 +2034,7 @@ function AppShell() {
                   settings={view3d}
                   onChange={patchView3d}
                   onCameraPreset={flyCamera}
+                  onOpenGraphics={openGraphics}
                 />
               </ViewPaneHeader>
               <PanelBody className="min-h-0 flex-1 p-0">{threeDPane}</PanelBody>
@@ -2033,7 +2045,7 @@ function AppShell() {
         </div>
 
         {/* Desktop: sidebar beside the viewport. Compact: it moves into a bottom sheet. */}
-        {isDesktop && sidebarFor(true)}
+        {isDesktop && view !== 'graphics' && sidebarFor(true)}
       </div>
 
       {!isDesktop && (

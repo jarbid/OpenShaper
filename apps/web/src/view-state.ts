@@ -112,7 +112,15 @@ export const DEFAULT_VIEW_STATE: ViewState = {
   sidebar: DEFAULT_SIDEBAR_STATE,
 };
 
-const VIEWS: readonly View[] = ['quad', 'split', 'outline', 'rocker', 'crossSection', '3d'];
+const VIEWS: readonly View[] = [
+  'quad',
+  'split',
+  'outline',
+  'rocker',
+  'crossSection',
+  '3d',
+  'graphics',
+];
 const KINDS: readonly EditorKind[] = ['outline', 'rocker', 'crossSection'];
 
 const isFiniteNum = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
