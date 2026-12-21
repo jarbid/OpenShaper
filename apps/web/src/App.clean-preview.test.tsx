@@ -8,6 +8,7 @@
 import 'fake-indexeddb/auto';
 import * as kernel from '@openshaper/kernel';
 import type { Board3DViewProps } from '@openshaper/render3d';
+import { toAsymmetric } from '@openshaper/store/rails';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { beforeAll, beforeEach, expect, it, vi } from 'vitest';
 import { App } from './App';
@@ -65,8 +66,9 @@ const expectNoOldSurface = () => {
 const files: Record<string, string> = {};
 beforeAll(async () => {
   const core = await import('./workers/nurbs-core');
-  for (const name of ['Shortboard', 'Fish shortboard'])
+  for (const name of ['Shortboard', 'Swallow shortboard'])
     files[name] = core.railsToText(await templateRails(name));
+  files.Asymmetric = core.railsToText(toAsymmetric(await templateRails('Shortboard')));
 }, 60_000);
 
 beforeEach(async () => {
@@ -129,19 +131,26 @@ function askForEverything() {
   }
 }
 
-it('a board it builds: the view and the volume are the new surface’s', async () => {
-  await open('Shortboard', 'ready');
-  expect(badge().dataset.engine).toBe('clean');
-  expect(views.at(-1)).toMatchObject({ surfaceOnly: true });
-  await waitFor(() => expect(views.at(-1)!.surface).not.toBeNull());
-  await waitFor(() => expect(volume()).toContain('27.4L'));
-  askForEverything();
-  await waitFor(() => expect(badge().dataset.behind).toBeUndefined(), { timeout: 30_000 });
-  expectNoOldSurface();
-}, 90_000);
+it.each([
+  ['Shortboard', '27.4L'],
+  ['Swallow shortboard', '27.7L'],
+])(
+  '%s: the view and the volume are the new surface’s',
+  async (name, litres) => {
+    await open(name, 'ready');
+    expect(badge().dataset.engine).toBe('clean');
+    expect(views.at(-1)).toMatchObject({ surfaceOnly: true });
+    await waitFor(() => expect(views.at(-1)!.surface).not.toBeNull());
+    await waitFor(() => expect(volume()).toContain(litres));
+    askForEverything();
+    await waitFor(() => expect(badge().dataset.behind).toBeUndefined(), { timeout: 30_000 });
+    expectNoOldSurface();
+  },
+  90_000,
+);
 
 it('a board it refuses: no surface, no volume, the reason, and the current engine a click away', async () => {
-  await open('Fish shortboard', 'failed');
+  await open('Asymmetric', 'failed');
   expect(badge().dataset.showing).toBe('none');
   expect(views.at(-1)).toMatchObject({ surfaceOnly: true, surface: null });
   expect(volume()).toContain('—');

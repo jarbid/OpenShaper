@@ -8,12 +8,12 @@ Goal, unchanged: the faces in the Patches view (deck, bottom, rail, tail edge, c
 
 **Where it stands**
 
-| Slice  | State                                                                                                                                                                                                              |
-| ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| L1, L2 | Done. `packages/board2/src/clean/`, hash unchanged. Builds take 1.1 to 1.7 s, after a faster outline reading                                                                                                       |
-| L3     | Done: `/app?engine=clean`. UI in `live-engine-ui.md`                                                                                                                                                               |
-| L5     | Next, before L4: the owner asked for fish and concave tails (2026-12-21)                                                                                                                                           |
-| L4     | After L5. Adds one finding: the Shortboard builds at 3% either way in length, width and thickness, and folds near the nose at the gallery's smallest and largest sizes. The nose corner stays 0.8 cm at every size |
+| Slice  | State                                                                                                                                                                                                                                                                                         |
+| ------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| L1, L2 | Done. `packages/board2/src/clean/`, hash unchanged. Builds take 1.1 to 1.7 s, after a faster outline reading                                                                                                                                                                                  |
+| L3     | Done: `/app?engine=clean`. UI in `live-engine-ui.md`                                                                                                                                                                                                                                          |
+| L5     | Done, before L4 (owner, 2026-12-21): swallow, fish and crescent tails build in the preview. Method and results in `clean-notch.md`. A bat tail is not in it                                                                                                                                   |
+| L4     | Next. Two findings: the nose corner's seam gets worse with a deep tail notch (`clean-notch.md` 6), and the Shortboard builds at 3% either way in length, width and thickness, and folds near the nose at the gallery's smallest and largest sizes. The nose corner stays 0.8 cm at every size |
 
 ## 1. Review
 

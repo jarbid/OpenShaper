@@ -109,6 +109,16 @@ export const CHANNEL_CRITERION = {
   sampleSpacing: 0.03,
 } as const;
 
+/** The panels of a notched tail (notch.ts; docs/design/clean-notch.md). Construction constants, not tolerances. */
+export const NOTCH = {
+  /** The plan heading of a panel's own foot at its tail corner, radians: half way from along the rail to straight across. */
+  heading: (-3 * Math.PI) / 4,
+  /** The panels' lines ease into the notch over this many notch depths (they fold on the stringer below about 2.4). */
+  blend: 3,
+  /** A span of the ring is halved at most this many times where the seam's angle asks for it. */
+  halvings: 2,
+} as const;
+
 /** The fold test's guards (folds.ts). */
 export const FOLD = {
   /** `|Su x Sv|` below this is a pole: no normal there, the sample is skipped and counted. */

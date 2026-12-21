@@ -9,9 +9,9 @@
  */
 import { createScratch, surfaceEvalInto } from '@openshaper/geom';
 import { DISPLAY, GUARD } from './budget';
-import { halfNet, trianglesOf } from './mesh';
+import { halfNet, panelTriangles, trianglesOf } from './mesh';
 import type { Net } from './mesh';
-import { footOf } from './surface';
+import { footOf } from './seam';
 import type { CleanSurface } from './surface';
 
 /** The plus half as one connected set of triangles: where parts meet they share a vertex. */
@@ -32,7 +32,7 @@ function halfOf(c: CleanSurface): Half {
   const n = halfNet(c);
   const nets = [n.ring, n.deck, n.bottom];
   const nv = n.ring.vs.length;
-  const counts = nets.map((q) => q.us.length * q.vs.length);
+  const counts = nets.map((q) => q.k1.length);
   const base = [0, counts[0]!, counts[0]! + counts[1]!];
   const total = base[2]! + counts[2]!;
   const net = new Uint8Array(total);
@@ -47,24 +47,23 @@ function halfOf(c: CleanSurface): Half {
     }
   });
   // a panel's edge is the ring's column foot: one vertex
-  for (const [k, row] of [
-    [1, 0],
-    [2, nv - 1],
+  for (const [k, row, edge] of [
+    [1, 0, n.edge.deck],
+    [2, nv - 1, n.edge.bottom],
   ] as const)
-    n.edge.forEach(([iu, iw], i) => {
-      same[base[k]! + iu * nets[k]!.vs.length + iw] = i * nv + row;
+    edge.forEach((v, i) => {
+      same[base[k]! + v] = i * nv + row;
     });
   const tris: number[] = [];
-  nets.forEach((q, k) => {
-    // half a panel: w in [0, 1/2]
-    const rows = [0, k === 0 ? q.vs.length - 1 : (q.vs.length - 1) / 2] as const;
-    trianglesOf(
-      q,
-      true,
-      (a, b, d) => tris.push(same[base[k]! + a]!, same[base[k]! + b]!, same[base[k]! + d]!),
-      rows,
-    );
-  });
+  const put =
+    (k: number) =>
+    (a: number, b: number, d: number): void => {
+      tris.push(same[base[k]! + a]!, same[base[k]! + b]!, same[base[k]! + d]!);
+    };
+  trianglesOf(n.ring, true, put(0));
+  // half a panel: w in [0, 1/2]
+  panelTriangles(n.deck, true, put(1), true);
+  panelTriangles(n.bottom, true, put(2), true);
   const out: Half = { nets, net, at, x, tris: Uint32Array.from(tris) };
   halves.set(c, out);
   return out;
@@ -75,11 +74,12 @@ const ROUNDS = 60;
 
 /**
  * The half section at x as a polyline `[y0, z0, y1, z1, ...]` from the bottom's stringer point round the
- * rail to the deck's (board coordinates, plus side). `x` is held `DISPLAY.endInset` inside the ends.
+ * rail to the deck's (board coordinates, plus side). Behind the bottom of a notch it is the loop round the
+ * plus tip, from the wall and back to it. `x` is held `DISPLAY.endInset` inside the ends.
  */
 export function sectionClean(c: CleanSurface, x: number): number[] {
   const h = halfOf(c);
-  const X = Math.min(c.length - DISPLAY.endInset, Math.max(DISPLAY.endInset, x));
+  const X = Math.min(c.length - DISPLAY.endInset, Math.max(c.start + DISPLAY.endInset, x));
   const sc = createScratch({ maxDegree: 3, maxDerivs: 1 });
   const p = new Float64Array(3);
   // the parameters of a vertex on the net of a triangle: a shared vertex is the ring's, and the panel has its own
@@ -87,18 +87,15 @@ export function sectionClean(c: CleanSurface, x: number): number[] {
   const total = h.x.length;
   const above = (v: number): boolean => h.x[v]! > X;
   const nets = h.nets;
-  const nv = nets[0]!.vs.length;
   const point = (a: number, b: number): { y: number; z: number; to: number[] } => {
     // both ends on one net: a triangle of a panel may have ring vertices, whose edge is then the ring's own row
     const k = Math.max(h.net[a]!, h.net[b]!);
     const uv = (v: number): readonly [number, number] => {
       const q = nets[h.net[v]!]!;
       const i = h.at[v]!;
-      const w = q.vs.length;
-      if (h.net[v] === k) return [q.us[Math.floor(i / w)]!, q.vs[i % w]!];
+      if (h.net[v] === k) return [q.par[2 * i]!, q.par[2 * i + 1]!];
       // the ring's foot seen from the panel
-      const F = k === 1 ? c.parts.deck : c.parts.bottom;
-      return footOf(F, nets[0]!.us[Math.floor(i / nv)]!);
+      return footOf(k === 1 ? c.parts.deck : c.parts.bottom, q.par[2 * i]!);
     };
     const A = uv(a);
     const B = uv(b);
@@ -146,20 +143,32 @@ export function sectionClean(c: CleanSurface, x: number): number[] {
   }
   // the half's open edges lie on the stringer: the section's two ends are its points with one neighbour
   const tips = [...crossings].filter(([, q]) => q.to.length === 1);
-  if (tips.length !== 2)
+  if (tips.length !== 2 && tips.length !== 0)
     throw new Error(`the section at ${X.toFixed(2)} cm is not one curve (${tips.length} ends)`);
   tips.sort((a, b) => a[1].z - b[1].z);
-  const out: number[] = [];
+  let start = tips[0]?.[0];
   let from = -1;
-  let key = tips[0]![0];
-  for (;;) {
+  if (start === undefined) {
+    // behind the notch: a loop round one tip, from the wall's innermost point, the bottom first
+    start = [...crossings].reduce((m, q) => (q[1].y < m[1].y ? q : m))[0];
+    const [a, b] = crossings.get(start)!.to as [number, number];
+    from = crossings.get(a)!.z < crossings.get(b)!.z ? b : a;
+  }
+  const out: number[] = [];
+  let count = 0;
+  for (let key = start; ; ) {
     const q = crossings.get(key)!;
     out.push(q.y, q.z);
+    count++;
     const next = q.to.find((k) => k !== from);
-    if (next === undefined) return out;
+    if (next === undefined || (key === start && count > 1)) break;
     from = key;
     key = next;
   }
+  // a fish's walls may be cut twice: then the loop walked is not the whole section
+  if (count - (tips.length === 0 ? 1 : 0) !== crossings.size)
+    throw new Error(`the section at ${X.toFixed(2)} cm is in more than one piece`);
+  return out;
 }
 
 /** `count` points of a polyline `[a, b, ...]` at even lengths from its start to its end (`count >= 2`). */

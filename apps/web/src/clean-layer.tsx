@@ -143,9 +143,9 @@ export function CleanInfo({ state, units }: { state: ViewerState; units: LengthU
         </dl>
       )}
       <p className="mt-1 text-muted-foreground">
-        Not in the preview yet: fish and swallow tails, bottom features, left and right sides that
-        differ, exports, and the stringer, section, apex and volume distribution overlays. Saving
-        keeps your curves as always.
+        Not in the preview yet: bottom features, left and right sides that differ, exports, and the
+        stringer, section, apex and volume distribution overlays. Saving keeps your curves as
+        always.
       </p>
     </div>
   );

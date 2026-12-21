@@ -5,6 +5,7 @@
  * board it refuses is a refusal with its reason.
  */
 import * as board2 from '@openshaper/board2';
+import { toAsymmetric } from '@openshaper/store/rails';
 import type { RailsBoard } from '@openshaper/board2';
 import * as clean from '@openshaper/board2/clean';
 import { swallowBoard } from '@openshaper/board2/testing';
@@ -60,9 +61,11 @@ const expectNoOtherEngine = () => {
 
 let shortboard: RailsBoard;
 let fish: RailsBoard;
+let asymmetric: RailsBoard;
 beforeAll(async () => {
   shortboard = await templateRails('Shortboard');
   fish = await templateRails('Fish shortboard');
+  asymmetric = toAsymmetric(shortboard);
 }, 60_000);
 
 beforeEach(() => {
@@ -123,12 +126,27 @@ describe('a job of the new engine', () => {
   });
 });
 
+describe('a fish', () => {
+  it('is drawn, cut and measured from its own surface, the tail edge a part of its own', () => {
+    const out = meshDocument(arrived(fish), null, OPTIONS);
+    if (!out.ok) throw new Error(out.error);
+    expect(out.mesh.patch!.includes(PATCH.tailEdge)).toBe(true);
+    expect(out.summary.volume).toBeCloseTo(28_026, -2);
+    // a section behind the notch's bottom goes round one tip, and never reaches the stringer
+    const cut = probeDocument(arrived(fish), [3], 'clean');
+    if (!cut.ok) throw new Error(cut.error);
+    expect(Math.min(...cut.probes[0]!.plus.filter((_, i) => i % 2 === 0))).toBeGreaterThan(1);
+    expect(vi.mocked(clean.buildClean)).toHaveBeenCalledTimes(1);
+    expectNoOtherEngine();
+  });
+});
+
 describe('a board the new engine refuses', () => {
   it('is a refusal with its reason, from every kind of request, and nothing stands in for it', () => {
-    const out = meshDocument(arrived(fish), null, OPTIONS);
-    expect(out).toMatchObject({ ok: false, issues: [{ code: 'notched-tail', severity: 'error' }] });
-    expect(probeDocument(arrived(fish), [90], 'clean').ok).toBe(false);
-    expect(measureDocument(arrived(fish), 'clean').ok).toBe(false);
+    const out = meshDocument(arrived(asymmetric), null, OPTIONS);
+    expect(out).toMatchObject({ ok: false, issues: [{ code: 'asymmetric', severity: 'error' }] });
+    expect(probeDocument(arrived(asymmetric), [90], 'clean').ok).toBe(false);
+    expect(measureDocument(arrived(asymmetric), 'clean').ok).toBe(false);
     expect(vi.mocked(clean.buildClean)).toHaveBeenCalledTimes(1);
     expectNoOtherEngine();
   });

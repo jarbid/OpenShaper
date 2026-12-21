@@ -3,7 +3,12 @@
  * The new engine as the app uses it. The oracles are closed forms (a board whose volume, area and sections
  * are known) and the surface itself: everything drawn or measured must be on it.
  */
-import { clampedBasis, surfaceFromHomogeneous, surfacePoint } from '@openshaper/geom';
+import {
+  clampedBasis,
+  surfaceDerivatives,
+  surfaceFromHomogeneous,
+  surfacePoint,
+} from '@openshaper/geom';
 import { describe, expect, it } from 'vitest';
 import { studyBoard } from '../study/test-support/boards';
 import type { RailsBoard } from '../trim/board';
@@ -11,6 +16,7 @@ import { CLEAN_BUDGET } from './budget';
 import { buildClean, CLEAN_FACE, measureClean, meshClean, probeClean, sectionClean } from './index';
 import type { CleanSurface } from './index';
 import { integrateFaces } from './measure';
+import { footOf, seamSamples } from './seam';
 
 const plain = (b: RailsBoard): RailsBoard => ({ ...b, features: [] });
 const built = (b: RailsBoard): CleanSurface => {
@@ -20,6 +26,8 @@ const built = (b: RailsBoard): CleanSurface => {
 };
 
 const shortboard = built(plain(studyBoard('shortboard')));
+const fish = built(plain(studyBoard('fish-shortboard')));
+const swallow = built(plain(studyBoard('swallow-shortboard')));
 
 describe('the surfaces', () => {
   it('are one per element, named as a shaper names them', () => {
@@ -51,32 +59,38 @@ describe('the mesh', () => {
     m.positions[3 * i + 2]!,
   ];
 
-  it('has no crack and no overlap: every edge is shared by two triangles running opposite ways', () => {
-    // vertices are told apart by place alone, not by the mesh's own bookkeeping
-    const key = (i: number): string =>
-      p(i)
-        .map((v) => (v === 0 ? 0 : v))
-        .join(',');
-    const ids = new Map<string, number>();
-    const id = Array.from({ length: m.vertexCount }, (_, i) => {
-      const k = key(i);
-      if (!ids.has(k)) ids.set(k, ids.size);
-      return ids.get(k)!;
-    });
-    const edges = new Map<number, number>();
-    for (let t = 0; t < m.indices.length; t += 3) {
-      const v = [0, 1, 2].map((q) => id[m.indices[t + q]!]!);
-      for (let q = 0; q < 3; q++) {
-        const [a, b] = [v[q]!, v[(q + 1) % 3]!];
-        expect(a).not.toBe(b);
-        const k = Math.min(a, b) * ids.size + Math.max(a, b);
-        edges.set(k, (edges.get(k) ?? 0) + (a < b ? 1 : -1));
+  it.each([
+    ['the Shortboard', shortboard],
+    ['the Fish', fish],
+    ['the Swallow', swallow],
+  ])(
+    'has no crack and no overlap on %s: every edge has two triangles, running opposite ways',
+    (_, c) => {
+      const m = meshClean(c);
+      // vertices are told apart by place alone, not by the mesh's own bookkeeping
+      const key = (i: number): string =>
+        [0, 1, 2].map((q) => m.positions[3 * i + q]! || 0).join(',');
+      const ids = new Map<string, number>();
+      const id = Array.from({ length: m.vertexCount }, (_, i) => {
+        const k = key(i);
+        if (!ids.has(k)) ids.set(k, ids.size);
+        return ids.get(k)!;
+      });
+      const edges = new Map<number, number>();
+      for (let t = 0; t < m.indices.length; t += 3) {
+        const v = [0, 1, 2].map((q) => id[m.indices[t + q]!]!);
+        for (let q = 0; q < 3; q++) {
+          const [a, b] = [v[q]!, v[(q + 1) % 3]!];
+          expect(a).not.toBe(b);
+          const k = Math.min(a, b) * ids.size + Math.max(a, b);
+          edges.set(k, (edges.get(k) ?? 0) + (a < b ? 1 : -1));
+        }
       }
-    }
-    expect([...edges.values()].filter((n) => n !== 0)).toEqual([]);
-    // one closed surface with no holes through it
-    expect(ids.size - edges.size + m.indices.length / 3).toBe(2);
-  });
+      expect([...edges.values()].filter((n) => n !== 0)).toEqual([]);
+      // one closed surface with no holes through it
+      expect(ids.size - edges.size + m.indices.length / 3).toBe(2);
+    },
+  );
 
   it('has unit normals that agree with its triangles, but for slivers at the nose fillet', () => {
     // a panel's corner is a straight angle, so within `cornerZone` of one its cells are slivers whose
@@ -170,17 +184,22 @@ describe('a section', () => {
     }
   });
 
-  it('adds up to the volume along the board', () => {
+  it.each([
+    ['the Shortboard', shortboard],
+    ['the Fish', fish],
+    ['the Swallow', swallow],
+  ])('adds up to the volume along %s', (_, c) => {
     // twice the half section's area, summed along the board: the volume by another road
     const n = 400;
+    const long = c.length - c.start;
     let v = 0;
     for (let k = 0; k < n; k++) {
-      const s = sectionClean(shortboard, ((k + 0.5) * shortboard.length) / n);
+      const s = sectionClean(c, c.start + ((k + 0.5) * long) / n);
       let a = 0;
       for (let i = 0; i + 3 < s.length; i += 2) a += s[i]! * s[i + 3]! - s[i + 2]! * s[i + 1]!;
-      v += (a * shortboard.length) / n;
+      v += (a * long) / n;
     }
-    const exact = measureClean(shortboard).volume;
+    const exact = measureClean(c).volume;
     expect(Math.abs(v - exact) / exact).toBeLessThan(0.001);
   });
 
@@ -191,6 +210,92 @@ describe('a section', () => {
     expect(Math.abs(s[1]!)).toBeLessThan(CLEAN_BUDGET.curveFit);
     const ys = s.filter((_, i) => i % 2 === 0);
     expect(ys.indexOf(Math.max(...ys))).toBe(32);
+  });
+});
+
+describe('a notched tail', () => {
+  const headingAt = (c: CleanSurface, v: number, s: number): number => {
+    const d = surfaceDerivatives(c.parts.ring.band, s, v, 1).Su;
+    return (Math.atan2(d.y, d.x) * 180) / Math.PI;
+  };
+
+  it('has a tail edge of its own either side of the crotch, and panels that end on it untrimmed', () => {
+    expect(fish.faces.map((f) => f.name)).toEqual([
+      'deck',
+      'bottom',
+      'nose fillet',
+      'rail +',
+      'rail -',
+      'wing-tip fillet +',
+      'wing-tip fillet -',
+      'notch wall +',
+      'notch wall -',
+      'crotch fillet',
+    ]);
+    const kinds = (name: string) => fish.faces.find((f) => f.name === name)!.kind;
+    expect([kinds('notch wall +'), kinds('crotch fillet')]).toEqual(['tailEdge', 'corner']);
+    const m = measureClean(fish);
+    expect(m.open / m.surfaceArea).toBeLessThan(1e-12);
+  });
+
+  it.each([
+    ['the Fish', fish],
+    ['the Swallow', swallow],
+    // its rail has turned past the corner's heading before the tip's fillet starts
+    ['a fish whose rail flares in at the tail', built(plain(studyBoard('fish')))],
+  ])('puts each panel’s corner on %s where its own foot last heads 135 degrees', (_, c) => {
+    const { deck, bottom, ring } = c.parts;
+    expect(deck.sT).not.toBe(bottom.sT);
+    for (const F of [deck, bottom]) {
+      expect(headingAt(c, F.vFoot, F.sT)).toBeCloseTo(-135, 6);
+      // all of the tail edge heads to the notch's side of it: the panel cannot fold at the corner
+      for (const s of new Set(ring.band.u.knots))
+        if (s > F.sT) expect(headingAt(c, F.vFoot, s)).toBeGreaterThan(-135);
+    }
+  });
+
+  it('meets the ring round the notch within the smoothness budget', () => {
+    for (const c of [fish, swallow])
+      for (const F of [c.parts.deck, c.parts.bottom])
+        for (const q of seamSamples(c.parts.ring.band, F, F.sT))
+          expect(q.degrees).toBeLessThan(CLEAN_BUDGET.g1Degrees);
+  });
+
+  it('keeps the shaper’s thickness out to the tips', () => {
+    // at the panels' own edge, round each tip: a deck and a bottom as far apart as the authored ones
+    for (const c of [fish, swallow]) {
+      const { deck, bottom, section } = c.parts;
+      for (const [F, which] of [
+        [deck, 'deck'],
+        [bottom, 'bottom'],
+      ] as const)
+        for (let k = 0; k <= 40; k++) {
+          const s = F.sT - 0.02 + (k / 40) * 0.03;
+          const q = surfacePoint(F.surface, ...footOf(F, s));
+          expect(Math.abs(q.z - section.height(which, q.x, q.y))).toBeLessThan(
+            CLEAN_BUDGET.endThickness,
+          );
+        }
+    }
+  });
+
+  it('is cut as a loop round one tip behind the notch, and across the stringer in front of it', () => {
+    const { sT, vFoot } = swallow.parts.deck;
+    const notch = surfacePoint(swallow.parts.ring.band, 1, 2).x;
+    expect(sT).toBeLessThan(1);
+    expect(vFoot).toBe(1);
+    const loop = sectionClean(swallow, 0.5 * notch);
+    expect(loop.slice(-2)).toEqual(loop.slice(0, 2));
+    expect(Math.min(...loop.filter((_, i) => i % 2 === 0))).toBeGreaterThan(1);
+    const across = sectionClean(swallow, notch + 2);
+    expect(across[0]).toBeCloseTo(0, 9);
+    expect(across[across.length - 2]).toBeCloseTo(0, 9);
+  });
+
+  it('starts where its rounded tips do, which is short of the corner the shaper drew', () => {
+    expect(swallow.start).toBeGreaterThan(0.1);
+    expect(shortboard.start).toBeCloseTo(0, 5);
+    expect(sectionClean(swallow, 0).length).toBeGreaterThan(8);
   });
 });
 
@@ -228,7 +333,6 @@ describe('a board it cannot build', () => {
   const unbuilt = (b: RailsBoard): boolean => !buildClean(b).ok;
 
   it('is refused by name, before the work', () => {
-    expect(code(plain(studyBoard('fish')))).toBe('notched-tail');
     expect(code(plain(studyBoard('asymmetric')))).toBe('asymmetric');
     const fish = studyBoard('fish').features;
     expect(fish.length).toBeGreaterThan(0);

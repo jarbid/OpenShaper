@@ -6,7 +6,8 @@
  * 1. The outline loop's plus half ({@link halfLoopOf}) and the authored numbers along it (`nativeSource`).
  * 2. The design curves on one shared knot vector ({@link constructionOf}).
  * 3. The ring: rails, corner fillets, tail edge and nose fillet as one cubic strip round the outline (`ringOf`).
- * 4. The deck and the bottom: one untrimmed surface each, on the ring's own foot curves (`heightsOf`).
+ * 4. The deck and the bottom: one untrimmed surface each, on the ring's own foot curves (`heightsOf`;
+ *    round the notch of a fish or a swallow, `notchPanels`).
  *
  * Continuity: C2 along the ring in its own parameter and G2 across the apex; the deck and the bottom meet
  * the ring exactly in position and in tangent plane at the collocation points (the angle between them is
@@ -14,7 +15,7 @@
  * (`clean-guard.test.ts`).
  */
 import { curveLength } from '@openshaper/geom';
-import type { ClampedBasis, NurbsCurve } from '@openshaper/geom';
+import type { ClampedBasis, NurbsCurve, NurbsSurface } from '@openshaper/geom';
 import type { RailsBoard } from '../trim/board';
 import { CLEAN_BUDGET, GUARD } from './budget';
 import {
@@ -29,7 +30,7 @@ import {
 } from './curves';
 import type { LawName } from './curves';
 import { heightsOf } from './heights';
-import type { Heights } from './heights';
+import type { Heights, HeightsOptions } from './heights';
 import { acrossOf, builderOf, controlsOf } from './net';
 import type { Builder, Design, PanelAt } from './net';
 import {
@@ -40,8 +41,10 @@ import {
   ringLayout,
   ringOf,
   skirtPanel,
+  stretchesOf,
 } from './ring';
 import type { HalfLoop, Ring } from './ring';
+import { isNotched, notchPanels } from './notch';
 import { nativeSource, OUTLINE_SPACING, RING_RAIL, sectionOf } from './source';
 import type { ProbeSource, Section } from './source';
 
@@ -196,24 +199,12 @@ export interface CleanParts {
   readonly bottom: Heights;
 }
 
-/**
- * Builds `board`'s surface (module comment). Throws with the reason on a board it cannot build.
- * `onOutline` is shown the outline first, and stops the build there (null) by answering false.
- */
-export function compileClean(
-  board: RailsBoard,
-  o: CompileCleanOptions & { readonly onOutline: (half: HalfLoop) => boolean },
-): CleanParts | null;
-export function compileClean(board: RailsBoard, o?: CompileCleanOptions): CleanParts;
-export function compileClean(
-  board: RailsBoard,
-  o: CompileCleanOptions & { readonly onOutline?: (half: HalfLoop) => boolean } = {},
-): CleanParts | null {
+/** Builds `board`'s surface (module comment). Throws with the reason on a board it cannot build. */
+export function compileClean(board: RailsBoard, o: CompileCleanOptions = {}): CleanParts {
   const st = o.stage ?? noStage;
   const spacing = o.spacing ?? OUTLINE_SPACING;
   const { gs, railTs, tuckTs } = RING_LINES;
   const half = st('outline', () => halfLoopOf(board, spacing, RING_RAIL));
-  if (o.onOutline !== undefined && !o.onOutline(half)) return null;
   const panelAt = skirtPanel(RING_SKIRT);
   const src = st('authored samples', () =>
     nativeSource(board, {
@@ -243,22 +234,31 @@ export function compileClean(
   );
   const section = sectionOf(board, 0, Math.max(...half.dense.x));
   const halfLength = curveLength(pb.O).value;
-  const fill = (which: 'deck' | 'bottom'): Heights => {
+  const fill = (
+    which: 'deck' | 'bottom',
+    band: NurbsSurface,
+    tail: Pick<HeightsOptions, 'tailCorner' | 'tailBlend'> = {},
+  ): Heights => {
     const height = (x: number, y: number): number => section.height(which, x, y);
-    return heightsOf(ring.band, pb.O, {
+    return heightsOf(band, pb.O, {
       which,
       gs,
       height,
       halfLength,
       across: lawGradient(height),
+      ...tail,
     });
   };
+  if (isNotched(stretchesOf(half))) {
+    const { band, deck, bottom } = st('notched panels', () => notchPanels(ring.band, fill));
+    return { half, section, pb, ring: { ...ring, band }, deck, bottom };
+  }
   return {
     half,
     section,
     pb,
     ring,
-    deck: st('deck', () => fill('deck')),
-    bottom: st('bottom', () => fill('bottom')),
+    deck: st('deck', () => fill('deck', ring.band)),
+    bottom: st('bottom', () => fill('bottom', ring.band)),
   };
 }

@@ -9,13 +9,13 @@
 import { createScratch, curveLength, surfaceEvalInto } from '@openshaper/geom';
 import type { NurbsSurface } from '@openshaper/geom';
 import type { RailsBoard } from '../trim/board';
-import { CLEAN_BUDGET } from './budget';
 import { compileClean } from './build';
 import type { CleanParts, CompileCleanOptions } from './build';
 import { fillFolds, foldGrid, foldScan } from './folds';
 import type { Heights } from './heights';
 import { ringFaces, stretchesOf } from './ring';
 import type { Stretch, StretchKind } from './ring';
+import { seamSamples } from './seam';
 
 /** What a face is to a shaper. A tail edge is a wall that runs across the stringer. */
 export type CleanFaceKind = 'deck' | 'bottom' | 'rail' | 'tailEdge' | 'corner' | 'nose';
@@ -51,7 +51,11 @@ export interface CleanSurface {
   readonly parts: CleanParts;
   readonly stretches: readonly Stretch[];
   readonly faces: readonly CleanFace[];
-  /** The board's length, cm: its surface runs over x in [0, length]. */
+  /**
+   * Where the board starts and ends, cm: its surface runs over x in [start, length]. A tip's rounding stops
+   * short of the corner the shaper drew at x = 0, so a sharp swallow starts a little way in.
+   */
+  readonly start: number;
   readonly length: number;
   readonly report: CleanReport;
 }
@@ -61,7 +65,6 @@ export type CleanRefusal =
   | 'asymmetric'
   | 'own-right-rails'
   | 'bottom-features'
-  | 'notched-tail'
   | 'rail-edge-angles'
   | 'folded'
   | 'failed';
@@ -94,10 +97,6 @@ function unsupported(board: RailsBoard): CleanResult | null {
   return null;
 }
 
-/** The notch's own stretches: a crotch, or a wall that does not cross the stringer. */
-const notched = (stretches: readonly Stretch[]): boolean =>
-  stretches.some((s) => s.kind === 'crotch' || (s.kind === 'wall' && s.s1 < 1));
-
 const KIND: Record<StretchKind, CleanFaceKind> = {
   nose: 'nose',
   rail: 'rail',
@@ -122,57 +121,12 @@ const midOf = (S: NurbsSurface): [number, number] => [
   0.25 * S.v.domain[0] + 0.75 * S.v.domain[1],
 ];
 
-/** Where the ring's s lands on a fill's edge: (u, w) on the plus side (w <= 1/2). */
-export function footOf(F: Pick<Heights, 'sN' | 'sT'>, s: number): readonly [number, number] {
-  if (s < F.sN) return [F.sN, (1 - s / F.sN) / 2];
-  if (s > F.sT) return [F.sT, (s - F.sT) / (2 * (1 - F.sT))];
-  return [s, 0];
-}
-
-/** Samples per span of the ring's knots at which a seam's angle is read: between the collocation points as well as on them. */
-const SEAM_SAMPLES = 8;
-
-/** The panels' angle to the ring along both feet, outside `cornerZone` of the panels' corners. */
+/** The panels' worst angle to the ring along both feet. */
 function readSeams(p: CleanParts): SeamReading {
-  const sc = createScratch({ maxDegree: 3, maxDerivs: 1 });
-  const a = new Float64Array(9);
-  const b = new Float64Array(9);
-  const normal = (d: Float64Array): [number, number, number] => {
-    const n: [number, number, number] = [
-      d[4]! * d[8]! - d[5]! * d[7]!,
-      d[5]! * d[6]! - d[3]! * d[8]!,
-      d[3]! * d[7]! - d[4]! * d[6]!,
-    ];
-    const l = Math.hypot(...n);
-    return [n[0] / l, n[1] / l, n[2] / l];
-  };
-  const knots = [...new Set(p.ring.band.u.knots)];
   let worst: SeamReading = { degrees: 0, x: 0, y: 0 };
-  for (const F of [p.deck, p.bottom]) {
-    const corners = [F.sN, F.sT].map((s) => {
-      surfaceEvalInto(p.ring.band, s, F.vFoot, 0, a, 0, sc);
-      return [a[0]!, a[1]!] as const;
-    });
-    for (let k = 0; k + 1 < knots.length; k++) {
-      for (let q = 0; q < SEAM_SAMPLES; q++) {
-        const s = knots[k]! + ((knots[k + 1]! - knots[k]!) * (q + 0.5)) / SEAM_SAMPLES;
-        surfaceEvalInto(p.ring.band, s, F.vFoot, 1, a, 0, sc);
-        const [x, y] = [a[0]!, a[1]!];
-        if (corners.some((c) => Math.hypot(x - c[0], y - c[1]) < CLEAN_BUDGET.cornerZone)) continue;
-        surfaceEvalInto(F.surface, ...footOf(F, s), 1, b, 0, sc);
-        const n = normal(a);
-        const m = normal(b);
-        const cross = Math.hypot(
-          n[1] * m[2] - n[2] * m[1],
-          n[2] * m[0] - n[0] * m[2],
-          n[0] * m[1] - n[1] * m[0],
-        );
-        // the two surfaces' parameters may run in opposite senses, so the angle is between the planes
-        const degrees = (Math.asin(Math.min(1, cross)) * 180) / Math.PI;
-        if (degrees > worst.degrees) worst = { degrees, x, y };
-      }
-    }
-  }
+  for (const F of [p.deck, p.bottom])
+    for (const { degrees, x, y } of seamSamples(p.ring.band, F))
+      if (degrees > worst.degrees) worst = { degrees, x, y };
   return worst;
 }
 
@@ -193,21 +147,8 @@ export function buildClean(
     return v;
   };
   try {
-    // the plan map of a notched tail is not built here yet: say so before the work, from the outline alone
-    let stretches: Stretch[] = [];
-    const parts = compileClean(board, {
-      ...o,
-      stage,
-      onOutline: (half) => {
-        stretches = stretchesOf(half);
-        return !notched(stretches);
-      },
-    });
-    if (parts === null)
-      return refuse(
-        'notched-tail',
-        'The new engine does not build fish and swallow tails in the editor yet.',
-      );
+    const parts = compileClean(board, { ...o, stage });
+    const stretches = stretchesOf(parts.half);
     const { ring, deck, bottom } = parts;
     const halfLength = curveLength(parts.pb.O).value;
     const placeAt = (s: number): string => {
@@ -261,6 +202,7 @@ export function buildClean(
         parts,
         stretches,
         faces,
+        start: Math.min(...parts.half.dense.x),
         length: Math.max(...parts.half.dense.x),
         report: {
           seam,

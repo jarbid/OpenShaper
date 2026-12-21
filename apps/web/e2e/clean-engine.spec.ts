@@ -1,3 +1,4 @@
+import { fileURLToPath } from 'node:url';
 import { expect, test, type Page } from '@playwright/test';
 import { editorReady } from './helpers';
 import {
@@ -20,6 +21,14 @@ import {
  */
 const ready = (page: Page, engine: string) =>
   expect(badge(page)).toHaveAttribute('data-engine', engine, { timeout: 60_000 });
+
+/** A board the new engine does not build yet. */
+const ASYMMETRIC = fileURLToPath(
+  new URL(
+    '../../../packages/store/src/rails/test-support/fixtures/asymmetric.board',
+    import.meta.url,
+  ),
+);
 
 const openBoard = async (page: Page, name: string) => {
   await menu(page, 'File').click();
@@ -86,14 +95,26 @@ test.describe('the new geometry engine’s preview', () => {
     expect(errors).toEqual([]);
   });
 
-  test('draws nothing for a board it refuses, and says why', async ({ page }) => {
+  test('builds a fish', async ({ page }) => {
     const errors = trackErrors(page);
     await page.goto('/app?engine=clean');
     await editorReady(page);
     await ready(page, 'clean');
     await openBoard(page, 'Fish shortboard');
+    await expect(page.getByTestId('clean-readout')).toContainText('28.0L', { timeout: 30_000 });
+    await expect(badge(page)).toHaveAttribute('data-showing', 'nurbs');
+    await expect(page.getByTestId('clean-empty')).toHaveCount(0);
+    expect(errors).toEqual([]);
+  });
+
+  test('draws nothing for a board it refuses, and says why', async ({ page }) => {
+    const errors = trackErrors(page);
+    await page.goto('/app?engine=clean');
+    await editorReady(page);
+    await ready(page, 'clean');
+    await page.locator('input[type=file]').first().setInputFiles(ASYMMETRIC);
     await expect(list(page)).toBeVisible();
-    await expect(page.getByTestId('clean-empty')).toContainText('fish and swallow tails');
+    await expect(page.getByTestId('clean-empty')).toContainText('asymmetric boards');
     await expect(badge(page)).toHaveAttribute('data-showing', 'none');
     expect(await colours(page)).toBe(1); // the pane's background and nothing else
 

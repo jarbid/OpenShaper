@@ -425,13 +425,15 @@ describe('with the new engine offered', () => {
     const f = fakeViewer({
       ...VIEWER_IDLE,
       phase: 'failed',
-      error: 'The new engine does not build fish tails yet.',
-      issues: [{ code: 'notched-tail', severity: 'error', message: 'x' }],
+      error: 'The new engine does not build asymmetric boards yet.',
+      issues: [{ code: 'asymmetric', severity: 'error', message: 'x' }],
     });
     mount(f.viewer, on, onSurface);
     expect(onSurface).toHaveBeenLastCalledWith(null);
     expect(screen.getByTestId('nurbs-badge').getAttribute('data-showing')).toBe('none');
-    expect(screen.getByTestId('clean-empty').textContent).toContain('does not build fish tails');
+    expect(screen.getByTestId('clean-empty').textContent).toContain(
+      'does not build asymmetric boards',
+    );
     fireEvent.click(screen.getByRole('button', { name: 'Board build details' }));
     expect(screen.getByTestId('nurbs-layer').textContent).not.toMatch(/classic/i);
   });
