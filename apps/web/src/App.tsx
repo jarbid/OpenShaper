@@ -62,12 +62,14 @@ import {
 import {
   decideImport,
   downloadBoard,
+  downloadBlob,
   downloadBrd,
   downloadPdf1to1,
   downloadRailBands,
   downloadStep,
   exportBoard,
   openBoardFile,
+  slugifyName,
   sourceExtension,
   type BoardMeta,
   type ExportFormat,
@@ -1252,7 +1254,43 @@ function AppShell() {
   // filled in.
   const stepSupport = board ? stepExportSupport(board) : null;
 
+  // FR-16: PNG from an independent offscreen renderer, so the on-screen view (and its
+  // quality tier) is untouched. Transparent background, fixed views.
+  const exportImage = (view: 'top' | 'bottom' | 'side', label: string) => {
+    if (!board) return;
+    // Loaded on demand: render3d (and three.js) stay out of the main bundle.
+    void import('@openshaper/render3d')
+      .then((m) =>
+        m.renderBoardImage(board, {
+          view,
+          width: 2400,
+          height: view === 'side' ? 600 : 900,
+          transparent: true,
+          color: view3d.color,
+        }),
+      )
+      .then((blob) => downloadBlob(blob, `${slugifyName(meta.model)}-${label}.png`))
+      .catch((err) => {
+        console.error('Image export failed', err);
+        setToast('Could not render the image.');
+      });
+  };
   const exportMenu: MenuItem[] = [
+    {
+      kind: 'submenu',
+      label: 'Image (PNG, transparent)',
+      disabled: !board,
+      items: [
+        { kind: 'action', label: 'Deck view', onSelect: () => exportImage('top', 'deck') },
+        { kind: 'action', label: 'Bottom view', onSelect: () => exportImage('bottom', 'bottom') },
+        {
+          kind: 'action',
+          label: 'Rocker (side) view',
+          onSelect: () => exportImage('side', 'rocker'),
+        },
+      ],
+    },
+    { kind: 'separator' },
     ...(
       [
         ['stl', 'STL'],

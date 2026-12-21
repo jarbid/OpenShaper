@@ -8,7 +8,7 @@ import {
   type MeshValidity,
 } from '@openshaper/kernel';
 import type { BoardState } from '@openshaper/store';
-import { GizmoHelper, OrbitControls } from '@react-three/drei';
+import { AdaptiveDpr, GizmoHelper, OrbitControls } from '@react-three/drei';
 import { Canvas, useFrame, useThree, type ThreeEvent } from '@react-three/fiber';
 import {
   memo,
@@ -723,6 +723,7 @@ export function Board3DView({
           far: span * 50,
         }}
       >
+        <AdaptiveDpr pixelated />
         <OrthographicFit span={span} />
         <RigExposure preset={lighting} />
         <StudioEnvironment preset={lighting} />

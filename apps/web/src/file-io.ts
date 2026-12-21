@@ -78,6 +78,10 @@ function download(data: BlobPart, filename: string, type: string): void {
   setTimeout(() => URL.revokeObjectURL(url), REVOKE_AFTER_MS);
 }
 
+/** Save an in-memory file (e.g. a rendered PNG) through the browser's download. */
+export const downloadBlob = (blob: Blob, filename: string): void =>
+  download(blob, filename, blob.type);
+
 /** Editable board info (designer/model/etc.), stored in the .board.json metadata. */
 export interface BoardMeta {
   designer?: string;

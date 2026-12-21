@@ -36,3 +36,4 @@ export { RefPoints3D, refPointMarks, type RefPointMark } from './RefPoints3D';
 export { guideLines, type GuideLine, type GuideLines } from './guide-lines';
 export { useBoardOffset, type BoardPlacement } from './use-board-offset';
 export { STUDIO_RIGS } from './studio-presets';
+export { renderBoardImage, type ImageView, type RenderImageOptions } from './render-image';
