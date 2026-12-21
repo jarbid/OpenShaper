@@ -7,6 +7,7 @@
  * from the outline and ends vertical at the apex. Seven numbers say which rail it is, and
  * they are the numbers a shaper already has words for.
  */
+import type { RailLawsAlong } from './keys';
 import { TRIM } from '../params';
 import { smoothAlong } from './loop';
 import type { Loop } from './loop';
@@ -81,4 +82,21 @@ export function railLaws(loop: Loop, recipeAt: (i: number) => RailRecipe): RailL
     laws.bottomEdge[i] = Math.tan(r.bottomEdge * rad);
   }
   return laws;
+}
+
+/** The rail at every sample of the loop: the plus side's laws where y >= 0, the minus side's elsewhere. */
+export function lawsFromKeys(loop: Loop, plus: RailLawsAlong, minus: RailLawsAlong): RailLaws {
+  return railLaws(loop, (i) => {
+    const l = loop.y[i]! >= 0 ? plus : minus;
+    const x = loop.x[i]!;
+    return {
+      band: l.band(x),
+      hardness: l.hardness(x),
+      tuck: l.tuck(x),
+      tuckShape: l.tuckShape(x),
+      bottomEdge: l.bottomEdge(x),
+      deckEdge: l.deckEdge(x),
+      apex: l.apex(x),
+    };
+  });
 }

@@ -24,7 +24,8 @@ import {
 import type { Board2Issue, Board2IssueCode, Board2Result, Chain } from '../types';
 import type { RailsBoard, RailKey, StationCurves } from './board';
 import { vertexCurvature } from './curvature';
-import { lawsFromKeys, railsAlong } from './keys';
+import { railsAlong } from './keys';
+import { lawsFromKeys } from './rails';
 import { buildLoft, loftPanels } from './loft';
 import type { CurveAt, PanelLoft } from './loft';
 import { buildLoop } from './loop';

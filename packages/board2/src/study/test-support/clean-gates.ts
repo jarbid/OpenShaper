@@ -8,6 +8,7 @@
  * row type. What a fill is read against (the authored panel, today's view mesh, the stations) is
  * clean-gates-authored.ts.
  */
+import { RING_FEET } from '../../clean/build';
 import { appendFileSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { boundaryContinuity, surfaceDerivatives, surfacePoint } from '@openshaper/geom';
@@ -243,7 +244,7 @@ export function foldsOf(
 }
 
 /** The device ring's options for runRing (the foot's tie and tangent): the ring every table here is read on. */
-export const DEVICE = { footTie: 'g1', footTangent: true } as const;
+export const DEVICE = RING_FEET;
 
 export interface GateRow {
   readonly name: string;

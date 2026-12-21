@@ -1,0 +1,166 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+/**
+ * The one tolerance budget of the clean surface (docs/design/clean-model.md,
+ * section 7). Every tolerance and numerical guard `src/clean/` uses is here, in cm unless stated, so the budget can be
+ * read, and argued with, in one place.
+ *
+ * The budget runs end to end:
+ *
+ * - **Import.** Each design curve is fitted once, from today's board, to `curveFit` (a length) or
+ *   `lawFit` (a dimensionless number: a conic's rho, the apex fraction, a slope, a contour
+ *   drop). A dimensionless law's tolerance is chosen so that its effect on the surface is under
+ *   `curveFit`: a rho or an apex fraction off by 1e-3 moves a rail point by at most about 1e-3
+ *   times the rail's height or band (under 3 cm), so 0.03 mm.
+ * - **Construction.** Exact: the across solve meets its lines to the solver's own constraint
+ *   tolerance (geom's `DEFAULT_TOLERANCES.constraint`), far below anything here.
+ * - **Continuity.** The plan's target for a seam that is not a designed crease: a tangent angle
+ *   of at most `g1Degrees`; curvature jumps are reported, not judged.
+ */
+
+export const CLEAN_BUDGET = {
+  /** Fit of a length-valued design curve (the outline, a height law, the band), cm: 0.05 mm. */
+  curveFit: 0.005,
+  /** Fit of a dimensionless law (rho, apex, slope, contour drop). */
+  lawFit: 1e-3,
+  /** The largest tangent angle at a seam that is not a designed crease, degrees (one-model-plan.md, section 7). */
+  g1Degrees: 0.05,
+  /**
+   * The factor by which the rail's speed on one side of its apex may differ from the other's
+   * (the ratio of the two sides' lines' chords over their steps in v, either way up) where the rail
+   * is held to be one C2 piece (docs/design/clean-reduced.md). Past it the body ends and the cap
+   * takes over. A rail held to ratio 1 folds on the Shortboard's tail where this ratio reaches
+   * about 4; the fish and the swallow never pass 1.6. A design margin of 2 on the first.
+   */
+  apexRatio: 2,
+  /**
+   * The radius (cm) round each fill corner within which the fill/ring seam's angle is reported,
+   * not gated (docs/design/clean-ends.md, sections 3.3 and 4): the corner is 180 degrees, G1 is
+   * exact at the point and approximate round it.
+   */
+  cornerZone: 1,
+  /**
+   * The fill's height against today's in the board's end zones (cm; docs/design/clean-ends.md,
+   * section 4): the acceptance reads it at 0.1 to 3 cm from the tail and 1 mm in from the outline.
+   * A study gate. Its extent along the board is not set here (section 7.7 reads it within the
+   * plan map's end blends); the body is held to `curveFit`.
+   */
+  endThickness: 0.03,
+} as const;
+
+/**
+ * The one-time conversion of a template or imported board to the clean surface
+ * (docs/design/one-time-conversion-plan.md, section 2). Owner-confirmed 2026-12-16:
+ * "0.3 cm max and 0.1 cm typical". It is a separate budget, not a loosening of CLEAN_BUDGET: the
+ * engine's own checks (joins, curvature, flips) keep CLEAN_BUDGET's G1/G2 limits.
+ */
+export const CONVERSION_BUDGET = {
+  /** Largest deviation of the converted surface from the original board anywhere, cm (3 mm). */
+  maxDeviation: 0.3,
+  /** Typical deviation (the 95th percentile of the samples), cm (1 mm). */
+  typicalDeviation: 0.1,
+} as const;
+
+/**
+ * The notch trim's two gates (docs/design/convert-features.md, section 4): the gap between a fill's notch edge and the
+ * ring's foot, and the angle between their tangent planes along it outside `cornerZone`. Proposed, owner call 8 pending
+ * (G1 with G2 reported, or extra rows for G2); a new export beside the others, so `CLEAN_BUDGET` and `CONVERSION_BUDGET` are unchanged.
+ */
+export const NOTCH_TRIM_BUDGET = {
+  /** Largest gap between the fill's notch edge and the ring's foot, cm (1e-4 cm = 1 micrometre). */
+  trimGap: 1e-4,
+  /** Largest tangent-plane angle across the notch edge outside `cornerZone`, degrees (`CLEAN_BUDGET.g1Degrees`'s value). */
+  trimDegrees: 0.05,
+} as const;
+
+/**
+ * PROPOSED, owner call 1 of docs/design/convert-features.md (section 7) is pending: the feature gate of the one-time
+ * conversion. Over a bottom feature's support, the converted bottom less the original (the authored panel plus the
+ * feature's own relief) is at most `share` times that feature's authored peak depth and at most `cm`. A separate
+ * budget: `CLEAN_BUDGET` and `CONVERSION_BUDGET` above are unchanged. `CONVERSION_BUDGET` alone cannot tell whether a
+ * feature survived: its depths (0.2 to 0.35 cm) are about its own 0.3 cm maximum.
+ */
+export const FEATURE_GATE = {
+  /** Largest miss as a share of the feature's authored peak depth. */
+  share: 0.1,
+  /** Largest miss, cm. */
+  cm: 0.03,
+} as const;
+
+/**
+ * Proposed, coordinator values pending owner review (docs/design/convert-decisions-1.md, sections A and D): the channel
+ * criterion of rung R1c. Per column across the feature band, the converted bottom is judged against the closed form's
+ * curvature `c_ref`, whose jump lines (a channel's edges, where the authored bump is C1 and not C2) are known analytically.
+ * The height gate (`FEATURE_GATE`) is read as well; none of the budgets above is changed.
+ */
+export const CHANNEL_CRITERION = {
+  /** Farther than `zoneSpans` W spans from every jump line: largest |c - c_ref|, 1/cm. */
+  awayCurvature: 0.5,
+  /** The same region: largest angle between the converted and the closed form's slope across, degrees. */
+  awaySlopeDegrees: 1,
+  /** Half width of the zone round a jump line, in W spans (local, in cm of y). */
+  zoneSpans: 2,
+  /** Inside the zone: largest slope wiggle, degrees (coordinator proposal, the owner left it to review). */
+  zoneSlopeDegrees: 7,
+  /** Inside the zone: largest height wiggle (the deviation less its straight trend across the zone), cm = 0.05 mm. */
+  zoneHeightCm: 0.005,
+  /** The W spacing the owner chose (cm of y). */
+  spacing: 0.1,
+  /** Largest sample spacing across the band the closed-form comparison assumes, cm. */
+  sampleSpacing: 0.03,
+} as const;
+
+/** The fold test's guards (folds.ts). */
+export const FOLD = {
+  /** `|Su x Sv|` below this is a pole: no normal there, the sample is skipped and counted. */
+  pole: 1e-14,
+  /** A panel's plan Jacobian has the wrong sign where the sine of its plan angle is below minus this. */
+  planSine: 1e-9,
+} as const;
+
+/**
+ * The construction's numerical guards: rounding slacks, difference steps and energies small enough not
+ * to show in the surface. None is a tolerance on the board's shape.
+ */
+export const GUARD = {
+  /** How far off the stringer the dense loop's first vertex may read, cm. */
+  onStringer: 1e-9,
+  /** Bending weight of every law fit (geom's scaled metric); its effect is reported by the held-out errors. */
+  lawBend: 1e-12,
+  /** Past 1 by this, so that a sample at s = 1 counts in the last knot span. */
+  spanEnd: 1e-12,
+  /** Two values of w this close are the same row. */
+  sameRow: 1e-12,
+  /** The slack (cm of arc) on the edges of a window along the outline, against rounding at its cut-off. */
+  windowSlack: 1e-9,
+  /** The step of the central differences that read a panel's gradient, cm. */
+  gradientStep: 1e-4,
+  /** A half width below this is the stringer (the panel's `u` is 0 there), cm. */
+  tipWidth: 1e-6,
+  /**
+   * The corner blocks' bending energy against their ties' least squares (geom's fair solver:
+   * stiffness 1 toward the ties' mean, this weight on the sheet's bending, parametric metric). A
+   * construction constant: the corner's G1 at the point is exact whatever it is.
+   */
+  cornerBend: 1e-6,
+  /** A section's point is on its plane when it is this close, cm (section.ts). */
+  onPlane: 1e-9,
+  /** The step in s when the corners' 45-degree points on the outline are looked for. */
+  cornerScan: 1e-3,
+} as const;
+
+/** How finely the surface is sampled to be drawn (mesh.ts). The surface itself does not depend on it. */
+export const DISPLAY = {
+  /** Largest step along the outline, cm. */
+  step: 1,
+  /** Largest turn of the outline between two samples, radians (4 degrees). */
+  turn: 0.07,
+  /** Steps across each half of the deck and the bottom, stringer to rail, besides the ends' own. */
+  acrossHalf: 24,
+  /** Rows of the rail from the deck's band edge to the apex, and from the apex to the tuck's edge. */
+  bandRows: 12,
+  tuckRows: 10,
+  /** A row of the deck closer to one the ends need than this share of a step is left out. */
+  crowd: 0.4,
+  /** A section asked for at the board's very end is taken this far in from it, cm: at the end itself it has no height. */
+  endInset: 0.01,
+} as const;

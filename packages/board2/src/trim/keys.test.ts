@@ -6,7 +6,8 @@
  */
 import { describe, expect, it } from 'vitest';
 import type { RailKey } from './board';
-import { lawsFromKeys, railsAlong } from './keys';
+import { railsAlong } from './keys';
+import { lawsFromKeys } from './rails';
 import type { RailLawsAlong } from './keys';
 import { buildLoop } from './loop';
 import type { Loop } from './loop';

@@ -15,7 +15,6 @@
  * in plan. Samples where `|Su x Sv|` is below 1e-14 (a pole, exactly) are skipped and counted.
  */
 import {
-  createScratch,
   curveDerivatives,
   curvePoint,
   makeCurve,
@@ -23,149 +22,16 @@ import {
   makeDofMap,
   prepareFairSolver,
   solveFairInto,
-  surfaceEvalGridInto,
   surfaceFromHomogeneous,
   surfacePoint,
 } from '@openshaper/geom';
 import type { DofRule, FairSolver, LinearConstraint, NurbsSurface } from '@openshaper/geom';
+import { foldGrid, foldScan } from '../../clean/folds';
+import type { FoldRange, FoldReading } from '../../clean/folds';
 import type { PanelAt } from './clean-net';
 
-/** The fold test's s grid: uniform plus geometric runs toward both tips, ascending. */
-export function foldGrid(): Float64Array {
-  const s = new Set<number>();
-  for (let q = 1; q < 2000; q++) s.add(q / 2000);
-  for (let q = 0; q <= 120; q++) {
-    const e = 10 ** (-7 + (6 * q) / 120);
-    s.add(e);
-    s.add(1 - e);
-  }
-  return Float64Array.from([...s].sort((a, b) => a - b));
-}
-
-export interface FoldRange {
-  readonly name: string;
-  readonly v0: number;
-  readonly v1: number;
-  /** Expected sign of the plan Jacobian on a panel; 0 for a rail range (not a height field). */
-  readonly planSign: -1 | 0 | 1;
-}
-
-export interface FoldReading {
-  readonly name: string;
-  readonly samples: number;
-  readonly skipped: number;
-  /** Samples whose plan Jacobian has the wrong sign (panels only). */
-  readonly planWrong: number;
-  /** Neighbouring sample pairs (along s or across v) whose normals are more than 90 degrees apart. */
-  readonly flips: number;
-  /** Isos (of the grid's s) on which the normal's z part changes sign across the range: the paper's scan. */
-  readonly mixedIsos: number;
-  /** The fold's reach: the largest s below 0.5 and the smallest s above 0.5 with any finding (NaN: none). */
-  readonly noseReach: number;
-  readonly tailReach: number;
-  /** The stretches of s (runs of neighbouring grid isos) holding a finding. */
-  readonly runs: readonly (readonly [number, number])[];
-}
-
-/** The fold test on `ranges` of `S` (module comment). */
-export function foldScan(
-  S: NurbsSurface,
-  ranges: readonly FoldRange[],
-  us: Float64Array = foldGrid(),
-): FoldReading[] {
-  const sc = createScratch({ maxDegree: 3, maxDerivs: 1 });
-  const NV = 121;
-  return ranges.map((r) => {
-    const vs = Float64Array.from({ length: NV }, (_, j) => r.v0 + ((r.v1 - r.v0) * j) / (NV - 1));
-    const out = new Float64Array(us.length * NV * 9);
-    surfaceEvalGridInto(S, us, vs, 1, out, sc);
-    const nrm = new Float64Array(us.length * NV * 3);
-    const ok = new Uint8Array(us.length * NV);
-    let skipped = 0;
-    let planWrong = 0;
-    let flips = 0;
-    let mixedIsos = 0;
-    let noseReach = NaN;
-    let tailReach = NaN;
-    const hit = new Uint8Array(us.length);
-    const mark = (s: number, i: number): void => {
-      hit[i] = 1;
-      if (s < 0.5) noseReach = Number.isNaN(noseReach) ? s : Math.max(noseReach, s);
-      else tailReach = Number.isNaN(tailReach) ? s : Math.min(tailReach, s);
-    };
-    for (let i = 0; i < us.length; i++) {
-      let pos = 0;
-      let neg = 0;
-      for (let j = 0; j < NV; j++) {
-        const o = (i * NV + j) * 9;
-        const ux = out[o + 3]!;
-        const uy = out[o + 4]!;
-        const uz = out[o + 5]!;
-        const vx = out[o + 6]!;
-        const vy = out[o + 7]!;
-        const vz = out[o + 8]!;
-        const nx = uy * vz - uz * vy;
-        const ny = uz * vx - ux * vz;
-        const nz = ux * vy - uy * vx;
-        const l = Math.hypot(nx, ny, nz);
-        const k = i * NV + j;
-        if (!(l > 1e-14)) {
-          skipped++;
-          continue;
-        }
-        ok[k] = 1;
-        nrm[3 * k] = nx / l;
-        nrm[3 * k + 1] = ny / l;
-        nrm[3 * k + 2] = nz / l;
-        if (nz > 0) pos++;
-        else if (nz < 0) neg++;
-        if (r.planSign !== 0) {
-          // sine of the plan angle between Su and Sv, signed
-          const sin = nz / (Math.hypot(ux, uy) * Math.hypot(vx, vy));
-          if (sin * r.planSign < -1e-9) {
-            planWrong++;
-            mark(us[i]!, i);
-          }
-        }
-      }
-      if (r.planSign !== 0 && pos > 0 && neg > 0) mixedIsos++;
-      for (let j = 0; j < NV; j++) {
-        const k = i * NV + j;
-        if (!ok[k]) continue;
-        const dot = (m: number): number =>
-          nrm[3 * k]! * nrm[3 * m]! +
-          nrm[3 * k + 1]! * nrm[3 * m + 1]! +
-          nrm[3 * k + 2]! * nrm[3 * m + 2]!;
-        if (j > 0 && ok[k - 1] && dot(k - 1) < 0) {
-          flips++;
-          mark(us[i]!, i);
-        }
-        if (i > 0 && ok[k - NV] && dot(k - NV) < 0) {
-          flips++;
-          mark(us[i]!, i);
-        }
-      }
-    }
-    const runs: [number, number][] = [];
-    for (let i = 0; i < us.length; i++) {
-      if (!hit[i]) continue;
-      const last = runs[runs.length - 1];
-      if (last !== undefined && hit[i - 1]) last[1] = us[i]!;
-      else runs.push([us[i]!, us[i]!]);
-    }
-    return {
-      name: r.name,
-      runs,
-      samples: us.length * NV,
-      skipped,
-      planWrong,
-      flips,
-      mixedIsos,
-      noseReach,
-      tailReach,
-    };
-  });
-}
+export { foldGrid, foldScan };
+export type { FoldRange, FoldReading };
 
 /** The four ranges across of a net with breaks at the band edge, apex and tuck edge. */
 export function rangesOf(vBe: number, vApex: number, vTe: number, vEnd: number): FoldRange[] {

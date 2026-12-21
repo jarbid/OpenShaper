@@ -306,6 +306,83 @@ function resample(d: Dense, spacingMax: number): Dense {
   return out;
 }
 
+/**
+ * The local feature size at every sample: the least `|q - p|^2 / (2 (q - p) . n)` over the loop's other
+ * samples q on the inward side of p, which is the radius of the disc that touches the loop at p and passes
+ * through q.
+ *
+ * The samples are taken in blocks with a bounding box each. No sample of a box can give less than the box's
+ * least distance squared over twice its greatest inward reach, so a box whose bound is past the best so far
+ * is skipped, and the result is the same number as a search of every pair. The nearest sample moves along
+ * the loop with p, so the last one found starts the next search.
+ */
+function featureSize(
+  x: Float64Array,
+  y: Float64Array,
+  nx: Float64Array,
+  ny: Float64Array,
+): Float64Array {
+  const n = x.length;
+  const B = TRIM.featureBlock;
+  const nb = Math.ceil(n / B);
+  const box = new Float64Array(4 * nb);
+  for (let b = 0; b < nb; b++) {
+    let x0 = Infinity;
+    let x1 = -Infinity;
+    let y0 = Infinity;
+    let y1 = -Infinity;
+    for (let j = b * B; j < Math.min(n, (b + 1) * B); j++) {
+      if (x[j]! < x0) x0 = x[j]!;
+      if (x[j]! > x1) x1 = x[j]!;
+      if (y[j]! < y0) y0 = y[j]!;
+      if (y[j]! > y1) y1 = y[j]!;
+    }
+    box[4 * b] = x0;
+    box[4 * b + 1] = x1;
+    box[4 * b + 2] = y0;
+    box[4 * b + 3] = y1;
+  }
+  const lfs = new Float64Array(n);
+  let near = 0;
+  for (let i = 0; i < n; i++) {
+    const px = x[i]!;
+    const py = y[i]!;
+    const mx = nx[i]!;
+    const my = ny[i]!;
+    let size: number = TRIM.featureCap;
+    const from = Math.floor(near / B);
+    for (let q = 0; q < nb; q++) {
+      const b = (from + q) % nb;
+      const x0 = box[4 * b]! - px;
+      const x1 = box[4 * b + 1]! - px;
+      const y0 = box[4 * b + 2]! - py;
+      const y1 = box[4 * b + 3]! - py;
+      const reach = Math.max(x0 * mx, x1 * mx) + Math.max(y0 * my, y1 * my);
+      if (reach <= 0) continue;
+      const gx = x0 > 0 ? x0 : x1 < 0 ? -x1 : 0;
+      const gy = y0 > 0 ? y0 : y1 < 0 ? -y1 : 0;
+      if (gx * gx + gy * gy > 2 * reach * size * TRIM.featureSlack) continue;
+      const end = Math.min(n, (b + 1) * B);
+      for (let j = b * B; j < end; j++) {
+        const gap = j > i ? j - i : i - j;
+        if (gap < TRIM.featureSkip || gap > n - TRIM.featureSkip) continue;
+        const dx = x[j]! - px;
+        const dy = y[j]! - py;
+        const inward = dx * mx + dy * my;
+        if (inward > TRIM.featureInside) {
+          const r = (dx * dx + dy * dy) / (2 * inward);
+          if (r < size) {
+            size = r;
+            near = j;
+          }
+        }
+      }
+    }
+    lfs[i] = size;
+  }
+  return lfs;
+}
+
 /** What `buildLoop` can be asked for besides the outline. */
 export interface LoopOptions {
   /** The widest sample spacing, cm, in place of `TRIM.spacingMax`: a smaller one gives a finer loop. */
@@ -334,19 +411,7 @@ export function buildLoop(def: LoopDef, options: LoopOptions = {}): Loop {
     ny[i] = tx / l;
     s[i + 1] = s[i]! + hp;
   }
-  const lfs = new Float64Array(n);
-  for (let i = 0; i < n; i++) {
-    let size: number = TRIM.featureCap;
-    for (let j = 0; j < n; j++) {
-      const gap = Math.abs(j - i);
-      if (gap < TRIM.featureSkip || gap > n - TRIM.featureSkip) continue;
-      const dx = x[j]! - x[i]!;
-      const dy = y[j]! - y[i]!;
-      const inward = dx * nx[i]! + dy * ny[i]!;
-      if (inward > TRIM.featureInside) size = Math.min(size, (dx * dx + dy * dy) / (2 * inward));
-    }
-    lfs[i] = size;
-  }
+  const lfs = featureSize(x, y, nx, ny);
   const seg = Uint16Array.from(d.seg);
   return {
     n,

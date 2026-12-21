@@ -1,12 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 /**
  * Rail keys to laws: each of a rail's seven numbers interpolated along one side of the board
- * between its keys, and the rail at every sample of an outline loop read off those curves.
+ * between its keys.
  */
 import type { RailKey } from './board';
-import type { Loop } from './loop';
-import { railLaws } from './rails';
-import type { RailLaws } from './rails';
 
 const RECIPE_KEYS = [
   'band',
@@ -73,21 +70,4 @@ export function railsAlong(keys: readonly RailKey[]): RailLawsAlong {
     );
   }
   return out;
-}
-
-/** The rail at every sample of the loop: the plus side's laws where y >= 0, the minus side's elsewhere. */
-export function lawsFromKeys(loop: Loop, plus: RailLawsAlong, minus: RailLawsAlong): RailLaws {
-  return railLaws(loop, (i) => {
-    const l = loop.y[i]! >= 0 ? plus : minus;
-    const x = loop.x[i]!;
-    return {
-      band: l.band(x),
-      hardness: l.hardness(x),
-      tuck: l.tuck(x),
-      tuckShape: l.tuckShape(x),
-      bottomEdge: l.bottomEdge(x),
-      deckEdge: l.deckEdge(x),
-      apex: l.apex(x),
-    };
-  });
 }

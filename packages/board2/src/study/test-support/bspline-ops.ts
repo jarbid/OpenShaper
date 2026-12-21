@@ -23,19 +23,11 @@ import {
   removeKnot,
 } from '@openshaper/geom';
 import type { ClampedBasis, ClampedCurve, Dim } from '@openshaper/geom';
+import { interiorBreaks } from '../../clean/curves';
 import type { Chain } from '../../types';
 import type { Along } from '../../trim/along';
 
-/** Distinct interior knot values of a clamped basis, ascending. */
-export function interiorBreaks(b: ClampedBasis): number[] {
-  const out: number[] = [];
-  const [a, e] = b.domain;
-  for (let i = 0; i < b.knots.length; i++) {
-    const k = b.knots[i]!;
-    if (k > a && k < e && (out.length === 0 || out[out.length - 1] !== k)) out.push(k);
-  }
-  return out;
-}
+export { interiorBreaks };
 
 /** Multiplicity of the knot value `x` in `b`. */
 const multiplicity = (b: ClampedBasis, x: number): number => {

@@ -27,11 +27,12 @@ import {
   tolOf,
   unionKnots,
 } from './clean-curves';
-import type { DenseOutline, LawEnd, LawName, Today } from './clean-curves';
+import type { LawEnd, LawName, Today } from './clean-curves';
 import { acrossOf, buildColumns, builderOf, controlsOf, netOf } from './clean-net';
 import type { Across, Builder, Design, PanelAt } from './clean-net';
 import { growK } from './clean-knots';
 import type { GrowReport, Watched } from './clean-knots';
+import type { ProbeSource } from '../../clean/source';
 import type { RailsBoard } from '../../trim/board';
 
 export type KChoice = 'outline' | 'rail' | 'all';
@@ -104,25 +105,7 @@ export interface CurveReport {
   readonly both?: readonly [number, number];
 }
 
-/**
- * What the fit and the net need of a board, wherever they were read from: the authored board
- * (its outline and corners are what the loop checks use), the outline as a dense polyline, the
- * laws and drops at the outline's samples (`Today`: entry `e` has the parameter `s` and
- * `sample` index whose parity splits the fit from the held-out entries), the cumulative widths
- * of the net's four across ranges in v, and, for the contour kind `'stations'`, the stations'
- * normalised drops at the contour fractions.
- */
-export interface ProbeSource {
-  readonly board: RailsBoard;
-  readonly dense: DenseOutline;
-  readonly today: Today;
-  /** The five range breaks (cumulative widths) of `acrossOf`. */
-  readonly breaks: readonly number[];
-  readonly drops: (
-    which: 'deck' | 'bottom',
-    gs: readonly number[],
-  ) => { xs: number[]; drops: number[][] };
-}
+export type { ProbeSource };
 
 /** What a fit-and-net run returns, whatever the source. */
 export interface ProbeBase {

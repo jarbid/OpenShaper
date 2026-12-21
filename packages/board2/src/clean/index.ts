@@ -1,0 +1,22 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+/**
+ * `@openshaper/board2/clean`: the new geometry engine (docs/design/live-engine-plan.md). It takes a board's
+ * own curves and gives one clean surface per element, and everything the app shows of a board is read off
+ * those surfaces: the 3D mesh, the sections, the volume and the areas.
+ */
+export { buildClean } from './surface';
+export type {
+  CleanFace,
+  CleanFaceKind,
+  CleanRefusal,
+  CleanReport,
+  CleanResult,
+  CleanSurface,
+  SeamReading,
+} from './surface';
+export { CLEAN_FACE, meshClean } from './mesh';
+export type { CleanMesh } from './mesh';
+export { measureClean } from './measure';
+export type { CleanMeasure } from './measure';
+export { probeClean, sectionClean } from './section';
+export { CLEAN_BUDGET } from './budget';

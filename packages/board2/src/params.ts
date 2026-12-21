@@ -388,6 +388,10 @@ export const TRIM = {
   tiny: 1e-12,
   /** Cap on the local feature size, cm. */
   featureCap: 60,
+  /** Loop samples per block of the local feature size's search. A speed setting: the result does not depend on it. */
+  featureBlock: 32,
+  /** A block is skipped only when its bound is past the best by this factor, so rounding cannot skip the nearest sample. */
+  featureSlack: 1.000001,
   /** Neighbours skipped either side when measuring local feature size, so a point's own arc does not count. */
   featureSkip: 2,
   /** A neighbour counts towards local feature size only when it is this far (cm) to the inside. */

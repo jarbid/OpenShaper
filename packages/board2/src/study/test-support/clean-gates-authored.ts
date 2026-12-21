@@ -14,14 +14,7 @@ import { e2, f, DEG, uGrid, nearCorner } from './clean-gates';
 
 export type Height = (x: number, y: number) => number;
 
-/** The authored panel's gradient at the stringer (x, 0+): h_x central, h_y one-sided with a Richardson step. */
-export const lawGradient =
-  (H: Height) =>
-  (x: number): readonly [number, number] => {
-    const e = LAW_DY;
-    const d = (h: number): number => (H(x, h) - H(x, 0)) / h;
-    return [(H(x + e, 0) - H(x - e, 0)) / (2 * e), 2 * d(e / 2) - d(e)];
-  };
+export { lawGradient } from '../../clean/build';
 
 /** Vertical rays on a triangle mesh: the top and bottom z over a plan point (as clean-ends.measure.test.ts's). */
 export function rayCaster(

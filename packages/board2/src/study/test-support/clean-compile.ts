@@ -17,22 +17,12 @@
  */
 import { createHash } from 'node:crypto';
 import { curveLength } from '@openshaper/geom';
-import type { NurbsCurve, NurbsSurface } from '@openshaper/geom';
+import type { NurbsSurface } from '@openshaper/geom';
+import { constructionOf, noStage } from '../../clean/build';
+import type { Construction, Stage } from '../../clean/build';
 import type { RailsBoard } from '../../trim/board';
 import { probeFrom } from './clean-assemble';
-import type { ProbeBase, ProbeOptions, ProbeSource } from './clean-assemble';
-import { CLEAN_BUDGET } from './clean-budget';
-import {
-  cubicKnots,
-  fitEntries,
-  fitLaw,
-  fitOutline,
-  interiorOf,
-  LAW_NAMES,
-  tolOf,
-  unionKnots,
-} from './clean-curves';
-import type { LawName } from './clean-curves';
+import type { ProbeOptions, ProbeSource } from './clean-assemble';
 import {
   featureWidthRule,
   halfLoopOf,
@@ -49,13 +39,9 @@ import { heightsOf } from './clean-heights';
 import type { Heights, HeightsOptions } from './clean-heights';
 import { nativeSource, RING_RAIL, sectionOf } from './clean-native';
 import type { Section } from './clean-native';
-import { acrossOf, builderOf, controlsOf } from './clean-net';
-import type { Builder, Design } from './clean-net';
 
-/** A stage observer: runs `f` and may time it. */
-export type Stage = <T>(name: string, f: () => T) => T;
-
-export const noStage: Stage = (_name, f) => f();
+export { constructionOf, noStage };
+export type { Construction, Stage };
 
 /** The knobs: the ones the scaling study turns, all at the study's defaults when omitted. */
 export interface CompileOptions {
@@ -79,15 +65,6 @@ export interface CompileOptions {
   readonly stage?: Stage;
 }
 
-/** What the ring and the fills read of a `probeFrom` run. */
-export interface Construction {
-  readonly K: ProbeBase['K'];
-  readonly O: NurbsCurve<2>;
-  readonly laws: Readonly<Record<LawName, NurbsCurve<1>>>;
-  readonly design: Design;
-  readonly builder: Builder;
-}
-
 export interface Compiled {
   readonly board: RailsBoard;
   readonly half: HalfLoop;
@@ -98,106 +75,6 @@ export interface Compiled {
   readonly halfLength: number;
   readonly deck: Heights;
   readonly bottom: Heights;
-}
-
-/** The inward normal of column `i` (clean-net's rule 1, which only `buildColumns` runs): into `b.normals`. */
-function setNormals(b: Builder): void {
-  const O = b.design.O;
-  const n = b.design.K.count;
-  for (let i = 0; i < n; i++) {
-    let nx: number;
-    let ny: number;
-    if (i <= 1) [nx, ny] = [-1, 0];
-    else if (i >= n - 2) [nx, ny] = [1, 0];
-    else {
-      const dx = O[2 * (i + 1)]! - O[2 * (i - 1)]!;
-      const dy = O[2 * (i + 1) + 1]! - O[2 * (i - 1) + 1]!;
-      const l = Math.hypot(dx, dy);
-      [nx, ny] = [-dy / l, dx / l];
-    }
-    b.normals[2 * i] = nx;
-    b.normals[2 * i + 1] = ny;
-  }
-}
-
-/**
- * What `probeFrom` builds for the ring and the fills, and nothing else (the module comment). The
- * order, the arguments and the knot rule are `probeFrom`'s for `contours: 'lines'`, `contourEnds: 'flat'`, no grow.
- */
-export function constructionOf(
-  src: ProbeSource,
-  o: {
-    readonly gs: readonly number[];
-    readonly railTs: readonly number[];
-    readonly tuckTs: readonly number[];
-    readonly k: NonNullable<ProbeOptions['k']>;
-    readonly minData: number;
-    readonly panelAt: NonNullable<ProbeOptions['panelAt']>;
-    readonly frozenK?: Construction['K'];
-  },
-  stage: Stage = noStage,
-): Construction {
-  const { today, dense } = src;
-  const { fit } = fitEntries(today);
-  const frozen = o.frozenK;
-  const Oown =
-    frozen === undefined ? stage('own outline fit', () => fitOutline(dense, null)) : null;
-  const own = new Map<LawName, NurbsCurve<1>>();
-  const drivers: LawName[] =
-    frozen !== undefined
-      ? []
-      : o.k === 'all'
-        ? [...LAW_NAMES]
-        : o.k === 'rail'
-          ? ['band', 'tuck']
-          : [];
-  for (const name of drivers)
-    own.set(
-      name,
-      stage(`own fit ${name}`, () => fitLaw(today.laws[name], today, fit, null, tolOf(name))),
-    );
-  const lists: number[][] =
-    Oown === null ? [] : [interiorOf(Oown), ...drivers.map((n) => interiorOf(own.get(n)!))];
-  const fitParams = fit.map((e) => today.s[e]!);
-  const K = frozen ?? cubicKnots(unionKnots(lists, fitParams, o.minData));
-  const laws = stage(
-    'laws on K',
-    () =>
-      Object.fromEntries(
-        LAW_NAMES.map((name) => [name, fitLaw(today.laws[name], today, fit, K, tolOf(name))]),
-      ) as Record<LawName, NurbsCurve<1>>,
-  );
-  const lines = stage('contour laws on K', () => ({
-    dropD: today.dropD.map((v) => fitLaw(v, today, fit, K, CLEAN_BUDGET.curveFit, 'flat')),
-    riseB: today.riseB.map((v) => fitLaw(v, today, fit, K, CLEAN_BUDGET.curveFit, 'flat')),
-  }));
-  const O = stage('outline on K', () => fitOutline(dense, K));
-  const design: Design = {
-    K,
-    O: controlsOf(O),
-    laws: Object.fromEntries(LAW_NAMES.map((n) => [n, controlsOf(laws[n])])) as Record<
-      LawName,
-      Float64Array
-    >,
-    gs: o.gs,
-    contours: {
-      kind: 'lines',
-      dropD: lines.dropD.map(controlsOf),
-      riseB: lines.riseB.map(controlsOf),
-    },
-    railTs: o.railTs,
-    tuckTs: o.tuckTs,
-    panelAt: o.panelAt,
-  };
-  const [b0, b1, b2, b3, b4] = src.breaks as [number, number, number, number, number];
-  const c2 = b1 + 1 * (b2 - b1);
-  const c3 = c2 + 1 * 1 * (b3 - b2);
-  const across = stage('across solver', () =>
-    acrossOf([b0, b1, c2, c3, c3 + (b4 - b3)], o.gs, o.railTs, o.tuckTs, 1),
-  );
-  const builder = builderOf(design, across);
-  stage('normals', () => setNormals(builder));
-  return { K, O, laws, design, builder };
 }
 
 /** The study's compile of `board` (module comment). */

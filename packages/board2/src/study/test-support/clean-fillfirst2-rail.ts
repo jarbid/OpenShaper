@@ -9,7 +9,8 @@
  * - `reservedOf`: the owner-reserved features of the bottom (spec 4), as a label for a sample that must not mark a span.
  */
 import { TRIM } from '../../params';
-import { lawsFromKeys, railsAlong } from '../../trim/keys';
+import { railsAlong } from '../../trim/keys';
+import { lawsFromKeys } from '../../trim/rails';
 import { buildLoop } from '../../trim/loop';
 import { loopDefOf } from '../../trim/outline';
 import { MESH, widthAt } from './clean-run';

@@ -6,7 +6,7 @@
  * long-zero decimals, large e-notation, bare `Number.EPSILON`), over every non-test
  * source file under `src`.
  *
- * Exempt, by name: `params.ts` (where named parameters are written, like geom's
+ * Exempt, by name: `params.ts` and `clean/budget.ts` (where named parameters are written, like geom's
  * `tolerance.ts`) and the `testing/` and `test-support/` directories (test-only
  * fixtures and checks, like tests).
  */
@@ -16,7 +16,7 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 
 const SRC = dirname(fileURLToPath(import.meta.url));
-const EXEMPT_FILES: ReadonlySet<string> = new Set(['params.ts']);
+const EXEMPT_FILES: ReadonlySet<string> = new Set(['params.ts', join('clean', 'budget.ts')]);
 const EXEMPT_DIRS: ReadonlySet<string> = new Set(['testing', 'test-support']);
 const PATTERNS: readonly RegExp[] = [/\b\d+(\.\d+)?e-\d+\b/gi, /\b0\.0{4,}\d/g];
 const LARGE_E = /\b\d+(\.\d+)?e\+?\d+\b/gi;
@@ -86,7 +86,7 @@ describe('no magic tolerances', () => {
     expect(findLiterals('x.ts', 'const k = 123456; const w = 0.005;')).toHaveLength(0);
   });
 
-  it('allows tolerance literals only in params.ts', () => {
+  it('allows tolerance literals only in params.ts and clean/budget.ts', () => {
     const hits: string[] = [];
     for (const file of sources(SRC)) {
       const name = relative(SRC, file);

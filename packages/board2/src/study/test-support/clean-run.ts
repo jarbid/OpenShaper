@@ -9,7 +9,8 @@
  */
 import { curveLength } from '@openshaper/geom';
 import { TRIM } from '../../params';
-import { lawsFromKeys, railsAlong } from '../../trim/keys';
+import { railsAlong } from '../../trim/keys';
+import { lawsFromKeys } from '../../trim/rails';
 import { buildLoop } from '../../trim/loop';
 import { loopDefOf } from '../../trim/outline';
 import { buildTrimMesh } from '../../trim/solid';

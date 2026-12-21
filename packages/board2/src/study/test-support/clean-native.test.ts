@@ -3,9 +3,9 @@
  * The native source (clean-native.ts, docs/design/clean-native.md): a board's clean-model laws
  * read from its authored data alone. Three kinds of test:
  *
- * 1. What it reads. The source, the shared fit-and-net and the curve code import no part of
- *    today's engine (its rail limiter, loft, strips, mesh or fit layout): a scan of their
- *    imports and of their code's identifiers, comments aside.
+ * 1. What it reads. The study's shared fit-and-net and its knot loop import no part of today's
+ *    engine (its rail limiter, loft, strips, mesh or fit layout): a scan of their imports and of
+ *    their code's identifiers, comments aside. src/clean/clean-guard.test.ts does the same for the source.
  * 2. The helpers against closed forms: a circle's curvature, a quadratic through the Gaussian,
  *    the soft minimum's limits, a station read exactly at its own x.
  * 3. The three short boards. The authored data is the oracle: the net's deck and bottom panels
@@ -77,24 +77,14 @@ const importsOf = (code: string): string[] => [
   ...new Set([...code.matchAll(/from\s+'([^']+)'/g)].map((m) => m[1]!)),
 ];
 
-describe("the native source reads no part of today's engine", () => {
+// the reading itself lives in src/clean/, which src/clean/clean-guard.test.ts guards
+describe("the study's fit and net read no part of today's engine", () => {
   /** What each file may import. A new import is a decision: add it here, with its reason. */
   const ALLOWED: Record<string, readonly string[]> = {
-    // the authored data: curves, the keys' own interpolation, the outline's half width
-    'clean-native.ts': [
-      '../../chain',
-      '../../trim/along',
-      '../../trim/board',
-      '../../trim/keys',
-      '../../trim/outline',
-      './boards',
-      './clean-assemble',
-      './clean-curves',
-      './clean-net',
-    ],
     // the fit and the net: geometry's curve fitting and the clean model's own rules
     'clean-assemble.ts': [
       '@openshaper/geom',
+      '../../clean/source',
       '../../trim/board',
       './clean-budget',
       './clean-curves',
@@ -103,15 +93,6 @@ describe("the native source reads no part of today's engine", () => {
     ],
     // the knot loop (R1, Q1): grows K where a law misses its budget, with the fit's own tools only
     'clean-knots.ts': ['@openshaper/geom', './clean-curves'],
-    // the curve fits, and the authored outline as a loop (corner radii applied)
-    'clean-curves.ts': [
-      '@openshaper/geom',
-      '../../trim/board',
-      '../../trim/loop',
-      '../../trim/outline',
-      './bspline-ops',
-      './clean-budget',
-    ],
   };
 
   /** The names of today's engine: its limiter, loft, strips, mesh, fit layout and site data. */
