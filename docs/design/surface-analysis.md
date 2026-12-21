@@ -53,10 +53,19 @@ still defined where curvature is masked.
   mesh than `MIN_ANALYSIS_FACE_CM`.
 - Near a sharp section corner the tuck is located to within one ring step; the flat-bottom
   and parabolic-section oracles hold to `CONCAVE_ORACLE_CM` (0.1 mm).
-- **Finding:** the cutout (swallow/fish) loft keeps zero-width sheets at a collapsed tip,
-  doubled across the two half-shells. The validity overlay reports them as non-manifold /
-  mis-wound edges, confined to within 1 cm of a tip (pinned in `board-analysis.test.ts`).
-  Fixing the loft is a kernel change not made here.
+- **Fixed afterwards (cutout tips):** the cutout loft used to report non-manifold and
+  mis-wound edges within ~1 cm of the tail-notch corners and the nose. Two causes, both
+  in `tessellateCutout`: (1) an end cap was wound against the strip beside it (a cap must
+  walk each ring edge opposite to its strip: first row `a[j1]→a[j]`, last row
+  `b[j]→b[j1]`); (2) where a section's width falls below `CUTOUT_EPS` the ring is a
+  line, so rows there coincide, a cap fan on it is a doubled zero-area sheet, and both
+  half-shells emit the same sliver in the centre plane. Now: collapsed rows are trimmed to
+  the one extreme row; a collapsed end row gets no cap; the wall of a notch fans onto the
+  collapsed chain (`pinchWall`) instead of one quad spanning it, so every chain edge has
+  one rail triangle and one wall triangle; and a triangle wholly in y = 0 is not emitted.
+  Continuity class is unchanged (the surface is the same; only its closure at the tips).
+  `tessellate.cutout.test.ts` pins boundary = non-manifold = mis-wound = 0 and positive
+  signed volume, for a pointed and a blunt nose at three face sizes.
 - **Fixed while building this:** the end caps of a normal board were wound opposite to the
   body (the validity check found 220–270 inconsistent edges on every golden board). The
   winding is now consistent; only the cap normals (and so `normalSum` in the

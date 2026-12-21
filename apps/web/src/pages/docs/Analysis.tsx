@@ -158,11 +158,6 @@ export default function DocsAnalysis() {
             Where the nose or tail comes to a point the surface has no defined curvature, so those
             spots show as no data rather than a spike.
           </li>
-          <li>
-            Boards with a swallow or fish tail can show a few Mesh check warnings within about 1 cm
-            of the tail tips, where the surface is built from two coincident zero-width sheets. They
-            do not affect the other readings.
-          </li>
           <li>Analysis never changes the board: it is a view of the existing surface.</li>
         </ul>
       </Section>

@@ -148,17 +148,9 @@ describe('board meshes', () => {
     const v = validateMesh(m);
     // The stringer seam and the notch walls weld shut: no open boundary anywhere.
     expect(v.boundaryEdges).toBe(0);
-    // Known finding (docs/design/surface-analysis.md): the loft keeps zero-width sheets
-    // at a collapsed tip, doubled across the two half-shells. They are the only
-    // non-manifold / mis-wound edges, and they sit within 1 cm of a tip.
-    const nearTip = (seg: Float32Array): boolean => {
-      for (let i = 0; i < seg.length; i += 3) {
-        if (seg[i]! > 1 && seg[i]! < getLength(b) - 1) return false;
-      }
-      return true;
-    };
-    expect(nearTip(v.nonManifoldSegments)).toBe(true);
-    expect(nearTip(v.inconsistentSegments)).toBe(true);
+    // The tips close properly: nothing doubled, nothing wound against its neighbour.
+    expect(v.nonManifoldEdges).toBe(0);
+    expect(v.inconsistentEdges).toBe(0);
     expect(m.masked!.some((x) => x === 1)).toBe(true);
   });
 });

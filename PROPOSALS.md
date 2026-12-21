@@ -243,12 +243,10 @@ is older than Playwright 1.60 pins, so it may be environmental. CI doesn't run t
 (P35), so nobody would notice either way. Effort S to diagnose · visible: possibly
 (offline share links).
 
-**P46 · Cutout (swallow/fish) tails keep doubled zero-width tip sheets.** The mesh check
-reports non-manifold and inconsistently wound edges within ~1 cm of the tips of boards
-with a tail cutout: the loft emits two coincident zero-width sheets there. Analysis
-masks the affected vertices, so nothing is shown wrongly, but the mesh is not strictly
-closed. Needs a kernel fix in the cutout tip construction (see
-`docs/design/surface-analysis.md`). Effort M · risk med · visible: no.
+**P46 · Cutout (swallow/fish) tip sheets (fixed).** The cutout loft's end caps were
+wound against the body and collapsed tip rows left doubled zero-width sheets. Fixed in
+`tessellateCutout`; the mesh check now reports a closed, consistently wound surface on
+swallow and fish tails (see `docs/design/surface-analysis.md`).
 
 **P47 · Analysis needs ≥ 3 sections, not 8.** The spec asked for a minimum of 8 stations
 before surface analysis is offered; every shipped template has 7 sections, so 8 would

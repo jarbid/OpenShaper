@@ -8,6 +8,7 @@ import { splineFromKnots } from './bezier-spline';
 import { knotFromArray } from './knot';
 import { hasTailCutout } from './outline-cutout';
 import { tessellateBoard, type BoardMesh } from './tessellate';
+import { validateMesh } from './surface-analysis';
 import { parseBrdGeometry } from './test-support/brd-geometry';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -191,4 +192,62 @@ describe('tessellateCutout: a steep concave wall stays smooth', () => {
     // refinement keeps every step small.
     expect(maxStep).toBeLessThan(1.0);
   });
+});
+
+/** The same swallow with a blunt (round) nose, so the nose end row keeps real width. */
+const bluntNoseBoard = board(
+  splineFromKnots([
+    knotFromArray([18, 0, 18, 0, ...third(18, 0, 0, 9)], false, false),
+    knotFromArray([0, 9, ...third(0, 9, 18, 0), ...third(0, 9, 90, 23.5)], false, false),
+    knotFromArray(
+      [90, 23.5, ...third(90, 23.5, 0, 9), ...third(90, 23.5, LENGTH, 12)],
+      false,
+      false,
+    ),
+    knotFromArray([LENGTH, 0, LENGTH, 12, LENGTH, 0], false, false),
+  ]),
+  shortboard.bottom,
+  shortboard.deck,
+  shortboard.crossSections,
+  shortboard.interpolationType,
+  shortboard.fins,
+);
+
+/** Signed volume by the divergence theorem; positive when the shell winds outward. */
+const signedVolume = (m: BoardMesh): number => {
+  let v = 0;
+  const p = m.positions;
+  for (let t = 0; t < m.indices.length; t += 3) {
+    const a = m.indices[t]! * 3;
+    const b = m.indices[t + 1]! * 3;
+    const c = m.indices[t + 2]! * 3;
+    v +=
+      (p[a]! * (p[b + 1]! * p[c + 2]! - p[b + 2]! * p[c + 1]!) -
+        p[a + 1]! * (p[b]! * p[c + 2]! - p[b + 2]! * p[c]!) +
+        p[a + 2]! * (p[b]! * p[c + 1]! - p[b + 1]! * p[c]!)) /
+      6;
+  }
+  return v;
+};
+
+describe('cutout tips close into a watertight, consistently wound shell', () => {
+  // The tips (tail corners of the notch, and the nose) used to leave doubled
+  // zero-thickness sheets and caps wound against the body. Each case is a tip with a
+  // different end row: collapsed (pointed nose) or real width (blunt nose, tail corner).
+  for (const [name, b] of [
+    ['pointed nose', swallowBoard],
+    ['blunt nose', bluntNoseBoard],
+  ] as const) {
+    for (const face of [0.5, 0.9, 2]) {
+      it(`${name}, face ${face} cm: no boundary, non-manifold or mis-wound edge`, () => {
+        const m = tessellateBoard(b, { targetFaceSize: face });
+        const v = validateMesh(m);
+        expect(v.boundaryEdges).toBe(0);
+        expect(v.nonManifoldEdges).toBe(0);
+        expect(v.inconsistentEdges).toBe(0);
+        // Wound outward, and enclosing a positive volume.
+        expect(signedVolume(m)).toBeGreaterThan(0);
+      });
+    }
+  }
 });

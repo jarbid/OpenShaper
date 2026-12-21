@@ -255,6 +255,9 @@ export const tessellateBoard = (board: BezierBoard, opts: TessellateOptions = {}
   return packMeta(finalizeMesh(positions, indices), meta);
 };
 
+/** cm: |y| below this is on the centre plane (the weld tolerance of the analysis). */
+const ON_CENTRE_PLANE = 1e-6;
+
 const emptyMesh = (): BoardMesh => ({
   positions: new Float32Array(0),
   indices: new Uint32Array(0),
@@ -415,7 +418,28 @@ const tessellateCutout = (
     refine(x0 + cd0 * (x1 - x0), x0 + cd1 * (x1 - x0), 0);
   }
 
+  // A tip is where the outer rail meets the notch wall (or the stringer at the nose):
+  // the section's width goes to zero. Rows narrower than CUTOUT_EPS all sit on the same
+  // vertical line, so more than one of them is a doubled, zero-thickness sheet. Keep only
+  // the extreme row of each such run; the tip is then one row, closed by `pinchWall` below.
+  const wide = (x: number): boolean => {
+    const { yIn, yOut } = yInOut(segments, x);
+    return yOut >= (yIn < CUTOUT_EPS ? 0 : yIn) + CUTOUT_EPS;
+  };
+  const firstWide = xs.findIndex(wide);
+  if (firstWide > 1) xs.splice(1, firstWide - 1);
+  let lastWide = -1;
+  for (let i = xs.length - 1; i >= 0; i--) {
+    if (wide(xs[i]!)) {
+      lastWide = i;
+      break;
+    }
+  }
+  if (lastWide !== -1 && lastWide < xs.length - 2)
+    xs.splice(lastWide + 1, xs.length - lastWide - 2);
+
   const yIns: number[] = [];
+  const collapsed: boolean[] = [];
   const rightRows: (number[] | null)[] = [];
   const leftRows: (number[] | null)[] = [];
 
@@ -423,6 +447,7 @@ const tessellateCutout = (
     const section = loftSection(board, x);
     if (!section) {
       yIns.push(0);
+      collapsed.push(false);
       rightRows.push(null);
       leftRows.push(null);
       continue;
@@ -431,6 +456,7 @@ const tessellateCutout = (
     if (yIn < CUTOUT_EPS) yIn = 0;
     if (yOut < yIn + CUTOUT_EPS) yOut = yIn; // collapsed tip → zero-width sliver
     yIns.push(yIn);
+    collapsed.push(yOut <= yIn);
 
     const scale = yOut > 1e-6 ? (yOut - yIn) / yOut : 0;
     const right: number[] = [];
@@ -467,15 +493,27 @@ const tessellateCutout = (
     leftRows.push(left);
   }
 
+  // A triangle lying wholly in the centre plane (y = 0) is where a half-shell's ring has
+  // collapsed onto the stringer at a tip: both halves would emit the same sliver, a
+  // doubled zero-thickness sheet. Neither is part of the surface, so neither is emitted;
+  // the halves then meet along the sliver's remaining edge.
+  const emit = (p: number, q: number, r: number): void => {
+    const onPlane = (v: number): boolean => Math.abs(positions[v * 3 + 1]!) < ON_CENTRE_PLANE;
+    if (onPlane(p) && onPlane(q) && onPlane(r)) return;
+    indices.push(p, q, r);
+  };
+
   // Stitch one half-shell's rows; `mirror` flips the winding for the -Y side.
   const stitch = (rows: (number[] | null)[], mirror: boolean): void => {
     for (let r = 0; r < rows.length - 1; r++) {
       const a = rows[r];
       const b = rows[r + 1];
       if (!a || !b) continue;
-      // Close the deck↔bottom wall (the ring's wrap edge) only inside the notch.
+      // Close the deck↔bottom wall (the ring's wrap edge) only inside the notch. A
+      // collapsed tip row is closed by `pinchWall` instead of by the wrap edge.
       const cut = yIns[r]! > CUTOUT_EPS || yIns[r + 1]! > CUTOUT_EPS;
-      const lim = cut ? half : half - 1;
+      const pinched = cut && (collapsed[r]! || collapsed[r + 1]!);
+      const lim = cut && !pinched ? half : half - 1;
       for (let j = 0; j < lim; j++) {
         const j1 = (j + 1) % half;
         const a0 = a[j]!;
@@ -483,13 +521,37 @@ const tessellateCutout = (
         const b0 = b[j]!;
         const b1 = b[j1]!;
         if (!mirror) {
-          indices.push(a0, b0, a1);
-          indices.push(a1, b0, b1);
+          emit(a0, b0, a1);
+          emit(a1, b0, b1);
         } else {
-          indices.push(a0, a1, b0);
-          indices.push(a1, b1, b0);
+          emit(a0, a1, b0);
+          emit(a1, b1, b0);
         }
       }
+      if (pinched) pinchWall(a, b, collapsed[r]!, mirror);
+    }
+  };
+
+  // The wall of a notch ends at a tip in a single deck↔bottom edge, but the collapsed
+  // row is a chain of `half` points on that line. The wall's closing quad would span
+  // the whole line, leaving the chain's edges with one triangle each (and, with a cap
+  // fan behind them, doubled). Fan the wall polygon onto the chain instead: every chain
+  // edge then has exactly the rail triangle on one side and the wall triangle on the
+  // other, and no cap is needed. Winding follows the quad it replaces.
+  const pinchWall = (a: number[], b: number[], aCollapsed: boolean, mirror: boolean): void => {
+    const h = half;
+    const tri = (p: number, q: number, r: number): void => {
+      if (!mirror) indices.push(p, r, q);
+      else indices.push(p, q, r);
+    };
+    if (!aCollapsed) {
+      // boundary a[h-1], b[h-1] … b[0], a[0]; fan from a[h-1]
+      tri(a[h - 1]!, b[0]!, a[0]!);
+      for (let j = 0; j < h - 1; j++) tri(a[h - 1]!, b[j + 1]!, b[j]!);
+    } else {
+      // boundary a[h-1], b[h-1], b[0], a[0] … a[h-2]; fan from b[h-1]
+      tri(b[h - 1]!, b[0]!, a[0]!);
+      for (let j = 0; j < h - 1; j++) tri(b[h - 1]!, a[j]!, a[j + 1]!);
     }
   };
 
@@ -531,11 +593,19 @@ const tessellateCutout = (
       lastIdx = i;
     }
   }
+  // A collapsed end row is a tip, already closed by the strip into it (see `pinchWall`
+  // and the welded stringer); only an end row with real width is capped. A cap must walk
+  // each ring edge opposite to the strip next to it: the strip uses a[j1]→a[j] on its
+  // first row and b[j]→b[j1] on its last, and the -Y half is the mirror image.
   if (firstIdx !== -1 && lastIdx !== firstIdx) {
-    capRow(rightRows[firstIdx]!, true);
-    capRow(rightRows[lastIdx]!, false);
-    capRow(leftRows[firstIdx]!, false);
-    capRow(leftRows[lastIdx]!, true);
+    if (!collapsed[firstIdx]) {
+      capRow(rightRows[firstIdx]!, false);
+      capRow(leftRows[firstIdx]!, true);
+    }
+    if (!collapsed[lastIdx]) {
+      capRow(rightRows[lastIdx]!, true);
+      capRow(leftRows[lastIdx]!, false);
+    }
   }
 
   return packMeta(finalizeMesh(positions, indices), meta);
