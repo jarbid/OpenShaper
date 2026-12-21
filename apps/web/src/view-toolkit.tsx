@@ -19,6 +19,7 @@ import {
   type SectionMarker,
 } from '@openshaper/render2d';
 import type { CameraPresetId } from '@openshaper/render3d';
+import type { ShapingLinesSettings } from '@openshaper/render3d/analysis-settings';
 import type { SplineTarget } from '@openshaper/store';
 import {
   Button,
@@ -30,8 +31,8 @@ import {
   PanelTitle,
   Select,
 } from '@openshaper/ui';
-import { useMemo } from 'react';
-import { fmtLen, LENGTH_UNITS, type LengthUnit } from './format';
+import { useMemo, useState } from 'react';
+import { fmtLen, LENGTH_UNITS, parseTypedLen, unitSuffix, type LengthUnit } from './format';
 import type { Longitudinal, MeasurementAxis } from './longitudinal';
 import { SelectedPointEditor, SelectedRefPointEditor } from './ControlPointInspector';
 import { boardStore } from './store';
@@ -39,6 +40,7 @@ import type { EditorSettings } from './settings';
 import { useIsCoarsePointer } from './useMediaQuery';
 import {
   ANALYSIS_3D,
+  RAIL_SIDES,
   LIGHTING_3D,
   MATERIAL_3D,
   MODE_3D,
@@ -314,6 +316,87 @@ export function OverlayToggle({
 
 // --- 3D appearance controls ------------------------------------------------
 
+/** Which shaping lines to draw, for which rail, plus user-added plan-inset lines. */
+function ShapingLinesMenu({
+  settings,
+  onChange,
+  units,
+}: {
+  settings: ShapingLinesSettings;
+  onChange: (next: ShapingLinesSettings) => void;
+  units: LengthUnit;
+}) {
+  const [draft, setDraft] = useState('');
+  const on = settings.apex || settings.deckEdge || settings.tuck || settings.inset.length > 0;
+  const add = () => {
+    const cm = parseTypedLen(draft, units);
+    if (cm && cm > 0 && cm < 50 && settings.inset.length < 6) {
+      onChange({ ...settings, inset: [...settings.inset, cm] });
+    }
+    setDraft('');
+  };
+  return (
+    <details className="relative">
+      <summary
+        className={`inline-flex h-7 cursor-pointer list-none items-center rounded-md px-2 text-xs ${on ? 'bg-secondary text-secondary-foreground' : 'hover:bg-secondary/60'}`}
+        title="Rail apex, deck edge, tuck and plan-inset lines on the hull"
+      >
+        Lines
+      </summary>
+      <div className="absolute z-20 mt-1 flex w-56 flex-col gap-1.5 rounded-md border border-border bg-card p-2 text-xs shadow">
+        <OverlayToggle
+          label="Rail apex"
+          checked={settings.apex}
+          onChange={(apex) => onChange({ ...settings, apex })}
+        />
+        <OverlayToggle
+          label="Deck edge"
+          checked={settings.deckEdge}
+          onChange={(deckEdge) => onChange({ ...settings, deckEdge })}
+        />
+        <OverlayToggle
+          label="Tuck"
+          checked={settings.tuck}
+          onChange={(tuck) => onChange({ ...settings, tuck })}
+        />
+        <Sel
+          value={settings.rails}
+          onChange={(rails) => onChange({ ...settings, rails })}
+          options={RAIL_SIDES}
+          title="Which rail"
+        />
+        <div className="flex items-center gap-1">
+          <input
+            aria-label="Inset line distance"
+            className="h-6 w-20 rounded border border-border bg-background px-1"
+            placeholder={`inset ${unitSuffix(units)}`}
+            value={draft}
+            onChange={(e) => setDraft(e.target.value)}
+            onKeyDown={(e) => e.key === 'Enter' && add()}
+          />
+          <Button size="sm" variant="ghost" onClick={add}>
+            Add line
+          </Button>
+        </div>
+        {settings.inset.map((cm, i) => (
+          <button
+            key={i}
+            type="button"
+            className="flex items-center justify-between rounded border border-border px-1 py-0.5 text-left"
+            onClick={() =>
+              onChange({ ...settings, inset: settings.inset.filter((_, j) => j !== i) })
+            }
+            title="Remove this line"
+          >
+            <span>Inset {fmtLen(cm, units)}</span>
+            <span aria-hidden="true">×</span>
+          </button>
+        ))}
+      </div>
+    </details>
+  );
+}
+
 /** One-click camera moves: sight down the blank from either end, or back to the 3/4 view. */
 const CAMERA_SHORTCUTS: { preset: CameraPresetId; label: string; title: string }[] = [
   { preset: 'sight-nose', label: 'Sight nose', title: 'Look from the nose down the board' },
@@ -333,10 +416,13 @@ export function ThreeDControls({
   onCameraPreset,
   compact = false,
   analysisDisabledReason,
+  units,
 }: {
   settings: View3DSettings;
   /** Why surface analysis is unavailable for this board (disables the control). */
   analysisDisabledReason?: string;
+  /** Length unit for typed distances (shaping-line insets). */
+  units: LengthUnit;
   onChange: (patch: Partial<View3DSettings>) => void;
   /** Fly the 3D camera to a preset; omitted, the sightline buttons are not drawn. */
   onCameraPreset?: (preset: CameraPresetId) => void;
@@ -391,6 +477,20 @@ export function ThreeDControls({
       >
         Fins
       </Button>
+      <Button
+        size="sm"
+        variant={settings.skeleton ? 'secondary' : 'ghost'}
+        onClick={() => set({ skeleton: !settings.skeleton })}
+        title="Hide the hull: show section rings, key lines and fin outlines only"
+        aria-pressed={settings.skeleton}
+      >
+        Skeleton
+      </Button>
+      <ShapingLinesMenu
+        settings={settings.shapingLines}
+        onChange={(shapingLines) => set({ shapingLines })}
+        units={units}
+      />
       {!compact && (
         <>
           <Sel

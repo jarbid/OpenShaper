@@ -8,8 +8,10 @@
  */
 import {
   DEFAULT_ANALYSIS,
+  DEFAULT_SHAPING_LINES,
   type AnalysisMode,
   type AnalysisSettings,
+  type ShapingLinesSettings,
 } from '@openshaper/render3d/analysis-settings';
 import type { Board3DMode, LightingPreset, MaterialPreset } from '@openshaper/render3d';
 
@@ -65,6 +67,12 @@ export const CURVATURE_CHANNELS: { value: AnalysisSettings['curvatureChannel']; 
     { value: 'max', label: 'Maximum magnitude' },
   ];
 
+export const RAIL_SIDES: { value: ShapingLinesSettings['rails']; label: string }[] = [
+  { value: 'both', label: 'Both rails' },
+  { value: 'left', label: 'Left rail' },
+  { value: 'right', label: 'Right rail' },
+];
+
 export const QUALITY_3D: { value: MeshQuality; label: string }[] = [
   { value: 'draft', label: 'Draft' },
   { value: 'standard', label: 'Standard' },
@@ -94,6 +102,10 @@ export interface View3DSettings {
   showSections: boolean;
   /** Draw the fins. */
   showFins: boolean;
+  /** Skeleton view: hull hidden; sections, key lines and fin outlines stand in for it. */
+  skeleton: boolean;
+  /** Shaping lines drawn on the hull (or the skeleton). */
+  shapingLines: ShapingLinesSettings;
 }
 
 export const DEFAULT_VIEW_3D: View3DSettings = {
@@ -106,4 +118,6 @@ export const DEFAULT_VIEW_3D: View3DSettings = {
   showStringer: false,
   showSections: false,
   showFins: true,
+  skeleton: false,
+  shapingLines: DEFAULT_SHAPING_LINES,
 };

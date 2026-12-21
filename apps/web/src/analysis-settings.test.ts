@@ -4,7 +4,7 @@ import { parseBrd } from '@openshaper/io';
 import { DEFAULT_ANALYSIS } from '@openshaper/render3d/analysis-settings';
 import { describe, expect, it } from 'vitest';
 import { BOARD_TEMPLATES } from './templates';
-import { sanitizeAnalysis } from './view-state';
+import { sanitizeAnalysis, sanitizeShapingLines } from './view-state';
 
 describe('sanitizeAnalysis', () => {
   it('unknown values fall back to defaults field by field', () => {
@@ -49,4 +49,17 @@ describe('every shipped template', () => {
       expect(a.mean.filter(Number.isFinite).length).toBeGreaterThan(a.mean.length * 0.9);
     });
   }
+});
+
+describe('sanitizeShapingLines', () => {
+  it('drops bad insets and unknown rails, keeps good ones', () => {
+    const l = sanitizeShapingLines({
+      apex: true,
+      deckEdge: 3,
+      inset: [2, -1, NaN, 'x', 99, 3.5],
+      rails: 'middle',
+    });
+    expect(l).toMatchObject({ apex: true, deckEdge: false, inset: [2, 3.5], rails: 'both' });
+    expect(sanitizeShapingLines(null).inset).toEqual([]);
+  });
 });

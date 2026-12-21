@@ -60,4 +60,20 @@ test.describe('surface analysis', () => {
       'true',
     );
   });
+
+  test('skeleton view and shaping lines combine with analysis', async ({ page }) => {
+    await open3d(page);
+    await page.getByRole('button', { name: 'Skeleton' }).click();
+    await expect(page.getByRole('button', { name: 'Skeleton' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    await page.getByText('Lines', { exact: true }).click();
+    await page.getByLabel('Rail apex').check();
+    await chooseAnalysis(page, 'Slope');
+    await expect(page.getByRole('group', { name: 'Surface analysis options' })).toBeVisible();
+    await page.screenshot({
+      path: process.env.SHOT_DIR ? `${process.env.SHOT_DIR}/skeleton.png` : undefined,
+    });
+  });
 });

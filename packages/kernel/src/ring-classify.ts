@@ -17,7 +17,7 @@ import { TUCK_ANGLE_DEG, TUCK_FADE_CM } from './analysis-tolerances';
 export function classifyHalfRing(
   ys: readonly number[],
   zs: readonly number[],
-): { tuckZ: number; weights: number[] } {
+): { tuckY: number; tuckZ: number; weights: number[] } {
   const n = ys.length;
   const weights = new Array<number>(n).fill(0);
   const limit = Math.tan((TUCK_ANGLE_DEG * Math.PI) / 180);
@@ -55,11 +55,11 @@ export function classifyHalfRing(
         lastZ = zs[j]!;
         weights[j] = Math.max(0, 1 - arc / TUCK_FADE_CM);
       }
-      return { tuckZ, weights };
+      return { tuckY, tuckZ, weights };
     }
     prevSlope = slope;
     prevY = midY;
     prevZ = midZ;
   }
-  return { tuckZ: zs[0] ?? 0, weights };
+  return { tuckY: ys[0] ?? 0, tuckZ: zs[0] ?? 0, weights };
 }

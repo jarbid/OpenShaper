@@ -18,7 +18,12 @@ import {
   specGroupIds,
   type SidebarState,
 } from './sidebar-sections';
-import { DEFAULT_ANALYSIS, type AnalysisSettings } from '@openshaper/render3d/analysis-settings';
+import {
+  DEFAULT_ANALYSIS,
+  DEFAULT_SHAPING_LINES,
+  type AnalysisSettings,
+  type ShapingLinesSettings,
+} from '@openshaper/render3d/analysis-settings';
 import { SPLIT_PANE_KINDS, type EditorKind, type SplitPaneKind, type View } from './view-toolkit';
 import {
   ANALYSIS_3D,
@@ -30,6 +35,7 @@ import {
   MATERIAL_3D,
   MODE_3D,
   QUALITY_3D,
+  RAIL_SIDES,
   type View3DSettings,
 } from './view3d-settings';
 
@@ -183,6 +189,25 @@ export const sanitizeAnalysis = (v: unknown): AnalysisSettings => {
   };
 };
 
+/** Shaping lines: booleans checked, insets finite, positive and few. */
+export const sanitizeShapingLines = (v: unknown): ShapingLinesSettings => {
+  const d = DEFAULT_SHAPING_LINES;
+  if (!v || typeof v !== 'object') return d;
+  const o = v as Record<string, unknown>;
+  const inset = Array.isArray(o.inset)
+    ? o.inset
+        .filter((x): x is number => typeof x === 'number' && Number.isFinite(x) && x > 0 && x < 50)
+        .slice(0, 6)
+    : d.inset;
+  return {
+    apex: bool(o.apex, d.apex),
+    deckEdge: bool(o.deckEdge, d.deckEdge),
+    tuck: bool(o.tuck, d.tuck),
+    inset,
+    rails: oneOf(o.rails, RAIL_SIDES, d.rails),
+  };
+};
+
 /**
  * Per-field sanitising: an unrecognised value falls back to that field's default
  * and leaves its siblings alone, matching the policy the 2D and camera
@@ -202,6 +227,8 @@ const sanitizeView3D = (v: unknown): View3DSettings | undefined => {
     showStringer: bool(o.showStringer, d.showStringer),
     showSections: bool(o.showSections, d.showSections),
     showFins: bool(o.showFins, d.showFins),
+    skeleton: bool(o.skeleton, d.skeleton),
+    shapingLines: sanitizeShapingLines(o.shapingLines),
   };
 };
 

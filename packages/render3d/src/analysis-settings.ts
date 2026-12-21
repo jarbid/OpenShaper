@@ -43,3 +43,21 @@ export const fieldOf = (mode: AnalysisMode): AnalysisField | null =>
 
 /** Whether any mode needs the worker's fields. */
 export const needsFields = (mode: AnalysisMode): boolean => fieldOf(mode) !== null;
+
+/** The shaping lines drawn over (or, in skeleton view, instead of) the hull. */
+export interface ShapingLinesSettings {
+  apex: boolean;
+  deckEdge: boolean;
+  tuck: boolean;
+  /** Plan insets (cm) of user-added lines from the outline, both rails. */
+  inset: number[];
+  rails: 'both' | 'left' | 'right';
+}
+
+export const DEFAULT_SHAPING_LINES: ShapingLinesSettings = {
+  apex: false,
+  deckEdge: false,
+  tuck: false,
+  inset: [],
+  rails: 'both',
+};

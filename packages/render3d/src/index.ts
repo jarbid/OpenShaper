@@ -24,6 +24,8 @@ export {
   type ZebraFrame,
 } from './analysis';
 export { VALIDITY_COLORS } from './ValidityOverlay';
+export { SHAPING_LINE_COLORS } from './ShapingLines3D';
+export { DEFAULT_SHAPING_LINES, type ShapingLinesSettings } from './analysis-settings';
 export { Guides3D } from './Guides3D';
 export { RefPoints3D, refPointMarks, type RefPointMark } from './RefPoints3D';
 export { guideLines, type GuideLine, type GuideLines } from './guide-lines';

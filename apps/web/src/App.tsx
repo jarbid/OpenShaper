@@ -1422,6 +1422,8 @@ function AppShell() {
         showStringer={view3d.showStringer}
         showSections={view3d.showSections}
         showFins={view3d.showFins}
+        skeleton={view3d.skeleton}
+        shapingLines={view3d.shapingLines}
         cameraCommand={cameraCommand}
         activeSectionX={activeSectionX}
         showRefPoints={refPointsShown}
@@ -1481,6 +1483,7 @@ function AppShell() {
               <ViewToggleTitle onDoubleClick={() => selectView('3d')}>3D</ViewToggleTitle>
             )}
             <ThreeDControls
+              units={units}
               analysisDisabledReason={analysisDisabledReason}
               settings={view3d}
               onChange={patchView3d}
@@ -1766,6 +1769,7 @@ function AppShell() {
                   </span>
                 </div>
                 <ThreeDControls
+                  units={units}
                   analysisDisabledReason={analysisDisabledReason}
                   settings={view3d}
                   onChange={patchView3d}

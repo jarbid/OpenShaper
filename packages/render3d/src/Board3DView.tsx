@@ -53,6 +53,8 @@ import {
 } from './analysis';
 import { applyAnalysis, createAnalysisMaterial } from './analysis-material';
 import { ValidityOverlay } from './ValidityOverlay';
+import { ShapingLines3D } from './ShapingLines3D';
+import { DEFAULT_SHAPING_LINES, type ShapingLinesSettings } from './analysis-settings';
 import { BoardViewcube } from './BoardViewcube';
 import { orthographicZoomFor, upForViewDirection } from './view-framing';
 import { CameraRig, type CameraCommand, type FlyTo } from './CameraRig';
@@ -138,6 +140,13 @@ export interface Board3DViewProps {
   activeSectionX?: number | null;
   /** Draw the fins (defaults to true). */
   showFins?: boolean;
+  /**
+   * Skeleton view: the hull is hidden; section rings, the shaping lines and fin outlines
+   * stand in for it. Combines with the other layers.
+   */
+  skeleton?: boolean;
+  /** Shaping lines (apex, deck edge, tuck, plan insets), per rail. */
+  shapingLines?: ShapingLinesSettings;
   /** Fly the camera to a preset; a new `id` re-runs the same preset. */
   cameraCommand?: CameraCommand | null;
   /** Draw the board's reference points on the hull (defaults to false). */
@@ -382,6 +391,7 @@ function BoardMesh({
   targetFaceSize,
   lighting,
   refined,
+  skeleton,
   onAnalysisInfo,
   onAnalysisProbe,
   onValidity,
@@ -394,6 +404,7 @@ function BoardMesh({
   targetFaceSize: number;
   lighting: LightingPreset;
   refined: boolean;
+  skeleton: boolean;
   onAnalysisInfo?: (info: AnalysisInfo | null) => void;
   onAnalysisProbe?: (probe: AnalysisProbe | null) => void;
   onValidity?: (v: MeshValidity | null) => void;
@@ -530,7 +541,7 @@ function BoardMesh({
   // shade what is fully covered) and the analysis mesh writes depth for itself.
   const analysing = analysis.mode !== 'none';
   const covered = analysing && analysis.opacity >= 100;
-  const shown = !covered && mode !== 'normals';
+  const shown = !skeleton && !covered && mode !== 'normals';
   const matcap = material === 'matcap';
   const lit = shown && !matcap;
   const floor = settledGeometry?.boundingBox;
@@ -541,12 +552,12 @@ function BoardMesh({
       <mesh
         geometry={geometry}
         material={analysisMaterial}
-        visible={analysing}
+        visible={analysing && !skeleton}
         onPointerMove={analysing && field ? probe : undefined}
         onPointerOut={analysing && field ? () => onAnalysisProbe?.(null) : undefined}
       />
       {/* `normals` colours faces by orientation: a flipped shell is then obvious. */}
-      <mesh geometry={geometry} visible={!covered && mode === 'normals'}>
+      <mesh geometry={geometry} visible={!skeleton && !covered && mode === 'normals'}>
         <meshNormalMaterial side={DoubleSide} />
       </mesh>
       {/* Matcap: shaded by view-space normal alone, so no rig and no reflections. */}
@@ -630,6 +641,8 @@ export function Board3DView({
   showSections = false,
   activeSectionX = null,
   showFins = true,
+  skeleton = false,
+  shapingLines: lineSettings = DEFAULT_SHAPING_LINES,
   cameraCommand = null,
   showRefPoints = false,
   refTolerance,
@@ -649,6 +662,15 @@ export function Board3DView({
     ? Math.min(chosenFaceSize, MIN_ANALYSIS_FACE_CM)
     : chosenFaceSize;
   const refined = analysing && targetFaceSize < chosenFaceSize;
+  // Skeleton view stands the key lines in for the hull, so it forces them on.
+  const effectiveLines = skeleton
+    ? { ...lineSettings, apex: true, deckEdge: true, tuck: true }
+    : lineSettings;
+  const linesOn =
+    effectiveLines.apex ||
+    effectiveLines.deckEdge ||
+    effectiveLines.tuck ||
+    effectiveLines.inset.length > 0;
   const span = board ? boardSpan(board) : 200;
   const d = span * 1.1;
   const resolved: Board3DMode = mode ?? 'shaded';
@@ -709,6 +731,7 @@ export function Board3DView({
             targetFaceSize={targetFaceSize}
             lighting={lighting}
             refined={refined}
+            skeleton={skeleton}
             onAnalysisInfo={onAnalysisInfo}
             onAnalysisProbe={onAnalysisProbe}
             onValidity={onValidity}
@@ -720,6 +743,7 @@ export function Board3DView({
             targetFaceSize={targetFaceSize}
             color={finColor}
             selectedIndex={selectedFin}
+            outlineOnly={skeleton}
           />
         )}
         {board && showRefPoints && refPoints.length > 0 && (
@@ -731,14 +755,17 @@ export function Board3DView({
             tolerance={refTolerance}
           />
         )}
-        {board && (showStringer || showSections) && (
+        {board && (showStringer || showSections || skeleton) && (
           <Guides3D
             board={board}
             targetFaceSize={targetFaceSize}
             showStringer={showStringer}
-            showSections={showSections}
+            showSections={showSections || skeleton}
             activeSectionX={activeSectionX}
           />
+        )}
+        {board && linesOn && (
+          <ShapingLines3D board={board} targetFaceSize={targetFaceSize} settings={effectiveLines} />
         )}
         <ObjectCenteredNavigation
           initialCamera={initialCamera}
