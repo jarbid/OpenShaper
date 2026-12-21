@@ -1,4 +1,6 @@
 import {
+  analyseMesh,
+  validateMesh,
   getLength,
   getMaxRocker,
   getMaxThickness,
@@ -8,7 +10,16 @@ import {
   type BoardMesh,
 } from '@openshaper/kernel';
 import { BufferAttribute, BufferGeometry } from 'three';
-import { createMeshQueue, type MeshQueue, type WorkerReply } from './mesh-queue';
+import {
+  EXTRA_FIELDS,
+  EXTRA_VALIDITY,
+  createMeshQueue,
+  type MeshExtras,
+  type MeshQueue,
+  type WorkerReply,
+} from './mesh-queue';
+
+export { EXTRA_FIELDS, EXTRA_VALIDITY, type MeshExtras };
 
 // Tessellation walks many stations, each interpolating a cross-section — the
 // heaviest 3D cost, and far heavier at fine target-face sizes. We offload it to a
@@ -26,22 +37,39 @@ interface CacheEntry {
   board: BezierBoard;
   faceSize: number;
   mesh: BoardMesh;
+  /** Which derived results `mesh` carries (a superset serves a smaller ask). */
+  extras: MeshExtras;
 }
 // Most recently used last.
 const meshCache: CacheEntry[] = [];
 
-const getCached = (board: BezierBoard, faceSize: number): BoardMesh | undefined => {
-  const i = meshCache.findIndex((e) => e.board === board && e.faceSize === faceSize);
+const getCached = (
+  board: BezierBoard,
+  faceSize: number,
+  extras: MeshExtras,
+): BoardMesh | undefined => {
+  const i = meshCache.findIndex(
+    (e) => e.board === board && e.faceSize === faceSize && (e.extras & extras) === extras,
+  );
   if (i === -1) return undefined;
   const [hit] = meshCache.splice(i, 1);
   meshCache.push(hit!);
   return hit!.mesh;
 };
 
-const putCached = (board: BezierBoard, faceSize: number, mesh: BoardMesh): void => {
+const putCached = (
+  board: BezierBoard,
+  faceSize: number,
+  mesh: BoardMesh,
+  extras: MeshExtras = 0,
+): void => {
   const i = meshCache.findIndex((e) => e.board === board && e.faceSize === faceSize);
-  if (i !== -1) meshCache.splice(i, 1);
-  meshCache.push({ board, faceSize, mesh });
+  if (i !== -1) {
+    // Never trade a mesh that carries fields for one that does not.
+    if ((meshCache[i]!.extras & extras) === meshCache[i]!.extras) meshCache.splice(i, 1);
+    else return;
+  }
+  meshCache.push({ board, faceSize, mesh, extras });
   if (meshCache.length > MESH_CACHE_SIZE) meshCache.shift();
 };
 
@@ -57,7 +85,8 @@ const ensureQueue = (): MeshQueue => {
     type: 'module',
   });
   const q = createMeshQueue(
-    (id, board, targetFaceSize) => worker.postMessage({ id, board, targetFaceSize }),
+    (id, board, targetFaceSize, extras) =>
+      worker.postMessage({ id, board, targetFaceSize, extras }),
     putCached,
   );
   worker.onmessage = (e: MessageEvent<WorkerReply>) => {
@@ -89,17 +118,20 @@ export function tessellateAsync(
   board: BezierBoard,
   targetFaceSize: number,
   signal?: AbortSignal,
+  extras: MeshExtras = 0,
 ): Promise<BoardMesh> {
-  const cached = getCached(board, targetFaceSize);
+  const cached = getCached(board, targetFaceSize, extras);
   if (cached) return Promise.resolve(cached);
 
   if (typeof Worker === 'undefined') {
-    const mesh = tessellateBoard(board, { targetFaceSize });
-    putCached(board, targetFaceSize, mesh);
+    let mesh = tessellateBoard(board, { targetFaceSize, classify: (extras & EXTRA_FIELDS) !== 0 });
+    if (extras & EXTRA_FIELDS) mesh = { ...mesh, analysis: analyseMesh(mesh) };
+    if (extras & EXTRA_VALIDITY) mesh = { ...mesh, validity: validateMesh(mesh) };
+    putCached(board, targetFaceSize, mesh, extras);
     return Promise.resolve(mesh);
   }
 
-  return ensureQueue().request(board, targetFaceSize, signal);
+  return ensureQueue().request(board, targetFaceSize, signal, extras);
 }
 
 /**

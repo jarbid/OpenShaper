@@ -264,15 +264,18 @@ export function Sel<T extends string>({
   onChange,
   options,
   title,
+  disabled,
 }: {
   value: T;
   onChange: (v: T) => void;
   options: { value: T; label: string }[];
   title: string;
+  disabled?: boolean;
 }) {
   return (
     <Select
       value={value}
+      disabled={disabled}
       onChange={(e) => onChange(e.target.value as T)}
       title={title}
       // Denser than the default with a mouse; the coarse-pointer size survives the
@@ -329,8 +332,11 @@ export function ThreeDControls({
   onChange,
   onCameraPreset,
   compact = false,
+  analysisDisabledReason,
 }: {
   settings: View3DSettings;
+  /** Why surface analysis is unavailable for this board (disables the control). */
+  analysisDisabledReason?: string;
   onChange: (patch: Partial<View3DSettings>) => void;
   /** Fly the 3D camera to a preset; omitted, the sightline buttons are not drawn. */
   onCameraPreset?: (preset: CameraPresetId) => void;
@@ -403,11 +409,24 @@ export function ThreeDControls({
         </>
       )}
       <Sel
-        value={settings.analysis}
-        onChange={(analysis) => set({ analysis })}
+        value={settings.analysis.mode}
+        onChange={(mode) => set({ analysis: { ...settings.analysis, mode } })}
         options={ANALYSIS_3D}
-        title="Surface analysis"
+        title={analysisDisabledReason ?? 'Surface analysis'}
+        disabled={analysisDisabledReason !== undefined}
       />
+      <Button
+        size="sm"
+        variant={settings.analysis.validity ? 'secondary' : 'ghost'}
+        onClick={() =>
+          set({ analysis: { ...settings.analysis, validity: !settings.analysis.validity } })
+        }
+        title="Check the mesh is closed and consistently oriented"
+        aria-pressed={settings.analysis.validity}
+        disabled={analysisDisabledReason !== undefined}
+      >
+        Mesh check
+      </Button>
       <Sel
         value={settings.meshQuality}
         onChange={(meshQuality) => set({ meshQuality })}

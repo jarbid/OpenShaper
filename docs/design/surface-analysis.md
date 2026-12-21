@@ -67,3 +67,20 @@ still defined where curvature is masked.
 Edge map keyed by welded vertex pair: one use = boundary; more than two = non-manifold; two
 uses in the same direction = inconsistent winding; area below `ZERO_AREA_REL · edge²` =
 zero-area triangle (such triangles own no edge).
+
+## Cost (NFR-1)
+
+Warm, Standard quality (0.9 cm, ~23 k vertices): analysis ≈ 7.5 ms against ≈ 32 ms to
+tessellate (≈ 23 %, budget 25 %). A cold first call in a fresh worker is slower, as is the
+tessellation it follows. Both run in the tessellation worker, never on the main thread.
+Open-vertex detection uses hashed one-ring sums rather than an edge table.
+
+## Rendering
+
+Fields ride with the mesh (`BoardMesh.analysis`, requested with an `extras` bit; a cache
+entry that carries fields serves plain asks too). On the main thread they are attached as
+vertex attributes to the _existing_ hull geometry, so switching mode never rebuilds
+geometry or recompiles the program: one `ShaderMaterial`, channel and scale are uniforms.
+Analysis blends over the lit surface (opacity 0–100 %); at 100 % the lit hull is hidden.
+Analysis never reads a mesh coarser than Standard: Draft is refined (and everything on the
+hull follows, so fins and guides stay aligned).

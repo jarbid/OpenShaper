@@ -22,8 +22,18 @@ import type { BezierBoard, BoardMesh } from '@openshaper/kernel';
 /** What the tessellation worker posts back for job `id`. */
 export type WorkerReply = { id: number; mesh: BoardMesh } | { id: number; error: string };
 
+/** Optional derived results a request asks the worker to attach to the mesh. */
+export const EXTRA_FIELDS = 1;
+export const EXTRA_VALIDITY = 2;
+export type MeshExtras = number;
+
 export interface MeshQueue {
-  request(board: BezierBoard, targetFaceSize: number, signal?: AbortSignal): Promise<BoardMesh>;
+  request(
+    board: BezierBoard,
+    targetFaceSize: number,
+    signal?: AbortSignal,
+    extras?: MeshExtras,
+  ): Promise<BoardMesh>;
   /** Hand back the worker's result for job `id`. */
   receive(id: number, mesh: BoardMesh): void;
   /** The worker failed job `id`: reject it and move on to the next one. */
@@ -36,6 +46,7 @@ interface Job {
   id: number;
   board: BezierBoard;
   faceSize: number;
+  extras: MeshExtras;
   /** Callers still interested in the result. */
   live: number;
   promise: Promise<BoardMesh>;
@@ -44,18 +55,24 @@ interface Job {
 }
 
 export function createMeshQueue(
-  post: (id: number, board: BezierBoard, targetFaceSize: number) => void,
-  onResult: (board: BezierBoard, targetFaceSize: number, mesh: BoardMesh) => void = () => {},
+  post: (id: number, board: BezierBoard, targetFaceSize: number, extras: MeshExtras) => void,
+  onResult: (
+    board: BezierBoard,
+    targetFaceSize: number,
+    mesh: BoardMesh,
+    extras: MeshExtras,
+  ) => void = () => {},
 ): MeshQueue {
   let nextId = 1;
   let inFlight: Job | null = null;
   const waiting: Job[] = [];
   // Jobs not yet finished, by board and face size, so identical asks share one.
-  const open = new WeakMap<BezierBoard, Map<number, Job>>();
+  const open = new WeakMap<BezierBoard, Map<string, Job>>();
+  const jobKey = (faceSize: number, extras: MeshExtras): string => `${faceSize}|${extras}`;
 
   const forget = (job: Job): void => {
     const byFace = open.get(job.board);
-    byFace?.delete(job.faceSize);
+    byFace?.delete(jobKey(job.faceSize, job.extras));
     if (byFace?.size === 0) open.delete(job.board);
   };
 
@@ -64,7 +81,7 @@ export function createMeshQueue(
     const job = waiting.shift();
     if (!job) return;
     inFlight = job;
-    post(job.id, job.board, job.faceSize);
+    post(job.id, job.board, job.faceSize, job.extras);
   };
 
   const release = (job: Job): void => {
@@ -77,27 +94,27 @@ export function createMeshQueue(
     job.reject(new DOMException('Superseded before it started', 'AbortError'));
   };
 
-  const newJob = (board: BezierBoard, faceSize: number): Job => {
+  const newJob = (board: BezierBoard, faceSize: number, extras: MeshExtras): Job => {
     let resolve!: (mesh: BoardMesh) => void;
     let reject!: (err: unknown) => void;
     const promise = new Promise<BoardMesh>((res, rej) => {
       resolve = res;
       reject = rej;
     });
-    const job: Job = { id: nextId++, board, faceSize, live: 0, promise, resolve, reject };
+    const job: Job = { id: nextId++, board, faceSize, extras, live: 0, promise, resolve, reject };
     let byFace = open.get(board);
     if (!byFace) {
       byFace = new Map();
       open.set(board, byFace);
     }
-    byFace.set(faceSize, job);
+    byFace.set(jobKey(faceSize, extras), job);
     waiting.push(job);
     return job;
   };
 
   return {
-    request(board, faceSize, signal) {
-      const job = open.get(board)?.get(faceSize) ?? newJob(board, faceSize);
+    request(board, faceSize, signal, extras = 0) {
+      const job = open.get(board)?.get(jobKey(faceSize, extras)) ?? newJob(board, faceSize, extras);
       if (signal?.aborted) {
         // Nobody will wait for it; don't let it keep a fresh job alive.
         if (job.live === 0) {
@@ -117,7 +134,7 @@ export function createMeshQueue(
       if (!job || job.id !== id) return;
       inFlight = null;
       forget(job);
-      onResult(job.board, job.faceSize, mesh);
+      onResult(job.board, job.faceSize, mesh, job.extras);
       job.resolve(mesh);
       pump();
     },

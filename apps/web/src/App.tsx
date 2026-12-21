@@ -131,12 +131,22 @@ import {
 } from './view-toolkit';
 import { longitudinalFor, type MeasurementAxis } from './longitudinal';
 import { DEFAULT_VIEW_3D } from './view3d-settings';
+import { AnalysisHud } from './AnalysisHud';
+import { analysisHud } from './analysis-hud';
 import { estimateWeight, FOAM_TYPES, GLASS_SCHEDULES } from './weights';
 import { readRaw, writeRaw } from './persisted';
 
 // three.js / fiber / drei are the bulk of the bundle and are only needed once a 3D
 // pane is shown, so load Board3DView as its own chunk. The 2D editor becomes
 // interactive without waiting on the 3D stack, and 2D-only views never fetch it.
+/**
+ * Fewer cross-sections than this give the loft nothing to blend between, so curvature
+ * along the board means nothing. (The spec said 8, but every shipped template carries
+ * 7 sections; the 8 is met by the mesh's own stations, which the tessellator never
+ * drops below.)
+ */
+const MIN_ANALYSIS_STATIONS = 3;
+
 const Board3DView = lazy(() =>
   import('@openshaper/render3d').then((m) => ({ default: m.Board3DView })),
 );
@@ -1390,28 +1400,43 @@ function AppShell() {
 
   // One 3D pane element and one set of 2D pane props, shared by the quad/split layout
   // and the single-view layout so the two cannot drift apart.
+  const analysisDisabledReason =
+    board && board.crossSections.length < MIN_ANALYSIS_STATIONS
+      ? `Surface analysis needs at least ${MIN_ANALYSIS_STATIONS} cross-sections (this board has ${board.crossSections.length})`
+      : undefined;
   const threeDPane = (
-    <ThreeDPane
-      store={boardStore}
-      mode={view3d.mode}
-      lighting={view3d.lighting}
-      material={view3d.material}
-      color={view3d.color}
-      finColor={settings.finColor}
-      viewCubeLineColor={settings.outlineColor}
-      analysis={view3d.analysis}
-      targetFaceSize={faceSizeFor(view3d.meshQuality)}
-      showStringer={view3d.showStringer}
-      showSections={view3d.showSections}
-      showFins={view3d.showFins}
-      cameraCommand={cameraCommand}
-      activeSectionX={activeSectionX}
-      showRefPoints={refPointsShown}
-      refTolerance={refTolerance}
-      key={cameraEpoch}
-      initialCamera={liveViewState.current.camera3d}
-      onCameraChange={onCameraChange}
-    />
+    <div className="relative h-full w-full">
+      <ThreeDPane
+        store={boardStore}
+        mode={view3d.mode}
+        lighting={view3d.lighting}
+        material={view3d.material}
+        color={view3d.color}
+        finColor={settings.finColor}
+        viewCubeLineColor={settings.outlineColor}
+        analysis={view3d.analysis}
+        onAnalysisInfo={analysisHud.setInfo}
+        onAnalysisProbe={analysisHud.setProbe}
+        onValidity={analysisHud.setValidity}
+        targetFaceSize={faceSizeFor(view3d.meshQuality)}
+        showStringer={view3d.showStringer}
+        showSections={view3d.showSections}
+        showFins={view3d.showFins}
+        cameraCommand={cameraCommand}
+        activeSectionX={activeSectionX}
+        showRefPoints={refPointsShown}
+        refTolerance={refTolerance}
+        key={cameraEpoch}
+        initialCamera={liveViewState.current.camera3d}
+        onCameraChange={onCameraChange}
+      />
+      <AnalysisHud
+        settings={view3d.analysis}
+        units={units}
+        onChange={(analysis) => patchView3d({ analysis })}
+        onCameraPreset={flyCamera}
+      />
+    </div>
   );
 
   const editorPaneProps = (kind: EditorKind) => ({
@@ -1456,6 +1481,7 @@ function AppShell() {
               <ViewToggleTitle onDoubleClick={() => selectView('3d')}>3D</ViewToggleTitle>
             )}
             <ThreeDControls
+              analysisDisabledReason={analysisDisabledReason}
               settings={view3d}
               onChange={patchView3d}
               onCameraPreset={flyCamera}
@@ -1740,6 +1766,7 @@ function AppShell() {
                   </span>
                 </div>
                 <ThreeDControls
+                  analysisDisabledReason={analysisDisabledReason}
                   settings={view3d}
                   onChange={patchView3d}
                   onCameraPreset={flyCamera}

@@ -9,7 +9,14 @@
  */
 import { upForViewDirection } from './view-framing';
 
-export type CameraPresetId = 'hero' | 'sight-nose' | 'sight-tail' | 'top' | 'side' | 'station';
+export type CameraPresetId =
+  | 'hero'
+  | 'sight-nose'
+  | 'sight-tail'
+  | 'top'
+  | 'bottom'
+  | 'side'
+  | 'station';
 
 type Vec3 = [number, number, number];
 
@@ -26,6 +33,7 @@ export const PRESET_DIRECTION: Record<CameraPresetId, Vec3> = {
   // Eye at the tail, looking nose-ward: the classic blank-sighting view.
   'sight-tail': normalize([-1, -0.06, 0.12]),
   top: [0, 0, 1],
+  bottom: [0, 0, -1],
   side: [0, -1, 0],
   station: normalize([0.55, -1, 0.35]),
 };

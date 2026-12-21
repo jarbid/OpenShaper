@@ -9,8 +9,21 @@ export {
   type CameraCommand,
   type CameraPresetId,
   type AnalysisMode,
+  type AnalysisInfo,
+  type AnalysisProbe,
   type CameraPose,
 } from './Board3DView';
+export {
+  DEFAULT_ANALYSIS,
+  fieldOf,
+  type AnalysisField,
+  type AnalysisSettings,
+  type CurvatureChannel,
+  type FieldRange,
+  type ZebraDirection,
+  type ZebraFrame,
+} from './analysis';
+export { VALIDITY_COLORS } from './ValidityOverlay';
 export { Guides3D } from './Guides3D';
 export { RefPoints3D, refPointMarks, type RefPointMark } from './RefPoints3D';
 export { guideLines, type GuideLine, type GuideLines } from './guide-lines';

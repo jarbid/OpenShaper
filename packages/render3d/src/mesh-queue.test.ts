@@ -1,6 +1,6 @@
 import type { BezierBoard, BoardMesh } from '@openshaper/kernel';
 import { describe, expect, it, vi } from 'vitest';
-import { createMeshQueue } from './mesh-queue';
+import { EXTRA_FIELDS, createMeshQueue } from './mesh-queue';
 
 // Boards are only used as identities here.
 const boards = (n: number) => Array.from({ length: n }, () => ({}) as BezierBoard);
@@ -36,8 +36,8 @@ describe('mesh queue', () => {
     const mb = finish(1);
     await expect(pb).resolves.toBe(mb);
     expect(onResult.mock.calls).toEqual([
-      [a, 1, ma],
-      [b, 1, mb],
+      [a, 1, ma, 0],
+      [b, 1, mb, 0],
     ]);
   });
 
@@ -130,5 +130,19 @@ describe('mesh queue', () => {
     await expect(pa).rejects.toThrow('worker gone');
     await expect(pb).rejects.toThrow('worker gone');
     expect(posts).toHaveLength(1);
+  });
+});
+
+describe('mesh queue extras', () => {
+  it('shares a job only between asks for the same extras', async () => {
+    const posts: { id: number; extras: number }[] = [];
+    const q = createMeshQueue((id, _b, _f, extras) => posts.push({ id, extras }));
+    const [a] = boards(1);
+    q.request(a!, 1, undefined, 0);
+    q.request(a!, 1, undefined, 0);
+    q.request(a!, 1, undefined, EXTRA_FIELDS);
+    expect(posts).toHaveLength(1); // one in flight; the field job waits
+    q.receive(posts[0]!.id, mesh());
+    expect(posts.map((p) => p.extras)).toEqual([0, EXTRA_FIELDS]);
   });
 });

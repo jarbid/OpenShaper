@@ -1,4 +1,10 @@
-import { getLength, type BezierBoard } from '@openshaper/kernel';
+import {
+  getLength,
+  MIN_ANALYSIS_FACE_CM,
+  type BezierBoard,
+  type BoardMesh as KernelMesh,
+  type MeshValidity,
+} from '@openshaper/kernel';
 import type { BoardState } from '@openshaper/store';
 import { GizmoHelper, OrbitControls } from '@react-three/drei';
 import { Canvas, useThree, type ThreeEvent } from '@react-three/fiber';
@@ -19,12 +25,34 @@ import {
   DoubleSide,
   OrthographicCamera,
   Quaternion,
-  ShaderMaterial,
   SRGBColorSpace,
+  Triangle,
   Vector3,
 } from 'three';
 import type { StoreApi } from 'zustand/vanilla';
-import { boardSpan, meshToGeometry, tessellateAsync } from './geometry';
+import {
+  EXTRA_FIELDS,
+  EXTRA_VALIDITY,
+  boardCenter,
+  boardSpan,
+  meshToGeometry,
+  tessellateAsync,
+} from './geometry';
+import {
+  DEFAULT_ANALYSIS,
+  attachFieldAttributes,
+  fieldArray,
+  fieldOf,
+  needsFields,
+  resolveRange,
+  sampleField,
+  type AnalysisField,
+  type AnalysisMode,
+  type AnalysisSettings,
+  type FieldRange,
+} from './analysis';
+import { applyAnalysis, createAnalysisMaterial } from './analysis-material';
+import { ValidityOverlay } from './ValidityOverlay';
 import { BoardViewcube } from './BoardViewcube';
 import { orthographicZoomFor, upForViewDirection } from './view-framing';
 import { CameraRig, type CameraCommand, type FlyTo } from './CameraRig';
@@ -48,8 +76,26 @@ import {
 /** How the board surface is drawn. */
 export type Board3DMode = 'shaded' | 'wireframe' | 'shaded-wire' | 'normals';
 export type { LightingPreset, MaterialPreset };
-/** Surface-analysis overlay (replaces the shaded material). */
-export type AnalysisMode = 'none' | 'zebra' | 'curvature' | 'slope';
+export type { AnalysisMode };
+
+/** What the legend needs to describe the scale on screen. */
+export interface AnalysisInfo {
+  field: AnalysisField;
+  range: FieldRange;
+  /** Median edge (cm) of the analysed mesh; a large value means under-resolved. */
+  medianEdge: number;
+  /** The mesh was refined past the chosen quality to analyse it. */
+  refined: boolean;
+}
+
+/** The value under the cursor for the active field. */
+export interface AnalysisProbe {
+  field: AnalysisField;
+  /** Canonical units: 1/cm (curvature), degrees (slope) or cm (concave depth); NaN = masked. */
+  value: number;
+  /** Position along the board (cm, tail = 0). */
+  x: number;
+}
 
 /** Orbit pose: camera position and look-at target, world cm. */
 export interface CameraPose {
@@ -74,8 +120,14 @@ export interface Board3DViewProps {
   finColor?: string;
   /** View-cube labels and borders (defaults to the primary 2D curve color). */
   viewCubeLineColor?: string;
-  /** Surface-analysis overlay (defaults to 'none'). */
-  analysis?: AnalysisMode;
+  /** Surface-analysis overlay settings (defaults to none). */
+  analysis?: AnalysisSettings;
+  /** The scale the active analysis is drawn with (null when none is). */
+  onAnalysisInfo?: (info: AnalysisInfo | null) => void;
+  /** The analysis value under the cursor (null when it leaves the hull). */
+  onAnalysisProbe?: (probe: AnalysisProbe | null) => void;
+  /** Mesh-validity summary while the validity overlay is on (null otherwise). */
+  onValidity?: (v: Omit<MeshValidity, never> | null) => void;
   /** Target tessellation face size in cm (smaller = finer mesh). Defaults to ~0.9 cm. */
   targetFaceSize?: number;
   /** Draw the stringer plane's silhouette on the hull (defaults to false). */
@@ -321,68 +373,6 @@ const BoardGizmo = memo(function BoardGizmo({
   );
 });
 
-// --- analysis shader (zebra / curvature / slope) ---------------------------
-
-const ANALYSIS_VERT = /* glsl */ `
-  varying vec3 vWorldNormal;
-  varying vec3 vViewDir;
-  void main() {
-    vec4 wp = modelMatrix * vec4(position, 1.0);
-    vWorldNormal = normalize(mat3(modelMatrix) * normal);
-    vViewDir = cameraPosition - wp.xyz;
-    gl_Position = projectionMatrix * viewMatrix * wp;
-  }
-`;
-
-const ANALYSIS_FRAG = /* glsl */ `
-  precision highp float;
-  varying vec3 vWorldNormal;
-  varying vec3 vViewDir;
-  uniform int uMode;   // 1 = zebra, 2 = curvature, 3 = slope
-  uniform float uFreq;
-
-  // blue -> cyan -> green -> yellow -> red
-  vec3 ramp(float t) {
-    t = clamp(t, 0.0, 1.0);
-    vec3 c1 = vec3(0.05, 0.15, 0.65);
-    vec3 c2 = vec3(0.0, 0.75, 0.85);
-    vec3 c3 = vec3(0.15, 0.8, 0.2);
-    vec3 c4 = vec3(0.95, 0.9, 0.1);
-    vec3 c5 = vec3(0.9, 0.12, 0.1);
-    if (t < 0.25) return mix(c1, c2, t / 0.25);
-    if (t < 0.5)  return mix(c2, c3, (t - 0.25) / 0.25);
-    if (t < 0.75) return mix(c3, c4, (t - 0.5) / 0.25);
-    return mix(c4, c5, (t - 0.75) / 0.25);
-  }
-
-  void main() {
-    vec3 N = normalize(vWorldNormal);
-    if (uMode == 1) {
-      // Zebra: reflect the view direction and band by the reflection's elevation,
-      // simulating a striped reflection room — aligned stripes = smooth (G1/G2).
-      vec3 V = normalize(vViewDir);
-      vec3 R = reflect(-V, N);
-      float a = asin(clamp(R.z, -1.0, 1.0));
-      float s = smoothstep(0.4, 0.6, fract(a * uFreq));
-      gl_FragColor = vec4(mix(vec3(0.04), vec3(0.96), s), 1.0);
-    } else if (uMode == 2) {
-      // Curvature: screen-space change of the normal (rails / nose light up).
-      float curv = length(fwidth(N)) * uFreq;
-      gl_FragColor = vec4(ramp(curv), 1.0);
-    } else {
-      // Slope: angle of the surface normal away from vertical (z up).
-      float slope = acos(clamp(abs(N.z), 0.0, 1.0)) / 1.5707963;
-      gl_FragColor = vec4(ramp(slope), 1.0);
-    }
-  }
-`;
-
-const ANALYSIS_FREQ: Record<Exclude<AnalysisMode, 'none'>, number> = {
-  zebra: 9.0,
-  curvature: 60.0,
-  slope: 1.0,
-};
-
 function BoardMesh({
   board,
   mode,
@@ -391,27 +381,64 @@ function BoardMesh({
   analysis,
   targetFaceSize,
   lighting,
+  refined,
+  onAnalysisInfo,
+  onAnalysisProbe,
+  onValidity,
 }: {
   board: BezierBoard;
   mode: Board3DMode;
   material: MaterialPreset;
   color: string;
-  analysis: AnalysisMode;
+  analysis: AnalysisSettings;
   targetFaceSize: number;
   lighting: LightingPreset;
+  refined: boolean;
+  onAnalysisInfo?: (info: AnalysisInfo | null) => void;
+  onAnalysisProbe?: (probe: AnalysisProbe | null) => void;
+  onValidity?: (v: MeshValidity | null) => void;
 }) {
   // Tessellation runs in a worker; while a new mesh computes we keep showing the
   // previous geometry so dragging control points stays smooth. A superseded board's
   // result is ignored (`cancelled`), and aborting tells the queue nobody here wants
   // it any more, so a job that has not started yet is dropped (mesh-queue.ts).
   const [geometry, setGeometry] = useState<BufferGeometry | null>(null);
+  // The kernel mesh the geometry was built from: it carries the analysis fields.
+  const [kernelMesh, setKernelMesh] = useState<KernelMesh | null>(null);
+
+  // Fields are asked for lazily, the first time a field mode is chosen, and kept asked
+  // for after that: switching between modes then never recomputes or rebuilds anything.
+  const fieldsWanted = needsFields(analysis.mode);
+  const [fieldsLatched, setFieldsLatched] = useState(false);
+  if (fieldsWanted && !fieldsLatched) setFieldsLatched(true);
+  const wantValidity = analysis.validity;
+  const extras = (fieldsLatched ? EXTRA_FIELDS : 0) | (wantValidity ? EXTRA_VALIDITY : 0);
+
+  const geometryRef = useRef<{ board: BezierBoard; geometry: BufferGeometry } | null>(null);
 
   useEffect(() => {
     let cancelled = false;
     const abort = new AbortController();
-    tessellateAsync(board, targetFaceSize, abort.signal)
+    tessellateAsync(board, targetFaceSize, abort.signal, extras)
       .then((mesh) => {
-        if (!cancelled) setGeometry(meshToGeometry(mesh));
+        if (cancelled) return;
+        // The same board and size meshes to the same vertices: when fields arrive for
+        // the hull already on screen, attach them to it rather than rebuilding it.
+        const prev = geometryRef.current;
+        if (
+          prev &&
+          prev.board === board &&
+          prev.geometry.getAttribute('position').count === mesh.positions.length / 3
+        ) {
+          if (mesh.analysis) attachFieldAttributes(prev.geometry, mesh);
+          setKernelMesh(mesh);
+          return;
+        }
+        const g = meshToGeometry(mesh);
+        if (mesh.analysis) attachFieldAttributes(g, mesh);
+        geometryRef.current = { board, geometry: g };
+        setGeometry(g);
+        setKernelMesh(mesh);
       })
       .catch(() => {
         /* leave the last good geometry in place on failure */
@@ -420,31 +447,65 @@ function BoardMesh({
       cancelled = true;
       abort.abort();
     };
-  }, [board, targetFaceSize]);
+  }, [board, targetFaceSize, extras]);
 
   // Free the previous geometry when it changes, and on unmount.
   useEffect(() => () => geometry?.dispose(), [geometry]);
 
   // One analysis material for the life of the mesh: its mode is a uniform, so
   // switching analysis never rebuilds or disposes it.
-  const analysisMaterial = useMemo(
-    () =>
-      new ShaderMaterial({
-        vertexShader: ANALYSIS_VERT,
-        fragmentShader: ANALYSIS_FRAG,
-        uniforms: { uMode: { value: 3 }, uFreq: { value: 1.0 } },
-        side: DoubleSide,
-      }),
-    [],
-  );
+  const analysisMaterial = useMemo(() => createAnalysisMaterial(), []);
   const invalidate = useThree((s) => s.invalidate);
+  const field = fieldOf(analysis.mode);
+  const fieldValues = useMemo(
+    () =>
+      field && kernelMesh?.analysis
+        ? fieldArray(kernelMesh.analysis, field, analysis.curvatureChannel)
+        : null,
+    [field, kernelMesh, analysis.curvatureChannel],
+  );
+  const range = useMemo(
+    () => (field ? resolveRange(analysis, field, fieldValues) : null),
+    [analysis, field, fieldValues],
+  );
   useEffect(() => {
-    analysisMaterial.uniforms.uMode!.value =
-      analysis === 'zebra' ? 1 : analysis === 'curvature' ? 2 : 3;
-    analysisMaterial.uniforms.uFreq!.value = analysis === 'none' ? 1.0 : ANALYSIS_FREQ[analysis];
+    applyAnalysis(analysisMaterial, analysis, field, range);
     invalidate();
-  }, [analysis, analysisMaterial, invalidate]);
+  }, [analysis, analysisMaterial, field, range, invalidate]);
   useEffect(() => () => analysisMaterial.dispose(), [analysisMaterial]);
+
+  // Report the scale and the validity summary to whoever draws the legend / badge.
+  useEffect(() => {
+    if (!onAnalysisInfo) return;
+    if (field && range && kernelMesh?.analysis) {
+      onAnalysisInfo({ field, range, medianEdge: kernelMesh.analysis.medianEdge, refined });
+    } else onAnalysisInfo(null);
+  }, [onAnalysisInfo, field, range, kernelMesh, refined]);
+  useEffect(() => {
+    onValidity?.(wantValidity && kernelMesh?.validity ? kernelMesh.validity : null);
+  }, [onValidity, wantValidity, kernelMesh]);
+
+  // Hover readout: interpolate the field at the pointer, throttled.
+  const centre = useMemo(() => (kernelMesh ? boardCenter(kernelMesh) : null), [kernelMesh]);
+  const lastProbe = useRef(0);
+  const probe = (e: ThreeEvent<PointerEvent>) => {
+    if (!onAnalysisProbe || !field || !fieldValues || !kernelMesh || !centre || !e.face) return;
+    const now = performance.now();
+    if (now - lastProbe.current < 40) return;
+    lastProbe.current = now;
+    const pos = kernelMesh.positions;
+    const { a, b, c } = e.face;
+    const at = (i: number) =>
+      new Vector3(
+        pos[i * 3]! - centre[0],
+        pos[i * 3 + 1]! - centre[1],
+        pos[i * 3 + 2]! - centre[2],
+      );
+    const bary = new Vector3();
+    new Triangle(at(a), at(b), at(c)).getBarycoord(e.point, bary);
+    const value = sampleField(fieldValues, [a, b, c], [bary.x, bary.y, bary.z]);
+    onAnalysisProbe({ field, value, x: e.point.x + centre[0] });
+  };
 
   // The matcap sphere is painted once, lazily, the first time the finish is chosen.
   const matcapTexture = useMemo(() => {
@@ -465,17 +526,27 @@ function BoardMesh({
   // material when analysis was switched on and rebuilding it on the way back left the
   // hull rendering flat white; a material that is never torn down cannot lose its state,
   // and flipping back costs no shader recompile.
-  const shown = analysis === 'none' && mode !== 'normals';
+  // The lit surface stays under a translucent analysis; at 100 % it is hidden (no need to
+  // shade what is fully covered) and the analysis mesh writes depth for itself.
+  const analysing = analysis.mode !== 'none';
+  const covered = analysing && analysis.opacity >= 100;
+  const shown = !covered && mode !== 'normals';
   const matcap = material === 'matcap';
   const lit = shown && !matcap;
   const floor = settledGeometry?.boundingBox;
   const height = floor ? floor.max.z - floor.min.z : 0;
   return (
     <>
-      {/* Analysis overlay replaces the lit surface entirely. */}
-      <mesh geometry={geometry} material={analysisMaterial} visible={analysis !== 'none'} />
+      {/* Analysis blends over the lit surface (FR-9). */}
+      <mesh
+        geometry={geometry}
+        material={analysisMaterial}
+        visible={analysing}
+        onPointerMove={analysing && field ? probe : undefined}
+        onPointerOut={analysing && field ? () => onAnalysisProbe?.(null) : undefined}
+      />
       {/* `normals` colours faces by orientation: a flipped shell is then obvious. */}
-      <mesh geometry={geometry} visible={analysis === 'none' && mode === 'normals'}>
+      <mesh geometry={geometry} visible={!covered && mode === 'normals'}>
         <meshNormalMaterial side={DoubleSide} />
       </mesh>
       {/* Matcap: shaded by view-space normal alone, so no rig and no reflections. */}
@@ -494,6 +565,11 @@ function BoardMesh({
           wireframe={mode === 'wireframe'}
         />
       </mesh>
+      {wantValidity && kernelMesh?.validity && centre && (
+        <group position={[-centre[0], -centre[1], -centre[2]]}>
+          <ValidityOverlay validity={kernelMesh.validity} />
+        </group>
+      )}
       {settledGeometry && floor && (
         <BakedContactShadow
           floorZ={floor.min.z - 0.5}
@@ -545,8 +621,11 @@ export function Board3DView({
   color = BOARD_COLOR,
   finColor,
   viewCubeLineColor = '#22D3EE',
-  analysis = 'none',
-  targetFaceSize = DEFAULT_FACE_SIZE,
+  analysis = DEFAULT_ANALYSIS,
+  onAnalysisInfo,
+  onAnalysisProbe,
+  onValidity,
+  targetFaceSize: chosenFaceSize = DEFAULT_FACE_SIZE,
   showStringer = false,
   showSections = false,
   activeSectionX = null,
@@ -563,6 +642,13 @@ export function Board3DView({
   const selectedRef = useSyncExternalStore(store.subscribe, () => store.getState().selectedRef);
   const selectedFin = useSyncExternalStore(store.subscribe, () => store.getState().selectedFin);
   const flyRef = useRef<FlyTo | null>(null);
+  // Analysis never reads a mesh coarser than Standard (resolution rule): Draft is refined
+  // on demand, and everything that sits on the hull follows so they stay aligned.
+  const analysing = analysis.mode !== 'none' || analysis.validity;
+  const targetFaceSize = analysing
+    ? Math.min(chosenFaceSize, MIN_ANALYSIS_FACE_CM)
+    : chosenFaceSize;
+  const refined = analysing && targetFaceSize < chosenFaceSize;
   const span = board ? boardSpan(board) : 200;
   const d = span * 1.1;
   const resolved: Board3DMode = mode ?? 'shaded';
@@ -622,6 +708,10 @@ export function Board3DView({
             analysis={analysis}
             targetFaceSize={targetFaceSize}
             lighting={lighting}
+            refined={refined}
+            onAnalysisInfo={onAnalysisInfo}
+            onAnalysisProbe={onAnalysisProbe}
+            onValidity={onValidity}
           />
         )}
         {board && showFins && board.fins.setup !== 'none' && (

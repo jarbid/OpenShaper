@@ -92,8 +92,6 @@ const weld = (positions: Float32Array): Welded => {
   return { ids, count: rep.length, pos };
 };
 
-const edgeKey = (a: number, b: number, n: number): number => (a < b ? a * n + b : b * n + a);
-
 const median = (xs: number[]): number => {
   if (xs.length === 0) return 0;
   const s = Float64Array.from(xs).sort();
@@ -137,110 +135,135 @@ export function analyseMesh(mesh: BoardMesh): MeshAnalysis {
   const w = weld(mesh.positions);
   const W = w.count;
   const P = w.pos;
+  const ids = w.ids;
+  const idx = mesh.indices;
 
-  const edgeLen = medianEdgeLength(w, mesh.indices);
+  const edgeLen = medianEdgeLength(w, idx);
   const zeroArea = Math.max(1e-300, ZERO_AREA_REL * edgeLen * edgeLen);
 
   const lap = new Float64Array(W * 3);
   const nrm = new Float64Array(W * 3);
   const angSum = new Float64Array(W);
   const area = new Float64Array(W);
-  const bad = new Uint8Array(W); // 1 = open / degenerate one-ring
-  const edgeUse = new Map<number, number>();
+  const bad = new Uint8Array(W); // 1 = open / mis-wound / degenerate one-ring
+  // A closed, consistently wound one-ring uses every neighbour once as "next" and once
+  // as "previous", so these hashed sums cancel to exactly 0 (mod 2^32). A boundary,
+  // non-manifold or mis-wound vertex leaves a remainder — no edge table needed.
+  const ringSum = new Int32Array(W);
+  const hash = (v: number): number => Math.imul(v + 1, 0x9e3779b1) ^ (v << 7);
 
   for (let t = 0; t < nt; t++) {
-    const a = w.ids[mesh.indices[t * 3]!]!;
-    const b = w.ids[mesh.indices[t * 3 + 1]!]!;
-    const c = w.ids[mesh.indices[t * 3 + 2]!]!;
+    const a = ids[idx[t * 3]!]!;
+    const b = ids[idx[t * 3 + 1]!]!;
+    const c = ids[idx[t * 3 + 2]!]!;
     if (a === b || b === c || a === c) {
       // Collapsed by welding: a degenerate fan sliver. It owns no area; flag its corners.
       bad[a] = bad[b] = bad[c] = 1;
       continue;
     }
-    const ids = [a, b, c];
-    for (let k = 0; k < 3; k++) {
-      const key = edgeKey(ids[k]!, ids[(k + 1) % 3]!, W);
-      edgeUse.set(key, (edgeUse.get(key) ?? 0) + 1);
-    }
-    const ex = [0, 0, 0];
-    const ey = [0, 0, 0];
-    const ez = [0, 0, 0];
-    // Edge k runs corner k -> corner k+1.
-    for (let k = 0; k < 3; k++) {
-      const i = ids[k]! * 3;
-      const j = ids[(k + 1) % 3]! * 3;
-      ex[k] = P[j]! - P[i]!;
-      ey[k] = P[j + 1]! - P[i + 1]!;
-      ez[k] = P[j + 2]! - P[i + 2]!;
-    }
+    const ax = P[a * 3]!;
+    const ay = P[a * 3 + 1]!;
+    const az = P[a * 3 + 2]!;
+    const bx = P[b * 3]!;
+    const by = P[b * 3 + 1]!;
+    const bz = P[b * 3 + 2]!;
+    const cx = P[c * 3]!;
+    const cy = P[c * 3 + 1]!;
+    const cz = P[c * 3 + 2]!;
+    // Edges: e0 = a→b, e1 = b→c, e2 = c→a.
+    const e0x = bx - ax;
+    const e0y = by - ay;
+    const e0z = bz - az;
+    const e1x = cx - bx;
+    const e1y = cy - by;
+    const e1z = cz - bz;
+    const e2x = ax - cx;
+    const e2y = ay - cy;
+    const e2z = az - cz;
     // Face normal, unnormalised (|f| = 2 × area): e0 × e1.
-    const fx = ey[0]! * ez[1]! - ez[0]! * ey[1]!;
-    const fy = ez[0]! * ex[1]! - ex[0]! * ez[1]!;
-    const fz = ex[0]! * ey[1]! - ey[0]! * ex[1]!;
-    const twoA = Math.hypot(fx, fy, fz);
+    const fx = e0y * e1z - e0z * e1y;
+    const fy = e0z * e1x - e0x * e1z;
+    const fz = e0x * e1y - e0y * e1x;
+    const twoA = Math.sqrt(fx * fx + fy * fy + fz * fz);
     const triArea = twoA / 2;
     if (!(triArea > zeroArea)) {
       bad[a] = bad[b] = bad[c] = 1;
       continue;
     }
-    const l2 = [0, 1, 2].map((k) => ex[k]! * ex[k]! + ey[k]! * ey[k]! + ez[k]! * ez[k]!);
-    // Interior angle at corner k between edge k (k→k+1) and the reversed edge k−1.
-    const cot = [0, 0, 0];
-    const ang = [0, 0, 0];
-    for (let k = 0; k < 3; k++) {
-      const pk = (k + 2) % 3;
-      const dx = ex[k]! * -ex[pk]! + ey[k]! * -ey[pk]! + ez[k]! * -ez[pk]!;
-      cot[k] = dx / twoA; // cot = dot / |cross|
-      ang[k] = Math.atan2(twoA, dx);
-    }
-    const obtuse = ang.some((x) => x > Math.PI / 2);
-    for (let k = 0; k < 3; k++) {
-      const v = ids[k]!;
-      angSum[v] = angSum[v]! + ang[k]!;
-      nrm[v * 3] = nrm[v * 3]! + (ang[k]! * fx) / twoA;
-      nrm[v * 3 + 1] = nrm[v * 3 + 1]! + (ang[k]! * fy) / twoA;
-      nrm[v * 3 + 2] = nrm[v * 3 + 2]! + (ang[k]! * fz) / twoA;
-      // Mixed area share of this corner.
-      let share: number;
-      if (!obtuse) {
-        // Voronoi: ⅛ (cot α |PR|² + cot β |PQ|²) with α,β the angles opposite the two
-        // edges leaving this corner.
-        const nxt = (k + 1) % 3; // corner opposite edge k+2 … see below
-        const prv = (k + 2) % 3;
-        // Edge k (k→k+1) is opposite corner k+2; edge k+2 (k+2→k) is opposite corner k+1.
-        share = (cot[prv]! * l2[k]! + cot[nxt]! * l2[prv]!) / 8;
-      } else {
-        share = ang[k]! > Math.PI / 2 ? triArea / 2 : triArea / 4;
-      }
-      area[v] = area[v]! + share;
-    }
-    // Cotangent Laplacian: edge k (k→k+1) is opposite corner k+2.
-    for (let k = 0; k < 3; k++) {
-      const i = ids[k]!;
-      const j = ids[(k + 1) % 3]!;
-      const wgt = cot[(k + 2) % 3]! / 2;
-      lap[i * 3] = lap[i * 3]! + wgt * (P[j * 3]! - P[i * 3]!);
-      lap[i * 3 + 1] = lap[i * 3 + 1]! + wgt * (P[j * 3 + 1]! - P[i * 3 + 1]!);
-      lap[i * 3 + 2] = lap[i * 3 + 2]! + wgt * (P[j * 3 + 2]! - P[i * 3 + 2]!);
-      lap[j * 3] = lap[j * 3]! + wgt * (P[i * 3]! - P[j * 3]!);
-      lap[j * 3 + 1] = lap[j * 3 + 1]! + wgt * (P[i * 3 + 1]! - P[j * 3 + 1]!);
-      lap[j * 3 + 2] = lap[j * 3 + 2]! + wgt * (P[i * 3 + 2]! - P[j * 3 + 2]!);
-    }
-  }
+    const ha = hash(a);
+    const hb = hash(b);
+    const hc = hash(c);
+    // At a: next = b, prev = c; at b: next = c, prev = a; at c: next = a, prev = b.
+    ringSum[a] = (ringSum[a]! + hb - hc) | 0;
+    ringSum[b] = (ringSum[b]! + hc - ha) | 0;
+    ringSum[c] = (ringSum[c]! + ha - hb) | 0;
 
-  // Open vertices: an incident edge used by other than two triangles.
-  for (const [key, uses] of edgeUse) {
-    if (uses === 2) continue;
-    bad[Math.floor(key / W)] = 1;
-    bad[key % W] = 1;
+    const l0 = e0x * e0x + e0y * e0y + e0z * e0z;
+    const l1 = e1x * e1x + e1y * e1y + e1z * e1z;
+    const l2 = e2x * e2x + e2y * e2y + e2z * e2z;
+    // Interior angle at each corner: dot of the two edges leaving it, over |cross| = 2A.
+    const dA = -(e0x * e2x + e0y * e2y + e0z * e2z); // at a: (b−a)·(c−a)
+    const dB = -(e1x * e0x + e1y * e0y + e1z * e0z); // at b
+    const dC = -(e2x * e1x + e2y * e1y + e2z * e1z); // at c
+    const cotA = dA / twoA;
+    const cotB = dB / twoA;
+    const cotC = dC / twoA;
+    const angA = Math.atan2(twoA, dA);
+    const angB = Math.atan2(twoA, dB);
+    const angC = Math.atan2(twoA, dC);
+    const obtuse = dA < 0 || dB < 0 || dC < 0;
+
+    angSum[a] = angSum[a]! + angA;
+    angSum[b] = angSum[b]! + angB;
+    angSum[c] = angSum[c]! + angC;
+    const inv = 1 / twoA;
+    const nx = fx * inv;
+    const ny = fy * inv;
+    const nz = fz * inv;
+    nrm[a * 3] = nrm[a * 3]! + angA * nx;
+    nrm[a * 3 + 1] = nrm[a * 3 + 1]! + angA * ny;
+    nrm[a * 3 + 2] = nrm[a * 3 + 2]! + angA * nz;
+    nrm[b * 3] = nrm[b * 3]! + angB * nx;
+    nrm[b * 3 + 1] = nrm[b * 3 + 1]! + angB * ny;
+    nrm[b * 3 + 2] = nrm[b * 3 + 2]! + angB * nz;
+    nrm[c * 3] = nrm[c * 3]! + angC * nx;
+    nrm[c * 3 + 1] = nrm[c * 3 + 1]! + angC * ny;
+    nrm[c * 3 + 2] = nrm[c * 3 + 2]! + angC * nz;
+
+    // Mixed Voronoi area (Meyer 2003). At corner P with neighbours Q, R:
+    // ⅛ (|PR|² cot Q + |PQ|² cot R); obtuse triangles split ½ / ¼ / ¼ of the area.
+    if (!obtuse) {
+      area[a] = area[a]! + (l2 * cotB + l0 * cotC) / 8;
+      area[b] = area[b]! + (l0 * cotC + l1 * cotA) / 8;
+      area[c] = area[c]! + (l1 * cotA + l2 * cotB) / 8;
+    } else {
+      area[a] = area[a]! + (dA < 0 ? triArea / 2 : triArea / 4);
+      area[b] = area[b]! + (dB < 0 ? triArea / 2 : triArea / 4);
+      area[c] = area[c]! + (dC < 0 ? triArea / 2 : triArea / 4);
+    }
+
+    // Cotangent Laplacian: edge a→b is opposite c, b→c opposite a, c→a opposite b.
+    const wab = cotC / 2;
+    const wbc = cotA / 2;
+    const wca = cotB / 2;
+    lap[a * 3] = lap[a * 3]! + wab * e0x - wca * e2x;
+    lap[a * 3 + 1] = lap[a * 3 + 1]! + wab * e0y - wca * e2y;
+    lap[a * 3 + 2] = lap[a * 3 + 2]! + wab * e0z - wca * e2z;
+    lap[b * 3] = lap[b * 3]! - wab * e0x + wbc * e1x;
+    lap[b * 3 + 1] = lap[b * 3 + 1]! - wab * e0y + wbc * e1y;
+    lap[b * 3 + 2] = lap[b * 3 + 2]! - wab * e0z + wbc * e1z;
+    lap[c * 3] = lap[c * 3]! - wbc * e1x + wca * e2x;
+    lap[c * 3 + 1] = lap[c * 3 + 1]! - wbc * e1y + wca * e2y;
+    lap[c * 3 + 2] = lap[c * 3 + 2]! - wbc * e1z + wca * e2z;
   }
+  for (let v = 0; v < W; v++) if (ringSum[v] !== 0) bad[v] = 1;
 
   const wMean = new Float32Array(W).fill(NaN);
   const wGauss = new Float32Array(W).fill(NaN);
   const wMax = new Float32Array(W).fill(NaN);
   const wSlope = new Float32Array(W).fill(NaN);
   for (let v = 0; v < W; v++) {
-    const len = Math.hypot(nrm[v * 3]!, nrm[v * 3 + 1]!, nrm[v * 3 + 2]!);
+    const len = Math.sqrt(nrm[v * 3]! ** 2 + nrm[v * 3 + 1]! ** 2 + nrm[v * 3 + 2]! ** 2);
     if (len < 1e-12) continue;
     const nx = nrm[v * 3]! / len;
     const ny = nrm[v * 3 + 1]! / len;
@@ -265,7 +288,7 @@ export function analyseMesh(mesh: BoardMesh): MeshAnalysis {
   const concave = new Float32Array(nv);
   const masked = mesh.masked;
   for (let v = 0; v < nv; v++) {
-    const id = w.ids[v]!;
+    const id = ids[v]!;
     const off = masked !== undefined && masked[v] === 1;
     mean[v] = off ? NaN : wMean[id]!;
     gaussian[v] = off ? NaN : wGauss[id]!;
@@ -289,16 +312,20 @@ export function validateMesh(mesh: BoardMesh): MeshValidity {
   const w = weld(mesh.positions);
   const W = w.count;
   const P = w.pos;
+  const ids = w.ids;
   const edgeLen = medianEdgeLength(w, mesh.indices);
   const zeroArea = Math.max(1e-300, ZERO_AREA_REL * edgeLen * edgeLen);
 
-  // Per undirected edge: how many triangles use it, and in which direction.
-  const uses = new Map<number, { n: number; fwd: number; a: number; b: number }>();
+  // One entry per triangle edge: key = (lo·W + hi)·2 + (travelled lo→hi ? 1 : 0).
+  // Sorting groups the uses of an edge; a run of 1 is a boundary, more than 2 is
+  // non-manifold, and two uses in the same direction are mis-wound.
+  const entries = new Float64Array(nt * 3);
+  let n = 0;
   const zero: number[] = [];
   for (let t = 0; t < nt; t++) {
-    const a = w.ids[mesh.indices[t * 3]!]!;
-    const b = w.ids[mesh.indices[t * 3 + 1]!]!;
-    const c = w.ids[mesh.indices[t * 3 + 2]!]!;
+    const a = ids[mesh.indices[t * 3]!]!;
+    const b = ids[mesh.indices[t * 3 + 1]!]!;
+    const c = ids[mesh.indices[t * 3 + 2]!]!;
     let degenerate = a === b || b === c || a === c;
     if (!degenerate) {
       const ux = P[b * 3]! - P[a * 3]!;
@@ -314,31 +341,42 @@ export function validateMesh(mesh: BoardMesh): MeshValidity {
       zero.push(t);
       continue; // a degenerate triangle owns no edge of the surface
     }
-    const tri = [a, b, c];
-    for (let k = 0; k < 3; k++) {
-      const u = tri[k]!;
-      const v = tri[(k + 1) % 3]!;
-      const key = edgeKey(u, v, W);
-      let e = uses.get(key);
-      if (!e) {
-        e = { n: 0, fwd: 0, a: Math.min(u, v), b: Math.max(u, v) };
-        uses.set(key, e);
-      }
-      e.n++;
-      if (u < v) e.fwd++;
-    }
+    const put = (u: number, v: number): void => {
+      entries[n++] = (u < v ? u * W + v : v * W + u) * 2 + (u < v ? 1 : 0);
+    };
+    put(a, b);
+    put(b, c);
+    put(c, a);
   }
+  const sorted = entries.subarray(0, n).sort();
 
   const boundary: number[] = [];
   const nonManifold: number[] = [];
   const inconsistent: number[] = [];
-  const seg = (out: number[], a: number, b: number): void => {
-    out.push(P[a * 3]!, P[a * 3 + 1]!, P[a * 3 + 2]!, P[b * 3]!, P[b * 3 + 1]!, P[b * 3 + 2]!);
+  const seg = (out: number[], key: number): void => {
+    const lo = Math.floor(key / W);
+    const hi = key - lo * W;
+    out.push(
+      P[lo * 3]!,
+      P[lo * 3 + 1]!,
+      P[lo * 3 + 2]!,
+      P[hi * 3]!,
+      P[hi * 3 + 1]!,
+      P[hi * 3 + 2]!,
+    );
   };
-  for (const e of uses.values()) {
-    if (e.n === 1) seg(boundary, e.a, e.b);
-    else if (e.n > 2) seg(nonManifold, e.a, e.b);
-    else if (e.fwd !== 1) seg(inconsistent, e.a, e.b); // two triangles, same direction
+  for (let i = 0; i < n; ) {
+    const key = Math.floor(sorted[i]! / 2);
+    let uses = 0;
+    let fwd = 0;
+    while (i < n && Math.floor(sorted[i]! / 2) === key) {
+      uses++;
+      if (sorted[i]! % 2 === 1) fwd++;
+      i++;
+    }
+    if (uses === 1) seg(boundary, key);
+    else if (uses > 2) seg(nonManifold, key);
+    else if (fwd !== 1) seg(inconsistent, key); // two triangles, same direction
   }
   const zeroSeg: number[] = [];
   for (const t of zero) {

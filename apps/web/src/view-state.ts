@@ -18,9 +18,13 @@ import {
   specGroupIds,
   type SidebarState,
 } from './sidebar-sections';
+import { DEFAULT_ANALYSIS, type AnalysisSettings } from '@openshaper/render3d/analysis-settings';
 import { SPLIT_PANE_KINDS, type EditorKind, type SplitPaneKind, type View } from './view-toolkit';
 import {
   ANALYSIS_3D,
+  CURVATURE_CHANNELS,
+  ZEBRA_DIRECTIONS,
+  ZEBRA_FRAMES,
   DEFAULT_VIEW_3D,
   LIGHTING_3D,
   MATERIAL_3D,
@@ -140,6 +144,45 @@ const oneOf = <T extends string>(v: unknown, allowed: readonly { value: T }[], f
 
 const bool = (v: unknown, fallback: boolean): boolean => (typeof v === 'boolean' ? v : fallback);
 
+const num = (v: unknown, fallback: number, lo: number, hi: number): number =>
+  typeof v === 'number' && Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : fallback;
+
+/**
+ * Analysis settings, sanitised field by field. A blob written before the options
+ * existed holds just the mode string; it keeps the mode and takes defaults for the rest.
+ */
+export const sanitizeAnalysis = (v: unknown): AnalysisSettings => {
+  const d = DEFAULT_ANALYSIS;
+  if (typeof v === 'string') return { ...d, mode: oneOf(v, ANALYSIS_3D, d.mode) };
+  if (!v || typeof v !== 'object') return d;
+  const o = v as Record<string, unknown>;
+  const r = (o.range ?? {}) as Record<string, unknown>;
+  const c = (o.contour ?? {}) as Record<string, unknown>;
+  const z = (o.zebra ?? {}) as Record<string, unknown>;
+  return {
+    mode: oneOf(o.mode, ANALYSIS_3D, d.mode),
+    opacity: Math.round(num(o.opacity, d.opacity, 0, 100)),
+    curvatureChannel: oneOf(o.curvatureChannel, CURVATURE_CHANNELS, d.curvatureChannel),
+    rangeAuto: bool(o.rangeAuto, d.rangeAuto),
+    range: {
+      curvature: num(r.curvature, d.range.curvature, 0.1, 10000),
+      slope: num(r.slope, d.range.slope, 0.1, 90),
+      concave: num(r.concave, d.range.concave, 0.001, 100),
+    },
+    contour: {
+      curvature: num(c.curvature, d.contour.curvature, 0, 10),
+      slope: num(c.slope, d.contour.slope, 0, 90),
+      concave: num(c.concave, d.contour.concave, 0, 100),
+    },
+    zebra: {
+      direction: oneOf(z.direction, ZEBRA_DIRECTIONS, d.zebra.direction),
+      periodDeg: num(z.periodDeg, d.zebra.periodDeg, 2, 60),
+      frame: oneOf(z.frame, ZEBRA_FRAMES, d.zebra.frame),
+    },
+    validity: bool(o.validity, d.validity),
+  };
+};
+
 /**
  * Per-field sanitising: an unrecognised value falls back to that field's default
  * and leaves its siblings alone, matching the policy the 2D and camera
@@ -154,7 +197,7 @@ const sanitizeView3D = (v: unknown): View3DSettings | undefined => {
     lighting: oneOf(o.lighting, LIGHTING_3D, d.lighting),
     material: oneOf(o.material, MATERIAL_3D, d.material),
     color: typeof o.color === 'string' && /^#[0-9a-fA-F]{6}$/.test(o.color) ? o.color : d.color,
-    analysis: oneOf(o.analysis, ANALYSIS_3D, d.analysis),
+    analysis: sanitizeAnalysis(o.analysis),
     meshQuality: oneOf(o.meshQuality, QUALITY_3D, d.meshQuality),
     showStringer: bool(o.showStringer, d.showStringer),
     showSections: bool(o.showSections, d.showSections),

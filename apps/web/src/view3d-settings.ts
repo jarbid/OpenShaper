@@ -6,12 +6,12 @@
  * Deliberately free of React, so `view-state.ts` can sanitise a persisted blob
  * against these values without pulling the component tree into its tests.
  */
-import type {
-  AnalysisMode,
-  Board3DMode,
-  LightingPreset,
-  MaterialPreset,
-} from '@openshaper/render3d';
+import {
+  DEFAULT_ANALYSIS,
+  type AnalysisMode,
+  type AnalysisSettings,
+} from '@openshaper/render3d/analysis-settings';
+import type { Board3DMode, LightingPreset, MaterialPreset } from '@openshaper/render3d';
 
 /** Viewport mesh density. Maps to a kernel target face size (cm) — smaller = finer. */
 export type MeshQuality = 'draft' | 'standard' | 'fine';
@@ -44,7 +44,26 @@ export const ANALYSIS_3D: { value: AnalysisMode; label: string }[] = [
   { value: 'zebra', label: 'Zebra' },
   { value: 'curvature', label: 'Curvature' },
   { value: 'slope', label: 'Slope' },
+  { value: 'concave', label: 'Concave depth' },
 ];
+
+export const ZEBRA_DIRECTIONS: { value: AnalysisSettings['zebra']['direction']; label: string }[] =
+  [
+    { value: 'horizontal', label: 'Horizontal' },
+    { value: 'vertical', label: 'Vertical' },
+    { value: 'diagonal', label: 'Diagonal' },
+  ];
+
+export const ZEBRA_FRAMES: { value: AnalysisSettings['zebra']['frame']; label: string }[] = [
+  { value: 'board', label: 'Fixed to board' },
+  { value: 'view', label: 'Follows view' },
+];
+
+export const CURVATURE_CHANNELS: { value: AnalysisSettings['curvatureChannel']; label: string }[] =
+  [
+    { value: 'mean', label: 'Signed (convex / concave)' },
+    { value: 'max', label: 'Maximum magnitude' },
+  ];
 
 export const QUALITY_3D: { value: MeshQuality; label: string }[] = [
   { value: 'draft', label: 'Draft' },
@@ -67,7 +86,7 @@ export interface View3DSettings {
   lighting: LightingPreset;
   material: MaterialPreset;
   color: string;
-  analysis: AnalysisMode;
+  analysis: AnalysisSettings;
   meshQuality: MeshQuality;
   /** Draw the stringer plane's silhouette on the hull. */
   showStringer: boolean;
@@ -82,7 +101,7 @@ export const DEFAULT_VIEW_3D: View3DSettings = {
   lighting: 'studio',
   material: 'gloss',
   color: '#E8EEF5',
-  analysis: 'none',
+  analysis: DEFAULT_ANALYSIS,
   meshQuality: 'standard',
   showStringer: false,
   showSections: false,
