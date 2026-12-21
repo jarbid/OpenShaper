@@ -9,7 +9,7 @@ import {
   Vector4,
 } from 'three';
 import type { Rect } from './graphics-geometry';
-import type { GraphicsSettings } from './graphics-settings';
+import type { GraphicsSettings } from '@openshaper/kernel';
 
 const VERT = /* glsl */ `
   uniform vec3 uCentre;

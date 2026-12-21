@@ -22,7 +22,7 @@
  * Modeled on ExportStepDialog (backdrop + Panel card, Escape-to-close).
  */
 import { encodeShareFragment, shareCodecSupported } from '@openshaper/io';
-import type { BezierBoard, RefPoints } from '@openshaper/kernel';
+import type { BezierBoard, GraphicsSettings, RefPoints } from '@openshaper/kernel';
 import { Button, Input, Panel, PanelBody, PanelHeader, PanelTitle } from '@openshaper/ui';
 import { useEffect, useMemo, useRef, useState, type Dispatch, type SetStateAction } from 'react';
 import type { BoardMeta } from './file-io';
@@ -52,6 +52,8 @@ export interface ShareDialogProps {
   board: BezierBoard;
   /** Travel in the link, like everything else saved with the board. */
   refPoints?: RefPoints;
+  /** The presentation design, shared with the board. */
+  graphics?: GraphicsSettings;
   meta: BoardMeta;
   /** The same setter the sidebar's Board info panel uses. */
   setMeta: Dispatch<SetStateAction<BoardMeta>>;
@@ -68,6 +70,7 @@ const NO_REF_POINTS: RefPoints = [];
 export function ShareDialog({
   board,
   refPoints = NO_REF_POINTS,
+  graphics,
   meta,
   setMeta,
   onCopied,
@@ -95,7 +98,7 @@ export function ShareDialog({
     }
     let cancelled = false;
     setState({ kind: 'encoding' });
-    void encodeShareFragment(board, metadata, refPoints).then(
+    void encodeShareFragment(board, metadata, refPoints, graphics).then(
       (fragment) => {
         if (!cancelled) setState({ kind: 'ready', url: buildShareUrl(fragment) });
       },
@@ -106,7 +109,7 @@ export function ShareDialog({
     return () => {
       cancelled = true;
     };
-  }, [board, refPoints, metadata]);
+  }, [board, refPoints, graphics, metadata]);
 
   // The manual field only exists once the clipboard has refused, and the point
   // of it is that Ctrl+C works immediately.

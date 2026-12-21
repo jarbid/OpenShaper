@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { shapingLines, type BezierBoard } from '@openshaper/kernel';
-import type { Decal, GraphicsSettings, GraphicsSide } from './graphics-settings';
+import type { Decal, GraphicsSettings, GraphicsSide } from '@openshaper/kernel';
 import { planMap, stripeLine, type Rect } from './graphics-geometry';
 
 /** Texture width (px) along the board. ~10 px/cm on a 190 cm board. */

@@ -3,6 +3,7 @@ import { Environment, Lightformer } from '@react-three/drei';
 import { useThree } from '@react-three/fiber';
 import { memo, useLayoutEffect, useMemo } from 'react';
 import { BackSide, Color, ShaderMaterial, Vector3 } from 'three';
+import { DOME_FRAG, DOME_VERT, HALOS } from './studio-env';
 import { STUDIO_RIGS, type LightingPreset, type SkyDome } from './studio-presets';
 
 /**
@@ -13,35 +14,6 @@ import { STUDIO_RIGS, type LightingPreset, type SkyDome } from './studio-presets
  * Memoised on `preset`: drei re-bakes the cube whenever its children change, and the
  * panels are rebuilt only when the preset is.
  */
-/** Core panel (nearest the board), then two softer, larger rings behind it. */
-const HALOS = [
-  { size: 1, gain: 1 },
-  { size: 1.35, gain: 0.35 },
-  { size: 1.8, gain: 0.12 },
-];
-
-const DOME_VERT = /* glsl */ `
-  varying vec3 vDir;
-  void main() {
-    vDir = normalize(position);
-    gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
-  }
-`;
-// Elevation z (the world's up) picks ground → horizon → zenith; no texture, no fetch.
-const DOME_FRAG = /* glsl */ `
-  varying vec3 vDir;
-  uniform vec3 uZenith;
-  uniform vec3 uHorizon;
-  uniform vec3 uGround;
-  uniform float uIntensity;
-  void main() {
-    float z = normalize(vDir).z;
-    vec3 c = mix(uGround, uHorizon, smoothstep(-0.45, 0.02, z));
-    c = mix(c, uZenith, smoothstep(0.0, 0.85, z));
-    gl_FragColor = vec4(c * uIntensity, 1.0);
-  }
-`;
-
 const SkyDomeMesh = memo(function SkyDomeMesh({ dome }: { dome: SkyDome }) {
   const material = useMemo(
     () =>

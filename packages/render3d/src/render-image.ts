@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { tessellateBoard, type BezierBoard } from '@openshaper/kernel';
 import {
+  ACESFilmicToneMapping,
   AmbientLight,
   Box3,
   BufferAttribute,
@@ -10,6 +11,7 @@ import {
   Mesh,
   MeshStandardMaterial,
   OrthographicCamera,
+  PMREMGenerator,
   Scene,
   Vector3,
   WebGLRenderer,
@@ -23,7 +25,9 @@ import {
   createGraphicsMaterial,
   setGraphicsTextures,
 } from './graphics-material';
-import type { GraphicsSettings } from './graphics-settings';
+import type { GraphicsSettings } from '@openshaper/kernel';
+import { buildStudioEnvScene } from './studio-env';
+import { STUDIO_RIGS, type LightingPreset } from './studio-presets';
 
 export type ImageView = Extract<CameraPresetId, 'top' | 'bottom' | 'side' | 'hero'>;
 
@@ -40,6 +44,11 @@ export interface RenderImageOptions {
   background?: string;
   /** Tessellation face size, cm (default fine: 0.5). */
   faceSize?: number;
+  /**
+   * Lighting rig, the same four the viewport offers (default 'studio'). Lights the board
+   * only: the background stays transparent or the flat colour, never the rig's backdrop.
+   */
+  lighting?: LightingPreset;
   /** The presentation layer to draw over the board (only when `enabled`). */
   graphics?: GraphicsSettings;
 }
@@ -75,6 +84,9 @@ export async function renderBoardImage(
     alpha: true,
     preserveDrawingBuffer: true,
   });
+  const rig = STUDIO_RIGS[opts.lighting ?? 'studio'];
+  renderer.toneMapping = ACESFilmicToneMapping;
+  renderer.toneMappingExposure = rig.exposure;
   renderer.setPixelRatio(1);
   renderer.setSize(opts.width, opts.height, false);
   if (opts.transparent) renderer.setClearColor(0x000000, 0);
@@ -100,13 +112,20 @@ export async function renderBoardImage(
     overlay.renderOrder = 1;
     scene.add(overlay);
   }
-  scene.add(new AmbientLight('#ffffff', 1.1));
-  const key = new DirectionalLight('#ffffff', 2.2);
-  key.position.set(-120, -160, 220);
-  scene.add(key);
-  const fill = new DirectionalLight('#cfe0ff', 0.9);
-  fill.position.set(160, 120, -60);
-  scene.add(fill);
+  // Image-based lighting from the rig's panels and sky, plus its direct lights, exactly
+  // as the viewport builds them (distances scale with the board's span).
+  const envBuild = buildStudioEnvScene(rig);
+  const pmrem = new PMREMGenerator(renderer);
+  const envTarget = pmrem.fromScene(envBuild.scene, 0.04);
+  scene.environment = envTarget.texture;
+  scene.environmentIntensity = rig.envIntensity;
+  scene.add(new AmbientLight('#ffffff', rig.ambient));
+  const span = Math.max(box.max.x - box.min.x, box.max.y - box.min.y);
+  for (const l of rig.direct) {
+    const light = new DirectionalLight(l.color, l.intensity);
+    light.position.copy(new Vector3(...l.direction).normalize().multiplyScalar(span * 1.5));
+    scene.add(light);
+  }
 
   // Frame the box from the view direction: project its corners on the camera's axes.
   const dir = new Vector3(...PRESET_DIRECTION[opts.view]).normalize();
@@ -157,6 +176,9 @@ export async function renderBoardImage(
   geometry.dispose();
   material.dispose();
   graphicsMaterial?.dispose();
+  envTarget.dispose();
+  pmrem.dispose();
+  envBuild.dispose();
   renderer.dispose();
   renderer.forceContextLoss();
   return blob;

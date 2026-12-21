@@ -1,27 +1,26 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import {
-  DEFAULT_GRAPHICS,
   MAX_DECALS,
   MAX_STRIPES,
-  sanitizeGraphics,
   type Decal,
   type GraphicsSettings,
   type GraphicsSide,
   type Stripe,
-} from '@openshaper/render3d/graphics-settings';
+} from '@openshaper/kernel';
+import { boardStore } from './store';
 import { useSyncExternalStore } from 'react';
-import { readStored, writeStored } from './persisted';
 
 /**
- * The presentation design and its panel state. An external store, not AppShell state: the
- * panel edits it continuously and only the panel and the 3D pane read it.
+ * The graphics panel's editing actions and its own UI state (open, armed decal).
  *
- * The design is remembered in this browser (localStorage), not written into `.board.json`
- * or any export: it is a presentation aid, and adding it to the board file would change
- * the file's bytes (see PROPOSALS.md).
+ * The design itself is part of the board document: it lives in `boardStore.graphics`
+ * (saved in `.board.json`, restored with the board, cleared when another board loads).
+ * This module owns only what is *not* the document, and the one place that edits it, so
+ * the panel, the 3D pane and the file paths all read a single source.
+ *
+ * An external store, not AppShell state: the panel edits continuously and only the
+ * panel and the 3D pane read it.
  */
-const KEY = 'bs.graphics';
-
 export interface GraphicsUiState {
   design: GraphicsSettings;
   /** The panel is open. */
@@ -30,34 +29,48 @@ export interface GraphicsUiState {
   placing: string | null;
 }
 
-let state: GraphicsUiState = {
-  design: readStored(KEY, DEFAULT_GRAPHICS, sanitizeGraphics),
-  open: false,
-  placing: null,
-};
+let ui = { open: false, placing: null as string | null };
+let snapshot: GraphicsUiState = { design: boardStore.getState().graphics, ...ui };
 const listeners = new Set<() => void>();
-const set = (next: GraphicsUiState, persist = true): void => {
-  state = next;
-  if (persist) writeStored(KEY, next.design);
+const refresh = (): void => {
+  const design = boardStore.getState().graphics;
+  if (design === snapshot.design && ui.open === snapshot.open && ui.placing === snapshot.placing) {
+    return;
+  }
+  snapshot = { design, ...ui };
   listeners.forEach((l) => l());
 };
+// The document changes underneath us when a board is opened or restored.
+boardStore.subscribe(refresh);
+
+const setUi = (next: Partial<typeof ui>): void => {
+  ui = { ...ui, ...next };
+  refresh();
+};
+const setDesign = (design: GraphicsSettings, next: Partial<typeof ui> = {}): void => {
+  ui = { ...ui, ...next };
+  boardStore.getState().setGraphics(design);
+  refresh();
+};
+const state = (): GraphicsUiState => snapshot;
 
 let counter = 0;
 const newId = (p: string): string => `${p}${Date.now().toString(36)}${(counter++).toString(36)}`;
 
 export const graphicsStore = {
-  get: (): GraphicsUiState => state,
+  get: state,
   setDesign(design: GraphicsSettings): void {
-    set({ ...state, design });
+    setDesign(design);
   },
   patch(patch: Partial<GraphicsSettings>): void {
-    set({ ...state, design: { ...state.design, ...patch } });
+    setDesign({ ...snapshot.design, ...patch });
   },
   setOpen(open: boolean): void {
-    set({ ...state, open, placing: open ? state.placing : null }, false);
+    setUi({ open, placing: open ? ui.placing : null });
   },
   addStripe(): void {
-    if (state.design.stripes.length >= MAX_STRIPES) return;
+    const d = snapshot.design;
+    if (d.stripes.length >= MAX_STRIPES) return;
     const s: Stripe = {
       id: newId('s'),
       side: 'deck',
@@ -66,22 +79,20 @@ export const graphicsStore = {
       width: 2,
       color: '#1f6fb2',
     };
-    set({
-      ...state,
-      design: { ...state.design, enabled: true, stripes: [...state.design.stripes, s] },
-    });
+    setDesign({ ...d, enabled: true, stripes: [...d.stripes, s] });
   },
   updateStripe(id: string, patch: Partial<Stripe>): void {
     graphicsStore.patch({
-      stripes: state.design.stripes.map((s) => (s.id === id ? { ...s, ...patch } : s)),
+      stripes: snapshot.design.stripes.map((s) => (s.id === id ? { ...s, ...patch } : s)),
     });
   },
   removeStripe(id: string): void {
-    graphicsStore.patch({ stripes: state.design.stripes.filter((s) => s.id !== id) });
+    graphicsStore.patch({ stripes: snapshot.design.stripes.filter((s) => s.id !== id) });
   },
   addDecal(length: number): void {
-    if (state.design.decals.length >= MAX_DECALS) return;
-    const d: Decal = {
+    const d = snapshot.design;
+    if (d.decals.length >= MAX_DECALS) return;
+    const decal: Decal = {
       id: newId('d'),
       side: 'deck',
       shape: 'circle',
@@ -94,51 +105,44 @@ export const graphicsStore = {
       text: '',
     };
     // Armed straight away: the natural next move is to click where it should go.
-    set({
-      ...state,
-      design: { ...state.design, enabled: true, decals: [...state.design.decals, d] },
-      placing: d.id,
-    });
+    setDesign({ ...d, enabled: true, decals: [...d.decals, decal] }, { placing: decal.id });
   },
   updateDecal(id: string, patch: Partial<Decal>): void {
     graphicsStore.patch({
-      decals: state.design.decals.map((d) => (d.id === id ? { ...d, ...patch } : d)),
+      decals: snapshot.design.decals.map((d) => (d.id === id ? { ...d, ...patch } : d)),
     });
   },
   removeDecal(id: string): void {
-    set({
-      ...state,
-      design: { ...state.design, decals: state.design.decals.filter((d) => d.id !== id) },
-      placing: state.placing === id ? null : state.placing,
-    });
+    const d = snapshot.design;
+    setDesign(
+      { ...d, decals: d.decals.filter((x) => x.id !== id) },
+      { placing: ui.placing === id ? null : ui.placing },
+    );
   },
   arm(id: string | null): void {
-    set({ ...state, placing: id }, false);
+    setUi({ placing: id });
   },
   /** A click on the board while a decal is armed. */
   place(p: { x: number; y: number; side: GraphicsSide }): void {
-    const id = state.placing;
+    const id = ui.placing;
     if (!id) return;
-    set({
-      ...state,
-      design: {
-        ...state.design,
-        decals: state.design.decals.map((d) =>
-          d.id === id
-            ? { ...d, x: Math.round(p.x * 10) / 10, y: Math.round(p.y * 10) / 10, side: p.side }
-            : d,
+    const d = snapshot.design;
+    setDesign(
+      {
+        ...d,
+        decals: d.decals.map((x) =>
+          x.id === id
+            ? { ...x, x: Math.round(p.x * 10) / 10, y: Math.round(p.y * 10) / 10, side: p.side }
+            : x,
         ),
       },
-      placing: null,
-    });
+      { placing: null },
+    );
   },
 };
 
 export const useGraphics = (): GraphicsUiState =>
-  useSyncExternalStore(
-    (l) => {
-      listeners.add(l);
-      return () => listeners.delete(l);
-    },
-    () => state,
-  );
+  useSyncExternalStore((l) => {
+    listeners.add(l);
+    return () => listeners.delete(l);
+  }, state);

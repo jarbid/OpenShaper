@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-import { GRAPHICS_PRESETS, type Decal, type Stripe } from '@openshaper/render3d/graphics-settings';
+import { GRAPHICS_PRESETS, type Decal, type Stripe } from '@openshaper/kernel';
 import { Button, Checkbox } from '@openshaper/ui';
 import { CommitField } from './commit-field';
 import { cmToUnitNumber, parseTypedLen, unitDecimals, unitSuffix, type LengthUnit } from './format';

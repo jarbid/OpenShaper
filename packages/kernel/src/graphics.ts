@@ -2,7 +2,9 @@
 /**
  * The presentation (graphics) layer's model: pure data, no three, no DOM. It is a
  * design drawn *over* the board for looks and for printing; it never changes the board
- * geometry, the mesh, the specs or any export of the board itself.
+ * geometry, the mesh, the specs or any export of the board itself. It is part of the
+ * board *document* (saved in `.board.json` beside the reference points) but not of
+ * the `BezierBoard`, so the one surface definition is untouched.
  *
  * Positions are board coordinates in cm — tail at x = 0, nose toward +x, y across the
  * board (+y one rail, −y the other) — so a design stays on the board it was drawn on
@@ -205,3 +207,7 @@ export const GRAPHICS_PRESETS: readonly {
     }),
   },
 ];
+
+/** True when the design is indistinguishable from an empty one (nothing to save). */
+export const isDefaultGraphics = (g: GraphicsSettings): boolean =>
+  JSON.stringify(g) === JSON.stringify(DEFAULT_GRAPHICS);

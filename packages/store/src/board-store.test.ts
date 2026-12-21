@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  DEFAULT_GRAPHICS,
   board,
   crossSection,
   csCenterThickness,
@@ -893,5 +894,20 @@ describe('board store: handle-angle locks', () => {
     expect(k.tangentToNext.x).toBeCloseTo(62, 12);
     expect(k.tangentToNext.y).toBeCloseTo(20, 12);
     expect(store.getState().past.at(-1)!.label).toBe('Set handle length');
+  });
+});
+
+describe('graphics (document state)', () => {
+  it('is replaced by load, set without touching history, and reset by the next load', () => {
+    const store = createBoardStore();
+    const g = { ...DEFAULT_GRAPHICS, enabled: true, opacity: 60 };
+    store.getState().load(makeBoard(), [], g);
+    expect(store.getState().graphics).toEqual(g);
+    const next = { ...g, opacity: 30 };
+    store.getState().setGraphics(next);
+    expect(store.getState().graphics).toEqual(next);
+    expect(store.getState().past).toHaveLength(0);
+    store.getState().load(makeBoard());
+    expect(store.getState().graphics).toEqual(DEFAULT_GRAPHICS);
   });
 });

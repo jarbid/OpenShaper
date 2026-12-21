@@ -1,4 +1,11 @@
-import type { BezierBoard, RailPresetId, RefPoints, Vec2 } from '@openshaper/kernel';
+import {
+  DEFAULT_GRAPHICS,
+  type BezierBoard,
+  type GraphicsSettings,
+  type RailPresetId,
+  type RefPoints,
+  type Vec2,
+} from '@openshaper/kernel';
 import {
   adjustCrossSectionsToThicknessAndWidth,
   applyRailProfile,
@@ -83,11 +90,19 @@ export interface BoardState {
    * `board`, so geometry, specs and meshing never see them, but undone with it.
    */
   refPoints: RefPoints;
+  /**
+   * The presentation design (`kernel/src/graphics.ts`). Part of the document and saved
+   * with it, but looks-only: not on the undo timeline (a colour drag would flood it) and
+   * never seen by geometry, specs or meshing.
+   */
+  graphics: GraphicsSettings;
   /** Id of the selected reference point, or null. Exclusive with `selection`/`selectedFin`. */
   selectedRef: string | null;
 
-  /** Replace the document. Reference points travel with the board's file. */
-  load: (board: BezierBoard, refPoints?: RefPoints) => void;
+  /** Replace the document. Reference points and graphics travel with the board's file. */
+  load: (board: BezierBoard, refPoints?: RefPoints, graphics?: GraphicsSettings) => void;
+  /** Replace the presentation design (not undoable; see `graphics`). */
+  setGraphics: (graphics: GraphicsSettings) => void;
   /** Toggle whether cross-sections are slaved to the rocker/deck/outline (JC-4-y). */
   setAdjustThickness: (v: boolean) => void;
   select: (selection: Selection | null) => void;
@@ -290,13 +305,15 @@ export const createBoardStore = (): StoreApi<BoardState> =>
       selection: null,
       selectedFin: null,
       refPoints: [],
+      graphics: DEFAULT_GRAPHICS,
       selectedRef: null,
 
-      load: (board, refPoints = []) => {
+      load: (board, refPoints = [], graphics = DEFAULT_GRAPHICS) => {
         const pinned = enforceJunctions(board);
         set({
           board: get().adjustThickness ? adjustCrossSectionsToThicknessAndWidth(pinned) : pinned,
           refPoints,
+          graphics,
           past: [],
           future: [],
           editing: false,
@@ -305,6 +322,7 @@ export const createBoardStore = (): StoreApi<BoardState> =>
           selectedRef: null,
         });
       },
+      setGraphics: (graphics) => set({ graphics }),
       setAdjustThickness: (v) => set({ adjustThickness: v }),
       select: (selection) => set({ selection, selectedFin: null, selectedRef: null }),
       selectFin: (index) => set({ selectedFin: index, selection: null, selectedRef: null }),

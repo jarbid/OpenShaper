@@ -255,11 +255,13 @@ before surface analysis is offered; every shipped template has 7 sections, so 8 
 disable the feature everywhere. Shipped at 3 (`MIN_ANALYSIS_STATIONS` in `App.tsx`).
 Decide whether to raise the templates' section counts or keep the lower floor.
 
-**P48 · Graphics design is stored per browser, not in the board file.** The presentation
-layer (colour zones, rail stripes, decals) persists in `localStorage` (`bs.graphics`)
-rather than `.board.json`, because adding it to the file would change file bytes.
-Storing it per board (and exporting it with PDF/PNG) is the natural next step. Effort M ·
-visible: yes (file contents).
+**P48 · Graphics design is saved in the board file (done).** The presentation layer
+(colour zones, rail stripes, decals) is part of the board document: `kernel/src/graphics.ts`
+holds the model, `.board.json` carries an optional top-level `graphics` object (still v2,
+written only when the design is not empty, read through `sanitizeGraphics`), and
+`boardStore.graphics` holds it beside the reference points. A board without graphics
+serialises to the same bytes as before. Not done: graphics are not on the undo timeline
+(a colour drag would flood it), and `.brd`, `.s3dx` and `.srf` cannot carry them.
 
 **P49 · Orbit pivot and saved views are not synced with the board.** The orbit pivot
 resets on reload; saved views live in view settings, not per board. Effort S.

@@ -79,7 +79,7 @@ import {
   createGraphicsMaterial,
   setGraphicsTextures,
 } from './graphics-material';
-import { DEFAULT_GRAPHICS, type GraphicsSettings, type GraphicsSide } from './graphics-settings';
+import { DEFAULT_GRAPHICS, type GraphicsSettings, type GraphicsSide } from '@openshaper/kernel';
 import { useSettled } from './use-settled';
 import { Guides3D } from './Guides3D';
 import { RefPoints3D } from './RefPoints3D';

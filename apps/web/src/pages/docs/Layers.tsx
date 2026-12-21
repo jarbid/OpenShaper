@@ -105,10 +105,12 @@ export default function DocsLayers() {
 
       <Section id="images" title="Image export">
         <p>
-          Export → Image (PNG, transparent) saves the deck, bottom or rocker view as a PNG with a
-          transparent background. It is drawn by a separate renderer at a fixed size, so it does not
-          depend on the size or state of the on-screen view, and it includes any{' '}
-          <Link to="/docs/graphics">graphics</Link> you have turned on.
+          Export → Image (PNG, transparent) saves the deck, bottom, rocker or an angled 3D view as a
+          PNG with a transparent background. It is drawn by a separate renderer at a fixed size, so
+          it does not depend on the size or state of the on-screen view, and it includes any{' '}
+          <Link to="/docs/graphics">graphics</Link> you have turned on. It is lit with the lighting
+          rig chosen in the 3D view (Studio, Shaping bay, Neutral or Outdoor), so the file matches
+          what you see; only the rig&apos;s backdrop is left out.
         </p>
       </Section>
     </DocsPage>

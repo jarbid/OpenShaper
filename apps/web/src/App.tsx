@@ -238,6 +238,7 @@ function AppShell() {
             board: sBoard,
             metadata,
             referencePoints: sRefs,
+            graphics: sGraphics,
           } = readBoardJson(session.boardJson);
           let sGhost: BezierBoard | null = null;
           if (session.ghostJson) {
@@ -248,7 +249,7 @@ function AppShell() {
             }
           }
           hydrated.current = true;
-          boardStore.getState().load(sBoard, sRefs);
+          boardStore.getState().load(sBoard, sRefs, sGraphics);
           setMeta(toBoardMeta(metadata));
           if (sGhost) setGhost(sGhost);
           return true;
@@ -360,6 +361,8 @@ function AppShell() {
     boardStore.subscribe,
     () => boardStore.getState().refPoints,
   );
+  // The presentation design is part of the document: saved, restored and shared with it.
+  const graphics = useSyncExternalStore(boardStore.subscribe, () => boardStore.getState().graphics);
   // Stations where section points were measured, ticked on the length-wise panes.
   const measuredStations = useMemo(() => {
     const out: number[] = [];
@@ -597,7 +600,12 @@ function AppShell() {
     const metadata = Object.values(m).some(Boolean) ? (m as Record<string, unknown>) : undefined;
     const g = ghostRef.current;
     void saveSession({
-      boardJson: writeBoardJson(b, metadata, boardStore.getState().refPoints),
+      boardJson: writeBoardJson(
+        b,
+        metadata,
+        boardStore.getState().refPoints,
+        boardStore.getState().graphics,
+      ),
       ...(g ? { ghostJson: writeBoardJson(g) } : {}),
     });
   }, []);
@@ -606,7 +614,7 @@ function AppShell() {
     if (!board || !hydrated.current) return;
     window.clearTimeout(sessionSaveTimer.current);
     sessionSaveTimer.current = window.setTimeout(persistSession, 800);
-  }, [board, refPoints, meta, ghost, persistSession]);
+  }, [board, refPoints, graphics, meta, ghost, persistSession]);
   // A pending save must not outlive the editor. `boardStore` is a module
   // singleton, so a timer left running after unmount would write whatever board
   // the *next* mount holds into the session — the tests unmount between cases,
@@ -935,7 +943,7 @@ function AppShell() {
    */
   const saveBoardFile = () => {
     if (!board) return;
-    downloadBoard(board, meta, refPoints);
+    downloadBoard(board, meta, refPoints, graphics);
     track('save_board', { format: 'board' });
     markSave();
     // downloadBoard records internally; refresh the menu's snapshot.
@@ -979,9 +987,15 @@ function AppShell() {
     e.target.value = ''; // allow re-opening the same file
     if (!file) return;
     try {
-      const { board, meta, refPoints: fileRefs, warnings } = await openBoardFile(file);
+      const {
+        board,
+        meta,
+        refPoints: fileRefs,
+        graphics: fileGraphics,
+        warnings,
+      } = await openBoardFile(file);
       const commit = () => {
-        boardStore.getState().load(board, fileRefs);
+        boardStore.getState().load(board, fileRefs, fileGraphics);
         setMeta(meta);
         // Record in the recent list. Use the file's base name (strip extension) as
         // the display name; re-serialise to canonical .board.json so the snapshot
@@ -989,7 +1003,7 @@ function AppShell() {
         const baseName = file.name.replace(/\.(board\.json|json|brd|s3dx|s3d|srf)$/i, '');
         const metadata =
           meta && Object.values(meta).some(Boolean) ? (meta as Record<string, unknown>) : undefined;
-        recordRecentBoard(baseName, writeBoardJson(board, metadata, fileRefs));
+        recordRecentBoard(baseName, writeBoardJson(board, metadata, fileRefs, fileGraphics));
         setRecentBoards(getRecentBoards());
       };
       // Import is the on-ramp from legacy BoardCAD and was previously
@@ -1025,6 +1039,7 @@ function AppShell() {
       b,
       meta as Record<string, unknown>,
       boardStore.getState().refPoints,
+      boardStore.getState().graphics,
     );
     void saveVersion(`Version ${new Date().toLocaleString()}`, json).then(() =>
       listVersions().then(setVersions),
@@ -1078,8 +1093,13 @@ function AppShell() {
   /** Load a board that was previously recorded in the recent list. */
   const loadFromRecent = (entry: { name: string; boardJson: string }, position: number) => {
     try {
-      const { board: rBoard, metadata, referencePoints } = readBoardJson(entry.boardJson);
-      boardStore.getState().load(rBoard, referencePoints);
+      const {
+        board: rBoard,
+        metadata,
+        referencePoints,
+        graphics: rGraphics,
+      } = readBoardJson(entry.boardJson);
+      boardStore.getState().load(rBoard, referencePoints, rGraphics);
       setMeta(toBoardMeta(metadata));
       setGhost(null);
       // Refresh the recent list so this entry bubbles to top (re-record updates savedAt).
@@ -1112,11 +1132,12 @@ function AppShell() {
     board: sBoard,
     metadata,
     referencePoints: sRefs,
+    graphics: sGraphics,
   }: ReadBoardJsonResult) => {
     const sMeta = toBoardMeta(metadata);
     // load() resets past/future, so undo cannot reach back past a board that
     // was never edited here.
-    boardStore.getState().load(sBoard, sRefs);
+    boardStore.getState().load(sBoard, sRefs, sGraphics);
     setMeta(sMeta);
     // Clearing the state is not enough on its own — the autosave that follows
     // rewrites the session record without ghostJson, so a reload cannot
@@ -1129,7 +1150,7 @@ function AppShell() {
     // replaces the older — the same de-duplication every other entry gets.
     recordRecentBoard(
       model ? `${model} (shared)` : 'Shared board',
-      writeBoardJson(sBoard, metadata, sRefs),
+      writeBoardJson(sBoard, metadata, sRefs, sGraphics),
     );
     setRecentBoards(getRecentBoards());
 
@@ -1265,7 +1286,7 @@ function AppShell() {
 
   // FR-16: PNG from an independent offscreen renderer, so the on-screen view (and its
   // quality tier) is untouched. Transparent background, fixed views.
-  const exportImage = (view: 'top' | 'bottom' | 'side', label: string) => {
+  const exportImage = (view: 'top' | 'bottom' | 'side' | 'hero', label: string) => {
     if (!board) return;
     // Loaded on demand: render3d (and three.js) stay out of the main bundle.
     void import('@openshaper/render3d')
@@ -1273,7 +1294,9 @@ function AppShell() {
         m.renderBoardImage(board, {
           view,
           width: 2400,
-          height: view === 'side' ? 600 : 900,
+          height: view === 'side' ? 600 : view === 'hero' ? 1200 : 900,
+          // The rig chosen in the 3D view's lighting control, so the file matches the screen.
+          lighting: view3d.lighting,
           transparent: true,
           color: view3d.color,
           graphics: graphicsStore.get().design,
@@ -1297,6 +1320,11 @@ function AppShell() {
           kind: 'action',
           label: 'Rocker (side) view',
           onSelect: () => exportImage('side', 'rocker'),
+        },
+        {
+          kind: 'action',
+          label: '3D view (angled)',
+          onSelect: () => exportImage('hero', '3d'),
         },
       ],
     },
@@ -2081,6 +2109,7 @@ function AppShell() {
         <ShareDialog
           board={board}
           refPoints={refPoints}
+          graphics={graphics}
           meta={meta}
           setMeta={setMeta}
           onCopied={() => {

@@ -37,17 +37,3 @@ export { guideLines, type GuideLine, type GuideLines } from './guide-lines';
 export { useBoardOffset, type BoardPlacement } from './use-board-offset';
 export { STUDIO_RIGS } from './studio-presets';
 export { renderBoardImage, type ImageView, type RenderImageOptions } from './render-image';
-export {
-  DEFAULT_GRAPHICS,
-  GRAPHICS_PRESETS,
-  MAX_DECALS,
-  MAX_STRIPES,
-  sanitizeGraphics,
-  type Decal,
-  type DecalShape,
-  type GraphicsSettings,
-  type GraphicsSide,
-  type Stripe,
-  type StripeRails,
-  type Zone,
-} from './graphics-settings';

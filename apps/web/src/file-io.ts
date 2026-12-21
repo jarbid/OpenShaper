@@ -35,7 +35,7 @@ import {
   brdUnwritableRefPoints,
 } from '@openshaper/io';
 import type { ImportWarning } from '@openshaper/io';
-import type { BezierBoard, RefPoints } from '@openshaper/kernel';
+import type { BezierBoard, GraphicsSettings, RefPoints } from '@openshaper/kernel';
 import { recordRecentBoard } from './recent-boards';
 
 /**
@@ -129,10 +129,15 @@ export function toBoardMeta(raw: unknown): BoardMeta {
  * board's model — the same slug every other exporter uses, so repeat saves overwrite
  * `my-fish.board` instead of piling up as `board (1)`, `board (2)`, …
  */
-export function downloadBoard(board: BezierBoard, meta?: BoardMeta, refPoints?: RefPoints): void {
+export function downloadBoard(
+  board: BezierBoard,
+  meta?: BoardMeta,
+  refPoints?: RefPoints,
+  graphics?: GraphicsSettings,
+): void {
   const metadata =
     meta && Object.values(meta).some(Boolean) ? (meta as Record<string, unknown>) : undefined;
-  const boardJson = writeBoardJson(board, metadata, refPoints);
+  const boardJson = writeBoardJson(board, metadata, refPoints, graphics);
   const stem = slugifyName(meta?.model); // 'board' when the model name is missing
   download(boardJson, `${stem}.board`, 'application/json');
   recordRecentBoard(meta?.model?.trim() || stem, boardJson);
@@ -171,6 +176,8 @@ export interface OpenedBoard {
   meta: BoardMeta;
   /** Reference points (`.board` files, and `.brd` guide points); absent when none. */
   refPoints?: RefPoints;
+  /** The presentation design (`.board` files only); absent when the file has none. */
+  graphics?: GraphicsSettings;
   warnings: readonly ImportWarning[];
 }
 
@@ -224,11 +231,12 @@ const BOARD_FILE_READERS: Record<string, BoardFileReader> = {
 };
 
 const readBoardJsonFile: BoardFileReader = async (file) => {
-  const { board, metadata, referencePoints, warnings } = readBoardJson(await file.text());
+  const { board, metadata, referencePoints, graphics, warnings } = readBoardJson(await file.text());
   return {
     board,
     meta: toBoardMeta(metadata),
     refPoints: referencePoints,
+    graphics,
     warnings: warnings ?? [],
   };
 };

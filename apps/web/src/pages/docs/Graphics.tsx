@@ -24,9 +24,8 @@ export default function DocsGraphics() {
         </p>
         <p>
           Graphics are looks only. They are drawn over the board and never change its shape, its
-          specs, the surface analysis or any file you export other than the image export. The design
-          is hidden while a surface analysis or the skeleton view is on, so it cannot colour a
-          reading.
+          specs, the surface analysis or any export other than the image export. The design is
+          hidden while a surface analysis or the skeleton view is on, so it cannot colour a reading.
         </p>
       </Section>
 
@@ -77,9 +76,15 @@ export default function DocsGraphics() {
 
       <Section id="saving" title="Saving and exporting">
         <p>
-          The design is remembered in this browser, not in the board file, so it is not part of a
-          saved or shared board. To keep or share it, export an image: Export → Image (PNG,
-          transparent) includes the design when graphics are on.
+          The design is part of the board: Save writes it into the <code>.board</code> file, opening
+          that file brings it back, and it travels with a share link, a saved version and the
+          autosaved session. Opening another board replaces it with that board&apos;s design (or
+          none). The older <code>.brd</code>, <code>.s3dx</code> and <code>.srf</code> formats
+          cannot hold it. Changes to the design are not on the undo list.
+        </p>
+        <p>
+          To use the picture elsewhere, export an image: Export → Image (PNG, transparent) includes
+          the design when graphics are on.
         </p>
       </Section>
     </DocsPage>

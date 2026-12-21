@@ -3,6 +3,8 @@ import {
   board,
   crossSection,
   defaultFinConfig,
+  isDefaultGraphics,
+  sanitizeGraphics,
   knot,
   knotLock,
   noFins,
@@ -13,6 +15,7 @@ import {
   type BezierBoard,
   type FinConfig,
   type FinSetup,
+  type GraphicsSettings,
   type Knot,
   type KnotLock,
   type RefPoints,
@@ -40,6 +43,11 @@ import type { ImportWarning } from './import-warning';
  *       beside the board, see `kernel/src/reference-points.ts`). Written only when
  *       there are some; a reader that predates it ignores it, and a damaged point is
  *       dropped with a warning rather than failing the document.
+ *       Later, still 2: an optional top-level `graphics` object (the presentation
+ *       design: colour zones, stripes, decals; `kernel/src/graphics.ts`). Written only
+ *       when the design is not empty and read through `sanitizeGraphics`, so a damaged
+ *       field falls back to its default instead of failing the document; a reader that
+ *       predates it ignores it.
  */
 export const BOARD_JSON_VERSION = 2;
 
@@ -72,6 +80,8 @@ export interface BoardJson {
   fins?: FinConfig;
   /** Reference points (still v2). Omitted when there are none. */
   referencePoints?: unknown[];
+  /** Presentation design (still v2). Omitted when empty. */
+  graphics?: unknown;
   metadata?: Record<string, unknown>;
 }
 
@@ -139,6 +149,7 @@ export const writeBoardJson = (
   b: BezierBoard,
   metadata?: Record<string, unknown>,
   referencePoints?: RefPoints,
+  graphics?: GraphicsSettings,
 ): string => {
   const doc: BoardJson = {
     format: 'openshaper',
@@ -153,6 +164,7 @@ export const writeBoardJson = (
     })),
     ...(b.fins.setup !== 'none' ? { fins: b.fins } : {}),
     ...(referencePoints?.length ? { referencePoints: refPointsToJson(referencePoints) } : {}),
+    ...(graphics && !isDefaultGraphics(graphics) ? { graphics } : {}),
     ...(metadata ? { metadata } : {}),
   };
   return JSON.stringify(doc, null, 2);
@@ -217,6 +229,8 @@ export interface ReadBoardJsonResult {
   metadata?: Record<string, unknown>;
   /** Present when the document has any valid reference points. */
   referencePoints?: RefPoints;
+  /** Present when the document carries a presentation design (checked and clamped). */
+  graphics?: GraphicsSettings;
   /** Present when something was dropped on read (only damaged reference points today). */
   warnings?: ImportWarning[];
 }
@@ -256,6 +270,7 @@ export const readBoardJson = (text: string): ReadBoardJsonResult => {
     board: b,
     ...(doc.metadata ? { metadata: doc.metadata } : {}),
     ...(points.length ? { referencePoints: points } : {}),
+    ...(doc.graphics !== undefined ? { graphics: sanitizeGraphics(doc.graphics) } : {}),
     ...(dropped
       ? {
           warnings: [
