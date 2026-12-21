@@ -71,16 +71,4 @@ test.describe('3D navigation', () => {
     await reset.click();
     await expect(reset).toBeDisabled();
   });
-
-  test('saved views round-trip and survive a reload', async ({ page }) => {
-    await open3d(page);
-    await page.getByRole('button', { name: 'Save view' }).click();
-    await expect(page.getByTitle('Saved views')).toBeEnabled();
-    // View state is saved on a debounce.
-    await page.waitForTimeout(1500);
-    await page.reload();
-    await editorReady(page);
-    await page.getByRole('button', { name: '3D', exact: true }).first().click();
-    await expect(page.getByTitle('Saved views')).toBeEnabled({ timeout: 10_000 });
-  });
 });

@@ -1,11 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-import type { NavState, NavView } from '@openshaper/render3d';
+import type { NavState } from '@openshaper/render3d';
 import { useSyncExternalStore } from 'react';
 
 /**
  * Live 3D navigation readouts (zoom %, history flags). An external store, not AppShell
- * state: the view reports on every camera frame, and only the nav bar listens. The live
- * camera view is kept off the snapshot (it changes constantly) and read on demand.
+ * state: the view reports on every camera frame, and only the nav bar listens.
  */
 export interface NavHudState {
   percent: number;
@@ -15,12 +14,10 @@ export interface NavHudState {
 }
 
 let state: NavHudState = { percent: 100, canBack: false, canForward: false, pivotSet: false };
-let liveView: NavView | null = null;
 const listeners = new Set<() => void>();
 
 export const navHud = {
   set(s: NavState): void {
-    liveView = s.view;
     if (
       s.percent === state.percent &&
       s.canBack === state.canBack &&
@@ -36,8 +33,6 @@ export const navHud = {
     };
     listeners.forEach((l) => l());
   },
-  /** The camera as it is now, for "save this view". */
-  currentView: (): NavView | null => liveView,
 };
 
 export const useNavHud = (): NavHudState =>

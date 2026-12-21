@@ -31,7 +31,7 @@ import { orthographicZoomFor } from './view-framing';
 /** How a drag turns the board: about the vertical axis (never rolls), or freely. */
 export type NavMode = 'boardUp' | 'free';
 
-/** A camera pose with its orthographic zoom, as persisted and as saved views. */
+/** A camera pose with its orthographic zoom, as persisted. */
 export interface NavView {
   position: [number, number, number];
   target: [number, number, number];
@@ -42,9 +42,7 @@ export interface NavView {
 
 export interface NavCommand {
   id: number;
-  type: 'fit' | 'fitSelection' | 'level' | 'back' | 'forward' | 'resetPivot' | 'restore';
-  /** The view to fly to for `restore`. */
-  view?: NavView;
+  type: 'fit' | 'fitSelection' | 'level' | 'back' | 'forward' | 'resetPivot';
 }
 
 export interface NavState {
@@ -266,7 +264,7 @@ export function Navigation({
     flyTo({ pose: f.pose, scale: Math.max(f.scale, 1e-3) });
   };
 
-  // Commands from outside (toolbar, keyboard shortcuts from the app, saved views).
+  // Commands from outside (toolbar, keyboard shortcuts from the app).
   const lastCommand = useRef<number | null>(command?.id ?? null);
   useEffect(() => {
     if (!command || command.id === lastCommand.current) return;
@@ -288,17 +286,6 @@ export function Navigation({
         if (history.current.present) flyTo(history.current.present);
         break;
       }
-      case 'restore':
-        if (command.view)
-          flyTo({
-            pose: {
-              position: command.view.position,
-              target: command.view.target,
-              up: command.view.up,
-            },
-            scale: command.view.zoom * live.current.referenceZoom,
-          });
-        break;
       case 'resetPivot':
         emit();
         break;

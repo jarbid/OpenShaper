@@ -92,10 +92,6 @@ export default function DocsLayers() {
             part of the view not covered by panels.
           </Term>
           <Term name="Back / forward">Step through the views you have settled on.</Term>
-          <Term name="Saved views">
-            Save the current view by name (up to eight) and return to it from the list. They are
-            remembered in this browser.
-          </Term>
         </Terms>
         <p>
           Mouse, touch and keyboard controls are in the table at the end of{' '}

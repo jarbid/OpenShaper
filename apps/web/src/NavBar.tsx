@@ -2,45 +2,32 @@
 import type { NavCommand } from '@openshaper/render3d';
 import { Button } from '@openshaper/ui';
 import { useState } from 'react';
-import { MAX_SAVED_VIEWS } from './view-state';
-import { navHud, useNavHud } from './nav-hud';
+import { useNavHud } from './nav-hud';
 import { NAV_HELP } from './nav-help';
-import type { SavedView } from './view3d-settings';
-import { Sel } from './view-toolkit';
 
-type Issue = (type: NavCommand['type'], view?: NavCommand['view']) => void;
+type Issue = (type: NavCommand['type']) => void;
 
 /**
  * The 3D view's navigation controls: zoom readout, fit, level, view history, orbit mode,
- * inertia, saved views and the mouse/keyboard help. Lives over the canvas, bottom-left.
+ * inertia and the mouse/keyboard help. Lives over the canvas, bottom-left.
  */
 export function NavBar({
   navMode,
   inertia,
-  savedViews,
   hasSelection,
   onIssue,
   onMode,
   onInertia,
-  onSavedViews,
 }: {
   navMode: 'boardUp' | 'free';
   inertia: boolean;
-  savedViews: SavedView[];
   hasSelection: boolean;
   onIssue: Issue;
   onMode: (m: 'boardUp' | 'free') => void;
   onInertia: (on: boolean) => void;
-  onSavedViews: (v: SavedView[]) => void;
 }) {
   const hud = useNavHud();
   const [help, setHelp] = useState(false);
-
-  const saveView = () => {
-    const view = navHud.currentView();
-    if (!view || savedViews.length >= MAX_SAVED_VIEWS) return;
-    onSavedViews([...savedViews, { name: `View ${savedViews.length + 1}`, view }]);
-  };
 
   return (
     <div
@@ -128,38 +115,6 @@ export function NavBar({
         title="Orbit about the board centre again (double-click empty space)"
       >
         Reset pivot
-      </Button>
-      <Sel
-        title="Saved views"
-        value=""
-        onChange={(v) => {
-          const i = Number(v);
-          const saved = savedViews[i];
-          if (saved) onIssue('restore', saved.view);
-        }}
-        options={[
-          { value: '', label: savedViews.length ? 'Views…' : 'No saved views' },
-          ...savedViews.map((s, i) => ({ value: String(i), label: s.name })),
-        ]}
-        disabled={savedViews.length === 0}
-      />
-      <Button
-        size="sm"
-        variant="ghost"
-        disabled={savedViews.length >= MAX_SAVED_VIEWS}
-        onClick={saveView}
-        title="Save the current view"
-      >
-        Save view
-      </Button>
-      <Button
-        size="sm"
-        variant="ghost"
-        disabled={savedViews.length === 0}
-        onClick={() => onSavedViews(savedViews.slice(0, -1))}
-        title="Delete the newest saved view"
-      >
-        Delete view
       </Button>
       <Button
         size="sm"

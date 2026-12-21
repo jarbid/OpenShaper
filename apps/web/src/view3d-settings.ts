@@ -13,13 +13,7 @@ import {
   type AnalysisSettings,
   type ShapingLinesSettings,
 } from '@openshaper/render3d/analysis-settings';
-import type {
-  Board3DMode,
-  LightingPreset,
-  MaterialPreset,
-  NavMode,
-  NavView,
-} from '@openshaper/render3d';
+import type { Board3DMode, LightingPreset, MaterialPreset, NavMode } from '@openshaper/render3d';
 
 /** Viewport mesh density. Maps to a kernel target face size (cm) — smaller = finer. */
 export type MeshQuality = 'draft' | 'standard' | 'fine';
@@ -116,14 +110,6 @@ export interface View3DSettings {
   navMode: NavMode;
   /** Keep turning after a flick (never under reduced motion). */
   inertia: boolean;
-  /** Named camera views, newest last. */
-  savedViews: SavedView[];
-}
-
-/** A named camera view the user can return to. */
-export interface SavedView {
-  name: string;
-  view: NavView;
 }
 
 export const DEFAULT_VIEW_3D: View3DSettings = {
@@ -140,5 +126,4 @@ export const DEFAULT_VIEW_3D: View3DSettings = {
   shapingLines: DEFAULT_SHAPING_LINES,
   navMode: 'boardUp',
   inertia: true,
-  savedViews: [],
 };

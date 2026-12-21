@@ -36,10 +36,8 @@ import {
   MODE_3D,
   QUALITY_3D,
   RAIL_SIDES,
-  type SavedView,
   type View3DSettings,
 } from './view3d-settings';
-import type { NavView } from '@openshaper/render3d';
 
 const STORAGE_KEY = 'bs.viewState';
 
@@ -169,28 +167,6 @@ const sanitizeCamera = (v: unknown): Camera3D | undefined => {
   };
 };
 
-export const MAX_SAVED_VIEWS = 8;
-
-const sanitizeSavedViews = (v: unknown): SavedView[] => {
-  if (!Array.isArray(v)) return [];
-  const out: SavedView[] = [];
-  for (const item of v) {
-    const o = item as Partial<SavedView> | null;
-    if (!o || typeof o.name !== 'string') continue;
-    const view = o.view as Partial<NavView> | undefined;
-    if (
-      !(view && isVec3(view.position) && isVec3(view.target) && isUp(view.up) && isZoom(view.zoom))
-    )
-      continue;
-    out.push({
-      name: o.name.slice(0, 40) || 'View',
-      view: { position: view.position, target: view.target, up: view.up, zoom: view.zoom },
-    });
-    if (out.length >= MAX_SAVED_VIEWS) break;
-  }
-  return out;
-};
-
 const oneOf = <T extends string>(v: unknown, allowed: readonly { value: T }[], fallback: T): T =>
   allowed.some((o) => o.value === v) ? (v as T) : fallback;
 
@@ -277,7 +253,6 @@ const sanitizeView3D = (v: unknown): View3DSettings | undefined => {
     shapingLines: sanitizeShapingLines(o.shapingLines),
     navMode: o.navMode === 'free' ? 'free' : 'boardUp',
     inertia: bool(o.inertia, d.inertia),
-    savedViews: sanitizeSavedViews(o.savedViews),
   };
 };
 

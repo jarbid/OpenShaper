@@ -710,8 +710,8 @@ function AppShell() {
   // `station` frames the active cross-section.
   const [cameraCommand, setCameraCommand] = useState<CameraCommand | null>(null);
   const [navCommand, setNavCommand] = useState<NavCommand | null>(null);
-  const issueNav = useCallback((type: NavCommand['type'], view?: NavCommand['view']) => {
-    setNavCommand((c) => ({ id: (c?.id ?? 0) + 1, type, ...(view ? { view } : {}) }));
+  const issueNav = useCallback((type: NavCommand['type']) => {
+    setNavCommand((c) => ({ id: (c?.id ?? 0) + 1, type }));
   }, []);
   const pane3dRef = useRef<HTMLDivElement>(null);
   const getNavInsets = useCallback(
@@ -1673,12 +1673,10 @@ function AppShell() {
       <NavBar
         navMode={view3d.navMode}
         inertia={view3d.inertia}
-        savedViews={view3d.savedViews}
         hasSelection={activeSectionX != null}
         onIssue={issueNav}
         onMode={(navMode) => patchView3d({ navMode })}
         onInertia={(inertia) => patchView3d({ inertia })}
-        onSavedViews={(savedViews) => patchView3d({ savedViews })}
       />
       <AnalysisHud
         settings={view3d.analysis}

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { loadViewState, saveViewState, DEFAULT_VIEW_STATE, MAX_SAVED_VIEWS } from './view-state';
+import { loadViewState, saveViewState, DEFAULT_VIEW_STATE } from './view-state';
 import { DEFAULT_VIEW_3D } from './view3d-settings';
 
 afterEach(() => localStorage.clear());
@@ -36,27 +36,22 @@ describe('3D navigation persistence', () => {
     expect(nan.camera3d?.zoom).toBeUndefined();
   });
 
-  it('sanitises mode, inertia and saved views', () => {
-    const good = {
-      name: 'Nose',
-      view: { position: [0, -1, 1], target: [0, 0, 0], up: [0, 0, 1], zoom: 2 },
-    };
-    const bad = {
-      name: 'Broken',
-      view: { position: [0, 1], target: [0, 0, 0], up: [0, 0, 1], zoom: 2 },
-    };
-    const many = Array.from({ length: MAX_SAVED_VIEWS + 5 }, () => good);
+  it('sanitises mode and inertia', () => {
     const v = roundTrip({
-      view3d: {
-        ...DEFAULT_VIEW_3D,
-        navMode: 'sideways',
-        inertia: 'yes',
-        savedViews: [bad, ...many],
-      },
+      view3d: { ...DEFAULT_VIEW_3D, navMode: 'sideways', inertia: 'yes' },
     });
     expect(v.view3d?.navMode).toBe('boardUp');
     expect(v.view3d?.inertia).toBe(true);
-    expect(v.view3d?.savedViews).toHaveLength(MAX_SAVED_VIEWS);
-    expect(v.view3d?.savedViews[0]?.name).toBe('Nose');
+  });
+
+  it('ignores the saved views an older version stored, and stops writing them', () => {
+    const view = { position: [0, -1, 1], target: [0, 0, 0], up: [0, 0, 1], zoom: 2 };
+    const v = roundTrip({
+      view3d: { ...DEFAULT_VIEW_3D, savedViews: [{ name: 'Nose', view }] },
+    });
+    expect(v.view3d).toBeDefined();
+    expect(v.view3d).not.toHaveProperty('savedViews');
+    saveViewState(v);
+    expect(localStorage.getItem('bs.viewState')).not.toContain('savedViews');
   });
 });

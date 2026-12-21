@@ -191,7 +191,7 @@ export interface Board3DViewProps {
   inertia?: boolean;
   /** Ignore navigation input, e.g. while a control point or fin is being dragged. */
   navSuspended?: boolean;
-  /** A navigation request (fit, level, back/forward, restore a saved view). */
+  /** A navigation request (fit, level, back/forward). */
   navCommand?: NavCommand | null;
   /** Called with zoom %, history flags and the live view as they change. */
   onNavState?: (state: NavState) => void;
