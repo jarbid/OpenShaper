@@ -1,6 +1,6 @@
 # Plan: one-time conversion to the clean engine (2026-12-16)
 
-Status: a plan, replacing the run-time-fit route in `fast-track.md` sections 3 to 5 (the state, gates and owner calls there stay as the record). Written after the owner's direction of 2026-12-16: fit the template boards once, to within a few mm; after that the new surfaces ARE the board, and no run-time fit exists. Tags: M measured, A argued, P proposal.
+Status: **the order of work (section 3) is replaced by `live-engine-plan.md` (2026-12-21)**; the tolerance, the principle of section 2b and the owner decisions stand. A plan, replacing the run-time-fit route in `fast-track.md` sections 3 to 5 (the state, gates and owner calls there stay as the record). Written after the owner's direction of 2026-12-16: fit the template boards once, to within a few mm; after that the new surfaces ARE the board, and no run-time fit exists. Tags: M measured, A argued, P proposal.
 
 ## 1. The model of work
 
