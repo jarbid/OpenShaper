@@ -4,6 +4,17 @@ Status: a plan. It sets the **order of work** and replaces section 3 of `one-tim
 
 Goal, unchanged: the faces in the Patches view (deck, bottom, rail, tail edge, corner fillets, nose fillet) are the board. Everything reads them: 3D, 2D, specs, STEP. They are clean, few, untrimmed and G2 except at designed creases.
 
+**Replacement, not a layer (owner, 2026-12-21).** The new engine takes only the shaper's own curves. It is not fitted to the old loft or to its mesh, and nothing of the old engine stands in where it has no surface. Two tests hold this: `packages/board2/src/clean/clean-guard.test.ts` (the engine) and `apps/web/src/App.clean-preview.test.tsx` (the app). The old engine is deleted at the swap (L7).
+
+**Where it stands**
+
+| Slice  | State                                                                                                                                                                                                              |
+| ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| L1, L2 | Done. `packages/board2/src/clean/`, hash unchanged. Builds take 1.1 to 1.7 s, after a faster outline reading                                                                                                       |
+| L3     | Done: `/app?engine=clean`. UI in `live-engine-ui.md`                                                                                                                                                               |
+| L5     | Next, before L4: the owner asked for fish and concave tails (2026-12-21)                                                                                                                                           |
+| L4     | After L5. Adds one finding: the Shortboard builds at 3% either way in length, width and thickness, and folds near the nose at the gallery's smallest and largest sizes. The nose corner stays 0.8 cm at every size |
+
 ## 1. Review
 
 **What the plan does well**
@@ -68,8 +79,8 @@ Done when: the mesh is watertight by edge count on the three boards; volume from
 
 **L3. Live test 1: standard tails.** A third engine choice in the existing workspace, off by default, opened with `?engine=clean` for the session. All of today's editors work: outline, rocker, deck, stations, rail zones, tail corners.
 
-- One surface on screen. During a drag the last clean surface stays, marked "updating"; the new one arrives after release. Today's surface is never mixed in.
-- A board it cannot build says why, by name, and keeps the last good surface: notched, asymmetric, bottom features, a fold.
+- One surface on screen. During a drag the last clean surface stays, marked as following; the new one arrives after release. Today's surface is never mixed in.
+- A board it cannot build says why, by name: notched, asymmetric, bottom features, a fold. A refused edit keeps the board's last good surface; a refused board shows none.
 - A small readout: build time, worst seam angle, volume.
 - Marked as a preview. No export and no saved file comes from it.
 
@@ -88,6 +99,8 @@ Done when: the owner can open Shortboard, Funboard and Longboard, edit them, and
 **Paused, not dropped, until live test 1 is in the owner's hands:** the channel P1 re-run, the oblique exit fold, exit rungs E0 to E7 and their nine decisions, and conversion rungs R4 to R7. Their notes and results stand.
 
 ## 4. The one owner decision
+
+**Answered 2026-12-21: allowed for the preview.** "Implement the new geometry engine now."
 
 On 2026-12-16 the owner decided: fit once, no run-time fit. **Live test 1 bends that rule, temporarily.** On each settle it reads the edited outline, rocker, stations and rail zones, and fits the clean model's curves to them again. Nothing is fitted to the old lofted surface, but it is still a fit at run time.
 

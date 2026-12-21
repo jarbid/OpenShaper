@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { describe, expect, it } from 'vitest';
-import { engineFromSearch, nurbsEngineOn } from './nurbs-flag';
+import { cleanFromSearch, engineFromSearch, nurbsEngineOn } from './nurbs-flag';
 
 describe('engineFromSearch', () => {
   it('is on for ?engine=nurbs, in any case and among other parameters', () => {
@@ -38,5 +38,14 @@ describe('nurbsEngineOn', () => {
     expect(nurbsEngineOn(true, '?engine=classic')).toBe(true);
     expect(nurbsEngineOn(true, '?engine=off')).toBe(true);
     expect(nurbsEngineOn(false, '?engine=classic')).toBe(false);
+  });
+});
+
+describe('cleanFromSearch', () => {
+  it('is on for ?engine=clean alone, which turns the NURBS engine on as well', () => {
+    expect(cleanFromSearch('?engine=clean')).toBe(true);
+    expect(engineFromSearch('?engine=clean')).toBe(true);
+    for (const s of ['', '?engine=nurbs', '?engine=', '?clean'])
+      expect(cleanFromSearch(s), s).toBe(false);
   });
 });

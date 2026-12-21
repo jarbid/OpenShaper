@@ -131,6 +131,12 @@ export interface Board3DViewProps {
    */
   surface?: ExternalSurface | null;
   /**
+   * The board is `surface` and nothing else: while there is none the scene is empty (no classic hull, no
+   * fins or guides hung on it), and nothing of the classic loft is computed: neither its curvature, nor its
+   * deviation, nor the guide lines drawn on it.
+   */
+  surfaceOnly?: boolean;
+  /**
    * The rail's zones along the board for the Patches look (`analysis` 'patches' on a surface that
    * has patches). Without them the rail is one neutral colour.
    */
@@ -880,18 +886,19 @@ export function Board3DView({
   color = BOARD_COLOR,
   finColor,
   viewCubeLineColor = '#22D3EE',
-  analysis = 'none',
+  analysis: analysisProp = 'none',
   onAnalysisStatus,
   ghost = null,
   deviationBand = DEFAULT_DEVIATION_BAND,
   surface: surfaceProp = null,
+  surfaceOnly = false,
   railZones = NO_ZONES,
   patchSelection = null,
   onPatchPick,
   targetFaceSize = DEFAULT_FACE_SIZE,
-  showStringer = false,
-  showSections = false,
-  showApex = false,
+  showStringer: stringerProp = false,
+  showSections: sectionsProp = false,
+  showApex: apexProp = false,
   activeSectionX = null,
   showRefPoints = false,
   refTolerance,
@@ -918,7 +925,13 @@ export function Board3DView({
 
   // An external surface counts only for the hull it was built from.
   const surface = surfaceProp && board && surfaceApplies(surfaceProp, board) ? surfaceProp : null;
-  const standalone = surface?.tracking === 'standalone';
+  // With the surface alone being the board there is nothing to draw, or to hang fins on, until it is here.
+  const bare = surfaceOnly && !surface;
+  const standalone = surface?.tracking === 'standalone' || bare;
+  const analysis = surfaceOnly && analysisProp === 'ghost-deviation' ? 'none' : analysisProp;
+  const showStringer = stringerProp && !surfaceOnly;
+  const showSections = sectionsProp && !surfaceOnly;
+  const showApex = apexProp && !surfaceOnly;
   // What is drawn over the board, as one number that changes when any of it is added or removed.
   const overlays =
     (showStringer ? 1 : 0) |
@@ -933,7 +946,7 @@ export function Board3DView({
   const exact = isExactAnalysis(analysis);
   const settled = useSettledBoard(store, board);
   // With an external surface the exact modes read its curvature: no hull fit needed.
-  const fitWanted = exact && !surface;
+  const fitWanted = exact && !surface && !surfaceOnly;
   const curvature = useCurvatureResult(fitWanted ? settled : null, fitWanted);
   const deviationWanted = analysis === 'ghost-deviation';
   const deviation = useDeviationResult(deviationWanted ? board : null, ghost, targetFaceSize);
@@ -943,7 +956,9 @@ export function Board3DView({
       ? surfaceDeviationStatus(surface, deviationBand)
       : exact && surface
         ? surfaceCurvatureStatus(analysis, surface)
-        : analysisStatus(analysis, board, curvature);
+        : surfaceOnly
+          ? ANALYSIS_OFF
+          : analysisStatus(analysis, board, curvature);
   // One object per distinct state, so the report below fires on changes only.
   const statusRef = useRef<AnalysisStatus>(ANALYSIS_OFF);
   if (!sameStatus(statusRef.current, computed)) statusRef.current = computed;
@@ -974,7 +989,7 @@ export function Board3DView({
         <RepaintWhenOverlaysChange overlays={overlays} />
         <color attach="background" args={[BACKGROUND[lighting]]} />
         <Lights preset={lighting} span={span} />
-        {board && (
+        {board && !bare && (
           <BoardMesh
             board={board}
             mode={resolved}
@@ -999,7 +1014,7 @@ export function Board3DView({
             surfaceCentre={liveCentre}
           />
         )}
-        {board && showRefPoints && refPoints.length > 0 && (
+        {board && !surfaceOnly && showRefPoints && refPoints.length > 0 && (
           <RefPoints3D
             board={board}
             targetFaceSize={targetFaceSize}

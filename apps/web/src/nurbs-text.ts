@@ -4,8 +4,9 @@
  * testable and every length goes through `format.ts` in the editor's display unit
  * (apps/web/CLAUDE.md).
  */
-import { fmtSmallLen, type LengthUnit } from './format';
+import { fmtLen, fmtSmallLen, fmtVol, type LengthUnit } from './format';
 import type { ViewerState } from './nurbs-viewer';
+import type { NurbsSummary } from './workers/nurbs-protocol';
 
 /**
  * Rewrite the lengths in a converter message ("error 0.0675 cm above the target
@@ -75,6 +76,51 @@ export const statusText = (
 
 /** How long a build runs before the workspace says so: a drag's updates come and go without a word. */
 export const WORKSPACE_BUSY_MS = 1000;
+
+/**
+ * What the new engine's preview says about the board on screen, in one line: that an edit is waiting or being
+ * built, or that it was refused. Empty when the surface is the board's. With no surface to show the line is
+ * {@link cleanEmptyText}'s, in the middle of the view.
+ */
+export const cleanStatusText = (state: ViewerState, elapsedMs: number): string => {
+  if (!state.model) return '';
+  if (state.behind === 'waiting') return 'The surface follows when you let go';
+  if (state.behind) {
+    return state.job && elapsedMs >= WORKSPACE_BUSY_MS
+      ? `Updating the surface… ${elapsedText(elapsedMs)}`
+      : 'Updating the surface…';
+  }
+  return state.stale ? 'This edit was refused · the last good shape stays' : '';
+};
+
+/** What stands in the view while the new engine has no surface of the board: it is being built, or why there is none. */
+export const cleanEmptyText = (
+  state: ViewerState,
+  units: LengthUnit,
+): { readonly title: string; readonly reason: string } | null => {
+  if (state.model && state.model.generation === state.generation) return null;
+  if (state.phase === 'failed') {
+    return {
+      title: 'No surface for this board yet',
+      reason: localizeLengths(state.error ?? '', units),
+    };
+  }
+  return { title: 'Building the surface…', reason: '' };
+};
+
+/** The new engine's readout: volume, the worst panel angle against what it should be, and the build's time. */
+export const cleanReadout = (summary: NurbsSummary, units: LengthUnit): readonly string[] => {
+  const c = summary.clean;
+  if (!c) return [];
+  const over = c.seamDegrees > c.seamBudget;
+  return [
+    fmtVol(summary.volume),
+    over
+      ? `seam ${c.seamDegrees.toFixed(3)}° at ${fmtLen(c.seamX, units)} (limit ${c.seamBudget}°)`
+      : `seam ${c.seamDegrees.toFixed(3)}°`,
+    `built in ${(c.builtMs / 1000).toFixed(1)} s`,
+  ];
+};
 
 /**
  * The workspace's one line about the build, in a shaper's words, for what the board is doing when it

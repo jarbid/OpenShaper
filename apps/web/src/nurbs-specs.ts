@@ -18,3 +18,12 @@ export function specsFromMesh(specs: BoardSpecs, mesh: MeshMeasure | null): Boar
     centerOfMass: mesh.centreX,
   };
 }
+
+const UNMEASURED: MeshMeasure = { volume: NaN, planArea: NaN, surfaceArea: NaN, centreX: NaN };
+
+/**
+ * The specs with the integrals of the new engine's surface. A board it has no surface for has no volume, area
+ * or centre of mass (NaN, which the readouts show as a dash): the classic loft's would be another surface's.
+ */
+export const specsFromClean = (specs: BoardSpecs, mesh: MeshMeasure | null): BoardSpecs =>
+  specsFromMesh(specs, mesh ?? UNMEASURED);

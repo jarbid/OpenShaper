@@ -20,6 +20,8 @@ import { isStationTarget, type BoardState } from '@openshaper/store';
 import { Info, LoaderCircle } from 'lucide-react';
 import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
 import type { StoreApi } from 'zustand/vanilla';
+import { CleanEmpty, CleanInfo, CleanLine, CleanSwitch } from './clean-layer';
+import { publishCleanMeasures } from './clean-preview';
 import { fmtSmallLen, fmtVol, type LengthUnit } from './format';
 import { createNurbsClient } from './nurbs-client';
 import { getWantedProbes, publishProbes, subscribeWantedProbes } from './nurbs-probes';
@@ -242,18 +244,23 @@ function Badge({
   surface,
   docMode,
   hidden = false,
+  clean = false,
 }: {
   state: ViewerState;
   surface: ExternalSurface | null;
   docMode: boolean;
   hidden?: boolean;
+  /** The new engine is in use: with no surface nothing is shown, not the classic hull. */
+  clean?: boolean;
 }) {
   const model = state.model;
   return (
     <span
       data-testid="nurbs-badge"
       data-phase={state.phase}
-      data-showing={surface ? 'nurbs' : 'classic'}
+      data-showing={surface ? 'nurbs' : clean ? 'none' : 'classic'}
+      data-behind={state.behind || undefined}
+      data-stale={state.stale || undefined}
       // Timings of the update on screen, for the browser measurement script.
       data-update={model?.sequence}
       data-round-trip-ms={model ? model.roundTripMs : undefined}
@@ -300,6 +307,8 @@ function QuietLayer({
   infoOpen,
   onInfo,
   viewOnly,
+  clean,
+  preview,
 }: {
   state: ViewerState;
   units: LengthUnit;
@@ -310,6 +319,10 @@ function QuietLayer({
   infoOpen: boolean;
   onInfo: (open: boolean) => void;
   viewOnly: boolean;
+  /** The new geometry engine is the one in use. */
+  clean: boolean;
+  /** The new geometry engine is offered: its switch is over the board. */
+  preview: boolean;
 }) {
   const warnings = state.issues.filter((i) => i.severity === 'warning').length;
   const hasDetails = !!(state.model || state.error || state.issues.length);
@@ -318,53 +331,62 @@ function QuietLayer({
   // when the build is clean, so the button is then the icon alone
   const detail =
     warnings > 0 ? `${warnings} warning${warnings === 1 ? '' : 's'}` : refused ? 'Details' : '';
-  const line = workspaceStatusText(state, elapsed);
+  const line = clean ? '' : workspaceStatusText(state, elapsed);
   // what a tap does is a line of its own, and only where a tap chooses something
   const tapHint = !viewOnly && analysis === 'patches' && !!surface?.patch;
   const legendInCorner = isExactAnalysis(analysis) || analysis === 'ghost-deviation';
   return (
-    <div
-      data-testid="nurbs-layer"
-      className={`pointer-events-none absolute left-2 right-28 z-[2] flex gap-1 text-xs ${
-        legendInCorner ? 'bottom-2 flex-col-reverse items-start' : 'top-2 flex-col items-start'
-      }`}
-    >
-      <Badge state={state} surface={surface} docMode={docMode} hidden />
-      {(tapHint || line || hasDetails) && (
-        <div className="flex max-w-full flex-wrap items-center gap-x-2 gap-y-0.5 rounded-md border border-border bg-card/85 px-2 py-1 text-muted-foreground shadow-sm">
-          {tapHint && <PatchReadout units={units} quiet />}
-          {line && (
-            <span role="status" data-testid="nurbs-status" className="flex items-center gap-1.5">
-              {state.job && <LoaderCircle aria-hidden="true" className="size-3 animate-spin" />}
-              {line}
-            </span>
-          )}
-          {hasDetails && (
-            <button
-              type="button"
-              aria-label="Board build details"
-              aria-expanded={infoOpen}
-              title={
-                detail
-                  ? `Board build details (${refused ? 'refused' : detail})`
-                  : 'Board build details'
-              }
-              onClick={() => onInfo(!infoOpen)}
-              onKeyDown={(e) => e.key === 'Escape' && onInfo(false)}
-              className="pointer-events-auto inline-flex items-center gap-1 rounded px-1 text-foreground hover:bg-accent pointer-coarse:min-h-11 pointer-coarse:min-w-11 pointer-coarse:justify-center"
-            >
-              <Info aria-hidden="true" className="size-3.5" />
-              {detail}
-            </button>
-          )}
-        </div>
-      )}
-      {infoOpen && hasDetails && (
-        <div className="pointer-events-auto">
-          <InfoPanel state={state} units={units} workspace />
-        </div>
-      )}
-    </div>
+    <>
+      {clean && <CleanEmpty state={state} units={units} />}
+      <div
+        data-testid="nurbs-layer"
+        className={`pointer-events-none absolute left-2 right-28 z-[2] flex gap-1 text-xs ${
+          legendInCorner ? 'bottom-2 flex-col-reverse items-start' : 'top-2 flex-col items-start'
+        }`}
+      >
+        <Badge state={state} surface={surface} docMode={docMode} hidden clean={clean} />
+        {preview && <CleanSwitch on={clean} />}
+        {(tapHint || line || hasDetails) && (
+          <div className="flex max-w-full flex-wrap items-center gap-x-2 gap-y-0.5 rounded-md border border-border bg-card/85 px-2 py-1 text-muted-foreground shadow-sm">
+            {tapHint && <PatchReadout units={units} quiet />}
+            {clean && <CleanLine state={state} units={units} elapsed={elapsed} />}
+            {line && (
+              <span role="status" data-testid="nurbs-status" className="flex items-center gap-1.5">
+                {state.job && <LoaderCircle aria-hidden="true" className="size-3 animate-spin" />}
+                {line}
+              </span>
+            )}
+            {hasDetails && (
+              <button
+                type="button"
+                aria-label="Board build details"
+                aria-expanded={infoOpen}
+                title={
+                  detail
+                    ? `Board build details (${refused ? 'refused' : detail})`
+                    : 'Board build details'
+                }
+                onClick={() => onInfo(!infoOpen)}
+                onKeyDown={(e) => e.key === 'Escape' && onInfo(false)}
+                className="pointer-events-auto inline-flex items-center gap-1 rounded px-1 text-foreground hover:bg-accent pointer-coarse:min-h-11 pointer-coarse:min-w-11 pointer-coarse:justify-center"
+              >
+                <Info aria-hidden="true" className="size-3.5" />
+                {detail}
+              </button>
+            )}
+          </div>
+        )}
+        {infoOpen && hasDetails && (
+          <div className="pointer-events-auto">
+            {clean ? (
+              <CleanInfo state={state} units={units} />
+            ) : (
+              <InfoPanel state={state} units={units} workspace />
+            )}
+          </div>
+        )}
+      </div>
+    </>
   );
 }
 
@@ -393,6 +415,8 @@ export interface NurbsLayerProps {
    * the line does not say what a tap does.
    */
   viewOnly?: boolean;
+  /** The new geometry engine is offered (`clean-preview.ts`): the switch between the two is over the board. */
+  preview?: boolean;
 }
 
 export default function NurbsLayer({
@@ -404,7 +428,9 @@ export default function NurbsLayer({
   viewer: injected,
   workspace = false,
   viewOnly = false,
+  preview = false,
 }: NurbsLayerProps) {
+  const clean = engine === 'clean';
   const viewer = injected ?? sharedViewer();
   const state = useSyncExternalStore(viewer.subscribe, viewer.getState, viewer.getState);
   const chosen = useSyncExternalStore(
@@ -418,8 +444,8 @@ export default function NurbsLayer({
     () => null,
   );
   // What the tabbed layout kept is not the workspace's to honour (and not erased: that layout still does).
-  const showing: ShownEngine = workspace ? 'nurbs' : chosen;
-  const testBoard: TestBoardName | null = workspace ? null : chosenTest;
+  const showing: ShownEngine = workspace || clean ? 'nurbs' : chosen;
+  const testBoard: TestBoardName | null = workspace || clean ? null : chosenTest;
   const [infoOpen, setInfoOpen] = useState(false);
   // The section store edits a document (the badge says editing, not read-only).
   const docMode = useSyncExternalStore(
@@ -460,7 +486,7 @@ export default function NurbsLayer({
         wantDeviation,
         testBoard,
         probes: doc ? places : [],
-        ...(engine === 'rails' ? { engine } : {}),
+        ...(engine === 'sections' ? {} : { engine }),
       });
     };
     push();
@@ -481,6 +507,27 @@ export default function NurbsLayer({
 
   // The surface the 3D view should draw.
   const model = state.model;
+  // With the new engine the board's measures are that surface's too, and its sections: the ones the rails
+  // store holds from the current engine go when the switch is turned.
+  const measured = clean && model && !state.stale && model.summary.clean ? model : null;
+  useEffect(() => {
+    const s = measured?.summary;
+    publishCleanMeasures(
+      measured && s?.clean
+        ? {
+            volume: s.volume,
+            planArea: s.planArea,
+            surfaceArea: s.surfaceArea,
+            centreX: s.clean.centreX,
+            loadCount: measured.generation,
+          }
+        : null,
+    );
+  }, [measured]);
+  useEffect(() => () => publishCleanMeasures(null), []);
+  useEffect(() => {
+    if (clean && railsStore.getState().slices !== null) railsStore.getState().setSlices(null);
+  }, [clean]);
   const surface: ExternalSurface | null =
     showing === 'nurbs' && model ? surfaceOf(model, model.generation === state.generation) : null;
   useEffect(() => {
@@ -495,7 +542,7 @@ export default function NurbsLayer({
   const ready = state.phase === 'ready';
   const toggle = useCallback((next: ShownEngine) => setChoice(next), []);
 
-  if (workspace) {
+  if (workspace || clean) {
     return (
       <QuietLayer
         state={state}
@@ -507,6 +554,8 @@ export default function NurbsLayer({
         infoOpen={infoOpen}
         onInfo={setInfoOpen}
         viewOnly={viewOnly}
+        clean={clean}
+        preview={preview}
       />
     );
   }

@@ -39,11 +39,15 @@ export const lengthUnitByKey = (key: string | null): LengthUnit =>
 export const fmtLen = (cm: number, u: LengthUnit): string =>
   convertLengthToUnit(cm, u.large, u.unit);
 
+/** What a readout shows for a number that is not known (a board with no surface has no volume). */
+export const NO_VALUE = '—';
+
 /**
  * Volume, always in litres, to one decimal: "27.4L" — the way boards are specced.
  * Deliberately not the legacy `convertVolumeToUnit` ("27.370 liters").
  */
-export const fmtVol = (cm3: number): string => `${(cm3 / 1000).toFixed(1)}L`;
+export const fmtVol = (cm3: number): string =>
+  Number.isFinite(cm3) ? `${(cm3 / 1000).toFixed(1)}L` : NO_VALUE;
 
 /**
  * The shaper's shorthand for a board: `length × width × thickness` in the active

@@ -58,7 +58,7 @@ import { ControlPointInspector } from './ControlPointInspector';
 import { CoffeeIcon } from './components/Support';
 import { SUPPORT_URL } from './support';
 import type { BoardMeta } from './file-io';
-import { fmtDimsHeadline, fmtLen, fmtVol, parseLen, type LengthUnit } from './format';
+import { fmtDimsHeadline, fmtLen, fmtVol, NO_VALUE, parseLen, type LengthUnit } from './format';
 import type { TraceView, UseTrace } from './use-trace';
 import { FinPanel } from './FinPanel';
 import {
@@ -885,7 +885,8 @@ export function SpecsSection({
 
   if (!specs) return <p className="text-sm text-muted-foreground">Loading…</p>;
   // A board-length position, in the selected measurement and marked when converted.
-  const position = (x: number) => fmtLen(longitudinal.toDisplay(x), units) + longitudinal.mark;
+  const position = (x: number) =>
+    Number.isFinite(x) ? fmtLen(longitudinal.toDisplay(x), units) + longitudinal.mark : NO_VALUE;
 
   return (
     <div className="space-y-2 text-sm">

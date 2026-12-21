@@ -41,6 +41,11 @@
  * meshed. A board the rails engine cannot convert, build or mesh falls back to the sections engine for
  * that request, with a warning, and the result says which engine built it. STEP is always sections.
  *
+ * 'clean' is the surface that replaces both (`@openshaper/board2/clean`, docs/design/live-engine-plan.md): it
+ * is built from the document's own curves, and the mesh, the sections and the measures of a 'clean' request
+ * are all read off it. Neither other engine runs for it and neither stands in for it: a board it refuses is
+ * a refusal. It has no exports yet.
+ *
  * ## Rails boards
  *
  * A rails board (`model: 'rails'`) is accepted wherever a document is: it is the rails engine's whatever
@@ -88,6 +93,14 @@ import {
 } from '@openshaper/board2';
 import { convertClassic } from '@openshaper/board2/classic';
 import {
+  buildClean,
+  CLEAN_BUDGET,
+  measureClean,
+  meshClean,
+  probeClean,
+  type CleanResult,
+} from '@openshaper/board2/clean';
+import {
   analyticBoard,
   asymmetricBoard,
   fishBoard,
@@ -125,6 +138,7 @@ import type {
   SectionProbe,
   TestBoardName,
 } from './nurbs-protocol';
+import { CLEAN_NO_EXPORT } from './nurbs-protocol';
 
 /** The progress callback of a job; the worker posts it, tests record it. */
 export type Progress = (stage: NurbsStage) => void;
@@ -279,6 +293,7 @@ export const resetCore = (): void => {
   lastSpan = undefined;
   lastRails = null;
   convertFits = convertCache();
+  cleanBuilds.clear();
   splines.clear();
   sections.clear();
 };
@@ -325,6 +340,128 @@ const fallbackIssue = (reason: string): NurbsIssue => ({
   severity: 'warning',
   message: `The rails engine could not build this board (${reason}), so the sections engine did.`,
 });
+
+// --- The clean surface ---------------------------------------------------------
+
+interface CleanBuild {
+  readonly result: CleanResult;
+  /** What the build took, ms. */
+  readonly builtMs: number;
+}
+
+/** How many clean surfaces are kept: the board on screen and the last few before it (undo, a switch back). */
+const CLEAN_MEMORY = 4;
+/** The last builds by their board's content, newest last: a document crosses the worker boundary as a fresh object every time. A refusal is kept too. */
+const cleanBuilds = new Map<string, CleanBuild>();
+
+/** What a clean surface is made from: everything of the board but its fins and its name. */
+const cleanKey = (b: RailsBoard): string =>
+  JSON.stringify([
+    b.outline,
+    b.corners,
+    b.rocker,
+    b.deck,
+    b.stations,
+    b.rails,
+    b.features,
+    b.symmetry,
+    b.build,
+  ]);
+
+/** The clean surface of a document of either kind, or why there is none. */
+const cleanOf = (doc: BoardDoc | RailsBoard): CleanBuild => {
+  let board: RailsBoard;
+  if (doc.model === 'rails') board = doc;
+  else {
+    const c = convertSections(doc, { cache: convertFits });
+    if (!c.ok) return { result: { ok: false, code: 'failed', message: c.issues.find((i) => i.severity === 'error')?.message ?? 'The board could not be converted.' }, builtMs: 0 }; // prettier-ignore
+    board = c.value.board;
+  }
+  const key = cleanKey(board);
+  let made = cleanBuilds.get(key);
+  if (made === undefined) {
+    const t = now();
+    const result = buildClean(board);
+    made = { result, builtMs: now() - t };
+  }
+  cleanBuilds.delete(key);
+  cleanBuilds.set(key, made);
+  if (cleanBuilds.size > CLEAN_MEMORY) cleanBuilds.delete(cleanBuilds.keys().next().value!);
+  return made;
+};
+
+const cleanProbes = (
+  c: Extract<CleanResult, { ok: true }>['value'],
+  xis: readonly number[],
+): SectionProbe[] =>
+  xis.map((xi) => {
+    const x = Math.min(c.length, Math.max(0, xi));
+    return {
+      xi,
+      plus: probeClean(c, x, PROBE_SAMPLES),
+      minus: null,
+      fine: { plus: probeClean(c, x, RAILS_DRAWN_SAMPLES), minus: null },
+    };
+  });
+
+/** Build the clean surface of a document and assemble everything the view draws of it. */
+const meshCleanDocument = (
+  doc: BoardDoc | RailsBoard,
+  source: NurbsSummary['source'],
+  options: JobOptions,
+  progress: Progress | undefined,
+  probes: readonly number[],
+  convertMs = 0,
+): NurbsOutcome => {
+  const t0 = now();
+  progress?.('building');
+  const { result, builtMs } = cleanOf(doc);
+  const buildMs = now() - t0;
+  if (!result.ok) {
+    const { code, message } = result;
+    return { ok: false, error: message, issues: [{ code, severity: 'error', message }] };
+  }
+  const c = result.value;
+  progress?.('meshing');
+  const t1 = now();
+  const measure = measureClean(c);
+  const m = { ...meshClean(c, { curvature: options.curvature }), ...measure };
+  const out = finishMesh(
+    m,
+    {
+      issues: [],
+      source,
+      engine: 'clean',
+      conversion: null,
+      report: { stationFitError: 0, clampedControls: 0, blendOvershoot: 0 },
+      convertMs,
+      buildMs,
+      meshMs: now() - t1,
+      laddersReused: false,
+      probes: () => cleanProbes(c, probes),
+    },
+    null,
+    options,
+    t0 - convertMs,
+    progress,
+  );
+  if (!out.ok) return out;
+  const { seam, controls } = c.report;
+  return {
+    ...out,
+    summary: {
+      ...out.summary,
+      clean: {
+        centreX: measure.centreX,
+        seamDegrees: seam.degrees,
+        seamBudget: CLEAN_BUDGET.g1Degrees,
+        seamX: seam.x,
+        controls,
+        builtMs,
+      },
+    },
+  };
+};
 
 // --- Probes ------------------------------------------------------------------
 
@@ -650,6 +787,8 @@ export const convertAndMesh = (
     const c = convertClassic(live);
     const convertMs = now() - t0;
     if (!c.ok) return refusal(c.issues, 'The board could not be converted.');
+    if (options.engine === 'clean')
+      return meshCleanDocument(c.value.doc, 'classic', options, progress, [], convertMs);
     progress?.('building');
     const b = build(c.value.doc, false, c.issues);
     if ('refused' in b) return b.refused;
@@ -698,6 +837,7 @@ export const meshTestBoard = (
   try {
     progress?.('building');
     const doc = TEST_DOCS[name]();
+    if (options.engine === 'clean') return meshCleanDocument(doc, 'test', options, progress, []);
     const b = build(doc, true, []);
     if ('refused' in b) return b.refused;
     return meshBuilt(
@@ -773,6 +913,8 @@ export const meshDocument = (
 ): NurbsOutcome => {
   const t0 = now();
   try {
+    if (options.engine === 'clean')
+      return meshCleanDocument(docIn, 'doc', options, progress, probes);
     if (docIn.model === 'rails')
       return meshRailsDocument(docIn, reference, options, progress, probes);
     progress?.('building');
@@ -810,6 +952,12 @@ export const probeDocument = (
   engine: NurbsEngine = 'sections',
 ): ProbeOutcome => {
   try {
+    if (engine === 'clean') {
+      const { result } = cleanOf(docIn);
+      return result.ok
+        ? { ok: true, probes: cleanProbes(result.value, probes) }
+        : { ok: false, error: result.message };
+    }
     if (docIn.model === 'rails') {
       const r = buildRailsBoard(docIn);
       if (!('built' in r)) return { ok: false, error: r.reason };
@@ -1007,6 +1155,12 @@ export const measureDocument = (
   engine: NurbsEngine = 'sections',
 ): MeasureOutcome => {
   try {
+    if (engine === 'clean') {
+      const { result } = cleanOf(docIn);
+      if (!result.ok) return { ok: false, error: result.message };
+      const { volume, planArea, surfaceArea, centreX } = measureClean(result.value);
+      return { ok: true, volume, planArea, surfaceArea, centreX };
+    }
     if (docIn.model === 'rails') {
       const r = buildRailsBoard(docIn);
       if (!('built' in r)) return { ok: false, error: r.reason };
@@ -1373,6 +1527,7 @@ export const exportDocument = (
   progress?: (stage: ExportStage, pass?: number) => void,
 ): ExportOutcome => {
   const t0 = now();
+  if (job.engine === 'clean') return { ok: false, error: CLEAN_NO_EXPORT };
   try {
     let src: ExportSource;
     if (docIn.model === 'rails') {

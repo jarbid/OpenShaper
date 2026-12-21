@@ -10,6 +10,7 @@
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { DEFAULT_LENGTH_UNIT } from './format';
+import { resetCleanPreview } from './clean-preview';
 import NurbsLayer from './nurbs-layer';
 import {
   VIEWER_IDLE,
@@ -370,5 +371,75 @@ describe('what the tabbed layout kept', () => {
       fireEvent.click(within(again.container).getByRole('button', { name: 'NURBS' }));
     });
     again.unmount();
+  });
+});
+
+describe('with the new engine offered', () => {
+  afterEach(resetCleanPreview);
+  const cleanModel = (): NurbsModel => {
+    const m = model();
+    return {
+      ...m,
+      summary: {
+        ...m.summary,
+        engine: 'clean',
+        clean: {
+          centreX: 90,
+          seamDegrees: 0.03,
+          seamBudget: 0.05,
+          seamX: 120,
+          controls: 9000,
+          builtMs: 1400,
+        },
+      },
+    };
+  };
+  const on = { workspace: true, preview: true, engine: 'clean' } as const;
+
+  it('has the switch over the board, and none where it is not offered', () => {
+    mount(fakeViewer(ready()).viewer, { workspace: true });
+    expect(screen.queryByRole('group', { name: 'Geometry engine' })).toBeNull();
+    cleanup();
+    mount(fakeViewer(ready()).viewer, { workspace: true, preview: true, engine: 'rails' });
+    const group = within(screen.getByRole('group', { name: 'Geometry engine' }));
+    expect(group.getByRole('button', { name: 'Current' }).getAttribute('aria-pressed')).toBe(
+      'true',
+    );
+    expect(screen.queryByTestId('clean-readout')).toBeNull();
+  });
+
+  it('asks for its engine and shows its readout and details', () => {
+    const f = fakeViewer({ ...ready(), model: cleanModel() });
+    mount(f.viewer, on);
+    expect(f.inputs.at(-1)!.engine).toBe('clean');
+    expect(screen.getByTestId('clean-readout').textContent).toBe(
+      '28.5L · seam 0.030° · built in 1.4 s',
+    );
+    expect(screen.queryByTestId('clean-empty')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Board build details' }));
+    expect(screen.getByTestId('nurbs-info').textContent).toContain('9,000');
+  });
+
+  it('shows no surface and says why when the board is refused, and never speaks of the classic mesh', () => {
+    const onSurface = vi.fn();
+    const f = fakeViewer({
+      ...VIEWER_IDLE,
+      phase: 'failed',
+      error: 'The new engine does not build fish tails yet.',
+      issues: [{ code: 'notched-tail', severity: 'error', message: 'x' }],
+    });
+    mount(f.viewer, on, onSurface);
+    expect(onSurface).toHaveBeenLastCalledWith(null);
+    expect(screen.getByTestId('nurbs-badge').getAttribute('data-showing')).toBe('none');
+    expect(screen.getByTestId('clean-empty').textContent).toContain('does not build fish tails');
+    fireEvent.click(screen.getByRole('button', { name: 'Board build details' }));
+    expect(screen.getByTestId('nurbs-layer').textContent).not.toMatch(/classic/i);
+  });
+
+  it('takes the test board and the Classic choice of the tabbed layout for nothing', () => {
+    const f = fakeViewer({ ...ready(), model: cleanModel() });
+    mount(f.viewer, { preview: true, engine: 'clean' });
+    expect(f.inputs.at(-1)!.testBoard).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Classic' })).toBeNull();
   });
 });

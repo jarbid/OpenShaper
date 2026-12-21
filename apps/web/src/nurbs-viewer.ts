@@ -22,6 +22,10 @@
  *   mid-gesture (a drag that passes through a state the model cannot hold) keeps the last
  *   good model, marked {@link ViewerState.stale}, so the 3D view does not flash back to the
  *   classic mesh; the settled board decides.
+ * - **The clean surface** (`engine: 'clean'`, docs/design/live-engine-plan.md) takes about a second, so it is
+ *   built when an edit settles, not on every move: while the board is dragged the last one stays, marked
+ *   {@link ViewerState.behind}. It is never mixed with another engine's: switching to it drops the model on
+ *   screen, and a board it refuses keeps this board's last good clean surface (stale) or shows none.
  * - **Documents.** Every model carries the document generation it was made from
  *   ({@link ViewerInput.generation}, the store's `loadCount`). After another file is
  *   opened the old model is not the new board's, and the view stops drawing it (it falls
@@ -127,6 +131,11 @@ export interface ViewerState {
   readonly issues: readonly NurbsIssue[];
   /** The latest board was refused mid-edit: `model` is the last good surface, not this board's. */
   readonly stale: boolean;
+  /**
+   * `model` is the board before the edit in hand ('clean' only): the edit is still being made (`'waiting'`:
+   * its surface is built when it settles), or its surface is being built.
+   */
+  readonly behind: false | 'waiting' | 'building';
   /** The document generation of the board now in the store; a model of another generation is another file's. */
   readonly generation: number;
   /** The as-built sections last asked for (a document only); null before the first answer. */
@@ -140,6 +149,7 @@ export const VIEWER_IDLE: ViewerState = {
   error: null,
   issues: [],
   stale: false,
+  behind: false,
   generation: 0,
   probes: null,
 };
@@ -313,20 +323,28 @@ export function createNurbsViewer(deps: ViewerDeps): NurbsViewer {
       busyTimer = null;
       if (running === me) set({ job: { startedAt: t0 } });
     }, BUSY_AFTER_MS);
+    const clean = i.engine === 'clean';
+    // The clean surface replaces the others: none of theirs is shown while it is built.
+    if (clean && state.model && state.model.summary.engine !== 'clean') {
+      set({ model: null, probes: null });
+    }
     // First surface: say so; afterwards the previous model stays until the next arrives.
-    if (!state.model) set({ phase: 'converting' });
+    if (!state.model) set({ phase: 'converting', ...(clean ? { error: null, issues: [] } : {}) });
+    else if (clean) set({ behind: 'building' });
     const board = i.board!;
     const testBoard = i.testBoard;
     const generation = i.generation;
     const editing = i.editing;
     // A refusal of an edit made mid-gesture keeps the last good surface of this document.
     const refused = (error: string | null, issues: readonly NurbsIssue[]): void => {
-      const keep = editing && state.model !== null && state.model.generation === generation;
+      const keep =
+        (editing || clean) && state.model !== null && state.model.generation === generation;
       set({
         phase: 'failed',
         job: null,
         model: keep ? state.model : null,
         stale: keep,
+        behind: false,
         error,
         issues,
       });
@@ -360,6 +378,7 @@ export function createNurbsViewer(deps: ViewerDeps): NurbsViewer {
             error: null,
             issues: answer.issues,
             stale: false,
+            behind: false,
             ...(doc
               ? { probes: { items: answer.probes, generation, rails: doc.model === 'rails' } }
               : {}),
@@ -424,7 +443,9 @@ export function createNurbsViewer(deps: ViewerDeps): NurbsViewer {
     set({ generation: i.generation });
     // A lone change of a document that has a model is a drag's frame (the last ladders, no curvature);
     // the settled job, with fresh ladders and curvature, follows once the input has been quiet.
+    const clean = i.engine === 'clean';
     const quickable =
+      !clean &&
       !i.editing &&
       !requested?.editing && // the end of a drag settles at once
       i.testBoard === null &&
@@ -434,8 +455,26 @@ export function createNurbsViewer(deps: ViewerDeps): NurbsViewer {
     const waiting = !!requested?.quick && !i.editing && !settleNow;
     // Curvature when an exact mode shows it, and on every settled board.
     const curvature = i.wantCurvature || (!i.editing && !waiting);
-    const deviation = i.wantDeviation && i.testBoard === null && (i.doc === null || !!i.reference);
-    if (!needsJob(i, curvature, deviation, waiting)) {
+    const deviation =
+      i.engine !== 'clean' &&
+      i.wantDeviation &&
+      i.testBoard === null &&
+      (i.doc === null || !!i.reference);
+    const wanted = needsJob(i, curvature, deviation, waiting);
+    // The clean surface waits for the edit to settle; so do its sections, which need it built.
+    if (
+      clean &&
+      wanted &&
+      i.editing &&
+      requested?.engine === 'clean' &&
+      requested.generation === i.generation
+    ) {
+      set({ behind: state.model !== null && 'waiting' });
+      return;
+    }
+    if (!wanted) {
+      // an edit taken back before it settled leaves the surface the board's own
+      if (clean && running === null) set({ behind: false });
       if (waiting && running === null && settleTimer === null) {
         settleTimer = setTimer(() => {
           settleTimer = null;
@@ -454,14 +493,15 @@ export function createNurbsViewer(deps: ViewerDeps): NurbsViewer {
     }
     // Ladders carry over only from a job for the same kind of board, while editing.
     const quick = quickable && !settleNow;
-    const reuseLadders = (i.editing || quick) && i.testBoard === null && state.model?.board != null;
+    const reuseLadders =
+      !clean && (i.editing || quick) && i.testBoard === null && state.model?.board != null;
     start(
       i,
       {
-        curvature: i.wantCurvature || (!i.editing && !quick),
+        curvature: i.wantCurvature || clean || (!i.editing && !quick),
         deviation,
         reuseLadders,
-        ...(i.engine === 'rails' ? { engine: i.engine } : {}),
+        ...(i.engine && i.engine !== 'sections' ? { engine: i.engine } : {}),
       },
       quick,
     );

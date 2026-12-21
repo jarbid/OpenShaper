@@ -82,10 +82,12 @@ export interface NurbsConversion {
 }
 
 /**
- * The engine that builds the 3D model: today's sections engine, or the trim-and-blend rails engine.
- * Only a sections document has the choice: a rails board is always built by the rails engine.
+ * The engine that builds the 3D model: the sections engine, the trim-and-blend rails engine, or the clean
+ * surface that replaces them both (docs/design/live-engine-plan.md; a preview until the swap). Between the
+ * first two only a sections document has the choice: a rails board is always built by the rails engine. The
+ * clean surface takes every document, and where it refuses one nothing stands in for it.
  */
-export type NurbsEngine = 'sections' | 'rails';
+export type NurbsEngine = 'sections' | 'rails' | 'clean';
 
 /** What the popover tells about the surface on screen (all lengths cm, areas cm², volume cm³). */
 export interface NurbsSummary {
@@ -104,6 +106,22 @@ export interface NurbsSummary {
   readonly volume: number;
   readonly planArea: number;
   readonly surfaceArea: number;
+  /** What the clean surface says of itself (only when it built this one). */
+  readonly clean?: CleanReadout;
+}
+
+/** The clean surface's own checks: read off the surface, not off its mesh. */
+export interface CleanReadout {
+  /** The volume's centroid along the board, cm. */
+  readonly centreX: number;
+  /** The largest angle between a panel and the rail, degrees, what it should be at most, and its place (cm from the tail). */
+  readonly seamDegrees: number;
+  readonly seamBudget: number;
+  readonly seamX: number;
+  /** Control points of all the faces. */
+  readonly controls: number;
+  /** What the surface took to build, ms. */
+  readonly builtMs: number;
 }
 
 /**
@@ -360,6 +378,10 @@ export type ExportJob = ExportJobFormat & {
    */
   readonly engine?: NurbsEngine;
 };
+
+/** Why the clean surface writes no file yet. */
+export const CLEAN_NO_EXPORT =
+  'The new engine cannot export yet. Switch the engine to Current to export this board.';
 
 type ExportJobFormat =
   | {

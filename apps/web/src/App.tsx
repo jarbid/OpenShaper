@@ -70,7 +70,7 @@ import {
 import { captureError, track } from './analytics';
 import { exportStageText, useNurbsExport } from './use-nurbs-export';
 import { engineQuickJob, stepUnitOf } from './engine-export-job';
-import type { ExportJob, NurbsEngine } from './workers/nurbs-protocol';
+import { CLEAN_NO_EXPORT, type ExportJob, type NurbsEngine } from './workers/nurbs-protocol';
 import {
   installSessionSummary,
   markExport,
@@ -116,6 +116,7 @@ import { loadSettings, saveSettings, type EditorSettings } from './settings';
 import { NurbsBoundary } from './nurbs-boundary';
 import { usePatchLook } from './patch-look';
 import { PatchKey } from './PatchKey';
+import { useCleanMeasures, useCleanPreview } from './clean-preview';
 import { useEngineParam } from './nurbs-flag';
 import { useReleaseNurbsWhenOff } from './nurbs-session';
 import { CrossSectionControls, RailsCurveToggle } from './CrossSectionControls';
@@ -163,7 +164,7 @@ import {
   useIsShortViewport,
   useViewOnlyLayout,
 } from './useMediaQuery';
-import { specsFromMesh } from './nurbs-specs';
+import { specsFromClean, specsFromMesh } from './nurbs-specs';
 import { useMeshSpecs } from './use-mesh-specs';
 import { useSpecsWorker } from './use-specs-worker';
 import { useTrace, type TraceView } from './use-trace';
@@ -238,6 +239,7 @@ const ThreeDPane = memo(function ThreeDPane({
   units,
   nurbsEngine,
   surfaceEngine,
+  cleanPreview,
   workspace,
   viewOnly,
   ...props
@@ -245,6 +247,8 @@ const ThreeDPane = memo(function ThreeDPane({
   units: LengthUnit;
   nurbsEngine: boolean;
   surfaceEngine: NurbsEngine;
+  /** The new geometry engine is offered (`clean-preview.ts`). */
+  cleanPreview: boolean;
   /** The workspace (or the view-only layout) is showing this pane: its layer is the quiet one. */
   workspace: boolean;
   /** The board is only looked at: a tap on it chooses nothing, and nothing is lit as chosen. */
@@ -271,6 +275,7 @@ const ThreeDPane = memo(function ThreeDPane({
           {...props}
           {...patchLook}
           surface={nurbsEngine ? surface : null}
+          surfaceOnly={surfaceEngine === 'clean'}
           onAnalysisStatus={setAnalysisStatus}
         />
       </Suspense>
@@ -287,6 +292,7 @@ const ThreeDPane = memo(function ThreeDPane({
               onSurface={setSurface}
               workspace={workspace}
               viewOnly={viewOnly}
+              preview={cleanPreview}
             />
           </Suspense>
         </NurbsBoundary>
@@ -874,7 +880,12 @@ function AppShell() {
   // the engine on and the open board converted into it, the classic store otherwise. A board the NURBS
   // model cannot hold stays classic, with the reasons in the 3D view's popover.
   // With the rails switch on as well the rails board is the document (`use-document-engines.ts`).
-  const engines = useDocumentEngines(nurbsEngine, settings.surfaceEngine === 'rails');
+  // The new geometry engine's preview (`?engine=clean`) is on the rails board and its workspace; with it in
+  // use the board's surface is that engine's everywhere, and nothing reads the classic loft of the board.
+  const cleanPreview = useCleanPreview();
+  const cleanOn = cleanPreview.on;
+  const surfaceEngine = cleanPreview.offered ? 'rails' : settings.surfaceEngine;
+  const engines = useDocumentEngines(nurbsEngine, surfaceEngine === 'rails');
   /** A NURBS document, of either kind, is the one being edited (what `sectionEngine.ready` meant). */
   const docOpen = engines.ready;
   // A board the NURBS model cannot hold stays classic; say why, as an import notice (the 3D popover has the
@@ -898,13 +909,18 @@ function AppShell() {
   }, [refusal, units]);
   // The specs: the classic worker's readouts, and with the NURBS document open the volume, plan area and
   // centre of mass of its mesh instead (features and asymmetry show), computed in a worker as well.
-  const meshSpecs = useMeshSpecs(docOpen, settings.surfaceEngine);
+  const meshSpecs = useMeshSpecs(docOpen && !cleanOn, surfaceEngine);
+  const loadCount = useSyncExternalStore(
+    activeStore.subscribe,
+    () => activeStore.getState().loadCount,
+  );
+  const cleanSpecs = useCleanMeasures(loadCount);
   const workerResult = useSpecsWorker(settledBoard, {
-    wantDistribution: overlayToggles.dist,
+    wantDistribution: overlayToggles.dist && !cleanOn,
     distributionIntervals: 40,
-    wantApex: overlayToggles.apex,
+    wantApex: overlayToggles.apex && !cleanOn,
     // with the NURBS surface measured, its integrals replace the classic ones: do not compute them
-    wantIntegrals: !meshSpecs,
+    wantIntegrals: !meshSpecs && !cleanOn,
   });
   // Volume-distribution overlay: computed off-thread when the overlay is enabled.
   // When disabled the worker skips the sampling, saving ~41 getCrossSectionAreaAt
@@ -915,8 +931,13 @@ function AppShell() {
   const apexHeight = workerResult?.apex;
   const classicSpecs = workerResult?.specs ?? null;
   const specs = useMemo(
-    () => (classicSpecs ? specsFromMesh(classicSpecs, meshSpecs) : null),
-    [classicSpecs, meshSpecs],
+    () =>
+      classicSpecs === null
+        ? null
+        : cleanOn
+          ? specsFromClean(classicSpecs, cleanSpecs)
+          : specsFromMesh(classicSpecs, meshSpecs),
+    [classicSpecs, meshSpecs, cleanOn, cleanSpecs],
   );
   const handleSaveSettings = (s: EditorSettings) => {
     saveSettings(s);
@@ -1151,7 +1172,7 @@ function AppShell() {
   // same value as getArea(settledBoard) but without a redundant main-thread kernel call.
   const weight = useMemo(
     () =>
-      specs
+      specs && Number.isFinite(specs.volume)
         ? estimateWeight(specs.volume / 1000, specs.area / 10000, foamType, glassSchedule)
         : null,
     [specs, foamType, glassSchedule],
@@ -1169,7 +1190,7 @@ function AppShell() {
   const overlaysFor = (kind: EditorKind): EditorOverlays => {
     const longitudinal = kind === 'outline' || kind === 'rocker';
     const verticalMarkers: { x: number; color: string; label?: string }[] = [];
-    if (longitudinal && overlayToggles.com && specs)
+    if (longitudinal && overlayToggles.com && specs && Number.isFinite(specs.centerOfMass))
       verticalMarkers.push({ x: specs.centerOfMass, color: '#22D3EE', label: 'CoM' });
     return {
       grid: overlayToggles.grid,
@@ -1240,7 +1261,7 @@ function AppShell() {
         if (station) probed(station);
         const hovered = scrubX != null ? probes.find((p) => p.xi !== activeSectionX) : undefined;
         if (hovered) probed(hovered);
-      } else if (scrubX != null) {
+      } else if (scrubX != null && !cleanOn) {
         // The lofted surface, so the section under the scrub reads the same here as it
         // does in the 3D view beside it.
         const preview = loftCrossSection(board, scrubX);
@@ -1332,7 +1353,11 @@ function AppShell() {
     nurbsExport.start(
       label,
       doc,
-      settings.surfaceEngine === 'rails' ? { ...job, engine: 'rails' } : job,
+      cleanOn
+        ? { ...job, engine: 'clean' }
+        : surfaceEngine === 'rails'
+          ? { ...job, engine: 'rails' }
+          : job,
     );
     return true;
   };
@@ -1440,7 +1465,7 @@ function AppShell() {
    * way back to a sections document, so nothing is held.
    */
   const railsArrived = (): string | null => {
-    if (nurbsEngine && settings.surfaceEngine === 'rails') return null;
+    if (nurbsEngine && surfaceEngine === 'rails') return null;
     handleSaveSettings({ ...settings, nurbsEngine: true, surfaceEngine: 'rails' });
     showToast(RAILS_ARRIVED_NOTICE);
     return RAILS_ARRIVED_NOTICE;
@@ -1835,7 +1860,7 @@ function AppShell() {
     { kind: 'label', label: 'New' },
     // With the NURBS and rails engines on, the gallery: a kind of board, then its size. The named templates
     // stay below it, as the end-to-end specs and the perf scripts open a board through them.
-    ...(nurbsEngine && settings.surfaceEngine === 'rails'
+    ...(nurbsEngine && surfaceEngine === 'rails'
       ? [
           {
             kind: 'action' as const,
@@ -1923,7 +1948,7 @@ function AppShell() {
       `This export is the classic projection of the NURBS board. It leaves out ${missing.join(', ')}.`,
     );
   };
-  const exportMenu: MenuItem[] = [
+  const exportItems: MenuItem[] = [
     ...(exporting
       ? ([
           {
@@ -2030,6 +2055,17 @@ function AppShell() {
       },
     },
   ];
+  // Every item here writes a file of the board's surface (or of its classic projection). The new engine has
+  // no exports yet, and the current engine's are not of the board on screen: none is offered.
+  const exportMenu: MenuItem[] = cleanOn
+    ? [
+        { kind: 'label', label: 'No exports in the new engine preview yet' },
+        { kind: 'separator' },
+        ...exportItems.map((item) =>
+          item.kind === 'action' ? { ...item, disabled: true, title: CLEAN_NO_EXPORT } : item,
+        ),
+      ]
+    : exportItems;
 
   const editMenu: MenuItem[] = tidy([
     ...whenEditable([
@@ -2220,7 +2256,7 @@ function AppShell() {
   // A saved "Deviation from classic" means nothing without the NURBS engine: it is
   // ignored (not erased) until the engine is on again.
   // The Patches look needs the patches the rails engine's mesh carries.
-  const patchesOffered = nurbsEngine && settings.surfaceEngine === 'rails';
+  const patchesOffered = nurbsEngine && surfaceEngine === 'rails';
   const view3dShown = useMemo(
     () => ({
       ...view3d,
@@ -2248,7 +2284,8 @@ function AppShell() {
       deviationBand={view3d.deviationBand}
       units={units}
       nurbsEngine={nurbsEngine}
-      surfaceEngine={settings.surfaceEngine}
+      surfaceEngine={cleanOn ? 'clean' : surfaceEngine}
+      cleanPreview={cleanPreview.offered}
       workspace={workspaceBoard}
       viewOnly={viewOnlyOn}
       targetFaceSize={faceSizeFor(view3d.meshQuality)}

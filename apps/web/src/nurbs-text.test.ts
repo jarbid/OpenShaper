@@ -2,6 +2,9 @@
 import { describe, expect, it } from 'vitest';
 import { fmtSmallLen, lengthUnitByKey } from './format';
 import {
+  cleanEmptyText,
+  cleanReadout,
+  cleanStatusText,
   elapsedText,
   localizeLengths,
   refusalHint,
@@ -9,7 +12,8 @@ import {
   WORKSPACE_BUSY_MS,
   workspaceStatusText,
 } from './nurbs-text';
-import { VIEWER_IDLE, type ViewerState } from './nurbs-viewer';
+import { VIEWER_IDLE, type NurbsModel, type ViewerState } from './nurbs-viewer';
+import type { NurbsSummary } from './workers/nurbs-protocol';
 
 describe('localizeLengths', () => {
   it('rewrites a length in cm into the display unit', () => {
@@ -113,5 +117,56 @@ describe('refusalHint', () => {
     expect(refusalHint('convert-slice')).toMatch(/cannot be converted/);
     expect(refusalHint('convert-plan')).toMatch(/function of x/);
     expect(refusalHint('geom')).toBeNull();
+  });
+});
+
+describe('the new engine’s preview', () => {
+  const mm = lengthUnitByKey('mm');
+  const model = { generation: 3 } as NurbsModel;
+  const with_ = (patch: Partial<ViewerState>): ViewerState => ({
+    ...VIEWER_IDLE,
+    phase: 'ready',
+    generation: 3,
+    model,
+    ...patch,
+  });
+
+  it('says where the surface on screen stands, and nothing when it is the board’s', () => {
+    expect(cleanStatusText(with_({}), 0)).toBe('');
+    expect(cleanStatusText(with_({ behind: 'waiting' }), 0)).toContain('when you let go');
+    expect(cleanStatusText(with_({ behind: 'building' }), 0)).toBe('Updating the surface…');
+    expect(
+      cleanStatusText(with_({ behind: 'building', job: { startedAt: 0 } }), WORKSPACE_BUSY_MS),
+    ).toContain(elapsedText(WORKSPACE_BUSY_MS));
+    expect(cleanStatusText(with_({ phase: 'failed', stale: true }), 0)).toContain('refused');
+  });
+
+  it('stands a message where the board would be only while there is no surface of it', () => {
+    expect(cleanEmptyText(with_({}), mm)).toBeNull();
+    expect(cleanEmptyText(with_({ phase: 'failed', stale: true }), mm)).toBeNull();
+    expect(cleanEmptyText(with_({ model: null, phase: 'converting' }), mm)!.title).toContain(
+      'Building',
+    );
+    // another file's surface is not this board's
+    expect(cleanEmptyText(with_({ generation: 4 }), mm)).not.toBeNull();
+    const no = with_({ model: null, phase: 'failed', error: 'folds 12.0 cm from the tail' });
+    expect(cleanEmptyText(no, mm)!.reason).toBe(`folds ${fmtSmallLen(12, mm)} from the tail`);
+  });
+
+  it('reads out the volume, the worst angle and the time, and says so when the angle is over its limit', () => {
+    const summary = (seamDegrees: number) =>
+      ({
+        volume: 27_400,
+        clean: {
+          centreX: 90,
+          seamDegrees,
+          seamBudget: 0.05,
+          seamX: 20,
+          controls: 9,
+          builtMs: 1430,
+        },
+      }) as unknown as NurbsSummary;
+    expect(cleanReadout(summary(0.03), mm)).toEqual(['27.4L', 'seam 0.030°', 'built in 1.4 s']);
+    expect(cleanReadout(summary(0.067), mm)[1]).toBe('seam 0.067° at 200.0 mm (limit 0.05°)');
   });
 });

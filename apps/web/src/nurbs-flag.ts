@@ -9,6 +9,8 @@
  * sections, is the saved `surfaceEngine`). There is no query for the other direction: the places that turn
  * the engine on (opening a NURBS or rails board, the prompt that offers it) save the setting, which a
  * session override of the classic editor would have to outrank, so the classic editor is chosen in Settings.
+ * `?engine=clean` turns it on in the same way, with the new geometry engine's preview over it
+ * (`clean-preview.ts`).
  * With the engine on the editors edit the NURBS section store (docs/design/m2-editor.md); saving and
  * exporting write the NURBS board.
  */
@@ -17,15 +19,23 @@ import { useSyncExternalStore } from 'react';
 /** The query parameter and the value that turns the engine on. */
 export const ENGINE_PARAM = 'engine';
 export const ENGINE_NURBS = 'nurbs';
+/** The value that also offers the new geometry engine. */
+export const ENGINE_CLEAN = 'clean';
 
-/** Whether a URL query string (`location.search`) asks for the NURBS engine. */
-export const engineFromSearch = (search: string): boolean => {
+const asked = (search: string): string | undefined => {
   try {
-    return new URLSearchParams(search).get(ENGINE_PARAM)?.toLowerCase() === ENGINE_NURBS;
+    return new URLSearchParams(search).get(ENGINE_PARAM)?.toLowerCase();
   } catch {
-    return false;
+    return undefined;
   }
 };
+
+/** Whether a URL query string asks for the new geometry engine. */
+export const cleanFromSearch = (search: string): boolean => asked(search) === ENGINE_CLEAN;
+
+/** Whether a URL query string (`location.search`) asks for the NURBS engine. */
+export const engineFromSearch = (search: string): boolean =>
+  asked(search) === ENGINE_NURBS || cleanFromSearch(search);
 
 /** Whether the NURBS engine is on: the persisted setting, or this session's URL. */
 export const nurbsEngineOn = (setting: boolean, search: string): boolean =>

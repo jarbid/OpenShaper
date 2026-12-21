@@ -633,3 +633,103 @@ describe('turning off and disposing', () => {
     expect(notified).toBe(after);
   });
 });
+
+describe('the new engine (clean)', () => {
+  const cleanAnswer = (tag: string): NurbsAnswer => {
+    const a = okAnswer(tag);
+    if (!a.ok) throw new Error('unreachable');
+    return { ...a, summary: { ...a.summary, engine: 'clean' } };
+  };
+  const refused: NurbsAnswer = {
+    ok: false,
+    error: 'The deck folds over itself',
+    issues: [{ code: 'folded', severity: 'error', message: 'The deck folds over itself' }],
+  };
+  /** A viewer with the new engine's surface of `doc` on screen. */
+  const showing = async () => {
+    const h = harness();
+    const doc = makeDoc();
+    const board = makeBoard();
+    const input = (patch: Partial<ViewerInput>) =>
+      h.input({ board, doc, engine: 'clean', ...patch });
+    input({});
+    expect(h.calls[0]!.options).toMatchObject({
+      engine: 'clean',
+      curvature: true,
+      reuseLadders: false,
+    });
+    h.calls[0]!.answer.resolve(cleanAnswer('first'));
+    await h.flush();
+    return { ...h, input, doc, state: () => h.viewer.getState() };
+  };
+
+  it('builds when the edit settles, once, and says meanwhile that the surface is behind', async () => {
+    const h = await showing();
+    const first = h.state().model;
+    const a = lineEdit(h.doc);
+    const b = lineEdit(a);
+    h.input({ doc: a, editing: true });
+    h.input({ doc: b, editing: true });
+    expect(h.calls).toHaveLength(1);
+    expect(h.state()).toMatchObject({ behind: 'waiting', model: first });
+    h.input({ doc: b, editing: false });
+    expect(h.calls).toHaveLength(2);
+    expect(h.calls[1]!.doc).toBe(b);
+    expect(h.state()).toMatchObject({ behind: 'building', model: first });
+    h.calls[1]!.answer.resolve(cleanAnswer('second'));
+    await h.flush();
+    expect(h.state()).toMatchObject({ behind: false, stale: false });
+    expect(h.state().model).not.toBe(first);
+    // no draft first and settled job after, as the other engines have
+    h.advance(SETTLE_AFTER_MS);
+    expect(h.calls).toHaveLength(2);
+  });
+
+  it('asks for no sections of a board it has not built: a drag starts no job through its probes', async () => {
+    const h = await showing();
+    h.input({ doc: lineEdit(h.doc), editing: true, probes: [40] });
+    expect(h.probeCalls).toHaveLength(0);
+    expect(h.calls).toHaveLength(1);
+  });
+
+  it('an edit taken back before it settles leaves the surface the board’s own', async () => {
+    const h = await showing();
+    h.input({ doc: lineEdit(h.doc), editing: true });
+    h.input({});
+    expect(h.calls).toHaveLength(1);
+    expect(h.state().behind).toBe(false);
+  });
+
+  it('keeps this board’s last good surface through a refused edit, settled or not', async () => {
+    const h = await showing();
+    const first = h.state().model;
+    h.input({ doc: lineEdit(h.doc) });
+    h.calls[1]!.answer.resolve(refused);
+    await h.flush();
+    expect(h.state()).toMatchObject({ phase: 'failed', stale: true, behind: false, model: first });
+    expect(h.state().error).toBe('The deck folds over itself');
+  });
+
+  it('has no surface when the board that is opened is refused', async () => {
+    const h = await showing();
+    h.input({ doc: makeDoc(), generation: 1 });
+    h.calls[1]!.answer.resolve(refused);
+    await h.flush();
+    expect(h.state()).toMatchObject({ phase: 'failed', stale: false, model: null });
+  });
+
+  it('drops the current engine’s surface and sections the moment it is switched to', async () => {
+    const h = harness();
+    const doc = makeDoc();
+    const board = makeBoard();
+    h.input({ board, doc, engine: 'rails' });
+    h.calls[0]!.answer.resolve(okAnswer('rails'));
+    await h.flush();
+    expect(h.viewer.getState().model).not.toBeNull();
+    h.input({ board, doc, engine: 'clean' });
+    expect(h.viewer.getState()).toMatchObject({ model: null, probes: null, phase: 'converting' });
+    h.calls[1]!.answer.resolve(refused);
+    await h.flush();
+    expect(h.viewer.getState().model).toBeNull();
+  });
+});
