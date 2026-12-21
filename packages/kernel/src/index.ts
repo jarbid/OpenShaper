@@ -40,3 +40,6 @@ export * from './fins';
 export * from './tunni';
 export * from './curvature-comb';
 export * from './reference-points';
+export * from './surface-analysis';
+export * from './analysis-tolerances';
+export * from './ring-classify';

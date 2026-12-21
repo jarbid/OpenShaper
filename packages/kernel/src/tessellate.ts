@@ -10,6 +10,7 @@ import {
   ringHalf,
   type Vert3,
 } from './loft';
+import { classifyHalfRing } from './ring-classify';
 import { CUTOUT_EPS, cachedOutlineSegments, hasTailCutout, yInOut } from './outline-cutout';
 
 /**
@@ -23,6 +24,18 @@ export interface BoardMesh {
   positions: Float32Array;
   indices: Uint32Array;
   normals: Float32Array;
+  /**
+   * Present only when tessellated with `classify: true` (the surface-analysis path):
+   * per vertex, the height of the rail tuck at its station, the weight of the bottom
+   * zone (1 on the bottom, fading to 0 past the tuck) and whether the vertex lies on
+   * a singular fan / wall where curvature is meaningless (1 = mask).
+   */
+  tuckZ?: Float32Array;
+  bottomWeight?: Float32Array;
+  masked?: Uint8Array;
+  /** Derived analysis results attached by the analysis worker; see surface-analysis.ts. */
+  analysis?: import('./surface-analysis').MeshAnalysis;
+  validity?: import('./surface-analysis').MeshValidity;
 }
 
 export interface TessellateOptions {
@@ -36,7 +49,36 @@ export interface TessellateOptions {
    * so faces are ~uniform regardless of board size — finer values give denser meshes.
    */
   targetFaceSize?: number;
+  /** Also emit the per-vertex bottom classification (see {@link BoardMesh.tuckZ}). */
+  classify?: boolean;
 }
+
+/** Per-vertex classification collected while a mesh is built (only when asked for). */
+interface Meta {
+  tuckZ: number[];
+  weight: number[];
+  mask: number[];
+}
+const newMeta = (): Meta => ({ tuckZ: [], weight: [], mask: [] });
+const setMeta = (m: Meta | null, v: number, tuckZ: number, weight: number, mask: number): void => {
+  if (!m) return;
+  m.tuckZ[v] = tuckZ;
+  m.weight[v] = weight;
+  m.mask[v] = mask;
+};
+const packMeta = (mesh: BoardMesh, m: Meta | null): BoardMesh => {
+  if (!m) return mesh;
+  const n = mesh.positions.length / 3;
+  const tuckZ = new Float32Array(n);
+  const bottomWeight = new Float32Array(n);
+  const masked = new Uint8Array(n);
+  for (let i = 0; i < n; i++) {
+    tuckZ[i] = m.tuckZ[i] ?? 0;
+    bottomWeight[i] = m.weight[i] ?? 0;
+    masked[i] = m.mask[i] ?? 1;
+  }
+  return { ...mesh, tuckZ, bottomWeight, masked };
+};
 
 const DEFAULT_LENGTH_STEPS = 120;
 const DEFAULT_RING_STEPS = 48;
@@ -105,8 +147,9 @@ export const tessellateBoard = (board: BezierBoard, opts: TessellateOptions = {}
   // A concave tail (swallow / fish) needs the cutout-aware lofting path; a normal
   // board keeps the original single-loop path exactly (bit-identical meshes).
   if (hasTailCutout(board.outline)) {
-    return tessellateCutout(board, length, lengthSteps, ringSteps);
+    return tessellateCutout(board, length, lengthSteps, ringSteps, opts.classify === true);
   }
+  const meta = opts.classify ? newMeta() : null;
 
   // How each end is closed depends on whether the board really comes to a point
   // there.
@@ -146,6 +189,20 @@ export const tessellateBoard = (board: BezierBoard, opts: TessellateOptions = {}
     const ring = loftRing(board, x, ringSteps);
     if (!ring) continue;
     const idx = ring.map((v) => addVert(positions, v));
+    if (meta) {
+      // The +Y half runs bottom centreline -> deck centreline; the -Y half is its mirror.
+      const half = ringHalf(ringSteps);
+      const hs = ring.slice(0, half);
+      const { tuckZ, weights } = classifyHalfRing(
+        hs.map((v) => Math.abs(v.y)),
+        hs.map((v) => v.z),
+      );
+      const end = s === 0 || s === lengthSteps - 1 ? 1 : 0; // next to a cap fan
+      for (let i = 0; i < ring.length; i++) {
+        const k = i < half ? i : ring.length - i; // mirror index on the -Y half
+        setMeta(meta, idx[i]!, tuckZ, weights[k]!, end);
+      }
+    }
     rings.push(idx);
   }
 
@@ -182,6 +239,7 @@ export const tessellateBoard = (board: BezierBoard, opts: TessellateOptions = {}
     const tipZ = zSum / ring.length;
     if (!isFinite3(capX, 0, tipZ)) return;
     const tip = addVert(positions, { x: capX, y: 0, z: tipZ });
+    setMeta(meta, tip, tipZ, 0, 1);
     const n = ring.length;
     for (let i = 0; i < n; i++) {
       const i0 = ring[i]!;
@@ -191,10 +249,10 @@ export const tessellateBoard = (board: BezierBoard, opts: TessellateOptions = {}
     }
   };
 
-  capEnd(rings[0]!, pointed0 ? 0 : x0, true);
-  capEnd(rings[rings.length - 1]!, pointed1 ? length : x1, false);
+  capEnd(rings[0]!, pointed0 ? 0 : x0, false);
+  capEnd(rings[rings.length - 1]!, pointed1 ? length : x1, true);
 
-  return finalizeMesh(positions, indices);
+  return packMeta(finalizeMesh(positions, indices), meta);
 };
 
 const emptyMesh = (): BoardMesh => ({
@@ -301,7 +359,9 @@ const tessellateCutout = (
   length: number,
   lengthSteps: number,
   ringSteps: number,
+  classify = false,
 ): BoardMesh => {
+  const meta = classify ? newMeta() : null;
   const segments = cachedOutlineSegments(board.outline);
   const eps = Math.min(0.5, length * 1e-3);
   const x0 = eps;
@@ -387,6 +447,17 @@ const tessellateCutout = (
       right.push(addVert(positions, { x, y: mapped, z }));
       left.push(addVert(positions, { x, y: -mapped, z }));
     }
+    if (meta && ok) {
+      const ys = right.map((v) => positions[v * 3 + 1]!);
+      const zs = right.map((v) => positions[v * 3 + 2]!);
+      const { tuckZ, weights } = classifyHalfRing(ys, zs);
+      const wall = yIn > CUTOUT_EPS; // the deck<->bottom wall closes the ring here
+      for (let j = 0; j < half; j++) {
+        const m = wall && (j === 0 || j === half - 1) ? 1 : 0;
+        setMeta(meta, right[j]!, tuckZ, weights[j]!, m);
+        setMeta(meta, left[j]!, tuckZ, weights[j]!, m);
+      }
+    }
     if (!ok || right.length < 2) {
       rightRows.push(null);
       leftRows.push(null);
@@ -442,6 +513,8 @@ const tessellateCutout = (
     const cz = sz / n;
     if (!isFinite3(cx, cy, cz)) return;
     const tip = addVert(positions, { x: cx, y: cy, z: cz });
+    setMeta(meta, tip, cz, 0, 1);
+    if (meta) for (const vi of row) meta.mask[vi] = 1; // ring next to a cap fan
     for (let i = 0; i < n; i++) {
       const i0 = row[i]!;
       const i1 = row[(i + 1) % n]!;
@@ -465,7 +538,7 @@ const tessellateCutout = (
     capRow(leftRows[lastIdx]!, true);
   }
 
-  return finalizeMesh(positions, indices);
+  return packMeta(finalizeMesh(positions, indices), meta);
 };
 
 /**
