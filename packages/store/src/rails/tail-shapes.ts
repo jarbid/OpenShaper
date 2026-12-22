@@ -781,7 +781,7 @@ function segmentHeading(a: ChainKnot, b: ChainKnot, atEnd: boolean): Pair | null
 }
 
 /** The direction the outline travels as it arrives at knot `k` of a chain, and as it leaves it, tail to nose. */
-function headings(chain: Chain, k: number): { into: Pair | null; out: Pair | null } {
+export function headings(chain: Chain, k: number): { into: Pair | null; out: Pair | null } {
   const kn = chain.knots;
   return {
     into: k > 0 ? segmentHeading(kn[k - 1]!, kn[k]!, true) : null,
@@ -796,7 +796,7 @@ function normal(v: Pair, fallback: Pair): Pair {
 }
 
 /** The turn (radians, 0 to pi) between two directions of travel, and the sine the engine tests it by. */
-function turnBetween(a: Pair | null, b: Pair | null): { turn: number; sine: number } {
+export function turnBetween(a: Pair | null, b: Pair | null): { turn: number; sine: number } {
   if (a === null || b === null) return { turn: 0, sine: 0 };
   const cross = a[0] * b[1] - a[1] * b[0];
   const dot = a[0] * b[0] + a[1] * b[1];

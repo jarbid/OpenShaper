@@ -24,11 +24,11 @@ describe('the list', () => {
   it('is the seven design steps, then Specs, Build and Compare, in the order the list shows', () => {
     expect(WORKSPACE_ENTRIES.map((e) => e.label)).toEqual([
       'Outline',
+      'Tail',
       'Rocker and foil',
       'Deck',
       'Bottom',
       'Rails',
-      'Tail',
       'Fins',
       'Specs',
       'Build',

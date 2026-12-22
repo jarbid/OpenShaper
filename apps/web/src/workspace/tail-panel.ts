@@ -119,20 +119,21 @@ const HELD_SLACK = 1e-9;
 
 /**
  * What to say when a number asked for was held at the edge of its range, or null when it was not: `what` names the
- * dial ("Width", "Notch depth", "Radius").
+ * dial ("Width", "Notch depth", "Radius") and `owner` whose number it is.
  */
 export function heldNote(
   what: string,
   asked: number,
   range: DialRange | null,
   units: LengthUnit,
+  owner: 'tail' | 'board' = 'tail',
 ): string | null {
   if (range === null) return null;
   if (asked > range.max + HELD_SLACK) {
-    return `${what} held at the most this tail can have, ${fmtLen(range.max, units)}.`;
+    return `${what} held at the most this ${owner} can have, ${fmtLen(range.max, units)}.`;
   }
   if (asked < range.min - HELD_SLACK) {
-    return `${what} held at the least this tail can have, ${fmtLen(range.min, units)}.`;
+    return `${what} held at the least this ${owner} can have, ${fmtLen(range.min, units)}.`;
   }
   return null;
 }

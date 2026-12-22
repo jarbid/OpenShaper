@@ -137,7 +137,7 @@ export function CleanInfo({ state, units }: { state: ViewerState; units: LengthU
           <dt>Its limit</dt>
           <dd>{c.seamBudget}°</dd>
           <dt>Where, from the tail</dt>
-          <dd>{fmtLen(c.seamX, units)}</dd>
+          <dd>{fmtLen(c.seamAt[0], units)}</dd>
           <dt>Control points</dt>
           <dd>{c.controls.toLocaleString('en-US')}</dd>
         </dl>

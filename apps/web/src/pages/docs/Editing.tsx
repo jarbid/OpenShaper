@@ -18,13 +18,15 @@ const STEP_DOCS: Record<StepId, ReactNode> = {
   outline: (
     <>
       The plan shape, in the outline editor, with the fins drawn on it. The sidebar opens the tools
-      the Outline view opens: Control point, Board shape, Analysis and Trace image.
+      the Outline view opens: Control point, Board shape, Analysis and Trace image. Above them is
+      the <a href="#board-dials">nose&rsquo;s radius</a>.
     </>
   ),
   rocker: (
     <>
       The profile: the deck line and the bottom line, in the rocker editor. The sidebar opens
-      Control point, Analysis, Trace image and Bottom features.
+      Control point, Analysis, Trace image and Bottom features. Above them are the{' '}
+      <a href="#board-dials">rocker and thickness dials</a>.
     </>
   ),
   deck: (
@@ -32,9 +34,9 @@ const STEP_DOCS: Record<StepId, ReactNode> = {
       The <strong>slice</strong> at the chosen station, to scale, with the deck curve and one
       handle, the crown, and under it the <strong>station strip</strong>: every station along the
       board, to add, move or remove. The right-hand column opens with the{' '}
-      <strong>deck panel</strong>: the deck&rsquo;s shape, Flat or Domed, and the crown dial.{' '}
-      <em>Edit curve</em> shows the curve&rsquo;s own knots and handles in the cross-section editor.
-      See <a href="#deck-step">The Deck step</a> below for all of it.
+      <strong>deck panel</strong>: the board&rsquo;s thickness, the deck&rsquo;s shape, Flat or
+      Domed, and the crown dial. <em>Edit curve</em> shows the curve&rsquo;s own knots and handles
+      in the cross-section editor. See <a href="#deck-step">The Deck step</a> below for all of it.
     </>
   ),
   bottom: (
@@ -42,9 +44,9 @@ const STEP_DOCS: Record<StepId, ReactNode> = {
       The <strong>slice</strong> at the chosen station with the contours&rsquo; relief under it,
       magnified, and the <strong>bottom seen from below</strong> with each contour drawn on it as a
       band along the board. The right-hand column opens with the <strong>bottom panel</strong>: the
-      board&rsquo;s contours, each with its depth and where along the board it runs, and Add
-      contour. <em>Edit curve</em> shows the station&rsquo;s bottom curve in the cross-section
-      editor. The Shape tab opens for the control point of a knot. See{' '}
+      rocker at each end, the board&rsquo;s contours, each with its depth and where along the board
+      it runs, and Add contour. <em>Edit curve</em> shows the station&rsquo;s bottom curve in the
+      cross-section editor. The Shape tab opens for the control point of a knot. See{' '}
       <a href="#bottom-step">The Bottom step</a> below for all of it.
     </>
   ),
@@ -98,6 +100,7 @@ export default function DocsEditing() {
       toc={[
         { id: 'views', label: 'The views' },
         { id: 'workspace', label: 'The workspace (rails boards)' },
+        { id: 'board-dials', label: 'Nose, rocker and thickness dials' },
         { id: 'rails-step', label: 'The Rails step: zones and blends' },
         { id: 'deck-step', label: 'The Deck step: shapes and the crown' },
         { id: 'bottom-step', label: 'The Bottom step: contours' },
@@ -301,10 +304,12 @@ export default function DocsEditing() {
           the step that edits what was tapped: the deck chooses Deck, and the station nearest the
           tap, the bottom Bottom, with the station nearest the tap and the contour it is over, a
           rail Rails, the straight edge of a tail or a notch&rsquo;s wall Tail, and a corner chooses
-          Tail, and that corner, when it is in the tail half of the board and Outline when it is in
-          the nose half. The tapped patch stays lit, and a tap on nothing changes no step. The first
-          time the workspace opens the board wears the Patches look, if the 3D look was at No
-          analysis (a realistic look); choose another look with the Look button and it stays chosen.
+          Tail, and that corner, when it is in the tail half of the board and Outline, where the
+          nose&rsquo;s radius is, when it is in the nose half. Each part opens on a few sliders; the
+          curves they set are in the drawing and under <em>More</em>. The tapped patch stays lit,
+          and a tap on nothing changes no step. The first time the workspace opens the board wears
+          the Patches look, if the 3D look was at No analysis (a realistic look); choose another
+          look with the Look button and it stays chosen.
         </p>
         <p>
           <strong>The divider.</strong> Drag the bar between the board and the drawing, or focus it
@@ -338,6 +343,38 @@ export default function DocsEditing() {
           pixels: a laptop window zoomed in to 175 percent can be 480px tall or less, and zooming
           out until it is taller brings the workspace back. The classic editor, in{' '}
           <em>Settings &rsaquo; Editor</em>, edits on a phone.
+        </p>
+      </Section>
+
+      <Section id="board-dials" title="Nose, rocker and thickness dials">
+        <p>
+          Four of the board&rsquo;s own numbers have a dial: a number to type in your display unit,
+          a slider, and the arrow keys (a step of the unit, ten with Shift). Each moves the points
+          and handles of the curves you drew, so what it does is there to edit by hand afterwards,
+          and a smooth point stays smooth. A number is held to the range under its slider, with a
+          line saying so. A slider dragged or a key held down is one undo step.
+        </p>
+        <Terms>
+          <Term name="Nose radius (Outline)">
+            How round the tip of the nose is, seen from above. On a round nose it is the radius of
+            the outline&rsquo;s own curve at the stringer. On a nose with a small flat across its
+            tip it is the radius of the corners beside the flat, and the flat grows with it. On a
+            pointed one it is the radius the point is rounded to.
+          </Term>
+          <Term name="Nose rocker, Tail rocker (Bottom, Rocker and foil)">
+            The height of each end. The lift is greatest at the end and dies away smoothly to
+            nothing at the lowest point of the rocker, so the other half does not move. The deck
+            goes with it; between its points the thickness may change a little, by about a tenth of
+            the change in rocker at the most.
+          </Term>
+          <Term name="Thickness (Deck, Rocker and foil)">
+            The thickness at the middle of the board. Everywhere else goes thicker or thinner by the
+            same share, to within a millimetre, and the rocker does not move.
+          </Term>
+        </Terms>
+        <p>
+          The undo steps are <em>Set nose radius</em>, <em>Set nose rocker</em>,{' '}
+          <em>Set tail rocker</em> and <em>Set thickness</em>.
         </p>
       </Section>
 
@@ -484,13 +521,14 @@ export default function DocsEditing() {
           The Deck step is about the curve the deck makes across the board at one station: how it
           falls from the stringer to the rail. It draws that station&rsquo;s <strong>slice</strong>{' '}
           with the deck curve on it, under it the <strong>station strip</strong>, and the panel
-          beside it names the deck&rsquo;s shape and has one dial, the crown. The shape is read off
-          the curve and never stored. A deck that is a dome, or close to one, reads Domed: inside
-          the rail&rsquo;s band edge it stays within three tenths of its crown and four millimetres
-          of the dome that crown makes, which every deck of the starter templates and the made
-          boards does. Moving the crown, or choosing Domed again, replaces such a deck with that
-          dome, and undo brings it back. A deck you have drawn further from a dome reads Custom and
-          stays yours: nothing is replaced unless you choose a shape.
+          beside it has the board&rsquo;s <a href="#board-dials">thickness</a>, the deck&rsquo;s
+          shape by name and its crown. The shape is read off the curve and never stored. A deck that
+          is a dome, or close to one, reads Domed: inside the rail&rsquo;s band edge it stays within
+          three tenths of its crown and four millimetres of the dome that crown makes, which every
+          deck of the starter templates and the made boards does. Moving the crown, or choosing
+          Domed again, replaces such a deck with that dome, and undo brings it back. A deck you have
+          drawn further from a dome reads Custom and stays yours: nothing is replaced unless you
+          choose a shape.
         </p>
         <Terms>
           {DECK_SHAPES.map((shape) => (
@@ -645,11 +683,12 @@ export default function DocsEditing() {
         </Terms>
         <h3 className="mt-4 text-base font-semibold">The panel</h3>
         <p>
-          Each contour is a row: its name, its depth and its run, a switch that keeps it and stops
-          it being built, and Remove. <em>Add contour</em> has the four kinds; a board with none
-          says the bottom is flat and offers the same. A contour&rsquo;s kind is not changed: remove
-          it and add another. For the chosen contour the face has its <strong>Depth</strong>, the
-          one other dial of its kind (a concave&rsquo;s Width, the channels&rsquo; Count) and{' '}
+          At the top is the <a href="#board-dials">rocker</a> at each end. Below it each contour is
+          a row: its name, its depth and its run, a switch that keeps it and stops it being built,
+          and Remove. <em>Add contour</em> has the four kinds; a board with none says the bottom is
+          flat and offers the same. A contour&rsquo;s kind is not changed: remove it and add
+          another. For the chosen contour the face has its <strong>Depth</strong>, the one other
+          dial of its kind (a concave&rsquo;s Width, the channels&rsquo; Count) and{' '}
           <strong>From</strong> and <strong>To</strong>, both measured from the tail. Each number is
           typed in your display unit; a slider and the arrow keys move it too, and the number is
           held to what the board allows, with a line saying so. Under <em>More</em> are the
@@ -840,8 +879,8 @@ export default function DocsEditing() {
           it in your unit. Under a finger the handles are 44 pixels wide, and one that would sit on
           another stands a little off its own line, joined to its corner by a thin line, so that
           each can be pressed where it is drawn. A tap on a corner of the 3D board chooses that
-          corner; a tap on the tail&rsquo;s edge or a notch&rsquo;s wall chooses the tail with no
-          corner.
+          corner and brings its radius to the face of the panel; a tap on the tail&rsquo;s edge or a
+          notch&rsquo;s wall chooses the tail with no corner.
         </p>
         <p>
           A board never ends in a point, so the least radius of a tip, or of a pin&rsquo;s or a

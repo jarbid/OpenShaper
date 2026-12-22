@@ -323,9 +323,28 @@ describe('each corner’s radius under More', () => {
     expect(doc().corners.tail).toBeCloseTo(1, 9);
   });
 
-  it('marks the chosen corner, chooses one by its name, and opens the list for a corner chosen elsewhere', () => {
+  it('brings a corner chosen elsewhere to the face of the panel, with More left as it was', () => {
     render(<TailPanel units={CM} />);
+    const dial = () => within(panel()).queryByRole('slider', { name: 'Tail tip radius' });
+    expect(dial()).toBeNull();
+    act(() => setChosenCorner({ side: 'plus', index: 0 }));
+    expect(dial()).not.toBeNull();
     expect(within(panel()).queryByRole('list', { name: 'Corners of the tail' })).toBeNull();
+    typeInto(
+      within(panel()).getByRole('textbox', {
+        name: 'Tail tip radius number',
+      }) as HTMLInputElement,
+      '0.9',
+    );
+    expect(doc().corners.plus[0]).toBeCloseTo(0.9, 9);
+    expect(labels().at(-1)).toBe('Set corner radius');
+    act(() => setChosenCorner(null));
+    expect(dial()).toBeNull();
+  });
+
+  it('marks the chosen corner in the list, and chooses one by its name', () => {
+    render(<TailPanel units={CM} />);
+    openMore();
     act(() => setChosenCorner({ side: 'plus', index: 0 }));
     const list = within(panel()).getByRole('list', { name: 'Corners of the tail' });
     const rows = within(list).getAllByRole('listitem');

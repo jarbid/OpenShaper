@@ -3,7 +3,7 @@
  * The bottom panel: the board's contours in a shaper's words. It sits above the sidebar's own sections while
  * the Bottom step is open.
  *
- * - **Its face**: the contours as a short list (name, depth, where it runs, an on/off switch, Remove),
+ * - **Its face**: the rocker at each end (`BoardDials.tsx`), then the contours as a short list (name, depth, where it runs, an on/off switch, Remove),
  *   Add contour (the four kinds), and for the chosen contour its **Depth** dial, the one other dial its kind
  *   has (a concave's Width, the channels' Count) and where it runs as two numbers, From and To, both measured
  *   from the tail. A board with no contour says so and offers the same Add. Every number can be typed in the
@@ -47,6 +47,7 @@ import {
   useBottomEditCurve,
   useBottomStatus,
 } from './bottom-choice';
+import { RockerDials } from './BoardDials';
 import { useBottomContours } from './bottom-data';
 import { colourOfKind } from './contour-colour';
 import {
@@ -236,6 +237,7 @@ export const BottomPanel = memo(function BottomPanel({
       </PanelHeader>
       <PanelBody className="p-3">
         <div className="flex flex-col gap-3">
+          <RockerDials units={units} />
           {/* the contours the board has */}
           <section aria-label="Contours" className="flex flex-col gap-1.5">
             {contours.length === 0 ? (

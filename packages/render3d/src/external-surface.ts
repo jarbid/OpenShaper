@@ -52,6 +52,8 @@ export interface ExternalSurface {
   readonly patch?: Uint8Array | null;
   /** The seam lines the Patches look draws over the surface, or null/absent when it has none. */
   readonly seams?: PatchSeams | null;
+  /** Places on the surface to point out, in board cm: a ring is drawn round each, over the surface. */
+  readonly marks?: readonly (readonly [number, number, number])[];
 }
 
 /**

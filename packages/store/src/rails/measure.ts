@@ -36,19 +36,24 @@ function dbez(c: readonly [number, number, number, number], t: number): number {
   return 3 * (u * u * (c[1] - c[0]) + 2 * u * t * (c[2] - c[1]) + t * t * (c[3] - c[2]));
 }
 
+/** A place on a chain: its segment, and the parameter on it. */
+interface Place {
+  readonly k: number;
+  readonly t: number;
+}
+
 /**
- * The y of `chain` at `x`, on the part of the chain from segment `from` on, where x does not
- * decrease (the caller's guarantee). Past either end, the end's y. The same search as the
+ * Where `chain` is at `x`, on the part of the chain from segment `from` on, where x does not
+ * decrease (the caller's guarantee). Past either end, the end. The same search as the
  * engine's: the first segment whose end reaches x, then safeguarded Newton.
  */
-function yAtX(chain: Chain, x: number, from: number): number {
+function placeAtX(chain: Chain, x: number, from: number): Place {
   const segments = chain.knots.length - 1;
   let k = Math.max(from, 0);
   while (k < segments - 1 && chain.knots[k + 1]!.p[0] < x) k++;
   const cx = controls(chain, k, 0);
-  const cy = controls(chain, k, 1);
-  if (bez(cx, 0) >= x) return bez(cy, 0);
-  if (bez(cx, 1) <= x) return bez(cy, 1);
+  if (bez(cx, 0) >= x) return { k, t: 0 };
+  if (bez(cx, 1) <= x) return { k, t: 1 };
   let t = (x - bez(cx, 0)) / (bez(cx, 1) - bez(cx, 0));
   let lo = 0;
   let hi = 1;
@@ -64,11 +69,60 @@ function yAtX(chain: Chain, x: number, from: number): number {
     t = next;
     if (done) break;
   }
-  return bez(cy, t);
+  return { k, t };
+}
+
+/** The y of `chain` at `x` ({@link placeAtX}). */
+function yAtX(chain: Chain, x: number, from: number): number {
+  const { k, t } = placeAtX(chain, x, from);
+  return bez(controls(chain, k, 1), t);
 }
 
 /** The height of a function chain (the rocker, the deck line) at `x`; past an end, the end's. */
 export const chainHeightAt = (chain: Chain, x: number): number => yAtX(chain, x, 0);
+
+/**
+ * The slope dz/dx of a function chain at `x`. Where a handle has no length the curve leaves its knot toward
+ * the next control point that is not the knot's own. 0 where the chain stands upright.
+ */
+export function chainSlopeAt(chain: Chain, x: number): number {
+  const { k, t } = placeAtX(chain, x, 0);
+  const cx = controls(chain, k, 0);
+  const cy = controls(chain, k, 1);
+  if (t > 0 && t < 1) {
+    const d = dbez(cx, t);
+    return d > 0 ? dbez(cy, t) / d : 0;
+  }
+  const at = t === 0 ? 0 : 3;
+  for (const i of t === 0 ? [1, 2, 3] : [2, 1, 0]) {
+    const dx = cx[i]! - cx[at]!;
+    const dy = cy[i]! - cy[at]!;
+    if (dx !== 0 || dy !== 0) return dx !== 0 ? dy / dx : 0;
+  }
+  return 0;
+}
+
+/** The lowest point of a function chain, exactly: among its knots and where its height turns between them. */
+export function chainLowest(chain: Chain): { readonly x: number; readonly z: number } {
+  let best = { x: chain.knots[0]!.p[0], z: chain.knots[0]!.p[1] };
+  const consider = (x: number, z: number): void => {
+    if (z < best.z) best = { x, z };
+  };
+  for (let k = 0; k + 1 < chain.knots.length; k++) {
+    const cx = controls(chain, k, 0);
+    const cy = controls(chain, k, 1);
+    // the derivative's Bernstein coefficients, as a quadratic in t
+    const [d0, d1, d2] = [cy[1] - cy[0], cy[2] - cy[1], cy[3] - cy[2]];
+    const [a, b, c] = [d0 - 2 * d1 + d2, 2 * (d1 - d0), d0];
+    const disc = b * b - 4 * a * c;
+    if (disc >= 0) {
+      const q = -0.5 * (b + (b < 0 ? -1 : 1) * Math.sqrt(disc));
+      for (const t of [q / a, c / q]) if (t > 0 && t < 1) consider(bez(cx, t), bez(cy, t));
+    }
+    consider(cx[3], cy[3]);
+  }
+  return best;
+}
 
 /** Whether an outline is notched: the tail is at x = 0, so its first knot lies past it. */
 export const isNotched = (outline: Outline): boolean => outline.plus.knots[0]!.p[0] > 0;

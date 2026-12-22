@@ -1,6 +1,6 @@
 # The new engine in the editor: UI and UX
 
-Status: section 1 is built (L3, `?engine=clean`). Sections 2 and 3 are the design for what follows (P, a proposal for the owner). Code: `apps/web/src/clean-layer.tsx` (what is drawn), `clean-preview.ts` (the switch and the measures), `nurbs-text.ts` (the words), `nurbs-viewer.ts` (when it builds).
+Status: sections 1 and 2 are built (`?engine=clean`), except the crease, which the engine does not have yet. The owner approved section 2. Section 3 is the design for the swap (P). Code: `apps/web/src/clean-layer.tsx` (what is drawn), `clean-preview.ts` (the switch and the measures), `nurbs-text.ts` (the words), `nurbs-viewer.ts` (when it builds).
 
 ## 1. The preview (built)
 
@@ -19,23 +19,26 @@ Status: section 1 is built (L3, `?engine=clean`). Sections 2 and 3 are the desig
 
 Off in the preview, because they still read the old surface: the stringer, section and apex lines in 3D, the volume distribution and apex overlays in 2D, and the ghost deviation. Each comes back read off the new surface.
 
-## 2. Editing (P)
+## 2. Editing (built)
 
 One rule: **the part you tap is the part you edit.** The owner likes tap-a-patch; it becomes the main way in.
 
-| Tap              | Opens             | First sliders (simple)         | More (granular)                          |
-| ---------------- | ----------------- | ------------------------------ | ---------------------------------------- |
-| Deck             | Deck step         | Thickness, dome                | Deck line and station curves             |
-| Bottom           | Bottom step       | Rocker, add a feature          | Each feature's depth law along the board |
-| Rail             | Rails step        | Fullness, tuck, edge sharpness | Laws along the board, zone by zone       |
-| Tail edge, notch | Tail step         | Tail shape, width, notch depth | Wing and crotch radius, notch curve      |
-| Corner or nose   | Tail or nose step | Radius                         | The outline points beside it             |
+| Tap              | Opens        | First sliders (simple)         | More (granular)                          |
+| ---------------- | ------------ | ------------------------------ | ---------------------------------------- |
+| Deck             | Deck step    | Thickness, dome                | Deck line and station curves             |
+| Bottom           | Bottom step  | Rocker, add a feature          | Each feature's depth law along the board |
+| Rail             | Rails step   | Fullness, tuck, edge sharpness | Laws along the board, zone by zone       |
+| Tail edge, notch | Tail step    | Tail shape, width, notch depth | Wing and crotch radius, notch curve      |
+| Tail corner      | Tail step    | The above, and its radius      | Every corner's radius                    |
+| Nose             | Outline step | Nose radius                    | The outline's points                     |
 
 Three depths, one stored definition: **place** (tap, pick a shape), **slide** (a few numbers), **law** (a curve along the board with its own points). The deeper view edits what the sliders set; it is never a second copy.
 
-A crease (a hard edge) is a line you place, with a sharpness and a fade-out length at each end.
+Fullness is the rail's Apex dial (50/50 is full, 80/20 is low). Thickness, rocker and nose radius move the control points of the outline, rocker and deck: the formulation is in `packages/store/src/rails/board-dials.ts`, the dials in `apps/web/src/workspace/BoardDials.tsx`. The Rocker and foil step has the same rocker and thickness dials.
 
-Feedback while editing: zebra and curvature stay one tap away in Look. A seam over its limit is marked on the board where it is, not only in the readout.
+Not built: a crease (a hard edge) is a line you place, with a sharpness and a fade-out length at each end.
+
+Feedback while editing: zebra and curvature stay one tap away in Look. A seam over its limit is ringed on the board where it is, on both sides (`SurfaceMarks.tsx`), as well as in the readout.
 
 ## 3. At the swap (P)
 

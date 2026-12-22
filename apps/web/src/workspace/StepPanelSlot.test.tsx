@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-/** The panel slot: the rail panel for the Rails step, the deck panel for the Deck step, the bottom panel for the Bottom step, nothing for the others. */
+/** The panel slot: the rail panel for the Rails step, the deck panel for the Deck step, the bottom panel for the Bottom step, the board's own dials for the Outline and Rocker steps, nothing for Fins. */
 import { render, screen } from '@testing-library/react';
 import { act } from 'react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -56,17 +56,23 @@ describe('StepPanelSlot', () => {
     expect(screen.queryByRole('region', { name: 'Rail panel' })).toBeNull();
   });
 
-  it('shows nothing for a step that has no panel of its own', () => {
-    for (const step of ['outline', 'rocker', 'fins'] as StepId[]) {
-      act(() => setWorkspaceStep(step));
-      const { container, unmount } = render(<StepPanelSlot units={CM} slice={3} />);
-      expect(container.firstChild, step).toBeNull();
-      unmount();
-    }
+  it.each<[StepId, string]>([
+    ['outline', 'Outline panel'],
+    ['rocker', 'Rocker and foil panel'],
+  ])('shows the board’s own dials for the %s step', (step, name) => {
+    act(() => setWorkspaceStep(step));
+    render(<StepPanelSlot units={CM} slice={3} />);
+    expect(screen.getByRole('region', { name })).toBeTruthy();
+  });
+
+  it('shows nothing for the Fins step, which has no panel of its own', () => {
+    act(() => setWorkspaceStep('fins'));
+    const { container } = render(<StepPanelSlot units={CM} slice={3} />);
+    expect(container.firstChild).toBeNull();
   });
 
   it('follows the step when it changes', () => {
-    act(() => setWorkspaceStep('outline'));
+    act(() => setWorkspaceStep('fins'));
     const { container } = render(<StepPanelSlot units={CM} slice={3} />);
     expect(container.firstChild).toBeNull();
     act(() => setWorkspaceStep('deck'));

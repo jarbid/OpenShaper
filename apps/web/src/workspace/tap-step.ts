@@ -13,12 +13,12 @@
  * | a rail (a zone, a blend, the whole rail) | Rails |
  * | the tail's edge | Tail |
  * | a corner in the tail half of the board | Tail |
- * | a corner in the nose half | Outline |
+ * | a corner in the nose half | Outline, whose dial is the nose's radius |
  *
  * A tap on the deck or the bottom also chooses the station nearest the tap, so the section the step shows is the
  * one at the place that was tapped ({@link stationForPick}); a tap on the bottom that is over a contour also
  * chooses that contour ({@link contourForPick}). A tap on a corner of the tail also chooses that corner, so the
- * Tail step's handle and its row in the panel are the one that was tapped ({@link cornerForPick}), and a tap on the
+ * Tail step's handle and its dial in the panel are the one that was tapped ({@link cornerForPick}), and a tap on the
  * tail's edge or a notch's wall chooses the tail with no corner. A tap on nothing is no pick, and changes no step.
  */
 import type { RailsBoard } from '@openshaper/board2';

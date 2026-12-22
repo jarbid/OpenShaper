@@ -92,7 +92,7 @@ describe('the keyboard', () => {
     const { button } = setup();
     button('Outline').focus();
     fireEvent.keyDown(document.activeElement!, { key: 'ArrowDown' });
-    expect(document.activeElement).toBe(button('Rocker and foil'));
+    expect(document.activeElement).toBe(button('Tail'));
     for (let i = 0; i < 5; i++) fireEvent.keyDown(document.activeElement!, { key: 'ArrowDown' });
     expect(document.activeElement).toBe(button('Fins'));
     fireEvent.keyDown(document.activeElement!, { key: 'ArrowDown' });
@@ -121,7 +121,7 @@ describe('the keyboard', () => {
     fireEvent.keyDown(document.activeElement!, { key: 'ArrowDown' });
     expect(onStep).not.toHaveBeenCalled();
     fireEvent.keyDown(document.activeElement!, { key: 'Enter' });
-    expect(onStep).toHaveBeenCalledWith('deck');
+    expect(onStep).toHaveBeenCalledWith('rocker');
     fireEvent.keyDown(document.activeElement!, { key: 'End' });
     fireEvent.keyDown(document.activeElement!, { key: 'Enter' });
     expect(onPanel).toHaveBeenCalledWith('compare');
@@ -131,9 +131,9 @@ describe('the keyboard', () => {
     const { button, buttons, rerender, onStep, onPanel } = setup({ step: 'outline' });
     button('Outline').focus();
     fireEvent.keyDown(document.activeElement!, { key: 'ArrowDown' });
-    expect(buttons().filter((b) => b.tabIndex === 0)).toEqual([button('Rocker and foil')]);
-    rerender(<DesignList step="tail" onStep={onStep} sidebarTab={null} onPanel={onPanel} />);
     expect(buttons().filter((b) => b.tabIndex === 0)).toEqual([button('Tail')]);
+    rerender(<DesignList step="rails" onStep={onStep} sidebarTab={null} onPanel={onPanel} />);
+    expect(buttons().filter((b) => b.tabIndex === 0)).toEqual([button('Rails')]);
   });
 
   it('consumes the keys it uses, so the point editor does not nudge on them', () => {
@@ -220,7 +220,7 @@ describe('the tooltips', () => {
   it('name the step and its key, the key read from the shortcut table', () => {
     const { button } = setup({ compact: true });
     fireEvent.focus(button('Rails'));
-    expect(tip()?.textContent).toBe('Rails5');
+    expect(tip()?.textContent).toBe('Rails6');
   });
 
   it('are there on the wide list too, where the names are already showing', () => {

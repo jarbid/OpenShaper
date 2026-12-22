@@ -62,6 +62,7 @@ import {
   type FeatureParams,
 } from '../sections/features';
 import type { KeepSide, TailType } from '../sections/shape';
+import { setBoardRocker, setBoardThickness, setNoseRadius, type BoardEnd } from './board-dials';
 import {
   addContour,
   moveContour,
@@ -230,6 +231,14 @@ export interface RailsState extends BoardState {
    * among its side's corner knots, or `'tail'` for the notch crotch or the tail point. One undo step per drag.
    */
   setCornerRadius: (corner: number | 'tail', radius: number, side?: TailSide) => void;
+  /**
+   * The board's own numbers (`board-dials.ts`), cm: its thickness at the middle, the rocker at an end, the
+   * radius of the nose. Each is one undo step, records nothing when it changes nothing, and in a drag
+   * (`beginEdit` … `endEdit`) is computed from the document the drag began with.
+   */
+  setBoardThickness: (thickness: number) => void;
+  setBoardRocker: (end: BoardEnd, height: number) => void;
+  setNoseRadius: (radius: number) => void;
   /**
    * A station added at `x` whose curves follow both neighbours' even where they are made of different
    * numbers of knots (`station-insert.ts`); `addCrossSection` is the same station under the old
@@ -434,6 +443,12 @@ export const createRailsStore = (): StoreApi<RailsState> =>
      * they are pure functions of the pointer.
      */
     let dragOrigin: RailsBoard | null = null;
+
+    /** An edit of one of the board's own numbers (`board-dials.ts`), as one step named `label`. */
+    const boardEdit = (edit: (doc: RailsBoard) => RailsBoard, label: string) => {
+      const { doc } = get();
+      if (doc) commitDoc(edit(dragOrigin ?? doc), label);
+    };
 
     /** An outline edit can leave channels wider than the half width: bring them inside it. */
     const refitChannels = (doc: RailsBoard, nextDoc: RailsBoard): RailsBoard => {
@@ -732,6 +747,11 @@ export const createRailsStore = (): StoreApi<RailsState> =>
         if (!doc) return;
         commitDoc(setCornerRadius(doc, corner, radius, side), 'Set corner radius');
       },
+      setBoardThickness: (thickness) =>
+        boardEdit((d) => setBoardThickness(d, thickness), 'Set thickness'),
+      setBoardRocker: (end, height) =>
+        boardEdit((d) => setBoardRocker(d, end, height), `Set ${end} rocker`),
+      setNoseRadius: (radius) => boardEdit((d) => setNoseRadius(d, radius), 'Set nose radius'),
       insertStation: (x) => {
         const { doc } = get();
         const result = doc && insertStation(doc, x);

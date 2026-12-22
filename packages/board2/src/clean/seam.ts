@@ -23,6 +23,7 @@ export interface SeamSample {
   /** Where, board cm (the plus side). */
   readonly x: number;
   readonly y: number;
+  readonly z: number;
 }
 
 /** `F`'s angle to the ring along its foot, over s in [from, 1], outside `cornerZone` of its corners. */
@@ -50,7 +51,7 @@ export function seamSamples(band: NurbsSurface, F: Heights, from = 0): SeamSampl
       const s = knots[k]! + ((knots[k + 1]! - knots[k]!) * (q + 0.5)) / SEAM_SAMPLES;
       if (s < from) continue;
       surfaceEvalInto(band, s, F.vFoot, 1, a, 0, sc);
-      const [x, y] = [a[0]!, a[1]!];
+      const [x, y, z] = [a[0]!, a[1]!, a[2]!];
       if (corners.some((c) => Math.hypot(x - c[0], y - c[1]) < CLEAN_BUDGET.cornerZone)) continue;
       surfaceEvalInto(F.surface, ...footOf(F, s), 1, b, 0, sc);
       const n = normal(a);
@@ -61,7 +62,7 @@ export function seamSamples(band: NurbsSurface, F: Heights, from = 0): SeamSampl
         n[0] * m[1] - n[1] * m[0],
       );
       // the two surfaces' parameters may run in opposite senses, so the angle is between the planes
-      out.push({ s, degrees: (Math.asin(Math.min(1, cross)) * 180) / Math.PI, x, y });
+      out.push({ s, degrees: (Math.asin(Math.min(1, cross)) * 180) / Math.PI, x, y, z });
     }
   }
   return out;

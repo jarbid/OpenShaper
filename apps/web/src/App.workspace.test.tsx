@@ -165,7 +165,7 @@ describe('with the NURBS and rails engines on and a rails board open', () => {
 
   it('chooses a step with the number keys 1 to 7, and does nothing with 8 or 0', async () => {
     await openRailsBoard();
-    const labels = ['Outline', 'Rocker and foil', 'Deck', 'Bottom', 'Rails', 'Tail', 'Fins'];
+    const labels = ['Outline', 'Tail', 'Rocker and foil', 'Deck', 'Bottom', 'Rails', 'Fins'];
     labels.forEach((label, i) => {
       press(String(i + 1));
       expect(current(), `key ${i + 1}`).toEqual([label]);
@@ -177,12 +177,12 @@ describe('with the NURBS and rails engines on and a rails board open', () => {
 
   it('does not take the number keys for views: no key changes a view, and none brings the tabs back', async () => {
     await openRailsBoard();
-    press('6'); // Split in the tabbed layout; Tail here
+    press('6'); // Split in the tabbed layout; Rails here
     expect(views()).toBeNull();
-    expect(current()).toEqual(['Tail']);
-    press('5'); // 3D in the tabbed layout; Rails here
-    expect(heading('3D')).toBeTruthy();
     expect(current()).toEqual(['Rails']);
+    press('5'); // 3D in the tabbed layout; Bottom here
+    expect(heading('3D')).toBeTruthy();
+    expect(current()).toEqual(['Bottom']);
   });
 
   it('leaves the keys alone while a text field has focus', async () => {
@@ -191,13 +191,13 @@ describe('with the NURBS and rails engines on and a rails board open', () => {
     field.focus();
     fireEvent.keyDown(field, { key: '3' });
     // a select is not a text field: the key still reaches the workspace
-    expect(current()).toEqual(['Deck']);
+    expect(current()).toEqual(['Rocker and foil']);
     const input = document.createElement('input');
     input.type = 'text';
     document.body.appendChild(input);
     input.focus();
     fireEvent.keyDown(input, { key: '4' });
-    expect(current()).toEqual(['Deck']);
+    expect(current()).toEqual(['Rocker and foil']);
     input.remove();
   });
 

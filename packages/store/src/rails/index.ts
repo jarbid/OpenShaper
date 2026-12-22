@@ -26,6 +26,20 @@ export {
   obeysHalfCurveRules,
   type HalfCurveFrame,
 } from './half-curve';
+export {
+  NOSE_RADIUS_MAX,
+  ROCKER_LEAST,
+  ROCKER_SHARE,
+  THICKNESS_RANGE,
+  boardRocker,
+  boardThickness,
+  noseRadius,
+  setBoardRocker,
+  setBoardThickness,
+  setNoseRadius,
+  type BoardDial,
+  type BoardEnd,
+} from './board-dials';
 export { chainHeightAt, halfWidthFn, isNotched, thicknessAt } from './measure';
 export {
   curveToSpline,

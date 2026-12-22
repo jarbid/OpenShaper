@@ -109,7 +109,7 @@ test.describe('the workspace', () => {
     // the view keys are not views here: still the workspace
     await page.keyboard.press('6');
     await expect(page.getByRole('group', { name: 'Views' })).toHaveCount(0);
-    expect(await currentStep(page)).toEqual(['Tail']);
+    expect(await currentStep(page)).toEqual(['Rails']);
     // and a key typed in a text field is a character, not a step
     await entry(page, 'Specs').click();
     const unit = page.getByLabel('Display units');
@@ -129,12 +129,12 @@ test.describe('the workspace', () => {
 
     await entry(page, 'Outline').focus();
     await page.keyboard.press('ArrowDown');
-    await expect(entry(page, 'Rocker and foil')).toBeFocused();
+    await expect(entry(page, 'Tail')).toBeFocused();
     await page.keyboard.press('ArrowDown');
-    await expect(entry(page, 'Deck')).toBeFocused();
+    await expect(entry(page, 'Rocker and foil')).toBeFocused();
     expect(await currentStep(page)).toEqual(['Outline']);
     await page.keyboard.press('Enter');
-    expect(await currentStep(page)).toEqual(['Deck']);
+    expect(await currentStep(page)).toEqual(['Rocker and foil']);
     await page.keyboard.press('End');
     await expect(entry(page, 'Compare')).toBeFocused();
     await page.keyboard.press('ArrowDown');
@@ -608,10 +608,10 @@ test.describe('the tablet and phone layouts', () => {
     await entry(page, 'Rails').hover();
     await expect(
       page.locator('[role=presentation][aria-hidden=true]').filter({ hasText: 'Rails' }),
-    ).toContainText('5');
+    ).toContainText('6');
 
     // the board and the drawing are stacked, and the keys work as on a desktop
-    await page.keyboard.press('3');
+    await page.keyboard.press('4');
     expect(await currentStep(page)).toEqual(['Deck']);
     const board = (await board3d(page).boundingBox())!;
     // the Deck step draws a slice (an SVG), under the board

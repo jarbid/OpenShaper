@@ -103,7 +103,7 @@ describe('when the layout changes', () => {
     expect(setView).toHaveBeenLastCalledWith('outline');
     view.rerender({ on: true });
     fireEvent.keyDown(window, { key: '2' });
-    expect(setStep).toHaveBeenLastCalledWith('rocker');
+    expect(setStep).toHaveBeenLastCalledWith('tail');
     expect(setView).toHaveBeenCalledTimes(1);
     view.rerender({ on: false });
     fireEvent.keyDown(window, { key: '2' });

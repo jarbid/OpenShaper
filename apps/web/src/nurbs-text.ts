@@ -6,7 +6,7 @@
  */
 import { fmtLen, fmtSmallLen, fmtVol, type LengthUnit } from './format';
 import type { ViewerState } from './nurbs-viewer';
-import type { NurbsSummary } from './workers/nurbs-protocol';
+import type { CleanReadout, NurbsSummary } from './workers/nurbs-protocol';
 
 /**
  * Rewrite the lengths in a converter message ("error 0.0675 cm above the target
@@ -108,15 +108,19 @@ export const cleanEmptyText = (
   return { title: 'Building the surface…', reason: '' };
 };
 
+/** Whether the worst panel seam is past what it should be: the readout says so, and the board is marked there. */
+export const seamOver = (c: Pick<CleanReadout, 'seamDegrees' | 'seamBudget'>): boolean =>
+  c.seamDegrees > c.seamBudget;
+
 /** The new engine's readout: volume, the worst panel angle against what it should be, and the build's time. */
 export const cleanReadout = (summary: NurbsSummary, units: LengthUnit): readonly string[] => {
   const c = summary.clean;
   if (!c) return [];
-  const over = c.seamDegrees > c.seamBudget;
+  const over = seamOver(c);
   return [
     fmtVol(summary.volume),
     over
-      ? `seam ${c.seamDegrees.toFixed(3)}° at ${fmtLen(c.seamX, units)} (limit ${c.seamBudget}°)`
+      ? `seam ${c.seamDegrees.toFixed(3)}° at ${fmtLen(c.seamAt[0], units)} (limit ${c.seamBudget}°)`
       : `seam ${c.seamDegrees.toFixed(3)}°`,
     `built in ${(c.builtMs / 1000).toFixed(1)} s`,
   ];

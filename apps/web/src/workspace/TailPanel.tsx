@@ -8,36 +8,35 @@
  *   dials a shape has: the tail width and, for a swallow or a fish, the notch depth. A dial is a number in the display
  *   unit, a slider, arrow-key steps and a handle on the drawing; one that does not apply is off, with the reason written
  *   under it. Where the two sides' tails differ, a choice of Both, Left or Right says which an edit reaches.
- * - **More**: each corner's radius, from the tail, named by where it is ("tail corner, left", "notch crotch"). The corner
- *   chosen on the drawing, or by a tap on the board, is the one marked.
+ *   A corner chosen by a tap on the board, or on the drawing, brings its radius here as a third dial.
+ * - **More**: every corner's radius, from the tail, named by where it is ("tail corner, left", "notch crotch"), the
+ *   chosen one marked.
  *
  * Choosing a shape replaces a drawn tail without asking: the undo is the way back, and the panel says so. Every edit is
  * a store action (`railsStore.setTailShape`, `setCornerRadius`), so it is an undo step with a label, and a slider drag
  * or a held key is one step. The panel reads the rails board itself; the shell does not re-render it.
  */
-import { isNotchedShape, type TailCorner, type TailShapeId } from '@openshaper/store/rails';
+import {
+  isNotchedShape,
+  type TailCorner,
+  type TailShapeId,
+  type TailSide,
+} from '@openshaper/store/rails';
 import { Disclosure, Panel, PanelBody, PanelHeader, PanelTitle } from '@openshaper/ui';
 import { memo, useState } from 'react';
-import { fmtLen, unitSuffix, type LengthUnit } from '../format';
+import { fmtLen, type LengthUnit } from '../format';
 import { readStored, writeStored } from '../persisted';
 import { railsStore } from '../store';
-import { NumField } from './RailPanel';
+import { LengthDial } from './LengthDial';
 import {
-  DIAL_STEPS,
   SHAPE_CHOICES,
   SHAPE_NOTES,
   THUMBNAILS,
-  dialFromPosition,
-  dialPosition,
   heldNote,
-  lengthNumber,
-  lengthStep,
   notchOffReason,
-  parseLength,
   sentence,
   shapeLabel,
   widthOffReason,
-  type DialRange,
 } from './tail-panel';
 import {
   sameCorner,
@@ -50,105 +49,8 @@ import {
   type TailSideChoice,
 } from './tail-choice';
 import { useTail } from './tail-data';
-import { useCoalescedEdit } from './use-coalesced-edit';
 
 const MORE_KEY = 'bs.tailPanelMore';
-
-const SLIDER_KEYS = [
-  'ArrowLeft',
-  'ArrowRight',
-  'ArrowUp',
-  'ArrowDown',
-  'PageUp',
-  'PageDown',
-  'Home',
-  'End',
-];
-
-// --- a dial -----------------------------------------------------------------------------------------
-
-interface DialProps {
-  /** The dial's name: "Tail width", "Notch depth", "Radius". */
-  name: string;
-  testId: string;
-  units: LengthUnit;
-  /** The value now (cm), or null where the tail has none. */
-  value: number | null;
-  range: DialRange | null;
-  /** Why the dial is off, or null. */
-  off: string | null;
-  onSet: (asked: number) => void;
-  /** A corner's row: no heading line, no ends of the range. */
-  compact?: boolean;
-}
-
-/** A number, a slider and its ends: the dial a width, a depth and a radius all share. */
-function LengthDial({ name, testId, units, value, range, off, onSet, compact = false }: DialProps) {
-  const edit = useCoalescedEdit();
-  const disabled = off !== null || value === null || range === null;
-  const shown = value === null ? '–' : lengthNumber(value, units);
-  const reading = value === null ? '' : fmtLen(value, units);
-  const step = (dir: 1 | -1, big: boolean) => {
-    if (value !== null) onSet(value + dir * lengthStep(units, big));
-  };
-
-  return (
-    <div className="flex flex-col gap-1" data-dial={testId}>
-      <div className="flex items-center justify-between gap-2">
-        {compact ? null : <span className="flex-1 text-sm font-medium">{name}</span>}
-        {disabled ? (
-          <span className="inline-flex items-center gap-1" title={off ?? undefined}>
-            <span className="flex h-8 w-20 items-center justify-end rounded-md border border-input bg-muted/40 px-2 text-xs tabular-nums text-muted-foreground">
-              {shown}
-            </span>
-            <span className="w-6 text-xs text-muted-foreground">{unitSuffix(units)}</span>
-          </span>
-        ) : (
-          <NumField
-            label={`${name} number`}
-            shown={shown}
-            parse={(t) => parseLength(t, units)}
-            suffix={unitSuffix(units)}
-            onStep={step}
-            onCommit={onSet}
-          />
-        )}
-      </div>
-      <input
-        type="range"
-        aria-label={name}
-        aria-valuetext={reading}
-        min={0}
-        max={DIAL_STEPS}
-        step={1}
-        value={value !== null && range ? dialPosition(value, range) : 0}
-        disabled={disabled}
-        title={off ?? undefined}
-        onPointerDown={() => edit.begin()}
-        onPointerUp={() => edit.end()}
-        onPointerCancel={() => edit.end()}
-        onKeyDown={(e) => {
-          if (SLIDER_KEYS.includes(e.key)) {
-            // the slider's own keys: held, they are one step, and the editor's key handler has no claim on them
-            e.stopPropagation();
-            edit.begin();
-          }
-        }}
-        onKeyUp={() => edit.end()}
-        onBlur={() => edit.end()}
-        onChange={(e) => range && onSet(dialFromPosition(Number(e.target.value), range))}
-        className="h-5 w-full accent-[var(--primary)] pointer-coarse:h-11"
-      />
-      {range && !compact ? (
-        <div className="flex justify-between text-[11px] text-muted-foreground" aria-hidden>
-          <span>{fmtLen(range.min, units)}</span>
-          <span>{fmtLen(range.max, units)}</span>
-        </div>
-      ) : null}
-      {off !== null && !compact ? <p className="text-xs text-muted-foreground">{off}</p> : null}
-    </div>
-  );
-}
 
 // --- the shape picker and the side --------------------------------------------------------------------
 
@@ -246,6 +148,19 @@ function SideControl({ side }: { side: TailSideChoice }) {
 
 // --- the corners ------------------------------------------------------------------------------------
 
+/** Set a corner's radius, saying so when the number asked for was held. */
+function setRadius(corner: TailCorner, asked: number, units: LengthUnit): void {
+  const tail = corner.side === 'tail';
+  railsStore
+    .getState()
+    .setCornerRadius(
+      tail ? 'tail' : corner.index,
+      asked,
+      tail ? undefined : (corner.side as TailSide),
+    );
+  setTailStatus(heldNote('Radius', asked, corner.range, units) ?? '');
+}
+
 function CornerRow({
   corner,
   chosen,
@@ -255,16 +170,6 @@ function CornerRow({
   chosen: boolean;
   units: LengthUnit;
 }) {
-  const set = (asked: number) => {
-    railsStore
-      .getState()
-      .setCornerRadius(
-        corner.side === 'tail' ? 'tail' : corner.index,
-        asked,
-        corner.side === 'tail' ? undefined : corner.side,
-      );
-    setTailStatus(heldNote('Radius', asked, corner.range, units) ?? '');
-  };
   return (
     <li
       aria-current={chosen ? 'true' : undefined}
@@ -290,7 +195,7 @@ function CornerRow({
         value={corner.radius}
         range={corner.range}
         off={null}
-        onSet={set}
+        onSet={(asked) => setRadius(corner, asked, units)}
         compact
       />
     </li>
@@ -312,14 +217,10 @@ export const TailPanel = memo(function TailPanel({
   const sideChoice = useTailSide();
   const status = useTailStatus();
   const [more, setMore] = useState<boolean>(() => readStored(MORE_KEY, false, (v) => v === true));
-  // a corner chosen on the drawing or by a tap on the board is to be seen: open the list for it, once
-  const [seen, setSeen] = useState(chosen);
-  if (!sameCorner(seen, chosen)) {
-    setSeen(chosen);
-    if (chosen !== null && !more) setMore(true);
-  }
   if (!tail) return null;
   const { doc, reading, width, notch, corners } = tail;
+
+  const corner = corners.find((c) => sameCorner(chosen, { side: c.side, index: c.index }));
 
   const shape = reading.shape;
   const custom = shape === 'custom';
@@ -384,6 +285,16 @@ export const TailPanel = memo(function TailPanel({
             off={notchOffReason(shape)}
             onSet={setNotch}
           />
+          {corner ? (
+            <LengthDial
+              name={`${sentence(corner.label)} radius`}
+              testId="chosen-corner"
+              units={units}
+              value={corner.radius}
+              range={corner.range}
+              onSet={(asked) => setRadius(corner, asked, units)}
+            />
+          ) : null}
           {reading.sidesDiffer ? <SideControl side={sideChoice} /> : null}
           {status ? (
             <p role="status" className="text-xs text-muted-foreground">

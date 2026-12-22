@@ -10,11 +10,11 @@ import { editorReady } from './helpers';
 
 export const STEPS = [
   'Outline',
+  'Tail',
   'Rocker and foil',
   'Deck',
   'Bottom',
   'Rails',
-  'Tail',
   'Fins',
 ] as const;
 export const PANELS = ['Specs', 'Build', 'Compare'] as const;

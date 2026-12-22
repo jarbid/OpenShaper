@@ -34,6 +34,7 @@ export interface SeamReading {
   /** Where, board cm (the plus side). */
   readonly x: number;
   readonly y: number;
+  readonly z: number;
 }
 
 export interface CleanReport {
@@ -123,10 +124,10 @@ const midOf = (S: NurbsSurface): [number, number] => [
 
 /** The panels' worst angle to the ring along both feet. */
 function readSeams(p: CleanParts): SeamReading {
-  let worst: SeamReading = { degrees: 0, x: 0, y: 0 };
+  let worst: SeamReading = { degrees: 0, x: 0, y: 0, z: 0 };
   for (const F of [p.deck, p.bottom])
-    for (const { degrees, x, y } of seamSamples(p.ring.band, F))
-      if (degrees > worst.degrees) worst = { degrees, x, y };
+    for (const { degrees, x, y, z } of seamSamples(p.ring.band, F))
+      if (degrees > worst.degrees) worst = { degrees, x, y, z };
   return worst;
 }
 

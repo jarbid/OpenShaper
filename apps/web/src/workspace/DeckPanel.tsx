@@ -3,7 +3,7 @@
  * The deck panel: the deck of the chosen station in a shaper's words. It sits above the sidebar's own
  * sections while the Deck step is open.
  *
- * - **Its face**: the deck's shape by name (a menu of Flat and Domed; Custom is shown by name when the
+ * - **Its face**: the board's thickness (`BoardDials.tsx`), the deck's shape by name (a menu of Flat and Domed; Custom is shown by name when the
  *   curve matches neither and is not a choice) and one dial, the crown: a number in the display unit, a slider,
  *   arrow-key steps, and a handle on the slice. The dial is off, with the reason written under it, for a Flat
  *   deck (it has none) and a Custom one (a crown would replace the curve the shaper drew).
@@ -52,6 +52,7 @@ import {
   parseCrown,
   shapeLabel,
 } from './deck-panel';
+import { ThicknessDial } from './BoardDials';
 import { NumField } from './RailPanel';
 import { useCoalescedEdit } from './use-coalesced-edit';
 
@@ -276,6 +277,9 @@ export const DeckPanel = memo(function DeckPanel({
         </PanelTitle>
       </PanelHeader>
       <PanelBody className="p-3">
+        <div className="mb-3">
+          <ThicknessDial units={units} />
+        </div>
         {reading === null ? (
           <p className="text-sm text-muted-foreground">
             This station has no width or no thickness, so there is no deck to shape here. Choose

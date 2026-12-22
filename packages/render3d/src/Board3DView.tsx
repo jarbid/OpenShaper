@@ -69,6 +69,7 @@ import { Guides3D } from './Guides3D';
 import { PatchSurface } from './PatchSurface';
 import type { PatchPick, PatchSelection, RailZones } from './patches';
 import { RefPoints3D } from './RefPoints3D';
+import { SurfaceMarks } from './SurfaceMarks';
 import {
   objectCenteredRotation,
   rotateViewAboutOrigin,
@@ -793,6 +794,7 @@ function BoardMesh({
     return (
       <group position={[-cx, -cy, -cz]}>
         <CurvatureSurface mesh={surface.curvature} mode={status.mode} />
+        <SurfaceMarks marks={surface.marks} />
       </group>
     );
   }
@@ -862,7 +864,12 @@ function BoardMesh({
   }
   if (!surfaceGeo) return body;
   const [cx, cy, cz] = surfaceCenter(hull, surface!, surface!.curvature);
-  return <group position={[-cx, -cy, -cz]}>{body}</group>;
+  return (
+    <group position={[-cx, -cy, -cz]}>
+      {body}
+      <SurfaceMarks marks={surface!.marks} />
+    </group>
+  );
 }
 
 /**

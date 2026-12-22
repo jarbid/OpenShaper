@@ -114,10 +114,10 @@ export interface NurbsSummary {
 export interface CleanReadout {
   /** The volume's centroid along the board, cm. */
   readonly centreX: number;
-  /** The largest angle between a panel and the rail, degrees, what it should be at most, and its place (cm from the tail). */
+  /** The largest angle between a panel and the rail, degrees, what it should be at most, and its place (board cm, the plus side). */
   readonly seamDegrees: number;
   readonly seamBudget: number;
-  readonly seamX: number;
+  readonly seamAt: readonly [number, number, number];
   /** Control points of all the faces. */
   readonly controls: number;
   /** What the surface took to build, ms. */

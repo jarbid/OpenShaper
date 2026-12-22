@@ -97,7 +97,10 @@ export interface PanelEntry {
 
 export type WorkspaceEntry = DesignStep | PanelEntry;
 
-/** The design steps, in the order a shaper works. */
+/**
+ * The design steps, in the order a shaper works: the plan first, the outline and then its tail, and after it the
+ * profile and what is shaped across the board.
+ */
 export const DESIGN_STEPS: readonly DesignStep[] = [
   {
     kind: 'design',
@@ -110,10 +113,21 @@ export const DESIGN_STEPS: readonly DesignStep[] = [
   },
   {
     kind: 'design',
+    id: 'tail',
+    label: 'Tail',
+    icon: Fish,
+    key: '2',
+    drawing: { editor: 'outline', title: 'Outline: tail' },
+    // the tail panel has the tail's own controls, so the sidebar shows the board's numbers (the Specs tab) and not the
+    // Board shape section, whose tail choice would stand beside it; that section is in the Shape tab
+    sidebar: { view: 'outline', tab: 'specs' },
+  },
+  {
+    kind: 'design',
     id: 'rocker',
     label: 'Rocker and foil',
     icon: Waves,
-    key: '2',
+    key: '3',
     drawing: { editor: 'rocker', title: 'Rocker and foil' },
     sidebar: { view: 'rocker' },
   },
@@ -122,7 +136,7 @@ export const DESIGN_STEPS: readonly DesignStep[] = [
     id: 'deck',
     label: 'Deck',
     icon: ArrowUpToLine,
-    key: '3',
+    key: '4',
     drawing: { editor: 'crossSection', title: 'Cross-section: deck', curve: 'deck' },
     sidebar: { view: 'crossSection' },
   },
@@ -131,7 +145,7 @@ export const DESIGN_STEPS: readonly DesignStep[] = [
     id: 'bottom',
     label: 'Bottom',
     icon: ArrowDownToLine,
-    key: '4',
+    key: '5',
     drawing: { editor: 'crossSection', title: 'Cross-section: bottom', curve: 'bottom' },
     // the Shape tab, for the control point of a knot in Edit curve; the contours are in the panel above it, so
     // the old Bottom features section, which the cross-section view opens, is shut
@@ -142,20 +156,9 @@ export const DESIGN_STEPS: readonly DesignStep[] = [
     id: 'rails',
     label: 'Rails',
     icon: Waypoints,
-    key: '5',
+    key: '6',
     drawing: { editor: 'railMap', title: 'Rail map' },
     sidebar: { view: 'crossSection' },
-  },
-  {
-    kind: 'design',
-    id: 'tail',
-    label: 'Tail',
-    icon: Fish,
-    key: '6',
-    drawing: { editor: 'outline', title: 'Outline: tail' },
-    // the tail panel has the tail's own controls, so the sidebar shows the board's numbers (the Specs tab) and not the
-    // Board shape section, whose tail choice would stand beside it; that section is in the Shape tab
-    sidebar: { view: 'outline', tab: 'specs' },
   },
   {
     kind: 'design',

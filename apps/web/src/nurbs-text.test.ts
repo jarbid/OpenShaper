@@ -161,7 +161,7 @@ describe('the new engine’s preview', () => {
           centreX: 90,
           seamDegrees,
           seamBudget: 0.05,
-          seamX: 20,
+          seamAt: [20, 15, 3],
           controls: 9,
           builtMs: 1430,
         },

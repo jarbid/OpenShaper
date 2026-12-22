@@ -4,12 +4,24 @@
  * are structural, so this only names the pieces; the arrays are shared, never copied.
  */
 import type { CurvatureMesh, DeviationMesh, ExternalSurface } from '@openshaper/render3d';
+import { seamOver } from './nurbs-text';
 import type { NurbsModel } from './nurbs-viewer';
 
 const surfaces = new WeakMap<object, { live?: ExternalSurface; hull?: ExternalSurface }>();
 
 /** The scale shown by an exact mode before its curvature has arrived (one update). */
 const NO_CURVATURE = { mean: 1, gaussian: 1, radius: [1, 100] as const };
+
+/** Where a panel meets the rail at too sharp an angle, on each side of the board; empty when nowhere does. */
+function seamMarks(model: NurbsModel): ExternalSurface['marks'] {
+  const c = model.summary.clean;
+  if (!c || !seamOver(c)) return [];
+  const [x, y, z] = c.seamAt;
+  return [
+    [x, y, z],
+    [x, -y, z],
+  ];
+}
 
 /**
  * The surface of a model: one object per mesh, so it can key an effect. A classic board's
@@ -62,6 +74,7 @@ export function surfaceOf(model: NurbsModel, live = true): ExternalSurface {
     deviation,
     patch: mesh.patch,
     seams: mesh.seams,
+    marks: seamMarks(model),
   };
   surfaces.set(mesh, { ...cached, [kind]: surface });
   return surface;

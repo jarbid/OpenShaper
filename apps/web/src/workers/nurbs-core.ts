@@ -455,7 +455,7 @@ const meshCleanDocument = (
         centreX: measure.centreX,
         seamDegrees: seam.degrees,
         seamBudget: CLEAN_BUDGET.g1Degrees,
-        seamX: seam.x,
+        seamAt: [seam.x, seam.y, seam.z],
         controls,
         builtMs,
       },

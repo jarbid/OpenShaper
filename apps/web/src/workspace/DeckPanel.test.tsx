@@ -360,7 +360,7 @@ describe('a deck that is edited as a curve', () => {
 });
 
 describe('a station with no deck to shape', () => {
-  it('says so and offers no dial', () => {
+  it('says so and offers the board’s thickness alone', () => {
     const base = railsStore.getState().doc as RailsBoard;
     // a station on the very tip of the tail: the board has no width there
     const tip = {
@@ -371,7 +371,9 @@ describe('a station with no deck to shape', () => {
     expect(stationSplines(tip, 'plus')[0]!.w).toBe(0);
     render(<DeckPanel units={CM} slice={1} />);
     expect(panel().textContent).toContain('no deck to shape here');
-    expect(within(panel()).queryByRole('slider')).toBeNull();
+    expect(within(panel()).getAllByRole('slider')).toEqual([
+      within(panel()).getByRole('slider', { name: 'Thickness' }),
+    ]);
     expect(within(panel()).queryByRole('combobox')).toBeNull();
   });
 });

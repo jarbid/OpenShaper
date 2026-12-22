@@ -387,7 +387,7 @@ describe('with the new engine offered', () => {
           centreX: 90,
           seamDegrees: 0.03,
           seamBudget: 0.05,
-          seamX: 120,
+          seamAt: [120, 20, 4],
           controls: 9000,
           builtMs: 1400,
         },
