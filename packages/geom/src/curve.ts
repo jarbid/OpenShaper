@@ -640,10 +640,14 @@ export function curveEvalBatchInto(
   }
 }
 
+// Scratch of `curvePoint`: written and read within the call, so its results do not depend on earlier ones.
+let pointScratch = makeScratch(3, 0);
+
 /** A3.1 / A4.1: the point at `t`. Throws outside a clamped domain (beyond `paramRel`); wraps periodic. */
 export function curvePoint<D extends Dim>(c: NurbsCurve<D>, t: number): PointOf<D> {
   const u = checkParam(c.basis, t, undefined, resolveTolerances());
-  const s = makeScratch(c.basis.degree, 0);
+  if (pointScratch.maxDegree < c.basis.degree) pointScratch = makeScratch(c.basis.degree, 0);
+  const s = pointScratch;
   evalCurveSpan(c, u, spanOf(c.basis, u, false), 0, s);
   return pointAt(c.dim, s.f, s.oC);
 }

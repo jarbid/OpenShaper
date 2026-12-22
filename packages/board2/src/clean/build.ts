@@ -6,8 +6,8 @@
  * 1. The outline loop's plus half ({@link halfLoopOf}) and the authored numbers along it (`nativeSource`).
  * 2. The design curves on one shared knot vector ({@link constructionOf}).
  * 3. The ring: rails, corner fillets, tail edge and nose fillet as one cubic strip round the outline (`ringOf`).
- * 4. The deck and the bottom: one untrimmed surface each, on the ring's own foot curves (`heightsOf`;
- *    round the notch of a fish or a swallow, `notchPanels`).
+ * 4. The deck and the bottom: one untrimmed surface each, on the ring's own foot curves (`heightsOf`,
+ *    `panelsOn`; with corners of their own, `panelCorners`).
  *
  * Continuity: C2 along the ring in its own parameter and G2 across the apex; the deck and the bottom meet
  * the ring exactly in position and in tangent plane at the collocation points (the angle between them is
@@ -15,7 +15,7 @@
  * (`clean-guard.test.ts`).
  */
 import { curveLength } from '@openshaper/geom';
-import type { ClampedBasis, NurbsCurve, NurbsSurface } from '@openshaper/geom';
+import type { ClampedBasis, NurbsCurve } from '@openshaper/geom';
 import type { RailsBoard } from '../trim/board';
 import { CLEAN_BUDGET, GUARD } from './budget';
 import {
@@ -29,6 +29,8 @@ import {
   unionKnots,
 } from './curves';
 import type { LawName } from './curves';
+import { FILL_EASE } from './fills';
+import type { FillWhich } from './fills';
 import { heightsOf } from './heights';
 import type { Heights, HeightsOptions } from './heights';
 import { acrossOf, builderOf, controlsOf } from './net';
@@ -44,7 +46,9 @@ import {
   stretchesOf,
 } from './ring';
 import type { HalfLoop, Ring } from './ring';
-import { isNotched, notchPanels } from './notch';
+import { isNotched, notchBlend } from './notch';
+import { panelCorners } from './corners';
+import { panelsOn } from './panels';
 import { nativeSource, OUTLINE_SPACING, RING_RAIL, sectionOf } from './source';
 import type { ProbeSource, Section } from './source';
 
@@ -199,6 +203,9 @@ export interface CleanParts {
   readonly bottom: Heights;
 }
 
+/** The ring's v at each panel's foot. */
+const FOOT: Record<FillWhich, number> = { deck: 1, bottom: 3 };
+
 /** Builds `board`'s surface (module comment). Throws with the reason on a board it cannot build. */
 export function compileClean(board: RailsBoard, o: CompileCleanOptions = {}): CleanParts {
   const st = o.stage ?? noStage;
@@ -234,31 +241,28 @@ export function compileClean(board: RailsBoard, o: CompileCleanOptions = {}): Cl
   );
   const section = sectionOf(board, 0, Math.max(...half.dense.x));
   const halfLength = curveLength(pb.O).value;
-  const fill = (
-    which: 'deck' | 'bottom',
-    band: NurbsSurface,
-    tail: Pick<HeightsOptions, 'tailCorner' | 'tailBlend'> = {},
-  ): Heights => {
+  const notched = isNotched(stretchesOf(half));
+  const optionsOf = (which: FillWhich): HeightsOptions => {
     const height = (x: number, y: number): number => section.height(which, x, y);
-    return heightsOf(band, pb.O, {
+    const vFoot = FOOT[which];
+    const corners = panelCorners(ring.band, vFoot);
+    return {
       which,
       gs,
       height,
       halfLength,
       across: lawGradient(height),
-      ...tail,
-    });
+      corners,
+      ease: FILL_EASE,
+      audit: false,
+      ...(notched ? { tailBlend: notchBlend(ring.band, vFoot, corners[1]) } : {}),
+    };
   };
-  if (isNotched(stretchesOf(half))) {
-    const { band, deck, bottom } = st('notched panels', () => notchPanels(ring.band, fill));
-    return { half, section, pb, ring: { ...ring, band }, deck, bottom };
-  }
-  return {
-    half,
-    section,
-    pb,
-    ring,
-    deck: st('deck', () => fill('deck', ring.band)),
-    bottom: st('bottom', () => fill('bottom', ring.band)),
-  };
+  const { band, deck, bottom } = st('panels', () => {
+    const o = { deck: optionsOf('deck'), bottom: optionsOf('bottom') };
+    return panelsOn(ring.band, [o.deck.corners!, o.bottom.corners!], halfLength, (which, b) =>
+      heightsOf(b, pb.O, o[which]),
+    );
+  });
+  return { half, section, pb, ring: { ...ring, band }, deck, bottom };
 }

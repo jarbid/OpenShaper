@@ -109,14 +109,27 @@ export const CHANNEL_CRITERION = {
   sampleSpacing: 0.03,
 } as const;
 
+/**
+ * The plan heading of a panel's own foot at its nose corner, radians (at its tail corner, the mirror's): half way
+ * from straight across to along the board (corners.ts). A construction constant, not a tolerance.
+ */
+export const CORNER_HEADING = (3 * Math.PI) / 4;
+
 /** The panels of a notched tail (notch.ts; docs/design/clean-notch.md). Construction constants, not tolerances. */
 export const NOTCH = {
-  /** The plan heading of a panel's own foot at its tail corner, radians: half way from along the rail to straight across. */
-  heading: (-3 * Math.PI) / 4,
   /** The panels' lines ease into the notch over this many notch depths (they fold on the stringer below about 2.4). */
   blend: 3,
+} as const;
+
+/** The deck and the bottom on the ring (panels.ts). A construction constant, not a tolerance. */
+export const PANELS = {
   /** A span of the ring is halved at most this many times where the seam's angle asks for it. */
   halvings: 2,
+  /**
+   * The longest span a panel starts with at a corner, cm; the next ones widen from it (`gradedKnots`). An authored
+   * deck can turn by 25 degrees in its last half centimetre before the rail.
+   */
+  endSpan: 0.25,
 } as const;
 
 /** The fold test's guards (folds.ts). */
@@ -160,9 +173,9 @@ export const GUARD = {
 
 /** How finely the surface is sampled to be drawn (mesh.ts). The surface itself does not depend on it. */
 export const DISPLAY = {
-  /** Largest step along the outline, cm. */
+  /** Largest step along the board's edge, cm. */
   step: 1,
-  /** Largest turn of the outline between two samples, radians (4 degrees). */
+  /** Largest turn of the outline, or of a panel's edge, between two samples, radians (4 degrees). */
   turn: 0.07,
   /** Steps across each half of the deck and the bottom, stringer to rail, besides the ends' own. */
   acrossHalf: 24,

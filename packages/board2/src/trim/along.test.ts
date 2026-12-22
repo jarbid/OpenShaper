@@ -5,7 +5,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import { blendAt, blendControls, controlCount } from '../sections';
-import { alongAt, alongPolynomials, quinticAlong } from './along';
+import { alongAt, alongOne, alongPolynomials, quinticAlong } from './along';
 
 /** A small deterministic generator (an LCG), so a failure can be replayed. */
 const rng = (seed: number) => {
@@ -25,6 +25,34 @@ const stations = (r: () => number, n: number): Float64Array => {
   }
   return xs;
 };
+
+describe('alongOne', () => {
+  it('is the blend of one scalar at one place, to the bit, and asks for no station it does not need', () => {
+    for (let trial = 0; trial < 60; trial++) {
+      const r = rng(trial + 101);
+      const n = 1 + Math.floor(r() * 9);
+      const xs = stations(r, n);
+      const q = Float64Array.from({ length: n }, () => (r() - 0.5) * 20);
+      const a = quinticAlong(xs, q, 1);
+      const out = new Float64Array(1);
+      for (let k = 0; k <= 50; k++) {
+        const x = xs[0]! - 5 + ((xs[n - 1]! - xs[0]! + 10) * k) / 50;
+        const asked = new Set<number>();
+        alongAt(a, x, out);
+        const one = alongOne(
+          xs,
+          (i) => {
+            asked.add(i);
+            return q[i]!;
+          },
+          x,
+        );
+        expect(one).toBe(out[0]);
+        expect(asked.size).toBeLessThanOrEqual(6);
+      }
+    }
+  });
+});
 
 describe('quinticAlong', () => {
   it("equals sections.ts's blend of an unlimited coordinate", () => {

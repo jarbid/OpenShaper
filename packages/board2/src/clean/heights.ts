@@ -30,6 +30,17 @@
  * - **The interior.** Each interior column's remaining heights: geom's fair solve in w (bending,
  *   parametric), through the contour rows' law heights (clean-fills.ts's row laws) and the
  *   stringer rows, rows 0 and 1 and their mirrors held.
+ * - **The ends (`ease`).** At an end the ring gives columns 0 and 1 (the height and the slope) and the
+ *   authored panel gives every other column (its row laws held to its own height and slope at the end), and
+ *   the two disagree by a few degrees. Left alone, the first knot
+ *   span takes up the whole difference, however short it is. With `ease` the columns 0 and 1 the authored
+ *   panel would have had are solved too, and the difference is taken up over that distance instead (near a
+ *   corner, where the lines along the board run beside the foot, over the distance from the corner): with
+ *   t the distance from the end over it, every row j of the net gains `e_j X(t) + m_j Y(t)`, where e_j
+ *   and m_j are its differences in height and in slope at the end, X falls from 1 to 0 with no slope at
+ *   either side and Y leaves 0 with slope 1 and returns to it; both are C2 at t = 1. Columns 0 and 1 come
+ *   out as the ring's, to the bit, so G0 and G1 are what they were; the side rows differ by nothing, so the
+ *   sides are too. The panel moves by at most about a tenth of `ease` times the slope difference.
  * - **`ties: 'g0'`** (a study's option, docs/design/clean-ends-formulation.md section 9; never a default).
  *   The fill is tied to the ring by G0 only: rows 0 and nw - 1 and columns 0 and nu - 1 stay the ring's
  *   heights, and nothing reads a slope of the ring or of the authored panel. No row 1 and no end column 1
@@ -93,8 +104,20 @@ export interface HeightsOptions {
    * fill's tail edge is then the ring's foot from that corner round the wing tip, the walls and the crotch.
    */
   readonly tailCorner?: number;
+  /** Both fill corners' s on K (corners.ts), in place of the outline's 45-degree points. */
+  readonly corners?: readonly [number, number];
+  /**
+   * The distance (cm of outline) over which each end eases from the ring's height and slope to the authored
+   * panel's (module comment, "The ends"). Omitted, only the first knot span does.
+   */
+  readonly ease?: number;
   /** The tail end blend's reach (cm; `FillStudy.tailBlend`), `blend`'s if omitted: 3 notch depths on a notched tail. */
   readonly tailBlend?: number;
+  /**
+   * Whether the fill also works out what only its report holds: each collocation's condition (one solve per
+   * row) and the row laws' errors on the samples held out of their fits. Default true; the surface is the same.
+   */
+  readonly audit?: boolean;
   /**
    * Split every U span that starts within `reach` cm (of outline, from the corner) of either end
    * into `factor` equal spans, by knot insertion into the
@@ -149,6 +172,47 @@ const refined = (U: Basis, dim: 1 | 3, pts: Float64Array, ins: readonly number[]
   return out;
 };
 
+/** The eases of `HeightsOptions.ease` at t in [0, 1): the height's (1 to 0, flat both sides) and the slope's (0 with slope 1, to 0); C2 at 1. */
+const easeHeight = (t: number): number => 1 - t * t * t * (10 - 15 * t + 6 * t * t);
+const easeSlope = (t: number): number => t * (1 - t) ** 3;
+
+/**
+ * Splines on `U` through a function's values at the ends and the Greville points between (all but the first
+ * and the last), with given slopes at the ends: as many conditions as controls. One factorisation for every
+ * function. Returns the controls.
+ */
+function hermiteSpline(
+  U: Basis,
+): (f: (u: number) => number, slope0: number, slope1: number) => Float64Array {
+  const n = U.count;
+  const [a, b] = U.domain;
+  const inner = Array.from({ length: n - 4 }, (_, k) => greville(U, k + 2));
+  const target = makeCurve({ dim: 1, basis: U, points: new Float64Array(n) });
+  const constraints: LinearConstraint[] = [
+    { kind: 'point', t: a, value: 0 },
+    { kind: 'derivative', t: a, order: 1, value: 0 },
+    ...inner.map((t) => ({ kind: 'point' as const, t, value: 0 })),
+    { kind: 'derivative', t: b, order: 1, value: 0 },
+    { kind: 'point', t: b, value: 0 },
+  ];
+  const prep = prepareFairSolver({
+    target,
+    dof: makeDofMap(target, []),
+    fairness: { bend: 0, on: 'shape' },
+    stiffness: 1,
+    constraints,
+  });
+  if (!prep.ok)
+    throw new Error(`heightsOf: end ease: ${prep.issues.map((i) => i.message).join('; ')}`);
+  const vals = new Float64Array(3 * constraints.length);
+  const cw = new Float64Array(2 * n);
+  return (f, slope0, slope1) => {
+    [f(a), slope0, ...inner.map(f), slope1, f(b)].forEach((v, k) => (vals[3 * k] = v));
+    solveFairInto(prep.value, vals, cw);
+    return Float64Array.from({ length: n }, (_, i) => cw[2 * i]!);
+  };
+}
+
 /** One collocation chain: its controls, the interpolation's largest miss, and `||A^-1||_inf` over its data rows. */
 export interface ChainReport {
   readonly name: string;
@@ -157,7 +221,10 @@ export interface ChainReport {
   readonly rows: number;
   readonly rank: number;
   readonly maxError: number;
-  /** `||A^-1||_inf` over the data rows (the rows are B-spline values, `||A||_inf` = 1): the collocation's condition. */
+  /**
+   * `||A^-1||_inf` over the data rows (the rows are B-spline values, `||A||_inf` = 1): the collocation's
+   * condition. NaN when it was not asked for (`HeightsOptions.audit`).
+   */
   readonly kappa: number;
 }
 
@@ -192,7 +259,7 @@ export interface Heights {
   readonly stringerTarget: number;
   /** The column solves: constraint rows, independent rows, largest constraint residual (cm). */
   readonly columns: { readonly rows: number; readonly rank: number; readonly residual: number };
-  /** The row height laws' largest held-out and fitted-sample errors (cm; clean-fills.ts's `Fill.lawHeld` and `lawFit`). */
+  /** The row height laws' largest held-out and fitted-sample errors (cm; clean-fills.ts's `Fill.lawHeld` and `lawFit`); NaN without `audit`. */
   readonly law: { readonly held: number; readonly fit: number };
   /** `ties: 'g0'` only: the extra height row's w, and its law's fit and held-out errors (cm). */
   readonly extraRow?: { readonly w: number; readonly fit: number; readonly held: number };
@@ -214,6 +281,7 @@ function collocate(
   params: readonly number[],
   values: readonly number[],
   cons: readonly CurveConstraint<1>[],
+  audit: boolean,
 ): { c: Float64Array; curve: NurbsCurve; report: ChainReport } {
   const n = basis.count;
   const target = makeCurve({ dim: 1, basis, points: new Float64Array(n) });
@@ -237,14 +305,17 @@ function collocate(
     return Float64Array.from({ length: n }, (_, i) => out[2 * i]!);
   };
   // A^-1's columns over the data rows: unit data, the other rows zero
-  const rowSum = new Float64Array(n);
-  for (let k = 0; k < params.length; k++) {
-    vals.fill(0);
-    vals[3 * k] = 1;
-    const x = solve();
-    for (let i = 0; i < n; i++) rowSum[i] = rowSum[i]! + Math.abs(x[i]!);
+  let kappa = NaN;
+  if (audit) {
+    const rowSum = new Float64Array(n);
+    for (let k = 0; k < params.length; k++) {
+      vals.fill(0);
+      vals[3 * k] = 1;
+      const x = solve();
+      for (let i = 0; i < n; i++) rowSum[i] = rowSum[i]! + Math.abs(x[i]!);
+    }
+    kappa = rowSum.reduce((m, v) => Math.max(m, v), 0);
   }
-  const kappa = rowSum.reduce((m, v) => Math.max(m, v), 0);
   vals.fill(0);
   values.forEach((v, k) => (vals[3 * k] = v));
   cons.forEach((k, q) => {
@@ -291,10 +362,13 @@ export function heightsOf(band: NurbsSurface, O: NurbsCurve<2>, o: HeightsOption
     gs: o.gs,
     height: o.height,
     halfLength: o.halfLength,
+    audit: o.audit ?? true,
+    clearEnds: o.ease !== undefined,
     study: {
       ties: 'plan',
       ...(o.blend !== undefined ? { blend: o.blend } : {}),
       ...(o.tailCorner !== undefined ? { tailCorner: o.tailCorner } : {}),
+      ...(o.corners !== undefined ? { corners: o.corners } : {}),
       ...(o.tailBlend !== undefined ? { tailBlend: o.tailBlend } : {}),
     },
   });
@@ -314,6 +388,7 @@ export function heightsOf(band: NurbsSurface, O: NurbsCurve<2>, o: HeightsOption
     ins.length > 0 ? base.frame.zRows.map((z) => refined(U0, 1, z, ins)) : base.frame.zRows;
   const vFoot = o.which === 'deck' ? 1 : 3;
   const g0 = (o.ties ?? 'g1') === 'g0';
+  const audit = o.audit ?? true;
 
   // the plan, fixed: the plan map's controls with z = 0, for its partials
   const xy = new Float64Array(nu * nw * 3);
@@ -430,7 +505,7 @@ export function heightsOf(band: NurbsSurface, O: NurbsCurve<2>, o: HeightsOption
           value: (3 / huT) * (Z[at(nu - 1, 1)]! - Z[at(nu - 2, 1)]!),
         },
       );
-    const r = collocate('row 1', U, rowParams, rowParams.map(rowTarget), cons);
+    const r = collocate('row 1', U, rowParams, rowParams.map(rowTarget), cons, audit);
     chains.push(r.report);
     for (let i = 1; i < nu - 1; i++) {
       Z[at(i, 1)] = r.c[i]!;
@@ -465,6 +540,7 @@ export function heightsOf(band: NurbsSurface, O: NurbsCurve<2>, o: HeightsOption
       colParams,
       colParams.map((w) => colTarget(end, w)),
       cons,
+      audit,
     );
     chains.push(r.report);
     for (let j = 1; j < nw - 1; j++) Z[at(i, j)] = r.c[j]!;
@@ -509,7 +585,7 @@ export function heightsOf(band: NurbsSurface, O: NurbsCurve<2>, o: HeightsOption
       return hx * d.Sv.x + (authored ? hy : 0) * d.Sv.y;
     });
     stringerTarget = vs.reduce((m, v) => Math.max(m, Math.abs(v)), 0);
-    const r = collocate('stringer', U, ps, vs, []);
+    const r = collocate('stringer', U, ps, vs, [], audit);
     chains.push(r.report);
     sigma = r.c;
   }
@@ -600,7 +676,11 @@ export function heightsOf(band: NurbsSurface, O: NurbsCurve<2>, o: HeightsOption
   const vals = new Float64Array(3 * cons.length);
   const col = new Float64Array(nw * 2);
   let residual = 0;
-  for (let i = g0 ? 1 : 2; i < (g0 ? nu - 1 : nu - 2); i++) {
+  // with `ease`, the columns 0, 1 and nu - 2, nu - 1 the authored panel would have had are solved as well
+  const ease = g0 ? undefined : o.ease;
+  const authored = new Map<number, Float64Array>();
+  const from = ease !== undefined ? 0 : g0 ? 1 : 2;
+  for (let i = from; i < nu - from; i++) {
     const z0 = Z[at(i, 0)]!;
     let v: number[];
     if (g0) v = [z0, zE![i]!, ...rowW.map((_, k) => zOf(i, k)), zE![i]!, z0];
@@ -612,7 +692,35 @@ export function heightsOf(band: NurbsSurface, O: NurbsCurve<2>, o: HeightsOption
     v.forEach((x, k) => (vals[3 * k] = x));
     const rep = solveFairInto(prep.value, vals, col);
     residual = Math.max(residual, rep.constraintResidual);
+    if (!g0 && (i < 2 || i > nu - 3)) {
+      authored.set(
+        i,
+        Float64Array.from({ length: nw }, (_, j) => col[2 * j]!),
+      );
+      continue;
+    }
     for (let j = g0 ? 1 : 2; j < (g0 ? nw - 1 : nw - 2); j++) Z[at(i, j)] = col[2 * j]!;
+  }
+  if (ease !== undefined) {
+    const spline = hermiteSpline(U);
+    /** An end's difference on row j: its height and its slope along u, inward, and the reach in s. */
+    const differenceAt = (end: 'nose' | 'tail', j: number): readonly [number, number, number] => {
+      const [i0, i1, h] = end === 'nose' ? [0, 1, huN] : [nu - 1, nu - 2, huT];
+      const [cx, cy] = cornerXY(i0, 0);
+      const [x, y] = cornerXY(i0, j);
+      const e = Z[at(i0, j)]! - authored.get(i0)![j]!;
+      const m = (3 / h) * (Z[at(i1, j)]! - authored.get(i1)![j]! - e);
+      // near a corner the lines along the board run beside the foot, so the reach is the corner's distance
+      return [e, m, Math.min(ease, Math.hypot(x - cx, Math.abs(y) - cy)) / o.halfLength];
+    };
+    for (let j = 2; j < nw - 2; j++) {
+      const nose = differenceAt('nose', j);
+      const tail = differenceAt('tail', j);
+      const eased = ([e, m, r]: readonly [number, number, number], d: number): number =>
+        d < r ? e * easeHeight(d / r) + m * r * easeSlope(d / r) : 0;
+      const c = spline((u) => eased(nose, u - sN) + eased(tail, sT - u), nose[1], -tail[1]);
+      for (let i = 2; i < nu - 2; i++) Z[at(i, j)] = Z[at(i, j)]! + c[i]!;
+    }
   }
 
   const pts = new Float64Array(nu * nw * 3);

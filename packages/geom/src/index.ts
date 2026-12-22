@@ -133,6 +133,10 @@ export {
 } from './surface-measure';
 export type { Curvatures, FundamentalForms, NormalResult } from './surface-measure';
 
+// Where a surface is proved regular (docs/design/clean-speed.md)
+export { unprovenRegular } from './regular';
+export type { ParamBox, RegularOptions } from './regular';
+
 // Surface operations (§6.8)
 export {
   elevateDegreeSurface,

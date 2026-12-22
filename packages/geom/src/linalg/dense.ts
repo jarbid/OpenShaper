@@ -38,6 +38,7 @@ export function pivotedCholesky(
 ): PivotedCholesky {
   const a = new Float64Array(m * m);
   for (let i = 0; i < m * m; i++) a[i] = s[i]!;
+  const col = new Float64Array(m);
   const perm = new Int32Array(m);
   for (let i = 0; i < m; i++) perm[i] = i;
   let dmax = 0;
@@ -49,32 +50,33 @@ export function pivotedCholesky(
     for (let i = k + 1; i < m; i++) if (a[i * m + i]! > a[q * m + q]!) q = i;
     if (!(a[q * m + q]! > thr)) break;
     if (q !== k) {
-      // Symmetric swap of rows and columns k and q (full storage).
-      for (let j = 0; j < m; j++) {
-        const t = a[k * m + j]!;
-        a[k * m + j] = a[q * m + j]!;
-        a[q * m + j] = t;
-      }
-      for (let i = 0; i < m; i++) {
-        const t = a[i * m + k]!;
-        a[i * m + k] = a[i * m + q]!;
-        a[i * m + q] = t;
-      }
+      // Symmetric swap of rows and columns k and q, k < q, in the lower triangle.
+      const swap = (i: number, j: number): void => {
+        const t = a[i]!;
+        a[i] = a[j]!;
+        a[j] = t;
+      };
+      for (let j = 0; j < k; j++) swap(k * m + j, q * m + j);
+      swap(k * m + k, q * m + q);
+      for (let i = k + 1; i < q; i++) swap(i * m + k, q * m + i);
+      for (let i = q + 1; i < m; i++) swap(i * m + k, i * m + q);
       const t = perm[k]!;
       perm[k] = perm[q]!;
       perm[q] = t;
     }
     const d = Math.sqrt(a[k * m + k]!);
     a[k * m + k] = d;
-    for (let i = k + 1; i < m; i++) a[i * m + k] = a[i * m + k]! / d;
-    // Right-looking update of the trailing block, both triangles kept symmetric.
     for (let i = k + 1; i < m; i++) {
-      const lik = a[i * m + k]!;
-      for (let j = k + 1; j <= i; j++) {
-        const v = a[i * m + j]! - lik * a[j * m + k]!;
-        a[i * m + j] = v;
-        a[j * m + i] = v;
-      }
+      const v = a[i * m + k]! / d;
+      a[i * m + k] = v;
+      col[i] = v;
+    }
+    // Right-looking update of the trailing block's lower triangle.
+    for (let i = k + 1; i < m; i++) {
+      const lik = col[i]!;
+      if (lik === 0) continue;
+      const row = i * m;
+      for (let j = k + 1; j <= i; j++) a[row + j] = a[row + j]! - lik * col[j]!;
     }
     rank = k + 1;
   }

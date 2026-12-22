@@ -30,8 +30,8 @@
  * radius. That is the one design rule this route adds to the authored numbers, and it is a
  * smooth law of the plan alone (docs/design/clean-native.md, section 3).
  */
-import { compileChain, funcEval } from '../chain';
-import { alongAt, quinticAlong } from '../trim/along';
+import { compileChain, funcValue } from '../chain';
+import { alongOne } from '../trim/along';
 import type { RailsBoard } from '../trim/board';
 import { railsAlong } from '../trim/keys';
 import { halfWidthOf } from '../trim/outline';
@@ -121,31 +121,25 @@ export function sectionOf(
   const R = compileChain(board.rocker);
   const D = compileChain(board.deck);
   const half = halfWidthOf(board.outline);
-  const f = new Float64Array(3);
-  const q = new Float64Array(xs.length);
-  const one = new Float64Array(1);
-  const rocker = (x: number): number => {
-    funcEval(R, x, f, 0);
-    return f[0]!;
-  };
-  const deck = (x: number): number => {
-    funcEval(D, x, f, 0);
-    return f[0]!;
-  };
+  const rocker = (x: number): number => funcValue(R, x);
+  const deck = (x: number): number => funcValue(D, x);
   const shape = (which: 'deck' | 'bottom', x: number, u: number): number => {
     const cs = curves[which];
-    for (let k = 0; k < cs.length; k++) {
-      funcEval(cs[k]!, u, f, 0);
-      q[k] = f[0]!;
-    }
-    alongAt(quinticAlong(xs, q, 1), x, one);
-    return one[0]!;
+    return alongOne(xs, (k) => funcValue(cs[k]!, u), x);
   };
+  // the curves along the board at the last x asked for: a gradient asks for three points at one x
+  let lastX = NaN;
+  let r = 0;
+  let t = 0;
+  let w = 0;
   const height = (which: 'deck' | 'bottom', x: number, y: number): number => {
     const xc = Math.min(Math.max(x, from), to);
-    const r = rocker(xc);
-    const t = deck(xc) - r;
-    const w = half(xc);
+    if (xc !== lastX) {
+      r = rocker(xc);
+      t = deck(xc) - r;
+      w = half(xc);
+      lastX = xc;
+    }
     const u = w > GUARD.tipWidth ? Math.abs(y) / w : 0;
     return r + t * shape(which, xc, u);
   };

@@ -35,6 +35,8 @@ Now it is **the last such point on the foot between the nose and the notch**, wh
 - It always exists: the foot heads at the tail along the rail and straight across at the notch's middle, and it turns continuously between them.
 - Past it the whole tail edge heads to the notch's side of that direction. That is the no-fold condition at the corner (A: the plan Jacobian there is the sine of the angle from the corner's heading to the edge's).
 
+Since L4 every corner of every board, nose and tail, is found this way (`clean-speed.md`, section 5).
+
 **Panels no longer share corners.** The deck and the bottom find their own corner, about a millimetre apart. The mesh gives each panel its own columns and joins its tail edge to the ring's points with one strip of triangles. The sections read the same.
 
 **A section through the notch** is a closed loop round one tip. It starts and ends on the wall.
@@ -62,5 +64,5 @@ No folds, a closed mesh, volumes agreeing by two routes (surface integral and su
 Known limits:
 
 - **Deep notches.** From about 12% of the length the seam at the middle of the notch goes over the budget, up to 0.3 degrees at 30%. A few shallower ones on a narrow tail do too, up to 0.14. It is shown in the readout.
-- **The nose of the Shortboard family.** Its 0.8 cm corner reads about 0.067 degrees with most tails, and a notch of 12% takes it to 0.18. A few sliver triangles there (0.02 cm2 in all) face the wrong way; the plain Shortboard has two. This is L4's nose work, not the notch.
+- **The nose of the Shortboard family** read about 0.067 degrees here. Closed in L4 (`clean-speed.md`).
 - **One point per corner has no normal of its own**, so `cornerFlips` can count rounding there. Sampled round eight boards' corners, no other point was turned over.

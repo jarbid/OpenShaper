@@ -5,10 +5,10 @@
  *
  * **No cracks.** The rail ring is sampled once along each half of the outline, and a panel's edge is the
  * ring's own row of points: a panel's edge parameter is the ring's s ({@link footOf}), so the two agree to
- * rounding, and the ring's point is the one both use. Along the sides and the nose a panel's columns and
- * rows are the ring's samples there. Along the tail edge the panel has the ring's points as a chain of
- * their own ({@link Panel.rim}), joined to its last column by one strip of triangles: the deck and the
- * bottom of a notched tail end at corners of their own, so no one set of rows would suit both.
+ * rounding, and the ring's point is the one both use. Along the sides a panel's columns are the ring's
+ * samples there. Along its nose and tail edges it has the ring's points as chains of their own
+ * ({@link Panel.nose}, {@link Panel.tail}), each joined to the column next to it by one strip of triangles:
+ * the deck and the bottom end at corners of their own, so no one set of rows would suit both.
  *
  * **Parts.** Each vertex says which part of the board it is on, in the ids the Patches view uses. Where two
  * parts meet each has its own vertices (their positions are the same numbers); `same` names the one vertex
@@ -60,12 +60,14 @@ export interface Net {
 }
 
 /**
- * A panel: its grid stops one column short of the tail edge, and the tail edge's points follow the grid's in
- * the arrays.
+ * A panel: its grid stops one column short of the nose and tail edges, whose points follow the grid's in the
+ * arrays.
  */
 export interface Panel extends Net {
-  /** The tail edge's vertices, w from 0 to 1. */
-  readonly rim: readonly number[];
+  /** The nose edge's vertices, w from 0 to 1. */
+  readonly nose: readonly number[];
+  /** The tail edge's, the same way. */
+  readonly tail: readonly number[];
 }
 
 /** The plus half: the ring over s in [0, 1] and v in [1, 3], and each panel over its whole width. */
@@ -141,49 +143,72 @@ function append(a: Net, b: Net): Net {
   };
 }
 
-/** The dense outline cut so that no step is longer than `DISPLAY.step` or turns more than `DISPLAY.turn`: s in [a, b], ends included. */
-function alongOutline(c: CleanSurface, a: number, b: number): number[] {
-  const { x, y, s } = c.parts.half.dense;
-  const n = x.length;
-  // how many samples the outline has asked for up to each vertex
-  const need = new Float64Array(n);
-  for (let j = 1; j < n; j++) {
-    const len = Math.hypot(x[j]! - x[j - 1]!, y[j]! - y[j - 1]!);
-    let turn = 0;
-    if (j + 1 < n) {
-      const ax = x[j]! - x[j - 1]!;
-      const ay = y[j]! - y[j - 1]!;
-      const bx = x[j + 1]! - x[j]!;
-      const by = y[j + 1]! - y[j]!;
-      turn = Math.abs(Math.atan2(ax * by - ay * bx, ax * bx + ay * by));
-    }
-    need[j] = need[j - 1]! + len / DISPLAY.step + turn / DISPLAY.turn;
-  }
-  const needAt = (q: number): number => {
-    let j = 1;
-    while (j < n - 1 && s[j]! < q) j++;
-    const f = (q - s[j - 1]!) / (s[j]! - s[j - 1]!);
-    return need[j - 1]! + f * (need[j]! - need[j - 1]!);
-  };
-  const from = needAt(a);
-  const steps = Math.max(1, Math.ceil(needAt(b) - from));
-  const out = [a];
-  let j = 1;
-  for (let k = 1; k < steps; k++) {
-    const t = from + ((needAt(b) - from) * k) / steps;
-    while (j < n - 1 && need[j]! < t) j++;
-    const f = (t - need[j - 1]!) / (need[j]! - need[j - 1]!);
-    out.push(s[j - 1]! + f * (s[j]! - s[j - 1]!));
-  }
-  out.push(b);
-  return out;
+/** The ring's lines along the board that its columns are spaced for: the outline and the two panels' edges. */
+const LONG_LINES = [1, 2, 3] as const;
+
+/** How many columns the ring has asked for from the nose to a place on it, read both ways. */
+interface Spacing {
+  readonly needAt: (s: number) => number;
+  readonly sAt: (need: number) => number;
 }
 
-/** The outline's samples over [a, b], every joint of the parts and every one of `more` among them. */
-function withJoints(c: CleanSurface, a: number, b: number, more: readonly number[] = []): number[] {
-  const inside = [...c.stretches.map((q) => q.s0), ...more].filter((q) => q > a && q < b);
-  const cuts = [...new Set([a, ...inside, b])].sort((p, q) => p - q);
-  return cuts.flatMap((q, k) => (k === 0 ? [a] : alongOutline(c, cuts[k - 1]!, q).slice(1)));
+/**
+ * The ring's column spacing: between two columns no line of {@link LONG_LINES} is longer than `DISPLAY.step`
+ * or turns more in plan than `DISPLAY.turn`. The outline alone would not do: beside a pointed nose it runs
+ * straight while the panels' own edges are still turning.
+ */
+function spacingOf(c: CleanSurface): Spacing {
+  const { s } = c.parts.half.dense;
+  const n = s.length;
+  const d = new Float64Array(9 * n * LONG_LINES.length);
+  const sc = createScratch({ maxDegree: 3, maxDerivs: 1 });
+  surfaceEvalGridInto(
+    c.parts.ring.band,
+    Float64Array.from(s),
+    Float64Array.from(LONG_LINES),
+    1,
+    d,
+    sc,
+  );
+  const need = new Float64Array(n);
+  for (let j = 1; j < n; j++) {
+    let most = 0;
+    for (let k = 0; k < LONG_LINES.length; k++) {
+      const b = 9 * (j * LONG_LINES.length + k);
+      const a = b - 9 * LONG_LINES.length;
+      const len = Math.hypot(d[b]! - d[a]!, d[b + 1]! - d[a + 1]!);
+      const [ax, ay, bx, by] = [d[a + 3]!, d[a + 4]!, d[b + 3]!, d[b + 4]!];
+      const turn = Math.abs(Math.atan2(ax * by - ay * bx, ax * bx + ay * by));
+      most = Math.max(most, len / DISPLAY.step, turn / DISPLAY.turn);
+    }
+    need[j] = need[j - 1]! + most;
+  }
+  const read = (from: ArrayLike<number>, to: ArrayLike<number>, q: number): number => {
+    let lo = 0;
+    let hi = n - 1;
+    while (hi - lo > 1) {
+      const m = (lo + hi) >> 1;
+      if (from[m]! < q) lo = m;
+      else hi = m;
+    }
+    return to[lo]! + ((q - from[lo]!) / (from[hi]! - from[lo]!)) * (to[hi]! - to[lo]!);
+  };
+  return { needAt: (q) => read(s, need, q), sAt: (q) => read(need, s, q) };
+}
+
+/** The ring's columns from nose to tail (s), every joint of the parts and every one of `more` among them. */
+function columnsOf(c: CleanSurface, more: readonly number[]): number[] {
+  const { needAt, sAt } = spacingOf(c);
+  const inside = [...c.stretches.map((q) => q.s0), ...more].filter((q) => q > 0 && q < 1);
+  const cuts = [...new Set([0, ...inside, 1])].sort((p, q) => p - q);
+  const out = [0];
+  for (let k = 1; k < cuts.length; k++) {
+    const [a, b] = [needAt(cuts[k - 1]!), needAt(cuts[k]!)];
+    const steps = Math.max(1, Math.ceil(b - a));
+    for (let q = 1; q < steps; q++) out.push(sAt(a + ((b - a) * q) / steps));
+    out.push(cuts[k]!);
+  }
+  return out;
 }
 
 const nets = new WeakMap<CleanSurface, HalfNet>();
@@ -193,21 +218,24 @@ export function halfNet(c: CleanSurface): HalfNet {
   const hit = nets.get(c);
   if (hit) return hit;
   const { ring, deck, bottom } = c.parts;
-  const { sN } = deck;
-  // the ring's columns from the nose corners back, both panels' tail corners among them
-  const back = withJoints(c, sN, 1, [deck.sT, bottom.sT]);
-  /** The tail edge of a panel: the ring's columns on it as w, 0 at the corner and 1/2 on the stringer. */
-  const rimOf = (F: Heights): number[] =>
-    back.filter((s) => s >= F.sT).map((s) => (s - F.sT) / (2 * (1 - F.sT)));
+  // the ring's columns, every panel corner among them
+  const s = columnsOf(c, [deck.sN, bottom.sN, deck.sT, bottom.sT]);
+  // a panel's end edges: the ring's columns on them as w, 0 at the corner and 1/2 on the stringer
+  const noseOf = (F: Heights): number[] =>
+    s
+      .filter((q) => q <= F.sN)
+      .map((q) => (1 - q / F.sN) / 2)
+      .reverse();
+  const tailOf = (F: Heights): number[] =>
+    s.filter((q) => q >= F.sT).map((q) => (q - F.sT) / (2 * (1 - F.sT)));
   // the panels' rows across, half a panel: w = 0 at the rail, 1/2 on the stringer
-  const rows = [...withJoints(c, 0, sN).map((s) => (1 - s / sN) / 2), ...rimOf(deck)];
+  const rows = [...noseOf(deck), ...tailOf(deck)];
   const step = 0.5 / DISPLAY.acrossHalf;
   for (let k = 1; k < DISPLAY.acrossHalf; k++) {
     const w = k * step;
     if (rows.every((r) => Math.abs(r - w) > DISPLAY.crowd * step)) rows.push(w);
   }
   const half = [...new Set(rows)].sort((a, b) => a - b);
-  const nh = half.length;
   const both = (w: readonly number[]): Float64Array =>
     Float64Array.from([
       ...w,
@@ -218,14 +246,6 @@ export function halfNet(c: CleanSurface): HalfNet {
     ]);
   const ws = both(half);
   const nw = ws.length;
-  // the ring's columns: one to each row round the nose, then the rest
-  const s = [
-    ...half
-      .slice(1)
-      .reverse()
-      .map((w) => sN * (1 - 2 * w)),
-    ...back,
-  ];
   const vs = Float64Array.from([
     ...Array.from({ length: DISPLAY.bandRows }, (_, k) => 1 + k / DISPLAY.bandRows),
     ...Array.from({ length: DISPLAY.tuckRows + 1 }, (_, k) => 2 + k / DISPLAY.tuckRows),
@@ -235,25 +255,27 @@ export function halfNet(c: CleanSurface): HalfNet {
   const ringNet = netOf(ring.band, Float64Array.from(s), vs, ringOut);
   const nv = vs.length;
   const panel = (F: Heights, col: number): { net: Panel; edge: number[] } => {
-    const us = Float64Array.from(back.filter((q) => q < F.sT));
-    const rimW = both(rimOf(F));
+    const us = Float64Array.from(s.filter((q) => q > F.sN && q < F.sT));
+    const noseW = both(noseOf(F));
+    const tailW = both(tailOf(F));
     const out = outward.get(F.surface)!;
-    const net = append(
-      netOf(F.surface, us, ws, out),
-      netOf(F.surface, Float64Array.of(F.sT), rimW, out),
-    );
-    const first = us.length * nw;
-    const rim = Array.from(rimW, (_, k) => first + k);
+    const net = [
+      netOf(F.surface, Float64Array.of(F.sN), noseW, out),
+      netOf(F.surface, Float64Array.of(F.sT), tailW, out),
+    ].reduce(append, netOf(F.surface, us, ws, out));
+    const nose = Array.from(noseW, (_, k) => us.length * nw + k);
+    const tail = Array.from(tailW, (_, k) => us.length * nw + nose.length + k);
     // the panel's vertex at each of the ring's columns, and its mirror across the stringer
-    const pairs: [number, number][] = s.map((_, i) => {
-      if (i < nh - 1) return [nh - 1 - i, nw - nh + i];
-      const k = i - (nh - 1);
-      return k < us.length
-        ? [k * nw, k * nw + nw - 1]
-        : [first + k - us.length, first + rimW.length - 1 - (k - us.length)];
+    const first = (nose.length - 1) / 2;
+    const last = first + us.length + 1;
+    const pairs = s.map((_, i): [number, number] => {
+      if (i <= first) return [nose[first - i]!, nose[first + i]!];
+      if (i >= last) return [tail[i - last]!, tail[tail.length - 1 - (i - last)]!];
+      const k = (i - first - 1) * nw;
+      return [k, k + nw - 1];
     });
     // the panel's edges are the ring's own points; at its corners, where it has no normal of its own, the ring's
-    const corners = new Set([nh - 1, nh - 1 + us.length]);
+    const corners = new Set([first, last]);
     pairs.forEach((pair, i) => {
       const from = i * nv + col;
       pair.forEach((to, side) => {
@@ -267,7 +289,7 @@ export function halfNet(c: CleanSurface): HalfNet {
         net.k2[to] = ringNet.k2[from]!;
       });
     });
-    return { net: { ...net, rim }, edge: pairs.map((q) => q[0]) };
+    return { net: { ...net, nose, tail }, edge: pairs.map((q) => q[0]) };
   };
   const d = panel(deck, 0);
   const b = panel(bottom, nv - 1);
@@ -326,8 +348,9 @@ export function trianglesOf(
 }
 
 /**
- * A panel's triangles: its grid's, and the strip between its last column and its tail edge. Both sides of the
- * strip run from w = 0; the one whose next point comes first steps. `half` stops at the stringer.
+ * A panel's triangles: its grid's, and the strips between its first column and its nose edge and between its
+ * last and its tail edge. Both sides of a strip run from w = 0; the one whose next point comes first steps.
+ * `half` stops at the stringer.
  */
 export function panelTriangles(
   p: Panel,
@@ -336,28 +359,33 @@ export function panelTriangles(
   half = false,
 ): void {
   const nw = p.vs.length;
-  trianglesOf(p, outward, emit, [0, half ? (nw - 1) / 2 : nw - 1]);
-  const col = (p.us.length - 1) * nw;
+  const upTo = (n: number): number => (half ? (n - 1) / 2 : n - 1);
+  trianglesOf(p, outward, emit, [0, upTo(nw)]);
   const w = (k: number): number => p.par[2 * k + 1]!;
-  const put = (i: number, j: number, k: number): void => (outward ? emit(i, j, k) : emit(i, k, j));
-  const nj = half ? (nw - 1) / 2 : nw - 1;
-  const nk = half ? (p.rim.length - 1) / 2 : p.rim.length - 1;
-  for (let j = 0, k = 0; j < nj || k < nk; ) {
-    const a = col + j;
-    const b = p.rim[k]!;
-    const ahead = k === nk ? -1 : j === nj ? 1 : w(a + 1) - w(p.rim[k + 1]!);
-    if (j < nj && k < nk && Math.abs(ahead) < GUARD.sameRow) {
-      cell(p.pos, a, b, p.rim[k + 1]!, a + 1, !outward, emit);
-      j++;
-      k++;
-    } else if (ahead < 0) {
-      put(a, b, a + 1);
-      j++;
-    } else {
-      put(a, b, p.rim[k + 1]!);
-      k++;
+  // `out`: whether the edge lies on the far side of the column in u, for an outward panel
+  const strip = (col: number, edge: readonly number[], out: boolean): void => {
+    const put = (i: number, j: number, k: number): void => (out ? emit(i, j, k) : emit(i, k, j));
+    const nj = upTo(nw);
+    const nk = upTo(edge.length);
+    for (let j = 0, k = 0; j < nj || k < nk; ) {
+      const a = col + j;
+      const b = edge[k]!;
+      const ahead = k === nk ? -1 : j === nj ? 1 : w(a + 1) - w(edge[k + 1]!);
+      if (j < nj && k < nk && Math.abs(ahead) < GUARD.sameRow) {
+        cell(p.pos, a, b, edge[k + 1]!, a + 1, !out, emit);
+        j++;
+        k++;
+      } else if (ahead < 0) {
+        put(a, b, a + 1);
+        j++;
+      } else {
+        put(a, b, edge[k + 1]!);
+        k++;
+      }
     }
-  }
+  };
+  strip(0, p.nose, !outward);
+  strip((p.us.length - 1) * nw, p.tail, outward);
 }
 
 /** The board's mesh: both halves of the ring, the deck and the bottom (module comment). */

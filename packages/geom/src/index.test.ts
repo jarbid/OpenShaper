@@ -221,6 +221,7 @@ const PUBLIC_VALUES: readonly string[] = [
   'transformCurve',
   'transformCurve2',
   'transformSurface',
+  'unprovenRegular',
   'vec',
   'weightsInto',
   'withControlPoints',

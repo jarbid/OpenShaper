@@ -11,11 +11,13 @@ import {
 } from '@openshaper/geom';
 import { describe, expect, it } from 'vitest';
 import { studyBoard } from '../study/test-support/boards';
+import type { NurbsSurface } from '@openshaper/geom';
 import type { RailsBoard } from '../trim/board';
-import { CLEAN_BUDGET } from './budget';
+import { CLEAN_BUDGET, PANELS } from './budget';
 import { buildClean, CLEAN_FACE, measureClean, meshClean, probeClean, sectionClean } from './index';
 import type { CleanSurface } from './index';
 import { integrateFaces } from './measure';
+import { gradedKnots } from './panels';
 import { footOf, seamSamples } from './seam';
 
 const plain = (b: RailsBoard): RailsBoard => ({ ...b, features: [] });
@@ -28,6 +30,23 @@ const built = (b: RailsBoard): CleanSurface => {
 const shortboard = built(plain(studyBoard('shortboard')));
 const fish = built(plain(studyBoard('fish-shortboard')));
 const swallow = built(plain(studyBoard('swallow-shortboard')));
+const funboard = built(plain(studyBoard('funboard')));
+const longboard = built(plain(studyBoard('longboard')));
+/** Its rail has turned past the tail corner's heading before the tip's fillet starts. */
+const flared = built(plain(studyBoard('fish')));
+const EVERY: readonly (readonly [string, CleanSurface])[] = [
+  ['the Shortboard', shortboard],
+  ['the Funboard', funboard],
+  ['the Longboard', longboard],
+  ['the Fish', fish],
+  ['the Swallow', swallow],
+  ['a fish whose rail flares in at the tail', flared],
+];
+
+const headingAt = (c: CleanSurface, v: number, s: number): number => {
+  const d = surfaceDerivatives(c.parts.ring.band, s, v, 1).Su;
+  return (Math.atan2(d.y, d.x) * 180) / Math.PI;
+};
 
 describe('the surfaces', () => {
   it('are one per element, named as a shaper names them', () => {
@@ -46,8 +65,66 @@ describe('the surfaces', () => {
     expect(m.open / m.surfaceArea).toBeLessThan(1e-12);
   });
 
-  it('meet the rail within the smoothness budget on the Shortboard', () => {
-    expect(shortboard.report.seam.degrees).toBeLessThan(CLEAN_BUDGET.g1Degrees);
+  it.each(EVERY)('meet the rail within the smoothness budget all round %s', (_, c) => {
+    for (const F of [c.parts.deck, c.parts.bottom])
+      for (const q of seamSamples(c.parts.ring.band, F))
+        expect(q.degrees).toBeLessThan(CLEAN_BUDGET.g1Degrees);
+  });
+
+  it.each(EVERY)('have no crease hidden beside the seam at the nose and tail of %s', (_, c) => {
+    // the angle at the seam alone cannot see a panel that turns sharply just inside it
+    const unit = (S: NurbsSurface, u: number, v: number): number[] => {
+      const { Su: a, Sv: b } = surfaceDerivatives(S, u, v, 1);
+      const n = [a.y * b.z - a.z * b.y, a.z * b.x - a.x * b.z, a.x * b.y - a.y * b.x];
+      const l = Math.hypot(...n);
+      return n.map((q) => q / l);
+    };
+    const between = (a: readonly number[], b: readonly number[]): number =>
+      (Math.acos(Math.min(1, a[0]! * b[0]! + a[1]! * b[1]! + a[2]! * b[2]!)) * 180) / Math.PI;
+    let judged = 0;
+    for (const F of [c.parts.deck, c.parts.bottom])
+      for (const [u, inward] of [
+        [F.sN, 1],
+        [F.sT, -1],
+      ] as const)
+        for (let k = 0; k <= 40; k++) {
+          const w = 0.5 - 0.5 * (k / 40);
+          // the seam's own exception: round a corner the panel's sides make a straight angle
+          const [q, corner] = [surfacePoint(F.surface, u, w), surfacePoint(F.surface, u, 0)];
+          if (Math.hypot(q.x - corner.x, q.y - corner.y) < CLEAN_BUDGET.cornerZone) continue;
+          judged++;
+          const d = surfaceDerivatives(F.surface, u, w, 1).Su;
+          // the turn over the first tenth of a millimetre, and over the next one
+          const step = (inward * 0.01) / Math.hypot(d.x, d.y, d.z);
+          const [n0, n1, n2] = [0, 1, 2].map((i) => unit(F.surface, u + i * step, w));
+          // a panel that curves turns as much in both; a kink in the first knot span was 24 to 34 degrees in the first alone
+          expect(between(n0!, n1!)).toBeLessThan(2 * between(n1!, n2!) + 1);
+        }
+    expect(judged).toBeGreaterThan(40);
+  });
+
+  it.each(EVERY)('stay on the shaper’s own deck and bottom all over %s', (_, c) => {
+    // closer together at the ends, where a deck turns fast in its last half centimetre
+    const { deck, bottom, section } = c.parts;
+    let worst = 0;
+    for (const F of [deck, bottom])
+      for (let i = 0; i <= 240; i++)
+        for (let j = 0; j <= 12; j++) {
+          const t = 0.5 - 0.5 * Math.cos((Math.PI * i) / 240);
+          const q = surfacePoint(F.surface, F.sN + (F.sT - F.sN) * t * t * (3 - 2 * t), j / 24);
+          // round-off may leave a point of the stringer across it
+          const y = Math.max(0, q.y);
+          worst = Math.max(worst, Math.abs(q.z - section.height(F.which, q.x, y)));
+        }
+    // the most a converted board may typically be off (CONVERSION_BUDGET); the preview's boards are all inside it
+    expect(worst).toBeLessThan(0.1);
+  });
+
+  it.each(EVERY)('have their corners where their own edge heads half way on %s', (_, c) => {
+    for (const F of [c.parts.deck, c.parts.bottom]) {
+      expect(headingAt(c, F.vFoot, F.sN)).toBeCloseTo(135, 6);
+      expect(headingAt(c, F.vFoot, F.sT)).toBeCloseTo(-135, 6);
+    }
   });
 });
 
@@ -214,11 +291,6 @@ describe('a section', () => {
 });
 
 describe('a notched tail', () => {
-  const headingAt = (c: CleanSurface, v: number, s: number): number => {
-    const d = surfaceDerivatives(c.parts.ring.band, s, v, 1).Su;
-    return (Math.atan2(d.y, d.x) * 180) / Math.PI;
-  };
-
   it('has a tail edge of its own either side of the crotch, and panels that end on it untrimmed', () => {
     expect(fish.faces.map((f) => f.name)).toEqual([
       'deck',
@@ -241,24 +313,15 @@ describe('a notched tail', () => {
   it.each([
     ['the Fish', fish],
     ['the Swallow', swallow],
-    // its rail has turned past the corner's heading before the tip's fillet starts
-    ['a fish whose rail flares in at the tail', built(plain(studyBoard('fish')))],
-  ])('puts each panel’s corner on %s where its own foot last heads 135 degrees', (_, c) => {
+    ['a fish whose rail flares in at the tail', flared],
+  ])('puts each panel’s corner on %s where its own foot last heads that way', (_, c) => {
     const { deck, bottom, ring } = c.parts;
     expect(deck.sT).not.toBe(bottom.sT);
     for (const F of [deck, bottom]) {
-      expect(headingAt(c, F.vFoot, F.sT)).toBeCloseTo(-135, 6);
       // all of the tail edge heads to the notch's side of it: the panel cannot fold at the corner
       for (const s of new Set(ring.band.u.knots))
         if (s > F.sT) expect(headingAt(c, F.vFoot, s)).toBeGreaterThan(-135);
     }
-  });
-
-  it('meets the ring round the notch within the smoothness budget', () => {
-    for (const c of [fish, swallow])
-      for (const F of [c.parts.deck, c.parts.bottom])
-        for (const q of seamSamples(c.parts.ring.band, F, F.sT))
-          expect(q.degrees).toBeLessThan(CLEAN_BUDGET.g1Degrees);
   });
 
   it('keeps the shaper’s thickness out to the tips', () => {
@@ -399,4 +462,33 @@ it('the integrals are exact on a body whose volume, centre and area are known', 
   const slope = Math.hypot(1, 0.5);
   const top = 24 * Math.hypot(1, 0.5, 1 / 3);
   expect(m.surfaceArea).toBeCloseTo(top + 24 * slope + 2 * 6 * 4 + 4 * 3 + 4 * 5, 8);
+});
+
+describe('the knots beside a corner', () => {
+  // a 200 cm board: s in cm / 200
+  const at = (cm: readonly number[]): number[] => cm.map((x) => x / 200);
+  const spansFrom = (ks: readonly number[], s: number, inward: 1 | -1): [number, number][] => {
+    const d = [0, ...ks.map((k) => 200 * inward * (k - s)).filter((x) => x > 1e-9)].sort(
+      (a, b) => a - b,
+    );
+    return d.slice(1).map((x, i) => [d[i]!, x - d[i]!]);
+  };
+
+  it('start short and widen, from every corner, wherever the ring’s own knots fall', () => {
+    const knots = at([0, 1, 1.05, 40, 80, 120, 199.9, 200]);
+    const corners = [
+      { s: 1 / 200, inward: 1 as const },
+      { s: 1.4 / 200, inward: 1 as const },
+      { s: 198 / 200, inward: -1 as const },
+    ];
+    const all = [...knots, ...gradedKnots(knots, corners, 200)];
+    for (const { s, inward } of corners)
+      for (const [from, span] of spansFrom(all, s, inward))
+        expect(span).toBeLessThanOrEqual(Math.max(PANELS.endSpan, from) * (1 + 1e-9));
+  });
+
+  it('are left alone where they already are', () => {
+    const knots = at([0, 0.2, 0.4, 0.7, 1.3, 2.5, 5, 10, 20, 40, 80, 120, 200]);
+    expect(gradedKnots(knots, [{ s: 0, inward: 1 }], 200)).toEqual([]);
+  });
 });

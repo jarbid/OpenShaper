@@ -120,6 +120,59 @@ export function alongAt(a: Along, x: number, out: Float64Array, d1?: Float64Arra
 }
 
 /**
+ * One scalar's blend at `x`, read where it is needed: `value(k)` gives it at station `k`, and only the
+ * stations the interval's slopes reach (two before it to three after) are asked for. The arithmetic is
+ * {@link quinticAlong}'s and {@link alongAt}'s, term for term, so the number is theirs.
+ */
+export function alongOne(xs: Float64Array, value: (k: number) => number, x: number): number {
+  const n = xs.length;
+  if (n === 1 || x <= xs[0]!) return value(0);
+  if (x >= xs[n - 1]!) return value(n - 1);
+  const lo = stationSpan(xs, x, 0);
+  // the stations lo - 2 .. lo + 3 at [0 .. 5]; those that do not exist are never read
+  const v = ONE_V;
+  for (let k = Math.max(0, lo - 2); k <= Math.min(n - 1, lo + 3); k++) v[k - lo + 2] = value(k);
+  const h = (i: number): number => xs[i + 1]! - xs[i]!;
+  const delta = (i: number): number => (v[i + 3 - lo]! - v[i + 2 - lo]!) / h(i);
+  const slope = (i: number): number => {
+    if (i <= 0 || i + 1 >= n) return 0;
+    const l = delta(i - 1);
+    const r = delta(i);
+    if (!(l * r > 0)) return 0;
+    const w1 = 2 * h(i) + h(i - 1);
+    const w2 = h(i) + 2 * h(i - 1);
+    return (w1 + w2) / (w1 / l + w2 / r);
+  };
+  const dl = slope(lo - 1);
+  const d0 = slope(lo);
+  const d1 = slope(lo + 1);
+  const dr = slope(lo + 2);
+  const second = (i: number, before: number, at: number, after: number): number => {
+    if (i <= 0 || i + 1 >= n) return 0;
+    const left = (-6 * delta(i - 1) + 2 * before + 4 * at) / h(i - 1);
+    const right = (6 * delta(i) - 4 * at - 2 * after) / h(i);
+    return left * right > 0 ? Math.sign(left) * Math.min(Math.abs(left), Math.abs(right)) : 0;
+  };
+  const H = xs[lo + 1]! - xs[lo]!;
+  const t = (x - xs[lo]!) / H;
+  const y0 = v[2]!;
+  const y1 = v[3]!;
+  const s0 = d0 * H;
+  const s1 = d1 * H;
+  const D0 = second(lo, dl, d0, d1) * H * H;
+  const D1 = second(lo + 1, d0, d1, dr) * H * H;
+  const r0 = y1 - y0 - s0 - D0 / 2;
+  const r1 = s1 - s0 - D0;
+  const r2 = D1 - D0;
+  const c3 = 10 * r0 - 4 * r1 + r2 / 2;
+  const c4 = -15 * r0 + 7 * r1 - r2;
+  const c5 = 6 * r0 - 3 * r1 + r2 / 2;
+  return y0 + t * (s0 + t * (D0 / 2 + t * (c3 + t * (c4 + t * c5))));
+}
+// Scratch of `alongOne`: single-threaded use, written and read within the call.
+const ONE_V = new Float64Array(6);
+
+/**
  * The blend as polynomials, for a caller that evaluates a few of many scalars: for interval `i`
  * (from station `i` to `i + 1`) and scalar `k`, the quintic in `t = (x − xs[i]) / h` has
  * coefficients `c0 … c5` at `[(i·width + k)·6 …)`, so the value is

@@ -11,7 +11,7 @@ import type { NurbsSurface } from '@openshaper/geom';
 import type { RailsBoard } from '../trim/board';
 import { compileClean } from './build';
 import type { CleanParts, CompileCleanOptions } from './build';
-import { fillFolds, foldGrid, foldScan } from './folds';
+import { fillFolds, ringFold } from './folds';
 import type { Heights } from './heights';
 import { ringFaces, stretchesOf } from './ring';
 import type { Stretch, StretchKind } from './ring';
@@ -171,13 +171,11 @@ export function buildClean(
           `The ${F.which} folds over itself ${placeAt(r.at)}. A corner radius or a rail width there is too small for the outline.`,
         );
     }
-    const [rail] = stage('fold check', () =>
-      foldScan(ring.band, [{ name: 'ring', v0: 1, v1: 3, planSign: 0 }], foldGrid()),
-    );
-    if (rail!.flips > 0)
+    const railFold = stage('fold check', () => ringFold(ring.band));
+    if (!Number.isNaN(railFold))
       return refuse(
         'folded',
-        `The rail folds over itself ${placeAt(rail!.runs[0]![0])}. A corner radius or a rail width there is too small for the outline.`,
+        `The rail folds over itself ${placeAt(railFold)}. A corner radius or a rail width there is too small for the outline.`,
       );
     const seam = stage('seam check', () => readSeams(parts));
     const faces: CleanFace[] = [deck, bottom].map((F) => ({

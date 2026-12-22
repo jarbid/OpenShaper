@@ -125,6 +125,93 @@ export function surfaceDerivsH(
 }
 
 /**
+ * The first half of A3.6 for a whole row of a grid: the book's `temp` (the sum over `r`) at one `u`, for
+ * each control column whose offset is in `cols[0 .. nc)`, written to `T[to + k·stride + cols[c] ...]`. A
+ * column's sum does not depend on `v`, so every sample of the row reads the same one. The arithmetic and
+ * its order are {@link surfaceDerivsH}'s.
+ */
+export function surfaceRowTemp(
+  p: number,
+  d: number,
+  Nu: Float64Array,
+  nuo: number,
+  Pw: ReadonlyF64,
+  R: Int32Array,
+  ro: number,
+  cols: Int32Array,
+  co: number,
+  nc: number,
+  T: Float64Array,
+  to: number,
+  stride: number,
+): void {
+  const p1 = p + 1;
+  const du = d < p ? d : p;
+  for (let k = 0; k <= du; k++) {
+    for (let c = 0; c < nc; c++) {
+      const cs = cols[co + c]!;
+      let x = 0.0;
+      let y = 0.0;
+      let z = 0.0;
+      let w = 0.0;
+      for (let r = 0; r <= p; r++) {
+        const n = Nu[nuo + k * p1 + r]!;
+        const i = R[ro + r]! + cs;
+        x += n * Pw[i]!;
+        y += n * Pw[i + 1]!;
+        z += n * Pw[i + 2]!;
+        w += n * Pw[i + 3]!;
+      }
+      const t = to + k * stride + cs;
+      T[t] = x;
+      T[t + 1] = y;
+      T[t + 2] = z;
+      T[t + 3] = w;
+    }
+  }
+}
+
+/** The second half of A3.6 (the sum over `s`) from a row's {@link surfaceRowTemp}: `SKL` as {@link surfaceDerivsH} writes it. */
+export function surfaceDerivsFromRow(
+  p: number,
+  q: number,
+  d: number,
+  T: Float64Array,
+  to: number,
+  stride: number,
+  Nv: Float64Array,
+  nvo: number,
+  C: Int32Array,
+  co: number,
+  SKL: Float64Array,
+  so: number,
+): void {
+  const q1 = q + 1;
+  for (let k = 0; k <= d; k++) {
+    for (let l = 0; l <= d - k; l++) {
+      let x = 0.0;
+      let y = 0.0;
+      let z = 0.0;
+      let w = 0.0;
+      if (k <= p && l <= q)
+        for (let s = 0; s <= q; s++) {
+          const n = Nv[nvo + l * q1 + s]!;
+          const t = to + k * stride + C[co + s]!;
+          x += n * T[t]!;
+          y += n * T[t + 1]!;
+          z += n * T[t + 2]!;
+          w += n * T[t + 3]!;
+        }
+      const o = so + 4 * slot(k, l);
+      SKL[o] = x;
+      SKL[o + 1] = y;
+      SKL[o + 2] = z;
+      SKL[o + 3] = w;
+    }
+  }
+}
+
+/**
  * A4.4 RatSurfaceDerivs: from the homogeneous derivatives `H[ho + 4·slot …]`
  * (`Aders[k][l]` = the first three values, `wders[k][l]` = the fourth), the
  * Euclidean derivatives for `k + l ≤ d` (d ≤ 2), written to

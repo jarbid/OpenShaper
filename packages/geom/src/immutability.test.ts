@@ -205,6 +205,7 @@ import {
   tessellateBrep,
   transformBrep,
   writeStep,
+  unprovenRegular,
 } from './index';
 import type {
   Affine2,
@@ -318,6 +319,12 @@ function cases(seed: number): Case[] {
     countU: 4,
     countV: 4,
     weightRange,
+  });
+  /** The same net with every weight 1, for what takes polynomial surfaces only. */
+  const polynomialS = surfaceFromHomogeneous({
+    u: clampedS.u,
+    v: clampedS.v,
+    cw: clampedS.cw.map((x, i) => (i % 4 === 3 ? 1 : x)),
   });
   const [su0, su1] = S.u.domain;
   const [sv0, sv1] = S.v.domain;
@@ -951,6 +958,11 @@ function cases(seed: number): Case[] {
       inputs: [S],
       run: () => insertKnotSurface(S, 'u', u),
       frozen: same,
+    },
+    {
+      name: 'unprovenRegular',
+      inputs: [polynomialS],
+      run: () => unprovenRegular(polynomialS),
     },
     {
       name: 'refineKnotsSurface',

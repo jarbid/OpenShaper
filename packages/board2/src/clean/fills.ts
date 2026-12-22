@@ -48,6 +48,7 @@ import {
 } from '@openshaper/geom';
 import type {
   ClampedBasis,
+  CurveConstraint,
   DofRule,
   LinearConstraint,
   NurbsCurve,
@@ -74,6 +75,12 @@ export const FILL_BLEND = 6;
 export const FILL_REFINE = { nose: 4, tail: 2 } as const;
 export const FILL_REFINE_REACH = 3;
 
+/**
+ * The distance (cm of outline) over which a panel eases from the ring's slope at its ends to the authored
+ * panel's own (`HeightsOptions.ease`; docs/design/clean-speed.md, section 3).
+ */
+export const FILL_EASE = 2;
+
 /** Samples per span of the u basis at which a row's height law is read (even: fitted, odd: held out). */
 export const FILL_LAW_SAMPLES = 8;
 
@@ -93,6 +100,15 @@ export interface FillOptions {
   readonly lam?: 'median' | 'column' | number;
   /** The half outline's length (cm): s to cm for the blends. */
   readonly halfLength: number;
+  /** Whether the row laws' errors are read, on samples held out of their fits as well (default true); the fill is the same. */
+  readonly audit?: boolean;
+  /**
+   * Whether what runs along the rows (the plan's end blends and the height laws) has no knot that leaves it a
+   * sliver of a span at an end ({@link withoutSlivers}), and the laws are held to the authored panel's height
+   * and slope there (default: neither). The panel's corner cuts the ring's knots wherever it falls, and a
+   * curve free to bend inside a sliver kinks there.
+   */
+  readonly clearEnds?: boolean;
   /** Measurement switches (stage 1b premises); omitted, the design. */
   readonly study?: FillStudy;
 }
@@ -107,6 +123,8 @@ export interface FillStudy {
    * point at which the fill's own foot heads -135 degrees and the tail edge is the notch chain. Omitted: today's.
    */
   readonly tailCorner?: number;
+  /** Both fill corners' s on K (corners.ts), in place of the outline's 45-degree points. Omitted: those. */
+  readonly corners?: readonly [number, number];
   /** The tail end blend's reach (cm), `blend`'s (or `FILL_BLEND`) if omitted: 3 notch depths on a notched tail. */
   readonly tailBlend?: number;
   /** `'plan'`: the net is the plan map's exact controls with the authored height, no ties; `'w'`: every column from the column solve with the w-ties (no u-ties, no corner blocks); `'wu'`: the design without the corner blocks; `'all'`: the design. */
@@ -168,6 +186,26 @@ const median = (xs: ArrayLike<number>): number => {
 /** The C2 step: 1 at t <= 0, 0 at t >= 1 (the quintic smoothstep, reversed). */
 const step = (t: number): number =>
   t <= 0 ? 1 : t >= 1 ? 0 : 1 - t * t * t * (10 - 15 * t + 6 * t * t);
+
+/** A first or last span shorter than this share of its neighbour is a sliver. */
+const SLIVER = 1 / 3;
+
+/** A clamped cubic knot vector less the interior knots that leave a sliver at either end. */
+export function withoutSlivers(knots: ArrayLike<number>): number[] {
+  const all = Array.from(knots);
+  const [a, b] = [all[0]!, all[all.length - 1]!];
+  const inner = all.slice(4, -4);
+  while (inner.length > 1 && inner[0]! - a < SLIVER * (inner[1]! - inner[0]!)) inner.shift();
+  while (inner.length > 1 && b - inner.at(-1)! < SLIVER * (inner.at(-1)! - inner.at(-2)!))
+    inner.pop();
+  return [a, a, a, a, ...inner, b, b, b, b];
+}
+
+/** The knots of `all` that `some`, taken from it, lacks. */
+function knotsMissing(all: ArrayLike<number>, some: readonly number[]): number[] {
+  const kept = new Set(some);
+  return Array.from(all).filter((k) => !kept.has(k));
+}
 
 /** The fill corners: s of the first and the last 45-degree point of the outline's inward normal. */
 export function fillCorners(O: NurbsCurve<2>): [number, number] {
@@ -325,7 +363,8 @@ function refinedTo(points: Float64Array, from: number[], to: ClampedBasis): Floa
  * deck or tuck foot, with the outline `O` for the corners (module comment).
  */
 export function fillOf(band: NurbsSurface, O: NurbsCurve<2>, o: FillOptions): Fill {
-  const [sN, sTOutline] = fillCorners(O);
+  const own = o.study?.corners;
+  const [sN, sTOutline] = own ?? fillCorners(O);
   const sT = o.study?.tailCorner ?? sTOutline;
   const end = o.which === 'deck' ? 'start' : 'end';
   const sigma = o.which === 'deck' ? -1 : 1;
@@ -402,8 +441,20 @@ export function fillOf(band: NurbsSurface, O: NurbsCurve<2>, o: FillOptions): Fi
   const ties = st.ties ?? 'all';
   const order = st.tangentRow1 === true ? 1 : (st.order ?? 2);
   const blendAt = (ds: number, r: number): number => (r > 0 ? step((ds * o.halfLength) / r) : 0);
-  const alpha = Float64Array.from({ length: nu }, (_, i) => blendAt(sT - greville(i), tailReach));
-  const beta = Float64Array.from({ length: nu }, (_, i) => blendAt(greville(i) - sN, reach));
+  // what runs along the rows (the blends here, the height laws below) lives on these knots, then takes U's
+  const smooth = clampedBasis(3, o.clearEnds === true ? withoutSlivers(U.knots) : U.knots);
+  const dropped = knotsMissing(U.knots, Array.from(smooth.knots));
+  const alongRows = (f: (s: number) => number): Float64Array => {
+    const c = Float64Array.from({ length: smooth.count }, (_, i) => {
+      const k = smooth.knots;
+      return f((k[i + 1]! + k[i + 2]! + k[i + 3]!) / 3);
+    });
+    if (dropped.length === 0) return c;
+    const r = refineKnots(makeCurve({ dim: 1, basis: smooth, points: c }), dropped);
+    return Float64Array.from({ length: nu }, (_, i) => r.cw[2 * i]! / r.cw[2 * i + 1]!);
+  };
+  const alpha = alongRows((s) => blendAt(sT - s, tailReach));
+  const beta = alongRows((s) => blendAt(s - sN, reach));
   const cT = makeCurve({ dim: 3, basis: W, points: Ct });
   const cN = makeCurve({ dim: 3, basis: W, points: Cn });
   const coons = (i: number, w: number): [number, number] => {
@@ -436,35 +487,55 @@ export function fillOf(band: NurbsSurface, O: NurbsCurve<2>, o: FillOptions): Fi
       for (let q = 0; q < FILL_LAW_SAMPLES; q++) params.push(a + ((b - a) * q) / FILL_LAW_SAMPLES);
   }
   params.push(sT);
-  let lawHeld = 0;
-  let lawFit = 0;
+  const audit = o.audit ?? true;
+  /** The fit's own samples: every other one, and the last. */
+  const fitted = (k: number): boolean => k % 2 === 0 || k === params.length - 1;
+  const fit = params.filter((_, k) => fitted(k));
+  let lawHeld = audit ? 0 : NaN;
+  let lawFit = audit ? 0 : NaN;
   const zRows = plusRows.map((w) => {
     const plan = makeCurve({
       dim: 2,
       basis: U,
       points: Float64Array.from(Array.from({ length: nu }, (_, i) => coons(i, w)).flat()),
     });
-    const z = params.map((s) => {
+    const heightAt = (s: number): number => {
       const p = curvePoint(plan, s);
       return o.height(p.x, p.y);
-    });
-    const fit = params.filter((_, k) => k % 2 === 0 || k === params.length - 1);
-    const zf = z.filter((_, k) => k % 2 === 0 || k === params.length - 1);
-    const r = approximateCurve(zf, 1, {
+    };
+    // the slope along the row at an end: a one-sided difference inward with a Richardson step
+    const slopeAt = (s: number, inward: 1 | -1): number => {
+      const e = (inward * GUARD.gradientStep) / o.halfLength;
+      const d = (h: number): number => (heightAt(s + h) - heightAt(s)) / h;
+      return 2 * d(e / 2) - d(e);
+    };
+    const constraints: CurveConstraint<1>[] =
+      o.clearEnds === true
+        ? (
+            [
+              [sN, 1],
+              [sT, -1],
+            ] as const
+          ).flatMap(([t, inward]) => [
+            { kind: 'point' as const, t, value: heightAt(t) },
+            { kind: 'derivative' as const, t, order: 1 as const, value: slopeAt(t, inward) },
+          ])
+        : [];
+    const r = approximateCurve(fit.map(heightAt), 1, {
+      constraints,
       params: fit,
-      knots: U.knots,
+      knots: smooth.knots,
       fairness: { bend: LAW_BEND },
     });
     if (!r.ok) throw new Error(`fillOf: row law: ${r.issues.map((i) => i.message).join('; ')}`);
-    params.forEach((s, k) => {
-      const e = Math.abs((curvePoint(r.value.curve, s) as number) - z[k]!);
-      if (k % 2 === 0 || k === params.length - 1) lawFit = Math.max(lawFit, e);
-      else lawHeld = Math.max(lawHeld, e);
-    });
-    return Float64Array.from(
-      { length: nu },
-      (_, i) => r.value.curve.cw[2 * i]! / r.value.curve.cw[2 * i + 1]!,
-    );
+    const curve = dropped.length > 0 ? refineKnots(r.value.curve, dropped) : r.value.curve;
+    if (audit)
+      params.forEach((s, k) => {
+        const e = Math.abs((curvePoint(curve, s) as number) - heightAt(s));
+        if (fitted(k)) lawFit = Math.max(lawFit, e);
+        else lawHeld = Math.max(lawHeld, e);
+      });
+    return Float64Array.from({ length: nu }, (_, i) => curve.cw[2 * i]! / curve.cw[2 * i + 1]!);
   });
 
   // the ratios: each column's natural one (the fill's chord to its first row over its w, over the ring's plan speed)

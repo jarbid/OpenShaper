@@ -5,8 +5,11 @@
  * normals point more than 90 degrees apart. On a panel, which is a height field over the plan, the plan
  * Jacobian must also keep one sign. Samples where `|Su x Sv|` is below `FOLD.pole` (a pole) are skipped
  * and counted.
+ *
+ * {@link fillFolds} and {@link ringFold} first prove what they can (geom's `regular.ts`) and sample only the
+ * rest (docs/design/clean-speed.md).
  */
-import { createScratch, surfaceEvalGridInto } from '@openshaper/geom';
+import { createScratch, surfaceEvalGridInto, unprovenRegular } from '@openshaper/geom';
 import type { NurbsSurface } from '@openshaper/geom';
 import { CLEAN_BUDGET, FOLD } from './budget';
 
@@ -176,7 +179,32 @@ function fillGrid(a: number, b: number, n = 2000): Float64Array {
   return Float64Array.from([...g].sort((x, y) => x - y));
 }
 
-/** The fold test over a whole fill, u in [sN, sT] and w in [0, 1]; `halfLength` (cm) turns s into distance. */
+/**
+ * The runs of `us` the fold test still has to sample: those inside the u of a box where `S` is not proved
+ * regular (geom's `unprovenRegular`). Everywhere else the proof covers every point, not the samples only.
+ */
+function openRuns(
+  S: NurbsSurface,
+  us: Float64Array,
+  o: Parameters<typeof unprovenRegular>[1],
+): Float64Array[] {
+  const spans = unprovenRegular(S, o)
+    .map((b): [number, number] => [b.u0, b.u1])
+    .sort((a, b) => a[0] - b[0]);
+  const merged: [number, number][] = [];
+  for (const [a, b] of spans) {
+    const last = merged[merged.length - 1];
+    if (last !== undefined && a <= last[1]) last[1] = Math.max(last[1], b);
+    else merged.push([a, b]);
+  }
+  return merged.map(([a, b]) => us.filter((u) => u >= a && u <= b)).filter((r) => r.length > 0);
+}
+
+/**
+ * The fold test over a whole fill, u in [sN, sT] and w in [0, 1]; `halfLength` (cm) turns s into distance.
+ * A fill is a height field, so it is proved against the vertical, and only what is left (the four corners,
+ * where the plan map is singular, and anything folded) is sampled.
+ */
 export function fillFolds(
   S: NurbsSurface,
   sN: number,
@@ -184,17 +212,32 @@ export function fillFolds(
   halfLength: number,
   planSign: -1 | 1,
 ): FillFolds {
-  const us = fillGrid(sN, sT);
   const inCorner = (u: number): boolean =>
     Math.min(u - sN, sT - u) * halfLength < CLEAN_BUDGET.cornerZone;
   const range: FoldRange = { name: 'fill', v0: 0, v1: 1, planSign };
-  const [corner] = foldScan(S, [range], us.filter(inCorner));
-  const [body] = foldScan(
-    S,
-    [range],
-    us.filter((u) => !inCorner(u)),
-  );
-  const folds = body!.flips + body!.planWrong + corner!.planWrong;
-  const first = body!.runs[0] ?? (corner!.planWrong > 0 ? corner!.runs[0] : undefined);
-  return { folds, cornerFlips: corner!.flips, at: first?.[0] ?? NaN };
+  let folds = 0;
+  let cornerFlips = 0;
+  let at = NaN;
+  for (const us of openRuns(S, fillGrid(sN, sT), { direction: { x: 0, y: 0, z: planSign } })) {
+    const [corner] = foldScan(S, [range], us.filter(inCorner));
+    const [body] = foldScan(
+      S,
+      [range],
+      us.filter((u) => !inCorner(u)),
+    );
+    folds += body!.flips + body!.planWrong + corner!.planWrong;
+    cornerFlips += corner!.flips;
+    if (Number.isNaN(at))
+      at = (body!.runs[0] ?? (corner!.planWrong > 0 ? corner!.runs[0] : undefined))?.[0] ?? NaN;
+  }
+  return { folds, cornerFlips, at };
+}
+
+/** The fold test over the rail ring, v in [1, 3]: the first folded place's s, or NaN where there is none. */
+export function ringFold(band: NurbsSurface): number {
+  for (const us of openRuns(band, foldGrid(), {})) {
+    const [r] = foldScan(band, [{ name: 'ring', v0: 1, v1: 3, planSign: 0 }], us);
+    if (r!.flips > 0) return r!.runs[0]![0];
+  }
+  return NaN;
 }

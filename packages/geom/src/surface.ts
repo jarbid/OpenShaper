@@ -29,7 +29,13 @@ import {
   spanOf,
 } from './basis';
 import type { BasisJSON } from './basis';
-import { polySurfaceDerivs, ratSurfaceDerivs, surfaceDerivsH } from './book/surface';
+import {
+  polySurfaceDerivs,
+  ratSurfaceDerivs,
+  surfaceDerivsFromRow,
+  surfaceDerivsH,
+  surfaceRowTemp,
+} from './book/surface';
 import {
   buildCw,
   checkAffine,
@@ -394,8 +400,8 @@ export function surfaceEvalInto(
  * search) into `out`, row-major: sample `(i, j)` starts at
  * `(i · vs.length + j) · stride`, stride 3, 9 or 18 as {@link surfaceEvalInto},
  * whose values it reproduces bit for bit (a `Float32Array` receives them
- * rounded). Separable: the v basis is computed once per `vs[j]` and the u basis
- * once per `us[i]` (design §9). Right-hand limits.
+ * rounded). Separable: the v basis is computed once per `vs[j]`, and the u basis and the
+ * control columns' sums over u once per `us[i]` (design §9). Right-hand limits.
  */
 export function surfaceEvalGridInto(
   s: NurbsSurface,
@@ -418,8 +424,11 @@ export function surfaceEvalGridInto(
   const q = bv.degree;
   const nb = (nDer + 1) * (q + 1);
   // The v bases and column offsets, in the scratch's growable buffers.
-  const G = growF64(impl, nv * nb);
-  const I = growI32(impl, nv * (q + 1));
+  const rowStride = bv.count * 4;
+  const oT = nv * nb;
+  const oC = nv * (q + 1);
+  const G = growF64(impl, oT + (nDer + 1) * rowStride);
+  const I = growI32(impl, oC + 2 * bv.count);
   const f = impl.f;
   let span = -1;
   for (let j = 0; j < nv; j++) {
@@ -429,32 +438,21 @@ export function surfaceEvalGridInto(
     for (let k = 0; k < nb; k++) G[j * nb + k] = f[impl.oNv + k]!;
     spanOffsets(bv, span, 4, I, j * (q + 1));
   }
-  const rowStride = bv.count * 4;
+  // the control columns the row's samples read
+  const oSeen = oC + bv.count;
+  I.fill(0, oSeen, oSeen + bv.count);
+  for (let k = 0; k < oC; k++) I[oSeen + I[k]! / 4] = 1;
+  let nc = 0;
+  for (let c = 0; c < bv.count; c++) if (I[oSeen + c] === 1) I[oC + nc++] = 4 * c;
   span = -1;
   for (let i = 0; i < nu; i++) {
     const u = sanitizeParam(bu, us[i]!);
     span = spanFromHint(bu, u, span);
     evalBasisInto(bu, u, span, nDer, impl, impl.oN, impl.oWin);
     spanOffsets(bu, span, rowStride, impl.iw, 0);
+    surfaceRowTemp(p, nDer, f, impl.oN, s.cw, impl.iw, 0, I, oC, nc, G, oT, rowStride);
     for (let j = 0; j < nv; j++) {
-      surfaceDerivsH(
-        p,
-        q,
-        nDer,
-        f,
-        impl.oN,
-        G,
-        j * nb,
-        s.cw,
-        impl.iw,
-        0,
-        I,
-        j * (q + 1),
-        f,
-        impl.oTmp,
-        f,
-        impl.oSw,
-      );
+      surfaceDerivsFromRow(p, q, nDer, G, oT, rowStride, G, j * nb, I, j * (q + 1), f, impl.oSw);
       if (s.rational) ratSurfaceDerivs(f, impl.oSw, nDer, f, impl.oS);
       else polySurfaceDerivs(f, impl.oSw, nDer, f, impl.oS);
       const o = (i * nv + j) * stride;

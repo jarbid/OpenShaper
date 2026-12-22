@@ -142,7 +142,7 @@ export function chainParamAtX(ch: CompiledChain, x: number, sLo: number, sHi: nu
   // The segment holding x: the first whose end reaches x.
   let k = Math.max(Math.floor(sLo), 0);
   const last = Math.min(Math.ceil(sHi), ch.segments) - 1;
-  while (k < last && px(c, 8 * k, 1) < x) k++;
+  while (k < last && c[8 * k + 6]! < x) k++;
   let tlo = k === Math.floor(sLo) ? sLo - k : 0;
   let thi = k + 1 >= sHi ? sHi - k : 1;
   tlo = Math.min(Math.max(tlo, 0), 1);
@@ -187,7 +187,14 @@ export function funcEval(ch: CompiledChain, x: number, out: Float64Array, o: num
   out[o + 1] = tmp[3]! / xs;
   out[o + 2] = (tmp[5]! * xs - tmp[3]! * xss) / (xs * xs * xs);
 }
-// Scratch of `funcEval`: single-threaded use, written and read within the call.
+
+/** z of a function chain at `x`: {@link funcEval}'s value alone. */
+export function funcValue(ch: CompiledChain, x: number): number {
+  chainEval(ch, chainParamAtX(ch, x, 0, ch.segments), 0, TMP, 0);
+  return TMP[1]!;
+}
+
+// Scratch of `funcEval` and `funcValue`: single-threaded use, written and read within the call.
 const TMP = new Float64Array(6);
 
 /** x range of a chain: its first and last knot. */

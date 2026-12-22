@@ -101,12 +101,16 @@ export function envCholFactor(e: Envelope, pivotRel: number): number {
  */
 export function envCholSolve(e: Envelope, b: Float64Array, start = 0): void {
   const { n, first, off, a } = e;
+  // the last non-zero of the solution so far: a row whose envelope starts past it has nothing to subtract
+  let filled = -1;
   for (let i = start; i < n; i++) {
     const fi = first[i]!;
+    if (fi > filled && b[i] === 0) continue;
     const oi = off[i]! - fi;
     let s = b[i]!;
     for (let k = fi > start ? fi : start; k < i; k++) s -= a[oi + k]! * b[k]!;
     b[i] = s / a[oi + i]!;
+    filled = i;
   }
   for (let i = n - 1; i >= 0; i--) {
     const fi = first[i]!;
