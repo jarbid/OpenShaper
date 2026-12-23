@@ -161,21 +161,35 @@ describe('an outline read by its length', () => {
     );
   });
 
-  it('is walked at even places with the lengths they are at', () => {
-    const plan = planOf(SWALLOW, L);
+  it.each([
+    ['a swallow', SWALLOW],
+    ['a round board', ROUND_BOARD],
+  ])('is walked in steps of the size asked for, with the lengths its places are at: %s', (_, o) => {
+    const plan = planOf(o, L);
     for (const q of plan.segments) {
-      let n = 0;
-      let before = -1;
-      q.walk(200, (l, p) => {
+      let before: number | null = null;
+      q.walk(0.7, (l, p) => {
         const e = at(plan, Math.min(l, q.l1));
-        expect(l).toBeGreaterThan(before);
         expect(Math.hypot(p.x - e.x, p.y - e.y)).toBeLessThanOrEqual(1e-8);
+        if (before === null) expect(l).toBe(q.l0);
+        else {
+          expect(l).toBeGreaterThan(before);
+          expect(l - before).toBeLessThan(0.9);
+        }
         before = l;
-        n++;
       });
-      expect(n).toBe(201);
       expect(before).toBe(q.l1);
     }
+  });
+
+  it('is walked over its knots: every stored point of a round board', () => {
+    const [q] = planOf(ROUND_BOARD, L).segments;
+    const places: PlanPoint[] = [];
+    q!.walk(0.7, (_, p) => places.push({ ...p }));
+    for (const p of ROUND_BOARD.points)
+      expect(Math.min(...places.map((e) => Math.hypot(e.x - p.at * L, e.y - p.out)))).toBeLessThan(
+        1e-9,
+      );
   });
 });
 

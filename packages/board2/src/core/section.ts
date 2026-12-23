@@ -17,8 +17,7 @@ import { CURVES } from '../clean/budget';
 import { alongBoard, readerOf } from './curve';
 import type { Reader } from './curve';
 import type { HeightAt, PanelName } from './heights';
-import { planPoint } from './outline';
-import type { Plan } from './outline';
+import type { PlanPoint } from './outline';
 import { placeOf, Refused } from './refuse';
 import { narrowed } from './room';
 import type { RailCurves } from './types';
@@ -61,11 +60,15 @@ export interface RailSection {
   readonly change: Float64Array | null;
 }
 
+/** A place of the outline, and the room a rail has there, cm (room.ts). */
+export interface RailPlace extends Readonly<PlanPoint> {
+  readonly room: number;
+}
+
 /** What the sections of a board are made from. */
 export interface SectionSource {
-  readonly plan: Plan;
-  /** The room at a place along the outline, cm (room.ts). */
-  readonly room: (l: number) => number;
+  /** The outline at the share s of its length. */
+  readonly place: (s: number) => RailPlace;
   readonly heights: Readonly<Record<PanelName, HeightAt>>;
   readonly rail: Readonly<Record<keyof RailCurves, Reader>>;
   /** How hard the rail's join with each panel is at x, 0 to 1 (edges.ts). */
@@ -148,25 +151,22 @@ function hardened(q: Quarter, h: number): Quarter {
 
 /** The section at the share s of the half outline, from the nose. */
 export function sectionsOf(src: SectionSource): (s: number) => RailSection {
-  const p = planPoint();
   const d = new Float64Array(3);
   const at = (name: keyof RailCurves, x: number): number => {
     src.rail[name](x, d);
     return d[0]!;
   };
   /** A panel's side of the section, `width` in from the outline: its edge, and its slope carried on to the outline. */
-  const side = (which: PanelName, width: number) => {
+  const side = (p: RailPlace, which: PanelName, width: number) => {
     src.heights[which](p.x - width * p.ty, p.y + width * p.tx, d);
     const edge = d[0]!;
     return { width, edge, corner: edge + width * (d[1]! * p.ty - d[2]! * p.tx) };
   };
   return (s) => {
-    const l = s * src.plan.length;
-    src.plan.at(l, p);
-    const { x } = p;
-    const room = src.room(l);
-    const deck = side('deck', narrowed(at('band', x), room));
-    const bottom = side('bottom', narrowed(at('tuck', x), room));
+    const p = src.place(s);
+    const { x, room } = p;
+    const deck = side(p, 'deck', narrowed(at('band', x), room));
+    const bottom = side(p, 'bottom', narrowed(at('tuck', x), room));
     if (!(deck.edge > bottom.edge && deck.corner > bottom.corner))
       throw new Refused(
         'heights',

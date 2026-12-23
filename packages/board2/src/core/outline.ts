@@ -9,8 +9,6 @@
  */
 import {
   arcLengthTable,
-  createScratch,
-  curveEvalInto,
   DEFAULT_TOLERANCES,
   gaussLegendre,
   lengthAtParam,
@@ -19,7 +17,7 @@ import {
 import type { ClampedCurve } from '@openshaper/geom';
 import { CURVES_LIMITS } from '../clean/budget';
 import type { Stretch, StretchKind } from '../clean/faces';
-import { planThrough, turnsOf } from './curve';
+import { breaksOf, planThrough, readerOf, turnsOf } from './curve';
 import { placeOf, Refused } from './refuse';
 import type { OutlineCurve, OutlinePart } from './types';
 
@@ -38,8 +36,11 @@ export interface PlanSegment {
   readonly l0: number;
   readonly l1: number;
   at(l: number, out: PlanPoint): void;
-  /** Visits `steps + 1` places spread over it, both its ends among them. */
-  walk(steps: number, visit: (l: number, p: Readonly<PlanPoint>) => void): void;
+  /**
+   * Visits places about `step` cm apart, among them both ends and every knot between: a spline's curvature may peak
+   * there and nowhere near it.
+   */
+  walk(step: number, visit: (l: number, p: Readonly<PlanPoint>) => void): void;
 }
 
 export interface Plan {
@@ -73,15 +74,17 @@ interface Piece {
   readonly part: OutlinePart;
   readonly curve: ClampedCurve<2>;
   readonly at: (t: number) => Frame;
+  /** How fast it runs over its parameter at t. */
+  readonly speed: (t: number) => number;
   from: number;
   to: number;
 }
 
 function pieceOf(part: OutlinePart, curve: ClampedCurve<2>): Piece {
-  const sc = createScratch({ maxDegree: 3, maxDerivs: 2 });
+  const read = readerOf(curve);
   const d = new Float64Array(6);
   const at = (t: number): Frame => {
-    curveEvalInto(curve, t, 2, d, 0, sc);
+    read(t, d);
     const v = Math.hypot(d[2]!, d[3]!);
     return {
       x: d[0]!,
@@ -92,8 +95,12 @@ function pieceOf(part: OutlinePart, curve: ClampedCurve<2>): Piece {
       v,
     };
   };
+  const speed = (t: number): number => {
+    read(t, d);
+    return Math.hypot(d[2]!, d[3]!);
+  };
   const [from, to] = curve.basis.domain;
-  return { part, curve, at, from, to };
+  return { part, curve, at, speed, from, to };
 }
 
 /** A round corner: its circle, and which way it turns (1 toward the board, -1 away from it). */
@@ -207,6 +214,11 @@ function roundTip(P: Piece, end: 'nose' | 'tail', r: number): Circle {
   return { ...circleAt(P.at(at[0]!), r, turn), cy: 0 };
 }
 
+/** Fewest steps over an arc or between two knots, however near they are. */
+const LEAST_STEPS = 8;
+const stepsOver = (length: number, step: number): number =>
+  Math.max(LEAST_STEPS, Math.ceil(length / step));
+
 /** The arc of `c` between two headings, starting at `l0`. */
 function arcSegment(
   kind: StretchKind,
@@ -232,10 +244,11 @@ function arcSegment(
     l0,
     l1,
     at,
-    walk(steps, visit) {
+    walk(step, visit) {
       const p = planPoint();
-      for (let i = 0; i <= steps; i++) {
-        const l = i === steps ? l1 : l0 + ((l1 - l0) * i) / steps;
+      const n = stepsOver(l1 - l0, step);
+      for (let i = 0; i <= n; i++) {
+        const l = i === n ? l1 : l0 + ((l1 - l0) * i) / n;
         at(l, p);
         visit(l, p);
       }
@@ -244,7 +257,7 @@ function arcSegment(
 }
 
 const KIND: Record<OutlinePart, StretchKind> = { tail: 'wall', rail: 'rail', nose: 'nose' };
-/** Gauss points for the length of a step along a piece: a step is a small part of a span, whose speed is smooth. */
+/** Gauss points for the length of a step between two knots, where the speed is smooth. */
 const STEP = gaussLegendre(3);
 
 /** What is left of a piece, starting at `l0`. */
@@ -268,16 +281,21 @@ function pieceSegment(P: Piece, l0: number): PlanSegment {
       const t = l <= l0 ? P.from : l >= l1 ? P.to : paramAtLength(P.curve, table, s0 + l - l0);
       put(P.at(Math.min(P.to, Math.max(P.from, t))), out);
     },
-    walk(steps, visit) {
-      const h = (P.to - P.from) / steps;
-      let l = l0;
+    walk(step, visit) {
       visit(l0, P.at(P.from));
-      for (let i = 0; i < steps; i++) {
-        const mid = P.from + (i + 0.5) * h;
-        for (let q = 0; q < STEP.nodes.length; q++)
-          l += 0.5 * h * STEP.weights[q]! * P.at(mid + 0.5 * h * STEP.nodes[q]!).v;
-        if (i === steps - 1) visit(l1, P.at(P.to));
-        else visit(l, P.at(P.from + (i + 1) * h));
+      let [a, l] = [P.from, l0];
+      for (const b of [...breaksOf(P.curve.basis).filter((t) => t > P.from && t < P.to), P.to]) {
+        const end = b === P.to ? l1 : l0 + lengthAtParam(P.curve, table, b) - s0;
+        const n = stepsOver(end - l, step);
+        const half = (b - a) / (2 * n);
+        for (let i = 1; i < n; i++) {
+          const mid = a + (2 * i - 1) * half;
+          for (let q = 0; q < STEP.nodes.length; q++)
+            l += half * STEP.weights[q]! * P.speed(mid + half * STEP.nodes[q]!);
+          visit(l, P.at(a + 2 * i * half));
+        }
+        visit(end, P.at(b));
+        [a, l] = [b, end];
       }
     },
   };

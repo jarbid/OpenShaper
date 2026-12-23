@@ -28,16 +28,6 @@ import type { RailSection } from './section';
 /** The rail's exact section at s. */
 export type SectionAt = (s: number) => RailSection;
 
-/** The same, each worked out once. */
-export function kept(sectionAt: SectionAt): SectionAt {
-  const all = new Map<number, RailSection>();
-  return (s) => {
-    const have = all.get(s) ?? sectionAt(s);
-    all.set(s, have);
-    return have;
-  };
-}
-
 /** Splines on one set of knots along the outline: control values from the values at `stations`. */
 export interface AlongOutline {
   readonly stations: readonly number[];

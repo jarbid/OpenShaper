@@ -1,6 +1,6 @@
 # The stored board, direct editing and hard edges (design, 2026-12-23)
 
-Status: approved by the owner on 2026-12-23 (C1 to C3, the Longboard's edge, and where the deck is edited). **C1 and C2 are built**, in `packages/board2/src/core/`: a stored board to its surface, hard edges included. No editor uses it yet. Sections 2 to 4 say what it does; 3.6 and the end of 4 say what changed since the approval. It covers step 2 of `engine-requirements.md` 2, and the owner's answers there are its brief. Tags: **M** measured (3.4 says which numbers committed code gives; the rest came from throwaway scripts), **A** argued, **P** proposal. Lengths in cm unless stated.
+Status: approved by the owner on 2026-12-23 (C1 to C3, the Longboard's edge, and where the deck is edited). **C1, C2 and C3 are built**, in `packages/board2/src/core/`: a stored board to its surface, hard edges included, fast enough to follow a drag. No editor uses it yet. Sections 2 to 4 say what it does; 3.6 and the end of 4 say what changed since the approval. It covers step 2 of `engine-requirements.md` 2, and the owner's answers there are its brief. Tags: **M** measured (3.4 says which numbers committed code gives; the rest came from throwaway scripts), **A** argued, **P** proposal. Lengths in cm unless stated.
 
 ## 1. In plain words
 
@@ -98,7 +98,11 @@ The surface is as before the rail ring and two panels, each one untrimmed cubic 
 
 **The knots.** K starts at the outline's joints, with spans of at most 16. The surface is compared with the exact shape between its stations, square to itself, and each span that is off by more than the limit is halved: 0.001 for the ring, 0.002 for the panels, whose edge is the ring's. A panel's span is also halved where its seam is over 0.05 degrees. A span is halved at most eight times; a board that needs more is refused, with the place. Limits are never widened to let a board through.
 
-**During a drag** the knots are held and only the numbers are solved again. An edge's own are held as places between its posts (section 4).
+**During a drag** the knots are held and only the numbers are solved again. An edge's own are held as places between its posts (section 4). What a step leaves as it was is taken over from the step before: the bottom while the deck is dragged, both panels while an edge is, and everything that follows from the outline unless the outline changes. The numbers are the same to the last bit as without that (tested).
+
+**A step of a drag is not checked** for folds, joins or a deck that meets the bottom. A fold may show for a moment, and a step may be drawn of a board that is refused when it is let go of; then the last good board comes back, with the reason. On release the board is always built afresh, checked, and drawn in full. Nothing is stored, measured or exported from a step.
+
+**The room is sampled** every 0.2 along the outline, with a sample at every knot, where the outline's curvature can peak. Over 325 outlines, the gallery's and others changed at random, the rail's widths are then within 0.0012 mm of a sampling sixteen times finer on 95 of 100, and 0.015 mm at worst (M). C1 sampled every 0.05 without the knots and was up to 0.05 mm off.
 
 ### 3.2 Continuity, and the special places
 
@@ -140,19 +144,39 @@ All are inside the limits (3 at most, 95% within 1). With curves kept to 0.6 mm 
 
 **Waviness.** Swings of curvature were counted along five lines of the ring and six of the panels, on six boards, away from the corners. At the limits above, the surface has the same number as the stored curves on 64 of 66 lines, one more on one and one fewer on the other. At 0.005, the limit first approved, more lines gained swings; that is why the limits are tighter. Against today's preview 32 lines are calmer, 22 the same and 12 wavier. Those 12 are as wavy as the curves they came from, whose points a script placed. (Counted, like the times below, by a script that is not committed, on the committed engine.)
 
-**Time**, on this machine, five boards:
+**Time**, on this machine (a 2.1 GHz server processor), five boards with a hard tail:
 
-| Step                                               | ms          |
-| -------------------------------------------------- | ----------- |
-| A whole build, knots chosen                        | 113 to 171  |
-| The same board in today's preview engine           | 490 to 1170 |
-| A rebuild with the knots held, as in a drag        | 55 to 90    |
-| of it: the ring                                    | 2 to 3      |
-| the two panels                                     | 9 to 17     |
-| the room, only needed when the outline changes     | 14 to 23    |
-| the checks before and after (folds, joins, ranges) | 28 to 47    |
-| A hard tail on top of a whole build                | 9 to 14     |
-| of a rebuild with the knots held                   | 1           |
+| Step                                               | ms        | Before C3   |
+| -------------------------------------------------- | --------- | ----------- |
+| A whole build, knots chosen, all checks            | 80 to 115 | 113 to 171  |
+| The same board in today's preview engine           |           | 490 to 1170 |
+| A step of a drag, solved and meshed, at the median | 7 to 17   | 95 to 190   |
+| of it: the ring                                    | 1 to 2    | 2 to 3      |
+| the two panels                                     | 0 to 6    | 9 to 17     |
+| the room, only when the outline changes            | 1 to 2    | 14 to 23    |
+| the hard edge                                      | 1         | 1           |
+| the triangles                                      | 2 to 4    | 36 to 83    |
+| A step whose knots are all chosen again            | 60 to 98  |             |
+
+**In a browser**, the pointer moving once a frame, from each move to its triangles being on the page, ms. Six things are dragged on each of the five boards; the engine is in a worker and a board that a newer one overtakes is skipped. Three runs at full speed, one slowed four times:
+
+| Dragged                  | Half     | 95%      | 99%      | Slowed: half | Slowed: 99% |
+| ------------------------ | -------- | -------- | -------- | ------------ | ----------- |
+| The deck line            | 9 to 11  | 16 to 20 | 20 to 25 | 38           | 75          |
+| The lift of the tail     | 11 to 12 | 21 to 26 | 28 to 35 | 46           | 119         |
+| A line beside the centre | 9 to 10  | 13 to 18 | 16 to 26 | 36           | 67          |
+| The rail's width         | 9 to 10  | 15 to 19 | 18 to 24 | 38           | 59          |
+| The end of a hard edge   | 6 to 7   | 10 to 13 | 14 to 21 | 25           | 56          |
+| The outline              | 13 to 21 | 24 to 33 | 33 to 39 | 58           | 97          |
+| **All**                  | 10       | 19 to 26 | 25 to 33 | 39           | 110         |
+
+- That is 60 boards a second at full speed and 22 slowed. After letting go the checked board is there in about 0.13 seconds, 0.5 slowed (0.9 at most).
+- **Against the owner's mark** (at most 30 ms at the 99th percentile on a mid-range laptop): met here for four of the six, borderline for the lift of the tail, missed by up to 9 ms for the outline. No mid-range laptop was measured. A fixed piece of work timed beside it was steady, so the slow steps are the program's own; which part of it was not found.
+- The time to put the triangles on the screen is not in these numbers: this machine has no graphics card.
+- A browser's slow-down does not reach a worker, so in the slowed run the engine ran on the page's own thread.
+- `apps/web/tools/perf/curves-drag.mjs` repeats this.
+
+**What a drag draws.** The same surface with about 6,500 to 11,600 triangles, against 80,000 to 165,000 when it is let go of. Every point and normal is exact; the straight edges between them stray by about 0.2 mm. On the knots it started with, the surface at the end of a very long drag (the deck 3 higher, the nose 5, the board 25 longer, an edge 60 longer) is within 0.12 mm of the one built on release, with 95% within 0.04. One line beside the centre pulled down 1.5 on the Swallow reached 0.30 at one spot, and a board made 10 wider in one drag 0.66 (M).
 
 ### 3.5 What C1 has to prove, and did
 
@@ -249,7 +273,7 @@ All are inside the limits (3 at most, 95% within 1). With curves kept to 0.6 mm 
 
 1. **C1. The document and its surface.** The types, checks, and the build by interpolation. Proof: 3.5; the five gallery boards, converted by a scratch script, are within 3 mm at most and 1 mm typical all over, including the ends; the time of one rebuild. **Done:** 3.4 and 3.5.
 2. **C2. Hard edges** on that build. Proof: h = 0 is the smooth board to the last bit; nothing past the fade; the angle asked for on every gallery board, round a square tail and a diamond. **Done:** section 4.
-3. **C3. Drag.** One curve re-solved with K held. Proof: time per drag step on a desktop and a phone-speed browser.
+3. **C3. Drag.** One curve re-solved with K held. Proof: time per drag step on a desktop and a phone-speed browser. **Done:** 3.4. It just misses the owner's mark on this processor when the outline is dragged, and went back to the owner with the numbers.
 4. **C4. The editors** in the preview, one at a time: rocker and deck, outline and tail, lines, rail, edges. Each can be tried online as it lands.
 
 If C1 misses the limits or C3 is too slow, it comes back to the owner with the numbers before C4.

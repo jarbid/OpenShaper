@@ -32,7 +32,7 @@ function halfOf(c: BoardSurface): Half {
   const n = halfNet(c);
   const nets = [n.ring, n.deck, n.bottom];
   const nv = n.ring.vs.length;
-  const counts = nets.map((q) => q.k1.length);
+  const counts = nets.map((q) => q.pos.length / 3);
   const base = [0, counts[0]!, counts[0]! + counts[1]!];
   const total = base[2]! + counts[2]!;
   const net = new Uint8Array(total);
@@ -54,17 +54,18 @@ function halfOf(c: BoardSurface): Half {
     edge.forEach((v, i) => {
       same[base[k]! + v] = i * nv + row;
     });
-  const tris: number[] = [];
-  const put =
-    (k: number) =>
-    (a: number, b: number, d: number): void => {
-      tris.push(same[base[k]! + a]!, same[base[k]! + b]!, same[base[k]! + d]!);
-    };
-  trianglesOf(n.ring, true, put(0));
   // half a panel: w in [0, 1/2]
-  panelTriangles(n.deck, true, put(1), true);
-  panelTriangles(n.bottom, true, put(2), true);
-  const out: Half = { nets, net, at, x, tris: Uint32Array.from(tris) };
+  const own = [
+    trianglesOf(n.ring, true),
+    panelTriangles(n.deck, true, true),
+    panelTriangles(n.bottom, true, true),
+  ];
+  const tris = new Uint32Array(own.reduce((m, q) => m + q.length, 0));
+  let end = 0;
+  own.forEach((q, k) => {
+    for (const v of q) tris[end++] = same[base[k]! + v]!;
+  });
+  const out: Half = { nets, net, at, x, tris };
   halves.set(c, out);
   return out;
 }

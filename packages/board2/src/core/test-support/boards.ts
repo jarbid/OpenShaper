@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 /** Stored boards typed by hand, for the new engine's tests. */
-import { planOf } from '../outline';
+import { planOf, planPoint } from '../outline';
 import type { Plan } from '../outline';
 import { sectionsOf } from '../section';
 import type { RailSection, SectionSource } from '../section';
@@ -224,6 +224,15 @@ export const oneRail = (
   };
 };
 
+/** The places of an outline whose rail has all the room it wants. */
+export const roomy =
+  (plan: Plan): SectionSource['place'] =>
+  (s) => {
+    const p = planPoint();
+    plan.at(s * plan.length, p);
+    return { ...p, room: Infinity };
+  };
+
 /** No hard edge anywhere. */
 export const noEdges: SectionSource['hard'] = { deck: () => 0, bottom: () => 0 };
 
@@ -259,6 +268,6 @@ export function plate(): {
     },
   };
   const rail = oneRail({ band: 4, hardness: 0.6, tuck: 2, tuckShape: 0.5, apex: 0.4 });
-  const section = sectionsOf({ plan, room: () => Infinity, heights, rail, hard: noEdges });
+  const section = sectionsOf({ place: roomy(plan), heights, rail, hard: noEdges });
   return { plan, heights, section };
 }

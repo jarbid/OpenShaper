@@ -177,16 +177,39 @@ export const DISPLAY = {
   step: 1,
   /** Largest turn of the outline, or of a panel's edge, between two samples, radians (4 degrees). */
   turn: 0.07,
+  /** How far the straight line between two samples may lie from the outline or a panel's edge, cm: the turn alone decides. */
+  sag: Infinity,
   /** Steps across each half of the deck and the bottom, stringer to rail, besides the ends' own. */
   acrossHalf: 24,
   /** Rows of the rail from the deck's band edge to the apex, and from the apex to the tuck's edge. */
   bandRows: 12,
   tuckRows: 10,
+  /** Whether the curvatures are read too. */
+  curvature: true,
   /** A row of the deck closer to one the ends need than this share of a step is left out. */
   crowd: 0.4,
   /** A section asked for at the board's very end is taken this far in from it, cm: at the end itself it has no height. */
   endInset: 0.01,
 } as const;
+
+/** How finely a board is drawn. */
+export type Detail = Readonly<
+  Record<'step' | 'turn' | 'sag' | 'acrossHalf' | 'bandRows' | 'tuckRows', number>
+> & { readonly curvature: boolean };
+
+/**
+ * The same surface while it is dragged. Its normals are exact here too, so all that coarsens is its silhouette, by
+ * about 0.2 mm: well under a dot of the screen where the whole board is in view.
+ */
+export const DRAG_DISPLAY: Detail = {
+  step: 5,
+  turn: 0.35,
+  sag: 0.02,
+  acrossHalf: 8,
+  bandRows: 6,
+  tuckRows: 5,
+  curvature: false,
+};
 
 /**
  * What the numbers of a stored board mean (docs/design/core-design.md, 2.1). They are part of the file's
@@ -251,6 +274,8 @@ export const CURVES_LAYOUT = {
   halvings: 8,
   /** How many steps each quarter of the rail's section is compared in. */
   section: 8,
+  /** Places to a span of the ring's knots at which its turning is read, to space the drawing's columns. */
+  places: 8,
   /** Even rows across each half of the deck and the bottom, before any is added. */
   rows: 8,
   /** How far from each end the deck and the bottom ease from the end's own shape into an even spread, cm: at least. */
@@ -259,8 +284,8 @@ export const CURVES_LAYOUT = {
   ease: 3,
   /** Two knots nearer than this, as a share of the whole, are one: they differ by rounding. */
   same: 1e-9,
-  /** The spacing, cm, of the outline's samples that the room is worked out from. */
-  outline: 0.05,
+  /** The spacing, cm, of the outline's samples that the room is worked out from: a rail's width is within 0.002 cm. */
+  outline: 0.2,
   /** How many times `room.smooth` its bell curve is summed over, each way: the rest is under 2e-8 of it. */
   bell: 6,
   /** The room where nothing bounds it (a straight side), cm. */

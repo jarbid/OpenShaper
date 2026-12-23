@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { planOf } from './outline';
 import { limitOf, narrowed, roomAt, samplesOf } from './room';
 import type { OutlineSamples } from './room';
+import { roundTail, shortboard, swallow, winger } from './test-support/boards';
 
 /** The upper half of a closed curve given by its place, slope and curvature over t from 0 (the nose) to pi. */
 function sampled(
@@ -18,7 +19,6 @@ function sampled(
     Float64Array.from(rows, f);
   return {
     l: Float64Array.from(l),
-    w: col((_, i) => (i === 0 || i === n ? 0.5 : 1) * h * v[i]!),
     x: col((r) => r[0]),
     y: col((r) => r[1]),
     nx: col((r, i) => -r[3] / v[i]!),
@@ -35,6 +35,8 @@ const ellipse = (a: number, b: number, n: number): OutlineSamples =>
 
 /** The room by its definition, sample against sample. */
 function byDefinition(o: OutlineSamples): number[] {
+  // a sample itself, and its double where two segments meet
+  const own = 1e-12;
   return Array.from(o.x, (px, i) => {
     let r = o.k[i]! > 0 ? Math.min(1000, 1 / o.k[i]!) : 1000;
     for (let j = 0; j < o.x.length; j++)
@@ -42,7 +44,7 @@ function byDefinition(o: OutlineSamples): number[] {
         const [dx, dy] = [o.x[j]! - px, m * o.y[j]! - o.y[i]!];
         const inward = dx * o.nx[i]! + dy * o.ny[i]!;
         const d2 = dx * dx + dy * dy;
-        if (inward > 0 && d2 > Math.min(...o.w) ** 2) r = Math.min(r, d2 / (2 * inward));
+        if (inward > 0 && d2 > own) r = Math.min(r, d2 / (2 * inward));
       }
     return r;
   });
@@ -93,26 +95,28 @@ describe('the room for a rail', () => {
   });
 
   it('is half the width of a plank, less toward its corners, and closes in on it as the samples do', () => {
+    // sizes that no spacing divides: samples straight across from each other would give it exactly
+    const [half, corner] = [19.73, 6.11];
     const plan = planOf(
       {
         points: [
           { at: 0, out: 0 },
-          { at: 0, out: 20, corner: 6 },
-          { at: 1, out: 20, corner: 6 },
+          { at: 0, out: half, corner },
+          { at: 1, out: half, corner },
           { at: 1, out: 0 },
         ],
         parts: ['tail', 'rail', 'nose'],
       },
       100,
     );
-    // from the end of the corner's arc, 6 from the plank's end, the circle also touches the end
+    // from the end of the corner's arc on, the circle also touches the plank's end
     const miss = (spacing: number): number => {
       const o = samplesOf(plan, spacing);
       const room = roomAt(o);
       let worst = 0;
       o.x.forEach((x, i) => {
-        if (o.y[i]! < 20 - 1e-9) return;
-        worst = Math.max(worst, Math.abs(room[i]! - Math.min(20, x, 100 - x)));
+        if (o.y[i]! < half - 1e-9) return;
+        worst = Math.max(worst, Math.abs(room[i]! - Math.min(half, x, 100 - x)));
       });
       return worst;
     };
@@ -138,6 +142,24 @@ describe('the room a rail is held to', () => {
       const inside = l === 0 ? h : l - h;
       expect(Math.abs(limit(l) - limit(inside))).toBeLessThan(2e-4);
     }
+  });
+
+  it.each([
+    ['a squash', shortboard],
+    ['a swallow', swallow],
+    ['a round tail', roundTail],
+    ['a winger', winger],
+  ])('gives the rails of %s the widths of a far finer sampling to 0.002 cm', (_, board) => {
+    const plan = planOf(board.outline, board.length);
+    const [limit, fine] = [undefined, 0.01].map((spacing) => {
+      const o = samplesOf(plan, spacing);
+      return limitOf(o, roomAt(o));
+    });
+    for (let l = 0; l <= plan.length; l += 0.13)
+      for (const width of [2, 4, 8])
+        expect(Math.abs(narrowed(width, limit!(l)) - narrowed(width, fine!(l)))).toBeLessThan(
+          0.002,
+        );
   });
 
   it('settles as the samples close in', () => {

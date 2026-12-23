@@ -11,26 +11,15 @@ import { RAIL_LIMITS } from '../defaults';
 import type { RailsBoard } from '../trim/board';
 import { compileClean } from './build';
 import type { CleanParts, CompileCleanOptions } from './build';
-import { finish } from './finish';
-import type { BoardSurface, SeamReading } from './finish';
+import { checkParts, controlsOf, facesOf } from './finish';
+import type { BoardSurface } from './finish';
 import { stretchesOf } from './ring';
 
-export type { CleanFace, CleanFaceKind, SeamReading } from './finish';
-
-export interface CleanReport {
-  readonly seam: SeamReading;
-  /** Normal flips at the panels' corners, reported and not judged (folds.ts). */
-  readonly cornerFlips: number;
-  /** Control points of all the faces. */
-  readonly controls: number;
-  /** Time per stage, ms. */
-  readonly ms: Readonly<Record<string, number>>;
-}
+export type { BuildReport, CleanFace, CleanFaceKind, SeamReading } from './finish';
 
 export interface CleanSurface extends BoardSurface {
   readonly board: RailsBoard;
   readonly parts: CleanParts;
-  readonly report: CleanReport;
 }
 
 /** Why a board has no clean surface. */
@@ -107,9 +96,10 @@ export function buildClean(
     const parts = compileClean(withinRanges(board), { ...o, stage });
     const stretches = stretchesOf(parts.half);
     const { dense } = parts.half;
-    const done = finish(parts, stretches, curveLength(parts.pb.O).value, stage);
-    if (!done.ok) return refuse('folded', done.message);
-    const { faces, seam, cornerFlips, controls } = done;
+    const checked = checkParts(parts, curveLength(parts.pb.O).value, stage);
+    if (!checked.ok) return refuse('folded', checked.message);
+    const { seam, cornerFlips } = checked;
+    const faces = facesOf(parts, stretches);
     return {
       ok: true,
       value: {
@@ -121,7 +111,7 @@ export function buildClean(
         length: Math.max(...dense.x),
         outline: dense.s,
         rocker: parts.section.rocker,
-        report: { seam, cornerFlips, controls, ms },
+        report: { seam, cornerFlips, controls: controlsOf(faces), ms },
       },
     };
   } catch (err) {

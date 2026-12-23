@@ -2,10 +2,11 @@
 /**
  * `@openshaper/board2/core`: the engine of the stored curves (docs/design/core-design.md). A board is a short list
  * of curves; {@link buildCurves} gives its one surface, and the mesh, the sections and the measures of
- * `@openshaper/board2/clean` are read off that.
+ * `@openshaper/board2/clean` are read off that. {@link draftCurves} gives the same surface unchecked, to be drawn
+ * while the board is dragged.
  */
-export { buildCurves } from './build';
-export type { CurvesReport, CurvesResult, CurvesSurface } from './build';
+export { buildCurves, draftCurves } from './build';
+export type { CurvesDraft, CurvesReport, CurvesResult, CurvesSurface } from './build';
 export type { CurvesKnots, EdgeKnots, PanelKnots } from './knots';
 export type { CurvesRefusal } from './refuse';
 export type {

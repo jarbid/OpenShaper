@@ -6,10 +6,10 @@
  */
 export { buildClean } from './surface';
 export type {
+  BuildReport,
   CleanFace,
   CleanFaceKind,
   CleanRefusal,
-  CleanReport,
   CleanResult,
   CleanSurface,
   SeamReading,
@@ -19,4 +19,5 @@ export type { CleanMesh } from './mesh';
 export { measureClean } from './measure';
 export type { CleanMeasure } from './measure';
 export { probeClean, sectionClean } from './section';
-export { CLEAN_BUDGET } from './budget';
+export { CLEAN_BUDGET, DRAG_DISPLAY } from './budget';
+export type { Detail } from './budget';

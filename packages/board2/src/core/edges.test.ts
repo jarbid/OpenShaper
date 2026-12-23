@@ -259,6 +259,36 @@ describe('an edge dragged with the knots held', () => {
     expect(Math.abs(two! / one! - 2)).toBeLessThan(0.02);
   });
 
+  // a drag takes an edge's places past every knot of the ring
+  it.each([
+    ['a squash', shortboard],
+    ['a swallow', swallow],
+  ] as const)('takes a place right beside a knot of the ring: %s', (_, board) => {
+    const { plan } = shapeOf(board);
+    const smooth = built(board);
+    const near = [...new Set(smooth.parts.ring.band.u.knots)]
+      .map((k) => xAt(plan, k))
+      .filter((x) => x > 25 && x < 60);
+    // nose to tail
+    const [end, fade] = [near[0]!, near[near.length - 1]!];
+    expect(end - fade).toBeGreaterThan(20);
+    const edgesAt = (off: number): CurvesBoard => ({
+      ...board,
+      edges: [{ ...USUAL, places: cm(0, 0, fade + off, end + off) }],
+    });
+    const there = built(edgesAt(0));
+    for (const off of [4e-8, 1e-6, 1e-4, 1e-3].flatMap((d) => [d, -d])) {
+      const moved = edgesAt(off);
+      for (const c of [built(moved), built(moved, there.knots)]) {
+        // two knots a hair apart, or one fewer: each is still the exact edge to its limit
+        const by = apart(c.parts.ring.band, there.parts.ring.band, s, v);
+        expect(by).toBeLessThan(2 * CURVES_BUDGET.ring + Math.abs(off));
+        expect(edgeAngles(c, shapeOf(moved), 'bottom').off).toBeLessThan(0.2);
+        expect(widestLine(c.parts.ring.band).jump).toBeLessThan(1e-2);
+      }
+    }
+  });
+
   it('gets its knots afresh when it meets the outline more or fewer times', () => {
     // its end goes from the rail into the notch
     const [out, into] = [6, 3].map((end) => [{ ...USUAL, places: cm(0, 0, 1.5, end) }]);

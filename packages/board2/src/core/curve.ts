@@ -100,28 +100,36 @@ export function planThrough(
   return makeCurve({ dim: 2, basis: X.basis, points: cw });
 }
 
-/** A curve read at x: its value, slope and curvature (its second derivative) into `out`. */
-export type Reader = (x: number, out: Float64Array) => void;
+/** A curve read at a place: its value, slope and second derivative into `out`, one number each per axis. */
+export type Reader = (t: number, out: Float64Array) => void;
 
-/** Reads `c`; past an end its last piece carries on (an outline may bulge a hair past the tail or the nose). */
-export function readerOf(c: ClampedCurve<1>): Reader {
-  const [a, b] = c.basis.domain;
+/**
+ * Reads `c`; past an end its last piece carries on (an outline may bulge a hair past the tail or the nose).
+ *
+ * A piece of a cubic is its own Taylor series at its first knot, so its four terms there are all it takes. The last
+ * knot has its own too, and so every knot's value is exact. A build reads these curves tens of thousands of times.
+ */
+export function readerOf(c: ClampedCurve<1 | 2>): Reader {
+  const { dim } = c;
+  const at = breaksOf(c.basis);
+  const last = at.length - 1;
+  const size = 4 * dim;
+  const terms = new Float64Array(size * (last + 1));
   const sc = createScratch({ maxDegree: 3, maxDerivs: 3 });
-  const d = new Float64Array(4);
-  return (x, out) => {
-    const at = Math.min(b, Math.max(a, x));
-    if (at === x) {
-      curveEvalInto(c, x, 2, d, 0, sc);
-      out[0] = d[0]!;
-      out[1] = d[1]!;
-      out[2] = d[2]!;
-      return;
+  for (let i = 0; i <= last; i++) curveEvalInto(c, at[i]!, 3, terms, size * i, sc);
+  // the piece read last: the next place is most often on it or beside it
+  let i = 0;
+  return (t, out) => {
+    while (i > 0 && t < at[i]!) i--;
+    while (i < last && t >= at[i + 1]!) i++;
+    const h = t - at[i]!;
+    for (let a = 0; a < dim; a++) {
+      const o = size * i + a;
+      const [p, q, r, s] = [terms[o]!, terms[o + dim]!, terms[o + 2 * dim]!, terms[o + 3 * dim]!];
+      out[a] = p + h * (q + (h / 2) * (r + (h / 3) * s));
+      out[dim + a] = q + h * (r + (h / 2) * s);
+      out[2 * dim + a] = r + h * s;
     }
-    curveEvalInto(c, at, 3, d, 0, sc);
-    const h = x - at;
-    out[0] = d[0]! + h * (d[1]! + (h / 2) * (d[2]! + (h / 3) * d[3]!));
-    out[1] = d[1]! + h * (d[2]! + (h / 2) * d[3]!);
-    out[2] = d[2]! + h * d[3]!;
   };
 }
 

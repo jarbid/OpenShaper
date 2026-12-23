@@ -7,7 +7,7 @@ import { planOf } from './outline';
 import { Refused } from './refuse';
 import { ACROSS, sectionsOf } from './section';
 import type { RailSection, SectionSource } from './section';
-import { box, oneRail } from './test-support/boards';
+import { box, oneRail, roomy } from './test-support/boards';
 
 const flat =
   (z: number, slope = 0): HeightAt =>
@@ -49,8 +49,7 @@ const HALF = 20;
 function section(o: Partial<Rail> = {}, hard = { deck: 0, bottom: 0 }): RailSection {
   const r = { ...PLAIN, ...o };
   const src: SectionSource = {
-    plan: planOf(box(HALF, 3), 100),
-    room: () => Infinity,
+    place: roomy(planOf(box(HALF, 3), 100)),
     heights: { deck: flat(...r.deck), bottom: flat(...r.bottom) },
     rail: oneRail(r),
     hard: { deck: () => hard.deck, bottom: () => hard.bottom },

@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 /**
- * The last step of every build: the rail ring and the two panels checked and named as the shaper's faces.
+ * The last steps of every build: the rail ring and the two panels named as the shaper's faces ({@link facesOf}) and
+ * checked ({@link checkParts}).
  *
- * It reads only the surfaces, so any route that makes a ring and two panels on it ends here, and the mesh
+ * Both read only the surfaces, so any route that makes a ring and two panels on it ends here, and the mesh
  * (mesh.ts), the sections (section.ts) and the measures (measure.ts) read what it gives ({@link BoardSurface}).
  */
 import { createScratch, surfaceEvalInto } from '@openshaper/geom';
@@ -47,8 +48,8 @@ export interface RingAndPanels {
   readonly bottom: PanelOnRing;
 }
 
-/** What is read of a built board, whichever route built it. */
-export interface BoardSurface {
+/** What is drawn of a board, whichever route built it. It may not be checked yet: a drag's steps are not. */
+export interface DrawnSurface {
   readonly parts: RingAndPanels;
   readonly stretches: readonly Stretch[];
   readonly faces: readonly CleanFace[];
@@ -60,23 +61,30 @@ export interface BoardSurface {
   readonly length: number;
   /** Places round the half outline (the ring's s), 0 and 1 among them, close enough to follow its turning. */
   readonly outline: ArrayLike<number>;
+}
+
+/** What is read of a built and checked board: sections, measures and files are made from nothing less. */
+export interface BoardSurface extends DrawnSurface {
   /** The rocker line's height at x, cm. */
   readonly rocker: (x: number) => number;
+  readonly report: BuildReport;
+}
+
+export interface BuildReport {
+  readonly seam: SeamReading;
+  /** Normal flips at the panels' corners, reported and not judged (folds.ts). */
+  readonly cornerFlips: number;
+  /** Control points of all the faces. */
+  readonly controls: number;
+  /** Time by part of the build, ms. */
+  readonly ms: Readonly<Record<string, number>>;
 }
 
 /** Runs a part of the build under a name, so that a caller can time it. */
 export type Stage = <T>(name: string, f: () => T) => T;
 
-export type Finished =
-  | {
-      readonly ok: true;
-      readonly faces: readonly CleanFace[];
-      readonly seam: SeamReading;
-      /** Normal flips at the panels' corners, reported and not judged (folds.ts). */
-      readonly cornerFlips: number;
-      /** Control points of all the faces. */
-      readonly controls: number;
-    }
+export type Checked =
+  | ({ readonly ok: true } & Pick<BuildReport, 'seam' | 'cornerFlips'>)
   | { readonly ok: false; readonly message: string };
 
 const KIND: Record<StretchKind, CleanFaceKind> = {
@@ -112,43 +120,22 @@ function readSeams({ ring, deck, bottom }: RingAndPanels): SeamReading {
   return worst;
 }
 
-const place = (x: number): string => `${x.toFixed(1)} cm from the tail`;
+/** Whether a panel's `Su x Sv` points up (1) or down (-1). */
+function upOf({ surface }: PanelOnRing): 1 | -1 {
+  const [u, w] = midOf(surface);
+  return normalAlong(surface, u, w, [0, 0, 1]) > 0 ? 1 : -1;
+}
 
-/** `parts` checked for folds and named; `halfLength` is the half outline's length, cm. */
-export function finish(
-  parts: RingAndPanels,
+/** The panels and the pieces of the rail ring as the shaper's faces, and which way each points. */
+export function facesOf(
+  { ring, deck, bottom }: RingAndPanels,
   stretches: readonly Stretch[],
-  halfLength: number,
-  stage: Stage,
-): Finished {
-  const { ring, deck, bottom } = parts;
-  const placeAt = (s: number): string => {
-    const at = new Float64Array(3);
-    surfaceEvalInto(ring.band, s, 2, 0, at, 0, createScratch({ maxDegree: 3, maxDerivs: 0 }));
-    return place(at[0]!);
-  };
-  const folded = (what: string, s: number): Finished => ({
-    ok: false,
-    message: `The ${what} folds over itself ${placeAt(s)}. A corner radius or a rail width there is too small for the outline.`,
-  });
-  const signs = new Map<PanelOnRing, -1 | 1>();
-  let cornerFlips = 0;
-  for (const F of [deck, bottom]) {
-    const [u, w] = midOf(F.surface);
-    const sign = normalAlong(F.surface, u, w, [0, 0, 1]) > 0 ? 1 : -1;
-    signs.set(F, sign);
-    const r = stage('fold check', () => fillFolds(F.surface, F.sN, F.sT, halfLength, sign));
-    cornerFlips += r.cornerFlips;
-    if (r.folds > 0) return folded(F.which, r.at);
-  }
-  const railFold = stage('fold check', () => ringFold(ring.band));
-  if (!Number.isNaN(railFold)) return folded('rail', railFold);
-  const seam = stage('seam check', () => readSeams(parts));
+): CleanFace[] {
   const faces: CleanFace[] = [deck, bottom].map((F) => ({
     name: F.which,
     kind: F.which,
     surface: F.surface,
-    outward: signs.get(F)! === (F.which === 'deck' ? 1 : -1),
+    outward: upOf(F) === (F.which === 'deck' ? 1 : -1),
   }));
   const [us, vs] = [0.5, 2];
   const plusOut = normalAlong(ring.band, us, vs, [0, 1, 0]) > 0;
@@ -160,11 +147,34 @@ export function finish(
       // a mirror turns the normal over, and the minus faces are mirrors
       outward: f.name.endsWith(' -') ? !plusOut : plusOut,
     });
-  return {
-    ok: true,
-    faces,
-    seam,
-    cornerFlips,
-    controls: faces.reduce((n, f) => n + f.surface.u.count * f.surface.v.count, 0),
+  return faces;
+}
+
+/** Control points of all the faces. */
+export const controlsOf = (faces: readonly CleanFace[]): number =>
+  faces.reduce((n, f) => n + f.surface.u.count * f.surface.v.count, 0);
+
+const place = (x: number): string => `${x.toFixed(1)} cm from the tail`;
+
+/** `parts` checked for folds, and their joins read; `halfLength` is the half outline's length, cm. */
+export function checkParts(parts: RingAndPanels, halfLength: number, stage: Stage): Checked {
+  const { ring, deck, bottom } = parts;
+  const placeAt = (s: number): string => {
+    const at = new Float64Array(3);
+    surfaceEvalInto(ring.band, s, 2, 0, at, 0, createScratch({ maxDegree: 3, maxDerivs: 0 }));
+    return place(at[0]!);
   };
+  const folded = (what: string, s: number): Checked => ({
+    ok: false,
+    message: `The ${what} folds over itself ${placeAt(s)}. A corner radius or a rail width there is too small for the outline.`,
+  });
+  let cornerFlips = 0;
+  for (const F of [deck, bottom]) {
+    const r = stage('fold check', () => fillFolds(F.surface, F.sN, F.sT, halfLength, upOf(F)));
+    cornerFlips += r.cornerFlips;
+    if (r.folds > 0) return folded(F.which, r.at);
+  }
+  const railFold = stage('fold check', () => ringFold(ring.band));
+  if (!Number.isNaN(railFold)) return folded('rail', railFold);
+  return { ok: true, seam: stage('seam check', () => readSeams(parts)), cornerFlips };
 }

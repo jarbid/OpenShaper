@@ -5,12 +5,21 @@
  * ring. Nothing is fitted, and nothing of the engines before it is read.
  *
  * The first build of a board chooses the surface's knots. Given those knots again, a changed board is only
- * solved: that is what a drag does, and it is the same surface to the last bit where nothing changed.
+ * solved, and it is the same surface to the last bit where nothing changed. That is what a drag does at each of its
+ * steps ({@link draftCurves}), which leaves the checks out as well: they are for the board that is let go of.
  */
-import type { NurbsSurface } from '@openshaper/geom';
-import { finish } from '../clean/finish';
-import type { BoardSurface, PanelOnRing, RingAndPanels, SeamReading, Stage } from '../clean/finish';
-import { alongBoard, readerOf } from './curve';
+import type { ClampedBasis, NurbsSurface } from '@openshaper/geom';
+import { CURVES_LAYOUT } from '../clean/budget';
+import { checkParts, controlsOf, facesOf } from '../clean/finish';
+import type {
+  BoardSurface,
+  BuildReport,
+  DrawnSurface,
+  PanelOnRing,
+  RingAndPanels,
+  Stage,
+} from '../clean/finish';
+import { alongBoard, breaksOf, readerOf } from './curve';
 import { edgeRuns, hardAt, ringWithEdges } from './edges';
 import type { EdgedRing, EdgeRuns } from './edges';
 import { heightsOf } from './heights';
@@ -18,25 +27,22 @@ import type { HeightAt, PanelName } from './heights';
 import type { CurvesKnots } from './knots';
 import { jointsOf, shareAt } from './knots';
 import { lineWidthOf } from './line-width';
-import { planOf, stretchesOf } from './outline';
+import type { LineWidth } from './line-width';
+import { planOf, planPoint, stretchesOf } from './outline';
 import type { Plan } from './outline';
 import { choosePanel, panelOn } from './panel';
 import { placeOf, Refused } from './refuse';
 import type { CurvesRefusal } from './refuse';
-import { chooseRing, kept, ringOn } from './ring';
+import { chooseRing, ringOn } from './ring';
 import type { SectionAt } from './ring';
 import { limitOf, roomAt, samplesOf } from './room';
 import type { OutlineSamples } from './room';
-import { railOf, sectionsOf } from './section';
+import { ACROSS, railOf, sectionsOf } from './section';
+import type { RailPlace } from './section';
 import type { CurvesBoard } from './types';
 import { checkBoard } from './validate';
 
-export interface CurvesReport {
-  readonly seam: SeamReading;
-  /** Normal flips at the panels' corners, reported and not judged (clean/folds.ts). */
-  readonly cornerFlips: number;
-  /** Control points of all the faces. */
-  readonly controls: number;
+export interface CurvesReport extends BuildReport {
   /**
    * The most each surface is off the exact shape between its knots, cm; of the hard edges also the most their angle
    * is off, degrees. `null` where the knots were given: then it is not measured.
@@ -46,18 +52,23 @@ export interface CurvesReport {
         readonly edges: { readonly cm: number; readonly degrees: number };
       })
     | null;
-  /** Time by part of the build, ms. */
-  readonly ms: Readonly<Record<string, number>>;
 }
 
-export interface CurvesSurface extends BoardSurface {
+/** A board's surface worked out and not checked: what a step of a drag draws. */
+export interface CurvesDraft extends DrawnSurface {
   readonly board: CurvesBoard;
   readonly knots: CurvesKnots;
+  /** The exact shape it goes through. */
+  readonly shape: Shape;
+}
+
+export interface CurvesSurface extends CurvesDraft, BoardSurface {
   readonly report: CurvesReport;
 }
 
-export type CurvesResult =
-  | { readonly ok: true; readonly value: CurvesSurface }
+/** A board's surface, or why it has none. */
+export type CurvesResult<T = CurvesSurface> =
+  | { readonly ok: true; readonly value: T }
   | {
       readonly ok: false;
       readonly code: CurvesRefusal;
@@ -67,24 +78,75 @@ export type CurvesResult =
     };
 
 /** The exact shape a stored board describes, read at any place. */
-export interface Shape {
-  readonly plan: Plan;
-  readonly samples: OutlineSamples;
+export interface Shape extends Footprint {
+  /** The places of the outline read so far. */
+  readonly places: ReadonlyMap<number, RailPlace>;
   readonly section: SectionAt;
   readonly heights: Readonly<Record<PanelName, HeightAt>>;
   readonly edges: EdgeRuns;
 }
 
-export function shapeOf(board: CurvesBoard, stage: Stage = (_, f) => f()): Shape {
+/** What follows from the outline and the length alone, which most drags leave as they are. */
+interface Footprint {
+  readonly plan: Plan;
+  readonly samples: OutlineSamples;
+  readonly width: LineWidth;
+  /** Reads the outline at the share s of its length. */
+  readonly place: (s: number) => RailPlace;
+}
+
+/** Reads `f` at each place once. `before`: what it gave earlier, of which only what is asked for again is kept. */
+function once<T>(
+  f: (s: number) => T,
+  before?: ReadonlyMap<number, T>,
+): { readonly at: (s: number) => T; readonly all: ReadonlyMap<number, T> } {
+  const all = new Map<number, T>();
+  const at = (s: number): T => {
+    let v = all.get(s);
+    if (v === undefined) {
+      v = before?.get(s) ?? f(s);
+      all.set(s, v);
+    }
+    return v;
+  };
+  return { at, all };
+}
+
+const untimed: Stage = (_, f) => f();
+
+/** Whether two parts of boards are the same, number by number: a board that went to a worker is a copy. */
+const same = (a: unknown, b: unknown): boolean => JSON.stringify(a) === JSON.stringify(b);
+
+function footprintOf(board: CurvesBoard, stage: Stage): Footprint {
   const plan = stage('outline', () => planOf(board.outline, board.length));
+  const width = stage('outline', () => lineWidthOf(plan.rails));
   const samples = stage('room', () => samplesOf(plan));
   const room = stage('room', () => limitOf(samples, roomAt(samples)));
-  const heights = stage('outline', () => heightsOf(board, lineWidthOf(plan.rails)));
+  const place = (s: number): RailPlace => {
+    const p = planPoint();
+    plan.at(s * plan.length, p);
+    return { ...p, room: room(s * plan.length) };
+  };
+  return { plan, samples, width, place };
+}
+
+/** `last`: an earlier board and its shape. What follows from the outline is taken from it if that is the same. */
+export function shapeOf(
+  board: CurvesBoard,
+  last?: Pick<CurvesDraft, 'board' | 'shape'>,
+  stage: Stage = untimed,
+): Shape {
+  const before =
+    last && last.board.length === board.length && same(last.board.outline, board.outline)
+      ? last.shape
+      : undefined;
+  const { plan, samples, width, place } = before ?? footprintOf(board, stage);
+  const places = once(place, before?.places);
+  const heights = stage('outline', () => heightsOf(board, width));
   const edges = edgeRuns(board.edges, board.length);
-  const section = kept(
+  const section = once(
     sectionsOf({
-      plan,
-      room,
+      place: places.at,
       heights,
       rail: railOf(board.rail, board.length),
       hard: {
@@ -92,11 +154,11 @@ export function shapeOf(board: CurvesBoard, stage: Stage = (_, f) => f()): Shape
         bottom: (x) => hardAt(edges.bottom, x),
       },
     }),
-  );
-  return { plan, samples, section, heights, edges };
+  ).at;
+  return { plan, samples, width, place, places: places.all, section, heights, edges };
 }
 
-type Built = Pick<CurvesSurface, 'parts' | 'knots'> & Pick<CurvesReport, 'miss'>;
+type Built = Pick<CurvesDraft, 'parts' | 'knots'> & Pick<CurvesReport, 'miss'>;
 
 /** The ring as the panels meet it, and with its hard edges if it has any. */
 const ringPart = (smooth: NurbsSurface, { band }: EdgedRing): RingAndPanels['ring'] =>
@@ -121,17 +183,52 @@ function chosen(shape: Shape, stage: Stage): Built {
   };
 }
 
-function solved(shape: Shape, knots: CurvesKnots, stage: Stage): Built {
+/** The stored curves that the rail and each panel are made from, besides the outline. */
+const CURVES_OF: Record<'rail' | PanelName, (b: CurvesBoard) => readonly unknown[]> = {
+  deck: (b) => [b.deck, b.deckLines],
+  bottom: (b) => [b.rocker, b.bottomLines],
+  rail: (b) => [b.rail],
+};
+
+/** Whether two rings have the same controls on a panel's edge and in the row beside it: all of a ring that it reads. */
+function sameEdge(a: NurbsSurface, b: NurbsSurface, which: PanelName): boolean {
+  const nv = ACROSS.count;
+  const j = which === 'deck' ? 0 : nv - 2;
+  for (let i = 0; i < a.u.count; i++)
+    for (let o = 4 * (i * nv + j); o < 4 * (i * nv + j + 2); o++)
+      if (a.cw[o] !== b.cw[o]) return false;
+  return true;
+}
+
+/** `last`: an earlier draft on the same knots, whose parts are taken over where all they are made from is the same. */
+function solved(
+  board: CurvesBoard,
+  shape: Shape,
+  knots: CurvesKnots,
+  last: CurvesDraft | undefined,
+  stage: Stage,
+): Built {
   const { plan, section, heights } = shape;
+  const before = last?.shape.plan === plan ? last : undefined;
+  const still = (of: keyof typeof CURVES_OF): boolean =>
+    before !== undefined && same(CURVES_OF[of](before.board), CURVES_OF[of](board));
+  const unmoved = { deck: still('deck'), bottom: still('bottom') };
+  const was = before?.parts.ring.smooth ?? before?.parts.ring.band;
   const joints = jointsOf(plan);
   const shares = (places: readonly number[]): number[] => places.map((c) => shareAt(joints, c));
-  const smooth = stage('ring', () => ringOn(shares(knots.ring), section));
+  const smooth = stage('ring', () =>
+    was && unmoved.deck && unmoved.bottom && still('rail')
+      ? was
+      : ringOn(shares(knots.ring), section),
+  );
   const panel = (which: PanelName): PanelOnRing =>
     stage(which, () =>
-      panelOn(smooth, which, heights[which], plan.length, {
-        along: shares(knots[which].along),
-        across: knots[which].across,
-      }),
+      before && was && unmoved[which] && sameEdge(was, smooth, which)
+        ? before.parts[which]
+        : panelOn(smooth, which, heights[which], plan.length, {
+            along: shares(knots[which].along),
+            across: knots[which].across,
+          }),
     );
   const [deck, bottom] = [panel('deck'), panel('bottom')];
   const edges = stage('edges', () => ringWithEdges(smooth, shape.edges, shape, knots.edges));
@@ -161,49 +258,51 @@ function checkThickness({ surface }: PanelOnRing, heights: Shape['heights']): vo
     }
 }
 
-/**
- * The surface of a stored board, or why it has none. `held`: the knots of an earlier build of nearly the same
- * board, kept if its outline has as many segments; then only the surface's values are worked out.
- */
-export function buildCurves(board: CurvesBoard, held?: CurvesKnots): CurvesResult {
-  const ms: Record<string, number> = {};
-  const stage: Stage = (name, f) => {
-    const t = performance.now();
-    const v = f();
-    ms[name] = (ms[name] ?? 0) + performance.now() - t;
-    return v;
+/** Places round the ring that follow all its turning: between two of its knots it is one cubic. */
+function placesOn(ring: NurbsSurface): number[] {
+  const n = CURVES_LAYOUT.places;
+  const knots = breaksOf(ring.u as ClampedBasis);
+  return [
+    ...knots
+      .slice(0, -1)
+      .flatMap((a, i) => Array.from({ length: n }, (_, k) => a + ((knots[i + 1]! - a) * k) / n)),
+    1,
+  ];
+}
+
+/** The surface of a board on `held` if its outline still has as many segments, else on knots of its own. */
+function drafted(
+  board: CurvesBoard,
+  held: CurvesKnots | undefined,
+  last: CurvesDraft | undefined,
+  stage: Stage,
+): { readonly draft: CurvesDraft } & Pick<CurvesReport, 'miss'> {
+  stage('checks', () => checkBoard(board));
+  const shape = shapeOf(board, last, stage);
+  const { plan, samples } = shape;
+  const { parts, knots, miss } =
+    held?.segments === plan.segments.length
+      ? solved(board, shape, held, last, stage)
+      : chosen(shape, stage);
+  const stretches = stretchesOf(plan);
+  const draft = {
+    board,
+    knots,
+    shape,
+    parts,
+    stretches,
+    faces: stage('faces', () => facesOf(parts, stretches)),
+    start: Math.min(...samples.x),
+    length: Math.max(...samples.x),
+    outline: placesOn(parts.ring.band),
   };
+  return { draft, miss };
+}
+
+/** What `f` gives, or why it refused. */
+function attempt<T>(f: () => T): CurvesResult<T> {
   try {
-    stage('checks', () => checkBoard(board));
-    const shape = shapeOf(board, stage);
-    const { plan, samples } = shape;
-    const { parts, knots, miss } =
-      held?.segments === plan.segments.length ? solved(shape, held, stage) : chosen(shape, stage);
-    stage('checks', () => checkThickness(parts.deck, shape.heights));
-    const stretches = stretchesOf(plan);
-    const done = finish(parts, stretches, plan.length, stage);
-    if (!done.ok) return { ok: false, code: 'folded', message: done.message };
-    const { faces, seam, cornerFlips, controls } = done;
-    const rocker = readerOf(alongBoard(board.rocker, board.length));
-    const z = new Float64Array(3);
-    return {
-      ok: true,
-      value: {
-        board,
-        knots,
-        parts,
-        stretches,
-        faces,
-        start: Math.min(...samples.x),
-        length: Math.max(...samples.x),
-        outline: [...new Set(samples.l)].map((l) => l / plan.length),
-        rocker: (x) => {
-          rocker(x, z);
-          return z[0]!;
-        },
-        report: { seam, cornerFlips, controls, miss, ms },
-      },
-    };
+    return { ok: true, value: f() };
   } catch (err) {
     if (err instanceof Refused)
       return {
@@ -218,4 +317,48 @@ export function buildCurves(board: CurvesBoard, held?: CurvesKnots): CurvesResul
       message: `The new engine could not build this shape: ${err instanceof Error ? err.message : String(err)}`,
     };
   }
+}
+
+/**
+ * One step of a drag: the surface of `board`, as drawn while it changes. It keeps what it can of `last`, the step
+ * before. Nothing says that it does not fold: when the board is let go of, {@link buildCurves} makes it afresh.
+ */
+export function draftCurves(
+  board: CurvesBoard,
+  last?: CurvesDraft,
+  stage: Stage = untimed,
+): CurvesResult<CurvesDraft> {
+  return attempt(() => drafted(board, last?.knots, last, stage).draft);
+}
+
+/**
+ * The surface of a stored board, checked, or why it has none. `held`: the knots of an earlier build of nearly the
+ * same board, kept if its outline has as many segments; then only the surface's values are worked out.
+ */
+export function buildCurves(board: CurvesBoard, held?: CurvesKnots): CurvesResult {
+  const ms: Record<string, number> = {};
+  const stage: Stage = (name, f) => {
+    const t = performance.now();
+    const v = f();
+    ms[name] = (ms[name] ?? 0) + performance.now() - t;
+    return v;
+  };
+  return attempt(() => {
+    const { draft, miss } = drafted(board, held, undefined, stage);
+    const { parts, shape, faces } = draft;
+    stage('checks', () => checkThickness(parts.deck, shape.heights));
+    const checked = checkParts(parts, shape.plan.length, stage);
+    if (!checked.ok) throw new Refused('folded', checked.message);
+    const { seam, cornerFlips } = checked;
+    const rocker = readerOf(alongBoard(board.rocker, board.length));
+    const z = new Float64Array(3);
+    return {
+      ...draft,
+      rocker: (x) => {
+        rocker(x, z);
+        return z[0]!;
+      },
+      report: { seam, cornerFlips, controls: controlsOf(faces), miss, ms },
+    };
+  });
 }

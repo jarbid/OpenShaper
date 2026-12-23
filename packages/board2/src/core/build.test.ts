@@ -1,13 +1,19 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-import { createScratch, curveEvalInto, gaussLegendre, makeCurve } from '@openshaper/geom';
+import {
+  createScratch,
+  curveEvalInto,
+  gaussLegendre,
+  makeCurve,
+  surfacePoint,
+} from '@openshaper/geom';
 import type { NurbsSurface } from '@openshaper/geom';
 import { describe, expect, it } from 'vitest';
-import { CLEAN_BUDGET, CURVES_BUDGET } from '../clean/budget';
+import { CLEAN_BUDGET, CURVES_BUDGET, DISPLAY, DRAG_DISPLAY } from '../clean/budget';
 import { measureClean } from '../clean/measure';
-import { CLEAN_FACE, meshClean } from '../clean/mesh';
+import { CLEAN_FACE, halfNet, meshClean } from '../clean/mesh';
 import { probeClean, sectionClean } from '../clean/section';
-import { buildCurves, shapeOf } from './build';
-import type { CurvesSurface } from './build';
+import { buildCurves, draftCurves, shapeOf } from './build';
+import type { CurvesDraft, CurvesSurface } from './build';
 import type { CurvesKnots } from './knots';
 import { ACROSS } from './section';
 import { box, plank, roundTail, shortboard, swallow, winger } from './test-support/boards';
@@ -39,12 +45,12 @@ const BOARDS = [
     }),
   ],
 ] as const;
-const surfacesOf = (c: CurvesSurface): NurbsSurface[] => [
+const surfacesOf = (c: CurvesDraft): NurbsSurface[] => [
   c.parts.ring.band,
   c.parts.deck.surface,
   c.parts.bottom.surface,
 ];
-const numbersOf = (c: CurvesSurface): number[] =>
+const numbersOf = (c: CurvesDraft): number[] =>
   surfacesOf(c).flatMap((s) => [...s.u.knots, ...s.v.knots, ...s.cw]);
 /** The most any control of two boards with the same knots is apart, cm. */
 function moved(a: CurvesSurface, b: CurvesSurface): number {
@@ -65,10 +71,15 @@ describe('a stored board’s surface', () => {
     expect(report.cornerFlips).toBe(0);
   });
 
-  it.each(BOARDS)(
+  it.each(
+    BOARDS.flatMap(([name, c]) => [
+      [name, c, DISPLAY] as const,
+      [`${name}, as coarse as in a drag`, c, DRAG_DISPLAY] as const,
+    ]),
+  )(
     'is one closed skin on %s: every edge has two triangles, running opposite ways',
-    (_, c) => {
-      const m = meshClean(c);
+    (_, c, detail) => {
+      const m = meshClean(c, { detail });
       const ids = new Map<string, number>();
       const id = Array.from({ length: m.vertexCount }, (_, i) => {
         const key = [0, 1, 2].map((q) => m.positions[3 * i + q]! || 0).join(',');
@@ -106,13 +117,47 @@ describe('a stored board’s surface', () => {
       const { board } = c;
       // a swallow's tips are rounded too
       const tip = c.stretches.at(-1)!.kind === 'crotch' ? board.outline.points[1]!.corner! : 0;
-      expect(c.start).toBeGreaterThanOrEqual(0);
+      // to rounding
+      expect(c.start).toBeGreaterThan(-1e-12);
       expect(c.start).toBeLessThanOrEqual(tip);
       expect(c.length).toBeLessThan(board.length);
       expect(c.length).toBeGreaterThan(board.length - board.outline.points.at(-1)!.corner!);
     },
   );
 });
+
+const nudge = (points: CurvePoints, i: number, by: number): CurvePoints =>
+  points.map((p, k) => (k === i ? [p[0], p[1] + by] : p));
+const line = (lines: CurvesBoard['deckLines'], k: number, by: number): CurvesBoard['deckLines'] =>
+  lines.map((l, i) => (i === k ? { ...l, points: nudge(l.points, 1, by) } : l));
+const edits: Record<string, (b: CurvesBoard, by: number) => CurvesBoard> = {
+  'the deck': (b, by) => ({ ...b, deck: nudge(b.deck, 2, by) }),
+  'the rocker at the tail': (b, by) => ({ ...b, rocker: nudge(b.rocker, 0, by) }),
+  'a deck line': (b, by) => ({ ...b, deckLines: line(b.deckLines, 1, by) }),
+  'the outline': (b, by) => ({
+    ...b,
+    outline: {
+      ...b.outline,
+      points: b.outline.points.map((p, i) => (i === 3 ? { ...p, out: p.out + by } : p)),
+    },
+  }),
+  'a corner’s radius': (b, by) => ({
+    ...b,
+    outline: {
+      ...b.outline,
+      points: b.outline.points.map((p, i) => (i === 1 ? { ...p, corner: p.corner! + by } : p)),
+    },
+  }),
+  'the rail’s width': (b, by) => ({ ...b, rail: { ...b.rail, band: nudge(b.rail.band, 1, by) } }),
+  'the hardness': (b, by) => ({
+    ...b,
+    rail: { ...b.rail, hardness: nudge(b.rail.hardness, 1, by) },
+  }),
+  'the tuck’s shape': (b, by) => ({
+    ...b,
+    rail: { ...b.rail, tuckShape: nudge(b.rail.tuckShape, 1, by) },
+  }),
+};
 
 describe('the knots held, as in a drag', () => {
   it.each(BOARDS)('give the same surface to the last bit on %s', (_, c) => {
@@ -122,34 +167,6 @@ describe('the knots held, as in a drag', () => {
     expect(again.faces.map((f) => f.kind)).toEqual(c.faces.map((f) => f.kind));
   });
 
-  const nudge = (points: CurvePoints, i: number, by: number): CurvePoints =>
-    points.map((p, k) => (k === i ? [p[0], p[1] + by] : p));
-  const line = (lines: CurvesBoard['deckLines'], k: number, by: number): CurvesBoard['deckLines'] =>
-    lines.map((l, i) => (i === k ? { ...l, points: nudge(l.points, 1, by) } : l));
-  const edits: Record<string, (b: CurvesBoard, by: number) => CurvesBoard> = {
-    'the deck': (b, by) => ({ ...b, deck: nudge(b.deck, 2, by) }),
-    'the rocker at the tail': (b, by) => ({ ...b, rocker: nudge(b.rocker, 0, by) }),
-    'a deck line': (b, by) => ({ ...b, deckLines: line(b.deckLines, 1, by) }),
-    'the outline': (b, by) => ({
-      ...b,
-      outline: {
-        ...b.outline,
-        points: b.outline.points.map((p, i) => (i === 3 ? { ...p, out: p.out + by } : p)),
-      },
-    }),
-    'a corner’s radius': (b, by) => ({
-      ...b,
-      outline: {
-        ...b.outline,
-        points: b.outline.points.map((p, i) => (i === 1 ? { ...p, corner: p.corner! + by } : p)),
-      },
-    }),
-    'the rail’s width': (b, by) => ({ ...b, rail: { ...b.rail, band: nudge(b.rail.band, 1, by) } }),
-    'the hardness': (b, by) => ({
-      ...b,
-      rail: { ...b.rail, hardness: nudge(b.rail.hardness, 1, by) },
-    }),
-  };
   it.each(Object.keys(edits))(
     'move a little when %s does, and twice as far for twice as much',
     (name) => {
@@ -162,6 +179,97 @@ describe('the knots held, as in a drag', () => {
       expect(Math.abs(two! / one! - 2)).toBeLessThan(0.02);
     },
   );
+});
+
+describe('a step of a drag', () => {
+  const drawn = (board: CurvesBoard, last?: CurvesDraft): CurvesDraft => {
+    const r = draftCurves(board, last);
+    if (!r.ok) throw new Error(r.message);
+    return r.value;
+  };
+  const longer = (b: CurvesBoard, by: number): CurvesBoard => ({
+    ...b,
+    edges: b.edges.map((e) => {
+      const [start, full, fade, end] = e.places;
+      return { ...e, places: [start, full, Math.min(1, fade + by), Math.min(1, end + by)] };
+    }),
+  });
+
+  it.each([BOARDS[3], BOARDS[4], BOARDS[5]])(
+    'takes over what it can of the step before, and is what is built without that to the last bit, on %s',
+    (_, c) => {
+      let last: CurvesDraft = c;
+      for (const edit of [...Object.values(edits), longer]) {
+        // as a worker gets it: a copy
+        const board = structuredClone(edit(last.board, 0.05));
+        const step = drawn(board, last);
+        const whole = built(board, last.knots);
+        expect(numbersOf(step)).toEqual(numbersOf(whole));
+        expect(step.knots).toEqual(whole.knots);
+        expect([step.start, step.length]).toEqual([whole.start, whole.length]);
+        last = step;
+      }
+    },
+  );
+
+  it.each([
+    ['the deck', edits['the deck']!, ['bottom']],
+    ['a deck line', edits['a deck line']!, ['bottom']],
+    ['the rocker', edits['the rocker at the tail']!, ['deck']],
+    ['the rail’s width', edits['the rail’s width']!, ['bottom']],
+    ['the tuck’s shape', edits['the tuck’s shape']!, ['deck']],
+    ['a hard edge', longer, ['deck', 'bottom', 'ring']],
+    ['the outline', edits['the outline']!, []],
+  ] as const)('makes only what %s changes', (_, edit, kept) => {
+    const c = BOARDS[4][1];
+    const { parts } = drawn(edit(c.board, 0.05), c);
+    const same = {
+      deck: parts.deck === c.parts.deck,
+      bottom: parts.bottom === c.parts.bottom,
+      ring: parts.ring.smooth === c.parts.ring.smooth,
+    };
+    expect(
+      Object.entries(same)
+        .flatMap(([name, is]) => (is ? [name] : []))
+        .sort(),
+    ).toEqual([...kept].sort());
+  });
+
+  it('chooses its knots anew when the outline has another number of pieces', () => {
+    const c = BOARDS[1][1];
+    const points = c.board.outline.points.map(({ at, out }, i) =>
+      // the notch comes to a point, and has no arc any more
+      i === 0 ? { at, out } : c.board.outline.points[i]!,
+    );
+    const board = { ...c.board, outline: { ...c.board.outline, points } };
+    expect(numbersOf(drawn(board, c))).toEqual(numbersOf(built(board)));
+  });
+
+  it('says why it cannot be made, and the next one is made from the last that could', () => {
+    const c = BOARDS[0][1];
+    const thin = draftCurves({ ...c.board, deck: c.board.rocker }, c);
+    expect(thin.ok).toBe(false);
+    if (!thin.ok) expect(thin.code).toBe('heights');
+    expect(numbersOf(drawn(c.board, c))).toEqual(numbersOf(c));
+  });
+
+  it.each(BOARDS)('is drawn with the outline of %s to 0.3 mm', (_, c) => {
+    const { us, vs, pos } = halfNet(c, DRAG_DISPLAY).ring;
+    const nv = vs.length;
+    // the outline, and where the rail meets the deck and the bottom
+    for (const j of [0, vs.indexOf(2), nv - 1])
+      for (let i = 0; i + 1 < us.length; i++) {
+        const [a, b] = [i, i + 1].map((q) => pos.subarray(3 * (q * nv + j), 3 * (q * nv + j) + 3));
+        const side = [0, 1, 2].map((q) => b![q]! - a![q]!);
+        const long = Math.hypot(...side);
+        for (const t of [0.25, 0.5, 0.75]) {
+          const p = surfacePoint(c.parts.ring.band, us[i]! + t * (us[i + 1]! - us[i]!), vs[j]!);
+          const to = [p.x - a![0]!, p.y - a![1]!, p.z - a![2]!];
+          const along = to.reduce((sum, v, q) => sum + (v * side[q]!) / long, 0);
+          expect(Math.sqrt(Math.max(0, Math.hypot(...to) ** 2 - along ** 2))).toBeLessThan(0.03);
+        }
+      }
+  });
 });
 
 describe('volume and area against closed forms', () => {
