@@ -1,12 +1,14 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 /**
- * The proof of step C1 (docs/design/core-design.md, 6): the gallery's five boards, stored as curves and built from
- * them alone, against the surface the app shows today. The hundred boards are `apps/web/src/curves.measure.test.ts`.
+ * The proof of steps C1 and C2 (docs/design/core-design.md, 6): the gallery's five boards, stored as curves and built
+ * from them alone, against the surface the app shows today, and then with a hard tail. The hundred boards are
+ * `apps/web/src/curves.measure.test.ts`.
  */
 import { describe, expect, it } from 'vitest';
 import { CLEAN_BUDGET, CONVERSION_BUDGET, CURVES_BUDGET } from '../clean/budget';
 import { buildCurves } from '../core';
-import { centreLines, widestLine } from '../core/test-support/read';
+import { shapeOf } from '../core/build';
+import { centreLines, edgeAngles, widestLine } from '../core/test-support/read';
 import { buildRails, meshRails } from '../trim/native';
 import { apart, halfOf, halfOfMesh } from './test-support/curves-apart';
 import type { Apart } from './test-support/curves-apart';
@@ -30,8 +32,38 @@ const say = (...line: unknown[]): void => {
 const mm = ({ most, p95, half }: Apart): string =>
   [most, p95, half].map((v) => (10 * v).toFixed(2)).join('/');
 
+const NAMES = ['shortboard', 'funboard', 'longboard', 'swallow-shortboard', 'fish-shortboard'];
+
 describe('the gallery’s boards, stored as curves', () => {
-  it.each(['shortboard', 'funboard', 'longboard', 'swallow-shortboard', 'fish-shortboard'])(
+  it.each(NAMES)('%s has the hard tail it is given, all the way round it', (name) => {
+    const stored = curvesFrom(plain(studyBoard(name)));
+    const { length } = stored;
+    // hard to 30 cm from the tail, about where front fins begin, and gone over the next 15
+    const places = [0, 0, 30 / length, 45 / length] as const;
+    const r = buildCurves({ ...stored, edges: [{ seam: 'bottom', hard: 1, places }] });
+    if (!r.ok) throw new Error(r.message);
+    const { board, knots, parts, report } = r.value;
+    const { cm, degrees } = report.miss!.edges;
+    expect(degrees).toBeLessThanOrEqual(CLEAN_BUDGET.g1Degrees);
+    expect(cm).toBeLessThanOrEqual(CURVES_BUDGET.ring);
+    expect(report.cornerFlips).toBe(0);
+    const { lean, jump } = widestLine(parts.ring.band);
+    expect(lean).toBeLessThan(1e-9);
+    expect(jump).toBeLessThan(5e-3);
+    const { angles, off, sharpest } = edgeAngles(r.value, shapeOf(board), 'bottom');
+    expect(off).toBeLessThan(0.1);
+    // on the rail itself: a swallow's notch goes past the nearest places again
+    const at = (x: number): number => angles.find((q) => q.x <= x)!.angle;
+    say(
+      name,
+      `hard tail: ${[1, 5, 15, 30].map((x) => `${at(x).toFixed(0)}`).join('/')} degrees at 1/5/15/30 cm, at most ${sharpest.toFixed(0)};`,
+      `off ${degrees.toFixed(3)} degrees and ${(1e4 * cm).toFixed(1)} um, against the section ${off.toFixed(3)} degrees;`,
+      `widest line ${jump.toExponential(1)}; knots ${parts.ring.smooth!.u.count} to ${parts.ring.band.u.count}, ${knots.edges.bottom.added.length} added;`,
+      `edges ${report.ms.edges!.toFixed(0)} ms`,
+    );
+  });
+
+  it.each(NAMES)(
     '%s is within 3 mm of today’s everywhere and within 1 mm over 95 parts in 100, its ends included',
     (name) => {
       const board = plain(studyBoard(name));

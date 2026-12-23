@@ -1,24 +1,25 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { describe, expect, it } from 'vitest';
 import { CURVES_LAYOUT } from '../clean/budget';
-import { addedOf, halve, innerOf, placeAt, shareAt, spansOf } from './knots';
+import { addedOf, halve, innerOf, jointsOf, placeAt, shareAt, spansOf } from './knots';
 import { planOf } from './outline';
 import { Refused } from './refuse';
 import { winger } from './test-support/boards';
 
 const plan = planOf(winger.outline, winger.length);
+const joints = jointsOf(plan);
 
 describe('a place on the outline', () => {
   it('is a segment’s number and a share of it, and comes back as itself', () => {
     const n = plan.segments.length;
     for (let i = 0; i <= 10 * n; i++)
-      expect(placeAt(plan, shareAt(plan, i / 10))).toBeCloseTo(i / 10, 9);
+      expect(placeAt(joints, shareAt(joints, i / 10))).toBeCloseTo(i / 10, 9);
   });
 
   it('is a joint where it is whole: bit for bit the joint’s own share', () => {
     plan.segments.forEach((q, i) => {
-      expect(shareAt(plan, i)).toBe(q.l0 / plan.length);
-      expect(shareAt(plan, i + 1)).toBe(q.l1 / plan.length);
+      expect(shareAt(joints, i)).toBe(q.l0 / plan.length);
+      expect(shareAt(joints, i + 1)).toBe(q.l1 / plan.length);
     });
   });
 });

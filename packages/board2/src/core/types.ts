@@ -57,6 +57,18 @@ export interface RailCurves {
   readonly apex: CurvePoints;
 }
 
+/** A hard line where the rail meets the deck or the bottom, that comes in and fades out along the board (section 2.1, rule 8). */
+export interface HardEdge {
+  readonly seam: 'deck' | 'bottom';
+  /** How hard it is where it is at its hardest: 0 not at all, 1 fully. */
+  readonly hard: number;
+  /**
+   * It comes in over the first two places and fades out over the last two. The first two both 0: it is hard from
+   * the tail itself, all the way round its end. The last two both 1: the same at the nose.
+   */
+  readonly places: readonly [start: number, full: number, fade: number, end: number];
+}
+
 export interface CurvesBoard {
   readonly model: 'curves';
   readonly length: number;
@@ -68,4 +80,5 @@ export interface CurvesBoard {
   readonly deckLines: readonly CrossLine[];
   readonly bottomLines: readonly CrossLine[];
   readonly rail: RailCurves;
+  readonly edges: readonly HardEdge[];
 }

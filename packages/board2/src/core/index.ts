@@ -6,13 +6,14 @@
  */
 export { buildCurves } from './build';
 export type { CurvesReport, CurvesResult, CurvesSurface } from './build';
-export type { CurvesKnots, PanelKnots } from './knots';
+export type { CurvesKnots, EdgeKnots, PanelKnots } from './knots';
 export type { CurvesRefusal } from './refuse';
 export type {
   CrossLine,
   CurvePoint,
   CurvePoints,
   CurvesBoard,
+  HardEdge,
   OutlineCurve,
   OutlinePart,
   OutlinePoint,

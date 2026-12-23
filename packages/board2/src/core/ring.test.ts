@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { CURVES_BUDGET } from '../clean/budget';
 import { shapeOf } from './build';
 import type { Shape } from './build';
-import { shareAt } from './knots';
+import { jointsOf, shareAt } from './knots';
 import { chooseRing, ringMiss, ringOn } from './ring';
 import type { SectionAt } from './ring';
 import { ACROSS } from './section';
@@ -97,7 +97,7 @@ describe('the rail ring', () => {
     const miss = [8, 16, 32].map((n) => {
       const ring = ringOn(
         Array.from({ length: n - 1 }, (_, i) =>
-          shareAt(plan, ((i + 1) * plan.segments.length) / n),
+          shareAt(jointsOf(plan), ((i + 1) * plan.segments.length) / n),
         ),
         section,
       );

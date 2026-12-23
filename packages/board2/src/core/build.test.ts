@@ -4,7 +4,7 @@ import type { NurbsSurface } from '@openshaper/geom';
 import { describe, expect, it } from 'vitest';
 import { CLEAN_BUDGET, CURVES_BUDGET } from '../clean/budget';
 import { measureClean } from '../clean/measure';
-import { meshClean } from '../clean/mesh';
+import { CLEAN_FACE, meshClean } from '../clean/mesh';
 import { probeClean, sectionClean } from '../clean/section';
 import { buildCurves, shapeOf } from './build';
 import type { CurvesSurface } from './build';
@@ -24,6 +24,20 @@ const BOARDS = [
   ['a swallow', built(swallow)],
   ['a round tail', built(roundTail)],
   ['a winger', built(winger)],
+  [
+    'a squash with a hard tail',
+    built({ ...shortboard, edges: [{ seam: 'bottom', hard: 1, places: [0, 0, 0.16, 0.24] }] }),
+  ],
+  [
+    'a swallow with an edge on either side',
+    built({
+      ...swallow,
+      edges: [
+        { seam: 'bottom', hard: 1, places: [0, 0, 1, 1] },
+        { seam: 'deck', hard: 0.6, places: [0, 0.03, 0.1, 0.3] },
+      ],
+    }),
+  ],
 ] as const;
 const surfacesOf = (c: CurvesSurface): NurbsSurface[] => [
   c.parts.ring.band,
@@ -153,8 +167,14 @@ describe('the knots held, as in a drag', () => {
 describe('volume and area against closed forms', () => {
   // a flat plank with rounded corners and one rail all round: 180 by 48 by 6
   const [L, HALF, R, T] = [180, 24, 14, 6];
-  const board = plank({ length: L, outline: box(HALF, R), thick: T });
-  const c = built(board);
+  const smooth = plank({ length: L, outline: box(HALF, R), thick: T });
+  const hard: CurvesBoard = {
+    ...smooth,
+    edges: [
+      { seam: 'bottom', hard: 1, places: [0, 0, 1, 1] },
+      { seam: 'deck', hard: 0.4, places: [0, 0, 1, 1] },
+    ],
+  };
   const outline = { area: L * 2 * HALF - (4 - Math.PI) * R * R };
 
   /** The integrals along the exact section at s of `z d(dist)` and of the area it sweeps, 1 - k dist to a cm. */
@@ -174,7 +194,7 @@ describe('volume and area against closed forms', () => {
     return { under, swept };
   }
   /** The exact board, half by half round its outline: the flat middle and what stands outside it. */
-  function exact(): { volume: number; area: number } {
+  function exact(board: CurvesBoard): { volume: number; area: number } {
     const { plan, section } = shapeOf(board);
     const p = { x: 0, y: 0, tx: 0, ty: 0, k: 0 };
     let [volume, area] = [0, 0];
@@ -184,8 +204,11 @@ describe('volume and area against closed forms', () => {
           const l = l0 + ((l1 - l0) * (i + 0.5 + 0.5 * t)) / 40;
           const w = ((l1 - l0) / 80) * weights[q]!;
           at(l, p);
-          const { controls } = section(l / plan.length);
-          const { under, swept } = around(controls, p.k);
+          const { controls, change } = section(l / plan.length);
+          const { under, swept } = around(
+            controls.map((v, i) => v + (change?.[i] ?? 0)),
+            p.k,
+          );
           const [band, tuck] = [controls[0]!, controls[2 * (ACROSS.count - 1)]!];
           const strip = (width: number): number => width * (1 - 0.5 * p.k * width);
           volume += w * (under - T * strip(band));
@@ -194,8 +217,11 @@ describe('volume and area against closed forms', () => {
     return { volume: T * outline.area + 2 * volume, area: 2 * outline.area + 2 * area };
   }
 
-  it('the volume and the area of a flat plank', () => {
-    const [m, e] = [measureClean(c), exact()];
+  it.each([
+    ['smooth', smooth],
+    ['with hard edges all round', hard],
+  ])('the volume and the area of a flat plank, %s', (_, board) => {
+    const [m, e] = [measureClean(built(board)), exact(board)];
     expect(m.open).toBeLessThan(1e-9);
     expect(Math.abs(m.centreX - L / 2)).toBeLessThan(1e-6);
     expect(Math.abs(m.planArea / outline.area - 1)).toBeLessThan(1e-6);
@@ -214,16 +240,32 @@ describe('volume and area against closed forms', () => {
       deck: { ...k.deck, across: halved(k.deck.across, 0, 0.5) },
       bottom: { ...k.bottom, across: halved(k.bottom.across, 0, 0.5) },
     });
-    const e = exact();
+    const e = exact(smooth);
     const off: number[] = [];
-    let knots = c.knots;
+    let { knots } = built(smooth);
     for (let i = 0; i < 3; i++) {
-      off.push(Math.abs(measureClean(built(board, knots)).volume - e.volume));
+      off.push(Math.abs(measureClean(built(smooth, knots)).volume - e.volume));
       knots = finer(knots);
     }
     expect(off[0]! / off[1]!).toBeGreaterThan(10);
     expect(off[1]! / off[2]!).toBeGreaterThan(12);
   });
+});
+
+it('is drawn with a flat deck and bottom right up to a hard edge, at their corners too', () => {
+  const board = plank({ edges: [{ seam: 'bottom', hard: 1, places: [0, 0, 1, 1] }] });
+  const { normals, face, vertexCount } = meshClean(built(board));
+  const up = (part: number): number[] =>
+    Array.from({ length: vertexCount }, (_, i) => i)
+      .filter((i) => face[i] === part)
+      .map((i) => normals[3 * i + 2]!);
+  for (const [part, way] of [
+    [CLEAN_FACE.deck, 1],
+    [CLEAN_FACE.bottom, -1],
+  ] as const) {
+    expect(up(part).length).toBeGreaterThan(100);
+    for (const z of up(part)) expect(z).toBeCloseTo(way, 6);
+  }
 });
 
 it('has sections and a thickness wherever it is cut', () => {

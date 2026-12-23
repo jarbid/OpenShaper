@@ -46,16 +46,22 @@ const RAILS: Partial<Rail>[] = [
 
 const HALF = 20;
 /** The section on the long side of a plank 40 wide, with all the room it wants. */
-function section(o: Partial<Rail> = {}): RailSection {
+function section(o: Partial<Rail> = {}, hard = { deck: 0, bottom: 0 }): RailSection {
   const r = { ...PLAIN, ...o };
   const src: SectionSource = {
     plan: planOf(box(HALF, 3), 100),
     room: () => Infinity,
     heights: { deck: flat(...r.deck), bottom: flat(...r.bottom) },
     rail: oneRail(r),
+    hard: { deck: () => hard.deck, bottom: () => hard.bottom },
   };
   return sectionsOf(src)(0.5);
 }
+/** The same with its hard edges on it. */
+const edged = (o: Partial<Rail>, hard: { deck: number; bottom: number }): RailSection => {
+  const q = section(o, hard);
+  return { ...q, controls: q.controls.map((c, i) => c + q.change![i]!) };
+};
 
 const SCRATCH = createScratch({ maxDegree: 3, maxDerivs: 2 });
 type Side = 'above' | 'below';
@@ -102,6 +108,32 @@ function off(o: Partial<Rail>): number {
   }
   return worst;
 }
+
+/** The way from each control to the next. */
+const legsOf = ({ controls }: RailSection): [number, number][] =>
+  Array.from({ length: ACROSS.count - 1 }, (_, j) => [
+    controls[2 * j + 2]! - controls[2 * j]!,
+    controls[2 * j + 3]! - controls[2 * j + 1]!,
+  ]);
+/** The least its controls turn, 1 for a right angle; straight over the widest line is left out. Below 0 it goes hollow. */
+function leastTurn(q: RailSection): number {
+  const legs = legsOf(q);
+  let least = Infinity;
+  for (let j = 0; j + 1 < legs.length; j++) {
+    if (j === 4) continue;
+    const [a, b] = [legs[j]!, legs[j + 1]!];
+    least = Math.min(least, (a[0] * b[1] - a[1] * b[0]) / (Math.hypot(...a) * Math.hypot(...b)));
+  }
+  return least;
+}
+const over = ([a, b]: readonly [number, number], n: number): number[] =>
+  Array.from({ length: n + 1 }, (_, i) => a + ((b - a) * i) / n);
+/** The usual rail's two widths, and the two most uneven pairs of them. */
+const WIDTHS = [
+  [4, 2.5],
+  [RAIL_LIMITS.band[0], RAIL_LIMITS.tuck[1]],
+  [RAIL_LIMITS.band[1], RAIL_LIMITS.tuck[0]],
+] as const;
 
 describe('the rail’s section', () => {
   it('stands square on the outline, and starts on the deck and ends on the bottom', () => {
@@ -161,27 +193,13 @@ describe('the rail’s section', () => {
 
   it('never goes hollow, whatever a rail’s numbers are', () => {
     // its controls turn one way only, which is enough for a cubic spline to do so
-    const over = ([a, b]: readonly [number, number], n: number): number[] =>
-      Array.from({ length: n + 1 }, (_, i) => a + ((b - a) * i) / n);
     for (const hardness of over(RAIL_LIMITS.hardness, 9))
       for (const tuckShape of over(RAIL_LIMITS.tuckShape, 9))
         for (const apex of over(RAIL_LIMITS.apex, 6))
-          for (const [band, tuck] of [
-            [4, 2.5],
-            [RAIL_LIMITS.band[0], RAIL_LIMITS.tuck[1]],
-            [RAIL_LIMITS.band[1], RAIL_LIMITS.tuck[0]],
-          ] as const) {
-            const { controls } = section({ hardness, tuckShape, apex, band, tuck });
-            const leg = (j: number): [number, number] => [
-              controls[2 * j + 2]! - controls[2 * j]!,
-              controls[2 * j + 3]! - controls[2 * j + 1]!,
-            ];
-            for (let j = 0; j + 2 < ACROSS.count; j++) {
-              if (j === 4) continue; // straight over the widest line
-              const [a, b] = [leg(j), leg(j + 1)];
-              expect(a[0] * b[1] - a[1] * b[0]).toBeGreaterThan(0);
-            }
-          }
+          for (const [band, tuck] of WIDTHS)
+            expect(leastTurn(section({ hardness, tuckShape, apex, band, tuck }))).toBeGreaterThan(
+              0,
+            );
   });
 
   it('keeps within half a millimetre of the conics today’s rails are drawn by', () => {
@@ -205,6 +223,54 @@ describe('the rail’s section', () => {
     const [top, foot] = [10 - 0.2 * HALF, -2 + 0.1 * HALF];
     expect(at(q, 2)[1]).toBeCloseTo(foot + 0.4 * (top - foot), 12);
     expect(at(q, 1)[1]).toBeCloseTo(10 - 0.2 * (HALF - 4), 12);
+  });
+
+  it('never goes hollow with a hard edge either, however hard, on the deck or the bottom', () => {
+    for (const hardness of over(RAIL_LIMITS.hardness, 4))
+      for (const tuckShape of over(RAIL_LIMITS.tuckShape, 4))
+        for (const apex of over(RAIL_LIMITS.apex, 4))
+          for (const [band, tuck] of WIDTHS)
+            for (const h of [0.02, 0.3, 0.6, 1])
+              for (const hard of [
+                { deck: h, bottom: 0 },
+                { deck: 0, bottom: h },
+                { deck: h, bottom: h },
+              ])
+                expect(
+                  leastTurn(edged({ hardness, tuckShape, apex, band, tuck }, hard)),
+                ).toBeGreaterThan(0);
+  });
+
+  it('starts a hard edge at its share of the angle to two thirds of the way up', () => {
+    const angleOf = ([inward, up]: readonly [number, number]): number => Math.atan2(up, -inward);
+    for (const o of RAILS)
+      for (const h of [0, 0.25, 0.5, 1]) {
+        const r = { ...PLAIN, ...o };
+        const legs = legsOf(edged(o, { deck: h, bottom: h || 1 }));
+        const [top, foot] = [r.deck, r.bottom].map(([z, slope]) => z + slope * HALF);
+        const widest = foot! + r.apex * (top! - foot!);
+        // the panel's slope, and that of the line to the point up the outline, each going outward
+        for (const [leg, width, [, slope], corner, hard] of [
+          [legs[0]!, r.band, r.deck, top!, h],
+          [legs[9]!.map((d) => -d) as [number, number], r.tuck, r.bottom, foot!, h || 1],
+        ] as const) {
+          const smooth = Math.atan(slope);
+          const full = Math.atan(slope + ((2 / 3) * (widest - corner)) / width);
+          expect(angleOf(leg)).toBeCloseTo(smooth + hard * (full - smooth), 12);
+        }
+      }
+  });
+
+  it('keeps its ends, its widest line and the curvature there with a hard edge', () => {
+    for (const o of RAILS) {
+      const [q, e] = [section(o), edged(o, { deck: 0.7, bottom: 1 })];
+      for (const v of [1, 2, 3])
+        for (const k of [0, 1]) expect(at(e, v)[k]).toBeCloseTo(at(q, v)[k]!, 12);
+      expect(Math.abs(at(e, 2)[2]! / at(e, 2)[3]!)).toBeLessThan(1e-12);
+      const smooth = curvature(at(q, 2));
+      for (const side of ['above', 'below'] as const)
+        expect(curvature(at(e, 2, side)) / smooth).toBeCloseTo(1, 10);
+    }
   });
 
   it('is refused where the deck and the bottom meet', () => {

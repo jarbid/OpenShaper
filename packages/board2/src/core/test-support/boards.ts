@@ -4,7 +4,7 @@ import { planOf } from '../outline';
 import type { Plan } from '../outline';
 import { sectionsOf } from '../section';
 import type { RailSection, SectionSource } from '../section';
-import type { CurvePoints, CurvesBoard, OutlineCurve, RailCurves } from '../types';
+import type { CurvePoints, CurvesBoard, HardEdge, OutlineCurve, RailCurves } from '../types';
 
 const all = (value: number): CurvePoints => [
   [0, value],
@@ -103,6 +103,7 @@ export const shortboard: CurvesBoard = {
       [1, 0.4],
     ],
   },
+  edges: [],
 };
 
 /** The same with a swallow tail: tips 16 cm apart, 4 cm deep. */
@@ -169,6 +170,7 @@ export interface Plank {
   readonly hardness: number;
   readonly tuckShape: number;
   readonly apex: number;
+  readonly edges: readonly HardEdge[];
 }
 
 /** A board with a flat deck and a flat bottom and one rail all round. */
@@ -182,6 +184,7 @@ export const plank = (o: Partial<Plank> = {}): CurvesBoard => {
     hardness: 0.5,
     tuckShape: 0.5,
     apex: 0.4,
+    edges: [],
     ...o,
   };
   return {
@@ -199,6 +202,7 @@ export const plank = (o: Partial<Plank> = {}): CurvesBoard => {
       tuckShape: all(p.tuckShape),
       apex: all(p.apex),
     },
+    edges: p.edges,
   };
 };
 
@@ -219,6 +223,9 @@ export const oneRail = (
     apex: is(rail.apex),
   };
 };
+
+/** No hard edge anywhere. */
+export const noEdges: SectionSource['hard'] = { deck: () => 0, bottom: () => 0 };
 
 /**
  * A nearly round plate 60 across. Its deck and bottom are formulas and its rail is one all round, with all the
@@ -252,5 +259,6 @@ export function plate(): {
     },
   };
   const rail = oneRail({ band: 4, hardness: 0.6, tuck: 2, tuckShape: 0.5, apex: 0.4 });
-  return { plan, heights, section: sectionsOf({ plan, room: () => Infinity, heights, rail }) };
+  const section = sectionsOf({ plan, room: () => Infinity, heights, rail, hard: noEdges });
+  return { plan, heights, section };
 }

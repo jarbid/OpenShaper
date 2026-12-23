@@ -1,12 +1,15 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 /**
- * The rail's section at a place of the outline (docs/design/core-design.md, 2.1, rules 6 and 7).
+ * The rail's section at a place of the outline (docs/design/core-design.md, 2.1, rules 6 to 8).
  *
  * It stands square to the outline, so it is flat: a point of it is a distance in from the outline and a height.
  * Two quarters make it. The upper leaves the deck along the deck's own slope and comes down to the widest line,
  * where it is upright; the lower goes on from there to the bottom. Each is a cubic curve of three equal spans,
  * so six controls, written down in closed form from its ends, the corner where its two tangents meet and its
  * shape number. Both have the same curvature at the widest line, and neither can go hollow.
+ *
+ * With a hard edge a quarter starts at an angle to its panel, and its shape number goes over to the edge's own. What
+ * that changes is kept beside the smooth section, so that the panels never see it (edges.ts).
  */
 import { clampedBasis } from '@openshaper/geom';
 import type { ClampedBasis } from '@openshaper/geom';
@@ -54,6 +57,8 @@ export interface RailSection {
   readonly ny: number;
   /** Its controls on {@link ACROSS}, two numbers each: the distance in from the outline, and the height. */
   readonly controls: Float64Array;
+  /** What its hard edges add to them, or `null` where it has none. */
+  readonly change: Float64Array | null;
 }
 
 /** What the sections of a board are made from. */
@@ -63,6 +68,8 @@ export interface SectionSource {
   readonly room: (l: number) => number;
   readonly heights: Readonly<Record<PanelName, HeightAt>>;
   readonly rail: Readonly<Record<keyof RailCurves, Reader>>;
+  /** How hard the rail's join with each panel is at x, 0 to 1 (edges.ts). */
+  readonly hard: Readonly<Record<PanelName, (x: number) => number>>;
 }
 
 /** The rail's five stored curves, read at x. */
@@ -77,8 +84,23 @@ export function railOf(rail: RailCurves, length: number): SectionSource['rail'] 
   };
 }
 
+/** What a quarter of the section is drawn from: distances in from the outline, and heights. */
+interface Quarter {
+  /** Its panel's edge. */
+  readonly width: number;
+  readonly edge: number;
+  /** Where the slope it starts along meets the upright at the outline. */
+  readonly corner: number;
+  /** The widest line's height. */
+  readonly widest: number;
+  /** Its shape number. */
+  readonly rho: number;
+}
+
 /** The curvature at its ends of the conic of shape number rho in a square corner, 1 by 1. */
 const flatness = (rho: number): number => 0.5 * ((1 - rho) / rho) ** 2;
+/** The curvature a quarter would have at the widest line by itself, 1/cm. */
+const ownOf = (q: Quarter): number => (flatness(q.rho) * q.width) / (q.widest - q.corner) ** 2;
 
 /**
  * A quarter's controls, each as shares of the way from its corner to its panel's edge and to the widest line.
@@ -90,7 +112,7 @@ const flatness = (rho: number): number => 0.5 * ((1 - rho) / rho) ** 2;
  * `1 / k^2 = (1 - ratio) / handle^2 + ratio / h^2`, with h the handle at 1. For every shape number a rail may
  * have and every ratio from 1/2 up, the controls turn one way only, so the curve does too.
  */
-function quarter(rho: number, ratio: number): readonly (readonly [number, number])[] {
+function sharesOf(rho: number, ratio: number): readonly (readonly [number, number])[] {
   const h = (4 * rho) / 9;
   const k = 1 / Math.sqrt((1 - ratio) / CURVES.handle ** 2 + ratio / h ** 2);
   const q = (8 * (1 - rho) ** 2) / 27;
@@ -104,6 +126,24 @@ function quarter(rho: number, ratio: number): readonly (readonly [number, number
     [0, 1 - k],
     [0, 1],
   ];
+}
+
+/** A quarter's controls from its panel's edge to the widest line, with this curvature there. */
+const controlsOf = (q: Quarter, curvature: number): [inward: number, height: number][] =>
+  sharesOf(q.rho, curvature / ownOf(q)).map(([a, b]) => [
+    a * q.width,
+    q.corner + a * (q.edge - q.corner) + b * (q.widest - q.corner),
+  ]);
+
+/** A quarter that starts at a hard edge of strength `h` in place of its panel's slope (rule 8). */
+function hardened(q: Quarter, h: number): Quarter {
+  const { up, shape } = CURVES.edge;
+  const height = up * (q.widest - q.corner);
+  const angleTo = (z: number): number => Math.atan((z - q.edge) / q.width);
+  const smooth = angleTo(q.corner);
+  const angle = smooth + h * (angleTo(q.corner + height) - smooth);
+  const corner = q.edge + q.width * Math.tan(angle);
+  return { ...q, corner, rho: q.rho + ((corner - q.corner) / height) * (shape - q.rho) };
 }
 
 /** The section at the share s of the half outline, from the nose. */
@@ -134,21 +174,33 @@ export function sectionsOf(src: SectionSource): (s: number) => RailSection {
         x,
       );
     const widest = bottom.corner + at('apex', x) * (deck.corner - bottom.corner);
-    const halves = [
-      { ...deck, rho: at('hardness', x), drop: widest - deck.corner },
-      { ...bottom, rho: at('tuckShape', x), drop: widest - bottom.corner },
-    ] as const;
-    // the curvature each quarter would have at the widest line by itself; both get the mean
-    const own = halves.map((h) => (flatness(h.rho) * h.width) / h.drop ** 2);
-    const shared = 0.5 * (own[0]! + own[1]!);
+    const upper: Quarter = { ...deck, widest, rho: at('hardness', x) };
+    const lower: Quarter = { ...bottom, widest, rho: at('tuckShape', x) };
+    // both get the mean of what each would have by itself, and keep it with a hard edge
+    const curvature = 0.5 * (ownOf(upper) + ownOf(lower));
     const controls = new Float64Array(2 * ACROSS.count);
-    halves.forEach((h, side) =>
-      quarter(h.rho, shared / own[side]!).forEach(([a, b], i) => {
-        const j = side === 0 ? i : 2 * WIDEST - i;
-        controls[2 * j] = a * h.width;
-        controls[2 * j + 1] = h.corner + a * (h.edge - h.corner) + b * h.drop;
-      }),
-    );
-    return { x, y: p.y, nx: -p.ty, ny: p.tx, controls };
+    const change = new Float64Array(2 * ACROSS.count);
+    const hard = { deck: src.hard.deck(x), bottom: src.hard.bottom(x) };
+    for (const [which, q] of [
+      ['deck', upper],
+      ['bottom', lower],
+    ] as const) {
+      const row = (i: number): number => 2 * (which === 'deck' ? i : 2 * WIDEST - i);
+      const smooth = controlsOf(q, curvature);
+      smooth.forEach((c, i) => controls.set(c, row(i)));
+      if (hard[which] === 0) continue;
+      const edged = controlsOf(hardened(q, hard[which]), curvature);
+      // the first and the last are the panel's edge and the widest line: they stay
+      for (let i = 1; i < WIDEST; i++)
+        change.set([edged[i]![0] - smooth[i]![0], edged[i]![1] - smooth[i]![1]], row(i));
+    }
+    return {
+      x,
+      y: p.y,
+      nx: -p.ty,
+      ny: p.tx,
+      controls,
+      change: hard.deck === 0 && hard.bottom === 0 ? null : change,
+    };
   };
 }

@@ -18,8 +18,8 @@ import {
 } from '@openshaper/geom';
 import type { ClampedBasis, InterpolationSite, NurbsSurface } from '@openshaper/geom';
 import { CURVES_BUDGET, CURVES_LAYOUT } from '../clean/budget';
-import { halve, innerOf, shareAt, spansOf } from './knots';
-import { planPoint } from './outline';
+import { halve, innerOf, jointsOf, shareAt, spansOf } from './knots';
+import { xAt } from './outline';
 import type { Plan } from './outline';
 import { placeOf, Refused } from './refuse';
 import { ACROSS } from './section';
@@ -38,29 +38,49 @@ export function kept(sectionAt: SectionAt): SectionAt {
   };
 }
 
-/** Splines on `U` through values at its stations, `level` or `straight` at both ends. */
-function alongOutline(U: ClampedBasis): {
+/** Splines on one set of knots along the outline: control values from the values at `stations`. */
+export interface AlongOutline {
   readonly stations: readonly number[];
+  /** Level at an end on the stringer: x and z, which the mirrored half carries on. */
   readonly level: (values: readonly number[]) => Float64Array;
+  /** Straight at one: y. */
   readonly straight: (values: readonly number[]) => Float64Array;
-} {
+}
+
+/**
+ * Splines on `U` through values at its stations. Both its ends are on the stringer but those that are `gone`: there
+ * the spline has come to nothing, with its slope and its curvature, and there is no station.
+ */
+export function alongOutline(
+  U: ClampedBasis,
+  gone: readonly [boolean, boolean] = [false, false],
+): AlongOutline {
   const mean = (i: number): number => (U.knots[i + 1]! + U.knots[i + 2]! + U.knots[i + 3]!) / 3;
-  // the ends' own conditions stand in for the first and the last average inside
-  const inner = Array.from({ length: U.count - 4 }, (_, i) => mean(i + 2));
+  // the ends' own conditions stand in for the averages nearest them
+  const [first, last] = gone.map((g) => (g ? 3 : 2)) as [number, number];
+  const inner = Array.from({ length: U.count - first - last }, (_, i) => mean(i + first));
   const [a, b] = U.domain;
   const through = (order: 1 | 2) => {
-    const sites: InterpolationSite[] = [
-      { t: a, order: 0 },
-      { t: a, order },
+    const ends = [a, b].map((t, i): InterpolationSite[] =>
+      (gone[i] ? ([0, 1, 2] as const) : ([0, order] as const)).map((k) => ({ t, order: k })),
+    );
+    const it = prepareInterpolation(U, [
+      ...ends[0]!,
       ...inner.map((t) => ({ t, order: 0 as const })),
-      { t: b, order },
-      { t: b, order: 0 },
-    ];
-    const it = prepareInterpolation(U, sites);
+      ...ends[1]!.reverse(),
+    ]);
     return (v: readonly number[]): Float64Array =>
-      it.solve([v[0]!, 0, ...v.slice(1, -1), 0, v[v.length - 1]!]);
+      it.solve([
+        ...(gone[0] ? [0, 0, 0] : [v[0]!, 0]),
+        ...v.slice(gone[0] ? 0 : 1, gone[1] ? v.length : -1),
+        ...(gone[1] ? [0, 0, 0] : [0, v[v.length - 1]!]),
+      ]);
   };
-  return { stations: [a, ...inner, b], level: through(1), straight: through(2) };
+  return {
+    stations: [...(gone[0] ? [] : [a]), ...inner, ...(gone[1] ? [] : [b])],
+    level: through(1),
+    straight: through(2),
+  };
 }
 
 /** The ring whose u has these knots between 0 and 1. */
@@ -112,7 +132,7 @@ export function ringMiss(band: NurbsSurface, s: number, q: RailSection): number 
 }
 
 /** Where a span is compared with the exact section, as shares of it. */
-const BETWEEN = [0.25, 0.5, 0.75] as const;
+export const BETWEEN = [0.25, 0.5, 0.75] as const;
 
 export interface ChosenRing {
   /** Its knots, places on the outline (knots.ts). */
@@ -129,25 +149,25 @@ export function chooseRing(plan: Plan, sectionAt: SectionAt): ChosenRing {
     return Array.from({ length: n }, (_, k) => i + k / n);
   });
   let spans = spansOf([...start, plan.segments.length]);
+  const joints = jointsOf(plan);
   const stuck = (place: number): Refused => {
-    const p = planPoint();
-    plan.at(shareAt(plan, place) * plan.length, p);
+    const x = xAt(plan, shareAt(joints, place));
     return new Refused(
       'detail',
-      `The rail changes too suddenly ${placeOf(p.x)}. Spread the change over a longer stretch.`,
-      p.x,
+      `The rail changes too suddenly ${placeOf(x)}. Spread the change over a longer stretch.`,
+      x,
     );
   };
   for (;;) {
     const knots = innerOf(spans);
     const band = ringOn(
-      knots.map((c) => shareAt(plan, c)),
+      knots.map((c) => shareAt(joints, c)),
       sectionAt,
     );
     const miss = spans.map(({ from, to }) =>
       Math.max(
         ...BETWEEN.map((f) => {
-          const s = shareAt(plan, from + f * (to - from));
+          const s = shareAt(joints, from + f * (to - from));
           return ringMiss(band, s, sectionAt(s));
         }),
       ),

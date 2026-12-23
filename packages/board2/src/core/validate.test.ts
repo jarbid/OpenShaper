@@ -3,7 +3,8 @@ import { describe, expect, it } from 'vitest';
 import { buildCurves } from './build';
 import type { CurvesRefusal } from './refuse';
 import { plank, shortboard, swallow } from './test-support/boards';
-import type { CurvePoints, CurvesBoard, OutlinePoint } from './types';
+import type { CurvePoints, CurvesBoard, HardEdge, OutlinePoint } from './types';
+import { checkBoard } from './validate';
 
 const L = shortboard.length;
 const flat = (value: number): CurvePoints => [
@@ -33,6 +34,15 @@ const drops = (...lines: readonly (readonly [share: number, most: number])[]) =>
 const rail = (o: Partial<CurvesBoard['rail']>): CurvesBoard => ({
   ...shortboard,
   rail: { ...shortboard.rail, ...o },
+});
+/** Hard edges at the bottom, by their four places in cm. */
+const edges = (...all: readonly HardEdge['places'][]): CurvesBoard => ({
+  ...shortboard,
+  edges: all.map((places) => ({
+    seam: 'bottom',
+    hard: 1,
+    places: places.map((x) => x / L) as unknown as HardEdge['places'],
+  })),
 });
 
 /** What is wrong, the board, what kind of refusal it is, words its message has, and where it points, cm. */
@@ -123,6 +133,30 @@ const BROKEN: [string, CurvesBoard, CurvesRefusal, string, number?][] = [
     'rail',
     'tuck runs under 0.05',
   ],
+  ['an edge with no number', edges([0, 0, NaN, 45]), 'edges', 'a number that is missing'],
+  [
+    'an edge harder than hard',
+    { ...shortboard, edges: [{ seam: 'deck', hard: 1.5, places: [0, 0, 1, 1] }] },
+    'edges',
+    'hard edge at the deck cannot be 1.5 hard',
+  ],
+  ['an edge that ends before it fades', edges([0, 0, 45, 30]), 'edges', 'places out of order'],
+  ['an edge past the nose', edges([0, 0, 150, 200]), 'edges', 'places out of order'],
+  [
+    'an edge that starts at a step',
+    edges([20, 20.5, 30, 45]),
+    'edges',
+    'comes in too suddenly',
+    20,
+  ],
+  ['an edge that ends at one', edges([0, 0, 30, 30]), 'edges', 'fades out too suddenly', 30],
+  [
+    'two edges over each other',
+    edges([0, 0, 30, 45], [40, 50, 60, 70]),
+    'edges',
+    'lies over another one 40.0 cm from the tail',
+    40,
+  ],
   [
     'a deck under the bottom on the stringer',
     {
@@ -163,6 +197,30 @@ describe('a board that breaks a rule is refused, with the reason and the place',
   });
 });
 
-it('good boards pass', () => {
-  for (const board of [shortboard, swallow, plank()]) expect(buildCurves(board).ok).toBe(true);
+it('good boards pass, with and without hard edges', () => {
+  for (const board of [shortboard, swallow, plank(), edges([0, 0, 30, 45], [45, 60, 60, 80])])
+    expect(buildCurves(board).ok).toBe(true);
+});
+
+it('a value resting on its limit passes, though shares of a length round', () => {
+  // at every place: 30 points 1 mm apart, and one the same distance along the outline
+  for (let i = 0; i < 30; i++) {
+    const x = 20 + 3.7 * i;
+    const near = [x, x + 0.1].map((v) => v / L);
+    const curve = [[0, 6], ...near.map((a) => [a, 6]), [1, 6]] as unknown as CurvePoints;
+    const on: CurvesBoard = {
+      ...plank({ length: L, tuck: 0.05, tuckShape: 0.95, hardness: 0.05 }),
+      deck: curve,
+      edges: [{ seam: 'bottom', hard: 1, places: [x, x + 1, x + 1, x + 2].map((v) => v / L) }],
+    } as unknown as CurvesBoard;
+    expect(() => checkBoard(on)).not.toThrow();
+  }
+  const side = [0.4, 0.4 + 0.1 / L].map((a) => ({ at: a, out: 23 }));
+  const lines = [0.5, 0.52, 0.54].map((share) => ({ share, points: flat(0) }));
+  expect(() =>
+    checkBoard({
+      ...outline([...P.slice(0, 4), ...side, ...P.slice(5)]),
+      deckLines: lines,
+    }),
+  ).not.toThrow();
 });

@@ -2,7 +2,7 @@
 /** Readings of a finished surface, for the new engine's tests and studies. */
 import { createScratch, surfaceEvalInto, surfacePoint } from '@openshaper/geom';
 import type { NurbsSurface } from '@openshaper/geom';
-import type { CurvesSurface } from '../build';
+import type { CurvesSurface, Shape } from '../build';
 import { alongBoard, readerOf } from '../curve';
 
 /**
@@ -62,4 +62,78 @@ export function centreLines(
     }
   }
   return { off, lean: (lean * 180) / Math.PI, bend };
+}
+
+/** The slope of a surface at (u, v) in the upright plane through a level direction: degrees up, going that way. */
+function slopeAlong(
+  surface: NurbsSurface,
+  u: number,
+  v: number,
+  [nx, ny]: readonly [number, number],
+): number {
+  const d = new Float64Array(9);
+  surfaceEvalInto(surface, u, v, 1, d, 0, createScratch({ maxDegree: 3, maxDerivs: 1 }));
+  const a = d[4]! * d[8]! - d[5]! * d[7]!;
+  const b = d[5]! * d[6]! - d[3]! * d[8]!;
+  const c = d[3]! * d[7]! - d[4]! * d[6]!;
+  return (Math.atan(-(a * nx + b * ny) / c) * 180) / Math.PI;
+}
+
+/**
+ * A board's hard edges along one of the rail's joins, read off its surface at `places` places round the outline: the
+ * angle between the panel's slope and the strip's, in the section's own plane, degrees, by its place from the tail.
+ * `sharpest` is the most of it and `off` the most it is from the one rule 8 of section 2.1 asks for, which is worked
+ * out here by itself.
+ */
+export function edgeAngles(
+  { board, parts }: CurvesSurface,
+  { section }: Pick<Shape, 'section'>,
+  seam: 'deck' | 'bottom',
+  places = 1001,
+): {
+  readonly angles: readonly { readonly x: number; readonly angle: number }[];
+  readonly sharpest: number;
+  readonly off: number;
+} {
+  const rise = (t: number): number => {
+    const q = Math.min(1, Math.max(0, t));
+    return q ** 3 * (6 * q * q - 15 * q + 10);
+  };
+  const hardAt = (at: number): number =>
+    board.edges
+      .filter((e) => e.seam === seam)
+      .reduce((sum, { hard, places: [start, full, fade, end] }) => {
+        const [come, gone] = [
+          full === 0 ? 1 : rise((at - start) / (full - start)),
+          fade === 1 ? 0 : rise((at - fade) / (end - fade)),
+        ];
+        return sum + hard * (come - gone);
+      }, 0);
+  const v = seam === 'deck' ? 1 : 3;
+  const { band, smooth } = parts.ring;
+  const angles: { x: number; angle: number }[] = [];
+  let [sharpest, off] = [0, 0];
+  for (let i = 0; i < places; i++) {
+    const s = i / (places - 1);
+    const q = section(s);
+    const point = (k: number): readonly [number, number] => [
+      q.controls[2 * k]!,
+      q.controls[2 * k + 1]!,
+    ];
+    const [[width, edge], [beside, up], [, widest]] = [
+      point(seam === 'deck' ? 0 : 10),
+      point(seam === 'deck' ? 1 : 9),
+      point(5),
+    ];
+    const slope = (up - edge) / (width - beside);
+    const corner = edge + slope * width;
+    const full = Math.atan((corner + (2 / 3) * (widest - corner) - edge) / width);
+    const asked = (hardAt(q.x / board.length) * (full - Math.atan(slope)) * 180) / Math.PI;
+    const out = [-q.nx, -q.ny] as const;
+    const got = slopeAlong(band, s, v, out) - slopeAlong(smooth ?? band, s, v, out);
+    angles.push({ x: q.x, angle: Math.abs(got) });
+    sharpest = Math.max(sharpest, Math.abs(got));
+    off = Math.max(off, Math.abs(got - asked));
+  }
+  return { angles, sharpest, off };
 }

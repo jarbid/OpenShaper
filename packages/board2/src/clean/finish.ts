@@ -24,7 +24,7 @@ export interface CleanFace {
   readonly outward: boolean;
 }
 
-/** The largest tangent angle between a panel and the rail ring, away from the panels' four corners. */
+/** The largest tangent angle between a panel and the rail ring, away from the panels' four corners. Not a hard edge's own. */
 export interface SeamReading {
   readonly degrees: number;
   /** Where, board cm (the plus side). */
@@ -38,7 +38,11 @@ export type PanelOnRing = Pick<Heights, 'which' | 'surface' | 'sN' | 'sT' | 'vFo
 
 /** The rail ring and the two panels on it. The ring's s runs nose to tail on the plus side, its v from 1 to 3. */
 export interface RingAndPanels {
-  readonly ring: { readonly band: NurbsSurface };
+  readonly ring: {
+    readonly band: NurbsSurface;
+    /** The ring without its hard edges: what the panels join smoothly. Absent where it has none. */
+    readonly smooth?: NurbsSurface;
+  };
   readonly deck: PanelOnRing;
   readonly bottom: PanelOnRing;
 }
@@ -100,10 +104,10 @@ const midOf = (S: NurbsSurface): [number, number] => [
 ];
 
 /** The panels' worst angle to the ring along both feet. */
-function readSeams(p: RingAndPanels): SeamReading {
+function readSeams({ ring, deck, bottom }: RingAndPanels): SeamReading {
   let worst: SeamReading = { degrees: 0, x: 0, y: 0, z: 0 };
-  for (const F of [p.deck, p.bottom])
-    for (const { degrees, x, y, z } of seamSamples(p.ring.band, F))
+  for (const F of [deck, bottom])
+    for (const { degrees, x, y, z } of seamSamples(ring.smooth ?? ring.band, F))
       if (degrees > worst.degrees) worst = { degrees, x, y, z };
   return worst;
 }

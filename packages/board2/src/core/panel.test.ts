@@ -12,7 +12,7 @@ import type { PanelOnRing } from '../clean/finish';
 import { seamSamples } from '../clean/seam';
 import { shapeOf } from './build';
 import type { HeightAt } from './heights';
-import { shareAt } from './knots';
+import { jointsOf, shareAt } from './knots';
 import { choosePanel, panelOn } from './panel';
 import { chooseRing, ringOn } from './ring';
 import { plank, plate, roundTail, shortboard, swallow, winger } from './test-support/boards';
@@ -144,7 +144,7 @@ describe('the deck and the bottom', () => {
     const panels = [2, 4, 8].map((m) => {
       const n = 16 * m;
       const along = Array.from({ length: n - 1 }, (_, i) =>
-        shareAt(plan, ((i + 1) * plan.segments.length) / n),
+        shareAt(jointsOf(plan), ((i + 1) * plan.segments.length) / n),
       );
       const across = Array.from({ length: 4 * m - 1 }, (_, i) => (i + 1) / (8 * m));
       return panelOn(ringOn(along, section), 'deck', heights.deck, plan.length, {

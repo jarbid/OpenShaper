@@ -4,17 +4,28 @@
  * that breaks a rule is refused with the place, never corrected: a file is what the shaper saved. The outline's
  * own geometry (a radius with no room, a line over the stringer) is checked where it is worked out, outline.ts.
  */
-import { makeCompatible, makeCurve } from '@openshaper/geom';
+import { DEFAULT_TOLERANCES, makeCompatible, makeCurve } from '@openshaper/geom';
 import { CURVES, CURVES_LIMITS } from '../clean/budget';
 import { RAIL_LIMITS } from '../defaults';
 import { alongBoard, rangeOf } from './curve';
 import { placeOf, Refused } from './refuse';
-import type { CrossLine, CurvePoints, CurvesBoard, OutlineCurve, RailCurves } from './types';
+import type {
+  CrossLine,
+  CurvePoints,
+  CurvesBoard,
+  HardEdge,
+  OutlineCurve,
+  RailCurves,
+} from './types';
 
 const points = (message: string, at?: number): Refused => new Refused('points', message, at);
 const outline = (message: string, at?: number): Refused => new Refused('outline', message, at);
 
 const mm = (cm: number): string => `${(10 * cm).toFixed(0)} mm`;
+
+/** A value resting on its limit keeps to it: what is stored are shares, and turning them into cm rounds. */
+const atLeast = (value: number, limit: number): boolean =>
+  value >= limit - DEFAULT_TOLERANCES.point;
 
 /** A curve along the board: from the tail to the nose, its points in order and not on top of each other. */
 function checkCurve(name: string, curve: CurvePoints, length: number): void {
@@ -26,7 +37,7 @@ function checkCurve(name: string, curve: CurvePoints, length: number): void {
     throw points(`The ${name} must run from the tail to the nose.`);
   for (let i = 1; i < curve.length; i++) {
     const [a, b] = [curve[i - 1]![0] * length, curve[i]![0] * length];
-    if (!(b - a >= CURVES_LIMITS.spacing))
+    if (!atLeast(b - a, CURVES_LIMITS.spacing))
       throw points(
         `Two points of the ${name} are too close together or out of order ${placeOf(b)}. Keep them at least ${mm(CURVES_LIMITS.spacing)} apart.`,
         b,
@@ -39,7 +50,7 @@ function checkLines(which: 'deck' | 'bottom', lines: readonly CrossLine[], lengt
   if (lines.length === 0) throw points(`The ${which} needs at least one line beside the centre.`);
   let from = 0;
   lines.forEach(({ share, points: curve }, k) => {
-    if (!(share - from >= CURVES_LIMITS.shares && share < CURVES.reach))
+    if (!(atLeast(share - from, CURVES_LIMITS.shares) && share < CURVES.reach))
       throw points(
         `Line ${k + 1} of the ${which} is not clear of the one before it. Lines run from the centre outward.`,
       );
@@ -65,7 +76,7 @@ function checkOutline(o: OutlineCurve, length: number): void {
     const before = p[i - 1];
     if (
       before &&
-      !(Math.hypot((q.at - before.at) * length, q.out - before.out) >= CURVES_LIMITS.spacing)
+      !atLeast(Math.hypot((q.at - before.at) * length, q.out - before.out), CURVES_LIMITS.spacing)
     )
       throw outline(
         `Two points of the outline are too close together ${placeOf(x)}. Keep them at least ${mm(CURVES_LIMITS.spacing)} apart.`,
@@ -95,14 +106,57 @@ function checkRail(rail: RailCurves, length: number): void {
     checkCurve(RAIL[name], rail[name], length);
     const [low, high] = RAIL_LIMITS[name];
     const { least, most } = rangeOf(alongBoard(rail[name], length));
-    const under = least[1] < low;
-    if (!under && !(most[1] > high)) continue;
+    const under = !atLeast(least[1], low);
+    if (!under && atLeast(high, most[1])) continue;
     const [x, value] = under ? least : most;
     throw new Refused(
       'rail',
       `The ${RAIL[name]} runs ${under ? `under ${low}` : `over ${high}`} ${placeOf(x)}, to ${value.toFixed(3)}. Move its points, or add one there.`,
       x,
     );
+  }
+}
+
+/** The hard edges: each with its places in order and room to come in and fade, and none over another. */
+function checkEdges(edges: readonly HardEdge[], length: number): void {
+  const wrong = (e: HardEdge, message: string, at?: number): Refused =>
+    new Refused('edges', `The hard edge at the ${e.seam} ${message}`, at && at * length);
+  for (const e of edges) {
+    const [start, full, fade, end] = e.places;
+    if (![e.hard, ...e.places].every(Number.isFinite))
+      throw wrong(e, 'has a number that is missing.');
+    if (!(e.hard >= 0 && e.hard <= 1))
+      throw wrong(e, `cannot be ${e.hard} hard: 0 is smooth and 1 is fully hard.`);
+    if (!(0 <= start && start <= full && full <= fade && fade <= end && end <= 1))
+      throw wrong(
+        e,
+        'has its places out of order. From tail to nose: where it starts, is full, fades and ends.',
+      );
+    if (full > 0 && !atLeast((full - start) * length, CURVES_LIMITS.fade))
+      throw wrong(
+        e,
+        `comes in too suddenly ${placeOf(start * length)}. Give it at least ${mm(CURVES_LIMITS.fade)}.`,
+        start,
+      );
+    if (fade < 1 && !atLeast((end - fade) * length, CURVES_LIMITS.fade))
+      throw wrong(
+        e,
+        `fades out too suddenly ${placeOf(fade * length)}. Give it at least ${mm(CURVES_LIMITS.fade)}.`,
+        fade,
+      );
+  }
+  for (const seam of ['deck', 'bottom'] as const) {
+    const along = edges
+      .filter((e) => e.seam === seam)
+      .sort((a, b) => a.places[0] - b.places[0] || a.places[3] - b.places[3]);
+    along.slice(1).forEach((e, i) => {
+      if (!atLeast((e.places[0] - along[i]!.places[3]) * length, 0))
+        throw wrong(
+          e,
+          `lies over another one ${placeOf(e.places[0] * length)}. Move them apart, or make them one.`,
+          e.places[0],
+        );
+    });
   }
 }
 
@@ -139,5 +193,6 @@ export function checkBoard(board: CurvesBoard): void {
   checkLines('deck', board.deckLines, length);
   checkLines('bottom', board.bottomLines, length);
   checkRail(board.rail, length);
+  checkEdges(board.edges, length);
   checkStringer(board);
 }

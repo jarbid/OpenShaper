@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 /**
- * The surface's knots, kept as numbers that move with the outline (docs/design/core-design.md, 3.1). During a
- * drag they are held and only the surface's values are worked out again, so that a small move of a curve is a
- * small move of the surface.
+ * The surface's knots, kept as numbers that move with the board (docs/design/core-design.md, 3.1). During a drag
+ * they are held and only the surface's values are worked out again, so that a small move of a curve is a small
+ * move of the surface.
  *
- * A place on the outline is the number of its segment, nose to tail, plus the share of that segment run: a whole
- * number is a joint between two segments. A joint that slides along the outline takes the knots with it.
+ * A knot is kept as its place between {@link Posts}: the number of the post before it, nose to tail, plus the share
+ * of the way to the next. A whole number is a post itself, and a post that slides along the outline takes the knots
+ * beside it with it. The ring's and the panels' posts are the outline's joints; a hard edge has its own (edges.ts).
  */
 import { CURVES_LAYOUT } from '../clean/budget';
 import type { Plan } from './outline';
@@ -13,10 +14,18 @@ import type { Refused } from './refuse';
 
 /** What a panel's surface has beyond the ring's own knots. */
 export interface PanelKnots {
-  /** Along the board: places on the outline. */
+  /** Along the board: places on the outline, by its joints. */
   readonly along: readonly number[];
   /** Across it: from 0 at the rail to 1/2 at the stringer. The other half has the same. */
   readonly across: readonly number[];
+}
+
+/** What the hard edges of one join add to the rail's knots. */
+export interface EdgeKnots {
+  /** How many posts they had: a notch can meet the same place along the board several times. */
+  readonly posts: number;
+  /** Added between them: places on the outline, by the edges' own posts. */
+  readonly added: readonly number[];
 }
 
 export interface CurvesKnots {
@@ -26,23 +35,33 @@ export interface CurvesKnots {
   readonly ring: readonly number[];
   readonly deck: PanelKnots;
   readonly bottom: PanelKnots;
+  readonly edges: Readonly<Record<'deck' | 'bottom', EdgeKnots>>;
 }
 
-/** The share s of the half outline at a place. A joint's is bit for bit the one the ring's faces are cut at. */
-export function shareAt(plan: Plan, place: number): number {
-  const i = Math.min(plan.segments.length - 1, Math.floor(place));
-  const { l0, l1 } = plan.segments[i]!;
-  return (place === i + 1 ? l1 : l0 + (place - i) * (l1 - l0)) / plan.length;
+/** Fixed places on the outline, as shares of its half: ascending, from 0 at the nose to 1 at the tail. */
+export type Posts = readonly number[];
+
+/** The outline's joints: where the ring's faces are cut, bit for bit (outline.ts, `stretchesOf`). */
+export const jointsOf = (plan: Plan): Posts => [0, ...plan.segments.map((q) => q.l1 / plan.length)];
+
+/** The share of the half outline at a place. A post's is the post, bit for bit. */
+export function shareAt(posts: Posts, place: number): number {
+  const i = Math.min(posts.length - 2, Math.floor(place));
+  const [a, b] = [posts[i]!, posts[i + 1]!];
+  return place === i + 1 ? b : a + (place - i) * (b - a);
 }
 
 /** The place at the share s of the half outline. */
-export function placeAt(plan: Plan, s: number): number {
-  const l = s * plan.length;
+export function placeAt(posts: Posts, s: number): number {
   let i = 0;
-  while (i + 1 < plan.segments.length && l >= plan.segments[i]!.l1) i++;
-  const { l0, l1 } = plan.segments[i]!;
-  return i + (l - l0) / (l1 - l0);
+  while (i + 2 < posts.length && s >= posts[i + 1]!) i++;
+  const [a, b] = [posts[i]!, posts[i + 1]!];
+  return i + (s - a) / (b - a);
 }
+
+/** The knot among these that one at `s` would be one with: the two differ by rounding. */
+export const sameKnot = (knots: readonly number[], s: number): number | undefined =>
+  knots.find((k) => Math.abs(k - s) <= CURVES_LAYOUT.same);
 
 /** A span between two knots, while the knots are being chosen. */
 export interface Span {

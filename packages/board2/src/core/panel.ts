@@ -30,6 +30,7 @@ import {
   splitCurve,
   surfaceEvalGridInto,
   surfaceEvalInto,
+  surfacePoint,
 } from '@openshaper/geom';
 import type {
   ClampedBasis,
@@ -42,11 +43,11 @@ import { CLEAN_BUDGET, CURVES_BUDGET, CURVES_LAYOUT } from '../clean/budget';
 import { panelCorners } from '../clean/corners';
 import type { PanelOnRing } from '../clean/finish';
 import { seamSamples } from '../clean/seam';
-import { breaksOf } from './curve';
+import { breaksOf, ease } from './curve';
 import type { HeightAt, PanelName } from './heights';
-import { addedOf, halve, placeAt, shareAt, spansOf } from './knots';
+import { addedOf, halve, jointsOf, placeAt, sameKnot, shareAt, spansOf } from './knots';
 import type { PanelKnots } from './knots';
-import { planPoint } from './outline';
+import { xAt } from './outline';
 import type { Plan } from './outline';
 import { placeOf, Refused } from './refuse';
 
@@ -67,9 +68,6 @@ function controlsOf(c: NurbsCurve<3>): Float64Array {
   controlPointsInto(c, out);
   return out;
 }
-
-/** From 1 at an end to 0 at its reach (t = 1) and past it, with continuous curvature. */
-const ease = (t: number): number => (t >= 1 ? 0 : 1 - t * t * t * (10 - 15 * t + 6 * t * t));
 
 /**
  * One end of the panel's edge as one curve on w in [0, 1]: from its corner on the plus side to the stringer and on
@@ -107,7 +105,7 @@ function endEdge(half: ClampedCurve<3>): ClampedCurve<3> {
 function acrossKnots(ends: readonly ClampedCurve<3>[], added: readonly number[]): number[] {
   const half = [0, 0.5];
   for (const w of [...ends.flatMap((c) => breaksOf(c.basis)), ...added])
-    if (w < 0.5 && half.every((h) => Math.abs(h - w) > CURVES_LAYOUT.same)) half.push(w);
+    if (w < 0.5 && sameKnot(half, w) === undefined) half.push(w);
   half.sort((a, b) => a - b);
   return [
     ...half,
@@ -168,9 +166,7 @@ export function panelOn(
   const vFoot = which === 'deck' ? 1 : 3;
   const foot = boundaryCurve(ring, which === 'deck' ? 'v0' : 'v1') as ClampedCurve<3>;
   const own = breaksOf(foot.basis);
-  const [sN, sT] = panelCorners(ring, vFoot).map(
-    (s) => own.find((k) => Math.abs(k - s) <= CURVES_LAYOUT.same) ?? s,
-  ) as [number, number];
+  const [sN, sT] = panelCorners(ring, vFoot).map((s) => sameKnot(own, s) ?? s) as [number, number];
   if (!(sN > 0 && sN < sT && sT < 1)) {
     const end = sN > 0 ? 'tail' : 'nose';
     const { x } = curvePoint(foot, sN > 0 ? 1 : 0);
@@ -215,8 +211,9 @@ export function panelOn(
     Math.max(CURVES_LAYOUT.blend, CURVES_LAYOUT.ease * Math.abs(out));
   for (let i = 0; i < nu; i++) {
     const s = mean(U, i);
-    const n = ease(((s - sN) * length) / reach(outN));
-    const t = ease(((sT - s) * length) / reach(outT));
+    // how much of each end's own shape is left here
+    const n = 1 - ease(((s - sN) * length) / reach(outN));
+    const t = 1 - ease(((sT - s) * length) / reach(outT));
     // what x still needs on the stringer to run evenly from tip to tip
     const even = xN + ((s - sN) / (sT - sN)) * (xT - xN);
     const rest = even - S[3 * i]! - n * outN - t * outT;
@@ -430,17 +427,18 @@ export function choosePanel(
     { length: CURVES_LAYOUT.rows - 1 },
     (_, k) => (k + 1) / (2 * CURVES_LAYOUT.rows),
   );
+  const joints = jointsOf(plan);
   const make = (along: readonly number[], across: readonly number[]): PanelOnRing =>
     panelOn(ring.band, which, height, plan.length, {
-      along: along.map((c) => shareAt(plan, c)),
+      along: along.map((c) => shareAt(joints, c)),
       across,
     });
   let panel = make([], even);
   const { sN, sT } = panel;
   let rows = spansOf([
-    placeAt(plan, sN),
-    ...ring.knots.filter((c) => shareAt(plan, c) > sN && shareAt(plan, c) < sT),
-    placeAt(plan, sT),
+    placeAt(joints, sN),
+    ...ring.knots.filter((c) => shareAt(joints, c) > sN && shareAt(joints, c) < sT),
+    placeAt(joints, sT),
   ]);
   let columns = spansOf(
     breaksOf(panel.surface.v as ClampedBasis).filter((w) => w <= 0.5),
@@ -452,21 +450,12 @@ export function choosePanel(
       `The ${which} changes too suddenly ${placeOf(x)}. Spread the change over a longer stretch.`,
       x,
     );
-  const xAt = (u: number, w: number): number => {
-    const at = new Float64Array(3);
-    surfaceEvalInto(panel.surface, u, w, 0, at, 0, SCRATCH);
-    return at[0]!;
-  };
-  const p = planPoint();
   for (;;) {
     const { miss, along, across } = askedBy(ring.band, panel, height);
     const knots = { along: addedOf(rows), across: addedOf(columns) };
     if (along.size === 0 && across.size === 0) return { panel, knots, miss };
-    rows = halve(rows, along, (c) => {
-      plan.at(shareAt(plan, c) * plan.length, p);
-      return stuck(p.x);
-    });
-    columns = halve(columns, across, (w) => stuck(xAt(sT, w)));
+    rows = halve(rows, along, (c) => stuck(xAt(plan, shareAt(joints, c))));
+    columns = halve(columns, across, (w) => stuck(surfacePoint(panel.surface, sT, w).x));
     panel = make(addedOf(rows), addedOf(columns));
   }
 }

@@ -375,6 +375,13 @@ export function planOf(outline: OutlineCurve, length: number): Plan {
   };
 }
 
+/** How far from the tail the outline is at the share s of its half, cm. */
+export function xAt(plan: Plan, s: number): number {
+  const p = planPoint();
+  plan.at(s * plan.length, p);
+  return p.x;
+}
+
 /** The plan's stretches as shares of its length, neighbours of one kind made one: what the ring's faces are cut at. */
 export function stretchesOf(plan: Plan): Stretch[] {
   const out: Stretch[] = [];

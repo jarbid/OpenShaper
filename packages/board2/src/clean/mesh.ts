@@ -151,10 +151,22 @@ interface Spacing {
   readonly sAt: (need: number) => number;
 }
 
+/** The angle between two directions, radians. */
+const between = (a: readonly number[], b: readonly number[]): number =>
+  Math.atan2(
+    Math.hypot(
+      a[1]! * b[2]! - a[2]! * b[1]!,
+      a[2]! * b[0]! - a[0]! * b[2]!,
+      a[0]! * b[1]! - a[1]! * b[0]!,
+    ),
+    a[0]! * b[0]! + a[1]! * b[1]! + a[2]! * b[2]!,
+  );
+
 /**
  * The ring's column spacing: between two columns no line of {@link LONG_LINES} is longer than `DISPLAY.step`
  * or turns more in plan than `DISPLAY.turn`. The outline alone would not do: beside a pointed nose it runs
- * straight while the panels' own edges are still turning.
+ * straight while the panels' own edges are still turning. Nor does the rail itself turn more along a hard edge,
+ * which may come in or fade within a cm.
  */
 function spacingOf(c: BoardSurface): Spacing {
   const s = c.outline;
@@ -169,6 +181,11 @@ function spacingOf(c: BoardSurface): Spacing {
     d,
     sc,
   );
+  const square = (o: number): number[] => {
+    const [ux, uy, uz, vx, vy, vz] = d.subarray(o + 3, o + 9) as unknown as number[];
+    return [uy! * vz! - uz! * vy!, uz! * vx! - ux! * vz!, ux! * vy! - uy! * vx!];
+  };
+  const edges = c.parts.ring.smooth !== undefined;
   const need = new Float64Array(n);
   for (let j = 1; j < n; j++) {
     let most = 0;
@@ -179,6 +196,7 @@ function spacingOf(c: BoardSurface): Spacing {
       const [ax, ay, bx, by] = [d[a + 3]!, d[a + 4]!, d[b + 3]!, d[b + 4]!];
       const turn = Math.abs(Math.atan2(ax * by - ay * bx, ax * bx + ay * by));
       most = Math.max(most, len / DISPLAY.step, turn / DISPLAY.turn);
+      if (edges) most = Math.max(most, between(square(a), square(b)) / DISPLAY.turn);
     }
     need[j] = need[j - 1]! + most;
   }
@@ -274,18 +292,26 @@ export function halfNet(c: BoardSurface): HalfNet {
       return [k, k + nw - 1];
     });
     // the panel's edges are the ring's own points; at its corners, where it has no normal of its own, the ring's
-    const corners = new Set([first, last]);
+    // without hard edges
+    const corners = [first, last];
+    const atCorners = netOf(
+      ring.smooth ?? ring.band,
+      Float64Array.of(F.sN, F.sT),
+      Float64Array.of(F.vFoot),
+      ringOut,
+    );
     pairs.forEach((pair, i) => {
       const from = i * nv + col;
+      const corner = corners.indexOf(i);
       pair.forEach((to, side) => {
         const m = side === 0 ? 1 : -1;
         for (let q = 0; q < 3; q++)
           net.pos[3 * to + q] = ringNet.pos[3 * from + q]! * (q === 1 ? m : 1);
-        if (!corners.has(i)) return;
+        if (corner < 0) return;
         for (let q = 0; q < 3; q++)
-          net.nrm[3 * to + q] = ringNet.nrm[3 * from + q]! * (q === 1 ? m : 1);
-        net.k1[to] = ringNet.k1[from]!;
-        net.k2[to] = ringNet.k2[from]!;
+          net.nrm[3 * to + q] = atCorners.nrm[3 * corner + q]! * (q === 1 ? m : 1);
+        net.k1[to] = atCorners.k1[corner]!;
+        net.k2[to] = atCorners.k2[corner]!;
       });
     });
     return { net: { ...net, nose, tail }, edge: pairs.map((q) => q[0]) };

@@ -11,6 +11,8 @@ export type CurvesRefusal =
   | 'outline'
   /** A rail number runs outside its range. */
   | 'rail'
+  /** A hard edge: its places are out of order or too close together, or it lies over another. */
+  | 'edges'
   /** The deck and the bottom: they meet, or a line is asked for past its reach. */
   | 'heights'
   /** Something turns too sharply for the surface to follow it within the budget. */

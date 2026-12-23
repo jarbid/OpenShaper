@@ -5,7 +5,8 @@
  * farthest off, until it is within a tolerance.
  *
  * It is not the app's one-time conversion: that one, with its report and fairer curves, is a later step
- * (docs/design/engine-requirements.md, 2). Bottom features and the rail's two edge angles are left out.
+ * (docs/design/engine-requirements.md, 2). Bottom features and the rail's two edge angles are left out, so the
+ * board has no hard edge.
  */
 import { createScratch, curveEvalInto } from '@openshaper/geom';
 import { chainEval, compileChain } from '../../chain';
@@ -229,5 +230,6 @@ export function curvesFrom(board: RailsBoard, kept = CURVE_KEPT): CurvesBoard {
       tuckShape: rail('tuckShape', SHAPE_KEPT),
       apex: rail('apex', SHAPE_KEPT),
     },
+    edges: [],
   };
 }

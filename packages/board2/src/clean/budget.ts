@@ -214,6 +214,11 @@ export const CURVES = {
   room: { share: 0.72, soft: 5, grade: 0.3, smooth: 0.35 },
   /** Rule 7: the upright handle at the widest line, in heights of its quarter, where the curvature there is 0. */
   handle: 0.5,
+  /**
+   * Rule 8, a fully hard edge: the strip beside it points this share of the way from its corner up to the widest
+   * line, and has this shape number.
+   */
+  edge: { up: 2 / 3, shape: 0.65 },
 } as const;
 
 /** How near the new engine's surface keeps to the exact shape of 2.1, square to itself (core-design.md, 3.1). */
@@ -234,6 +239,8 @@ export const CURVES_LIMITS = {
   piece: 0.05,
   /** The outline may bulge this far past the tail or the nose, cm: the curves beside it are read there. */
   past: 1,
+  /** A hard edge comes in and fades out over at least this, cm: shorter is a step in the rail. */
+  fade: 1,
 } as const;
 
 /** How the new engine's surface is laid out (core-design.md, 3.1). Construction constants, not tolerances. */

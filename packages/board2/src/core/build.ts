@@ -1,19 +1,22 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 /**
- * From a stored board to its surface (docs/design/core-design.md, section 3): the rail ring and the two panels,
- * each a smooth surface through the exact shape the stored curves describe. Nothing is fitted, and nothing of
- * the engines before it is read.
+ * From a stored board to its surface (docs/design/core-design.md, sections 3 and 4): the rail ring and the two
+ * panels, each a smooth surface through the exact shape the stored curves describe, and then the hard edges on the
+ * ring. Nothing is fitted, and nothing of the engines before it is read.
  *
  * The first build of a board chooses the surface's knots. Given those knots again, a changed board is only
  * solved: that is what a drag does, and it is the same surface to the last bit where nothing changed.
  */
+import type { NurbsSurface } from '@openshaper/geom';
 import { finish } from '../clean/finish';
-import type { BoardSurface, PanelOnRing, SeamReading, Stage } from '../clean/finish';
+import type { BoardSurface, PanelOnRing, RingAndPanels, SeamReading, Stage } from '../clean/finish';
 import { alongBoard, readerOf } from './curve';
+import { edgeRuns, hardAt, ringWithEdges } from './edges';
+import type { EdgedRing, EdgeRuns } from './edges';
 import { heightsOf } from './heights';
 import type { HeightAt, PanelName } from './heights';
 import type { CurvesKnots } from './knots';
-import { shareAt } from './knots';
+import { jointsOf, shareAt } from './knots';
 import { lineWidthOf } from './line-width';
 import { planOf, stretchesOf } from './outline';
 import type { Plan } from './outline';
@@ -35,10 +38,14 @@ export interface CurvesReport {
   /** Control points of all the faces. */
   readonly controls: number;
   /**
-   * The most each surface is off the exact shape between its knots, cm. `null` where the knots were given: then it
-   * is not measured.
+   * The most each surface is off the exact shape between its knots, cm; of the hard edges also the most their angle
+   * is off, degrees. `null` where the knots were given: then it is not measured.
    */
-  readonly miss: Readonly<Record<'ring' | PanelName, number>> | null;
+  readonly miss:
+    | (Readonly<Record<'ring' | PanelName, number>> & {
+        readonly edges: { readonly cm: number; readonly degrees: number };
+      })
+    | null;
   /** Time by part of the build, ms. */
   readonly ms: Readonly<Record<string, number>>;
 }
@@ -65,6 +72,7 @@ export interface Shape {
   readonly samples: OutlineSamples;
   readonly section: SectionAt;
   readonly heights: Readonly<Record<PanelName, HeightAt>>;
+  readonly edges: EdgeRuns;
 }
 
 export function shapeOf(board: CurvesBoard, stage: Stage = (_, f) => f()): Shape {
@@ -72,41 +80,64 @@ export function shapeOf(board: CurvesBoard, stage: Stage = (_, f) => f()): Shape
   const samples = stage('room', () => samplesOf(plan));
   const room = stage('room', () => limitOf(samples, roomAt(samples)));
   const heights = stage('outline', () => heightsOf(board, lineWidthOf(plan.rails)));
-  const section = kept(sectionsOf({ plan, room, heights, rail: railOf(board.rail, board.length) }));
-  return { plan, samples, section, heights };
+  const edges = edgeRuns(board.edges, board.length);
+  const section = kept(
+    sectionsOf({
+      plan,
+      room,
+      heights,
+      rail: railOf(board.rail, board.length),
+      hard: {
+        deck: (x) => hardAt(edges.deck, x),
+        bottom: (x) => hardAt(edges.bottom, x),
+      },
+    }),
+  );
+  return { plan, samples, section, heights, edges };
 }
 
 type Built = Pick<CurvesSurface, 'parts' | 'knots'> & Pick<CurvesReport, 'miss'>;
 
-function chosen({ plan, section, heights }: Shape, stage: Stage): Built {
+/** The ring as the panels meet it, and with its hard edges if it has any. */
+const ringPart = (smooth: NurbsSurface, { band }: EdgedRing): RingAndPanels['ring'] =>
+  band === smooth ? { band } : { band, smooth };
+
+function chosen(shape: Shape, stage: Stage): Built {
+  const { plan, section, heights } = shape;
   const ring = stage('ring', () => chooseRing(plan, section));
   const deck = stage('deck', () => choosePanel(ring, 'deck', heights.deck, plan));
   const bottom = stage('bottom', () => choosePanel(ring, 'bottom', heights.bottom, plan));
+  const edges = stage('edges', () => ringWithEdges(ring.band, shape.edges, shape));
   return {
-    parts: { ring: { band: ring.band }, deck: deck.panel, bottom: bottom.panel },
+    parts: { ring: ringPart(ring.band, edges), deck: deck.panel, bottom: bottom.panel },
     knots: {
       segments: plan.segments.length,
       ring: ring.knots,
       deck: deck.knots,
       bottom: bottom.knots,
+      edges: edges.knots,
     },
-    miss: { ring: ring.miss, deck: deck.miss, bottom: bottom.miss },
+    miss: { ring: ring.miss, deck: deck.miss, bottom: bottom.miss, edges: edges.miss! },
   };
 }
 
-function solved({ plan, section, heights }: Shape, knots: CurvesKnots, stage: Stage): Built {
-  const shares = (places: readonly number[]): number[] => places.map((c) => shareAt(plan, c));
-  const band = stage('ring', () => ringOn(shares(knots.ring), section));
+function solved(shape: Shape, knots: CurvesKnots, stage: Stage): Built {
+  const { plan, section, heights } = shape;
+  const joints = jointsOf(plan);
+  const shares = (places: readonly number[]): number[] => places.map((c) => shareAt(joints, c));
+  const smooth = stage('ring', () => ringOn(shares(knots.ring), section));
   const panel = (which: PanelName): PanelOnRing =>
     stage(which, () =>
-      panelOn(band, which, heights[which], plan.length, {
+      panelOn(smooth, which, heights[which], plan.length, {
         along: shares(knots[which].along),
         across: knots[which].across,
       }),
     );
+  const [deck, bottom] = [panel('deck'), panel('bottom')];
+  const edges = stage('edges', () => ringWithEdges(smooth, shape.edges, shape, knots.edges));
   return {
-    parts: { ring: { band }, deck: panel('deck'), bottom: panel('bottom') },
-    knots,
+    parts: { ring: ringPart(smooth, edges), deck, bottom },
+    knots: { ...knots, edges: edges.knots },
     miss: null,
   };
 }
