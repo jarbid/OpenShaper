@@ -153,10 +153,15 @@ const crowded = (x: number): Refused =>
     `The corners ${placeOf(x)} leave nothing of the outline between them. Make a radius smaller.`,
     x,
   );
-const straight = (x: number): Refused =>
+/** A corner that turns less than this is a slip of the hand on a smooth line, radians (3 degrees). */
+const HARDLY = 0.05;
+/** A corner whose arc would be shorter than a piece may be: it hardly turns, or its radius is too small. */
+const tooShort = (x: number, angle: number): Refused =>
   new Refused(
     'outline',
-    `The corner ${placeOf(x)} is all but straight. Make it a smooth point.`,
+    Math.abs(angle) < HARDLY
+      ? `The corner ${placeOf(x)} is all but straight. Make it a smooth point.`
+      : `The radius of the corner ${placeOf(x)} is too small. Make it at least ${(Math.ceil((100 * CURVES_LIMITS.piece) / Math.abs(angle)) / 10).toFixed(1)} mm.`,
     x,
   );
 
@@ -165,7 +170,7 @@ function roundCorner(A: Piece, B: Piece, r: number): Circle {
   const a = A.at(A.to);
   const b = B.at(B.from);
   const angle = turnOf(a, b);
-  if (!(Math.abs(angle) * r >= CURVES_LIMITS.piece)) throw straight(a.x);
+  if (!(Math.abs(angle) * r >= CURVES_LIMITS.piece)) throw tooShort(a.x, angle);
   const turn = angle > 0 ? 1 : -1;
   const back = r * Math.tan(Math.abs(angle) / 2);
   const at = touch([A, B], [A.to - back / a.v, B.from + back / b.v], ([ta, tb]) => {
@@ -189,7 +194,7 @@ function roundCorner(A: Piece, B: Piece, r: number): Circle {
 function roundTip(P: Piece, end: 'nose' | 'tail', r: number): Circle {
   const e = P.at(end === 'nose' ? P.from : P.to);
   const angle = end === 'nose' ? turnOf(OUT, e) : turnOf(e, BACK);
-  if (!(Math.abs(angle) * r >= CURVES_LIMITS.piece)) throw straight(e.x);
+  if (!(Math.abs(angle) * r >= CURVES_LIMITS.piece)) throw tooShort(e.x, angle);
   const turn = angle > 0 ? 1 : -1;
   const back = (r * Math.tan(Math.abs(angle) / 2)) / e.v;
   const at = touch([P], [end === 'nose' ? P.from + back : P.to - back], ([t]) => {
@@ -333,16 +338,23 @@ export function planOf(outline: OutlineCurve, length: number): Plan {
     segments.push(q);
   };
   const kindOf = (c: Circle): StretchKind => (c.turn > 0 ? 'corner' : 'crotch');
-  if (noseCircle) add(arcSegment('nose', noseCircle, OUT, head.at(head.from), 0), straight);
+  const round = (
+    kind: StretchKind,
+    c: Circle,
+    ...headings: readonly [Pick<PlanPoint, 'tx' | 'ty'>, Pick<PlanPoint, 'tx' | 'ty'>]
+  ): void => {
+    const q = arcSegment(kind, c, ...headings, from());
+    add(q, (x) => tooShort(x, (q.l1 - q.l0) / c.r));
+  };
+  if (noseCircle) round('nose', noseCircle, OUT, head.at(head.from));
   pieces.forEach((P, i) => {
     if (!(P.to > P.from)) throw crowded(P.at(P.from).x);
     checkPiece(P, length, [i === 0 && !noseCircle, i === pieces.length - 1 && !tailCircle]);
     add(pieceSegment(P, from()), crowded);
     const [c, next] = [circles[i], pieces[i + 1]];
-    if (c && next) add(arcSegment(kindOf(c), c, P.at(P.to), next.at(next.from), from()), straight);
+    if (c && next) round(kindOf(c), c, P.at(P.to), next.at(next.from));
   });
-  if (tailCircle)
-    add(arcSegment(kindOf(tailCircle), tailCircle, end.at(end.to), BACK, from()), straight);
+  if (tailCircle) round(kindOf(tailCircle), tailCircle, end.at(end.to), BACK);
 
   const total = from();
   return {

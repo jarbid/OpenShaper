@@ -197,6 +197,20 @@ describe('an outline that cannot be', () => {
     expect(refusal(() => planOf(swap(1, { corner: 90 }, PLANK), L)).message).toContain('radius');
   });
 
+  it('says how large the smallest radius is that a corner can have', () => {
+    // the notch turns through about 90 degrees and the tip through more: an arc of half a millimetre at least
+    for (const [i, x] of [
+      [0, 9],
+      [1, 0],
+    ] as const) {
+      const r = refusal(() => planOf(swap(i, { corner: 0.01 }), L));
+      expect(r.message).toMatch(/radius of the corner .* too small\. Make it at least 0\.\d mm\./);
+      expect(r.at).toBeCloseTo(x, 6);
+      const least = Number(/at least (\d\.\d) mm/.exec(r.message)![1]) / 10;
+      expect(() => planOf(swap(i, { corner: least + 0.01 }), L)).not.toThrow();
+    }
+  });
+
   it('refuses two corners that leave nothing between them', () => {
     const r = refusal(() => planOf(swap(1, { corner: 19.99 }, PLANK), L));
     expect(r.message).toContain('leave nothing');

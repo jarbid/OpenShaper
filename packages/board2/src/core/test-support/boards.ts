@@ -1,7 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 /** Stored boards typed by hand, for the new engine's tests. */
-import { createScratch, surfaceEvalInto } from '@openshaper/geom';
-import type { NurbsSurface } from '@openshaper/geom';
 import { planOf } from '../outline';
 import type { Plan } from '../outline';
 import { sectionsOf } from '../section';
@@ -255,24 +253,4 @@ export function plate(): {
   };
   const rail = oneRail({ band: 4, hardness: 0.6, tuck: 2, tuckShape: 0.5, apex: 0.4 });
   return { plan, heights, section: sectionsOf({ plan, room: () => Infinity, heights, rail }) };
-}
-
-/**
- * The rail's widest line, read at `places` even places round a ring: how far it leans at worst, as a slope, and
- * by how much its curvature differs above and below, as a share. Square to the outline in plan.
- */
-export function widestLine(ring: NurbsSurface, places = 601): { lean: number; jump: number } {
-  const sc = createScratch({ maxDegree: 3, maxDerivs: 2 });
-  let [lean, jump] = [0, 0];
-  for (let i = 0; i < places; i++) {
-    const [above, below] = (['left', 'right'] as const).map((v) => {
-      const d = new Float64Array(18);
-      surfaceEvalInto(ring, i / (places - 1), 2, 2, d, 0, sc, { v });
-      const l = Math.hypot(d[3]!, d[4]!);
-      lean = Math.max(lean, Math.hypot(d[6]!, d[7]!) / Math.abs(d[8]!));
-      return (d[15]! * d[4]! - d[16]! * d[3]!) / l / d[8]! ** 2;
-    });
-    jump = Math.max(jump, Math.abs(above! / below! - 1));
-  }
-  return { lean, jump };
 }

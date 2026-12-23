@@ -21,8 +21,9 @@ import type { CurvesBoard } from './types';
 const PANELS = ['deck', 'bottom'] as const;
 const SCRATCH = createScratch({ maxDegree: 3, maxDerivs: 1 });
 
-/** How far a panel is from the exact heights, square to itself, over an even grid of its plus half, cm. */
-function off(p: PanelOnRing, height: HeightAt, n = 160): number {
+/** How far a panel is from the exact heights, square to itself, over an even grid of its plus half, cm: where `at` says. */
+function off(p: PanelOnRing, height: HeightAt, at: (x: number) => boolean = () => true): number {
+  const n = 160;
   const d = new Float64Array(9);
   const h = new Float64Array(3);
   const [a, b] = p.surface.u.domain;
@@ -30,6 +31,7 @@ function off(p: PanelOnRing, height: HeightAt, n = 160): number {
   for (let i = 0; i <= n; i++)
     for (let j = 0; j <= 24; j++) {
       surfaceEvalInto(p.surface, a + ((b - a) * i) / n, j / 48, 1, d, 0, SCRATCH);
+      if (!at(d[0]!)) continue;
       const nx = d[4]! * d[8]! - d[5]! * d[7]!;
       const ny = d[5]! * d[6]! - d[3]! * d[8]!;
       const nz = d[3]! * d[7]! - d[4]! * d[6]!;
@@ -95,6 +97,15 @@ describe('the deck and the bottom', () => {
     }
   });
 
+  it.each(BOARDS)('run evenly along the stringer on %s', (_, { panels }) => {
+    for (const { panel } of panels) {
+      const { surface, sN, sT } = panel;
+      const x = (f: number): number => surfacePoint(surface, sN + f * (sT - sN), 0.5).x;
+      for (let i = 0; i <= 100; i++)
+        expect(Math.abs(x(i / 100) - x(0) - (i / 100) * (x(1) - x(0)))).toBeLessThan(1e-10);
+    }
+  });
+
   it.each(BOARDS)('keep to the exact heights and the ring’s slope on %s', (_, c) => {
     c.panels.forEach(({ panel, miss }, k) => {
       expect(miss).toBeLessThanOrEqual(CURVES_BUDGET.panel);
@@ -128,20 +139,24 @@ describe('the deck and the bottom', () => {
 
   it('close in on the exact heights sixteen times faster each time their spans are halved', () => {
     const { plan, section, heights } = plate();
-    // spans short beside the 6 cm over which the plan eases into its ends
-    const miss = [8, 16].map((m) => {
+    // near its middle the outline has a point, where its curvature turns a corner: there it is eight times
+    const away = (x: number): boolean => Math.abs(x - 30) > 5;
+    const panels = [2, 4, 8].map((m) => {
       const n = 16 * m;
       const along = Array.from({ length: n - 1 }, (_, i) =>
         shareAt(plan, ((i + 1) * plan.segments.length) / n),
       );
       const across = Array.from({ length: 4 * m - 1 }, (_, i) => (i + 1) / (8 * m));
-      const p = panelOn(ringOn(along, section), 'deck', heights.deck, plan.length, {
+      return panelOn(ringOn(along, section), 'deck', heights.deck, plan.length, {
         along: [],
         across,
       });
-      return off(p, heights.deck);
     });
-    expect(miss[1]!).toBeLessThan(1e-5);
+    const miss = panels.map((p) => off(p, heights.deck, away));
+    expect(miss[2]!).toBeLessThan(1e-6);
     expect(miss[0]! / miss[1]!).toBeGreaterThan(14);
+    expect(miss[1]! / miss[2]!).toBeGreaterThan(14);
+    const all = panels.map((p) => off(p, heights.deck));
+    expect(all[1]! / all[2]!).toBeGreaterThan(8);
   });
 });

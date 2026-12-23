@@ -6,7 +6,7 @@
 import { describe, expect, it } from 'vitest';
 import { CLEAN_BUDGET, CONVERSION_BUDGET, CURVES_BUDGET } from '../clean/budget';
 import { buildCurves } from '../core';
-import { widestLine } from '../core/test-support/boards';
+import { centreLines, widestLine } from '../core/test-support/read';
 import { buildRails, meshRails } from '../trim/native';
 import { apart, halfOf, halfOfMesh } from './test-support/curves-apart';
 import type { Apart } from './test-support/curves-apart';
@@ -50,6 +50,12 @@ describe('the gallery’s boards, stored as curves', () => {
       // the most is on the arc round a swallow's tip, between two stations: 0.35% on the fish
       expect(jump).toBeLessThan(5e-3);
 
+      // where a script put many points on a curve its curvature turns corners, which the surface rounds
+      const { off: high, lean: tilt, bend } = centreLines(r.value);
+      expect(high).toBeLessThan(CURVES_BUDGET.panel);
+      expect(tilt).toBeLessThan(0.05);
+      expect(bend).toBeLessThan(1e-3);
+
       const today = buildRails(board);
       if (!today.ok) throw new Error('today’s engine refuses it');
       const theirs = halfOfMesh(meshRails(today.value));
@@ -75,6 +81,7 @@ describe('the gallery’s boards, stored as curves', () => {
         `points: outline ${outline.points.length}, rocker ${rocker.length}, deck ${deck.length},`,
         `deck lines ${deckLines.map((l) => l.points.length)}, bottom lines ${bottomLines.map((l) => l.points.length)};`,
         `controls ${report.controls}; seam ${report.seam.degrees.toFixed(4)}; widest line ${jump.toExponential(1)};`,
+        `centre lines ${(1e4 * high).toFixed(1)} um, ${tilt.toFixed(3)} degrees, ${bend.toExponential(1)} per cm;`,
         `ms: ${ms(report.ms)}; held: ${again.ok ? ms(again.value.report.ms) : again.message}`,
       );
     },

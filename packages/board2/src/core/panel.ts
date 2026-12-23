@@ -7,9 +7,10 @@
  * the rail on the plus side (0) over the stringer (1/2) to the other rail (1). Its four edges are the ring's edge
  * itself: the two sides, and at each end the piece from one corner round the tip to the other.
  *
- * In plan it is that edge spread evenly across the board, eased into the two ends. Its height is a cubic spline
- * both ways, through the exact heights where the two directions' stations cross. The controls beside the edge
- * put it in the ring's tangent plane there.
+ * In plan it is that edge spread evenly across the board, eased into the two ends, and it runs evenly along the
+ * stringer: there its height is then the stored curve almost to rounding, with no ripple of its own. The height is
+ * a cubic spline both ways, through the exact heights where the two directions' stations cross. The controls beside
+ * the edge put it in the ring's tangent plane there.
  *
  * The board is symmetric, so one half is worked out and the other is its mirror, control by control.
  */
@@ -54,6 +55,12 @@ const SCRATCH = createScratch({ maxDegree: 3, maxDerivs: 2 });
 /** The average of three knots that control `i` stands at. */
 const mean = (b: ClampedBasis, i: number): number =>
   (b.knots[i + 1]! + b.knots[i + 2]! + b.knots[i + 3]!) / 3;
+
+/** Control `i` of the curve `4 t (1 - t)`: 0 at both ends of [0, 1] and 1 in the middle. */
+function bow(b: ClampedBasis, i: number): number {
+  const [p, q, r] = [b.knots[i + 1]!, b.knots[i + 2]!, b.knots[i + 3]!];
+  return (4 * (p + q + r - p * q - p * r - q * r)) / 3;
+}
 
 function controlsOf(c: NurbsCurve<3>): Float64Array {
   const out = new Float64Array(3 * c.basis.count);
@@ -201,16 +208,18 @@ export function panelOn(
     const w = mean(W, j);
     return E[3 * j + a]! - (1 - w) * E[a]! - w * E[3 * (nw - 1) + a]!;
   };
-  /** An end's reach: longer where the end is hollow, its tip further into the board than its corners. */
-  const reach = (hollow: number): number =>
-    Math.max(CURVES_LAYOUT.blend, CURVES_LAYOUT.hollow * hollow);
-  const edgeX = (c: ClampedCurve<3>, i: number): number => c.cw[4 * i]!;
-  const reachN = reach(edgeX(between, 0) - edgeX(nose, 0));
-  const reachT = reach(edgeX(tail, tail.basis.count - 1) - edgeX(tail, 0));
+  const [xN, xT] = [nose.cw[0]!, tail.cw[4 * (tail.basis.count - 1)]!];
+  /** How far each end's tip stands out from its corners along the board, or in; and how far in the end is eased. */
+  const [outN, outT] = [xN - N[0]!, xT - T[0]!];
+  const reach = (out: number): number =>
+    Math.max(CURVES_LAYOUT.blend, CURVES_LAYOUT.ease * Math.abs(out));
   for (let i = 0; i < nu; i++) {
     const s = mean(U, i);
-    const n = ease(((s - sN) * length) / reachN);
-    const t = ease(((sT - s) * length) / reachT);
+    const n = ease(((s - sN) * length) / reach(outN));
+    const t = ease(((sT - s) * length) / reach(outT));
+    // what x still needs on the stringer to run evenly from tip to tip
+    const even = xN + ((s - sN) / (sT - sN)) * (xT - xN);
+    const rest = even - S[3 * i]! - n * outN - t * outT;
     for (let j = 0; j <= mid; j++) {
       if (i === 0) put(i, j, N[3 * j]!, N[3 * j + 1]!);
       else if (i === nu - 1) put(i, j, T[3 * j]!, T[3 * j + 1]!);
@@ -219,7 +228,7 @@ export function panelOn(
         put(
           i,
           j,
-          S[3 * i]! + n * off(N, j, 0) + t * off(T, j, 0),
+          S[3 * i]! + n * off(N, j, 0) + t * off(T, j, 0) + bow(W, j) * rest,
           (1 - 2 * mean(W, j)) * S[3 * i + 1]! + n * off(N, j, 1) + t * off(T, j, 1),
         );
     }

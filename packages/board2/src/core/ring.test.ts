@@ -9,7 +9,8 @@ import { shareAt } from './knots';
 import { chooseRing, ringMiss, ringOn } from './ring';
 import type { SectionAt } from './ring';
 import { ACROSS } from './section';
-import { plate, roundTail, shortboard, swallow, widestLine, winger } from './test-support/boards';
+import { plate, roundTail, shortboard, swallow, winger } from './test-support/boards';
+import { widestLine } from './test-support/read';
 
 const SCRATCH = createScratch({ maxDegree: 3, maxDerivs: 2 });
 /** Place and derivatives at (s, v): p, ps, pv, pss, psv, pvv, three numbers each. */

@@ -1,11 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-import {
-  createScratch,
-  curveEvalInto,
-  gaussLegendre,
-  makeCurve,
-  surfacePoint,
-} from '@openshaper/geom';
+import { createScratch, curveEvalInto, gaussLegendre, makeCurve } from '@openshaper/geom';
 import type { NurbsSurface } from '@openshaper/geom';
 import { describe, expect, it } from 'vitest';
 import { CLEAN_BUDGET, CURVES_BUDGET } from '../clean/budget';
@@ -14,10 +8,10 @@ import { meshClean } from '../clean/mesh';
 import { probeClean, sectionClean } from '../clean/section';
 import { buildCurves, shapeOf } from './build';
 import type { CurvesSurface } from './build';
-import { alongBoard, readerOf } from './curve';
 import type { CurvesKnots } from './knots';
 import { ACROSS } from './section';
 import { box, plank, roundTail, shortboard, swallow, winger } from './test-support/boards';
+import { centreLines } from './test-support/read';
 import type { CurvePoints, CurvesBoard } from './types';
 
 function built(board: CurvesBoard, held?: CurvesKnots): CurvesSurface {
@@ -82,21 +76,15 @@ describe('a stored board’s surface', () => {
     },
   );
 
-  it.each(BOARDS)('runs along the stored centre lines on %s', (_, { board, parts }) => {
-    for (const [panel, curve] of [
-      [parts.deck, board.deck],
-      [parts.bottom, board.rocker],
-    ] as const) {
-      const read = readerOf(alongBoard(curve, board.length));
-      const z = new Float64Array(3);
-      for (let i = 0; i <= 500; i++) {
-        const p = surfacePoint(panel.surface, panel.sN + ((panel.sT - panel.sN) * i) / 500, 0.5);
-        read(p.x, z);
-        expect(Math.abs(p.y)).toBeLessThan(1e-15);
-        expect(Math.abs(p.z - z[0]!)).toBeLessThan(1.5 * CURVES_BUDGET.panel);
-      }
-    }
-  });
+  it.each(BOARDS)(
+    'runs along the stored centre lines on %s, end to end, with their curvature',
+    (_, c) => {
+      const { off, lean, bend } = centreLines(c);
+      expect(off).toBeLessThan(0.25 * CURVES_BUDGET.panel);
+      expect(lean).toBeLessThan(0.01);
+      expect(bend).toBeLessThan(1e-4);
+    },
+  );
 
   it.each(BOARDS)(
     'starts at the tail and is as long as stored, but for the nose’s rounding, on %s',

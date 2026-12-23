@@ -246,10 +246,10 @@ export const CURVES_LAYOUT = {
   section: 8,
   /** Even rows across each half of the deck and the bottom, before any is added. */
   rows: 8,
-  /** How far from each end the deck and the bottom ease from the outline's own shape into an even spread, cm. */
+  /** How far from each end the deck and the bottom ease from the end's own shape into an even spread, cm: at least. */
   blend: 6,
-  /** The same where the end is hollow (a notch), in depths of the hollow, if that is more. */
-  hollow: 3,
+  /** The same in depths of the end, from its tip to its corners along the board, if that is more. */
+  ease: 3,
   /** Two knots nearer than this, as a share of the whole, are one: they differ by rounding. */
   same: 1e-9,
   /** The spacing, cm, of the outline's samples that the room is worked out from. */
