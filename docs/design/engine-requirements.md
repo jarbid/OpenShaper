@@ -8,12 +8,14 @@ Status: current, 2026-12-23. It lists the work left and the order, which replace
 
 - The sharpest edge is a true sharp line. A radius is a finish added later, not geometry (owner; settles decision 5b of `one-model-plan.md`).
 - The Shortboard's 1 mm tail tuck is a hard edge (owner; settles decision 5a).
+- The Longboard starts with the hard tail edge too (owner).
 - Default: fully hard from the tail to the front fins, then faded to a soft tucked rail over 15 cm. The owner chose "to the front fins, short fade" subject to what shapers do. There is no standard; forum shapers describe hard behind the front fins and soft 3 to 6 inches ahead of them (<https://forum.swaylocks.com/t/tail-rail-hard-v-soft/34201>), or sharp to 16 inches from the tail (<https://forum.swaylocks.com/t/hard-rails/12613>). The start follows the fins until the shaper drags an end (proposed).
 
 **Editing**
 
 - Handles are points on the curve (owner). The surface's controls are solved from them exactly, by interpolation, not by a fit.
-- The deck and bottom are shaped by curves along the board. Sections are a live view, not a place to edit (owner).
+- The side view edits the rocker and the centre (stringer) curves only. The dome or flatness of the deck, and the base shape of the bottom, are edited in the cross-section (owner, second answer the same day; it replaces "sections are a live view"). What is stored stays curves along the board.
+- Every feature opens on common presets, simple to pick; power users go deeper and edit at a fine level. Presets and defaults come from research into real surfboard design (owner; now a rule in `.claude/CLAUDE.md`).
 - The 3D board follows a drag, drawn more coarsely, and sharpens on release (owner). It is the same surface at a coarser mesh, never a second one.
 
 **Old boards**

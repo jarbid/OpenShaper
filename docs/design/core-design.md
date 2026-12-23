@@ -1,12 +1,12 @@
 # The stored board, direct editing and hard edges (design, 2026-12-23)
 
-Status: C1 to C3 approved by the owner on 2026-12-23. Still with the owner: the number of deck and bottom lines (they asked what the lines drive), and the Longboard's default edge. No product code yet. It covers step 2 of `engine-requirements.md` 2, and the owner's answers there are its brief. Tags: **M** measured for this note with throwaway scripts (not committed), **A** argued, **P** proposal. Lengths in cm unless stated.
+Status: approved by the owner on 2026-12-23 (C1 to C3, the Longboard's edge, and where the deck is edited). No product code yet. It covers step 2 of `engine-requirements.md` 2, and the owner's answers there are its brief. Tags: **M** measured for this note with throwaway scripts (not committed), **A** argued, **P** proposal. Lengths in cm unless stated.
 
 ## 1. In plain words
 
-- **A board is a short list of curves.** You drag points that lie on them. Nothing else is stored: no mesh, no grid of surface points, no sections.
+- **A board is a short list of curves.** You drag points that lie on them. Nothing else is stored: no mesh, no grid of surface points, no separate sections.
 - **The surface is worked out from the curves**, the same way every time. It passes through them. Nothing is fitted to an older shape while you edit.
-- **The deck and the bottom are each shaped by lines running nose to tail**: the centre line, and three more between it and the rail. A cross-section is something you look at, not something you edit.
+- **The deck and the bottom are each shaped by lines running nose to tail**: the centre line, and three more between it and the rail. You shape them in the cross-section: pick a deck shape, or drag the dots.
 - **A hard edge is an angle along the line where the rail meets the bottom.** Zero is a smooth rail. You say where it is fully hard and where it has faded out. The bottom does not move when you change it.
 - **Old boards are converted once**, with a report of how far they moved.
 
@@ -94,13 +94,20 @@ So three, against the conversion limits of 3 mm at most and 1 mm typical. Not me
 | Built angle against the asked angle, 15 fade | within 0.9 degrees with the knots as they are, 0.5 with nine more                                                                                |
 | 1 past the end of a 15 fade                  | up to 3.4 degrees left with the knots as they are, 0.35 with nine more. The rule above makes it zero by construction (A); it was not in this run |
 
-**Defaults (owner's answers).** Fully hard from the tail to the front fins, gone 15 cm further on, tied to the fins. The Longboard starts the same way (P; the first draft had it start with none). There is no standard: posts on Swaylocks put a longboard's hard rail up to 20 inches from the tail (<https://forum.swaylocks.com/t/hard-edge-rails-on-long-board/8930>), shape at least a 60/40 rail into the last 20 inches and sometimes a hard one (<https://forum.swaylocks.com/t/longboards-last-1-3/33708>) or tie it to the fins (<https://forum.swaylocks.com/t/tail-rail-hard-v-soft/34201>), while a traditional log is soft all round. Today's Longboard template already has a hard tail that softens over the first 30 cm. A classic log is one tap away: edge off. At conversion, a stretch whose tuck is about 1 mm wide becomes a hard edge, as the Shortboard's tail is.
+**Defaults (owner's answers).** Fully hard from the tail to the front fins, gone 15 cm further on, tied to the fins. The Longboard starts the same way (owner). There is no standard: posts on Swaylocks put a longboard's hard rail up to 20 inches from the tail (<https://forum.swaylocks.com/t/hard-edge-rails-on-long-board/8930>), shape at least a 60/40 rail into the last 20 inches and sometimes a hard one (<https://forum.swaylocks.com/t/longboards-last-1-3/33708>) or tie it to the fins (<https://forum.swaylocks.com/t/tail-rail-hard-v-soft/34201>), while a traditional log is soft all round. Today's Longboard template already has a hard tail that softens over the first 30 cm. A classic log is one tap away: edge off. At conversion, a stretch whose tuck is about 1 mm wide becomes a hard edge, as the Shortboard's tail is.
 
 **On screen (P).** The edge is drawn as a line on the 3D board and in the outline view, heavy where hard and thinning through the fade. Two handles on it: where the fade starts and where it ends. One slider: how sharp, with the angle beside it. Under More: the start at the tail, the deck edge, and the curve itself. A sharp line is what STEP gets; a sanding radius is a later finish (owner).
 
 ## 5. Editing
 
 - **Every handle is a point on its curve.** Drag it, nudge it, type its place, add one by tapping the curve, delete it. The old handle arms go.
+- **Side view:** the rocker and the deck's centre line, nothing else (owner).
+- **Cross-section:** the dome of the deck and the base shape of the bottom (owner). Slide the cut along the board. The dots on the section are the lines of section 2 at that place, so a drag sets a point on each line it moves, and the shape flows along the board from there. There is no stored section.
+- **Presets first.** The section opens on a list, with the numbers behind "More":
+  - _Deck:_ **Domed** (the default: described as the most common deck, with foam in the middle and thinner rails), **Flat** (level across, thicker rails for the same volume). A **step deck** is a third real type, but it needs a ledge, so it waits for a feature of its own.
+  - _Bottom, before features:_ **Flat**, **Rolled** (belly, common on longboards). Concave, vee and channels are features on top.
+  - A preset applies to the whole board or to one area.
+  - _Evidence, thin so far:_ search excerpts of shop and magazine guides (among them <https://www.theinertia.com/surf/glenn-pang-surfboard-shaper-decks/>, <https://surfscience.com/topics/surfboard-anatomy/deck/all-hands-on-deck> and <https://www.boardcave.com/the-surfers-corner/surfboard-bottom-contours>); the pages themselves refused to load, and no excerpt gave a number. Before these presets are built (C4) the sources must be read properly and the numbers either found or measured off the gallery boards and marked as ours.
 - **An edit changes one curve.** Undo stores the curve list, which is small.
 - **While dragging**, the 3D board follows, drawn coarsely; on release it sharpens. It is one surface, meshed more or less finely.
 - **Reach.** A point moves its own curve most between its neighbours; a spline's effect dies away quickly beyond them but is not exactly zero. If testing shows that annoys, the fix is a local curve type, decided then.
@@ -115,8 +122,9 @@ So three, against the conversion limits of 3 mm at most and 1 mm typical. Not me
 
 If C1 misses the limits or C3 is too slow, it comes back to the owner with the numbers before C4.
 
-## 7. What needs the owner
+## 7. The owner's answers (2026-12-23)
 
-1. Three lines each for the deck and the bottom, with sections as a view only.
-2. The Longboard starts with the same hard tail edge as the others; a classic log turns it off.
-3. The go-ahead for C1 to C3.
+1. C1 to C3 approved.
+2. The Longboard starts with a hard tail edge.
+3. Deck and bottom shape are edited in the cross-section, the rocker and centre curves in the side view. Presets first, detail on demand.
+4. The number of lines was not picked. With the section as the place to edit, it is how many dots a section has: three, by the measurement in section 2, unless testing says otherwise (P).

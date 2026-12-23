@@ -114,6 +114,21 @@ in a separate job. Match that gate for changes intended for a PR.
   `pnpm exec prettier --write <files>` for specific files, or `pnpm format` for the
   whole repository.
 
+## Surfboard features: researched, simple first
+
+Applies to every feature a shaper sees (deck, bottom, rails, edges, tails, fins, rocker).
+
+- **Research it first.** Base the feature, its presets, names and default numbers on how
+  surfboards are actually designed for that feature. Record the sources, and where
+  shapers disagree, in the feature's design note. Mark any number no source gives as
+  our own choice.
+- **Simple by default.** Open on a pick-and-choose list of common settings, named the way
+  shapers name them, with a sensible one already chosen. No numbers needed to get a good
+  board.
+- **Deeper on demand.** The detail (curves, points, numbers) sits one step further in and
+  edits the same stored data as the preset. A preset is a starting point, never a
+  separate mode, and nothing is lost going back to the simple view.
+
 ## Changing kernel math
 
 Before code, write in the PR or design note: the formulation, its continuity class,
