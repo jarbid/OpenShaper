@@ -20,9 +20,9 @@ import {
 } from '../rail-choice';
 import { activeStore, boardStore, railsStore } from '../store';
 import { key, rail, showRails } from '../test/rails-board';
-import { RailPanel, RailPanelSlot } from './RailPanel';
+import { RailPanel } from './RailPanel';
 import { setRailStatus } from './rail-actions';
-import { resetWorkspaceStep, setWorkspaceStep } from './use-step';
+import { resetWorkspaceStep } from './use-step';
 
 const CM = lengthUnitByKey('cm');
 const MM = lengthUnitByKey('mm');
@@ -63,7 +63,7 @@ describe('the usual rails', () => {
   const button = (id: string) => within(panel()).getByTestId(`preset-rails-${id}`);
 
   it('are what it opens on, with no zone and no number to know', () => {
-    render(<RailPanel units={CM} />);
+    render(<RailPanel fluid units={CM} />);
     const buttons = within(within(panel()).getByRole('group', { name: 'Rails' })).getAllByRole(
       'button',
     );
@@ -78,7 +78,7 @@ describe('the usual rails', () => {
   });
 
   it('put their zones on the whole board, one undo step, and undo brings the shaper’s own back', () => {
-    render(<RailPanel units={CM} />);
+    render(<RailPanel fluid units={CM} />);
     const was = rails();
     fireEvent.click(button('60-40-hard'));
     expect(labels()).toEqual(['Rails: 60/40, hard tail']);
@@ -91,18 +91,21 @@ describe('the usual rails', () => {
   });
 
   it('are one press away from a zone, with All rails', () => {
-    render(<RailPanel units={CM} />);
+    render(<RailPanel fluid units={CM} />);
     choose(0, 40);
     expect(within(panel()).queryByTestId('preset-rails-60-40-hard')).toBeNull();
-    fireEvent.click(within(panel()).getByRole('button', { name: /All rails/ }));
+    // the way back is at the top of the panel, and the heading is then the zone
+    const heading = within(panel()).getByRole('heading', { name: /Zone 1/ });
+    fireEvent.click(within(heading).getByRole('button', { name: /All rails/ }));
     expect(getRailChoice()).toBeNull();
     expect(button('60-40-hard')).toBeTruthy();
+    expect(within(panel()).queryByRole('button', { name: /All rails/ })).toBeNull();
   });
 });
 
 describe('the zones, under Fine tune', () => {
   it('says how to choose and lists the board’s zones with their names and places', () => {
-    render(<RailPanel units={CM} />);
+    render(<RailPanel fluid units={CM} />);
     fineTune();
     expect(panel().textContent).toContain('Tap one on the board, on the strip or here to shape it');
     const rows = within(panel())
@@ -116,7 +119,7 @@ describe('the zones, under Fine tune', () => {
   });
 
   it('chooses a zone from its row', () => {
-    render(<RailPanel units={CM} />);
+    render(<RailPanel fluid units={CM} />);
     fineTune();
     fireEvent.click(within(panel()).getAllByRole('button', { name: /^Zone 3/ })[0]!);
     expect(getRailChoice()).toEqual({ side: 'plus', zone: 2 });
@@ -125,7 +128,7 @@ describe('the zones, under Fine tune', () => {
 
   it('lists each side when the board has two', async () => {
     await showRails({ plus: KEYS, minus: [key(30, 0.5)] });
-    render(<RailPanel units={CM} />);
+    render(<RailPanel fluid units={CM} />);
     fineTune();
     expect(within(panel()).getByRole('list', { name: 'Left zones' })).toBeTruthy();
     expect(within(panel()).getByRole('list', { name: 'Right zones' })).toBeTruthy();
@@ -133,14 +136,14 @@ describe('the zones, under Fine tune', () => {
 
   it('draws nothing without a rails board', () => {
     activeStore.use(boardStore);
-    expect(render(<RailPanel units={CM} />).container.firstChild).toBeNull();
+    expect(render(<RailPanel fluid units={CM} />).container.firstChild).toBeNull();
   });
 });
 
 describe('the Rail menu', () => {
   it('lists the built-in rails, then my rails, with Custom shown only when the numbers match none', () => {
     setMyRails([{ name: 'Surf', rail: rail(0.3, { band: 3 }) }]);
-    render(<RailPanel units={CM} />);
+    render(<RailPanel fluid units={CM} />);
     choose(0, 40);
     const groups = Array.from(menu().querySelectorAll('optgroup')).map((g) => [
       g.label,
@@ -163,7 +166,7 @@ describe('the Rail menu', () => {
   });
 
   it('gives each built-in rail its summary as a hover hint', () => {
-    render(<RailPanel units={CM} />);
+    render(<RailPanel fluid units={CM} />);
     choose(0, 40);
     for (const b of BUILT_IN_RAILS) {
       const option = Array.from(menu().options).find((o) => o.textContent === b.name)!;
@@ -172,7 +175,7 @@ describe('the Rail menu', () => {
   });
 
   it('sets the zone’s rail to the one chosen, on both sides, as one undo step', () => {
-    render(<RailPanel units={CM} />);
+    render(<RailPanel fluid units={CM} />);
     choose(0, 40);
     fireEvent.change(menu(), { target: { value: 'b:tucked' } });
     const tucked = BUILT_IN_RAILS.find((b) => b.id === 'tucked')!.rail;
@@ -186,7 +189,7 @@ describe('the Rail menu', () => {
   it('sets one of my rails the same way', () => {
     const mine = rail(0.3, { band: 3 });
     setMyRails([{ name: 'Surf', rail: mine }]);
-    render(<RailPanel units={CM} />);
+    render(<RailPanel fluid units={CM} />);
     choose(0, 40);
     fireEvent.change(menu(), { target: { value: 'm:Surf' } });
     expect(rails().plus[0]!.rail).toEqual(mine);
@@ -195,7 +198,7 @@ describe('the Rail menu', () => {
   });
 
   it('does not set a zone that took the rail of its neighbour to something else: it is one zone with it', () => {
-    render(<RailPanel units={CM} />);
+    render(<RailPanel fluid units={CM} />);
     choose(1, 100);
     // the tick takes zone 1's rail: they are one zone, and the choice follows the place
     fireEvent.change(menu(), { target: { value: 'b:round' } });
@@ -206,7 +209,7 @@ describe('the Rail menu', () => {
 
 describe('the sides', () => {
   it('start as Both sides, as a radio group of three', () => {
-    render(<RailPanel units={CM} />);
+    render(<RailPanel fluid units={CM} />);
     choose(0, 40);
     const group = within(panel()).getByRole('group', { name: 'Sides' });
     const radios = within(group).getAllByRole('radio') as HTMLInputElement[];
@@ -220,7 +223,7 @@ describe('the sides', () => {
   });
 
   it('unlock the sides when Left or Right is chosen on a board whose sides are one, then edit that side alone', () => {
-    render(<RailPanel units={CM} />);
+    render(<RailPanel fluid units={CM} />);
     choose(0, 40);
     fireEvent.click(screen.getByRole('radio', { name: 'Right' }));
     expect(labels()).toEqual(['Unlock rail sides']);
@@ -236,7 +239,7 @@ describe('the sides', () => {
   });
 
   it('edit the left side alone with Left, and a dial reaches only that side', () => {
-    render(<RailPanel units={CM} />);
+    render(<RailPanel fluid units={CM} />);
     choose(0, 40);
     fireEvent.click(screen.getByRole('radio', { name: 'Left' }));
     const minus = rails().minus;
@@ -246,7 +249,7 @@ describe('the sides', () => {
   });
 
   it('lock two sides that are the same again with Both, which makes the board’s rail one list', () => {
-    render(<RailPanel units={CM} />);
+    render(<RailPanel fluid units={CM} />);
     choose(0, 40);
     fireEvent.click(screen.getByRole('radio', { name: 'Left' }));
     fireEvent.click(screen.getByRole('radio', { name: 'Both sides' }));
@@ -257,7 +260,7 @@ describe('the sides', () => {
 
   it('say so when the sides differ, and make both like Left or like Right', async () => {
     await showRails({ plus: KEYS, minus: [key(30, 0.2), key(150, 0.2)] });
-    render(<RailPanel units={CM} />);
+    render(<RailPanel fluid units={CM} />);
     choose(0, 40);
     expect(panel().textContent).toContain('The two sides have different rails.');
     fireEvent.click(screen.getByRole('button', { name: 'Make both sides like Right' }));
@@ -272,7 +275,7 @@ describe('the sides', () => {
 
   it('keep Both when the sides differ and the shaper chooses Both: edits reach the zone on each side', async () => {
     await showRails({ plus: KEYS, minus: [key(20, 0.2), key(60, 0.2), key(150, 0.1)] });
-    render(<RailPanel units={CM} />);
+    render(<RailPanel fluid units={CM} />);
     choose(0, 40);
     fireEvent.change(dial('Apex'), { target: { value: '100' } });
     expect(rails().plus[0]!.rail.apex).toBe(DIAL_RANGES.apex[1]);
@@ -284,7 +287,7 @@ describe('the sides', () => {
 
 describe('the dials', () => {
   it('are Apex, Tuck and Edge, each a slider with a number, its range ends in words', () => {
-    render(<RailPanel units={CM} />);
+    render(<RailPanel fluid units={CM} />);
     choose(0, 40);
     const group = within(panel()).getByRole('group', { name: 'Dials' });
     for (const name of ['Apex', 'Tuck', 'Edge']) {
@@ -300,7 +303,7 @@ describe('the dials', () => {
   });
 
   it('read the rail’s numbers: apex as the dial says it, tuck in the display unit, edge in degrees', () => {
-    render(<RailPanel units={MM} />);
+    render(<RailPanel fluid units={MM} />);
     choose(0, 40);
     expect(dial('Apex').getAttribute('aria-valuetext')).toBe('50/50');
     expect(dial('Tuck').getAttribute('aria-valuetext')).toBe('14.0 mm');
@@ -313,7 +316,7 @@ describe('the dials', () => {
   });
 
   it('set the rail’s number from the slider, held to the dial’s range', () => {
-    render(<RailPanel units={CM} />);
+    render(<RailPanel fluid units={CM} />);
     choose(0, 40);
     fireEvent.change(dial('Apex'), { target: { value: '100' } });
     expect(rails().plus[0]!.rail.apex).toBeCloseTo(DIAL_RANGES.apex[1], 12);
@@ -327,7 +330,7 @@ describe('the dials', () => {
   });
 
   it('make a drag one undo step, and a held key one', () => {
-    render(<RailPanel units={CM} />);
+    render(<RailPanel fluid units={CM} />);
     choose(0, 40);
     const slider = dial('Apex');
     fireEvent.pointerDown(slider, { pointerId: 1, isPrimary: true });
@@ -349,7 +352,7 @@ describe('the dials', () => {
   });
 
   it('set the number typed in the field, in the display unit, when it is entered', () => {
-    render(<RailPanel units={MM} />);
+    render(<RailPanel fluid units={MM} />);
     choose(0, 40);
     typeInto('Tuck number', '25');
     expect(rails().plus[0]!.rail.tuck).toBeCloseTo(2.5, 9);
@@ -363,7 +366,7 @@ describe('the dials', () => {
   });
 
   it('hold a typed number to the dial’s range, and show what it came to', () => {
-    render(<RailPanel units={MM} />);
+    render(<RailPanel fluid units={MM} />);
     choose(0, 40);
     typeInto('Edge number', '85');
     expect(rails().plus[0]!.rail.bottomEdge).toBe(DIAL_RANGES.edge[1]);
@@ -373,7 +376,7 @@ describe('the dials', () => {
   });
 
   it('put the number back for text that is not one, and for Escape', () => {
-    render(<RailPanel units={MM} />);
+    render(<RailPanel fluid units={MM} />);
     choose(0, 40);
     typeInto('Edge number', 'steep');
     expect(field('Edge number').value).toBe('0');
@@ -384,7 +387,7 @@ describe('the dials', () => {
   });
 
   it('step the number with the arrow keys, by more with Shift, a held key one undo step', () => {
-    render(<RailPanel units={MM} />);
+    render(<RailPanel fluid units={MM} />);
     choose(0, 40);
     const edge = field('Edge number');
     fireEvent.keyDown(edge, { key: 'ArrowUp' });
@@ -406,7 +409,7 @@ describe('the dials', () => {
   it('show a number past a dial’s end, and keep it until the dial is moved', () => {
     // an apex of 0.76 is past the 40/60 end of the dial
     return showRails({ plus: [key(20, 0.76), key(60, 0.76), key(100, 0.3)] }).then(() => {
-      render(<RailPanel units={CM} />);
+      render(<RailPanel fluid units={CM} />);
       choose(0, 40);
       expect(field('Apex number').value).toBe('76');
       expect((dial('Apex') as HTMLInputElement).value).toBe('0');
@@ -427,7 +430,7 @@ describe('the dials', () => {
     const seen: string[] = [];
     const on = (e: KeyboardEvent) => seen.push(e.key);
     window.addEventListener('keydown', on);
-    render(<RailPanel units={CM} />);
+    render(<RailPanel fluid units={CM} />);
     choose(0, 40);
     fireEvent.keyDown(dial('Apex'), { key: 'ArrowRight' });
     fireEvent.keyDown(field('Edge number'), { key: 'ArrowUp' });
@@ -438,20 +441,20 @@ describe('the dials', () => {
 
 describe('More', () => {
   it('is shut to begin with, opens, and stays as it was left', () => {
-    const first = render(<RailPanel units={CM} />);
+    const first = render(<RailPanel fluid units={CM} />);
     choose(0, 40);
     expect(within(panel()).queryByRole('textbox', { name: 'Band width' })).toBeNull();
     fireEvent.click(within(panel()).getByRole('button', { name: /More/ }));
     expect(within(panel()).getByRole('textbox', { name: 'Band width' })).toBeTruthy();
     expect(localStorage.getItem('bs.railPanelMore')).toBe('true');
     first.unmount();
-    render(<RailPanel units={CM} />);
+    render(<RailPanel fluid units={CM} />);
     expect(within(panel()).getByRole('textbox', { name: 'Band width' })).toBeTruthy();
   });
 
   it('has band width, hardness, tuck shape, the deck-side edge and the zone’s start and end', () => {
     localStorage.setItem('bs.railPanelMore', 'true');
-    render(<RailPanel units={MM} />);
+    render(<RailPanel fluid units={MM} />);
     choose(0, 40);
     expect(
       ['Band width', 'Hardness', 'Tuck shape', 'Deck-side edge', 'Starts at', 'Ends at'].map(
@@ -462,7 +465,7 @@ describe('More', () => {
 
   it('sets each number with the store’s action for it', () => {
     localStorage.setItem('bs.railPanelMore', 'true');
-    render(<RailPanel units={MM} />);
+    render(<RailPanel fluid units={MM} />);
     choose(0, 40);
     typeInto('Band width', '30');
     typeInto('Hardness', '0.7');
@@ -475,7 +478,7 @@ describe('More', () => {
 
   it('places the zone by number: where it starts and where it ends', () => {
     localStorage.setItem('bs.railPanelMore', 'true');
-    render(<RailPanel units={MM} />);
+    render(<RailPanel fluid units={MM} />);
     choose(0, 40);
     typeInto('Starts at', '300');
     typeInto('Ends at', '700');
@@ -491,7 +494,7 @@ describe('More', () => {
 
 describe('the foot of the panel', () => {
   it('saves the zone’s rail as one of my rails, under a name asked for, kept in the browser', () => {
-    render(<RailPanel units={CM} />);
+    render(<RailPanel fluid units={CM} />);
     choose(2, 160);
     fireEvent.click(screen.getByRole('button', { name: 'Save as my rail' }));
     const form = screen.getByRole('form', { name: 'Save as my rail' });
@@ -509,7 +512,7 @@ describe('the foot of the panel', () => {
 
   it('refuses a built-in name, an empty one and one already used, and says why', () => {
     setMyRails([{ name: 'Surf', rail: rail(0.1) }]);
-    render(<RailPanel units={CM} />);
+    render(<RailPanel fluid units={CM} />);
     choose(2, 160);
     fireEvent.click(screen.getByRole('button', { name: 'Save as my rail' }));
     const form = screen.getByRole('form', { name: 'Save as my rail' });
@@ -530,7 +533,7 @@ describe('the foot of the panel', () => {
 
   it('renames and removes a rail of mine from under the menu', () => {
     setMyRails([{ name: 'Surf', rail: KEYS[3]!.rail }]);
-    render(<RailPanel units={CM} />);
+    render(<RailPanel fluid units={CM} />);
     choose(2, 160);
     fireEvent.click(screen.getByRole('button', { name: 'Rename' }));
     const form = screen.getByRole('form', { name: 'Rename the rail' });
@@ -550,7 +553,7 @@ describe('the foot of the panel', () => {
     await showRails({
       plus: [key(20, 0.5), key(60, 0.505), key(100, 0.3), key(140, 0.4), key(180, 0.4)],
     });
-    render(<RailPanel units={CM} />);
+    render(<RailPanel fluid units={CM} />);
     choose(0, 20);
     fireEvent.click(within(panel()).getByRole('button', { name: 'Tidy rails' }));
     expect(panel().textContent).toContain('Joined 1 zone.');
@@ -558,7 +561,7 @@ describe('the foot of the panel', () => {
   });
 
   it('deletes the zone, and not the last one', async () => {
-    render(<RailPanel units={CM} />);
+    render(<RailPanel fluid units={CM} />);
     choose(1, 100);
     fireEvent.click(within(panel()).getByRole('button', { name: 'Delete zone' }));
     expect(zonesOf()).toHaveLength(2);
@@ -573,7 +576,7 @@ describe('the foot of the panel', () => {
 
 describe('a blend', () => {
   it('shows the zones at its two ends, each with an Edit button, and its length in the display unit', () => {
-    render(<RailPanel units={CM} />);
+    render(<RailPanel fluid units={CM} />);
     act(() => chooseRail({ side: 'plus', blend: 0 }, 80));
     expect(screen.getByRole('heading', { name: /Blend 1/ })).toBeTruthy();
     const text = panel().textContent!;
@@ -587,26 +590,9 @@ describe('a blend', () => {
   });
 });
 
-describe('the panel slot', () => {
-  it('shows the panel for the Rails step and nothing for any other', () => {
-    act(() => setWorkspaceStep('outline'));
-    const { rerender } = render(<RailPanelSlot units={CM} />);
-    expect(screen.queryByRole('region', { name: 'Rail panel' })).toBeNull();
-    act(() => setWorkspaceStep('rails'));
-    rerender(<RailPanelSlot units={CM} />);
-    expect(screen.getByRole('region', { name: 'Rail panel' })).toBeTruthy();
-  });
-
-  it('fills the width of the sheet when it is given one', () => {
-    act(() => setWorkspaceStep('rails'));
-    render(<RailPanelSlot units={CM} fluid />);
-    expect(screen.getByRole('region', { name: 'Rail panel' }).className).toContain('w-full');
-  });
-});
-
 describe('the choice', () => {
   it('follows a choice made elsewhere, and the sides setting', () => {
-    render(<RailPanel units={CM} />);
+    render(<RailPanel fluid units={CM} />);
     act(() => setRailChoice({ side: 'plus', zone: 0 }, 40));
     expect(screen.getByRole('heading', { name: /Zone 1/ })).toBeTruthy();
     act(() => setRailSides('both'));

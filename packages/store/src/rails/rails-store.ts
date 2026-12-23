@@ -63,6 +63,7 @@ import {
 } from '../sections/features';
 import type { KeepSide, TailType } from '../sections/shape';
 import { setBoardRocker, setBoardThickness, setNoseRadius, type BoardEnd } from './board-dials';
+import { setBoardLength, setBoardWidth } from './board-size';
 import {
   addContour,
   moveContour,
@@ -83,11 +84,12 @@ import {
   applyRailsMinusEdit,
   moveStation,
   removeStation,
-  scaledMinus,
-  scaleRailWidths,
+  scaleFeaturesLength,
+  scaleRails,
 } from './edits';
 import { halfWidthFn, isNotched } from './measure';
 import { choiceOf, presetsOf, type PresetFeature, type PresetIdOf } from './presets';
+import { lengthOf } from './presets/preset';
 import { insertStation } from './station-insert';
 import { projectRails } from './project';
 import { setNotchDepth, setSymmetry, setTail } from './shape';
@@ -238,10 +240,13 @@ export interface RailsState extends BoardState {
    */
   setCornerRadius: (corner: number | 'tail', radius: number, side?: TailSide) => void;
   /**
-   * The board's own numbers (`board-dials.ts`), cm: its thickness at the middle, the rocker at an end, the
-   * radius of the nose. Each is one undo step, records nothing when it changes nothing, and in a drag
-   * (`beginEdit` … `endEdit`) is computed from the document the drag began with.
+   * The board's own numbers, cm: its length and its width, the whole board going with them (`board-size.ts`); its
+   * thickness at the middle, the rocker at an end, the radius of the nose (`board-dials.ts`). Each is one undo step,
+   * records nothing when it changes nothing, and in a drag (`beginEdit` … `endEdit`) is computed from the document
+   * the drag began with.
    */
+  setBoardLength: (length: number) => void;
+  setBoardWidth: (width: number) => void;
   setBoardThickness: (thickness: number) => void;
   setBoardRocker: (end: BoardEnd, height: number) => void;
   setNoseRadius: (radius: number) => void;
@@ -353,10 +358,6 @@ function pruneSlices(slices: RailsSlices | null, doc: RailsBoard): RailsSlices |
   return Object.fromEntries(keys.filter((k) => ids.has(k)).map((k) => [k, slices[k]!]));
 }
 
-/** The board's length (cm): where its outline ends, the tail being at 0. */
-const lengthOf = (doc: RailsBoard): number =>
-  doc.outline.plus.knots[doc.outline.plus.knots.length - 1]!.p[0];
-
 /** Whether two documents differ in nothing but their rails: every other part is the same object. */
 const onlyRailsDiffer = (a: RailsBoard, b: RailsBoard): boolean =>
   (Object.keys(b) as (keyof RailsBoard)[]).every((k) => k === 'rails' || a[k] === b[k]);
@@ -456,31 +457,40 @@ export const createRailsStore = (): StoreApi<RailsState> =>
       if (doc) commitDoc(edit(dragOrigin ?? doc), label);
     };
 
-    /** An outline edit can leave channels wider than the half width: bring them inside it. */
-    const refitChannels = (doc: RailsBoard, nextDoc: RailsBoard): RailsBoard => {
-      if (nextDoc.outline === doc.outline) return nextDoc;
-      const base = dragOrigin?.features ?? doc.features;
-      if (!base.some((f) => f.enabled && featureKindOf(f) === 'channels')) return nextDoc;
-      const features = refitFeatures({ ...nextDoc, features: base }, chords);
-      return features === nextDoc.features ? nextDoc : { ...nextDoc, features };
+    /** `doc` with its channels brought inside the half width. */
+    const channelsInside = (doc: RailsBoard): RailsBoard => {
+      const features = refitFeatures(doc, chords);
+      return features === doc.features ? doc : { ...doc, features };
     };
 
-    /** The whole-board resize in progress: the minus outline and the rails scale with the board. */
-    let resize: { readonly fL: number; readonly fW: number } | null = null;
+    /**
+     * An outline edit can leave channels wider than the half width: bring them inside it. Read from the contours the
+     * drag began with, at the length the board has now, so a drag is a function of where it is.
+     */
+    const refitChannels = (doc: RailsBoard, nextDoc: RailsBoard): RailsBoard => {
+      if (nextDoc.outline === doc.outline) return nextDoc;
+      const from = dragOrigin ?? doc;
+      if (!from.features.some((f) => f.enabled && featureKindOf(f) === 'channels')) return nextDoc;
+      return channelsInside({
+        ...nextDoc,
+        features: scaleFeaturesLength(from.features, lengthOf(nextDoc) / lengthOf(from)),
+      });
+    };
+
+    /** An edit of the size of the whole board, as one step named `label`, the channels brought inside it. */
+    const sizeEdit = (edit: (doc: RailsBoard) => RailsBoard, label: string) => {
+      const { doc } = get();
+      if (!doc) return;
+      const from = dragOrigin ?? doc;
+      const next = edit(from);
+      commitDoc(next === from ? from : channelsInside(next), label);
+    };
 
     /** Write the edited board's changed curves into the document and record the step. */
     const commit = (next: BezierBoard, label: string) => {
       const { doc, board } = get();
       if (!doc || !board) return;
-      let nextDoc = applyRailsEdit(doc, board, pinPlan(next, doc));
-      if (resize !== null && nextDoc !== doc) {
-        if (nextDoc.outline.minus !== undefined) {
-          // the old minus outline scaled, not the one `applyRailsEdit` aligned to the new plus one
-          const minus = scaledMinus(doc.outline.minus!, nextDoc.outline.plus, resize.fL, resize.fW);
-          nextDoc = { ...nextDoc, outline: { ...nextDoc.outline, minus } };
-        }
-        nextDoc = scaleRailWidths(nextDoc, resize.fW);
-      }
+      const nextDoc = applyRailsEdit(doc, board, pinPlan(next, doc));
       commitDoc(refitChannels(doc, nextDoc), label);
     };
 
@@ -610,14 +620,7 @@ export const createRailsStore = (): StoreApi<RailsState> =>
 
       ...fins,
 
-      scaleBoard: (fL, fW, fT) => {
-        resize = { fL, fW };
-        try {
-          fins.scaleBoard(fL, fW, fT);
-        } finally {
-          resize = null;
-        }
-      },
+      scaleBoard: (fL, fW, fT) => sizeEdit((d) => scaleRails(d, fL, fW, fT), 'Resize board'),
 
       setSymmetry: (symmetry, keep) => {
         const { doc, selection } = get();
@@ -764,6 +767,8 @@ export const createRailsStore = (): StoreApi<RailsState> =>
         if (!doc) return;
         commitDoc(setCornerRadius(doc, corner, radius, side), 'Set corner radius');
       },
+      setBoardLength: (length) => sizeEdit((d) => setBoardLength(d, length), 'Set length'),
+      setBoardWidth: (width) => sizeEdit((d) => setBoardWidth(d, width), 'Set width'),
       setBoardThickness: (thickness) =>
         boardEdit((d) => setBoardThickness(d, thickness), 'Set thickness'),
       setBoardRocker: (end, height) =>

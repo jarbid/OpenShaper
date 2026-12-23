@@ -8,10 +8,10 @@ import { expect, test, type Page } from '@playwright/test';
  *  - The native board document saves from File → Save.
  */
 
-/** The sample board has loaded once the Specs volume readout ("27.4L") shows. */
+/** The sample board is open, in the engine's own model, once the specs' volume ("27.4L") shows. */
 async function openEditor(page: Page) {
   await page.goto('/app');
-  await expect(page.getByText(/\d+\.\dL/).first()).toBeVisible();
+  await expect(page.getByText(/\d+\.\dL/).first()).toBeVisible({ timeout: 20_000 });
 }
 
 const menu = (page: Page, name: string) =>

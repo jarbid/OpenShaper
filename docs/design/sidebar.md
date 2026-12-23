@@ -5,6 +5,9 @@ reducers), `apps/web/src/Sidebar.tsx` (all the rendering),
 `packages/ui/src/components/disclosure.tsx` (the collapsible primitive),
 `apps/web/src/view-state.ts` (persistence).
 
+This is the **classic editor's** sidebar. A rails board opens in the workspace, which has a list of steps and one panel
+instead: `workspace-panels.md`.
+
 ## Problem
 
 The sidebar was eleven panels in one `overflow-y-auto` column with nothing

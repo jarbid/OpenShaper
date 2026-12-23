@@ -63,6 +63,10 @@ export async function showRails(rails: RailsBoard['rails']): Promise<RailsBoard>
   return doc;
 }
 
+/** No rails board open, as before the first one is. */
+export const showNothing = (): void =>
+  railsStore.setState({ doc: null, board: null, slices: null, editing: false });
+
 /**
  * The board in the rails store with the deck of every station drawn as a slab: level over most of the half
  * width and steep at the edge, which is not close to a dome and so reads Custom. The sample board's own

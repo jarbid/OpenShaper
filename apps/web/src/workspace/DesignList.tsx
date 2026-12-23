@@ -1,29 +1,29 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 /**
- * The design list: the steps of a board down the left of the workspace, and under a divider the
- * sidebar tabs that are not steps (Specs, Build, Compare).
+ * The design list: the workflow, down the left of the workspace. The steps of a board in the order a shaper works, each
+ * with what the board has now of it under its name ("Tail", "Squash"), and under a divider Build, which is not shaping.
  *
- * - **Marks.** The current step is `aria-current="step"`. A panel entry whose tab the sidebar is
- *   showing is `aria-current="true"`: the step, which decides the drawing, stays marked as well.
+ * - **One mark.** The entry whose tools the editor panel shows is marked, a step with `aria-current="step"` and Build with
+ *   `"true"`. The drawing stays the last step's while Build is open.
  * - **Keyboard.** One tab stop for the whole list (the roving tabindex of a toolbar). Up and Down
  *   move focus a row, Home and End to the ends, Enter chooses what has focus. The arrows are
  *   consumed (`preventDefault`) because the point editor nudges the selected point on any arrow
  *   that nobody else has used.
- * - **Sizes.** From `lg` up (`compact` false) a 168 px column of icon and name. Below it
- *   (`compact`) a 56 px column of icons whose names are tooltips and accessible names, every
- *   button 44 px square whatever the pointer. Above `lg` the 44 px floor applies to a finger only
- *   (`pointer-coarse:`), as everywhere in the editor.
+ * - **Sizes.** From `lg` up (`compact` false) a 168 px column. Below it (`compact`) a 56 px column of icons whose names
+ *   and choices are tooltips, every button 44 px square whatever the pointer. Above `lg` the 44 px floor applies to a
+ *   finger only (`pointer-coarse:`), as everywhere in the editor.
  * - **Tooltips** carry the key that chooses the step, read from the shortcut table.
  */
 import { Button, cn, Tooltip } from '@openshaper/ui';
-import { memo, useRef, useState, type KeyboardEvent } from 'react';
+import { memo, useId, useRef, useState, type KeyboardEvent } from 'react';
 import { shortcutKeys } from '../shortcuts';
-import type { TabId } from '../sidebar-sections';
+import { useStepChoices } from './step-choices';
 import {
+  BUILD_ENTRY,
   DESIGN_STEPS,
-  PANEL_ENTRIES,
   WORKSPACE_ENTRIES,
-  type PanelId,
+  stepById,
+  type EntryId,
   type StepId,
   type WorkspaceEntry,
 } from './steps';
@@ -32,44 +32,48 @@ export interface DesignListProps {
   /** The current design step. */
   step: StepId;
   onStep: (step: StepId) => void;
-  /** The tab the sidebar is showing, or null when it is folded away. */
-  sidebarTab: TabId | null;
-  onPanel: (panel: PanelId) => void;
+  /** Build is open in place of the step's panel. */
+  build: boolean;
+  onBuild: () => void;
+  /** What the board is made of ("PU, 4+4 oz"), under Build's name. */
+  buildChoice?: string;
   /** Below `lg`: the icon column. */
   compact?: boolean;
 }
 
-const ORDER: readonly string[] = WORKSPACE_ENTRIES.map((e) => e.id);
+const ORDER: readonly EntryId[] = WORKSPACE_ENTRIES.map((e) => e.id);
 
 export const DesignList = memo(function DesignList({
   step,
   onStep,
-  sidebarTab,
-  onPanel,
+  build,
+  onBuild,
+  buildChoice,
   compact = false,
 }: DesignListProps) {
-  // The entry that is the list's tab stop: the one last focused, the current step to begin with and
-  // whenever the step changes (re-synced while rendering, not in an effect, which would cost a
+  const choices = useStepChoices();
+  const current: EntryId = build ? 'build' : step;
+  // The entry that is the list's tab stop: the one last focused, the marked one to begin with and
+  // whenever the mark moves (re-synced while rendering, not in an effect, which would cost a
   // second commit per change).
-  const [stop, setStop] = useState<string>(step);
-  const [seenStep, setSeenStep] = useState(step);
-  if (step !== seenStep) {
-    setSeenStep(step);
-    setStop(step);
+  const [stop, setStop] = useState<EntryId>(current);
+  const [seen, setSeen] = useState(current);
+  if (current !== seen) {
+    setSeen(current);
+    setStop(current);
   }
   const nav = useRef<HTMLElement>(null);
+  const ids = useId();
 
-  const choose = (entry: WorkspaceEntry) =>
-    entry.kind === 'design' ? onStep(entry.id) : onPanel(entry.id);
+  const choose = (id: EntryId) => (id === 'build' ? onBuild() : onStep(id));
 
   const onKeyDown = (e: KeyboardEvent<HTMLElement>) => {
     const from = (e.target as HTMLElement).closest<HTMLElement>('[data-entry]')?.dataset.entry;
-    const at = from ? ORDER.indexOf(from) : -1;
+    const at = ORDER.indexOf(from as EntryId);
     if (at < 0) return;
     if (e.key === 'Enter') {
       e.preventDefault();
-      const entry = WORKSPACE_ENTRIES[at];
-      if (entry) choose(entry);
+      choose(ORDER[at]!);
       return;
     }
     const last = ORDER.length - 1;
@@ -90,33 +94,58 @@ export const DesignList = memo(function DesignList({
 
   const entry = (e: WorkspaceEntry) => {
     const Icon = e.icon;
-    const isStep = e.kind === 'design' && e.id === step;
-    const isShown = e.kind === 'panel' && e.tab === sidebarTab;
+    const marked = e.id === current;
+    const choice = e.id === 'build' ? buildChoice : choices?.[e.id];
+    const key = e.id === 'build' ? undefined : stepById(e.id).key;
+    const button = (
+      <Button
+        key={e.id}
+        type="button"
+        size="sm"
+        variant={marked ? 'secondary' : 'ghost'}
+        data-entry={e.id}
+        aria-current={marked ? (e.id === 'build' ? 'true' : 'step') : undefined}
+        // the name alone: what the board has is announced after it, as the description
+        aria-label={e.label}
+        aria-describedby={choice && !compact ? `${ids}-${e.id}` : undefined}
+        tabIndex={stop === e.id ? 0 : -1}
+        onFocus={() => setStop(e.id)}
+        onClick={() => choose(e.id)}
+        className={cn(
+          'text-sm',
+          compact
+            ? 'size-11 shrink-0 px-0'
+            : 'h-11 w-full shrink-0 justify-start px-2 pointer-coarse:h-12',
+        )}
+      >
+        <Icon aria-hidden />
+        {!compact && (
+          <span className="flex min-w-0 flex-col items-start leading-tight">
+            <span className="max-w-full truncate">{e.label}</span>
+            {choice ? (
+              <span
+                id={`${ids}-${e.id}`}
+                data-choice={e.id}
+                data-testid={marked ? 'step-what' : undefined}
+                className="max-w-full truncate text-[11px] font-normal text-muted-foreground"
+              >
+                {choice}
+              </span>
+            ) : null}
+          </span>
+        )}
+      </Button>
+    );
+    // Beside its name in full, only a key is worth a tooltip.
+    if (!compact && !key) return button;
     return (
       <Tooltip
         key={e.id}
         label={e.label}
-        shortcut={e.kind === 'design' ? shortcutKeys(`step-${e.key}`) : undefined}
+        shortcut={key && shortcutKeys(`step-${key}`)}
+        description={compact ? choice : undefined}
       >
-        <Button
-          type="button"
-          size="sm"
-          variant={isStep ? 'secondary' : 'ghost'}
-          data-entry={e.id}
-          aria-current={isStep ? 'step' : isShown ? 'true' : undefined}
-          aria-label={compact ? e.label : undefined}
-          tabIndex={stop === e.id ? 0 : -1}
-          onFocus={() => setStop(e.id)}
-          onClick={() => choose(e)}
-          className={cn(
-            'text-sm',
-            compact ? 'size-11 shrink-0 px-0' : 'h-9 w-full justify-start px-2 pointer-coarse:h-11',
-            isShown && 'bg-accent text-accent-foreground',
-          )}
-        >
-          <Icon aria-hidden />
-          {!compact && <span className="truncate">{e.label}</span>}
-        </Button>
+        {button}
       </Tooltip>
     );
   };
@@ -138,7 +167,7 @@ export const DesignList = memo(function DesignList({
       )}
       {DESIGN_STEPS.map(entry)}
       <div aria-hidden className="my-1 h-px w-full shrink-0 bg-border" />
-      {PANEL_ENTRIES.map(entry)}
+      {entry(BUILD_ENTRY)}
     </nav>
   );
 });

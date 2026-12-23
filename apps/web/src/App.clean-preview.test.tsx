@@ -9,7 +9,7 @@ import 'fake-indexeddb/auto';
 import * as kernel from '@openshaper/kernel';
 import type { Board3DViewProps } from '@openshaper/render3d';
 import { toAsymmetric } from '@openshaper/store/rails';
-import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeAll, beforeEach, expect, it, vi } from 'vitest';
 import { App } from './App';
 import { resetCleanPreview } from './clean-preview';
@@ -89,12 +89,7 @@ beforeEach(async () => {
 });
 
 const badge = () => screen.getByTestId('nurbs-badge');
-const volume = () => {
-  const row = within(screen.getByRole('complementary', { name: 'Board panels' })).getByText(
-    'Volume',
-  );
-  return row.parentElement!.textContent!;
-};
+const volume = () => screen.getByTestId('specs-volume').textContent!;
 async function open(name: string, phase: 'ready' | 'failed') {
   render(<App />);
   await waitFor(() => expect(activeStore.target).toBe(railsStore), { timeout: 30_000 });

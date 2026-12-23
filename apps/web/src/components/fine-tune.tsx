@@ -12,10 +12,13 @@ export const FINE_TUNE_KEY = 'bs.fineTune';
 
 export function FineTune({
   reveal = null,
+  whileShut = null,
   children,
 }: {
   /** What is chosen on the board, by any name of its own, or null: when it changes to something, the section opens. */
   reveal?: string | number | null;
+  /** What stands above it while it is shut: the one thing in it that is wanted now. Open, it is in there and not twice. */
+  whileShut?: ReactNode;
   children: ReactNode;
 }) {
   const [open, setOpen] = useState<boolean>(
@@ -27,16 +30,19 @@ export function FineTune({
     if (reveal !== null) setOpen(true);
   }
   return (
-    <Disclosure
-      title="Fine tune"
-      headingLevel={3}
-      open={open}
-      onOpenChange={(next) => {
-        setOpen(next);
-        writeStored(FINE_TUNE_KEY, next);
-      }}
-    >
-      {children}
-    </Disclosure>
+    <>
+      {open ? null : whileShut}
+      <Disclosure
+        title="Fine tune"
+        headingLevel={3}
+        open={open}
+        onOpenChange={(next) => {
+          setOpen(next);
+          writeStored(FINE_TUNE_KEY, next);
+        }}
+      >
+        {children}
+      </Disclosure>
+    </>
   );
 }

@@ -243,10 +243,11 @@ export default function DocsFiles() {
 
       <Section id="trace" title="Tracing from an image">
         <p>
-          You can load a photo or scan behind the outline or rocker view and shape to it. Calibrate
-          by clicking four known points and entering a real dimension, then move, rotate and flip
-          the image to line it up. Trace images are stored per view on your device and are not part
-          of the board file.
+          You can load a photo or scan behind the outline or the rocker and shape to it:{' '}
+          <strong>Trace image</strong> at the foot of the Outline and the Rocker and foil steps, or
+          in the classic editor in the sidebar&rsquo;s Reference tab. Calibrate by clicking four
+          known points and entering a real dimension, then move, rotate and flip the image to line
+          it up. Trace images are stored per view on your device and are not part of the board file.
         </p>
       </Section>
     </DocsPage>

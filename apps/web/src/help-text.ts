@@ -48,10 +48,17 @@ export type ToolbarHelpId =
   | 'toolbar:panels'
   | 'sidebar:pin'
   | 'sidebar:expand'
-  | 'sidebar:fold';
+  | 'sidebar:fold'
+  | 'workspace:fold'
+  | 'workspace:unfold'
+  | 'workspace:specs';
 
-/** The id a menu command has in the palette, and so in this table. */
-export const commandHelpId = (menu: string, label: string) => `${menu}/${label}`;
+/** What an export of the board's classic projection adds to its name while a NURBS board is open. */
+export const PROJECTION_SUFFIX = ' (classic projection)';
+
+/** The id a menu command has in this table: the same command whichever kind of board is open. */
+export const commandHelpId = (menu: string, label: string) =>
+  `${menu}/${label.replace(PROJECTION_SUFFIX, '')}`;
 
 /** The shared entry for every item listed under a menu's `group` label row. */
 export const groupHelpId = (menu: string, group: string) => `${menu}/${group}/*`;
@@ -339,7 +346,7 @@ export const HELP_TEXT: Readonly<Record<string, HelpEntry>> = {
     anchor: 'share',
   },
   'toolbar:panels': {
-    description: 'Raises or lowers the sheet holding the specs and the board’s tools.',
+    description: 'Raises or lowers the sheet holding the board’s tools and its specs.',
     route: '/docs',
     anchor: 'layout',
   },
@@ -357,6 +364,21 @@ export const HELP_TEXT: Readonly<Record<string, HelpEntry>> = {
     description: 'Folds the panel away, leaving the tab strip and the headline dimensions.',
     route: '/docs',
     anchor: 'layout',
+  },
+  'workspace:fold': {
+    description: 'Gives its room to the board, leaving the headline dimensions at the edge.',
+    route: '/docs',
+    anchor: 'layout',
+  },
+  'workspace:unfold': {
+    description: 'Brings back the tools of the step you are on, and the specs.',
+    route: '/docs',
+    anchor: 'layout',
+  },
+  'workspace:specs': {
+    description: 'Width, thickness and rocker along the board, lengths and centre of mass.',
+    route: '/docs/specs',
+    anchor: 'readout',
   },
 
   // --- Sidebar sections -------------------------------------------------------

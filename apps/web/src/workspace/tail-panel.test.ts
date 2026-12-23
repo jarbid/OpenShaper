@@ -4,7 +4,9 @@ import { TAIL_SHAPES } from '@openshaper/store/rails';
 import { describe, expect, it } from 'vitest';
 import { lengthUnitByKey } from '../format';
 import {
+  boardNumber,
   DIAL_STEPS,
+  dialEnds,
   dialFromPosition,
   dialPosition,
   heldNote,
@@ -13,12 +15,14 @@ import {
   notchOffReason,
   parseLength,
   sentence,
+  stopFrom,
   widthOffReason,
 } from './tail-panel';
 
 const CM = lengthUnitByKey('cm');
 const MM = lengthUnitByKey('mm');
 const IN = lengthUnitByKey('in');
+const FT = lengthUnitByKey('ftin');
 
 it('starts a corner’s name with a capital', () => {
   expect(sentence('tail corner, left')).toBe('Tail corner, left');
@@ -45,7 +49,50 @@ describe('a slider position', () => {
   });
 });
 
+describe('a dial that goes by stops', () => {
+  const HALF_INCH = 1.27;
+  const range = { min: 121.92, max: 426.72 };
+  it('has a slider position for every stop in its range, and each is that stop', () => {
+    expect(dialEnds(range, HALF_INCH)).toEqual([96, 336]);
+    for (let at = 96; at <= 336; at++) {
+      const cm = dialFromPosition(at, range, HALF_INCH);
+      expect(cm).toBeCloseTo(at * HALF_INCH, 9);
+      expect(dialPosition(cm, range, HALF_INCH)).toBe(at);
+    }
+  });
+
+  it('shows a value between two stops at the nearer, and one past the ends at the end', () => {
+    expect(dialPosition(145.4 * HALF_INCH, range, HALF_INCH)).toBe(145);
+    expect(dialPosition(145.6 * HALF_INCH, range, HALF_INCH)).toBe(146);
+    expect(dialPosition(10, range, HALF_INCH)).toBe(96);
+    expect(dialPosition(999, range, HALF_INCH)).toBe(336);
+  });
+
+  it('keeps its stops inside a range whose ends are not on one', () => {
+    expect(dialEnds({ min: 3.01, max: 11.99 }, 0.1)).toEqual([31, 119]);
+  });
+
+  it('goes to the next stop by an arrow key, from a stop and from between two', () => {
+    for (const at of [96, 145, 149, 336]) {
+      expect(stopFrom(at * HALF_INCH, 1, HALF_INCH)).toBeCloseTo((at + 1) * HALF_INCH, 9);
+      expect(stopFrom(at * HALF_INCH, -1, HALF_INCH)).toBeCloseTo((at - 1) * HALF_INCH, 9);
+      expect(stopFrom(at * HALF_INCH, 10, HALF_INCH)).toBeCloseTo((at + 10) * HALF_INCH, 9);
+    }
+    expect(stopFrom(145.3 * HALF_INCH, 1, HALF_INCH)).toBeCloseTo(146 * HALF_INCH, 9);
+    expect(stopFrom(145.3 * HALF_INCH, -1, HALF_INCH)).toBeCloseTo(145 * HALF_INCH, 9);
+  });
+});
+
 describe('a length as the field shows it and takes it', () => {
+  it('is in feet and inches for a length of the whole board, and reads back as itself', () => {
+    expect(boardNumber(187.96, FT)).toBe(`6' 2"`);
+    expect(boardNumber(46.99, FT)).toBe(`18 1/2"`);
+    expect(boardNumber(187.96, MM)).toBe('1879.6');
+    for (const inches of [48, 71.5, 72, 74.25, 80.5, 168]) {
+      expect(parseLength(boardNumber(inches * 2.54, FT), FT)).toBeCloseTo(inches * 2.54, 6);
+    }
+  });
+
   it('is written in the display unit at its decimals', () => {
     expect(lengthNumber(11.54, CM)).toBe('11.54');
     expect(lengthNumber(11.54, MM)).toBe('115.4');

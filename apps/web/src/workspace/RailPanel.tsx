@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 /**
- * The rail panel: the zone of the rail that is chosen, in a shaper's words. It sits above the
- * sidebar's own sections while the Rails step is open.
+ * The rail panel: the zone of the rail that is chosen, in a shaper's words, while the Rails step is open.
  *
  * - **A zone**: its rail by name (a menu of the built-in rails, then my rails, then Custom), whether
  *   the edits reach both sides or the left or right alone, three dials (Apex, Tuck, Edge) each a slider
@@ -84,7 +83,6 @@ import {
 } from './rail-panel';
 import { ZoneSlice } from './RailSlice';
 import { useCoalescedEdit } from './use-coalesced-edit';
-import { useWorkspaceStep } from './use-step';
 import { useSyncedText } from '../use-numeric-field';
 
 const MORE_KEY = 'bs.railPanelMore';
@@ -665,11 +663,13 @@ function NothingChosen({
                         className="flex min-h-8 w-full items-center gap-2 rounded px-1 text-left text-sm hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:min-h-11"
                       >
                         <Swatch index={i} />
-                        <span className="min-w-0 flex-1 truncate">
-                          Zone {i + 1}: {railTitle(zone.rail, mine).name}
-                        </span>
-                        <span className="text-xs text-muted-foreground">
-                          {placesOf(zone.from, zone.to, units)}
+                        <span className="flex min-w-0 flex-1 flex-col py-1 leading-tight">
+                          <span>
+                            Zone {i + 1}: {railTitle(zone.rail, mine).name}
+                          </span>
+                          <span className="text-xs text-muted-foreground">
+                            {placesOf(zone.from, zone.to, units)}
+                          </span>
                         </span>
                       </button>
                     </li>
@@ -681,20 +681,6 @@ function NothingChosen({
         </div>
       </FineTune>
     </div>
-  );
-}
-
-/** The way back from a zone's or a blend's card to the rails of the whole board. */
-function AllRails() {
-  return (
-    <Button
-      size="sm"
-      variant="ghost"
-      onClick={() => chooseRail(null)}
-      className="mb-2 -ml-2 px-2 text-muted-foreground pointer-coarse:min-h-11"
-    >
-      ‹ All rails
-    </Button>
   );
 }
 
@@ -839,7 +825,7 @@ export const RailPanel = memo(function RailPanel({
   fluid = false,
 }: {
   units: LengthUnit;
-  /** Fill the width it is given (the bottom sheet) instead of the sidebar's own 20 rem. */
+  /** Fill the width it is given (the bottom sheet). */
   fluid?: boolean;
 }) {
   const rails = useBoardRails();
@@ -857,6 +843,7 @@ export const RailPanel = memo(function RailPanel({
   const zone = choice?.zone !== undefined ? zones?.zones[choice.zone] : undefined;
   const blend = choice?.blend !== undefined ? zones?.blends[choice.blend] : undefined;
 
+  const part = Boolean(zone ?? blend);
   const where =
     choice && zone
       ? `Zone ${choice.zone! + 1}${twoLanes ? ` (${sideName(choice.side)})` : ''}`
@@ -865,8 +852,14 @@ export const RailPanel = memo(function RailPanel({
         : preset.label;
 
   return (
-    <StepPanel name="Rail" title="Rails" what={where} fluid={fluid}>
-      {zone || blend ? <AllRails /> : null}
+    <StepPanel
+      name="Rail"
+      title="Rails"
+      what={where}
+      chosen={part}
+      back={part ? { label: 'All rails', onBack: () => chooseRail(null) } : undefined}
+      fluid={fluid}
+    >
       {choice && zones && zone ? (
         <ZoneCard
           rails={rails}
@@ -890,16 +883,4 @@ export const RailPanel = memo(function RailPanel({
       )}
     </StepPanel>
   );
-});
-
-/** The panel while the Rails step is the one open, and nothing otherwise. */
-export const RailPanelSlot = memo(function RailPanelSlot({
-  units,
-  fluid,
-}: {
-  units: LengthUnit;
-  fluid?: boolean;
-}) {
-  const [step] = useWorkspaceStep();
-  return step === 'rails' ? <RailPanel units={units} fluid={fluid} /> : null;
 });

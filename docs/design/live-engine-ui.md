@@ -32,6 +32,8 @@ One rule: **the part you tap is the part you edit.** The owner likes tap-a-patch
 | Tail corner      | Tail step    | The above, and its radius      | Every corner's radius                    |
 | Nose             | Outline step | Nose radius                    | The outline's points                     |
 
+The panel a step opens, and what is beside it, is `workspace-panels.md`.
+
 Three depths, one stored definition: **place** (tap, pick a shape), **slide** (a few numbers), **law** (a curve along the board with its own points). The deeper view edits what the sliders set; it is never a second copy.
 
 Fullness is the rail's Apex dial (50/50 is full, 80/20 is low). Thickness, rocker and nose radius move the control points of the outline, rocker and deck: the formulation is in `packages/store/src/rails/board-dials.ts`, the dials in `apps/web/src/workspace/BoardDials.tsx`. The Rocker and foil step has the same rocker and thickness dials.

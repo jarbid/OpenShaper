@@ -25,8 +25,10 @@ import { activeStore, boardStore, railsStore, sectionStore } from './store';
 import { pinClassicEditor } from './test/classic-editor';
 import { drawDecksAsSlabs } from './test/rails-board';
 import { setTier } from './test/viewport';
+import type { SectionId } from './sidebar-sections';
 import { resetSectionEngine } from './use-section-engine';
 import { DEFAULT_VIEW_STATE, saveViewState } from './view-state';
+import { WORKSPACE_ENTRIES } from './workspace/steps';
 import { resetWorkspaceStep } from './workspace/use-step';
 
 vi.mock('@openshaper/render3d', () => ({
@@ -94,10 +96,16 @@ const current = () =>
     .getAllByRole('button')
     .filter((b) => b.getAttribute('aria-current') === 'step')
     .map(nameOf);
-/** The sidebar, so a section header is not taken for the list entry of the same name. */
-const sidebar = () => within(screen.getByRole('complementary', { name: 'Board panels' }));
-const heading = (name: string | RegExp) => screen.getByRole('heading', { name });
-const tab = (name: string) => screen.getByRole('tab', { name });
+/** The right column: the editor panel over the specs. */
+const column = () => screen.getByRole('complementary', { name: 'Board panels' });
+const panel = () => screen.getByTestId('step-panel');
+const specs = () => screen.getByRole('region', { name: 'Specs' });
+/** A heading of the board or the drawing; the panel beside them has one of its own. */
+const heading = (name: string | RegExp) =>
+  screen
+    .getAllByRole('heading', { name })
+    .filter((h) => !screen.queryByTestId('step-panel')?.contains(h))[0];
+const fineTune = () => within(panel()).queryByRole('button', { name: 'Fine tune' });
 
 describe('with nothing saved: the defaults', () => {
   it('open the workspace on a rails board made from the sample board', async () => {
@@ -132,25 +140,32 @@ describe('with the NURBS and rails engines on and a rails board open', () => {
     expect(heading('3D')).toBeTruthy();
     expect(heading('Outline')).toBeTruthy();
     expect(screen.getByRole('separator', { name: /board and the drawing/ })).toBeTruthy();
-    // the toolbar keeps what is not a view tab
-    expect(screen.getByLabelText('Display units')).toBeTruthy();
+    // the one unit picker is with the specs, whose lengths it is the unit of
+    expect(specs().contains(screen.getByLabelText('Display units'))).toBe(true);
+    // and no tabs of tools: the list on the left is the only one there is
+    expect(screen.queryAllByRole('tab')).toEqual([]);
   });
 
-  it('is the wide list with the sidebar beside the drawing on a desktop', async () => {
+  it('is the wide list with the panel over the specs beside the drawing on a desktop', async () => {
     setTier('desktop');
     await openRailsBoard();
     expect(list().className).toContain('w-[168px]');
     expect(within(list()).getByText('Rocker and foil')).toBeTruthy();
-    expect(screen.getByRole('complementary', { name: 'Board panels' })).toBeTruthy();
+    expect(column().contains(panel())).toBe(true);
+    expect(column().contains(specs())).toBe(true);
     expect(screen.queryByRole('dialog', { name: 'Board panels' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Show board panels' })).toBeNull();
   });
 
-  it('is the icon column with the sidebar in the sheet below lg', async () => {
+  it('is the icon column with the panel and the specs in the sheet below lg', async () => {
     await openRailsBoard();
     expect(list().className).toContain('w-14');
     expect(within(list()).queryByText('Rocker and foil')).toBeNull();
     expect(within(list()).getByRole('button', { name: 'Rocker and foil' })).toBeTruthy();
-    expect(screen.getByRole('dialog', { name: 'Board panels' })).toBeTruthy();
+    const sheet = screen.getByRole('dialog', { name: 'Board panels' });
+    expect(sheet.contains(panel())).toBe(true);
+    expect(sheet.contains(specs())).toBe(true);
+    expect(screen.queryByRole('complementary', { name: 'Board panels' })).toBeNull();
   });
 
   it('starts on the outline, and chooses a step by a click', async () => {
@@ -300,63 +315,215 @@ describe('the drawing', () => {
   });
 });
 
-describe('the sidebar follows the step', () => {
-  it('shows the Specs tab for Fins, whose panel has the fins’ own controls, and not the Fins section beside it', async () => {
+/** A menu's item, with the menu open. */
+const menuItem = (menu: string, name: string) => {
+  fireEvent.click(screen.getByRole('menuitem', { name: menu }));
+  return screen.getByRole('menuitem', { name });
+};
+
+describe('the tools of the right column', () => {
+  /**
+   * Where the workspace has each tool of the classic sidebar: the entries of the list it is under and how it is found
+   * there, or why a rails board has none. A tool added to the sidebar does not type-check until it has a home here.
+   */
+  type Home = { under: readonly string[]; find: () => HTMLElement } | { none: string };
+  const inPanel = (role: string, name: string | RegExp) => () =>
+    within(panel()).getByRole(role, { name });
+  const HOMES: Record<SectionId, Home> = {
+    specs: {
+      under: ['Outline', 'Tail', 'Rocker and foil', 'Deck', 'Bottom', 'Rails', 'Fins', 'Build'],
+      find: () => within(specs()).getByRole('button', { name: 'Copy dimensions' }),
+    },
+    resize: { under: ['Outline'], find: inPanel('textbox', 'Length number') },
+    boardShape: { under: ['Outline'], find: inPanel('group', 'Symmetry') },
+    bottomFeatures: { under: ['Bottom'], find: inPanel('group', 'Bottom') },
+    controlPoint: { none: 'the point that is chosen takes the panel: tested below' },
+    analysis: { none: 'the View menu has every one of them: tested below' },
+    boardInfo: { under: ['Build'], find: inPanel('region', 'Board info') },
+    fins: { under: ['Fins'], find: inPanel('group', 'Fin setup') },
+    weight: { under: ['Build'], find: inPanel('region', 'Foam and glass') },
+    trace: { under: ['Outline', 'Rocker and foil'], find: inPanel('button', /^Trace image/) },
+    refPoints: { none: 'they belong to the classic document: a rails board holds none' },
+    history: { under: ['Build'], find: inPanel('button', /^History/) },
+    compare: { none: 'the specs say it with a ghost open: SpecsBox.test.tsx' },
+  };
+
+  it('have a home for everything the classic sidebar holds', async () => {
+    setTier('desktop');
+    await openRailsBoard();
+    // an edit, so there is a history
+    act(() => railsStore.getState().choosePreset('tail', 'swallow'));
+    for (const [id, home] of Object.entries(HOMES)) {
+      if ('none' in home) continue;
+      for (const name of home.under) {
+        fireEvent.click(entry(name));
+        expect(home.find(), `${id} under ${name}`).toBeTruthy();
+      }
+    }
+  });
+
+  it('are nowhere twice: no two controls of the list and the column share a name, on any step', async () => {
+    setTier('desktop');
+    await openRailsBoard();
+    act(() => railsStore.getState().choosePreset('bottom', 'single-double'));
+    act(() => railsStore.getState().choosePreset('fins', 'thruster'));
+    const twice = (): string[] => {
+      const seen = new Set<string>();
+      const again: string[] = [];
+      for (const root of [list(), column()]) {
+        for (const el of root.querySelectorAll('button, input, select, textarea')) {
+          const name = (
+            el.getAttribute('aria-label') ||
+            el.getAttribute('title') ||
+            el.closest('label')?.textContent ||
+            el.textContent ||
+            el.getAttribute('placeholder') ||
+            ''
+          ).trim();
+          // a dial is a number and a slider of the one name: two ways to set one thing, side by side
+          const key = `${el.tagName}:${el.getAttribute('type')}:${name}`;
+          if (seen.has(key)) again.push(key);
+          seen.add(key);
+        }
+      }
+      return again;
+    };
+    for (const name of WORKSPACE_ENTRIES.map((e) => e.label)) {
+      fireEvent.click(entry(name));
+      expect(twice(), name).toEqual([]);
+      const shut = fineTune();
+      if (shut?.getAttribute('aria-expanded') === 'false') fireEvent.click(shut);
+      expect(twice(), `${name}, Fine tune`).toEqual([]);
+    }
+  });
+
+  it('are the step’s own: the panel follows a step, and Build is a panel over the same drawing', async () => {
     setTier('desktop');
     await openRailsBoard();
     fireEvent.click(entry('Fins'));
-    expect(tab('Specs').getAttribute('aria-selected')).toBe('true');
-    const panel = screen.getByRole('region', { name: 'Fins panel' });
-    fireEvent.click(within(panel).getByRole('button', { name: 'Quad' }));
+    fireEvent.click(within(panel()).getByRole('button', { name: 'Quad' }));
     expect(railsStore.getState().board!.fins.setup).toBe('quad');
-    expect(sidebar().queryByRole('button', { name: 'Fins' })).toBeNull();
-  });
-
-  it('shows the Specs tab for Tail, whose panel has the tail’s own controls, and not Board shape beside it', async () => {
-    setTier('desktop');
-    await openRailsBoard();
-    fireEvent.click(entry('Tail'));
-    expect(tab('Specs').getAttribute('aria-selected')).toBe('true');
-    expect(screen.getByRole('region', { name: 'Tail panel' })).toBeTruthy();
-    // Board shape is in the Shape tab, which is not the one showing
-    expect(sidebar().queryByRole('button', { name: 'Board shape' })).toBeNull();
-    fireEvent.click(tab('Shape'));
-    expect(sidebar().getByRole('button', { name: 'Board shape' })).toBeTruthy();
-  });
-
-  it('shows the Shape tab for Bottom, with the old bottom features shut: the contours are in the panel', async () => {
-    setTier('desktop');
-    await openRailsBoard();
-    fireEvent.click(entry('Bottom'));
-    expect(tab('Shape').getAttribute('aria-selected')).toBe('true');
-    expect(
-      sidebar().getByRole('button', { name: 'Bottom features' }).getAttribute('aria-expanded'),
-    ).toBe('false');
-    expect(screen.getByRole('region', { name: 'Bottom panel' })).toBeTruthy();
-  });
-
-  it('shows the tab of Specs, Build and Compare when they are chosen, and marks the list', async () => {
-    setTier('desktop');
-    await openRailsBoard();
+    // the list says it, from the board
+    expect(list().querySelector('[data-choice=fins]')!.textContent).toBe('Quad');
     fireEvent.click(entry('Build'));
-    expect(tab('Build').getAttribute('aria-selected')).toBe('true');
+    expect(panel().getAttribute('aria-label')).toBe('Build panel');
+    expect(heading('Outline: fins')).toBeTruthy();
     expect(entry('Build').getAttribute('aria-current')).toBe('true');
-    fireEvent.click(entry('Compare'));
-    expect(tab('Reference').getAttribute('aria-selected')).toBe('true');
-    expect(entry('Compare').getAttribute('aria-current')).toBe('true');
-    fireEvent.click(entry('Specs'));
-    expect(tab('Specs').getAttribute('aria-selected')).toBe('true');
-    // the design step is still the step
-    expect(current()).toEqual(['Outline']);
+    expect(current()).toEqual([]);
+    // the key of the step it was opened from puts it away
+    press('7');
+    expect(panel().getAttribute('aria-label')).toBe('Fins panel');
+    expect(current()).toEqual(['Fins']);
   });
 
-  it('raises the sheet below lg when a panel entry is chosen, and not for a design step', async () => {
+  it('raise the sheet below lg for Build, and not for a design step', async () => {
     await openRailsBoard();
     expect(screen.getByRole('button', { name: 'Show board panels' })).toBeTruthy();
     fireEvent.click(entry('Tail'));
     expect(screen.getByRole('button', { name: 'Show board panels' })).toBeTruthy();
-    fireEvent.click(entry('Specs'));
+    fireEvent.click(entry('Build'));
     expect(screen.getByRole('button', { name: 'Hide board panels' })).toBeTruthy();
+  });
+
+  it('fold away and come back, and the fold is remembered', async () => {
+    setTier('desktop');
+    await openRailsBoard();
+    fireEvent.click(within(column()).getByRole('button', { name: 'Hide the panel' }));
+    expect(screen.queryByTestId('step-panel')).toBeNull();
+    // the size and the volume stay in sight
+    expect(column().textContent).toMatch(/\d+\.\d mm × .* · \d+\.\dL/);
+    await waitFor(
+      () => expect(JSON.parse(localStorage.getItem('bs.viewState')!).sidebar.collapsed).toBe(true),
+      { timeout: 3000 },
+    );
+    fireEvent.click(entry('Deck'));
+    expect(screen.queryByTestId('step-panel')).toBeNull();
+    fireEvent.click(within(column()).getByRole('button', { name: 'Show the panel' }));
+    expect(panel().getAttribute('aria-label')).toBe('Deck panel');
+  });
+
+  it('leave the overlays to the View menu, which has every one', async () => {
+    setTier('desktop');
+    await openRailsBoard();
+    fireEvent.click(screen.getByRole('menuitem', { name: 'View' }));
+    for (const name of [
+      'Grid & guides',
+      'Curvature comb',
+      'Center of mass',
+      'Volume distribution',
+      'Apex height',
+    ])
+      expect(screen.getByRole('menuitemcheckbox', { name }), name).toBeTruthy();
+  });
+});
+
+describe('a chosen point', () => {
+  const choose = () =>
+    act(() => activeStore.getState().select({ target: { kind: 'outline' }, index: 1 }));
+  const fields = () => screen.queryByLabelText(/position editor$/);
+
+  it('is in the panel beside the drawing, and in the drawing’s heading only where the panel is not', async () => {
+    setTier('desktop');
+    await openRailsBoard();
+    choose();
+    expect(panel().getAttribute('aria-label')).toBe('Point panel');
+    expect(fields()).toBeNull();
+    // folded away, the heading has it
+    fireEvent.click(within(column()).getByRole('button', { name: 'Hide the panel' }));
+    expect(fields()).not.toBeNull();
+    fireEvent.click(within(column()).getByRole('button', { name: 'Show the panel' }));
+    fireEvent.click(within(panel()).getByRole('button', { name: '‹ Outline' }));
+    expect(activeStore.getState().selection).toBeNull();
+    expect(panel().getAttribute('aria-label')).toBe('Outline panel');
+  });
+
+  it('is in the drawing’s heading below lg, where the panel is in the sheet', async () => {
+    await openRailsBoard();
+    choose();
+    expect(fields()).not.toBeNull();
+  });
+
+  it('moves by the arrow keys with its numbers in the panel', async () => {
+    setTier('desktop');
+    await openRailsBoard();
+    choose();
+    const at = () => activeStore.getState().board!.outline.knots[1]!.end.x;
+    const was = at();
+    press('ArrowRight');
+    expect(at()).toBeGreaterThan(was);
+    expect(railsStore.getState().past).toHaveLength(1);
+  });
+
+  it('is let go by Escape, which gives the step’s tools back', async () => {
+    setTier('desktop');
+    await openRailsBoard();
+    choose();
+    press('Escape');
+    expect(panel().getAttribute('aria-label')).toBe('Outline panel');
+  });
+});
+
+describe('Board ▸ Resize…', () => {
+  const run = () => fireEvent.click(menuItem('Board', 'Resize…'));
+  const length = () => screen.getByRole('textbox', { name: 'Length number' }) as HTMLInputElement;
+
+  it('opens the Outline step with the board’s length ready to type over, from Build with the panel folded', async () => {
+    setTier('desktop');
+    await openRailsBoard();
+    fireEvent.click(entry('Fins'));
+    fireEvent.click(entry('Build'));
+    fireEvent.click(within(column()).getByRole('button', { name: 'Hide the panel' }));
+    run();
+    expect(current()).toEqual(['Outline']);
+    expect(document.activeElement).toBe(length());
+    expect([length().selectionStart, length().selectionEnd]).toEqual([0, length().value.length]);
+  });
+
+  it('raises the sheet to it below lg', async () => {
+    await openRailsBoard();
+    run();
+    expect(screen.getByRole('button', { name: 'Hide board panels' })).toBeTruthy();
+    expect(document.activeElement).toBe(length());
   });
 });
 

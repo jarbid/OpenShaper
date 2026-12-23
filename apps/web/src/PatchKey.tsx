@@ -56,7 +56,8 @@ export const PatchKey = memo(function PatchKey({ zones }: { zones: RailZones }) 
           aria-controls={LIST_ID}
           aria-label={open ? 'Hide the key to the patches' : 'Show the key to the patches'}
           onClick={toggle}
-          className="flex shrink-0 items-center gap-0.5 rounded-sm text-muted-foreground hover:text-foreground"
+          // under a finger it is 44px and reaches past the key's edge, which stays as small as it is
+          className="flex shrink-0 items-center gap-0.5 rounded-sm text-muted-foreground hover:text-foreground pointer-coarse:-my-3.5 pointer-coarse:min-h-11 pointer-coarse:min-w-11"
         >
           <Chevron aria-hidden className="size-3.5" />
           Key

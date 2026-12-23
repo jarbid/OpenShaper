@@ -113,12 +113,16 @@ function formatInchesFraction(
   }
   value = Math.abs(value);
 
+  // The length in whole steps of the denominator (sixteenths), cut off as the legacy does, and split from there: the
+  // fraction is always less than an inch, so a length a hair under 3" is 3" and not 2 1/1".
+  // NOTE — deliberate improvement over legacy: the legacy `(int)` truncation displayed e.g. "3 7/16" for a value the user
+  // entered as "3 1/2", because IEEE-754 error makes 0.5*16 evaluate to 7.9999984 and truncate to 7. A tiny epsilon snaps
+  // past that float noise (well below one fraction step) so honest inputs round-trip.
+  const steps = Math.trunc((value / INCH) * fractionAccuracy + 1e-4);
   let feet = 0;
-  let inches = 0;
-  let fraction = 0;
+  let inches = Math.trunc(steps / fractionAccuracy);
+  let fraction = steps % fractionAccuracy;
   let divider = fractionAccuracy;
-
-  inches = Math.trunc(value / INCH);
 
   let hasFeet = false;
   if (useLargeUnits && inches > 3 * INCHES_PR_FOOT) {
@@ -128,13 +132,6 @@ function formatInchesFraction(
   }
 
   const hasInches = inches >= 1;
-
-  // Fractional remainder of an inch, scaled by the denominator.
-  // NOTE — deliberate improvement over legacy: the legacy `(int)` truncation here
-  // displayed e.g. "3 7/16" for a value the user entered as "3 1/2", because IEEE-754
-  // error makes 0.5*16 evaluate to 7.9999984 and truncate to 7. A tiny epsilon snaps
-  // past that float noise (well below one fraction step) so honest inputs round-trip.
-  fraction = Math.trunc((value / INCH - (inches + feet * 12)) * divider + 1e-4);
 
   let hasFraction = false;
   if (fraction > 0) {

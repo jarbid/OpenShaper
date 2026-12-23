@@ -18,7 +18,8 @@ export const STEPS = [
   'Rails',
   'Fins',
 ] as const;
-export const PANELS = ['Specs', 'Build', 'Compare'] as const;
+/** The whole list, top to bottom: the steps, and what the board is made of. */
+export const ENTRIES = [...STEPS, 'Build'] as const;
 
 /** Console errors and page errors, leaving the ones a headless browser without a GPU always logs. */
 export function trackErrors(page: Page): string[] {
@@ -48,6 +49,16 @@ export async function chooseLook(page: Page, name: string): Promise<void> {
 /** A list entry by its name: its text on the wide list, its label on the icon column. */
 export const entry = (page: Page, name: string) =>
   list(page).getByRole('button', { name, exact: true });
+/** The right column beside the drawing (from 1024px): the editor panel over the specs. */
+export const column = (page: Page) => page.getByRole('complementary', { name: 'Board panels' });
+/** The one editor panel: the step's, Build's or the chosen point's, by its name. */
+export const panel = (page: Page, name?: string) =>
+  name === undefined ? page.getByTestId('step-panel') : page.getByRole('region', { name });
+/** The title over the 2D drawing: the panel beside it can have a heading of the same name. */
+export const drawingTitle = (page: Page, name: string) =>
+  page
+    .getByRole('heading', { name, exact: true })
+    .and(page.locator(':not([data-testid=step-panel] *)'));
 /** The divider between the board and the drawing. */
 export const divider = (page: Page) =>
   page.getByRole('separator', { name: /board and the drawing/ });
@@ -145,9 +156,16 @@ export async function savedText(page: Page): Promise<string> {
   return readFileSync((await download.path())!, 'utf8');
 }
 
+/** The numbers of the chosen control point, wherever they are. */
+export const chosenPoint = (page: Page) =>
+  page
+    .getByLabel(/ position editor$/)
+    .or(panel(page, 'Point panel'))
+    .first();
+
 /**
- * Click on a grid of points over the drawing until a control point is selected (its position editor is in the
- * header); leave it selected. `fx` and `fy` are the shares of the canvas's width and height to scan, from the
+ * Click on a grid of points over the drawing until a control point is selected (its numbers are in the panel beside
+ * the drawing, or in the drawing's header where the panel is not); leave it selected. `fx` and `fy` are the shares of the canvas's width and height to scan, from the
  * top left. Keep out of what must not be picked: in a cross-section the centre point stands on the middle of
  * the pane and cannot be moved (scan `fx` from 0.6), and in the outline the station markers sit along the top
  * and bottom edges (scan `fy` from 0.14).
@@ -163,8 +181,12 @@ export async function selectPoint(
       const px = box.x + box.width * x;
       const py = box.y + box.height * y;
       await page.mouse.click(px, py);
-      const editor = page.getByLabel(/ position editor$/).first();
-      if (await editor.isVisible().catch(() => false)) return { x: px, y: py };
+      if (
+        await chosenPoint(page)
+          .isVisible()
+          .catch(() => false)
+      )
+        return { x: px, y: py };
     }
   }
   throw new Error('no control point found in the drawing');

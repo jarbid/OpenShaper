@@ -6,16 +6,20 @@ import {
   board3d,
   board3dBox,
   chooseLook,
+  column,
   currentStep,
   divider,
   drag,
+  drawingTitle,
+  ENTRIES,
   entry,
   list,
   lookButton,
   menu,
   newBoard,
   openFunboard,
-  PANELS,
+  panel,
+  rebuilt,
   seedSwitches,
   selectPoint,
   showButton,
@@ -33,71 +37,194 @@ import {
 test.describe('the workspace', () => {
   test.setTimeout(180_000);
 
-  test('lists the design steps and the panel entries, marks the current one, and has no view tabs', async ({
+  test('lists the design steps and Build, marks the current one, and has no view tabs and no other tabs', async ({
     page,
   }) => {
     const errors = trackErrors(page);
     await seedSwitches(page);
     await openFunboard(page);
 
-    const names = await list(page).getByRole('button').allInnerTexts();
-    expect(names.map((n) => n.trim())).toEqual([...STEPS, ...PANELS]);
+    const names = await list(page)
+      .getByRole('button')
+      .evaluateAll((all) => all.map((b) => b.getAttribute('aria-label')));
+    expect(names).toEqual([...ENTRIES]);
     expect(await currentStep(page)).toEqual(['Outline']);
     await expect(page.getByRole('group', { name: 'Views' })).toHaveCount(0);
     for (const tab of ['Quad', 'Split', 'Cross-section']) {
       await expect(page.getByRole('button', { name: tab, exact: true })).toHaveCount(0);
     }
+    await expect(page.getByRole('tab')).toHaveCount(0);
     // the board is always on screen, with its looks, over the drawing
     await expect(page.getByRole('heading', { name: '3D' })).toBeVisible();
-    await expect(page.getByRole('heading', { name: 'Outline', exact: true })).toBeVisible();
+    await expect(drawingTitle(page, 'Outline')).toBeVisible();
 
     await entry(page, 'Deck').click();
     expect(await currentStep(page)).toEqual(['Deck']);
     // a deck close to a dome (every board's is) is drawn as its slice with the crown, not as the editor
     await expect(page.getByRole('heading', { name: /^Deck: station \d+$/ })).toBeVisible();
 
-    // Specs, Build and Compare show a tab of the sidebar and leave the step where it is
+    // Build takes the panel and leaves the board and the drawing as they are; the step's key brings its panel back
     await entry(page, 'Build').click();
-    await expect(page.getByRole('tab', { name: 'Build' })).toHaveAttribute('aria-selected', 'true');
     await expect(entry(page, 'Build')).toHaveAttribute('aria-current', 'true');
-    await entry(page, 'Compare').click();
-    await expect(page.getByRole('tab', { name: 'Reference' })).toHaveAttribute(
-      'aria-selected',
-      'true',
-    );
+    await expect(panel(page, 'Build panel')).toBeVisible();
+    await expect(panel(page)).toHaveCount(1);
+    await expect(page.getByRole('heading', { name: /^Deck: station \d+$/ })).toBeVisible();
+    await page.keyboard.press('4');
     expect(await currentStep(page)).toEqual(['Deck']);
+    await expect(panel(page, 'Deck panel')).toBeVisible();
     expect(errors).toEqual([]);
   });
 
-  test('has the sidebar follow the step', async ({ page }) => {
+  test('has one panel on the right, the step’s own, over the specs, which stay', async ({
+    page,
+  }) => {
+    const errors = trackErrors(page);
     await seedSwitches(page);
     await openFunboard(page);
-    const aside = page.getByRole('complementary', { name: 'Board panels' });
-    const section = (name: string) => aside.getByRole('button', { name, exact: true });
+    const specs = column(page).getByRole('region', { name: 'Specs' });
+    const panels = {
+      Outline: 'Outline panel',
+      Tail: 'Tail panel',
+      'Rocker and foil': 'Rocker and foil panel',
+      Deck: 'Deck panel',
+      Bottom: 'Bottom panel',
+      Rails: 'Rail panel',
+      Fins: 'Fins panel',
+      Build: 'Build panel',
+    } as const;
+    for (const name of ENTRIES) {
+      await entry(page, name).click();
+      await expect(panel(page), name).toHaveCount(1);
+      await expect(panel(page), name).toHaveAccessibleName(panels[name]);
+      await expect(specs, name).toBeVisible();
+    }
 
-    await entry(page, 'Tail').click();
-    // the tail panel has the tail's own controls: the sidebar shows the Specs tab, and Board shape waits in the Shape tab
-    await expect(page.getByRole('tab', { name: 'Specs' })).toHaveAttribute('aria-selected', 'true');
-    await expect(page.getByRole('region', { name: 'Tail panel' })).toBeVisible();
-
-    // so has the fins panel: a setup by name, and its numbers under Fine tune
+    // a choice made in the panel is on the step's line in the list
     await entry(page, 'Fins').click();
-    const fins = page.getByRole('region', { name: 'Fins panel' });
-    await expect(fins.getByTestId('step-what')).toHaveText('No fins');
+    const fins = list(page).locator('[data-choice=fins]');
+    await expect(fins).toHaveText('No fins');
     await page.getByTestId('preset-fins-thruster').click();
-    await expect(fins.getByTestId('step-what')).toHaveText('Thruster');
-    await expect(page.getByRole('tab', { name: 'Specs' })).toHaveAttribute('aria-selected', 'true');
-
-    // Bottom shows the Shape tab with the old Bottom features section shut: the contours are in the panel
-    await entry(page, 'Bottom').click();
-    await expect(page.getByRole('tab', { name: 'Shape' })).toHaveAttribute('aria-selected', 'true');
-    await expect(section('Bottom features')).toHaveAttribute('aria-expanded', 'false');
-    await expect(page.getByRole('region', { name: 'Bottom panel' })).toBeVisible();
-
-    // what a step opened, the next one shuts
-    await entry(page, 'Outline').click();
-    await expect(section('Bottom features')).toHaveAttribute('aria-expanded', 'false');
+    await expect(fins).toHaveText('Thruster');
+    expect(errors).toEqual([]);
   });
+
+  test('sets the length in the panel: the specs, the board and the drawing follow, as one undo step', async ({
+    page,
+  }) => {
+    const errors = trackErrors(page);
+    await seedSwitches(page, { 'bs.lengthUnit': 'ftin' });
+    await openFunboard(page);
+    const size = column(page).getByRole('button', { name: 'Copy dimensions' });
+    const before = (await size.textContent())!;
+    const n = await updates(page);
+
+    // Board ▸ Resize… is a way to the same field, from any step
+    await entry(page, 'Fins').click();
+    await menu(page, 'Board').click();
+    await page.getByRole('menuitem', { name: 'Resize…' }).click();
+    expect(await currentStep(page)).toEqual(['Outline']);
+    const length = panel(page).getByRole('textbox', { name: 'Length number' });
+    await expect(length).toBeFocused();
+    await page.keyboard.type(`6'10`);
+    await page.keyboard.press('Enter');
+    await expect(length).toHaveValue(`6' 10"`);
+    await expect(size).toContainText(`6' 10"`);
+    await rebuilt(page, n);
+
+    await page.mouse.click(1, 1);
+    await page.keyboard.press('Control+z');
+    await expect(size).toHaveText(before);
+    expect(errors).toEqual([]);
+  });
+
+  test('shows a chosen point’s numbers in the panel, and goes back to the step’s tools', async ({
+    page,
+  }) => {
+    const errors = trackErrors(page);
+    await seedSwitches(page);
+    await openFunboard(page);
+    await selectPoint(page);
+    const point = panel(page, 'Point panel');
+    await expect(point).toBeVisible();
+    await expect(panel(page)).toHaveCount(1);
+    // in one place: not in the drawing's heading as well
+    await expect(page.getByLabel(/ position editor$/)).toHaveCount(0);
+
+    // an arrow key moves what was chosen, a point or one of its handles, and the panel's numbers say so
+    const numbers = () =>
+      point
+        .getByRole('textbox')
+        .evaluateAll((all) => all.map((i) => (i as HTMLInputElement).value).join(' '));
+    const was = await numbers();
+    const n = await updates(page);
+    await page.keyboard.press('Shift+ArrowRight');
+    await expect.poll(numbers).not.toBe(was);
+    await rebuilt(page, n);
+
+    await point.getByRole('button', { name: '‹ Outline' }).click();
+    await expect(panel(page, 'Outline panel')).toBeVisible();
+    expect(errors).toEqual([]);
+  });
+
+  test('folds the right column away for more board, and remembers it', async ({ page }) => {
+    await seedSwitches(page);
+    await openFunboard(page);
+    const wide = (await board3dBox(page)).width;
+    await column(page).getByRole('button', { name: 'Hide the panel' }).click();
+    await expect(panel(page)).toHaveCount(0);
+    await expect
+      .poll(async () => (await board3d(page).boundingBox())!.width)
+      .toBeGreaterThan(wide + 250);
+    // the size and the volume stay in sight, and a step is still a step
+    await expect(column(page)).toContainText(/mm × .* · \d+\.\dL/);
+    await entry(page, 'Tail').click();
+    await expect(panel(page)).toHaveCount(0);
+
+    await page.waitForTimeout(1500);
+    await page.reload();
+    await expect(list(page)).toBeVisible({ timeout: 60_000 });
+    await expect(panel(page)).toHaveCount(0);
+    await column(page).getByRole('button', { name: 'Show the panel' }).click();
+    await expect(panel(page, 'Tail panel')).toBeVisible();
+  });
+
+  for (const [width, height] of [
+    [1024, 700],
+    [1280, 720],
+    [1440, 900],
+  ] as const) {
+    test(`keeps the panel usable over the specs in every step at ${width}x${height}`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height });
+      await seedSwitches(page, { 'bs.consent': 'rejected' });
+      await openFunboard(page);
+      const specs = column(page).getByRole('region', { name: 'Specs' });
+      for (const more of [false, true]) {
+        if (more) await specs.getByRole('button', { name: 'All specs' }).click();
+        for (const name of ENTRIES) {
+          await entry(page, name).click();
+          const at = `${name}${more ? ', all specs' : ''}`;
+          const box = (await specs.boundingBox())!;
+          // the specs are on the screen whole, their own readout scrolling inside them
+          expect(box.y + box.height, at).toBeLessThanOrEqual(height + 0.5);
+          // and the panel has room for the first of its controls over them
+          const body = panel(page).locator('> :nth-child(2)');
+          expect((await body.boundingBox())!.height, at).toBeGreaterThan(more ? 120 : 260);
+          // nothing is cut off at the side, or scrolls sideways
+          const wide = await column(page).evaluate((aside) =>
+            [aside, ...aside.querySelectorAll('*')]
+              .filter((el) => {
+                const how = getComputedStyle(el).overflowX;
+                return (how === 'auto' || how === 'scroll') && el.scrollWidth > el.clientWidth + 1;
+              })
+              .map((el) => el.className),
+          );
+          expect(wide, at).toEqual([]);
+        }
+      }
+    });
+  }
 
   test('chooses a step with the number keys 1 to 7, and no other number does anything', async ({
     page,
@@ -115,8 +242,7 @@ test.describe('the workspace', () => {
     await page.keyboard.press('6');
     await expect(page.getByRole('group', { name: 'Views' })).toHaveCount(0);
     expect(await currentStep(page)).toEqual(['Rails']);
-    // and a key typed in a text field is a character, not a step
-    await entry(page, 'Specs').click();
+    // and a key pressed in the unit picker leaves it where it is
     const unit = page.getByLabel('Display units');
     await unit.focus();
     await page.keyboard.press('2');
@@ -141,14 +267,11 @@ test.describe('the workspace', () => {
     await page.keyboard.press('Enter');
     expect(await currentStep(page)).toEqual(['Rocker and foil']);
     await page.keyboard.press('End');
-    await expect(entry(page, 'Compare')).toBeFocused();
+    await expect(entry(page, 'Build')).toBeFocused();
     await page.keyboard.press('ArrowDown');
-    await expect(entry(page, 'Compare')).toBeFocused();
+    await expect(entry(page, 'Build')).toBeFocused();
     await page.keyboard.press('Enter');
-    await expect(page.getByRole('tab', { name: 'Reference' })).toHaveAttribute(
-      'aria-selected',
-      'true',
-    );
+    await expect(panel(page, 'Build panel')).toBeVisible();
     await page.keyboard.press('Home');
     await expect(entry(page, 'Outline')).toBeFocused();
     await page.waitForTimeout(600);
@@ -201,9 +324,7 @@ test.describe('the workspace', () => {
     // (the headings, not the canvases: a canvas takes a moment to follow its panel)
     const barBox = (await bar.boundingBox())!;
     const above = (await page.getByRole('heading', { name: '3D' }).boundingBox())!;
-    const below = (await page
-      .getByRole('heading', { name: 'Outline', exact: true })
-      .boundingBox())!;
+    const below = (await drawingTitle(page, 'Outline').boundingBox())!;
     expect(above.y).toBeLessThan(barBox.y);
     expect(below.y).toBeGreaterThan(barBox.y + barBox.height);
     const column = (await bar.locator('xpath=..').boundingBox())!;
@@ -593,8 +714,8 @@ test.describe('the tablet and phone layouts', () => {
     expect(box.width).toBeGreaterThan(48);
     expect(box.width).toBeLessThan(64);
     const buttons = nav.getByRole('button');
-    await expect(buttons).toHaveCount(10);
-    for (let i = 0; i < 10; i++) {
+    await expect(buttons).toHaveCount(ENTRIES.length);
+    for (let i = 0; i < ENTRIES.length; i++) {
       const b = buttons.nth(i);
       const r = (await b.boundingBox())!;
       expect(r.width, `button ${i} width`).toBeGreaterThanOrEqual(43.5);
@@ -602,11 +723,12 @@ test.describe('the tablet and phone layouts', () => {
       expect(await b.getAttribute('aria-label')).toBeTruthy();
       expect((await b.innerText()).trim()).toBe('');
     }
-    // the sidebar is the sheet's: its one aside is inside the dialog, none beside the drawing
+    // the panel and the specs are the sheet's: there is no column beside the drawing
     const sheet = page.getByRole('dialog', { name: 'Board panels' });
     await expect(sheet).toBeVisible();
-    await expect(sheet.getByRole('complementary', { name: 'Board panels' })).toHaveCount(1);
-    await expect(page.getByRole('complementary', { name: 'Board panels' })).toHaveCount(1);
+    await expect(sheet.getByTestId('step-panel')).toHaveCount(1);
+    await expect(sheet.getByRole('region', { name: 'Specs' })).toHaveCount(1);
+    await expect(column(page)).toHaveCount(0);
 
     // the name is a tooltip, with the key
     await entry(page, 'Rails').hover();
@@ -622,10 +744,11 @@ test.describe('the tablet and phone layouts', () => {
     const drawn = (await page.getByTestId('deck-slice').boundingBox())!;
     expect(drawn.y).toBeGreaterThan(board.y + board.height - 1);
 
-    // a panel entry is a request to see the sheet
+    // Build is only in the sheet, so choosing it is a request to see the sheet
     await expect(page.getByRole('button', { name: 'Show board panels' })).toBeVisible();
-    await entry(page, 'Specs').click();
+    await entry(page, 'Build').click();
     await expect(page.getByRole('button', { name: 'Hide board panels' })).toBeVisible();
+    await expect(sheet.getByRole('region', { name: 'Build panel' })).toBeVisible();
   });
 
   test('keeps the board mounted through a change of layout, and a phone shows the board alone', async ({

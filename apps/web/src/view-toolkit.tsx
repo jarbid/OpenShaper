@@ -627,6 +627,7 @@ export function EditorPane({
   railsTargets,
   railsCurve,
   curveControl,
+  pointInPanel = false,
   frame,
   overlay,
 }: {
@@ -671,6 +672,8 @@ export function EditorPane({
   railsCurve?: RailsCurve;
   /** The Deck | Bottom control, kept in the header beside the point editor. */
   curveControl?: React.ReactNode;
+  /** The chosen point's numbers are in a panel beside the drawing, so the header does not show them. */
+  pointInPanel?: boolean;
   /** The world box the editor frames instead of its curves' own (the Tail step's zoom on the tail). */
   frame?: Bounds;
   /** Something laid over the editor, given where the board lies on the pane (the Tail step's round handles). */
@@ -715,6 +718,7 @@ export function EditorPane({
           store={activeStore}
           units={units}
           targets={p.targets}
+          keysOnly={pointInPanel}
           fallback={
             <SelectedRefPointEditor
               store={activeStore}

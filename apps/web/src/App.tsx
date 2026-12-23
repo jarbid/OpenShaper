@@ -103,7 +103,7 @@ import { loadSession, saveSession } from './session-store';
 import { DEFAULT_SPLIT, loadViewState, saveViewState, type SplitPanes } from './view-state';
 import { Brandmark } from './components/marks';
 import { CommandPalette, commandsFromMenus } from './CommandPalette';
-import { commandHelp } from './help-text';
+import { commandHelp, PROJECTION_SUFFIX } from './help-text';
 import { HelpTooltip, ShowTipsProvider } from './help-tips';
 import { ConstructionPanel } from './ConstructionPanel';
 import { SettingsDialog } from './SettingsDialog';
@@ -173,6 +173,7 @@ import { BottomStep } from './workspace/BottomStep';
 import { DeckStep } from './workspace/DeckStep';
 import { RailsStep } from './workspace/RailsStep';
 import { RailsWorkspace } from './workspace/RailsWorkspace';
+import { SpecsBox } from './workspace/SpecsBox';
 import { StepPanelSlot } from './workspace/StepPanelSlot';
 import { TailStep } from './workspace/TailStep';
 import { stepById, type StepCurve, type StepId } from './workspace/steps';
@@ -646,8 +647,7 @@ function AppShell() {
   // render does not re-persist what it just restored.
   const sidebarViews: View | readonly View[] = view === 'split' ? [split.top, split.bottom] : view;
   useEffect(() => {
-    // In the workspace the step decides what the sidebar opens (workspace/sidebar-for-step.ts), and in the
-    // view-only layout there is no sidebar to open.
+    // The workspace has one panel, for the step, and the view-only layout has none: there is no sidebar to open.
     if (workspaceBoard) return;
     setSidebar((s) => applyViewChange(s, sidebarViews));
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -689,9 +689,15 @@ function AppShell() {
   // "Showing panels" means more than the peek readout — at `peek` the button's
   // job is still to reveal them, so it opens rather than closes.
   const panelsShowing = sheetSnap === 'half' || sheetSnap === 'full';
-  // Below lg the workspace's Specs, Build and Compare are asks to see the sidebar, which is the sheet.
+  // Below lg the workspace's Build is only a panel, so choosing it brings up the sheet that holds it.
   const showSheet = useCallback(
     () => setSheetSnap((snap) => (snap === 'half' || snap === 'full' ? snap : 'half')),
+    [],
+  );
+  // The workspace's right column folds away as the sidebar does, and is the same choice.
+  const foldPanel = useCallback(
+    (collapsed: boolean) =>
+      setSidebar((s) => (s.collapsed === collapsed ? s : { ...s, collapsed })),
     [],
   );
 
@@ -888,6 +894,13 @@ function AppShell() {
   const engines = useDocumentEngines(nurbsEngine, surfaceEngine === 'rails');
   /** A NURBS document, of either kind, is the one being edited (what `sectionEngine.ready` meant). */
   const docOpen = engines.ready;
+  // The board on its way to being the rails board: not read yet, or being converted. The tabbed layout is not put up for
+  // that moment, only to be taken away. A board that is refused, or kept as it is, is neither and does get it.
+  const boardComing =
+    surfaceEngine === 'rails' &&
+    nurbsEngine &&
+    !railsActive &&
+    (board === null || engines.rails.converting || engines.rails.ready);
   // A board the NURBS model cannot hold stays classic; say why, as an import notice (the 3D popover has the
   // converter's own words too). Lengths in the message follow the display unit.
   const [engineNotice, setEngineNotice] = useState<string[] | null>(null);
@@ -1110,9 +1123,9 @@ function AppShell() {
   }, [specs, resize, units]);
 
   // Board ▸ Resize…: the tool lives in a section of the Shape tab that no view opens
-  // on its own, so asking to scale a finished design did not lead to it. The command
-  // brings it on screen — panel unfolded, or the sheet raised on the compact tiers —
-  // and puts the cursor in its first field.
+  // on its own (in the workspace, on the Outline step), so asking to scale a finished
+  // design did not lead to it. The command brings it on screen — panel unfolded, or the
+  // sheet raised on the compact tiers — and puts the cursor in its first field.
   //
   // An effect keyed on a request counter rather than a call made here: the panel may
   // be folded or the sheet closed, so the field does not exist until the commit these
@@ -1130,7 +1143,10 @@ function AppShell() {
   useEffect(() => {
     const form = resizeForm.current;
     if (resizeFocus === 0 || !form) return;
-    form.querySelector('input')?.focus({ preventScroll: true });
+    const field = form.querySelector('input');
+    field?.focus({ preventScroll: true });
+    // the workspace's field holds the length the board is, so typing has to replace it
+    field?.select();
     const reveal = () => form.scrollIntoView?.({ block: 'nearest' });
     // getAnimations flushes style, so a height transition this commit started is
     // already listed. Absent in jsdom.
@@ -1148,7 +1164,12 @@ function AppShell() {
     };
   }, [resizeFocus]);
   const openResize = () => {
-    setSidebar((s) => revealSection(s, 'resize'));
+    if (workspaceOn) {
+      setWorkspaceStep('outline');
+      foldPanel(false);
+    } else {
+      setSidebar((s) => revealSection(s, 'resize'));
+    }
     // `half` is where the panels button opens it; one already at `full` stays there. A
     // short (landscape) half is too low to show the form above the support bar, so it
     // goes to `full` — the board is not what this command is about.
@@ -1163,10 +1184,11 @@ function AppShell() {
   // shape for the 2D overlays (plan footprint + box; profile blade silhouette).
   const resolvedFins = useMemo(() => (board ? resolveFins(board) : []), [board]);
 
-  // Per-view trace-image interaction props for an EditorPane (outline / rocker).
+  // Per-view trace-image interaction props for an EditorPane (outline / rocker). The workspace draws
+  // one view at a time, so the image it shows is always the one that can be moved.
   const traceProps = (view: TraceView) => ({
     background: trace.backgroundFor(view),
-    traceInteractive: trace.activeView === view && trace.interactive,
+    traceInteractive: (workspaceOn || trace.activeView === view) && trace.interactive,
     onTraceTransform: (t: SimilarityParams) => trace.commitTransform(view, t),
     calibration: trace.activeView === view ? trace.calibration : undefined,
     onCalibrationClick: trace.activeView === view ? trace.onCalibrationClick : undefined,
@@ -1941,7 +1963,7 @@ function AppShell() {
   // With the NURBS document open, STL, DXF, PDF 1:1 and STEP are made from it (M3). Rail bands and the
   // legacy .brd are still its classic projection: say so on those items, and on the first export of each
   // document name what this board's export misses (review R2).
-  const projSuffix = docOpen ? ' (classic projection)' : '';
+  const projSuffix = docOpen ? PROJECTION_SUFFIX : '';
   const exporting = nurbsExport.active;
   const notedDoc = useRef<unknown>(null);
   const noteProjection = () => {
@@ -2333,6 +2355,8 @@ function AppShell() {
     onDeleteSection: deleteSectionAt,
     onAddSectionAt: addSectionAt,
     onScrub: scrubSection,
+    // the workspace's panel shows the chosen point, unless it is folded away or in the sheet below lg
+    pointInPanel: workspaceOn && isDesktop && !sidebar.collapsed,
     overlays: overlaysFor(kind),
     onTunniChange: setTunniOverlay,
     ghostSplines: ghostSplinesFor(kind, override?.curve),
@@ -2519,6 +2543,37 @@ function AppShell() {
     />
   );
 
+  // The workspace's editor panel and its specs: beside the drawing, or below lg in the sheet.
+  const stepPanel = (fluid: boolean) => (
+    <StepPanelSlot
+      units={units}
+      slice={clampedCs}
+      trace={trace}
+      onLoadTrace={openTracePicker}
+      sizeRef={resizeForm}
+      meta={meta}
+      setMeta={setMeta}
+      foamType={foamType}
+      glassSchedule={glassSchedule}
+      weight={weight}
+      fluid={fluid}
+    />
+  );
+  const specsBox = (sheet: boolean) => (
+    <SpecsBox
+      specs={specs}
+      ghostSpecs={ghostSpecs}
+      weight={weight}
+      units={units}
+      longitudinal={longitudinal}
+      sidebar={sidebar}
+      onSidebarChange={setSidebar}
+      onUnitChange={setUnitKey}
+      onMeasurementAxisChange={setMeasurementAxis}
+      sheet={sheet}
+    />
+  );
+
   // Collapsed-sheet header: headline dimensions + volume, always visible on mobile.
   const sheetPeek = specs ? (
     <div className="flex items-center justify-between gap-3 text-sm">
@@ -2531,6 +2586,27 @@ function AppShell() {
     </div>
   ) : (
     <span className="text-sm text-muted-foreground">Board panels</span>
+  );
+
+  // Below lg the panels live in a bottom sheet; this opens it. Gated on the tier by its
+  // callers rather than `lg:hidden`, so it is not merely invisible on desktop: it names the
+  // same action as the sidebar's own control, and two mounted buttons claiming it is one
+  // ambiguity for assistive tech and one for tests.
+  const panelsButton = (
+    <HelpTooltip
+      label={panelsShowing ? 'Hide board panels' : 'Show board panels'}
+      helpId="toolbar:panels"
+    >
+      <Button
+        size="sm"
+        variant="ghost"
+        className="shrink-0"
+        aria-label={panelsShowing ? 'Hide board panels' : 'Show board panels'}
+        onClick={() => setSheetSnap(panelsShowing ? 'closed' : 'half')}
+      >
+        <SlidersHorizontal className="size-4" />
+      </Button>
+    </HelpTooltip>
   );
 
   // The Show tips setting reaches every tooltip by context: the memoised panels
@@ -2547,7 +2623,13 @@ function AppShell() {
         )}
       >
         {/* Row 1 — application menubar */}
-        <div className="flex h-11 shrink-0 items-center gap-1 px-1.5 sm:gap-2 sm:px-2">
+        <div
+          className={cn(
+            'flex h-11 shrink-0 items-center gap-1 px-1.5',
+            // the workspace's panels button is in this row too, which is full below md
+            workspaceOn ? 'md:gap-2 md:px-2' : 'sm:gap-2 sm:px-2',
+          )}
+        >
           <a
             href="/"
             className="group flex items-center gap-2 px-1.5 font-semibold transition-colors hover:text-primary pointer-coarse:min-h-11 pointer-coarse:min-w-11 pointer-coarse:justify-center"
@@ -2609,7 +2691,8 @@ function AppShell() {
               rel="noopener noreferrer"
               className={cn(
                 buttonVariants({ variant: 'ghost', size: 'sm' }),
-                'hidden text-primary hover:text-primary sm:inline-flex',
+                'hidden text-primary hover:text-primary',
+                workspaceOn ? 'md:inline-flex' : 'sm:inline-flex',
               )}
               title="Buy me a coffee — OpenShaper is free & open-source"
             >
@@ -2617,32 +2700,29 @@ function AppShell() {
               Coffee
             </a>
           )}
+          {workspaceOn && !isDesktop && panelsButton}
         </div>
 
         {/* Row 2 — view tabs. The tabs scroll horizontally on narrow screens while the
-            unit selector and (mobile) Panels toggle stay pinned to the right. The view-only
-            layout has none of the three: its unit picker is with its specs. */}
-        {!viewOnlyOn && (
+            unit selector and (mobile) Panels toggle stay pinned to the right. Only the tabbed
+            layout has it: a rails board's units are with its specs, and the workspace's design
+            list is what the tabs are for the classic board. */}
+        {!workspaceBoard && !boardComing && (
           <div
             className={cn(
               'flex h-11 min-w-0 flex-1 items-center gap-1 px-2',
               isShort ? 'border-l border-border' : 'border-t border-border',
             )}
           >
-            {workspaceOn ? (
-              // the design list replaces the tabs; the spacer keeps the unit pickers at the right
-              <div className="min-w-0 flex-1" />
-            ) : (
-              <div
-                role="group"
-                aria-label="Views"
-                className="no-scrollbar flex min-w-0 flex-1 items-center gap-1 overflow-x-auto"
-              >
-                {views.map((v) => (
-                  <Fragment key={v.view}>{tab(v.view, v.tabLabel)}</Fragment>
-                ))}
-              </div>
-            )}
+            <div
+              role="group"
+              aria-label="Views"
+              className="no-scrollbar flex min-w-0 flex-1 items-center gap-1 overflow-x-auto"
+            >
+              {views.map((v) => (
+                <Fragment key={v.view}>{tab(v.view, v.tabLabel)}</Fragment>
+              ))}
+            </div>
             {/* On a phone this row has no room for it — it moves into the sheet,
               where the current unit stays visible next to the dimensions it
               formats. See `UnitSelect`. */}
@@ -2652,26 +2732,7 @@ function AppShell() {
                 <MeasurementAxisSelect value={measurementAxis} onChange={setMeasurementAxis} />
               </div>
             )}
-            {/* Below lg the sidebar lives in a bottom sheet; this opens it. Gated on the
-              tier rather than `lg:hidden` so it is not merely invisible on desktop: it
-              names the same action as the rail's own control, and two mounted buttons
-              claiming it is one ambiguity for assistive tech and one for tests. */}
-            {!isDesktop && (
-              <HelpTooltip
-                label={panelsShowing ? 'Hide board panels' : 'Show board panels'}
-                helpId="toolbar:panels"
-              >
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  className="shrink-0"
-                  aria-label={panelsShowing ? 'Hide board panels' : 'Show board panels'}
-                  onClick={() => setSheetSnap(panelsShowing ? 'closed' : 'half')}
-                >
-                  <SlidersHorizontal className="size-4" />
-                </Button>
-              </HelpTooltip>
-            )}
+            {!isDesktop && panelsButton}
           </div>
         )}
 
@@ -2736,14 +2797,27 @@ function AppShell() {
               board={threeDPane}
               looks={workspaceLooks}
               drawingFor={drawingFor}
-              panel={<StepPanelSlot units={units} slice={clampedCs} />}
-              onTapStation={setCsIndex}
-              sidebar={isDesktop ? sidebarFor(true) : undefined}
+              panel={isDesktop ? stepPanel(false) : undefined}
+              specs={isDesktop ? specsBox(false) : undefined}
+              headline={
+                specs
+                  ? `${fmtDimsHeadline(specs.length, specs.maxWidth, specs.thickness, units)} · ${fmtVol(specs.volume)}`
+                  : ''
+              }
+              folded={sidebar.collapsed}
+              onFold={foldPanel}
+              buildChoice={`${foamType}, ${glassSchedule} oz`}
               compact={!isDesktop}
-              onSidebar={setSidebar}
-              sidebarTab={sidebar.collapsed ? null : sidebar.activeTab}
-              onShowSidebar={isDesktop ? undefined : showSheet}
+              onTapStation={setCsIndex}
+              onShowPanel={isDesktop ? undefined : showSheet}
             />
+          ) : boardComing ? (
+            <p
+              role="status"
+              className="flex h-full items-center justify-center text-sm text-muted-foreground"
+            >
+              Opening the board…
+            </p>
           ) : view === 'quad' ? (
             isDesktop ? (
               <div className="grid h-full grid-cols-2 grid-rows-2 gap-3">{quadPanes}</div>
@@ -2811,18 +2885,24 @@ function AppShell() {
         </div>
 
         {/* Desktop: sidebar beside the viewport. Compact: it moves into a bottom sheet. */}
-        {isDesktop && !workspaceOn && !viewOnlyOn && sidebarFor(true)}
+        {isDesktop && !workspaceBoard && !boardComing && sidebarFor(true)}
       </div>
 
-      {!isDesktop && !viewOnlyOn && (
+      {!isDesktop && !viewOnlyOn && !boardComing && (
         <BottomSheet
           snap={sheetSnap}
           onSnapChange={setSheetSnap}
           peek={sheetPeek}
           canClose={isPhone}
         >
-          {workspaceOn && <StepPanelSlot units={units} slice={clampedCs} fluid />}
-          {sidebarFor(false)}
+          {workspaceOn ? (
+            <div className="flex flex-col gap-2">
+              {stepPanel(true)}
+              {specsBox(true)}
+            </div>
+          ) : (
+            sidebarFor(false)
+          )}
         </BottomSheet>
       )}
 

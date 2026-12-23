@@ -3,15 +3,14 @@
  * Saying which editor a test is about.
  *
  * The app opens in the NURBS and rails engines' editor: the workspace, on a rails board that the engine
- * makes from the sample board a moment after the first render. The classic editor (the classic board in
+ * makes from the sample board. Until it has, the app says the board is opening. The classic editor (the classic board in
  * the tabbed layout: Quad, Outline, Rocker, Cross-section, 3D, Split) is those two engine switches saved
  * off, which is what a person who chose it has in their settings.
  *
  * A test about the classic editor, or about anything only the tabbed layout has (the view tabs and their
  * panes, the sidebar beside them, the bottom sheet), calls `pinClassicEditor()` before it renders
- * `<App />`. Without it the first render is the same tabbed layout, but the workspace replaces it once
- * the engine has converted the board, so such a test would pass or fail by how quickly it ran. A test
- * that says nothing runs on the default, and is about the app in general. A test about the engines'
+ * `<App />`. Without it there is no tabbed layout at all. A test that says nothing runs on the default, and
+ * is about the app in general. A test about the engines'
  * editor saves its own switches (`saveSettings({ ...DEFAULT_SETTINGS, ... })`).
  *
  * Searching for `pinClassicEditor` lists the tests that go with the classic editor.

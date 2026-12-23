@@ -49,8 +49,9 @@ test.describe('the Rails step', () => {
 
     // a zone chosen on the map shows that zone, and the way back is the first thing in its card
     await stops.nth(2).click();
-    await expect(what).toHaveText('Zone 2');
-    await page.getByRole('button', { name: 'All rails' }).click();
+    await expect(page.getByTestId('step-part')).toHaveText('Zone 2');
+    await page.getByRole('button', { name: '‹ All rails' }).click();
+    await expect(page.getByTestId('step-part')).toHaveCount(0);
     await expect(what).toHaveText('50/50, soft');
 
     await page.mouse.click(1, 1);

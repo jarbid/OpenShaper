@@ -16,7 +16,7 @@ import DocsSpecs from '../pages/docs/Specs';
 import { FIN_PRESETS } from '@openshaper/kernel';
 import { BUILT_IN_RAILS, PRESETS, type PresetFeature } from '@openshaper/store/rails';
 import { BOARD_TYPES } from '../board-types';
-import { DESIGN_STEPS, PANEL_ENTRIES } from './steps';
+import { BUILD_ENTRY, DESIGN_STEPS } from './steps';
 import { VIEW_ONLY_NOTE } from './view-only';
 import { LIGHTS, LOOK_GROUPS, LOOKS } from '../look';
 import { OVERLAYS, WIREFRAME } from '../show';
@@ -47,11 +47,20 @@ describe('the editing page', () => {
     }
   });
 
-  it('names Specs, Build and Compare as the entries that are not steps', () => {
+  it('names Build as the entry that is not a step', () => {
     page(<DocsEditing />);
     const section = document.getElementById('workspace')!;
     const terms = Array.from(section.querySelectorAll('dt')).map((dt) => dt.textContent!.trim());
-    expect(terms.slice(DESIGN_STEPS.length)).toEqual(PANEL_ENTRIES.map((p) => p.label));
+    expect(terms.slice(DESIGN_STEPS.length)).toEqual([BUILD_ENTRY.label]);
+  });
+
+  it('describes the panel and the specs under it, and no sidebar', () => {
+    page(<DocsEditing />);
+    const text = document.getElementById('workspace')!.textContent!;
+    expect(text).toMatch(/The panel\. It shows one thing at a time/);
+    expect(text).toMatch(/The specs\. The length, width and thickness/);
+    expect(text).toContain('All specs');
+    expect(text).not.toMatch(/sidebar/i);
   });
 
   it('says where the classic editor is: both switches, by their names in Settings', () => {
@@ -271,10 +280,25 @@ describe('the pages that say which screens do not edit', () => {
     expect(text).not.toMatch(OLD_RULE);
   });
 
-  it("say it on the overview: the tabbed layout is the classic editor's, and a phone-sized screen shows the board", () => {
+  it("say it on the overview: the steps and their panel come first, the tabs are the classic editor's, and a phone-sized screen shows the board", () => {
     page(<DocsOverview />);
     const text = document.body.textContent!;
-    expect(text).toMatch(/This is the tabbed layout: the classic editor's\./);
+    const layout = document.getElementById('layout')!;
+    const classic = within(layout).getByRole('heading', { name: 'The classic editor' });
+    const terms = Array.from(layout.querySelectorAll('dt'));
+    const before = terms
+      .filter((t) => t.compareDocumentPosition(classic) & Node.DOCUMENT_POSITION_FOLLOWING)
+      .map((t) => t.textContent);
+    expect(before).toEqual([
+      'The steps',
+      'The board and the drawing',
+      'The panel',
+      'The specs',
+      'On a smaller screen',
+      'The menu bar',
+    ]);
+    // the sidebar and its tabs are only ever the classic editor's
+    expect(terms.slice(before.length).map((t) => t.textContent)).toContain('The sidebar');
     expect(text).toMatch(PHONE_TIER);
     expect(text).not.toMatch(OLD_RULE);
     expect(document.querySelector('a[href="/docs/editing#workspace-phone"]')).not.toBeNull();

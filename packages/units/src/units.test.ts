@@ -221,6 +221,23 @@ describe('convertLengthToUnit — INCHES fraction formatting (denominator 16)', 
     expect(f(37 * INCH, true)).toBe(`3' 1"`);
   });
 
+  it('reads a length a hair under a whole inch as that inch, not as 16/16 of the one below', () => {
+    for (let inches = 1; inches <= 168; inches++) {
+      for (const under of [1e-13, 1e-9, 5e-6]) {
+        for (const acc of [2, 4, 8, 16]) {
+          for (const large of [false, true]) {
+            expect(f((inches - under) * INCH, large, acc)).toBe(f(inches * INCH, large, acc));
+          }
+        }
+      }
+    }
+    // where the feet change over as well
+    expect(f((72 - 1e-9) * INCH, true)).toBe(`6'0"`);
+    expect(f((37 - 1e-9) * INCH, true)).toBe(`3' 1"`);
+    // and one that is really short of it is still cut off, never rounded up
+    expect(f(2.99 * INCH)).toBe('2 15/16"');
+  });
+
   it('honours alternative fraction accuracies', () => {
     // denominator 8: 3/16 of an inch -> trunc(0.1875*8)=1 -> 1/8
     expect(f((1 + 3 / 16) * INCH, false, 8)).toBe('1 1/8"');

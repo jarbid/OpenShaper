@@ -1,6 +1,6 @@
 import { expect, test, type ConsoleMessage, type Page } from '@playwright/test';
-import { openSection } from '../e2e/helpers';
-import { SECTIONS_SETTINGS } from '../src/test/classic-editor';
+import { seedSectionsEngine } from '../e2e/helpers';
+import { entry } from '../e2e/workspace-helpers';
 
 /**
  * Offline behaviour of the /app editor.
@@ -27,6 +27,10 @@ function trackErrors(page: Page): string[] {
   return errors;
 }
 
+/** The default editor has a board, measured: the volume is under the panel. */
+const hasSpecs = (page: Page) =>
+  expect(page.getByTestId('specs-volume')).toHaveText(/^[1-9]\d*\.\dL$/, { timeout: 20_000 });
+
 /** Load the editor and wait until the worker controls the page and the precache is populated. */
 async function warmServiceWorker(page: Page) {
   await page.goto(APP);
@@ -47,10 +51,9 @@ test.describe('offline editor', () => {
     await context.setOffline(true);
     await page.reload();
 
-    // The live spec readouts only appear once the board is parsed and the specs
+    // The live specs only appear once the board is parsed and converted and the specs
     // worker has answered — so this asserts the whole offline path, not just HTML.
-    await expect(page.getByText(/Length/i).first()).toBeVisible();
-    await expect(page.getByText(/Volume/i).first()).toBeVisible();
+    await hasSpecs(page);
     await expect(page.getByText(/Unexpected Application Error/i)).toHaveCount(0);
     expect(errors).toEqual([]);
   });
@@ -98,7 +101,7 @@ test.describe('offline editor', () => {
     });
     await expect(page.getByTestId('nurbs-unavailable')).toHaveCount(0);
     await expect(page.getByText(/Something didn't load/)).toHaveCount(0);
-    await expect(page.getByText(/Volume/i).first()).toBeVisible();
+    await hasSpecs(page);
     expect(errors).toEqual([]);
   });
 
@@ -113,11 +116,9 @@ test.describe('offline editor', () => {
     page,
     context,
   }) => {
+    // from the first visit: a rails board saved by one on the default engine would turn that engine back on
+    await seedSectionsEngine(page);
     await warmServiceWorker(page);
-    await page.evaluate(
-      (blob) => localStorage.setItem('bs.settings', JSON.stringify(blob)),
-      SECTIONS_SETTINGS,
-    );
     await context.setOffline(true);
     await page.reload();
 
@@ -139,73 +140,76 @@ test.describe('offline editor', () => {
   /**
    * M2 review R1: a session's NURBS document must survive a reload in which the NURBS chunks cannot be
    * loaded (offline, or a stale app shell). They are precached; here every copy the service worker holds is
-   * replaced, so they are really unavailable. The document is kept, and the notice says so.
+   * replaced, so they are really unavailable. The document is kept, and the notice says so. Both engines'
+   * documents: the default editor's rails board, and a section board.
    */
-  test('a session NURBS document is kept when the NURBS chunks cannot load', async ({
-    page,
-    context,
-  }) => {
-    await warmServiceWorker(page);
-    await page.evaluate(
-      (blob) => localStorage.setItem('bs.settings', JSON.stringify(blob)),
-      SECTIONS_SETTINGS,
-    );
-    await page.reload();
-    await page.locator('canvas').first().waitFor();
-    const sessionText = () =>
-      page.evaluate(
-        () =>
-          new Promise<string | null>((resolve) => {
-            const req = indexedDB.open('bs.session');
-            req.onerror = () => resolve(null);
-            req.onsuccess = () => {
-              const db = req.result;
-              if (!db.objectStoreNames.contains('session')) return resolve(null);
-              const get = db.transaction('session').objectStore('session').get('current');
-              get.onsuccess = () => {
-                const v = get.result as { sectionsJson?: string } | undefined;
-                db.close();
-                resolve(v?.sectionsJson ?? null);
+  for (const [engine, notice] of [
+    ['rails', /The rails board saved in this browser could not be loaded .* It is kept unchanged/],
+    ['sections', /could not be loaded \(offline\?\)/],
+  ] as const) {
+    test(`a session ${engine} document is kept when the NURBS chunks cannot load`, async ({
+      page,
+      context,
+    }) => {
+      if (engine === 'sections') await seedSectionsEngine(page);
+      await warmServiceWorker(page);
+      await page.locator('canvas').first().waitFor();
+      const sessionText = () =>
+        page.evaluate(
+          () =>
+            new Promise<string | null>((resolve) => {
+              const req = indexedDB.open('bs.session');
+              req.onerror = () => resolve(null);
+              req.onsuccess = () => {
+                const db = req.result;
+                if (!db.objectStoreNames.contains('session')) return resolve(null);
+                const get = db.transaction('session').objectStore('session').get('current');
+                get.onsuccess = () => {
+                  const v = get.result as { sectionsJson?: string } | undefined;
+                  db.close();
+                  resolve(v?.sectionsJson ?? null);
+                };
+                get.onerror = () => resolve(null);
               };
-              get.onerror = () => resolve(null);
-            };
-          }),
+            }),
+        );
+      // the document was converted, loaded and autosaved with the chunks available
+      await expect.poll(sessionText, { timeout: 20_000 }).not.toBeNull();
+      const before = await sessionText();
+      expect((JSON.parse(before!) as { model?: string }).model === 'rails').toBe(
+        engine === 'rails',
       );
-    // the document was converted, loaded and autosaved with the chunks available
-    await expect.poll(sessionText, { timeout: 60_000 }).not.toBeNull();
-    const before = await sessionText();
 
-    // The chunks become unavailable: every copy the service worker holds for them (the precache's, and
-    // the first-use cache's if it has one) is replaced by something that is not a script, which stands
-    // for a 404 after a deploy or a miss offline (Chromium's offline emulation does not always reach the
-    // fetches behind a cached module).
-    const replaced = await page.evaluate(async () => {
-      const chunk = /\/assets\/nurbs-(core|worker)-[^/?]+\.js/;
-      let count = 0;
-      for (const name of await caches.keys()) {
-        const cache = await caches.open(name);
-        for (const request of await cache.keys()) {
-          if (!chunk.test(request.url)) continue;
-          await cache.put(
-            request,
-            new Response('gone', { headers: { 'content-type': 'text/plain' } }),
-          );
-          count++;
+      // The chunks become unavailable: every copy the service worker holds for them (the precache's, and
+      // the first-use cache's if it has one) is replaced by something that is not a script, which stands
+      // for a 404 after a deploy or a miss offline (Chromium's offline emulation does not always reach the
+      // fetches behind a cached module).
+      const replaced = await page.evaluate(async () => {
+        const chunk = /\/assets\/nurbs-(core|worker)-[^/?]+\.js/;
+        let count = 0;
+        for (const name of await caches.keys()) {
+          const cache = await caches.open(name);
+          for (const request of await cache.keys()) {
+            if (!chunk.test(request.url)) continue;
+            await cache.put(
+              request,
+              new Response('gone', { headers: { 'content-type': 'text/plain' } }),
+            );
+            count++;
+          }
         }
-      }
-      return count;
+        return count;
+      });
+      expect(replaced).toBeGreaterThan(0);
+      await context.setOffline(true);
+      await page.reload();
+      await page.locator('canvas').first().waitFor();
+      await expect(page.getByText(notice)).toBeVisible({ timeout: 20_000 });
+      // let the debounced autosave run; the saved document is the one that was there
+      await page.waitForTimeout(2000);
+      expect(await sessionText()).toBe(before);
     });
-    expect(replaced).toBeGreaterThan(0);
-    await context.setOffline(true);
-    await page.reload();
-    await page.locator('canvas').first().waitFor();
-    await expect(page.getByText(/could not be loaded \(offline\?\)/)).toBeVisible({
-      timeout: 30_000,
-    });
-    // let the debounced autosave run; the saved document is the one that was there
-    await page.waitForTimeout(2000);
-    expect(await sessionText()).toBe(before);
-  });
+  }
 
   // Docs are precached deliberately: being unable to read how a feature works is
   // worst precisely when there's no signal. This also pins the URL rewrite —
@@ -283,8 +287,8 @@ test.describe('offline editor', () => {
     await fresh.getByRole('button', { name: 'Open shared board' }).click();
 
     await expect(fresh.getByText(/Shared board opened as an editable copy/)).toBeVisible();
-    // Board info is a collapsed sidebar section: open it the way a user does.
-    await openSection(fresh, 'Board info');
+    // The board's details are in Build: open it the way a user does.
+    await entry(fresh, 'Build').click();
     await expect(fresh.getByLabel(/^model$/i)).toHaveValue('Offline Fish');
     await expect(fresh.getByText(/Unexpected Application Error/i)).toHaveCount(0);
     expect(errors).toEqual([]);

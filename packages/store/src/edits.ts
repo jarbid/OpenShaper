@@ -1073,7 +1073,7 @@ export const withInterpolationType = (b: BezierBoard, type: InterpolationType): 
  * from the tail and base scale with length; rail inset and blade depth scale with
  * width / thickness. Angles are unchanged.
  */
-const scaleFins = (
+export const scaleFins = (
   cfg: BezierBoard['fins'],
   fL: number,
   fW: number,

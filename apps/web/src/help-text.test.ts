@@ -121,6 +121,13 @@ describe('commandHelp', () => {
     expect(commandHelp('File', 'My board', 'Open recent')).toBe(HELP_TEXT['File/Open recent/*']);
     // Clear recent sits in the same group but has words of its own.
     expect(commandHelp('File', 'Clear recent', 'Open recent')).toBe(HELP_TEXT['File/Clear recent']);
+    // an export that is of the classic projection says so in its name, and is the same command
+    expect(commandHelp('Export', 'Rail bands (classic projection)…')).toBe(
+      HELP_TEXT['Export/Rail bands…'],
+    );
+    expect(commandHelp('Export', 'Legacy .brd (classic projection)')).toBe(
+      HELP_TEXT['Export/Legacy .brd'],
+    );
     expect(commandHelp('File', 'Nonsense')).toBeUndefined();
     expect(commandHelp('Board', 'Nonsense', 'Interpolation')).toBeUndefined();
   });

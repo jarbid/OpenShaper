@@ -7,10 +7,11 @@
  * works from the menubar but not the command palette is a share a phone user
  * does not have.
  */
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from './App';
 import { boardStore } from './store';
+import { pinClassicEditor } from './test/classic-editor';
 
 vi.mock('@openshaper/render3d', () => ({ Board3DView: () => null }));
 
@@ -57,11 +58,13 @@ describe('share entry points', () => {
   });
 
   it('disables both entry points when no board is loaded', async () => {
+    // the editor whose open board is the one in this store
+    pinClassicEditor();
     render(<App />);
     await editorReady();
 
     // Drop the board the way a failed load would leave things.
-    boardStore.setState({ board: null } as never);
+    act(() => boardStore.setState({ board: null } as never));
 
     await waitFor(() =>
       expect(

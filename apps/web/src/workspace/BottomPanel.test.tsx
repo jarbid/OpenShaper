@@ -57,7 +57,7 @@ const what = () => screen.getByTestId('step-what').textContent;
 const openMore = () => fireEvent.click(within(panel()).getByRole('button', { name: 'More' }));
 /** The panel with its contours showing, as whoever works with them has it. */
 function renderOpen(units = CM) {
-  const result = render(<BottomPanel units={units} slice={3} />);
+  const result = render(<BottomPanel fluid units={units} slice={3} />);
   fireEvent.click(within(panel()).getByRole('button', { name: 'Fine tune' }));
   return result;
 }
@@ -76,7 +76,7 @@ describe('the usual bottoms', () => {
   const button = (id: string) => within(panel()).getByTestId(`preset-bottom-${id}`);
 
   it('are what it opens on, with no number and no contour to know', () => {
-    render(<BottomPanel units={CM} slice={3} />);
+    render(<BottomPanel fluid units={CM} slice={3} />);
     const buttons = within(within(panel()).getByRole('group', { name: 'Bottom' })).getAllByRole(
       'button',
     );
@@ -88,7 +88,7 @@ describe('the usual bottoms', () => {
   });
 
   it('put their contours on the whole board, one undo step, and read back', () => {
-    render(<BottomPanel units={CM} slice={3} />);
+    render(<BottomPanel fluid units={CM} slice={3} />);
     fireEvent.click(button('single-double'));
     expect(contours().map((c) => c.name)).toEqual(['Single concave', 'Double concave']);
     expect(labels()).toEqual([
@@ -438,7 +438,7 @@ describe('More', () => {
     openMore();
     expect(within(panel()).getByRole('button', { name: 'Edit curve' })).toBeTruthy();
     unmount();
-    render(<BottomPanel units={CM} slice={3} />);
+    render(<BottomPanel fluid units={CM} slice={3} />);
     expect(within(panel()).getByRole('button', { name: 'Edit curve' })).toBeTruthy();
   });
 
@@ -447,7 +447,7 @@ describe('More', () => {
       store().addContour('vee');
       store().addContour('channels');
     });
-    render(<BottomPanel units={CM} slice={3} />);
+    render(<BottomPanel fluid units={CM} slice={3} />);
     expect(within(panel()).queryByRole('textbox', { name: 'Depth number' })).toBeNull();
     act(() => setChosenContour('channels'));
     expect(within(panel()).getByRole('region', { name: 'Channels numbers' })).toBeTruthy();

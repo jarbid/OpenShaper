@@ -5,14 +5,17 @@
  */
 import { act, render, renderHook, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { activeStore } from '../store';
 import {
   claimPatchesDefault,
   getWorkspaceStep,
+  openBuild,
   parseStep,
   PATCHES_STORAGE_KEY,
   resetWorkspaceStep,
   setWorkspaceStep,
   STEP_STORAGE_KEY,
+  useBuildOpen,
   useWorkspaceStep,
 } from './use-step';
 
@@ -112,6 +115,54 @@ describe('useWorkspaceStep', () => {
     act(() => result.current[1]('tail'));
     expect(result.current[0]).toBe('tail');
     expect(getWorkspaceStep()).toBe('tail');
+  });
+});
+
+describe('Build', () => {
+  const build = () => renderHook(() => useBuildOpen()).result;
+
+  it('opens in place of the step, which stays what it was, and any step puts it away', () => {
+    setWorkspaceStep('fins');
+    const open = build();
+    act(() => openBuild());
+    expect(open.current).toBe(true);
+    expect(getWorkspaceStep()).toBe('fins');
+    act(() => setWorkspaceStep('deck'));
+    expect(open.current).toBe(false);
+    // the step it was opened from as well
+    act(() => openBuild());
+    act(() => setWorkspaceStep('deck'));
+    expect(open.current).toBe(false);
+  });
+
+  it('is not remembered: a visit begins with the shape', () => {
+    setWorkspaceStep('rails');
+    const stored = { ...localStorage };
+    act(() => openBuild());
+    expect({ ...localStorage }).toEqual(stored);
+    resetWorkspaceStep();
+    expect(build().current).toBe(false);
+    expect(getWorkspaceStep()).toBe('rails');
+  });
+});
+
+describe('a point that is being edited', () => {
+  const point = { target: { kind: 'outline' }, index: 1 } as const;
+  const chosen = () => activeStore.getState().selection;
+
+  it('is let go by choosing a step, the same step again, or Build', () => {
+    setWorkspaceStep('outline');
+    for (const ask of [
+      () => setWorkspaceStep('tail'),
+      () => setWorkspaceStep('tail'),
+      () => openBuild(),
+      () => openBuild(),
+    ]) {
+      act(() => activeStore.getState().select(point));
+      expect(chosen()).toEqual(point);
+      act(ask);
+      expect(chosen()).toBeNull();
+    }
   });
 });
 

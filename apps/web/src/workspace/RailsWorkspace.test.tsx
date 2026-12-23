@@ -1,17 +1,17 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 /**
- * The workspace's layout and what follows from the step: the board over the drawing, the list on
- * the left, the sidebar on the right (below lg: not there); a step changes the drawing and the
- * sidebar and not the board.
+ * The workspace's layout and what follows from the step: the list on the left, the board over the drawing, and on
+ * the right the editor panel over the specs, which fold away (below lg: not there). A step changes the drawing and
+ * not the board.
  */
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { useEffect } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { setPatchPick } from '../patch-look';
-import { DEFAULT_SIDEBAR_STATE, type SidebarState } from '../sidebar-sections';
 import { activeStore, boardStore, railsStore } from '../store';
 import { key, showRails } from '../test/rails-board';
 import { RailsWorkspace, type RailsWorkspaceProps } from './RailsWorkspace';
+import { StepPanel } from './StepPanel';
 import { resetWorkspaceStep, setWorkspaceStep, STEP_STORAGE_KEY } from './use-step';
 
 let boardMounts = 0;
@@ -23,29 +23,32 @@ const Board = () => {
 };
 const board = <Board />;
 
-const apply = (call: unknown, from: SidebarState = DEFAULT_SIDEBAR_STATE) =>
-  (call as (s: SidebarState) => SidebarState)(from);
-
 function setup(props: Partial<RailsWorkspaceProps> = {}) {
-  const onSidebar = vi.fn();
-  const onShowSidebar = vi.fn();
+  const onFold = vi.fn();
+  const onShowPanel = vi.fn();
   const drawingFor = vi.fn((step: string) => <div data-testid="drawing">{step}</div>);
   const all: RailsWorkspaceProps = {
     board,
     looks: <button type="button">Looks</button>,
     drawingFor,
-    sidebar: <aside aria-label="Board panels">sidebar</aside>,
+    panel: <StepPanel name="Outline">tools</StepPanel>,
+    specs: <section aria-label="Specs">numbers</section>,
+    headline: '1879.6 mm × 469.9 mm × 59.6 mm · 27.8L',
+    folded: false,
+    onFold,
+    buildChoice: 'PU, 4+4 oz',
     compact: false,
-    onSidebar,
-    sidebarTab: 'specs',
-    onShowSidebar,
+    onShowPanel,
     ...props,
   };
   const view = render(<RailsWorkspace {...all} />);
+  const again = (more: Partial<RailsWorkspaceProps>) =>
+    view.rerender(<RailsWorkspace {...all} {...more} />);
   const nav = () => screen.getByRole('navigation', { name: 'Design steps' });
   const step = (name: string) => within(nav()).getByRole('button', { name });
   const drawing = () => screen.getByTestId('drawing').textContent;
-  return { ...view, all, onSidebar, onShowSidebar, drawingFor, nav, step, drawing };
+  const column = () => screen.queryByRole('complementary', { name: 'Board panels' });
+  return { ...view, again, onFold, onShowPanel, drawingFor, nav, step, drawing, column };
 }
 
 beforeEach(() => {
@@ -56,8 +59,8 @@ beforeEach(() => {
 });
 
 describe('the layout', () => {
-  it('has the design list, the board in a panel headed 3D with the look controls, the divider, the drawing and the sidebar', () => {
-    setup();
+  it('has the design list, the board in a panel headed 3D with the look controls, the divider, the drawing and the right column', () => {
+    const { column } = setup();
     expect(screen.getByRole('navigation', { name: 'Design steps' })).toBeTruthy();
     const heading = screen.getByRole('heading', { name: '3D' });
     const panel = heading.closest('div.rounded-lg')!;
@@ -65,24 +68,38 @@ describe('the layout', () => {
     expect(within(panel as HTMLElement).getByTestId('board')).toBeTruthy();
     expect(screen.getByRole('separator')).toBeTruthy();
     expect(screen.getByTestId('drawing')).toBeTruthy();
-    expect(screen.getByRole('complementary', { name: 'Board panels' })).toBeTruthy();
+    expect(within(column()!).getByRole('region', { name: 'Outline panel' })).toBeTruthy();
+    expect(within(column()!).getByRole('region', { name: 'Specs' })).toBeTruthy();
   });
 
-  it('puts the board above the drawing, and the sidebar last', () => {
+  it('puts the board above the drawing, and the panel over the specs last', () => {
     setup();
     const order = Array.from(
       document.querySelectorAll(
-        '[data-testid=board], [role=separator], [data-testid=drawing], aside',
+        '[data-testid=board], [role=separator], [data-testid=drawing], [aria-label="Outline panel"], [aria-label=Specs]',
       ),
     );
     expect(
-      order.map((e) => e.getAttribute('data-testid') ?? e.getAttribute('role') ?? e.tagName),
-    ).toEqual(['board', 'separator', 'drawing', 'ASIDE']);
+      order.map(
+        (e) =>
+          e.getAttribute('data-testid') ?? e.getAttribute('role') ?? e.getAttribute('aria-label'),
+      ),
+    ).toEqual(['board', 'separator', 'drawing', 'step-panel', 'Specs']);
   });
 
-  it('has no sidebar of its own below lg, where the shell’s sheet holds it', () => {
-    setup({ sidebar: undefined, compact: true });
-    expect(screen.queryByRole('complementary')).toBeNull();
+  it('scrolls the panel’s controls and nothing else, so the specs stay where they are', () => {
+    const { column } = setup();
+    const scrollers = column()!.querySelectorAll('.overflow-y-auto');
+    expect(scrollers).toHaveLength(1);
+    expect(screen.getByRole('region', { name: 'Outline panel' }).contains(scrollers[0]!)).toBe(
+      true,
+    );
+    expect(column()!.className).toContain('overflow-hidden');
+  });
+
+  it('has no right column below lg, where the shell’s sheet holds it', () => {
+    const { column } = setup({ panel: undefined, specs: undefined, compact: true });
+    expect(column()).toBeNull();
   });
 
   it('is an icon column below lg and a column of names from lg up', () => {
@@ -118,87 +135,78 @@ describe('the drawing', () => {
     expect(drawing()).toBe('rocker');
     expect(step('Rocker and foil').getAttribute('aria-current')).toBe('step');
   });
+
+  it('stays the step’s while Build is open', () => {
+    const { drawing, step } = setup();
+    fireEvent.click(step('Deck'));
+    fireEvent.click(step('Build'));
+    expect(drawing()).toBe('deck');
+    expect(step('Build').getAttribute('aria-current')).toBe('true');
+    expect(step('Deck').hasAttribute('aria-current')).toBe(false);
+    // and the step it was opened from puts it away
+    fireEvent.click(step('Deck'));
+    expect(step('Build').hasAttribute('aria-current')).toBe(false);
+    expect(step('Deck').getAttribute('aria-current')).toBe('step');
+  });
 });
 
 describe('the board', () => {
-  it('is mounted once, and stays mounted through steps, a tier change and the sidebar coming and going', () => {
-    const { step, rerender, all } = setup();
+  it('is mounted once, and stays mounted through steps, a tier change and the column coming, going and folding', () => {
+    const { step, again } = setup();
     expect(boardMounts).toBe(1);
-    for (const name of ['Deck', 'Rocker and foil', 'Rails', 'Outline']) fireEvent.click(step(name));
-    expect(boardMounts).toBe(1);
-    rerender(<RailsWorkspace {...all} compact sidebar={undefined} />);
-    expect(boardMounts).toBe(1);
-    rerender(<RailsWorkspace {...all} compact={false} />);
-    expect(boardMounts).toBe(1);
+    for (const name of ['Deck', 'Rocker and foil', 'Rails', 'Outline', 'Build'])
+      fireEvent.click(step(name));
+    again({ folded: true });
+    again({ compact: true, panel: undefined, specs: undefined });
+    again({});
     act(() => setPatchPick({ patch: 'bottom', side: 'plus', x: 3, y: 1 }));
     expect(boardMounts).toBe(1);
   });
 });
 
-describe('the sidebar', () => {
-  it('is set for the step when the workspace opens, and again for each step chosen', () => {
-    const { onSidebar, step } = setup();
-    expect(onSidebar).toHaveBeenCalledTimes(1);
-    expect(apply(onSidebar.mock.calls[0]![0]).open).toContain('controlPoint');
-    fireEvent.click(step('Fins'));
-    expect(onSidebar).toHaveBeenCalledTimes(2);
-    expect(apply(onSidebar.mock.calls[1]![0]).activeTab).toBe('specs');
+describe('the right column', () => {
+  it('folds away from the panel’s heading, leaving the headline and the way back', () => {
+    const { onFold, again, column } = setup();
+    fireEvent.click(within(column()!).getByRole('button', { name: 'Hide the panel' }));
+    expect(onFold).toHaveBeenLastCalledWith(true);
+    again({ folded: true });
+    expect(screen.queryByRole('region', { name: 'Outline panel' })).toBeNull();
+    expect(screen.queryByRole('region', { name: 'Specs' })).toBeNull();
+    expect(column()!.textContent).toBe('1879.6 mm × 469.9 mm × 59.6 mm · 27.8L');
+    fireEvent.click(within(column()!).getByRole('button', { name: 'Show the panel' }));
+    expect(onFold).toHaveBeenLastCalledWith(false);
   });
 
-  it('is set for the step the last visit ended on, when the workspace opens', () => {
-    localStorage.setItem(STEP_STORAGE_KEY, JSON.stringify('tail'));
-    resetWorkspaceStep();
-    const { onSidebar } = setup();
-    const state = apply(onSidebar.mock.calls[0]![0]);
-    expect(state.activeTab).toBe('specs');
-  });
-
-  it('is not asked again for a step it already has', () => {
-    const { onSidebar, step } = setup();
-    fireEvent.click(step('Outline'));
-    expect(onSidebar).toHaveBeenCalledTimes(1);
-  });
-
-  it('shows the tab of a panel entry, and raises the sheet', () => {
-    const { onSidebar, onShowSidebar, step } = setup();
-    onSidebar.mockClear();
-    fireEvent.click(step('Build'));
-    expect(onSidebar).toHaveBeenCalledTimes(1);
-    expect(apply(onSidebar.mock.calls[0]![0]).activeTab).toBe('build');
-    expect(onShowSidebar).toHaveBeenCalledTimes(1);
-    fireEvent.click(step('Compare'));
-    expect(apply(onSidebar.mock.calls[1]![0]).activeTab).toBe('reference');
-    expect(onShowSidebar).toHaveBeenCalledTimes(2);
-  });
-
-  it('leaves the sheet where it is for a design step', () => {
-    const { onShowSidebar, step } = setup();
+  it('stays folded for a step, and is brought back by Build, which is only a panel', () => {
+    const { onFold, step } = setup({ folded: true });
     fireEvent.click(step('Tail'));
-    expect(onShowSidebar).not.toHaveBeenCalled();
+    expect(onFold).not.toHaveBeenCalled();
+    fireEvent.click(step('Build'));
+    expect(onFold).toHaveBeenCalledWith(false);
+  });
+
+  it('raises the sheet for Build, and leaves it where it is for a step', () => {
+    const { onShowPanel, step } = setup({ compact: true, panel: undefined, specs: undefined });
+    fireEvent.click(step('Tail'));
+    expect(onShowPanel).not.toHaveBeenCalled();
+    fireEvent.click(step('Build'));
+    expect(onShowPanel).toHaveBeenCalledTimes(1);
   });
 
   it('does not need to raise a sheet where there is none', () => {
-    const { step, onSidebar } = setup({ onShowSidebar: undefined });
-    onSidebar.mockClear();
-    expect(() => fireEvent.click(step('Specs'))).not.toThrow();
-    expect(onSidebar).toHaveBeenCalledTimes(1);
-  });
-
-  it('marks the panel entry whose tab it is showing', () => {
-    const { step } = setup({ sidebarTab: 'build' });
-    expect(step('Build').getAttribute('aria-current')).toBe('true');
-    expect(step('Specs').hasAttribute('aria-current')).toBe(false);
+    const { step } = setup({ onShowPanel: undefined });
+    expect(() => fireEvent.click(step('Build'))).not.toThrow();
   });
 });
 
 describe('a tap on the board', () => {
-  it('chooses the step it names, and the sidebar follows', () => {
-    const { drawing, onSidebar, step } = setup();
-    onSidebar.mockClear();
+  it('chooses the step it names, and puts Build away', () => {
+    const { drawing, step } = setup();
+    fireEvent.click(step('Build'));
     act(() => setPatchPick({ patch: 'rail', side: 'minus', x: 30, y: -5, zone: 0 }));
     expect(drawing()).toBe('rails');
     expect(step('Rails').getAttribute('aria-current')).toBe('step');
-    expect(onSidebar).toHaveBeenCalledTimes(1);
+    expect(step('Build').hasAttribute('aria-current')).toBe(false);
   });
 
   it('chooses the station nearest a tap on the deck or the bottom, by its slice index', async () => {

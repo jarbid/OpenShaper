@@ -12,9 +12,10 @@
 import type { Chain, JsonValue, KeyedCurve, Pair, RailsBoard } from '@openshaper/board2';
 import { RADIUS_TAIL } from '@openshaper/board2/defaults';
 import type { BezierBoard } from '@openshaper/kernel';
-import { stationCurvesOf, type StationSplines } from '../edits';
+import { scaleFins, stationCurvesOf, type StationSplines } from '../edits';
 import { MIN_STATIONS, alignEnds, sameSlice, scalePlan } from '../sections/edits';
 import { splineToChain, splineToDeckChain } from '../sections/project';
+import { finsOf } from './presets/fins';
 import { splineToCurve } from './project';
 import {
   sliceOfStation,
@@ -99,6 +100,13 @@ const scaleKeys = (c: KeyedCurve, f: number): KeyedCurve => ({
   keys: c.keys.map((k) => ({ ...k, s: k.s * f })),
 });
 
+/** Bottom contours stretched along the board by `f`: every key of their depth moves with it. */
+export const scaleFeaturesLength = (
+  features: RailsBoard['features'],
+  f: number,
+): RailsBoard['features'] =>
+  f === 1 ? features : features.map((ft) => ({ ...ft, depth: scaleKeys(ft.depth, f) }));
+
 /** Each side's rail keys mapped by `fn`; a minus list shared with the plus list stays shared. */
 function mapRails(doc: RailsBoard, fn: (k: RailKey) => RailKey): RailsBoard['rails'] {
   const plus = doc.rails.plus.map(fn);
@@ -119,7 +127,7 @@ export function scaleRailsLength(doc: RailsBoard, f: number): RailsBoard {
     ...doc,
     stations: doc.stations.map((s) => ({ ...s, x: s.x * f })),
     rails: mapRails(doc, (k) => ({ ...k, x: k.x * f })),
-    features: doc.features.map((ft) => ({ ...ft, depth: scaleKeys(ft.depth, f) })),
+    features: scaleFeaturesLength(doc.features, f),
   };
 }
 
@@ -136,6 +144,36 @@ export function scaleRailWidths(doc: RailsBoard, fW: number): RailsBoard {
       rail: { ...k.rail, band: k.rail.band * fW, tuck: k.rail.tuck * fW },
     })),
   };
+}
+
+/**
+ * The whole board resized: along the board by `fL`, across it by `fW`, and its heights (the rocker and the
+ * thickness) by `fT`. The tail stays at x = 0, and every curve keeps its knots, so nothing is fitted.
+ *
+ * - The outline goes by the length and the width; the rocker and the deck line by the length and the heights.
+ * - Stations, rail keys and the contours' keys move with the length; a rail's band and tuck go with the width.
+ * - A station's curves are normalised to its half width and thickness, so they are the same objects. The corner
+ *   radii are lengths of their own and stay.
+ * - The fins go with the board: their places and bases with the length, their insets with the width, their depths
+ *   with the heights.
+ *
+ * `doc` itself when nothing is asked of it.
+ */
+export function scaleRails(doc: RailsBoard, fL: number, fW: number, fT: number): RailsBoard {
+  if (fL === 1 && fW === 1 && fT === 1) return doc;
+  const { plus, minus } = doc.outline;
+  const scaled: RailsBoard = {
+    ...doc,
+    outline: {
+      plus: scalePlan(plus, fL, fW),
+      ...(minus === undefined ? {} : { minus: scalePlan(minus, fL, fW) }),
+    },
+    // a side view is scaled as a plan is: x by the length, and here the height by the thickness
+    rocker: scalePlan(doc.rocker, fL, fT),
+    deck: scalePlan(doc.deck, fL, fT),
+    fins: scaleFins(finsOf(doc), fL, fW, fT) as unknown as JsonValue,
+  };
+  return scaleRailWidths(scaleRailsLength(scaled, fL), fW);
 }
 
 // ---------------------------------------------------------------------------
@@ -236,10 +274,6 @@ export function applyRailsMinusEdit(
   }
   return writeCurves(next, stationCurvesOf(before), stationCurvesOf(after), 'minus');
 }
-
-/** The minus outline of a board being resized: the old one scaled, with its ends on the new plus outline. */
-export const scaledMinus = (was: Chain, plus: Chain, fL: number, fW: number): Chain =>
-  alignEnds(scalePlan(was, fL, fW), plus);
 
 // ---------------------------------------------------------------------------
 // Stations

@@ -92,8 +92,13 @@ One component tree, three layout tiers chosen in `App.tsx`, and a fourth layout 
   workspace is its complement. On a short screen (`useIsShortViewport`) the layout is compact:
   the note sits beside the title and the rows are closer.
 
-The sidebar's tabs and sections are data (`sidebar-sections.ts`, `SIZING` in
-`Sidebar.tsx`); see `docs/design/sidebar.md`.
+- **Workspace** (a rails board, on any tier but the phone's): the design steps on the left, the board over the
+  drawing, and one panel over the specs on the right (`workspace/RailsWorkspace.tsx`). Below `lg` the
+  steps are icons and the panel and the specs are in the bottom sheet. See
+  `docs/design/workspace-panels.md`.
+
+The classic editor's sidebar is data (`sidebar-sections.ts`, `SIZING` in `Sidebar.tsx`); see
+`docs/design/sidebar.md`.
 
 ## Build, test, deploy
 

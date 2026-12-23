@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 /**
- * The "Board shape" sidebar section (NURBS engine only, docs/design/m2-editor.md §3): symmetry, tail type
- * and notch depth. Each is one undo step on the section store. Lengths are in the editor's display unit
- * (`apps/web/CLAUDE.md`).
+ * The "Board shape" sidebar section of a section board (NURBS engine, docs/design/m2-editor.md §3): symmetry, tail
+ * type and notch depth. Each is one undo step. Lengths are in the editor's display unit (`apps/web/CLAUDE.md`).
+ *
+ * The symmetry choice is also the workspace's, on its Outline step ({@link SymmetryChoice}); a rails board's tail has a
+ * step of its own there, so this section is not shown with one.
  */
 import { Button, Input } from '@openshaper/ui';
-import { isNotched, tailTypeOf as railsTailTypeOf } from '@openshaper/store/rails';
 import { notchDepthRange, tailTypeOf, type TailType } from '@openshaper/store/sections';
 import { useState, useSyncExternalStore } from 'react';
 import { TAIL_TYPES } from './board-shape';
@@ -25,10 +26,65 @@ import { useSyncedText } from './use-numeric-field';
 /** What the section's header shows when it is shut: the tail and, if it is, the asymmetry. */
 export function boardShapeSummary(): string | undefined {
   const doc = docStore.getState().doc;
-  if (!doc) return undefined;
-  const type = doc.model === 'rails' ? railsTailTypeOf(doc) : tailTypeOf(doc);
+  if (!doc || doc.model === 'rails') return undefined;
+  const type = tailTypeOf(doc);
   const tail = TAIL_TYPES.find((t) => t.value === type)?.label ?? '';
   return doc.symmetry === 'asymmetric' ? `${tail}, asymmetric` : tail;
+}
+
+/** Mirrored or asymmetric. Going back to mirrored asks which half to keep. */
+export function SymmetryChoice({
+  segmentClass,
+  titleClass = 'text-muted-foreground',
+}: {
+  segmentClass: string;
+  titleClass?: string;
+}) {
+  const asymmetric = useSyncExternalStore(
+    docStore.subscribe,
+    () => docStore.getState().doc?.symmetry === 'asymmetric',
+  );
+  const [asking, setAsking] = useState(false);
+  return (
+    <div className="space-y-1 text-sm">
+      <div className={titleClass}>Symmetry</div>
+      <div role="group" aria-label="Symmetry" className="flex gap-1">
+        <Button
+          size="sm"
+          variant={asymmetric ? 'ghost' : 'secondary'}
+          aria-pressed={!asymmetric}
+          className={segmentClass}
+          onClick={() => asymmetric && setAsking(true)}
+        >
+          Mirrored
+        </Button>
+        <Button
+          size="sm"
+          variant={asymmetric ? 'secondary' : 'ghost'}
+          aria-pressed={asymmetric}
+          className={segmentClass}
+          onClick={() => !asymmetric && docStore.getState().setSymmetry('asymmetric')}
+        >
+          Asymmetric
+        </Button>
+      </div>
+      {asymmetric && (
+        <p className="text-xs text-muted-foreground">
+          The outline and cross-section views show both rails; edit either one. The rocker, deck and
+          bottom features are shared.
+        </p>
+      )}
+      {asking && (
+        <KeepSideDialog
+          onCancel={() => setAsking(false)}
+          onKeep={(side) => {
+            setAsking(false);
+            docStore.getState().setSymmetry('mirror', side);
+          }}
+        />
+      )}
+    </div>
+  );
 }
 
 export function BoardShapeSection({
@@ -39,14 +95,10 @@ export function BoardShapeSection({
   /** Classes of one button of a segmented choice (`SIZING.segment` in `Sidebar.tsx`). */
   segmentClass: string;
 }) {
-  // The document store being edited: the section store, or the rails store with the rails engine on.
   const doc = useSyncExternalStore(docStore.subscribe, () => docStore.getState().doc);
-  const [asking, setAsking] = useState(false);
-  if (!doc) return null;
+  if (!doc || doc.model === 'rails') return null;
 
-  const asymmetric = doc.symmetry === 'asymmetric';
-  const tail = doc.model === 'rails' ? railsTailTypeOf(doc) : tailTypeOf(doc);
-  const notched = doc.model === 'rails' ? isNotched(doc.outline) : doc.tail.kind === 'notched';
+  const tail = tailTypeOf(doc);
   const length = doc.outline.plus.knots.at(-1)!.p[0];
   const depth = doc.outline.plus.knots[0]!.p[0];
   const range = notchDepthRange(length);
@@ -54,41 +106,13 @@ export function BoardShapeSection({
   const setTail = async (type: TailType) => {
     if (type === tail) return;
     // the notch-zone chords of the projection come from board2's frame, loaded on first need
-    if (type !== 'standard' && doc.model !== 'rails') await loadNotchChords();
+    if (type !== 'standard') await loadNotchChords();
     docStore.getState().setTail(type);
   };
 
   return (
     <div className="space-y-3 text-sm">
-      <div className="space-y-1">
-        <div className="text-muted-foreground">Symmetry</div>
-        <div role="group" aria-label="Symmetry" className="flex gap-1">
-          <Button
-            size="sm"
-            variant={asymmetric ? 'ghost' : 'secondary'}
-            aria-pressed={!asymmetric}
-            className={segmentClass}
-            onClick={() => asymmetric && setAsking(true)}
-          >
-            Mirrored
-          </Button>
-          <Button
-            size="sm"
-            variant={asymmetric ? 'secondary' : 'ghost'}
-            aria-pressed={asymmetric}
-            className={segmentClass}
-            onClick={() => !asymmetric && docStore.getState().setSymmetry('asymmetric')}
-          >
-            Asymmetric
-          </Button>
-        </div>
-        {asymmetric && (
-          <p className="text-xs text-muted-foreground">
-            The outline and cross-section views show both rails; edit either one. The rocker, deck
-            and bottom features are shared.
-          </p>
-        )}
-      </div>
+      <SymmetryChoice segmentClass={segmentClass} />
 
       <div className="space-y-1">
         <div className="text-muted-foreground">Tail</div>
@@ -109,23 +133,13 @@ export function BoardShapeSection({
         </div>
       </div>
 
-      {notched && (
+      {doc.tail.kind === 'notched' && (
         <NotchDepth
           depth={depth}
           min={range.min}
           max={range.max}
           units={units}
           onCommit={(cm) => docStore.getState().setNotchDepth(cm)}
-        />
-      )}
-
-      {asking && (
-        <KeepSideDialog
-          onCancel={() => setAsking(false)}
-          onKeep={(side) => {
-            setAsking(false);
-            docStore.getState().setSymmetry('mirror', side);
-          }}
         />
       )}
     </div>

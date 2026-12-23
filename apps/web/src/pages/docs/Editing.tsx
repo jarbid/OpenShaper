@@ -12,7 +12,7 @@ import {
 import type { ReactNode } from 'react';
 import { BOARD_TYPES, type BoardType } from '../../board-types';
 import { NUDGE, shortcutKeys } from '../../shortcuts';
-import { DESIGN_STEPS, PANEL_ENTRIES, type PanelId, type StepId } from '../../workspace/steps';
+import { BUILD_ENTRY, DESIGN_STEPS, type StepId } from '../../workspace/steps';
 import { VIEW_ONLY_NOTE } from '../../workspace/view-only';
 import { DocsPage, Section, Term, Terms } from './DocsPage';
 
@@ -35,44 +35,42 @@ const usualOf = (type: BoardType): string => {
 };
 
 /**
- * What each workspace step shows and what it does to the sidebar. A `Record` over the step ids, so a
+ * What each workspace step draws and the tools its panel has. A `Record` over the step ids, so a
  * step added to `workspace/steps.ts` does not type-check until it is described here.
  */
 const STEP_DOCS: Record<StepId, ReactNode> = {
   outline: (
     <>
-      The plan shape, in the outline editor, with the fins drawn on it. The sidebar opens the tools
-      the Outline view opens: Control point, Board shape, Analysis and Trace image. Above them is
-      the <a href="#board-dials">nose&rsquo;s radius</a>.
+      The plan shape, in the outline editor, with the fins drawn on it. The panel has the
+      board&rsquo;s <a href="#board-dials">length and width</a>, whether it is mirrored or{' '}
+      <a href="#board-shape">asymmetric</a>, the nose&rsquo;s radius, and an{' '}
+      <Link to="/docs/files#trace">image to trace</Link>.
     </>
   ),
   rocker: (
     <>
-      The profile: the deck line and the bottom line, in the rocker editor. The sidebar opens
-      Control point, Analysis, Trace image and Bottom features. Above them is the{' '}
-      <a href="#board-dials">rocker</a>, low, medium or high at each end, and the board&rsquo;s
-      thickness.
+      The profile: the deck line and the bottom line, in the rocker editor. The panel has the{' '}
+      <a href="#board-dials">rocker</a>, low, medium or high at each end, the board&rsquo;s
+      thickness, and an <Link to="/docs/files#trace">image to trace</Link>.
     </>
   ),
   deck: (
     <>
       The <strong>slice</strong> at the chosen station, to scale, with the deck curve and one
       handle, the crown, and under it the <strong>station strip</strong>: every station along the
-      board, to add, move or remove. The right-hand column opens with the{' '}
-      <strong>deck panel</strong>: a flat, medium or domed deck and the board&rsquo;s thickness, and
-      under Fine tune the station&rsquo;s crown. <em>Edit curve</em> shows the curve&rsquo;s own
-      knots and handles in the cross-section editor. See <a href="#deck-step">The Deck step</a>{' '}
-      below for all of it.
+      board, to add, move or remove. The panel has a flat, medium or domed deck and the
+      board&rsquo;s thickness, and under Fine tune the station&rsquo;s crown. <em>Edit curve</em>{' '}
+      shows the curve&rsquo;s own knots and handles in the cross-section editor. See{' '}
+      <a href="#deck-step">The Deck step</a> below for all of it.
     </>
   ),
   bottom: (
     <>
       The <strong>slice</strong> at the chosen station with the contours&rsquo; relief under it,
       magnified, and the <strong>bottom seen from below</strong> with each contour drawn on it as a
-      band along the board. The right-hand column opens with the <strong>bottom panel</strong>: the
-      usual bottoms, and under Fine tune the board&rsquo;s contours, each with its depth and where
-      along the board it runs, and Add contour. <em>Edit curve</em> shows the station&rsquo;s bottom
-      curve in the cross-section editor. The Shape tab opens for the control point of a knot. See{' '}
+      band along the board. The panel has the usual bottoms, and under Fine tune the board&rsquo;s
+      contours, each with its depth and where along the board it runs, and Add contour.{' '}
+      <em>Edit curve</em> shows the station&rsquo;s bottom curve in the cross-section editor. See{' '}
       <a href="#bottom-step">The Bottom step</a> below for all of it.
     </>
   ),
@@ -80,40 +78,22 @@ const STEP_DOCS: Record<StepId, ReactNode> = {
     <>
       The <strong>rail map</strong>: the board&rsquo;s rail laid out straight, tail to nose, as
       coloured zones with blends between them, and under it the board&rsquo;s section at the cursor,
-      to scale. The right-hand column opens with the <strong>rail panel</strong>: the usual rails
-      for the whole board, and under Fine tune its zones. See{' '}
-      <a href="#rails-step">The Rails step</a> below for all of it.
+      to scale. The panel has the usual rails for the whole board, and under Fine tune its zones.
+      See <a href="#rails-step">The Rails step</a> below for all of it.
     </>
   ),
   tail: (
     <>
       The <strong>plan, zoomed on the tail</strong>, with a round handle on each corner and one on
-      the tail&rsquo;s width. The right-hand column opens with the <strong>tail panel</strong>: the
-      usual tails, and under Fine tune the width, the depth of a notch and each corner&rsquo;s
-      radius. The outline&rsquo;s own points stay editable. The sidebar opens on the Specs tab, so
-      the board&rsquo;s numbers, the width twelve inches in among them, are beside the tail&rsquo;s
-      own width; Board shape, with the symmetry, is in the Shape tab. See{' '}
-      <a href="#tail-step">The Tail step</a> below for all of it.
+      the tail&rsquo;s width. The panel has the usual tails, and under Fine tune the width, the
+      depth of a notch and each corner&rsquo;s radius. The outline&rsquo;s own points stay editable.
+      See <a href="#tail-step">The Tail step</a> below for all of it.
     </>
   ),
   fins: (
     <>
-      The outline with the fins drawn on it. The right-hand column opens with the{' '}
-      <strong>fins panel</strong>: the usual setups and the fin system, and under Fine tune each
-      fin. See <Link to="/docs/fins">Fins</Link>.
-    </>
-  ),
-};
-
-/** The three entries under the divider of the list, which are tabs of the sidebar and not steps. */
-const PANEL_DOCS: Record<PanelId, ReactNode> = {
-  specs: <>The Specs tab: length, width, thickness, volume, centre of mass and the rest.</>,
-  build: <>The Build tab: Board info, Fins and the weight estimate.</>,
-  compare: (
-    <>
-      The Reference tab, where the comparison with a ghost board is (see{' '}
-      <Link to="/docs/specs#ghost">comparing two boards</Link>); it has nothing to compare until a
-      ghost is loaded with <em>Board &rsaquo; Open ghost&hellip;</em>.
+      The outline with the fins drawn on it. The panel has the usual setups and the fin system, and
+      under Fine tune each fin. See <Link to="/docs/fins">Fins</Link>.
     </>
   ),
 };
@@ -128,7 +108,7 @@ export default function DocsEditing() {
         { id: 'views', label: 'The views' },
         { id: 'workspace', label: 'The workspace (rails boards)' },
         { id: 'presets', label: 'The usual choices, and Fine tune' },
-        { id: 'board-dials', label: 'Nose, rocker and thickness' },
+        { id: 'board-dials', label: 'Size, nose, rocker and thickness' },
         { id: 'rails-step', label: 'The Rails step' },
         { id: 'deck-step', label: 'The Deck step' },
         { id: 'bottom-step', label: 'The Bottom step' },
@@ -231,10 +211,11 @@ export default function DocsEditing() {
         <p>
           With a rails board open the editor is laid out as a <strong>workspace</strong> in place of
           the row of view tabs. On the left is the <strong>design list</strong>, the steps of a
-          board in the order a shaper works. Beside it, the board in 3D is always on screen, with
-          its look controls; under the board is the drawing for the chosen step; and the sidebar
-          stays on the right. Everything it edits is the same board, in the same editors, as in the
-          tabbed layout: only the arrangement changes.
+          board in the order a shaper works, each with what the board has now of it under its name.
+          Beside it, the board in 3D is always on screen, with its look controls, and under the
+          board is the drawing for the chosen step. On the right is the <strong>panel</strong>, with
+          the tools of that step and no others, and under it the <strong>specs</strong>, always in
+          sight.
         </p>
         <p>
           <strong>The classic editor.</strong> The workspace is the editor you open: the board you
@@ -307,25 +288,41 @@ export default function DocsEditing() {
           ))}
         </Terms>
         <p>
-          Under a divider the list also has three entries that are not steps. Each shows a tab of
-          the sidebar and leaves the drawing as it is; the list marks the one whose tab is showing.
+          Under a divider the list has one entry that is not a step. It leaves the drawing as it is:
         </p>
         <Terms>
-          {PANEL_ENTRIES.map((panel) => (
-            <Term key={panel.id} name={panel.label}>
-              {PANEL_DOCS[panel.id]}
-            </Term>
-          ))}
+          <Term name={BUILD_ENTRY.label}>
+            What the board is made of and who it is for: the foam and the glass, with{' '}
+            <Link to="/docs/specs#weight">the weight they come to</Link>; the designer, the model,
+            the surfer and your notes, which are saved with the board; and the{' '}
+            <a href="#undo">history</a>, once there is an edit to go back to.
+          </Term>
         </Terms>
+        <p>
+          <strong>The panel.</strong> It shows one thing at a time. Choose a point of a curve on the
+          drawing and it shows that point in place of the step&rsquo;s tools: where it is, where its
+          two handles are, and buttons to make it smooth, lock, level or delete it. The step&rsquo;s
+          name at its top goes back, and so does <code>{shortcutKeys('cross-section-blur')}</code>.
+          The arrows in its corner fold the panel and the specs away and give their room to the
+          board; the size and the volume stay at the edge, under the button that brings them back.
+        </p>
+        <p>
+          <strong>The specs.</strong> The length, width and thickness, which a click copies, the
+          volume and the weight, with the display unit beside them; and, in a window tall enough,
+          the width, thickness and rocker of the nose and the tail. <em>All specs</em>, the arrow
+          beside the unit, opens <Link to="/docs/specs#readout">the whole readout</Link> in place,
+          with what lengths along the board are measured on. With a{' '}
+          <Link to="/docs/specs#ghost">ghost board</Link> open they also say how far your board is
+          from it.
+        </p>
         <p>
           <strong>Choosing a step.</strong> Click it in the list, or press its number key. The
           number keys <kbd>1</kbd> to <kbd>7</kbd> choose the steps in the order above while the
           workspace is showing; they are the view keys of the tabbed layout, which do nothing here
           (see <Link to="/docs/shortcuts">shortcuts</Link>). In the list, the up and down arrows
           move through the entries, Home and End go to the ends, and Enter chooses. Choosing a step
-          does not move the 3D camera. The sidebar follows the step through the same rules as the
-          view it is for: its sections open and shut for it, never against one you opened or shut
-          yourself.
+          does not move the 3D camera, and leaves a panel you folded away folded; choosing Build,
+          which is only a panel, brings it back.
         </p>
         <p>
           <strong>Tapping the board.</strong> With the Patches look on, a tap on the board chooses
@@ -345,9 +342,11 @@ export default function DocsEditing() {
           and the first-open look are remembered between sessions.
         </p>
         <p>
-          <strong>On a tablet.</strong> Below 1024px wide the list is a column of icons, whose names
-          are their tooltips, and the sidebar is the bottom sheet; choosing Specs, Build or Compare
-          raises the sheet. The board and the drawing stack as they do on a desktop.
+          <strong>On a tablet.</strong> Below 1024px wide the list is a column of icons, and the
+          panel and the specs are in a sheet at the bottom of the screen, with the size and the
+          volume on its edge. The button at the end of the menu bar raises and lowers it, and
+          choosing Build raises it. A chosen point&rsquo;s position is over the drawing too, so it
+          can be typed without the sheet. The board and the drawing stack as they do on a desktop.
         </p>
         <p id="workspace-phone">
           <strong>On a phone.</strong> A rails board is shown and not edited on a phone-sized
@@ -355,18 +354,18 @@ export default function DocsEditing() {
           and a desktop window dragged that narrow or that short. The board is in 3D under the same{' '}
           <strong>Look</strong> and <strong>Show</strong> buttons, with everything they offer, and
           under it are the specs: the length, width, thickness and volume, in your display unit,
-          with the unit picker beside them. Tap them for the whole readout, the bands of the Specs
-          tab with the measurement axis, which opens over the board; tap them again, or press
-          Escape, to put it away. There is no design list, no drawing and no panel, and a tap on the
-          board chooses nothing. A line says &ldquo;{VIEW_ONLY_NOTE}&rdquo; under the board, or
-          beside its title where the screen is short. The menus keep what opens, makes, shares and
-          exports a board: <em>File</em> (open, new board, save, share), <em>Export</em>,{' '}
-          <em>Help</em>, <em>Settings</em> and the display units, and the ghost for the Deviation
-          from ghost look. They leave out what edits it or acts on a drawing the screen does not
-          have: Undo and Redo, Resize, Load trace image, and the overlays and zoom of <em>View</em>.
-          Of the <Link to="/docs/shortcuts">keys</Link> only Save and the command palette work. A
-          window wider than 640px and taller than 480px edits in the workspace, so make it larger to
-          edit. The browser&rsquo;s zoom counts toward both limits, because they are measured in CSS
+          with the unit picker beside them. Tap them for the whole readout, in its bands, with the
+          measurement axis, which opens over the board; tap them again, or press Escape, to put it
+          away. There is no design list, no drawing and no panel, and a tap on the board chooses
+          nothing. A line says &ldquo;{VIEW_ONLY_NOTE}&rdquo; under the board, or beside its title
+          where the screen is short. The menus keep what opens, makes, shares and exports a board:{' '}
+          <em>File</em> (open, new board, save, share), <em>Export</em>, <em>Help</em>,{' '}
+          <em>Settings</em> and the display units, and the ghost for the Deviation from ghost look.
+          They leave out what edits it or acts on a drawing the screen does not have: Undo and Redo,
+          Resize, Load trace image, and the overlays and zoom of <em>View</em>. Of the{' '}
+          <Link to="/docs/shortcuts">keys</Link> only Save and the command palette work. A window
+          wider than 640px and taller than 480px edits in the workspace, so make it larger to edit.
+          The browser&rsquo;s zoom counts toward both limits, because they are measured in CSS
           pixels: a laptop window zoomed in to 175 percent can be 480px tall or less, and zooming
           out until it is taller brings the workspace back. The classic editor, in{' '}
           <em>Settings &rsaquo; Editor</em>, edits on a phone.
@@ -386,10 +385,11 @@ export default function DocsEditing() {
         <p>
           <strong>Fine tune</strong>, under the list, has the exact numbers. It is shut until you
           open it, and stays open on every step once you have. It edits the same board: a choice is
-          a place to start from, not a mode. Change a number, or the size of the board, and the list
-          still names the choice your board is, and says that it is not at the usual numbers; choose
-          it again for them. A board that is none of the choices reads <em>Your own</em>, and
-          choosing one replaces what you drew until you undo it.
+          a place to start from, not a mode. Change a number and the list still names the choice
+          your board is, and says that it is not at the usual numbers; choose it again for them.
+          Change the board&rsquo;s length or width on the Outline step and a usual choice is the
+          usual one of the new size. A board that is none of the choices reads <em>Your own</em>,
+          and choosing one replaces what you drew until you undo it.
         </p>
         <p>
           A <Link to="/docs/files#new-board">new board</Link> opens with the usual choices of its
@@ -404,7 +404,7 @@ export default function DocsEditing() {
         </Terms>
       </Section>
 
-      <Section id="board-dials" title="Nose, rocker and thickness">
+      <Section id="board-dials" title="Size, nose, rocker and thickness">
         <p>
           The Rocker and foil step opens on the rocker at each end. The height is the end&rsquo;s
           own over the board&rsquo;s lowest point.
@@ -420,13 +420,22 @@ export default function DocsEditing() {
         <Choices feature="tailRocker" />
         <h3 className="mt-4 text-base font-semibold">The dials</h3>
         <p>
-          Four of the board&rsquo;s own numbers have a dial: a number to type in your display unit,
-          a slider, and the arrow keys (a step of the unit, ten with Shift). Each moves the points
-          and handles of the curves you drew, so what it does is there to edit by hand afterwards,
-          and a smooth point stays smooth. A number is held to the range under its slider, with a
-          line saying so. A slider dragged or a key held down is one undo step.
+          The board&rsquo;s own numbers have a dial each: a number to type in your display unit, a
+          slider, and the arrow keys (a step of the unit, ten with Shift). Each moves the points and
+          handles of the curves you drew, so what it does is there to edit by hand afterwards, and a
+          smooth point stays smooth. A number is held to the range under its slider, with a line
+          saying so. A slider dragged or a key held down is one undo step.
         </p>
         <Terms>
+          <Term name="Length, Width (Outline)">
+            The size of the whole board, from 4 to 14 feet long and from 12 to 36 inches wide. The
+            sliders and the arrow keys go by the numbers boards are ordered in: half an inch of
+            length and an eighth of width, or a centimetre and half of one. Anything between is
+            typed, as <code>6&apos;4 1/4</code> or <code>193cm</code>. A{' '}
+            <a href="#presets">usual choice</a> of tail, fins, rails, bottom, deck or rocker is the
+            usual one of the new size, and what you shaped by hand is stretched with the board. The
+            thickness has a dial of its own and stays as it is.
+          </Term>
           <Term name="Nose radius (Outline)">
             How round the tip of the nose is, seen from above. On a round nose it is the radius of
             the outline&rsquo;s own curve at the stringer. On a nose with a small flat across its
@@ -1108,14 +1117,14 @@ export default function DocsEditing() {
           engine off returns to the classic board you opened, and turning it on again finds the
           NURBS board where you left it; opening another classic file converts that one, and a board
           the converter cannot hold stays classic, with the reason shown in a notice. In this mode
-          the specs in the sidebar (volume, area, centre of mass) are measured on the NURBS surface,
-          so the bottom features and an asymmetric outline show in them. The NURBS surface is a
-          different surface from the classic one: it matches the outline, rocker, deck and every
-          cross-section, and flows smoothly between the stations where the classic loft blends them
-          linearly, so the two differ by up to a few millimetres between stations. The surface
-          analysis modes above all work on it, read from the NURBS surface&rsquo;s own exact
-          derivatives, with no crease at the stations, and the menu of the tabbed layout gains one
-          more (the workspace does not offer it):
+          the specs (volume, area, centre of mass) are measured on the NURBS surface, so the bottom
+          features and an asymmetric outline show in them. The NURBS surface is a different surface
+          from the classic one: it matches the outline, rocker, deck and every cross-section, and
+          flows smoothly between the stations where the classic loft blends them linearly, so the
+          two differ by up to a few millimetres between stations. The surface analysis modes above
+          all work on it, read from the NURBS surface&rsquo;s own exact derivatives, with no crease
+          at the stations, and the menu of the tabbed layout gains one more (the workspace does not
+          offer it):
         </p>
         <Terms>
           <Term name="Deviation from classic">
@@ -1139,8 +1148,10 @@ export default function DocsEditing() {
 
       <Section id="board-shape" title="Asymmetric boards & tail types (NURBS)">
         <p>
-          With the NURBS engine on, the <strong>Board shape</strong> section of the Shape tab sets
-          the board&rsquo;s symmetry and tail. Each change is one undo step.
+          With the NURBS sections engine, the <strong>Board shape</strong> section of the Shape tab
+          sets the board&rsquo;s symmetry and tail. In the <a href="#workspace">workspace</a> the
+          symmetry is on the Outline step and works as described here, and the tail is{' '}
+          <a href="#tail-step">the Tail step</a>. Each change is one undo step.
         </p>
         <Terms>
           <Term name="Asymmetric">
@@ -1194,12 +1205,14 @@ export default function DocsEditing() {
 
       <Section id="bottom-features" title="Bottom features (NURBS)">
         <p>
-          With the NURBS engine on, the <strong>Bottom features</strong> section of the Shape tab
-          adds a vee, a concave or channels to the bottom. A feature is a depth that changes along
-          the board, so it is zero at both ends, and a shape across the bottom. Each feature has a
-          switch to turn it off without losing its settings, and a Remove button. Every change is
-          one undo step, and dragging a slider is one step in all. Nothing else in the board is
-          refitted by it, so the 3D view follows as you drag.
+          With the NURBS sections engine, the <strong>Bottom features</strong> section of the Shape
+          tab adds a vee, a concave or channels to the bottom. (In the{' '}
+          <a href="#workspace">workspace</a> that is <a href="#bottom-step">the Bottom step</a>,
+          which works differently.) A feature is a depth that changes along the board, so it is zero
+          at both ends, and a shape across the bottom. Each feature has a switch to turn it off
+          without losing its settings, and a Remove button. Every change is one undo step, and
+          dragging a slider is one step in all. Nothing else in the board is refitted by it, so the
+          3D view follows as you drag.
         </p>
         <Terms>
           <Term name="Vee">
@@ -1263,9 +1276,10 @@ export default function DocsEditing() {
         </p>
         <p>
           Hovering a point or tangent enlarges it; selecting it turns it orange. Its exact X/Y
-          position then appears in that pane's header, where you can type a value or use the number
-          field arrows for unit-aware increments (5 mm, 0.5 cm, or 0.25 in). Corner points stay
-          green and square so they remain distinct from smooth points.
+          position then appears in that pane's header, or in the workspace&rsquo;s panel, where you
+          can type a value or use the number field arrows for unit-aware increments (5 mm, 0.5 cm,
+          or 0.25 in). Corner points stay green and square so they remain distinct from smooth
+          points.
         </p>
         <p>
           Press <code>{shortcutKeys('cross-section-blur')}</code> to clear a selected point or
@@ -1304,15 +1318,16 @@ export default function DocsEditing() {
           back through the point and it collapses to zero length rather than flipping round; drag it
           out again and it comes back the same way. On a smooth point the other handle keeps its own
           length and direction. With a locked handle selected, the pane header shows its length
-          instead of X and Y: type a value, or use the arrow keys to step it. The sidebar Control
-          point section shows its X and Y read-only, with the length below them.
+          instead of X and Y: type a value, or use the arrow keys to step it. The point&rsquo;s own
+          tools, in the workspace&rsquo;s panel or the sidebar&rsquo;s Control point section, show
+          its X and Y read-only, with the length below them.
         </p>
         <p>
           The lock holds through the other point tools too. Fair curve sets new lengths along the
           locked directions, Extend handle grows a collapsed handle along its lock, and moving the
           point carries its handles with it. To lock handles level or upright, use the horizontal or
-          vertical align buttons in the sidebar Control point section: aligning a locked point turns
-          its lock with it. <Link to="/docs/specs#resize">Resizing the board</Link> scales the locks
+          vertical align buttons among the point&rsquo;s tools: aligning a locked point turns its
+          lock with it. <Link to="/docs/specs#resize">Resizing the board</Link> scales the locks
           with the shape.
         </p>
         <p>
@@ -1490,9 +1505,9 @@ export default function DocsEditing() {
         <Terms>
           <Term name="Centre points">
             The two points on the stringer sit on the bottom and on the deck, so they do not move. A
-            ring marks each, and the sidebar and the pane header show their position read-only.
-            Their handles stay free. To make the board thicker or thinner there, edit the rocker
-            (with <strong>Resize cross-sections to rocker/deck</strong> on, as it is by default).
+            ring marks each, and their position is shown read-only. Their handles stay free. To make
+            the board thicker or thinner there, edit the rocker (with{' '}
+            <strong>Resize cross-sections to rocker/deck</strong> on, as it is by default).
           </Term>
           <Term name="Apex">
             The section&apos;s widest point holds it to the outline&apos;s width, so it moves only

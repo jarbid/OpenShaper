@@ -39,11 +39,7 @@ test.describe('the Tail step', () => {
     page.getByTestId(`tail-corner-${side}-${index}`);
   /** The radius, cm, a corner's row in the panel shows. */
   const radiusOf = async (page: Page, side = 'plus', index = 0): Promise<number> =>
-    Number(
-      /([\d.]+) cm/.exec(
-        (await row(page, side, index).getByRole('button').first().textContent()) ?? '',
-      )![1],
-    );
+    Number(await row(page, side, index).getByRole('textbox').inputValue());
   const undo = async (page: Page) => {
     await page.mouse.click(1, 1);
     await page.keyboard.press('Control+z');
@@ -222,7 +218,9 @@ test.describe('the Tail step', () => {
     await page.mouse.down();
     await page.mouse.move(knot.x + 4, knot.y + 30, { steps: 8 });
     await page.mouse.up();
+    // the list says so while the point's numbers have the panel, and the step's own panel once the point is let go
     await expect(heading(page)).toHaveText('Your own');
+    await page.getByRole('button', { name: '‹ Tail' }).click();
     await expect(panel(page)).toContainText('A tail of your own');
     await openFineTune(page);
     await expect(panel(page).getByRole('slider', { name: 'Tail width' })).toBeDisabled();

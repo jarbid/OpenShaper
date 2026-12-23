@@ -237,6 +237,8 @@ test.describe('touch targets on a phone', () => {
         await page.goto('/app');
         await editorReady(page);
         await expect(page.getByTestId('view-only-layout')).toBeVisible({ timeout: 60_000 });
+        // the key comes with the patches, after the layout: the survey is of the whole of it
+        await expect(page.getByTestId('patch-key')).toBeVisible({ timeout: 60_000 });
       }
 
       test('meet the floor, with the specs shut and then open', async ({ page }) => {
@@ -269,8 +271,11 @@ test.describe('touch targets on a phone', () => {
 
       test('meet the floor in the Look and Show menus, in every row', async ({ page }) => {
         await openViewOnly(page);
-        for (const name of ['Look', 'Show'] as const) {
-          await page.getByRole('button', { name: new RegExp(`^${name}`) }).tap();
+        for (const [name, button] of [
+          ['Look', /^Look/],
+          ['Show', /^Show$/],
+        ] as const) {
+          await page.getByRole('button', { name: button }).tap();
           await expect(page.getByRole('menu', { name })).toBeVisible();
           const all = await targets(page);
           expect(

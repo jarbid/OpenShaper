@@ -218,7 +218,18 @@ describe('the help in the app', () => {
     expect(described()).toBeNull();
   });
 
-  it('puts a docs link on the sidebar section headers', async () => {
+  it('puts a docs link on the groups of the workspace’s panels', async () => {
+    render(<App />);
+    await ready();
+    const link = (name: string) =>
+      screen.getByRole('link', { name: `Learn more about ${name}` }).getAttribute('href');
+    expect(link('Size')).toBe('/docs/specs#resize');
+    fireEvent.click(screen.getByRole('button', { name: 'Build' }));
+    expect(link('Board info')).toBe('/docs/files#saving');
+  });
+
+  it('puts a docs link on the sidebar section headers of the classic editor', async () => {
+    pinClassicEditor();
     render(<App />);
     await ready();
 

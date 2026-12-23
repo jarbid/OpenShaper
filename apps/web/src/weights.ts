@@ -67,7 +67,10 @@ export function estimateWeight(
   };
 }
 
+/** Pounds in a kilogram. */
+export const KG_TO_LB = 2.2046226;
+
 /** Format a kg weight as "x.x kg (y.y lb)". */
 export function fmtWeight(kg: number): string {
-  return `${kg.toFixed(2)} kg (${(kg * 2.2046226).toFixed(1)} lb)`;
+  return `${kg.toFixed(2)} kg (${(kg * KG_TO_LB).toFixed(1)} lb)`;
 }

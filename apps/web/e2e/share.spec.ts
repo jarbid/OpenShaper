@@ -1,5 +1,6 @@
 import { expect, test, type BrowserContext, type Page } from '@playwright/test';
 import { editorReady, openSection, seedClassicEditor } from './helpers';
+import { entry, list } from './workspace-helpers';
 
 /**
  * The full share round-trip, in a real browser: make a link from a modified
@@ -41,15 +42,22 @@ for (const editor of ['default', 'classic'] as const) {
     await editorReady(page);
 
     // Modify the board so what arrives cannot be mistaken for the bundled sample.
-    // The sidebar is visible at this viewport, and Resize is one of its collapsed
-    // sections — open it the way a user would before reaching for the field.
-    await openSection(page, 'Resize');
-    await page.getByLabel('Length').first().fill('2100');
-    await page.getByRole('button', { name: 'Apply' }).click();
-    // Resize lives in the Shape tab and the headline in Specs, so checking the result is
-    // a tab away — the strip's own readout is what keeps the number visible in between.
-    await expect(page.getByRole('complementary', { name: 'Board panels' })).toContainText('2100');
-    await page.getByRole('tab', { name: 'Specs' }).click();
+    if (editor === 'classic') {
+      // The sidebar is visible at this viewport, and Resize is one of its collapsed
+      // sections — open it the way a user would before reaching for the field.
+      await openSection(page, 'Resize');
+      await page.getByLabel('Length').first().fill('2100');
+      await page.getByRole('button', { name: 'Apply' }).click();
+      // Resize lives in the Shape tab and the headline in Specs, so checking the result is
+      // a tab away — the strip's own readout is what keeps the number visible in between.
+      await expect(page.getByRole('complementary', { name: 'Board panels' })).toContainText('2100');
+      await page.getByRole('tab', { name: 'Specs' }).click();
+    } else {
+      // The workspace opens on the outline, whose panel has the length.
+      await expect(list(page)).toBeVisible({ timeout: 60_000 });
+      await page.getByRole('textbox', { name: 'Length number' }).fill('2100');
+      await page.keyboard.press('Enter');
+    }
     await expect(headlineBox(page)).toContainText('2100');
 
     // Name it — the dialog offers the fields when the board has none.
@@ -72,8 +80,12 @@ for (const editor of ['default', 'classic'] as const) {
     // Same board.
     await expect.poll(() => headline(theirPage), { timeout: 10_000 }).toBe(sent);
 
-    // Same Board Info, in the sidebar's own fields.
-    await openSection(theirPage, 'Board info');
+    // Same Board Info, in the editor's own fields.
+    if (editor === 'classic') await openSection(theirPage, 'Board info');
+    else {
+      await expect(list(theirPage)).toBeVisible({ timeout: 60_000 });
+      await entry(theirPage, 'Build').click();
+    }
     await expect(theirPage.getByLabel(/^model$/i)).toHaveValue('Round Trip');
     await expect(theirPage.getByLabel(/^designer$/i)).toHaveValue('E2E');
 
@@ -86,11 +98,7 @@ for (const editor of ['default', 'classic'] as const) {
         .getByRole('group', { name: 'Views' })
         .getByRole('button', { name: 'Quad' });
       await expect(quad).toHaveClass(/secondary/);
-    } else {
-      await expect(theirPage.getByRole('navigation', { name: 'Design steps' })).toBeVisible({
-        timeout: 60_000,
-      });
-    }
+    } else await expect(list(theirPage)).toBeVisible();
     // A clean address bar — no board in the URL for analytics, the referrer or a screenshot to pick up.
     expect(theirPage.url()).not.toContain('board=');
     expect(new URL(theirPage.url()).hash).toBe('');
@@ -151,16 +159,20 @@ test('a damaged link leaves the editor usable and says why', async ({ page }) =>
  * the phone is where it was found, the desktop is where it would otherwise go
  * unnoticed.
  */
-const namingSurvivesTyping = async (page: Page, openPanels: boolean) => {
+const namingSurvivesTyping = async (page: Page, editor: 'workspace' | 'classic phone') => {
   await page.goto('/app');
   await editorReady(page);
 
-  // Set the designer first — that is what makes the next keystroke fatal.
-  if (openPanels) await page.getByRole('button', { name: 'Show board panels' }).click();
-  // Board info is a collapsed section: reach the field the way a user does.
-  await openSection(page, 'Board info');
-  await page.getByLabel(/^designer$/i).fill('Jared');
-  if (openPanels) await page.getByRole('button', { name: 'Hide board panels' }).click();
+  // Set the designer first — that is what makes the next keystroke fatal. Reach the field the way a user does.
+  if (editor === 'workspace') {
+    await entry(page, 'Build').click();
+    await page.getByLabel(/^designer$/i).fill('Jared');
+  } else {
+    await page.getByRole('button', { name: 'Show board panels' }).click();
+    await openSection(page, 'Board info');
+    await page.getByLabel(/^designer$/i).fill('Jared');
+    await page.getByRole('button', { name: 'Hide board panels' }).click();
+  }
 
   await page.getByRole('button', { name: 'Share board' }).click();
   const field = page.getByLabel('Board model');
@@ -173,8 +185,7 @@ const namingSurvivesTyping = async (page: Page, openPanels: boolean) => {
 };
 
 test('naming a board survives typing on a desktop', async ({ page }) => {
-  // The sidebar is already visible at this width, so there is no sheet to open.
-  await namingSurvivesTyping(page, false);
+  await namingSurvivesTyping(page, 'workspace');
 });
 
 test.describe('on a phone', () => {
@@ -184,6 +195,6 @@ test.describe('on a phone', () => {
     // the designer is set in the sheet's Board info, which is the classic editor's phone: the default editor's
     // phone shows the board and edits nothing
     await seedClassicEditor(page);
-    await namingSurvivesTyping(page, true);
+    await namingSurvivesTyping(page, 'classic phone');
   });
 });

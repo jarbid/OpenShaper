@@ -134,8 +134,11 @@ test.describe('the Deck step', () => {
     await expect(page.getByTestId('deck-slice')).toHaveCount(0);
     // far enough from a dome: a deck within four millimetres of one is still a dome
     const at = await selectPoint(page, [0.6, 0.97], [0.06, 0.95]);
+    // the point's numbers have the panel until it is let go; the list says what the deck is all along
+    const letGo = () => page.getByRole('button', { name: '‹ Deck' }).click();
     await drag(page, at, 150);
     await expect(heading(page)).toHaveText('Your own');
+    await letGo();
     await expect(panel(page)).toContainText('A deck of your own at one station or more');
     await rebuilt(page, n);
     n = await updates(page);
@@ -147,6 +150,7 @@ test.describe('the Deck step', () => {
     n = await updates(page);
     await drag(page, at, 150);
     await expect(heading(page)).toHaveText('Your own');
+    await letGo();
     await choice(page, 'domed').click();
     await expect(heading(page)).toHaveText('Domed');
     await expect(panel(page)).toContainText('Replaced your own with Domed. Undo brings it back.');

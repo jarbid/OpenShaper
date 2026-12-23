@@ -48,7 +48,7 @@ const typeCrown = (value: string) => {
 };
 /** The panel with its exact numbers showing, as whoever works with them has it. */
 function renderOpen(units = CM, slice = SLICE) {
-  const result = render(<DeckPanel units={units} slice={slice} />);
+  const result = render(<DeckPanel fluid units={units} slice={slice} />);
   fireEvent.click(within(panel()).getByRole('button', { name: 'Fine tune' }));
   return result;
 }
@@ -65,7 +65,7 @@ afterEach(() => {
 
 describe('what it shows', () => {
   it('opens on the usual decks and the thickness, and no number of the curve', () => {
-    render(<DeckPanel units={CM} slice={SLICE} />);
+    render(<DeckPanel fluid units={CM} slice={SLICE} />);
     const buttons = within(within(panel()).getByRole('group', { name: 'Deck' })).getAllByRole(
       'button',
     );
@@ -78,7 +78,7 @@ describe('what it shows', () => {
   it('has the chosen station under Fine tune, and the deck alone at an end slice, which is no station', () => {
     const { rerender } = renderOpen();
     expect(screen.getByTestId('deck-station').textContent).toMatch(/^Station 3 of \d+$/);
-    rerender(<DeckPanel units={CM} slice={0} />);
+    rerender(<DeckPanel fluid units={CM} slice={0} />);
     expect(within(panel()).queryByRole('button', { name: 'Fine tune' })).toBeNull();
     expect(deckButton('medium')).toBeTruthy();
   });
@@ -121,7 +121,7 @@ describe('what it shows', () => {
 describe('choosing a deck', () => {
   it('replaces the drawn curves of the whole board, one step, and says so; undo brings them back exactly', () => {
     drawDecksAsSlabs();
-    render(<DeckPanel units={CM} slice={SLICE} />);
+    render(<DeckPanel fluid units={CM} slice={SLICE} />);
     const was = doc();
     fireEvent.click(deckButton('domed'));
     expect(labels()).toEqual(['Deck: Domed']);
@@ -144,7 +144,7 @@ describe('choosing a deck', () => {
   });
 
   it('gives a flatter deck less crown than a domed one, at the same station', () => {
-    render(<DeckPanel units={CM} slice={SLICE} />);
+    render(<DeckPanel fluid units={CM} slice={SLICE} />);
     const crowns = (['flat', 'medium', 'domed'] as const).map((id) => {
       fireEvent.click(deckButton(id));
       return reading().crown;
@@ -154,7 +154,7 @@ describe('choosing a deck', () => {
   });
 
   it('does not record a step for the deck it already is', () => {
-    render(<DeckPanel units={CM} slice={SLICE} />);
+    render(<DeckPanel fluid units={CM} slice={SLICE} />);
     fireEvent.click(deckButton('flat'));
     fireEvent.click(deckButton('flat'));
     expect(labels()).toEqual(['Deck: Flat']);
@@ -288,7 +288,7 @@ describe('the crown dial', () => {
 
 describe('how far the crown reaches, and Edit curve', () => {
   it('starts on every station', () => {
-    render(<DeckPanel units={CM} slice={SLICE} />);
+    render(<DeckPanel fluid units={CM} slice={SLICE} />);
     expect(within(panel()).queryByRole('radio', { name: 'All stations' })).toBeNull();
     fireEvent.click(within(panel()).getByRole('button', { name: 'Fine tune' }));
     expect(

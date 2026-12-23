@@ -1241,7 +1241,7 @@ exports[`characterization: rails-store actions on the asymmetric board > scale t
     "plus": [],
     "tail": 0.6,
   },
-  "docHash": "7d8ce0869e821770",
+  "docHash": "52f2b06cfed2319a",
   "editing": false,
   "features": [
     "channels",

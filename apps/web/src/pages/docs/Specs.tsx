@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
+import { Link } from 'react-router-dom';
 import { shortcutKeys } from '../../shortcuts';
 import { DocsPage, Section, Term, Terms } from './DocsPage';
 
@@ -20,13 +21,20 @@ export default function DocsSpecs() {
     >
       <Section id="readout" title="The spec readout">
         <p>
-          The sidebar shows length, width and thickness continuously as you edit, along with nose
-          and tail measurements at the standard stations (12″ and 24″ from each end) and the wide
-          point. Clicking the headline dimensions copies them to the clipboard.
+          The specs show length, width and thickness continuously as you edit, along with nose and
+          tail measurements at the standard stations (12″ and 24″ from each end) and the wide point.
+          Clicking the headline dimensions copies them to the clipboard.
         </p>
         <p>
           These are computed in a background worker, so dragging a control point never stutters
           while the numbers catch up.
+        </p>
+        <p>
+          In the <Link to="/docs/editing#workspace">workspace</Link> they are always on screen,
+          under the panel on the right: the headline, the volume and the weight, and in a window
+          tall enough the nose and the tail. <strong>All specs</strong>, the arrow beside the unit,
+          opens the whole readout in place. With the panel folded away the headline and the volume
+          stay at the edge of the window.
         </p>
         <p>
           The readout is written in four bands — Nose, Center, Tail and Overall — and each one
@@ -35,9 +43,9 @@ export default function DocsSpecs() {
           scrolling. Open as many as you want; the choice is remembered.
         </p>
         <p>
-          Specs has its own tab, so it is always one click away, and the headline dimensions and
-          volume stay on the tab strip even when the panel is folded away — the numbers you check
-          most are never more than a glance from wherever you are working.
+          In the classic editor Specs has its own tab in the sidebar, so it is always one click
+          away, and the headline dimensions and volume stay on the tab strip even when the panel is
+          folded away.
         </p>
       </Section>
 
@@ -45,10 +53,15 @@ export default function DocsSpecs() {
         <p>
           To scale a finished design to new dimensions, choose <strong>Board ▸ Resize…</strong>, or
           open the command palette (<code>{shortcutKeys('command-palette')}</code>, or the menu
-          button on a phone) and type <code>resize</code> or <code>scale</code>. It opens the Resize
-          section of the sidebar&apos;s Shape tab, with the cursor in the first field. A phone-sized
-          screen, narrower than 640px or 480px tall or less, shows the board and does not edit it,
-          so Resize is not offered there.
+          button on a phone) and type <code>resize</code> or <code>scale</code>. In the workspace it
+          opens the Outline step with the cursor in the board&apos;s length:{' '}
+          <Link to="/docs/editing#board-dials">Length and Width</Link> are dials there, and the
+          board follows as you change them. A phone-sized screen, narrower than 640px or 480px tall
+          or less, shows the board and does not edit it, so Resize is not offered there.
+        </p>
+        <p>
+          In the classic editor it opens the Resize section of the sidebar&apos;s Shape tab, with
+          the cursor in the first field:
         </p>
         <Terms>
           <Term name="Length, Width, Thickness">
@@ -92,16 +105,18 @@ export default function DocsSpecs() {
 
       <Section id="units" title="Units">
         <p>
-          The unit selector in the toolbar switches every length in the interface at once —
-          millimetres, centimetres, inches, or feet and inches with fractions. Nothing is shown in a
-          fixed unit, and exports follow the same selection.
+          The unit selector, beside the specs in the workspace and in the toolbar of the classic
+          editor, switches every length in the interface at once — millimetres, centimetres, inches,
+          or feet and inches with fractions. Nothing is shown in a fixed unit, and exports follow
+          the same selection.
         </p>
         <p>
-          Beside it, <strong>x-axis / o/curve</strong> chooses how positions along the board are
-          measured: straight from the tail, or over the bottom curve, the way a tape laid along the
-          stringer reads. On <strong>o/curve</strong> the cursor position, cross-section positions
-          (typed and dragged), the wide point and the centre of mass are measured over the curve and
-          marked <code>o/c</code>. The 12&quot; and 24&quot; stations, control points and fins stay
+          <strong>x-axis / o/curve</strong>, under All specs in the workspace and beside the unit in
+          the classic editor, chooses how positions along the board are measured: straight from the
+          tail, or over the bottom curve, the way a tape laid along the stringer reads. On{' '}
+          <strong>o/curve</strong> the cursor position, cross-section positions (typed and dragged),
+          the wide point and the centre of mass are measured over the curve and marked{' '}
+          <code>o/c</code>. The 12&quot; and 24&quot; stations, control points and fins stay
           straight-line, and the board itself never moves.
         </p>
         <p>Volume is the deliberate exception: always litres.</p>

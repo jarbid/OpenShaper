@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 /**
- * The deck panel: the board's deck in a shaper's words. It sits above the sidebar's own sections while the Deck step is
- * open.
+ * The deck panel: the board's deck in a shaper's words, in the editor panel while the Deck step is open.
  *
  * - **Its face**: the usual decks as a pick list (`PresetPicker`), from nose to tail, and the board's thickness
  *   (`BoardDials.tsx`).
@@ -174,7 +173,7 @@ export const DeckPanel = memo(function DeckPanel({
   units: LengthUnit;
   /** The classic slice index of the chosen station. */
   slice: number;
-  /** Fill the width it is given (the bottom sheet) instead of the sidebar's own 20 rem. */
+  /** Fill the width it is given (the bottom sheet). */
   fluid?: boolean;
 }) {
   const station = useDeckStation(slice);

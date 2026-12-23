@@ -94,13 +94,13 @@ import {
 } from './weights';
 
 /** Signed length difference (current − ghost) in the active units. */
-function diffLen(cur: number, ghost: number, units: LengthUnit): string {
+export function diffLen(cur: number, ghost: number, units: LengthUnit): string {
   const d = cur - ghost;
   return `${d >= 0 ? '+' : '−'}${fmtLen(Math.abs(d), units)}`;
 }
 
 /** Signed volume difference (current − ghost) in liters. */
-function diffVol(cur: number, ghost: number): string {
+export function diffVol(cur: number, ghost: number): string {
   const d = cur - ghost;
   return `${d >= 0 ? '+' : '−'}${fmtVol(Math.abs(d))}`;
 }
@@ -841,11 +841,64 @@ function SpecBand({
   );
 }
 
+/** The board's length, width and thickness as a button that copies them. */
+export function CopyDimensions({
+  specs,
+  units,
+  iconOnly = false,
+}: {
+  specs: BoardSpecs;
+  units: LengthUnit;
+  /** The button alone, where the dimensions are already in sight. */
+  iconOnly?: boolean;
+}) {
+  // Brief confirmation after copying the dimensions headline; resets itself.
+  const [copied, setCopied] = useState(false);
+  useEffect(() => {
+    if (!copied) return;
+    const t = window.setTimeout(() => setCopied(false), 1500);
+    return () => window.clearTimeout(t);
+  }, [copied]);
+  const text = fmtDimsHeadline(specs.length, specs.maxWidth, specs.thickness, units);
+  return (
+    <Tooltip label={copied ? 'Copied' : 'Copy dimensions'}>
+      <button
+        type="button"
+        aria-label="Copy dimensions"
+        className={
+          iconOnly
+            ? 'grid size-8 shrink-0 place-items-center rounded-md hover:bg-accent pointer-coarse:size-11'
+            : 'flex w-full items-center justify-between gap-2 rounded-md bg-muted/40 px-2 py-1.5 text-left hover:bg-muted pointer-coarse:min-h-11'
+        }
+        onClick={() => {
+          void navigator.clipboard
+            ?.writeText(text)
+            ?.then(() => setCopied(true))
+            ?.catch(() => {});
+        }}
+      >
+        {!iconOnly && (
+          <span className="font-mono text-[13px] tabular-nums text-foreground">{text}</span>
+        )}
+        {/* Copying changes nothing on screen, so without this the click reads
+            as broken — people click again. It was one of the editor's
+            most-repeated dead clicks before the tick was added. */}
+        {copied ? (
+          <Check className="h-3.5 w-3.5 shrink-0 text-primary" />
+        ) : (
+          <Copy className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+        )}
+      </button>
+    </Tooltip>
+  );
+}
+
 /**
  * The spec readout: the dimensions headline, and the nose, centre, tail and overall bands.
  *
- * Exported for the view-only layout (`workspace/ViewOnlySpecs.tsx`), which shows the same readout of
- * the same `specs` and so reads a board once, in the shell.
+ * Exported for the workspace's specs box and the view-only layout (`workspace/SpecsBox.tsx`,
+ * `workspace/ViewOnlySpecs.tsx`), which show the same readout of the same `specs` and so read a board
+ * once, in the shell.
  */
 export function SpecsSection({
   specs,
@@ -853,6 +906,7 @@ export function SpecsSection({
   longitudinal,
   sidebar,
   onSidebarChange,
+  headline = true,
   footnote = true,
 }: {
   specs: BoardSpecs | null;
@@ -860,6 +914,11 @@ export function SpecsSection({
   longitudinal: Longitudinal;
   sidebar: SidebarState;
   onSidebarChange: (next: SidebarState) => void;
+  /**
+   * The dimensions over the bands. A layout that shows them with the volume just above leaves them
+   * out, here and in the bands: they are not said twice.
+   */
+  headline?: boolean;
   /**
    * The line under the readout on how it is kept current, which speaks of editing panes. A layout
    * that does not edit leaves it out.
@@ -875,14 +934,6 @@ export function SpecsSection({
     activeStore.subscribe,
     () => !('doc' in activeStore.getState()),
   );
-  // Brief confirmation after copying the dimensions headline; resets itself.
-  const [copied, setCopied] = useState(false);
-  useEffect(() => {
-    if (!copied) return;
-    const t = window.setTimeout(() => setCopied(false), 1500);
-    return () => window.clearTimeout(t);
-  }, [copied]);
-
   if (!specs) return <p className="text-sm text-muted-foreground">Loading…</p>;
   // A board-length position, in the selected measurement and marked when converted.
   const position = (x: number) =>
@@ -890,32 +941,7 @@ export function SpecsSection({
 
   return (
     <div className="space-y-2 text-sm">
-      <Tooltip label={copied ? 'Copied' : 'Copy dimensions'}>
-        <button
-          type="button"
-          aria-label="Copy dimensions"
-          className="flex w-full items-center justify-between gap-2 rounded-md bg-muted/40 px-2 py-1.5 text-left hover:bg-muted pointer-coarse:min-h-11"
-          onClick={() => {
-            const text = fmtDimsHeadline(specs.length, specs.maxWidth, specs.thickness, units);
-            void navigator.clipboard
-              ?.writeText(text)
-              ?.then(() => setCopied(true))
-              ?.catch(() => {});
-          }}
-        >
-          <span className="font-mono text-[13px] tabular-nums text-foreground">
-            {fmtDimsHeadline(specs.length, specs.maxWidth, specs.thickness, units)}
-          </span>
-          {/* Copying changes nothing on screen, so without this the click reads
-              as broken — people click again. It was one of the editor's
-              most-repeated dead clicks before the tick was added. */}
-          {copied ? (
-            <Check className="h-3.5 w-3.5 shrink-0 text-primary" />
-          ) : (
-            <Copy className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
-          )}
-        </button>
-      </Tooltip>
+      {headline && <CopyDimensions specs={specs} units={units} />}
 
       <SpecBand
         id="nose"
@@ -936,14 +962,16 @@ export function SpecsSection({
       <SpecBand
         id="center"
         title="Center"
-        summary={fmtLen(specs.maxWidth, units)}
+        summary={
+          headline ? fmtLen(specs.maxWidth, units) : `wide point ${position(specs.maxWidthPos)}`
+        }
         sidebar={sidebar}
         onSidebarChange={onSidebarChange}
       >
-        <SpecRow label="Width" value={fmtLen(specs.maxWidth, units)} />
+        {headline && <SpecRow label="Width" value={fmtLen(specs.maxWidth, units)} />}
         <SpecRow label="Wide point" value={position(specs.maxWidthPos)} />
         <SpecRow label="Center width" value={fmtLen(specs.centerWidth, units)} />
-        <SpecRow label="Thickness" value={fmtLen(specs.thickness, units)} />
+        {headline && <SpecRow label="Thickness" value={fmtLen(specs.thickness, units)} />}
         <SpecRow label="Max thickness" value={fmtLen(specs.maxThickness, units)} />
       </SpecBand>
 
@@ -966,14 +994,16 @@ export function SpecsSection({
       <SpecBand
         id="overall"
         title="Overall"
-        summary={fmtVol(specs.volume)}
+        summary={
+          headline ? fmtVol(specs.volume) : `over curve ${fmtLen(specs.lengthOverCurve, units)}`
+        }
         sidebar={sidebar}
         onSidebarChange={onSidebarChange}
       >
-        <SpecRow label="Length" value={fmtLen(specs.length, units)} />
+        {headline && <SpecRow label="Length" value={fmtLen(specs.length, units)} />}
         <SpecRow label="Length o/curve" value={fmtLen(specs.lengthOverCurve, units)} />
         <SpecRow label="Max rocker" value={fmtLen(specs.maxRocker, units)} />
-        <SpecRow label="Volume" value={fmtVol(specs.volume)} />
+        {headline && <SpecRow label="Volume" value={fmtVol(specs.volume)} />}
         <SpecRow label="Center of mass" value={position(specs.centerOfMass)} />
       </SpecBand>
 
@@ -1051,7 +1081,7 @@ function ResizeSection({
  * The most recent labelled undo steps, newest first. Clicking a step reverts the
  * board to just before that action (everything jumped over becomes redoable).
  */
-function HistorySection({ past }: { past: readonly { label: string }[] }) {
+export function HistorySection({ past }: { past: readonly { label: string }[] }) {
   const shown = past.slice(-10).reverse();
   return (
     <div className="space-y-0.5 text-sm">
@@ -1074,7 +1104,7 @@ function HistorySection({ past }: { past: readonly { label: string }[] }) {
   );
 }
 
-function BoardInfoSection({
+export function BoardInfoSection({
   meta,
   setMeta,
 }: {
@@ -1085,7 +1115,7 @@ function BoardInfoSection({
     <div className="space-y-2 text-sm">
       {(['designer', 'model', 'surfer'] as const).map((field) => (
         <label key={field} className="flex items-center gap-2">
-          <span className="w-16 capitalize text-muted-foreground">{field}</span>
+          <span className="w-[4.5rem] shrink-0 capitalize text-muted-foreground">{field}</span>
           <Input
             value={meta[field] ?? ''}
             placeholder="—"
@@ -1104,7 +1134,7 @@ function BoardInfoSection({
   );
 }
 
-function WeightSection({
+export function WeightSection({
   foamType,
   glassSchedule,
   weight,
@@ -1202,7 +1232,7 @@ function CompareSection({
   );
 }
 
-/** Trace-image controls: per-view load/clear, opacity, mirror, and the two calibration flows. */
+/** The trace images: which view's is being worked on, and that one's controls. */
 function TraceSection({
   trace,
   onLoadTrace,
@@ -1212,13 +1242,7 @@ function TraceSection({
   onLoadTrace: (view: TraceView) => void;
   units: LengthUnit;
 }) {
-  const [lenText, setLenText] = useState('');
   const view = trace.activeView;
-  const img = trace.traces[view];
-  const submitLength = () => {
-    trace.applyLength(parseLen(lenText, units));
-    setLenText('');
-  };
   return (
     <div className="space-y-2 text-sm">
       <div className="flex gap-1">
@@ -1234,6 +1258,33 @@ function TraceSection({
           </Button>
         ))}
       </div>
+      <TraceControls trace={trace} view={view} onLoadTrace={onLoadTrace} units={units} />
+    </div>
+  );
+}
+
+/** One view's trace image: load and clear, opacity, mirror, and the two calibration flows. */
+export function TraceControls({
+  trace,
+  view,
+  onLoadTrace,
+  units,
+}: {
+  trace: UseTrace;
+  view: TraceView;
+  onLoadTrace: (view: TraceView) => void;
+  units: LengthUnit;
+}) {
+  const [lenText, setLenText] = useState('');
+  const img = trace.traces[view];
+  // the calibration in progress, if it is this view's
+  const calibrating = trace.activeView === view;
+  const submitLength = () => {
+    trace.applyLength(parseLen(lenText, units));
+    setLenText('');
+  };
+  return (
+    <div className="space-y-2 text-sm">
       <div className="flex gap-2">
         <Button size="sm" variant="ghost" onClick={() => onLoadTrace(view)}>
           {img ? 'Replace…' : 'Load image…'}
@@ -1280,7 +1331,7 @@ function TraceSection({
               Flip
             </Button>
           </div>
-          {trace.calibration && (
+          {calibrating && trace.calibration && (
             // Escape was the ONLY way out of a calibration: `cancelCalibration` was
             // exported from the hook and called by nothing, so a phone user who
             // started one by mistake had to complete all four taps or reload the
@@ -1300,7 +1351,7 @@ function TraceSection({
               </Button>
             </div>
           )}
-          {trace.lengthPending && (
+          {calibrating && trace.lengthPending && (
             <label className="flex items-center gap-2">
               <span className="shrink-0 text-muted-foreground">Distance</span>
               <Input

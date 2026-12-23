@@ -16,7 +16,7 @@ import {
 /** A name with its first letter capital: how a corner's name starts a line. */
 export const sentence = (text: string): string => text.charAt(0).toUpperCase() + text.slice(1);
 
-/** Positions on a slider, from the least a dial holds to the most. */
+/** Positions on a slider, from the least a dial holds to the most, where it has no {@link DialStops}. */
 export const DIAL_STEPS = 200;
 
 /** A range a dial holds a number to. */
@@ -28,18 +28,43 @@ export interface DialRange {
 const held = (value: number, range: DialRange): number =>
   Math.min(range.max, Math.max(range.min, value));
 
-/** The slider position (0 to {@link DIAL_STEPS}) of a value, held to the range. A range of no width is the least end. */
-export function dialPosition(value: number, range: DialRange): number {
+/**
+ * The positions of a slider over a range: 0 to {@link DIAL_STEPS}, or, with `stop` (cm), the multiples of it that are in the
+ * range, so that a drag lands on a number a shaper says: a half inch of length, a centimetre.
+ */
+export function dialEnds(range: DialRange, stop?: number): readonly [number, number] {
+  return stop === undefined
+    ? [0, DIAL_STEPS]
+    : [Math.ceil(range.min / stop), Math.floor(range.max / stop)];
+}
+
+/** The slider position of a value, held to the range. A range of no width is the least end. */
+export function dialPosition(value: number, range: DialRange, stop?: number): number {
+  if (stop !== undefined) {
+    const [least, most] = dialEnds(range, stop);
+    return Math.min(most, Math.max(least, Math.round(value / stop)));
+  }
   const span = range.max - range.min;
   if (!(span > 0)) return 0;
   return Math.round(((held(value, range) - range.min) / span) * DIAL_STEPS);
 }
 
 /** The value (cm) at a slider position. */
-export function dialFromPosition(position: number, range: DialRange): number {
+export function dialFromPosition(position: number, range: DialRange, stop?: number): number {
+  if (stop !== undefined) return position * stop;
   const span = range.max - range.min;
   return range.min + (Math.min(DIAL_STEPS, Math.max(0, position)) / DIAL_STEPS) * span;
 }
+
+/** How far (in stops) a value may be from a stop and still be on it: round-off, not a length anyone typed. */
+const ON_STOP = 1e-6;
+
+/** Where an arrow key takes a value that goes by stops: to the next stop that way, `stops` of them away. */
+export const stopFrom = (value: number, stops: number, stop: number): number =>
+  stop *
+  (stops > 0
+    ? Math.floor(value / stop + ON_STOP) + stops
+    : Math.ceil(value / stop - ON_STOP) + stops);
 
 /** An arrow key's step, cm: the display unit's fine step (a millimetre in cm, half a millimetre in mm, a sixteenth of an inch), ten times that with Shift. */
 export const lengthStep = (units: LengthUnit, big: boolean): number =>
@@ -48,6 +73,13 @@ export const lengthStep = (units: LengthUnit, big: boolean): number =>
 /** A length as a field shows it: the number in the display unit, at the unit's decimals. */
 export const lengthNumber = (cm: number, units: LengthUnit): string =>
   cmToUnitNumber(cm, units).toFixed(unitDecimals(units));
+
+/**
+ * A length of the whole board as a field shows it: 6' 2", 18 1/2" where the display unit is feet and inches, which is how a
+ * board is ordered, and the plain number of {@link lengthNumber} in any other.
+ */
+export const boardNumber = (cm: number, units: LengthUnit): string =>
+  units.large ? fmtLen(cm, units) : lengthNumber(cm, units);
 
 /** Typed text as a length (cm), or null when it is not a number. */
 export const parseLength = (text: string, units: LengthUnit): number | null =>

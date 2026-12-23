@@ -43,12 +43,15 @@ test.describe('OpenShaper editor', () => {
     const errors = trackErrors(page);
     await page.goto('/app');
 
-    // The sample board loads on mount; the Specs panel should show real values.
-    // `exact`: the panel also has a "Length o/curve" row.
-    await expect(page.getByText('Length', { exact: true })).toBeVisible();
-    await expect(page.getByText('Volume')).toBeVisible();
-    // Loading… should have been replaced by actual rows.
-    await expect(page.getByText('Loading…')).toHaveCount(0);
+    // The sample board loads on mount; the specs beside it should show real values, not say they are on their way.
+    const specs = page.getByRole('region', { name: 'Specs', exact: true });
+    await expect(specs.getByTestId('specs-volume')).toHaveText(/^[1-9]\d*\.\dL$/, {
+      timeout: 20_000,
+    });
+    await expect(specs.getByRole('button', { name: 'Copy dimensions' })).toHaveText(
+      /^[\d.]+ mm × [\d.]+ mm × [\d.]+ mm$/,
+    );
+    await expect(page.getByText(/^(Working out the specs|Opening the board)…$/)).toHaveCount(0);
 
     expect(errors).toEqual([]);
   });

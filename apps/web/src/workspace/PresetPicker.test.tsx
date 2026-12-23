@@ -91,7 +91,7 @@ describe('the fins panel', () => {
   const panel = () => screen.getByRole('region', { name: 'Fins panel' });
 
   it('opens on the usual setups, with the fins themselves under Fine tune', () => {
-    render(<FinsPanel units={CM} />);
+    render(<FinsPanel fluid units={CM} />);
     expect(screen.getByTestId('step-what').textContent).toBe('No fins');
     fireEvent.click(within(panel()).getByRole('button', { name: 'Thruster' }));
     expect(screen.getByTestId('step-what').textContent).toBe('Thruster');
@@ -105,7 +105,7 @@ describe('the fins panel', () => {
 
   it('keeps the setup’s name when a fin is moved, says so, and gives the usual places back', () => {
     act(() => railsStore.getState().choosePreset('fins', 'thruster'));
-    render(<FinsPanel units={CM} />);
+    render(<FinsPanel fluid units={CM} />);
     const usual = railsStore.getState().board!.fins;
     act(() => railsStore.getState().updateFin(0, { cant: usual.fins[0]!.cant + 2 }));
     expect(screen.getByTestId('step-what').textContent).toBe('Thruster');

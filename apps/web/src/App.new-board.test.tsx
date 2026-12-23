@@ -118,7 +118,9 @@ describe('the gallery', () => {
     // a rails board with an edit to undo
     fireEvent.click(fileButton());
     fireEvent.click(screen.getByRole('menuitem', { name: 'Funboard' }));
-    await waitFor(() => expect(railsStore.getState().doc).not.toBeNull(), { timeout: 30_000 });
+    await waitFor(() => expect(railsStore.getState().doc?.meta.name).toBe('Funboard'), {
+      timeout: 30_000,
+    });
     act(() => railsStore.getState().scaleBoard(1.1, 1, 1));
     expect(railsStore.getState().past).toHaveLength(1);
     const before = railsStore.getState().doc!;

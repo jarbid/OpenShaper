@@ -31,17 +31,57 @@ export default function DocsOverview() {
       </Section>
 
       <Section id="layout" title="How the editor is laid out">
+        <p>
+          The editor is laid out the way a board is shaped: the steps on the left, the board in the
+          middle, and on the right the tools of the step you are on.
+        </p>
+        <Terms>
+          <Term name="The steps">
+            Outline, Tail, Rocker and foil, Deck, Bottom, Rails and Fins, in the order a shaper
+            works, each with what your board has now of it under its name. Under them is Build: the
+            foam and the glass, the board&apos;s details, and the history of your edits. Keys{' '}
+            <code>1</code>–<code>7</code> choose the steps.
+          </Term>
+          <Term name="The board and the drawing">
+            The board in 3D is always there, and under it is the drawing for the step. Tap a part of
+            the board to go to the step that shapes it.
+          </Term>
+          <Term name="The panel">
+            The tools of the step: a short list of the usual choices to pick from, and{' '}
+            <strong>Fine tune</strong> under it for the exact numbers. Choose a point on the drawing
+            and the panel is that point&apos;s until you go back.
+          </Term>
+          <Term name="The specs">
+            Length, width, thickness, volume and weight, always under the panel, with the unit they
+            are in. The arrow beside the unit opens the whole readout. The arrows at the top of the
+            panel fold both away, leaving the size and the volume at the edge.
+          </Term>
+          <Term name="On a smaller screen">
+            On a tablet the steps are a column of icons, and the panel and the specs are in a sheet
+            at the bottom. A phone-sized screen, narrower than 640px or 480px tall or less, shows
+            the board, its Look and Show menus and its specs, and does not edit it (see{' '}
+            <Link to="/docs/editing#workspace-phone">on a phone</Link>).
+          </Term>
+          <Term name="The menu bar">
+            File, Export, Edit, View, Board and Help. On phones this collapses into a single button
+            that opens the command palette.
+          </Term>
+        </Terms>
+        <p>
+          All of it is described under <Link to="/docs/editing#workspace">the workspace</Link>.
+        </p>
+        <h3 className="mt-4 text-base font-semibold">The classic editor</h3>
+        <p>
+          <em>Settings &rsaquo; Editor</em> has the classic editor, which is laid out in view tabs
+          with a sidebar of tools:
+        </p>
         <Terms>
           <Term name="The panes">
             Four views of the same board — outline, rocker, cross-section and 3D. The quad view
             shows all four at once, and the split view (<code>6</code>, desktop only) stacks any two
             of them full width; keys <code>1</code>–<code>6</code> switch between them. On phones
             the quad view is not offered — four panes in a phone's width leaves none of them usable
-            — so the editor opens on the outline and keys <code>2</code>–<code>5</code> switch. This
-            is the tabbed layout: the classic editor&apos;s. With the default editor a phone-sized
-            screen, narrower than 640px or 480px tall or less, shows the board, its Look and Show
-            menus and its specs instead, and does not edit it (see{' '}
-            <Link to="/docs/editing#workspace-phone">on a phone</Link>).
+            — so the editor opens on the outline and keys <code>2</code>–<code>5</code> switch.
           </Term>
           <Term name="The sidebar">
             Four tabs down its edge — Specs, Shape, Build and Reference — so the tool list is always
@@ -65,10 +105,6 @@ export default function DocsOverview() {
             tool: once you open or close a section yourself, it stays as you left it. On narrow
             screens the sidebar becomes a bottom sheet with the tabs laid out as a row.
           </Term>
-          <Term name="The menu bar">
-            File, Export, Edit, View, Board and Help. On phones this collapses into a single button
-            that opens the command palette.
-          </Term>
         </Terms>
       </Section>
 
@@ -91,9 +127,9 @@ export default function DocsOverview() {
             keyboard focus — a touch screen does not show them.
           </Term>
           <Term name="The ? on a section">
-            Each sidebar section has a small <strong>?</strong> beside its header that opens the
-            part of these docs that explains it. Your board is kept while you read; going back to
-            the app brings it back as you left it.
+            A tool in the panels has a small <strong>?</strong> beside its name that opens the part
+            of these docs that explains it. Your board is kept while you read; going back to the app
+            brings it back as you left it.
           </Term>
           <Term name="The Help menu">
             <strong>Documentation</strong> opens these pages and <strong>Keyboard shortcuts</strong>{' '}

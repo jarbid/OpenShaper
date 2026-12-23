@@ -11,6 +11,7 @@ import { PickList } from '../components/pick-list';
 import { PICTURES, type Picture } from '../preset-pictures';
 import { railsStore } from '../store';
 import { useRailsDoc } from './deck-data';
+import { choiceName } from './step-choices';
 
 /** What the board is of a feature: the choice it reads as, with its name, and whether its numbers are the usual ones. */
 export interface PresetReading<F extends PresetFeature> {
@@ -26,9 +27,11 @@ export function usePreset<F extends PresetFeature>(feature: F): PresetReading<F>
     if (!doc) return null;
     const list = presetsOf(feature);
     const value = list.read(doc);
-    return value === null
-      ? { value, label: 'Your own', changed: false }
-      : { value, label: choiceOf(list, value).label, changed: list.apply(doc, value) !== doc };
+    return {
+      value,
+      label: choiceName(doc, feature),
+      changed: value !== null && list.apply(doc, value) !== doc,
+    };
   }, [doc, feature]);
 }
 

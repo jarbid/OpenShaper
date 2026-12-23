@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 /**
- * The bottom panel: the board's contours in a shaper's words. It sits above the sidebar's own sections while
- * the Bottom step is open.
+ * The bottom panel: the board's contours in a shaper's words, in the editor panel while the Bottom step is open.
  *
  * - **Its face**: the usual bottoms, from nose to tail, as a pick list (`PresetPicker`).
  * - **Fine tune**: the contours as a short list (name, depth, where it runs, an on/off switch, Remove), Add contour (the four
@@ -174,7 +173,7 @@ export const BottomPanel = memo(function BottomPanel({
   units: LengthUnit;
   /** The classic slice index of the chosen station: Edit curve is for the bottom curve there. */
   slice: number;
-  /** Fill the width it is given (the bottom sheet) instead of the sidebar's own 20 rem. */
+  /** Fill the width it is given (the bottom sheet). */
   fluid?: boolean;
 }) {
   const { doc, contours, chosen, dials } = useBottomContours();

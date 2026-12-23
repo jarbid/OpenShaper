@@ -102,12 +102,10 @@ export function chainSlopeAt(chain: Chain, x: number): number {
   return 0;
 }
 
-/** The lowest point of a function chain, exactly: among its knots and where its height turns between them. */
-export function chainLowest(chain: Chain): { readonly x: number; readonly z: number } {
-  let best = { x: chain.knots[0]!.p[0], z: chain.knots[0]!.p[1] };
-  const consider = (x: number, z: number): void => {
-    if (z < best.z) best = { x, z };
-  };
+/** Every place where a chain can be at its highest or lowest: its knots, and where it turns between them, exactly. */
+function* turns(chain: Chain): Generator<{ readonly x: number; readonly z: number }> {
+  const first = chain.knots[0]!.p;
+  yield { x: first[0], z: first[1] };
   for (let k = 0; k + 1 < chain.knots.length; k++) {
     const cx = controls(chain, k, 0);
     const cy = controls(chain, k, 1);
@@ -117,10 +115,23 @@ export function chainLowest(chain: Chain): { readonly x: number; readonly z: num
     const disc = b * b - 4 * a * c;
     if (disc >= 0) {
       const q = -0.5 * (b + (b < 0 ? -1 : 1) * Math.sqrt(disc));
-      for (const t of [q / a, c / q]) if (t > 0 && t < 1) consider(bez(cx, t), bez(cy, t));
+      for (const t of [q / a, c / q]) if (t > 0 && t < 1) yield { x: bez(cx, t), z: bez(cy, t) };
     }
-    consider(cx[3], cy[3]);
+    yield { x: cx[3], z: cy[3] };
   }
+}
+
+/** The lowest point of a function chain, exactly. */
+export function chainLowest(chain: Chain): { readonly x: number; readonly z: number } {
+  let best = { x: 0, z: Infinity };
+  for (const at of turns(chain)) if (at.z < best.z) best = at;
+  return best;
+}
+
+/** The widest point of an outline's side, exactly: where along the board, and the half width there. */
+export function chainWidest(chain: Chain): { readonly x: number; readonly half: number } {
+  let best = { x: 0, half: -Infinity };
+  for (const at of turns(chain)) if (at.z > best.half) best = { x: at.x, half: at.z };
   return best;
 }
 

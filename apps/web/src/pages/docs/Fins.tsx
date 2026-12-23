@@ -37,8 +37,8 @@ export default function DocsFins() {
 
       <Section id="setups" title="Setups">
         <p>
-          The fins open on the usual setups, in the Fins step of the workspace and in Fins under the
-          Build tab. Choose one and every fin is placed for your board.
+          The fins open on the usual setups, in the Fins step of the workspace, and in the classic
+          editor in Fins under the Build tab. Choose one and every fin is placed for your board.
         </p>
         <Terms>
           {FIN_PRESETS.map((p) => (

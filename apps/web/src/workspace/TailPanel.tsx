@@ -1,10 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 /**
- * The tail panel: the board's tail in a shaper's words. It sits above the sidebar's own sections while the Tail
- * step is open.
+ * The tail panel: the board's tail in a shaper's words, in the editor panel while the Tail step is open.
  *
  * - **Its face**: the usual tails as a pick list (`PresetPicker`), and what the chosen one is. A corner chosen by a tap on
- *   the board, or on the drawing, brings its radius here as a dial.
+ *   the board, or on the drawing, brings its radius here as a dial while Fine tune is shut; open, its row is scrolled to.
  * - **Fine tune**: the tail's width and, for a swallow or a fish, the notch's depth, then every corner's radius, from the
  *   tail, named by where it is ("tail corner, left", "notch crotch"), the chosen one marked. A dial is a number in the
  *   display unit, a slider, arrow-key steps and a handle on the drawing; one that does not apply is off, with the reason
@@ -15,9 +14,9 @@
  * it.
  */
 import { isNotchedShape, type TailCorner, type TailSide } from '@openshaper/store/rails';
-import { memo } from 'react';
+import { memo, useEffect, useRef } from 'react';
 import { FineTune } from '../components/fine-tune';
-import { fmtLen, type LengthUnit } from '../format';
+import type { LengthUnit } from '../format';
 import { railsStore } from '../store';
 import { LengthDial } from './LengthDial';
 import { PresetPicker, usePreset } from './PresetPicker';
@@ -96,24 +95,20 @@ function CornerRow({
   chosen: boolean;
   units: LengthUnit;
 }) {
+  const row = useRef<HTMLLIElement>(null);
+  // chosen on the board or the drawing, it is what is wanted now: it is brought into sight in a panel that scrolls
+  useEffect(() => {
+    if (chosen) row.current?.scrollIntoView?.({ block: 'nearest' });
+  }, [chosen]);
   return (
     <li
+      ref={row}
       aria-current={chosen ? 'true' : undefined}
       data-testid={`tail-corner-${corner.side}-${corner.index}`}
-      className={`flex flex-col gap-0.5 rounded-md border px-2 py-1.5 ${
+      className={`rounded-md border px-2 py-1.5 ${
         chosen ? 'border-primary bg-primary/10' : 'border-transparent'
       }`}
     >
-      <button
-        type="button"
-        onClick={() => setChosenCorner({ side: corner.side, index: corner.index })}
-        className="flex items-center justify-between gap-2 text-left text-sm font-medium focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none pointer-coarse:min-h-11"
-      >
-        <span>{sentence(corner.label)}</span>
-        <span className="text-xs font-normal text-muted-foreground">
-          {fmtLen(corner.radius, units)}
-        </span>
-      </button>
       <LengthDial
         name={`Radius of the ${corner.label}`}
         testId={`radius-${corner.side}-${corner.index}`}
@@ -122,7 +117,15 @@ function CornerRow({
         range={corner.range}
         off={null}
         onSet={(asked) => setRadius(corner, asked, units)}
-        compact
+        heading={
+          <button
+            type="button"
+            onClick={() => setChosenCorner({ side: corner.side, index: corner.index })}
+            className="flex-1 rounded-sm text-left text-sm font-medium focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none pointer-coarse:min-h-11"
+          >
+            {sentence(corner.label)}
+          </button>
+        }
       />
     </li>
   );
@@ -135,7 +138,7 @@ export const TailPanel = memo(function TailPanel({
   fluid = false,
 }: {
   units: LengthUnit;
-  /** Fill the width it is given (the bottom sheet) instead of the sidebar's own 20 rem. */
+  /** Fill the width it is given (the bottom sheet). */
   fluid?: boolean;
 }) {
   const tail = useTail();
@@ -166,22 +169,25 @@ export const TailPanel = memo(function TailPanel({
   return (
     <StepPanel name="Tail" what={preset.label} fluid={fluid}>
       <PresetPicker feature="tail" columns={4} />
-      {corner ? (
-        <LengthDial
-          name={`${sentence(corner.label)} radius`}
-          testId="chosen-corner"
-          units={units}
-          value={corner.radius}
-          range={corner.range}
-          onSet={(asked) => setRadius(corner, asked, units)}
-        />
-      ) : null}
       {status ? (
         <p role="status" className="text-xs text-muted-foreground">
           {status}
         </p>
       ) : null}
-      <FineTune>
+      <FineTune
+        whileShut={
+          corner ? (
+            <LengthDial
+              name={`${sentence(corner.label)} radius`}
+              testId="chosen-corner"
+              units={units}
+              value={corner.radius}
+              range={corner.range}
+              onSet={(asked) => setRadius(corner, asked, units)}
+            />
+          ) : null
+        }
+      >
         <div className="flex flex-col gap-3">
           {reading.sidesDiffer ? <SideControl side={sideChoice} /> : null}
           <LengthDial

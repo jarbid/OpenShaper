@@ -28,7 +28,6 @@ import { getRecentBoards } from './recent-boards';
 import { loadTraceVisibility } from './trace-visibility';
 import { boardStore } from './store';
 import { pinClassicEditor } from './test/classic-editor';
-import { openSection } from './test/sidebar';
 import { saveViewState, DEFAULT_VIEW_STATE } from './view-state';
 
 vi.mock('@openshaper/render3d', () => ({ Board3DView: () => null }));
@@ -202,12 +201,10 @@ describe('what adoption resets', () => {
       foamType: 'EPS',
     });
 
-    openSection('boardInfo');
-    await waitFor(() =>
-      expect((screen.getAllByDisplayValue('Ada L')[0] as HTMLInputElement).value).toBe('Ada L'),
-    );
-    expect(screen.getAllByDisplayValue('Go Fish').length).toBeGreaterThan(0);
-    expect(screen.getAllByDisplayValue('twin + trailer').length).toBeGreaterThan(0);
+    fireEvent.click(await screen.findByRole('button', { name: 'Build' }));
+    const build = within(screen.getByRole('region', { name: 'Build panel' }));
+    for (const value of ['Ada L', 'Go Fish', 'Bo', 'twin + trailer', 'EPS'])
+      expect(build.getAllByDisplayValue(value).length, value).toBeGreaterThan(0);
   });
 
   it('names the recent entry "<model> (shared)" without touching the model itself', async () => {

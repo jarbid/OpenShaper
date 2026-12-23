@@ -40,6 +40,19 @@ export const withPresets = (doc: RailsBoard, choices: PresetChoices): RailsBoard
   return (Object.keys(PRESETS) as PresetFeature[]).reduce(put, doc);
 };
 
+/**
+ * `next`, an edit of `was`, with the usual choices kept: a feature of `was` that is exactly one of its choices, every number of
+ * it, is put at that choice again on `next`. A feature changed by hand is left as the edit made it.
+ */
+export const keepingPresets = (was: RailsBoard, next: RailsBoard): RailsBoard => {
+  const keep = <F extends PresetFeature>(board: RailsBoard, feature: F): RailsBoard => {
+    const list = presetsOf(feature);
+    const id = list.read(was);
+    return id !== null && list.apply(was, id) === was ? list.apply(board, id) : board;
+  };
+  return (Object.keys(PRESETS) as PresetFeature[]).reduce(keep, next);
+};
+
 export { choiceOf, type Preset, type PresetList } from './preset';
 export type { BottomPresetId } from './bottoms';
 export type { DeckPresetId } from './decks';

@@ -274,18 +274,24 @@ function HeaderCoordInput({
   );
 }
 
-/** Position editor shown in the header of the pane containing the active point/handle. */
+/**
+ * Position editor shown in the header of the pane containing the active point/handle, and the arrow keys
+ * that move it. With `keysOnly` the numbers are left to the panel that shows them beside the drawing.
+ */
 export function SelectedPointEditor({
   store,
   units,
   targets,
   fallback,
+  keysOnly = false,
 }: {
   store: StoreApi<BoardState>;
   units: LengthUnit;
   targets: SplineTarget[];
   /** Header content shown whenever this pane does not own the spline selection. */
   fallback?: ReactNode;
+  /** The point's own panel is on screen: say nothing here, and keep the keys. */
+  keysOnly?: boolean;
 }) {
   const board = useSyncExternalStore(store.subscribe, () => store.getState().board);
   const selection = useSyncExternalStore(store.subscribe, () => store.getState().selection);
@@ -376,7 +382,12 @@ export function SelectedPointEditor({
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [nudge]);
 
-  if (!board || !selection || !targets.some((target) => sameTarget(target, selection.target)))
+  if (
+    keysOnly ||
+    !board ||
+    !selection ||
+    !targets.some((target) => sameTarget(target, selection.target))
+  )
     return fallback ?? null;
 
   const spline = getTargetSpline(board, selection.target);

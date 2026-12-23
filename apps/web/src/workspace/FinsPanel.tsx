@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-/** The fins panel: the fins' controls (`FinPanel.tsx`), above the sidebar's own sections while the Fins step is open. */
+/** The fins panel: the fins' controls (`FinPanel.tsx`), while the Fins step is open. */
 import { memo } from 'react';
 import { FinControls } from '../FinPanel';
 import type { LengthUnit } from '../format';
@@ -12,7 +12,7 @@ export const FinsPanel = memo(function FinsPanel({
   fluid,
 }: {
   units: LengthUnit;
-  /** Fill the width it is given (the bottom sheet) instead of the sidebar's own 20 rem. */
+  /** Fill the width it is given (the bottom sheet). */
   fluid?: boolean;
 }) {
   const preset = usePreset('fins');

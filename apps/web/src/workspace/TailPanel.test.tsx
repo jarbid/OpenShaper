@@ -52,7 +52,7 @@ const typeInto = (field: HTMLInputElement, value: string) => {
 };
 /** The panel with its exact numbers showing, as whoever works with them has it. */
 function renderOpen(units = CM): void {
-  render(<TailPanel units={units} />);
+  render(<TailPanel fluid units={units} />);
   fireEvent.click(within(panel()).getByRole('button', { name: 'Fine tune' }));
 }
 
@@ -74,7 +74,7 @@ afterEach(() => {
 
 describe('what it shows', () => {
   it('opens on the usual tails and no number, none of them chosen for a tail drawn by hand', () => {
-    render(<TailPanel units={CM} />);
+    render(<TailPanel fluid units={CM} />);
     expect(tailShapeAt(doc()).shape).toBe('custom');
     expect(screen.getByRole('heading', { name: /Tail.*Your own/ })).toBeTruthy();
     const buttons = within(within(panel()).getByRole('group', { name: 'Tail' })).getAllByRole(
@@ -111,7 +111,7 @@ describe('what it shows', () => {
 
 describe('choosing a tail', () => {
   it('replaces a drawn one with no question, one undo step named for it, and undo brings it back', () => {
-    render(<TailPanel units={CM} />);
+    render(<TailPanel fluid units={CM} />);
     const was = doc();
     choose('squash');
     expect(tailShapeOf(doc()).shape).toBe('squash');
@@ -127,7 +127,7 @@ describe('choosing a tail', () => {
   });
 
   it('does not record a step for the tail it already is', () => {
-    render(<TailPanel units={CM} />);
+    render(<TailPanel fluid units={CM} />);
     choose('round');
     choose('round');
     expect(labels()).toEqual(['Tail: Round']);
@@ -308,9 +308,14 @@ describe('each corner’s radius', () => {
     renderOpen();
     const list = within(panel()).getByRole('list', { name: 'Corners of the tail' });
     const rows = within(list).getAllByRole('listitem');
-    expect(rows.map((r) => within(r).getByRole('button').textContent)).toEqual([
-      expect.stringMatching(/^Tail tip0\.60 cm$/),
-      expect.stringMatching(/^Notch crotch0\.20 cm$/),
+    expect(
+      rows.map((r) => [
+        within(r).getByRole('button').textContent,
+        (within(r).getByRole('textbox') as HTMLInputElement).value,
+      ]),
+    ).toEqual([
+      ['Tail tip', '0.60'],
+      ['Notch crotch', '0.20'],
     ]);
     expect(within(list).getByRole('slider', { name: 'Radius of the tail tip' })).toBeTruthy();
     expect(
@@ -339,7 +344,7 @@ describe('each corner’s radius', () => {
   });
 
   it('brings a corner chosen elsewhere to the face of the panel, with Fine tune left shut', () => {
-    render(<TailPanel units={CM} />);
+    render(<TailPanel fluid units={CM} />);
     const dial = () => within(panel()).queryByRole('slider', { name: 'Tail tip radius' });
     expect(dial()).toBeNull();
     act(() => setChosenCorner({ side: 'plus', index: 0 }));
@@ -355,6 +360,30 @@ describe('each corner’s radius', () => {
     expect(labels().at(-1)).toBe('Set corner radius');
     act(() => setChosenCorner(null));
     expect(dial()).toBeNull();
+  });
+
+  it('shows a chosen corner in one place: on the face, or with Fine tune open in the list, scrolled to', () => {
+    render(<TailPanel fluid units={CM} />);
+    const radii = () =>
+      within(panel())
+        .getAllByRole('slider')
+        .map((s) => s.getAttribute('aria-label'))
+        .filter((name) => /notch crotch/i.test(name ?? ''));
+    act(() => setChosenCorner({ side: 'tail', index: 0 }));
+    expect(radii()).toEqual(['Notch crotch radius']);
+    const scrolled: (string | null)[] = [];
+    Element.prototype.scrollIntoView = function (this: Element) {
+      scrolled.push(this.getAttribute('data-testid'));
+    };
+    try {
+      fireEvent.click(within(panel()).getByRole('button', { name: 'Fine tune' }));
+      expect(radii()).toEqual(['Radius of the notch crotch']);
+      expect(scrolled).toEqual(['tail-corner-tail-0']);
+      act(() => setChosenCorner({ side: 'plus', index: 0 }));
+      expect(scrolled).toEqual(['tail-corner-tail-0', 'tail-corner-plus-0']);
+    } finally {
+      Reflect.deleteProperty(Element.prototype, 'scrollIntoView');
+    }
   });
 
   it('marks the chosen corner in the list, and chooses one by its name', () => {

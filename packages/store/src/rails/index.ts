@@ -18,6 +18,7 @@ export {
   remapCorners,
   removeStation,
   scaleRailWidths,
+  scaleRails,
   scaleRailsLength,
 } from './edits';
 export {
@@ -40,6 +41,14 @@ export {
   type BoardDial,
   type BoardEnd,
 } from './board-dials';
+export {
+  LENGTH_RANGE,
+  WIDTH_RANGE,
+  boardLength,
+  boardWidth,
+  setBoardLength,
+  setBoardWidth,
+} from './board-size';
 export { chainHeightAt, halfWidthFn, isNotched, thicknessAt } from './measure';
 export {
   curveToSpline,
