@@ -9,8 +9,8 @@
 import { CLEAN_FACE, DRAG_DISPLAY, measureClean, meshClean } from '@openshaper/board2/clean';
 import { buildCurves, draftCurves } from '@openshaper/board2/core';
 import type { CurvesBoard, CurvesDraft } from '@openshaper/board2/core';
-import { curvatureOf } from './nurbs-curvature';
-import type { NurbsMeshData } from './nurbs-protocol';
+import type { PatchSeams } from '@openshaper/render3d/patches';
+import { curvatureOf, type MeshCurvature } from './nurbs-curvature';
 import { patchesOfFaces, patchTable } from './patch-map';
 
 export interface CurvesStep {
@@ -21,10 +21,16 @@ export interface CurvesStep {
   readonly curvature?: boolean;
 }
 
-export type CurvesMesh = Pick<
-  NurbsMeshData,
-  'positions' | 'normals' | 'indices' | 'curvature' | 'patch' | 'seams'
->;
+export interface CurvesMesh {
+  /** Board cm, tail at x = 0; three numbers a vertex, as the outward normals are. */
+  readonly positions: Float32Array;
+  readonly normals: Float32Array;
+  readonly indices: Uint32Array;
+  readonly curvature: MeshCurvature | null;
+  /** The part of the board of every vertex. */
+  readonly patch: Uint8Array;
+  readonly seams: PatchSeams | null;
+}
 
 export interface CurvesDrawn {
   /** Null for a board that cannot be built. */
@@ -67,7 +73,7 @@ export function buffersOf({ mesh }: CurvesDrawn): ArrayBuffer[] {
     positions,
     normals,
     indices,
-    ...(patch ? [patch] : []),
+    patch,
     ...(seams ? [seams.positions] : []),
     ...(c ? [c.mean, c.gaussian, c.minRadius] : []),
   ].map((a) => a.buffer as ArrayBuffer);

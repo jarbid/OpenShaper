@@ -11,19 +11,9 @@
  *   the tail last.
  */
 import type { PresetFeature, PresetIdOf } from '@openshaper/store/rails';
+import { PICTURE_HEIGHT, type Picture } from './components/picture';
 
-export interface Picture {
-  /** What the choice is about. */
-  readonly line: string;
-  /** Drawn faintly behind it: the rest of the board, or the ground. */
-  readonly faint?: string;
-  /** Drawn thick: fins. */
-  readonly thick?: string;
-  /** How high its box is: {@link PICTURE_HEIGHT} unless it says otherwise. */
-  readonly height?: number;
-}
-
-export const PICTURE_HEIGHT = 28;
+export { PICTURE_HEIGHT, type Picture };
 
 /** A square box, so that a tail is as wide in it as it is long. */
 const PLAN_HEIGHT = 40;

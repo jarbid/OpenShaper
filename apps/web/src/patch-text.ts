@@ -1,16 +1,17 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 /**
  * The words that say which patch of the board a tap chose, as a pure function so they are testable
- * and every length goes through `format.ts` in the editor's display unit (apps/web/CLAUDE.md).
+ * and every length goes through `lengths.ts` in the editor's display unit (apps/web/CLAUDE.md).
  */
-import type { PatchPick, Side } from '@openshaper/render3d';
 import {
   MAX_ZONES,
   PATCH_COLORS,
   RAIL_NO_ZONES_COLOR,
+  type PatchPick,
   type RailZones,
+  type Side,
 } from '@openshaper/render3d/patches';
-import { fmtLen, type LengthUnit } from './format';
+import { fmtLen, type LengthUnit } from './lengths';
 
 /**
  * The side as a person on the board says it. The plus side is y >= 0; with x running from the tail to

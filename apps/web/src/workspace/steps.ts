@@ -12,20 +12,11 @@
  *
  * Icons are here because the list is the only thing that draws them and a step without one would be half defined.
  */
-import {
-  ArrowDownToLine,
-  ArrowUpToLine,
-  Fish,
-  Layers,
-  PenTool,
-  Triangle,
-  Waves,
-  Waypoints,
-  type LucideIcon,
-} from 'lucide-react';
+import { Layers, type LucideIcon } from 'lucide-react';
 import type { EditorKind } from '../view-toolkit';
+import { STEPS, type StepId } from './step-list';
 
-export type StepId = 'outline' | 'rocker' | 'deck' | 'bottom' | 'rails' | 'tail' | 'fins';
+export type { StepId };
 
 /** Everything the design list offers: the steps, and Build. */
 export type EntryId = StepId | 'build';
@@ -63,61 +54,25 @@ export interface DesignStep extends WorkspaceEntry {
   readonly drawing: StepDrawing;
 }
 
+/** What each step draws. */
+const DRAWINGS: Readonly<Record<StepId, StepDrawing>> = {
+  outline: { editor: 'outline', title: 'Outline' },
+  tail: { editor: 'outline', title: 'Outline: tail' },
+  rocker: { editor: 'rocker', title: 'Rocker and foil' },
+  deck: { editor: 'crossSection', title: 'Cross-section: deck', curve: 'deck' },
+  bottom: { editor: 'crossSection', title: 'Cross-section: bottom', curve: 'bottom' },
+  rails: { editor: 'railMap', title: 'Rail map' },
+  fins: { editor: 'outline', title: 'Outline: fins' },
+};
+
 /**
  * The design steps, in the order a shaper works: the plan first, the outline and then its tail, and after it the
  * profile and what is shaped across the board.
  */
-export const DESIGN_STEPS: readonly DesignStep[] = [
-  {
-    id: 'outline',
-    label: 'Outline',
-    icon: PenTool,
-    key: '1',
-    drawing: { editor: 'outline', title: 'Outline' },
-  },
-  {
-    id: 'tail',
-    label: 'Tail',
-    icon: Fish,
-    key: '2',
-    drawing: { editor: 'outline', title: 'Outline: tail' },
-  },
-  {
-    id: 'rocker',
-    label: 'Rocker and foil',
-    icon: Waves,
-    key: '3',
-    drawing: { editor: 'rocker', title: 'Rocker and foil' },
-  },
-  {
-    id: 'deck',
-    label: 'Deck',
-    icon: ArrowUpToLine,
-    key: '4',
-    drawing: { editor: 'crossSection', title: 'Cross-section: deck', curve: 'deck' },
-  },
-  {
-    id: 'bottom',
-    label: 'Bottom',
-    icon: ArrowDownToLine,
-    key: '5',
-    drawing: { editor: 'crossSection', title: 'Cross-section: bottom', curve: 'bottom' },
-  },
-  {
-    id: 'rails',
-    label: 'Rails',
-    icon: Waypoints,
-    key: '6',
-    drawing: { editor: 'railMap', title: 'Rail map' },
-  },
-  {
-    id: 'fins',
-    label: 'Fins',
-    icon: Triangle,
-    key: '7',
-    drawing: { editor: 'outline', title: 'Outline: fins' },
-  },
-];
+export const DESIGN_STEPS: readonly DesignStep[] = STEPS.map((step) => ({
+  ...step,
+  drawing: DRAWINGS[step.id],
+}));
 
 /** Under the design steps: not shaping, but what the board is made of and who it is for. */
 export const BUILD_ENTRY: WorkspaceEntry = { id: 'build', label: 'Build', icon: Layers };

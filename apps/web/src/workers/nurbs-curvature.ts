@@ -23,8 +23,11 @@ import {
   RADIUS_PERCENTILES,
   SCALE_PERCENTILE,
   weightedQuantiles,
-} from '@openshaper/render3d/curvature-mesh';
-import type { NurbsCurvatureData, NurbsScale } from './nurbs-protocol';
+} from '@openshaper/render3d/curvature-scale';
+import type { CurvatureMesh, CurvatureScale } from '@openshaper/render3d/curvature-scale';
+
+/** The curvatures of a mesh at its vertices, and the scale they are painted to. */
+export type MeshCurvature = Pick<CurvatureMesh, 'mean' | 'gaussian' | 'minRadius' | 'scale'>;
 
 export interface ConvexCurvatures {
   /** 1/cm, positive where convex. */
@@ -124,7 +127,7 @@ export const curvatureScale = (
   gaussian: Float32Array,
   minRadius: Float32Array,
   area: Float64Array,
-): NurbsScale => {
+): CurvatureScale => {
   const magnitudes = (a: Float32Array) => Float64Array.from(a, Math.abs);
   const [meanLimit] = weightedQuantiles(magnitudes(mean), area, [SCALE_PERCENTILE]);
   const [gaussLimit] = weightedQuantiles(magnitudes(gaussian), area, [SCALE_PERCENTILE]);
@@ -139,7 +142,7 @@ export const curvatureOf = (m: {
   readonly vertexCount: number;
   readonly k1?: Float32Array | null;
   readonly k2?: Float32Array | null;
-}): NurbsCurvatureData | null => {
+}): MeshCurvature | null => {
   if (!m.k1 || !m.k2) return null;
   const { mean, gaussian, minRadius, undefinedAt } = curvatureArrays(m.k1, m.k2);
   const area = excludeUndefined(vertexAreas(m.positions, m.indices, m.vertexCount), undefinedAt);

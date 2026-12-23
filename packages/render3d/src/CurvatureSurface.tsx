@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { useEffect, useMemo } from 'react';
 import { DoubleSide, MeshStandardMaterial, ShaderMaterial } from 'three';
-import { rampFor, type ExactAnalysisMode } from './analysis';
-import type { CurvatureMesh, CurvatureScale } from './curvature-mesh';
-import { curvatureGeometry } from './geometry';
+import { rampFor, type ExactAnalysisMode } from './analysis-modes';
+import type { CurvatureMesh, CurvatureScale } from './curvature-scale';
+import { curvatureGeometry } from './surface-geometry';
 import { RAMP_GLSL, rampUniforms } from './ramp-shader';
 
 /**

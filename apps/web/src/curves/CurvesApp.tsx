@@ -7,51 +7,50 @@
  * The layout is the workspace's: the steps, the board over its drawing, and one panel. The steps that have no editor on
  * this engine yet are listed and off.
  */
-import { createBoardStore } from '@openshaper/store';
+import type { ExactAnalysisMode, SurfaceAnalysis } from '@openshaper/render3d/looks';
+import { surfaceStatus } from '@openshaper/render3d/looks';
+import type { SurfaceViewHandle } from '@openshaper/render3d/surface-view';
 import { createCurvesStore, type CurvesStore } from '@openshaper/store/curves';
-import type { AnalysisStatus, ExactAnalysisMode } from '@openshaper/render3d';
-import { Button, cn, Panel, PanelBody, PanelTitle, Select } from '@openshaper/ui';
-import { Redo2, Undo2 } from 'lucide-react';
-import { lazy, memo, Suspense, useCallback, useEffect, useMemo, useState } from 'react';
+import { Button, cn, Panel, PanelBody, Select } from '@openshaper/ui';
+import { FlipHorizontal2, Redo2, Undo2 } from 'lucide-react';
+import { lazy, memo, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useStore } from 'zustand';
 import { AnalysisLegend } from '../AnalysisLegend';
-import { Brandmark } from '../components/marks';
-import { lengthUnitByKey, NO_VALUE, DEFAULT_LENGTH_UNIT, type LengthUnit } from '../format';
-import { LookMenu } from '../LookControls';
-import type { LookAvailability } from '../look';
-import { localizeLengths } from '../nurbs-text';
+import { Brandmark } from '../components/brandmark';
+import { SpecRow } from '../components/spec-row';
+import { UnitSelect } from '../components/unit-select';
+import {
+  DEFAULT_LENGTH_UNIT,
+  lengthUnitByKey,
+  localizeLengths,
+  NO_VALUE,
+  type LengthUnit,
+} from '../lengths';
+import { LOOK_GROUPS, type LookAvailability } from '../look';
+import { BOARD_COLOR, type LookSettings } from '../look-settings';
+import { LookMenu } from '../LookMenu';
 import { PatchKey } from '../PatchKey';
 import { readRaw, writeRaw } from '../persisted';
-import { isTextEntry, matches, SHORTCUTS } from '../shortcuts';
+import { EDIT_SHORTCUTS, isTextEntry, matches } from '../shortcut-keys';
 import { useIsDesktop, useViewOnlyLayout } from '../useMediaQuery';
-import { SpecRow, UnitSelect, ViewPaneHeader } from '../view-toolkit';
-import { DEFAULT_VIEW_3D, type View3DSettings } from '../view3d-settings';
 import { SplitPane } from '../workspace/SplitPane';
-import { StepPanel } from '../workspace/StepPanel';
-import { DESIGN_STEPS } from '../workspace/steps';
+import { STEPS } from '../workspace/step-list';
 import { spawnCurvesWorker, type SpawnCurvesWorker } from './drawer';
 import { READER, STARTERS } from './engine';
+import { PaneHeader, ToolPanel } from './parts';
 import { nudgeStep, RockerPanel } from './RockerPanel';
 import { isInner, rockerIndex, sideBounds, type SideCurve, type SidePoint } from './side-view';
 import { SideView } from './SideView';
 import { timeThisComputer, type DragTimes } from './timed-drag';
 import { useCurvesSurface, type CurvesView } from './use-curves-surface';
 
-const Board3DView = lazy(() =>
-  import('@openshaper/render3d').then((m) => ({ default: m.Board3DView })),
-);
+const SurfaceView = lazy(() => import('@openshaper/render3d/surface-view'));
 
-/** The 3D view asks a store for the classic board, and this engine has none. */
-const noClassicBoard = createBoardStore();
-
-/** The looks that need something this screen does not have. */
-const LOOKS: LookAvailability = {
-  exact: null,
-  ghost: { reason: 'There is no ghost board on this screen.', short: 'no ghost' },
-  patches: true,
-};
+/** Every look this surface has; there is no other board here to measure it against. */
+const LOOKS = LOOK_GROUPS.map((g) => ({ ...g, looks: g.looks.filter((l) => l.needs !== 'ghost') }));
+const ALL: LookAvailability = { exact: null, ghost: null, patches: true };
 /** The looks that paint by the surface's own curvature. */
-const BY_CURVATURE: ReadonlySet<View3DSettings['analysis']> = new Set<ExactAnalysisMode>([
+const BY_CURVATURE: ReadonlySet<LookSettings['analysis']> = new Set<ExactAnalysisMode>([
   'mean-curvature',
   'gaussian-curvature',
   'rail-radius',
@@ -67,10 +66,12 @@ const Board = memo(function Board({
 }: {
   store: CurvesStore;
   view: CurvesView;
-  settings: View3DSettings;
+  settings: LookSettings;
   units: LengthUnit;
 }) {
-  const [status, setStatus] = useState<AnalysisStatus>({ state: 'off' });
+  const scene = useRef<SurfaceViewHandle>(null);
+  // the menu offers no other
+  const analysis = settings.analysis as SurfaceAnalysis;
   const name = useStore(store, (s) => s.name);
   // the frame is a new board's, not each edit's
   const box = useMemo(() => {
@@ -82,18 +83,14 @@ const Board = memo(function Board({
   return (
     <div className="relative h-full" data-testid="curves-3d" data-drawn={view.surface !== null}>
       <Suspense fallback={null}>
-        <Board3DView
-          store={noClassicBoard}
+        <SurfaceView
+          ref={scene}
           surface={view.surface}
-          surfaceOnly
           box={box}
-          defaultView="threeQuarter"
-          mode={settings.mode}
           lighting={settings.lighting}
           material={settings.material}
           color={settings.color}
-          analysis={settings.analysis}
-          onAnalysisStatus={setStatus}
+          analysis={analysis}
         />
       </Suspense>
       {!view.surface && (
@@ -101,10 +98,20 @@ const Board = memo(function Board({
           {view.failed ? 'The new engine did not start in this browser.' : 'Building the board…'}
         </p>
       )}
-      {settings.analysis === 'patches' ? (
+      <Button
+        size="sm"
+        variant="secondary"
+        aria-label="Turn the board over"
+        title="Turn the board over"
+        className="absolute bottom-28 right-9 px-2"
+        onClick={() => scene.current?.turnOver()}
+      >
+        <FlipHorizontal2 aria-hidden className="size-4" />
+      </Button>
+      {analysis === 'patches' ? (
         <PatchKey zones={ONE_RAIL} />
       ) : (
-        settings.analysis !== 'none' && <AnalysisLegend status={status} units={units} />
+        <AnalysisLegend status={surfaceStatus(analysis, view.surface)} units={units} />
       )}
     </div>
   );
@@ -117,7 +124,7 @@ function Steps() {
       aria-label="Design steps"
       className="flex w-[168px] shrink-0 flex-col gap-0.5 overflow-y-auto rounded-lg border border-border bg-card p-1.5"
     >
-      {DESIGN_STEPS.map(({ id, label, icon: Icon }) => {
+      {STEPS.map(({ id, label, icon: Icon }) => {
         const here = id === 'rocker';
         return (
           <Button
@@ -209,9 +216,11 @@ export interface CurvesAppProps {
 
 export function CurvesApp({ spawn = spawnCurvesWorker }: CurvesAppProps) {
   const [store] = useState(() => createCurvesStore(STARTERS[0]!, READER));
-  const [settings, setSettings] = useState<View3DSettings>({
-    ...DEFAULT_VIEW_3D,
+  const [settings, setSettings] = useState<LookSettings>({
     analysis: 'patches',
+    material: 'gloss',
+    lighting: 'studio',
+    color: BOARD_COLOR,
   });
   const [unitKey, setUnitKey] = useState(() => readRaw('bs.lengthUnit') ?? DEFAULT_LENGTH_UNIT.key);
   const units = lengthUnitByKey(unitKey);
@@ -291,7 +300,9 @@ export function CurvesApp({ spawn = spawnCurvesWorker }: CurvesAppProps) {
         'redo-alt': redo,
         'delete-point': chosen ? remove : undefined,
       };
-      const hit = SHORTCUTS.find((s) => acts[s.id] && matches(s, e, inField, isTextEntry(target)));
+      const hit = EDIT_SHORTCUTS.find(
+        (s) => acts[s.id] && matches(s, e, inField, isTextEntry(target)),
+      );
       if (!hit) return;
       e.preventDefault();
       if (!editing) acts[hit.id]!();
@@ -316,14 +327,13 @@ export function CurvesApp({ spawn = spawnCurvesWorker }: CurvesAppProps) {
 
   const drawing = (
     <Panel className="flex h-full min-h-0 flex-col">
-      <ViewPaneHeader className="flex items-center justify-between gap-3">
-        <PanelTitle>Rocker and foil</PanelTitle>
+      <PaneHeader title="Rocker and foil">
         <span className="truncate text-xs text-muted-foreground">
           {viewOnly
             ? 'Tail on the left'
             : 'Drag a point, or double-click a line to add one. Tail on the left.'}
         </span>
-      </ViewPaneHeader>
+      </PaneHeader>
       <PanelBody className="relative min-h-0 flex-1 p-0">
         <SideView
           store={store}
@@ -403,15 +413,15 @@ export function CurvesApp({ spawn = spawnCurvesWorker }: CurvesAppProps) {
           className="min-h-0 min-w-0 flex-1"
           top={
             <Panel className="flex h-full min-h-0 flex-col">
-              <ViewPaneHeader className="flex items-center justify-between gap-3">
-                <PanelTitle>3D</PanelTitle>
+              <PaneHeader title="3D">
                 <LookMenu
                   settings={settings}
                   onChange={(patch) => setSettings((s) => ({ ...s, ...patch }))}
-                  available={LOOKS}
+                  available={ALL}
+                  groups={LOOKS}
                   viewOnly
                 />
-              </ViewPaneHeader>
+              </PaneHeader>
               <PanelBody className="min-h-0 flex-1 p-0">
                 <Board store={store} view={view} settings={settings} units={units} />
               </PanelBody>
@@ -421,7 +431,7 @@ export function CurvesApp({ spawn = spawnCurvesWorker }: CurvesAppProps) {
         />
         {!viewOnly && (
           <aside aria-label="Board panels" className="flex min-h-0 w-72 shrink-0 flex-col">
-            <StepPanel name="Rocker and foil">
+            <ToolPanel title="Rocker and foil">
               <RockerPanel
                 store={store}
                 view={view}
@@ -438,7 +448,7 @@ export function CurvesApp({ spawn = spawnCurvesWorker }: CurvesAppProps) {
                 board there. Zoom in to reach its points where the board is thin.
               </p>
               <Speed store={store} last={view.times} spawn={spawn} />
-            </StepPanel>
+            </ToolPanel>
           </aside>
         )}
       </main>

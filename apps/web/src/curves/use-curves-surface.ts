@@ -5,7 +5,7 @@
  * (`refuse` of the store).
  */
 import type { CurvesBoard } from '@openshaper/board2/core';
-import type { ExternalSurface } from '@openshaper/render3d';
+import type { BoardSurface } from '@openshaper/render3d/looks';
 import type { CurvesStore } from '@openshaper/store/curves';
 import { useEffect, useRef, useState } from 'react';
 import type { CurvesMesh } from '../workers/nurbs-curves';
@@ -14,7 +14,7 @@ import { timesOf, type DragTimes } from './timed-drag';
 
 export interface CurvesView {
   /** The last board that could be drawn. */
-  readonly surface: ExternalSurface | null;
+  readonly surface: BoardSurface | null;
   /** Of the last board let go of: cm³, and its greatest width in cm. */
   readonly volume: number | null;
   readonly width: number | null;
@@ -44,16 +44,14 @@ export const centreOf = ({ length, deck }: CurvesBoard): Centre => [
   Math.max(...deck.map((p) => p[1])) / 2,
 ];
 
-export function surfaceFrom(mesh: CurvesMesh, centre: Centre): ExternalSurface {
+export function surfaceFrom(mesh: CurvesMesh, centre: Centre): BoardSurface {
   const n = mesh.positions.length / 3;
   const c = mesh.curvature;
   // a step of a drag has no curvature unless the look on screen shows it: the view reads these in such a look only
   const none = (): Float32Array => new Float32Array(n);
   return {
-    board: null,
-    tracking: 'live',
     centre,
-    curvature: {
+    mesh: {
       positions: mesh.positions,
       normals: mesh.normals,
       indices: mesh.indices,
@@ -66,7 +64,6 @@ export function surfaceFrom(mesh: CurvesMesh, centre: Centre): ExternalSurface {
       cols: 0,
       creases: 0,
     },
-    deviation: null,
     patch: mesh.patch,
     seams: mesh.seams,
   };

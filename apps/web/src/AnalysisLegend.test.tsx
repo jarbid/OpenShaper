@@ -8,7 +8,7 @@ import type { AnalysisStatus } from '@openshaper/render3d';
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { AnalysisLegend, deviationRangeText, legendText } from './AnalysisLegend';
-import { fmtLen, fmtSmallLen, lengthUnitByKey } from './format';
+import { fmtLen, fmtSmallLen, lengthUnitByKey } from './lengths';
 import { EXACT_ANALYSIS_CONCAVE_TAIL, GHOST_DEVIATION_NO_GHOST } from './view3d-settings';
 
 const scale = { mean: 1 / 3.3, gaussian: 1 / (24 * 24), radius: [1.2, 150] as const };

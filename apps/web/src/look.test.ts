@@ -266,7 +266,7 @@ describe('the module', () => {
 
   it('imports nothing from React, the DOM or three.js', () => {
     const imports = [...lookSource.matchAll(/from\s+'([^']+)'/g)].map((m) => m[1]);
-    expect(imports.sort()).toEqual(['./view3d-settings']);
+    expect(imports.sort()).toEqual(['./look-settings']);
     expect(lookSource).not.toMatch(/\b(document|window|HTMLElement)\b/);
   });
 });

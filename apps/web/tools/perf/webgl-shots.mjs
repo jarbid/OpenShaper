@@ -111,7 +111,7 @@ try {
   await page.getByRole('tab', { name: 'Build' }).click();
   const finsHeader = page.getByRole('button', { name: 'Fins', exact: true });
   if ((await finsHeader.getAttribute('aria-expanded')) !== 'true') await finsHeader.click();
-  await page.getByTitle('Fin setup').selectOption('thruster');
+  await page.getByTestId('preset-fins-thruster').click();
   await shot(page, 'fins: thruster');
 
   await page.setViewportSize({ width: 1200, height: 800 });

@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-import { fitToBounds, worldToScreen, zoomAt } from '@openshaper/render2d';
+import { fitToBounds, worldToScreen, zoomAt } from '@openshaper/render2d/viewport';
 import { describe, expect, it } from 'vitest';
 import { readCurve, STARTERS } from './engine';
+import { gridStep } from './paper';
 import {
   combTeeth,
   isInner,
@@ -79,5 +80,18 @@ describe('the side view', () => {
     expect(pointValue(board, { curve: 'rocker', i: 0 })).toBeCloseTo(6.45, 1);
     expect(pointValue(board, { curve: 'deck', i: 2 })).toBeCloseTo(5.937, 3);
     expect(thicknessAt(board, 0)).toBeCloseTo(board.deck[0]![1] - board.rocker[0]![1], 12);
+  });
+});
+
+describe('the paper', () => {
+  it('has a grid of one, two or five of a power of ten, never closer than a finger', () => {
+    for (let scale = 0.05; scale < 400; scale *= 1.07) {
+      const step = gridStep(scale);
+      expect(step * scale).toBeGreaterThanOrEqual(48);
+      expect(step * scale).toBeLessThan(2.5 * 48 + 1e-9);
+      expect([1, 2, 5]).toContain(
+        Number((step / 10 ** Math.floor(Math.log10(step * 1.0001))).toFixed(6)),
+      );
+    }
   });
 });

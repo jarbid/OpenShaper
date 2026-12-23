@@ -5,17 +5,15 @@
  */
 import type { CurvesBoard } from '@openshaper/board2/core';
 import {
-  clear,
-  defaultStyle,
-  drawGrid,
   screenToWorld,
   worldToScreen,
   type Bounds,
   type ScreenPoint,
   type Viewport,
-} from '@openshaper/render2d';
-import { fmtLen, type LengthUnit } from '../format';
+} from '@openshaper/render2d/viewport';
+import { fmtLen, type LengthUnit } from '../lengths';
 import { bendCurve, lowestOf, readCurve } from './engine';
+import { drawPaper, INK } from './paper';
 
 /** The curves the side view edits (docs/design/engine-requirements.md): along the stringer, and nothing across the board. */
 export type SideCurve = 'rocker' | 'deck';
@@ -45,8 +43,6 @@ export function isInner(board: CurvesBoard, point: SidePoint): boolean {
 const CURVES: readonly SideCurve[] = ['rocker', 'deck'];
 /** The spacing of the places a line is drawn through, px. */
 const EVERY = 2;
-const DECK_COLOUR = '#C7D2E0';
-const FILL = 'rgba(34,211,238,0.08)';
 
 export function sideBounds({ length, rocker, deck }: CurvesBoard): Bounds {
   return {
@@ -130,7 +126,6 @@ export interface SideScene {
 const TOOTH = 7;
 /** A comb's tooth is this much of the board's length squared times the curvature: in proportion on any board, at any zoom. */
 const COMB = 0.03;
-const COMB_COLOUR = 'rgba(249,168,96,0.75)';
 
 /**
  * The curvature comb: a tooth square to the curve at every place, as long as the curve bends there, on the outside of
@@ -159,8 +154,7 @@ export function combTeeth(
 export function drawSideView(ctx: CanvasRenderingContext2D, s: SideScene): void {
   const { board, vp, width, height, chosen, units, editable, comb } = s;
   const { length } = board;
-  clear(ctx, width, height);
-  drawGrid(ctx, vp, width, height);
+  drawPaper(ctx, vp, width, height);
 
   const steps = Math.max(2, Math.ceil((length * vp.scale) / EVERY));
   const line = (curve: SideCurve): ScreenPoint[] => {
@@ -175,7 +169,7 @@ export function drawSideView(ctx: CanvasRenderingContext2D, s: SideScene): void 
   ctx.beginPath();
   trace([...rocker, ...[...deck].reverse()]);
   ctx.closePath();
-  ctx.fillStyle = FILL;
+  ctx.fillStyle = INK.fill;
   ctx.fill();
   if (comb) {
     const teeth = combTeeth(board, comb, vp);
@@ -185,14 +179,14 @@ export function drawSideView(ctx: CanvasRenderingContext2D, s: SideScene): void 
       ctx.lineTo(b.x, b.y);
     }
     trace(teeth.map((t) => t[1]));
-    ctx.strokeStyle = COMB_COLOUR;
+    ctx.strokeStyle = INK.comb;
     ctx.lineWidth = 1;
     ctx.stroke();
   }
-  ctx.lineWidth = defaultStyle.curveWidth;
+  ctx.lineWidth = 2;
   for (const [points, colour] of [
-    [deck, DECK_COLOUR],
-    [rocker, defaultStyle.curve],
+    [deck, INK.second],
+    [rocker, INK.line],
   ] as const) {
     ctx.beginPath();
     trace(points);
@@ -210,14 +204,10 @@ export function drawSideView(ctx: CanvasRenderingContext2D, s: SideScene): void 
       if (curve === 'deck' && !on && hidden(p, places)) return;
       ctx.beginPath();
       ctx.arc(p.x, p.y, on ? 6 : 4.5, 0, 2 * Math.PI);
-      ctx.fillStyle = on
-        ? defaultStyle.pointSelected
-        : curve === 'rocker'
-          ? defaultStyle.curve
-          : DECK_COLOUR;
+      ctx.fillStyle = on ? INK.chosen : curve === 'rocker' ? INK.line : INK.second;
       ctx.fill();
       ctx.lineWidth = 1.5;
-      ctx.strokeStyle = '#0A1424';
+      ctx.strokeStyle = INK.paper;
       ctx.stroke();
       if (!on) return;
       ctx.font = '12px system-ui, sans-serif';
@@ -226,7 +216,7 @@ export function drawSideView(ctx: CanvasRenderingContext2D, s: SideScene): void 
       const w = ctx.measureText(text).width;
       // beside the point, and inside the drawing at either end of the board
       const x = Math.min(width - w - 8, Math.max(8, p.x - w / 2));
-      ctx.fillStyle = defaultStyle.pointSelected;
+      ctx.fillStyle = INK.chosen;
       ctx.fillText(text, x, curve === 'rocker' ? p.y + 22 : p.y - 13);
     });
 }

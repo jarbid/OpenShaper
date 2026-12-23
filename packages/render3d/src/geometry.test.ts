@@ -30,13 +30,13 @@ import {
   boardGeometry,
   boardSpan,
   curvatureAsync,
-  curvatureGeometry,
   deviationAsync,
   deviationGeometry,
   MESH_CACHE_SIZE,
   meshCacheSize,
   tessellateAsync,
 } from './geometry';
+import { curvatureGeometry } from './surface-geometry';
 import { curvatureUniforms } from './CurvatureSurface';
 import { DIVERGING_RAMP, NO_DATA_STRIPES, hexToRgb } from './analysis-palette';
 import type { DeviationMesh } from './deviation-mesh';

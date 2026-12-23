@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 /** The first editor of the new engine, on the engine itself with no worker between; the 3D view is a stand-in. */
-import type { Board3DViewProps } from '@openshaper/render3d';
+import type { SurfaceViewProps } from '@openshaper/render3d/surface-view';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { draw } from '../workers/nurbs-curves';
@@ -8,11 +8,11 @@ import { CurvesApp } from './CurvesApp';
 import type { SpawnCurvesWorker } from './drawer';
 import { readCurve, STARTERS } from './engine';
 import { sideBounds } from './side-view';
-import { fitToBounds, worldToScreen } from '@openshaper/render2d';
+import { fitToBounds, worldToScreen } from '@openshaper/render2d/viewport';
 
-const seen: Board3DViewProps[] = [];
-vi.mock('@openshaper/render3d', () => ({
-  Board3DView: (props: Board3DViewProps) => {
+const seen: SurfaceViewProps[] = [];
+vi.mock('@openshaper/render3d/surface-view', () => ({
+  default: (props: SurfaceViewProps) => {
     seen.push(props);
     return null;
   },
@@ -50,7 +50,7 @@ const type = (name: string, value: string) => {
 };
 const undoOff = () => screen.getByRole('button', { name: 'Undo' }).hasAttribute('disabled');
 const top = (): number => {
-  const z = seen.at(-1)!.surface!.curvature.positions;
+  const z = seen.at(-1)!.surface!.mesh.positions;
   let most = -Infinity;
   for (let i = 2; i < z.length; i += 3) most = Math.max(most, z[i]!);
   return most;

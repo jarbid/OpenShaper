@@ -2,7 +2,7 @@
 /**
  * The Look: how the 3D board is painted, as one choice.
  *
- * The view's settings keep their shape and their saved form (`View3DSettings`: an `analysis`
+ * The view's settings keep their shape and their saved form (`LookSettings`: an `analysis`
  * mode, a `material`, a `lighting` preset). A Look reads them as one thing, in three groups:
  *
  * - **Shaping**: Patches, the board painted by its parts (`analysis: 'patches'`).
@@ -12,7 +12,7 @@
  *   light and the board colour are settings of their own: they apply to the realistic looks and
  *   to Patches, and a Look does not carry them.
  *
- * Every look is a row of the tables in `view3d-settings.ts` (the analysis modes and the
+ * Every look is a row of the tables in `look-settings.ts` (the analysis modes and the
  * materials); nothing here repeats their names. "Deviation from classic" is the NURBS
  * engine's own check against the classic surface, so no look offers it: a saved one reads as the
  * realistic look its material implies, and stays in the stored settings until a look is chosen.
@@ -24,10 +24,10 @@ import {
   LIGHTING_3D,
   MATERIAL_3D,
   type AnalysisBlock,
-  type View3DSettings,
-} from './view3d-settings';
+  type LookSettings,
+} from './look-settings';
 
-type Analysis = View3DSettings['analysis'];
+type Analysis = LookSettings['analysis'];
 
 export type LookGroupId = 'shaping' | 'surface' | 'realistic';
 
@@ -43,7 +43,7 @@ export interface Look {
   /** What the settings' `analysis` becomes when this look is chosen. */
   readonly analysis: Analysis;
   /** A realistic look's material; the surface and shaping looks leave the material alone. */
-  readonly material?: View3DSettings['material'];
+  readonly material?: LookSettings['material'];
   /** What it needs, when it cannot always be drawn. */
   readonly needs?: LookNeed;
   /** One plain sentence on what it shows. */
@@ -155,10 +155,7 @@ const CLAIMED: ReadonlySet<Analysis> = new Set(
  * analysis mode; a Realistic look by its material, for every analysis they do not claim (that is
  * "No analysis", and "Deviation from classic", which no look offers).
  */
-export const lookApplies = (
-  look: Look,
-  s: Pick<View3DSettings, 'analysis' | 'material'>,
-): boolean =>
+export const lookApplies = (look: Look, s: Pick<LookSettings, 'analysis' | 'material'>): boolean =>
   look.group === 'realistic'
     ? !CLAIMED.has(s.analysis) && s.material === look.material
     : s.analysis === look.analysis;
@@ -169,19 +166,19 @@ const FALLBACK: Look = REALISTIC[0]!;
  * The look the settings show: exactly one, for every settings object the app can hold. (A material
  * that is not one of the view's reads as the first realistic look, so a corrupt object still draws.)
  */
-export const lookOf = (s: Pick<View3DSettings, 'analysis' | 'material'>): Look =>
+export const lookOf = (s: Pick<LookSettings, 'analysis' | 'material'>): Look =>
   LOOKS.find((l) => lookApplies(l, s)) ?? FALLBACK;
 
 /** What changes in the settings to choose `look`: its analysis, and a realistic look's material. */
 export const lookPatch = (
   look: Look,
-): Pick<View3DSettings, 'analysis'> & Partial<Pick<View3DSettings, 'material'>> => ({
+): Pick<LookSettings, 'analysis'> & Partial<Pick<LookSettings, 'material'>> => ({
   analysis: look.analysis,
   ...(look.material ? { material: look.material } : {}),
 });
 
 /** The settings with `look` chosen: everything else (light, colour, mode, guides, band) as it was. */
-export const settingsFor = (look: Look, current: View3DSettings): View3DSettings => ({
+export const settingsFor = <S extends LookSettings>(look: Look, current: S): S => ({
   ...current,
   ...lookPatch(look),
 });

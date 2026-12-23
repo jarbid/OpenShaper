@@ -9,7 +9,10 @@
   "exports": {
     ".": "./src/index.ts",
     "./curvature-mesh": "./src/curvature-mesh.ts",
-    "./patches": "./src/patches.ts"
+    "./curvature-scale": "./src/curvature-scale.ts",
+    "./looks": "./src/looks.ts",
+    "./patches": "./src/patches.ts",
+    "./surface-view": "./src/SurfaceView.tsx"
   },
   "scripts": {
     "build": "tsc -p tsconfig.json --noEmit",

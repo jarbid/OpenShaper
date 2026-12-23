@@ -13,10 +13,9 @@ export {
   Board3DView,
   type Board3DViewProps,
   type Board3DMode,
-  type LightingPreset,
-  type MaterialPreset,
   type CameraPose,
 } from './Board3DView';
+export type { LightingPreset, MaterialPreset } from './look-parts';
 export { defaultCameraPosition, type DefaultView } from './view-framing';
 export {
   DEFAULT_DEVIATION_BAND,

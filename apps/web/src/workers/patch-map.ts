@@ -8,11 +8,13 @@
  *
  * Only the worker modules import board2 at run time, so `FACE` is passed in by `nurbs-core.ts`.
  */
-import type { FACE as BoardFaces } from '@openshaper/board2';
 import { PATCH, TUCK } from '@openshaper/render3d/patches';
 
+/** The engine's ids of a board's faces; `tuck` is added to the id of a face whose tuck it is. */
+type Faces = Readonly<Record<'deck' | 'bottom' | 'rail' | 'tail' | 'corner' | 'tuck', number>>;
+
 /** The patch id of every face value, built from the engine's `FACE` table: a tuck's is its blend's plus `TUCK`. */
-export const patchTable = (FACE: typeof BoardFaces): ReadonlyMap<number, number> =>
+export const patchTable = (FACE: Faces): ReadonlyMap<number, number> =>
   new Map([
     [FACE.deck, PATCH.deck],
     [FACE.bottom, PATCH.bottom],

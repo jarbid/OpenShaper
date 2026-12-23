@@ -26,15 +26,15 @@ import {
   fmtLen,
   fmtVol,
   NO_VALUE,
-  parseTypedLen,
+  parseLen,
   unitDecimals,
   unitSuffix,
   type LengthUnit,
-} from '../format';
-import { PICTURES } from '../preset-pictures';
-import { NUDGE } from '../shortcuts';
-import { SpecRow } from '../view-toolkit';
+} from '../lengths';
+import { NUDGE } from '../shortcut-keys';
+import { SpecRow } from '../components/spec-row';
 import { READER } from './engine';
+import { ROCKER_PICTURES } from './rocker-pictures';
 import { isInner, pointValue, rockerIndex, type SideCurve, type SidePoint } from './side-view';
 import type { CurvesView } from './use-curves-surface';
 
@@ -42,7 +42,6 @@ import type { CurvesView } from './use-curves-surface';
 export const nudgeStep = (units: LengthUnit, big: boolean): number =>
   (fineLengthStep(units) * (big ? NUDGE.shiftFactor : 1)) / cmToUnitNumber(1, units);
 
-const THUMBNAILS = { nose: PICTURES.noseRocker, tail: PICTURES.tailRocker } as const;
 const TITLES: Readonly<Record<BoardEnd, string>> = { nose: 'Nose rocker', tail: 'Tail rocker' };
 
 function RockerList({ store, end }: { store: CurvesStore; end: BoardEnd }) {
@@ -56,7 +55,7 @@ function RockerList({ store, end }: { store: CurvesStore; end: BoardEnd }) {
         label={TITLES[end]}
         testId={`curves-${end}-rocker`}
         choices={ROCKER_CHOICES[end]}
-        pictures={THUMBNAILS[end]}
+        pictures={ROCKER_PICTURES[end]}
         columns={3}
         value={id}
         changed={Math.abs(rise - usualRocker(end, id, board.length)) > SAME_HEIGHT}
@@ -87,7 +86,7 @@ function Length({
       <NumField
         label={name}
         shown={cmToUnitNumber(value, units).toFixed(unitDecimals(units))}
-        parse={(t) => parseTypedLen(t, units)}
+        parse={(t) => parseLen(t, units)}
         suffix={unitSuffix(units)}
         edit={edit}
         onCommit={onSet}

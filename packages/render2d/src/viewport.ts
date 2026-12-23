@@ -1,4 +1,8 @@
-import type { Vec2 } from '@openshaper/kernel';
+/** A point of the board's plane, cm. */
+interface Vec2 {
+  readonly x: number;
+  readonly y: number;
+}
 
 /**
  * Maps world coordinates (board centimeters, y-up) to screen pixels (y-down).

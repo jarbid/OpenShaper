@@ -5,11 +5,17 @@
  * frame, so a drag renders nothing in React.
  */
 import type { CurvesStore } from '@openshaper/store/curves';
-import { fitToBounds, pan, reframeForSize, screenToWorld, zoomAt } from '@openshaper/render2d';
-import type { ScreenPoint, Viewport } from '@openshaper/render2d';
+import {
+  fitToBounds,
+  pan,
+  reframeForSize,
+  screenToWorld,
+  zoomAt,
+} from '@openshaper/render2d/viewport';
+import type { ScreenPoint, Viewport } from '@openshaper/render2d/viewport';
 import { Button } from '@openshaper/ui';
 import { memo, useEffect, useRef, type MouseEvent, type PointerEvent } from 'react';
-import type { LengthUnit } from '../format';
+import type { LengthUnit } from '../lengths';
 import { useElementSize } from '../use-element-size';
 import {
   drawSideView,

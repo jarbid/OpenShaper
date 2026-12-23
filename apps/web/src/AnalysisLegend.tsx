@@ -4,20 +4,20 @@
  * where the scale ends, and — while the worker computes — that it is busy.
  *
  * The 3D view reports an `AnalysisStatus` and draws no text of its own, so every
- * length here goes through `format.ts` in the editor's display unit, like every
+ * length here goes through `lengths.ts` in the editor's display unit, like every
  * other length in the app. Curvature is labelled as a radius ("as curved as a ball
  * of radius R"), which keeps the scale in plain lengths in any unit; the deviation
  * from a ghost is a length already.
  */
-import type { AnalysisStatus } from '@openshaper/render3d';
+import type { AnalysisStatus } from '@openshaper/render3d/looks';
 import { LoaderCircle } from 'lucide-react';
-import { fmtLen, fmtSmallLen, type LengthUnit } from './format';
+import { fmtLen, fmtSmallLen, type LengthUnit } from './lengths';
 import {
   analysisLabel,
   EXACT_ANALYSIS_CONCAVE_TAIL,
   GHOST_DEVIATION_NO_GHOST,
   NURBS_DEVIATION_NO_SURFACE,
-} from './view3d-settings';
+} from './look-settings';
 
 type Ready = Extract<AnalysisStatus, { state: 'ready' }>;
 type DeviationReady = Extract<Ready, { band: number }>;

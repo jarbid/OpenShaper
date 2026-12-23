@@ -32,7 +32,7 @@ import {
   Select,
 } from '@openshaper/ui';
 import { useMemo } from 'react';
-import { fmtLen, fmtSmallLen, LENGTH_UNITS, type LengthUnit } from './format';
+import { fmtLen, fmtSmallLen, type LengthUnit } from './format';
 import type { Longitudinal, MeasurementAxis } from './longitudinal';
 import { SelectedPointEditor, SelectedRefPointEditor } from './ControlPointInspector';
 import type { RailsCurve } from './rails-section-pane';
@@ -49,6 +49,9 @@ import {
   type AnalysisBlock,
   type View3DSettings,
 } from './view3d-settings';
+
+export { SpecRow } from './components/spec-row';
+export { UnitSelect } from './components/unit-select';
 
 export type EditorKind = 'outline' | 'rocker' | 'crossSection';
 /** What a single pane can show — one of the 2D editors or the 3D surface. */
@@ -190,56 +193,6 @@ export function SplitPaneSelect({
 }
 
 // --- small atoms -----------------------------------------------------------
-
-/** A label/value row used throughout the spec + weight panels. */
-export function SpecRow({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="flex justify-between gap-4">
-      <span className="text-muted-foreground">{label}</span>
-      <span className="tabular-nums">{value}</span>
-    </div>
-  );
-}
-
-/**
- * The display-unit picker.
- *
- * Lives in the toolbar on wide layouts and in the bottom sheet on the phone tier,
- * where the toolbar row has no room for it — at 360px the four view tabs plus this
- * plus the panels button come to ~411px, and because this is `shrink-0` the tab
- * strip absorbed the overflow and pushed a whole view off-screen. One component
- * either way, so a phone does not silently get a smaller control.
- */
-export function UnitSelect({
-  value,
-  onChange,
-  className,
-}: {
-  value: string;
-  onChange: (key: string) => void;
-  className?: string;
-}) {
-  return (
-    <Select
-      value={value}
-      onChange={(e) => onChange(e.target.value)}
-      title="Display units"
-      aria-label="Display units"
-      // The raised-panel palette rather than the primitive's `bg-background`: this
-      // one sits on the toolbar, where the page colour would make it disappear.
-      className={cn(
-        'shrink-0 bg-card text-card-foreground [&>option]:bg-card [&>option]:text-card-foreground',
-        className,
-      )}
-    >
-      {LENGTH_UNITS.map((u) => (
-        <option key={u.key} value={u.key}>
-          {u.label}
-        </option>
-      ))}
-    </Select>
-  );
-}
 
 export function MeasurementAxisSelect({
   value,

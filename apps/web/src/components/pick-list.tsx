@@ -5,9 +5,8 @@
  * one step further in, under Fine tune (`fine-tune.tsx`). A choice is a starting point: pressed again it puts its usual
  * numbers back.
  */
-import type { FinPreset } from '@openshaper/kernel';
 import { cn } from '@openshaper/ui';
-import { PICTURE_HEIGHT, type Picture } from '../preset-pictures';
+import { PICTURE_HEIGHT, type Picture } from './picture';
 
 const COLUMNS = { 2: 'grid-cols-2', 3: 'grid-cols-3', 4: 'grid-cols-4' } as const;
 
@@ -32,8 +31,12 @@ function Thumbnail({ picture }: { picture: Picture }) {
   );
 }
 
-/** A choice of a list, as the store's presets and the kernel's fin setups both are. */
-type Choice<Id extends string> = Omit<FinPreset, 'id'> & { readonly id: Id };
+/** A choice of a list: its name, and what it is and who it is for in a line. */
+interface Choice<Id extends string> {
+  readonly id: Id;
+  readonly label: string;
+  readonly note: string;
+}
 
 export function PickList<Id extends string>({
   label,

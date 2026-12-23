@@ -33,7 +33,7 @@ import {
   type ReactNode,
 } from 'react';
 import { createPortal } from 'react-dom';
-import type { AnalysisBlock } from './view3d-settings';
+import type { AnalysisBlock } from './look-settings';
 
 const MARGIN = 8;
 const GAP = 4;
