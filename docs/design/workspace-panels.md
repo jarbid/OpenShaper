@@ -44,12 +44,15 @@ What was there twice:
 - **Under it, the specs, always.** The size, the volume and the weight in every step; the nose and the tail when the window
   is tall enough; the whole readout one press away, in place.
 - **The board and the drawing get the rest.** The second toolbar row is gone, and the right column folds to a 40px strip that
-  still says the size and the volume.
+  still says the size and the volume. The fold is remembered by itself (`use-panel-fold.ts`): the classic sidebar's fold is
+  not a wish for a workspace without tools.
 
 Below 1024px the list is a column of icons and the panel and the specs are in the bottom sheet, in the same order.
 
-While a board is being read and converted the screen says "Opening the board…" (`boardComing` in `App.tsx`). The tabbed layout
-is not put up for that half second; a board that is refused, or kept as it is, does get it.
+While a board is being read and converted the screen says "Opening the board…" (`boardComing` in `App.tsx`,
+`OpeningBoard.tsx`). The tabbed layout is not put up for that half second; a board that is refused, or kept as it is, does get
+it, and so does one whose engine would not load. A first visit also downloads the engine (400 KB), which the screen says when
+the wait is long.
 
 ## Why the specs are there
 

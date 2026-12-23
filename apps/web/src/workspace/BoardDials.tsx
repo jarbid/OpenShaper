@@ -206,8 +206,8 @@ export const OutlinePanel = memo(function OutlinePanel({
           stop={stops.width}
         />
         <Note>
-          The usual tail, fins and rails follow the new size. What you shaped by hand keeps its
-          proportions.
+          Usual choices follow the new size, the rocker and the fins with them. What you shaped by
+          hand keeps its proportions.
         </Note>
       </PanelGroup>
       <SymmetryChoice

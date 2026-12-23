@@ -211,6 +211,29 @@ test.describe('offline editor', () => {
     });
   }
 
+  /**
+   * The engine's code does not arrive on a first visit (a blocked request, a deploy between the page and its
+   * chunks), with no service worker to have it. The app must not wait for it for good: the sample board opens
+   * as the classic board, in the tabbed layout, and the reason is said.
+   */
+  test.describe('without the engine’s code on a first visit', () => {
+    test.use({ serviceWorkers: 'block' });
+
+    test('the classic editor opens and says why', async ({ page }) => {
+      let stopped = 0;
+      await page.route(/\/assets\/nurbs-(core|worker)-[^/?]+\.js/, (route) => {
+        stopped++;
+        return route.abort();
+      });
+      await page.goto(APP);
+      await expect(page.getByRole('group', { name: 'Views' })).toBeVisible({ timeout: 20_000 });
+      await expect(page.getByText('Opening the board…')).toHaveCount(0);
+      await expect(page.getByText(/so the classic editor is shown/)).toBeVisible();
+      await expect(page.getByText(/^\d+\.\dL$/).first()).toBeVisible();
+      expect(stopped).toBeGreaterThan(0);
+    });
+  });
+
   // Docs are precached deliberately: being unable to read how a feature works is
   // worst precisely when there's no signal. This also pins the URL rewrite —
   // they're emitted as docs/fins/index.html but navigated to as /docs/fins, and

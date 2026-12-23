@@ -25,7 +25,7 @@ import { activeStore, boardStore, railsStore, sectionStore } from './store';
 import { pinClassicEditor } from './test/classic-editor';
 import { drawDecksAsSlabs } from './test/rails-board';
 import { setTier } from './test/viewport';
-import type { SectionId } from './sidebar-sections';
+import { DEFAULT_SIDEBAR_STATE, type SectionId } from './sidebar-sections';
 import { resetSectionEngine } from './use-section-engine';
 import { DEFAULT_VIEW_STATE, saveViewState } from './view-state';
 import { WORKSPACE_ENTRIES } from './workspace/steps';
@@ -432,14 +432,39 @@ describe('the tools of the right column', () => {
     expect(screen.queryByTestId('step-panel')).toBeNull();
     // the size and the volume stay in sight
     expect(column().textContent).toMatch(/\d+\.\d mm × .* · \d+\.\dL/);
-    await waitFor(
-      () => expect(JSON.parse(localStorage.getItem('bs.viewState')!).sidebar.collapsed).toBe(true),
-      { timeout: 3000 },
-    );
+    expect(localStorage.getItem('bs.panelFolded')).toBe('true');
     fireEvent.click(entry('Deck'));
     expect(screen.queryByTestId('step-panel')).toBeNull();
     fireEvent.click(within(column()).getByRole('button', { name: 'Show the panel' }));
     expect(panel().getAttribute('aria-label')).toBe('Deck panel');
+    expect(localStorage.getItem('bs.panelFolded')).toBe('false');
+  });
+
+  it('have nothing of the tabbed layout before them while the first board is opened', async () => {
+    setTier('desktop');
+    // every tabbed layout the page has had on it, from the first render on
+    const tabbed = () => screen.queryByRole('group', { name: 'Views' });
+    let seen = 0;
+    const watch = new MutationObserver(() => (seen += tabbed() ? 1 : 0));
+    watch.observe(document.body, { childList: true, subtree: true });
+    render(<App />);
+    expect(screen.getByText('Opening the board…')).toBeTruthy();
+    expect(tabbed()).toBeNull();
+    await screen.findByRole('navigation', { name: 'Design steps' }, { timeout: 30_000 });
+    watch.disconnect();
+    expect(seen).toBe(0);
+    expect(screen.queryByText('Opening the board…')).toBeNull();
+  });
+
+  it('are there for a person who had the tabbed layout’s sidebar folded', async () => {
+    setTier('desktop');
+    saveViewState({
+      ...DEFAULT_VIEW_STATE,
+      sidebar: { ...DEFAULT_SIDEBAR_STATE, collapsed: true },
+    });
+    await openRailsBoard();
+    expect(panel().getAttribute('aria-label')).toBe('Outline panel');
+    expect(within(column()).getByRole('region', { name: 'Specs' })).toBeTruthy();
   });
 
   it('leave the overlays to the View menu, which has every one', async () => {

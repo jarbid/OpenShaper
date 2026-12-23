@@ -171,12 +171,14 @@ import { useTrace, type TraceView } from './use-trace';
 import { WorkspaceLooks } from './LookControls';
 import { BottomStep } from './workspace/BottomStep';
 import { DeckStep } from './workspace/DeckStep';
+import { OpeningBoard } from './workspace/OpeningBoard';
 import { RailsStep } from './workspace/RailsStep';
 import { RailsWorkspace } from './workspace/RailsWorkspace';
 import { SpecsBox } from './workspace/SpecsBox';
 import { StepPanelSlot } from './workspace/StepPanelSlot';
 import { TailStep } from './workspace/TailStep';
 import { stepById, type StepCurve, type StepId } from './workspace/steps';
+import { usePanelFold } from './workspace/use-panel-fold';
 import { claimPatchesDefault, setWorkspaceStep } from './workspace/use-step';
 import { tidyMenu } from './workspace/view-only';
 import { ViewOnlySpecs } from './workspace/ViewOnlySpecs';
@@ -694,12 +696,7 @@ function AppShell() {
     () => setSheetSnap((snap) => (snap === 'half' || snap === 'full' ? snap : 'half')),
     [],
   );
-  // The workspace's right column folds away as the sidebar does, and is the same choice.
-  const foldPanel = useCallback(
-    (collapsed: boolean) =>
-      setSidebar((s) => (s.collapsed === collapsed ? s : { ...s, collapsed })),
-    [],
-  );
+  const [panelFolded, foldPanel] = usePanelFold();
 
   // Publish the footprint of what is at the bottom of the screen so fixed elements
   // outside this tree (the toast stack, the consent banner) can sit clear of it — and
@@ -2356,7 +2353,7 @@ function AppShell() {
     onAddSectionAt: addSectionAt,
     onScrub: scrubSection,
     // the workspace's panel shows the chosen point, unless it is folded away or in the sheet below lg
-    pointInPanel: workspaceOn && isDesktop && !sidebar.collapsed,
+    pointInPanel: workspaceOn && isDesktop && !panelFolded,
     overlays: overlaysFor(kind),
     onTunniChange: setTunniOverlay,
     ghostSplines: ghostSplinesFor(kind, override?.curve),
@@ -2804,7 +2801,7 @@ function AppShell() {
                   ? `${fmtDimsHeadline(specs.length, specs.maxWidth, specs.thickness, units)} · ${fmtVol(specs.volume)}`
                   : ''
               }
-              folded={sidebar.collapsed}
+              folded={panelFolded}
               onFold={foldPanel}
               buildChoice={`${foamType}, ${glassSchedule} oz`}
               compact={!isDesktop}
@@ -2812,12 +2809,7 @@ function AppShell() {
               onShowPanel={isDesktop ? undefined : showSheet}
             />
           ) : boardComing ? (
-            <p
-              role="status"
-              className="flex h-full items-center justify-center text-sm text-muted-foreground"
-            >
-              Opening the board…
-            </p>
+            <OpeningBoard />
           ) : view === 'quad' ? (
             isDesktop ? (
               <div className="grid h-full grid-cols-2 grid-rows-2 gap-3">{quadPanes}</div>
