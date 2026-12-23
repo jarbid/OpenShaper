@@ -9,4 +9,26 @@ export {
   type CurvesState,
   type CurvesStore,
 } from './curves-store';
-export { APART, moveDeckPoint, moveRockerPoint, type ReadCurve } from './edits';
+export {
+  addPoint,
+  APART,
+  middleThickness,
+  moveDeckPoint,
+  moveRockerPoint,
+  placeForPoint,
+  removePoint,
+  rockerRise,
+  setEndRocker,
+  setPointRise,
+  setThickness,
+  type CurveReader,
+  type ReadCurve,
+} from './edits';
+export {
+  nearestRocker,
+  ROCKER_CHOICES,
+  SAME_HEIGHT,
+  usualRocker,
+  type BoardEnd,
+  type RockerPresetId,
+} from '../rocker-numbers';

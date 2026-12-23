@@ -4,9 +4,17 @@
  * nothing changes. What a curve is between its points is the engine's to say, so whoever edits hands its reader in.
  */
 import type { CurvePoint, CurvePoints, CurvesBoard } from '@openshaper/board2/core';
+import { ROCKER_LEAST, ROCKER_SHARE, THICKNESS_RANGE, type BoardEnd } from '../rocker-numbers';
 
 /** The curve through `points` on a board of this length: its value at a place along the board, 0 to 1. */
 export type ReadCurve = (points: CurvePoints, length: number) => (at: number) => number;
+
+/** What an edit asks of the engine. */
+export interface CurveReader {
+  readonly read: ReadCurve;
+  /** The lowest place of a curve and its height there. */
+  readonly lowest: (points: CurvePoints, length: number) => CurvePoint;
+}
 
 /** The least room a dragged point leaves its neighbours, cm. The engine needs far less; a finger does not. */
 export const APART = 1;
@@ -68,4 +76,151 @@ export function moveDeckPoint(board: CurvesBoard, i: number, height: number): Cu
   const was = board.deck[i];
   if (!was || was[1] === height) return board;
   return { ...board, deck: withPoint(board.deck, i, [was[0], height]) };
+}
+
+const hold = (v: number, { min, max }: { readonly min: number; readonly max: number }): number =>
+  Math.min(max, Math.max(min, v));
+
+/** The height of an end of the board over its lowest point, cm. */
+export function rockerRise({ rocker, length }: CurvesBoard, end: BoardEnd, r: CurveReader): number {
+  return rocker.at(end === 'nose' ? -1 : 0)![1] - r.lowest(rocker, length)[1];
+}
+
+/** A height over the lowest point is found to a thousandth of a millimetre (cm). */
+const RISE_FOUND = 1e-4;
+const TRIES = 8;
+
+/**
+ * The board with point `i` of the rocker `rise` cm over the board's lowest point, where it stands along the board. The
+ * lowest point may move with it, so its height is put right until the two are that far apart.
+ */
+export function setPointRise(
+  board: CurvesBoard,
+  i: number,
+  rise: number,
+  r: CurveReader,
+): CurvesBoard {
+  const was = board.rocker[i];
+  if (!was || !Number.isFinite(rise)) return board;
+  const { length } = board;
+  let height = was[1];
+  for (let k = 0; k < TRIES; k++) {
+    const low = r.lowest(withPoint(board.rocker, i, [was[0], height]), length)[1];
+    const off = Math.max(0, rise) - (height - low);
+    if (Math.abs(off) <= RISE_FOUND) break;
+    height += off;
+  }
+  return moveRockerPoint(board, i, [was[0], height], r.read);
+}
+
+/**
+ * The board with an end `rise` cm over its lowest point, held to the dial's range, and the deck carried along: each
+ * point between the lowest place and that end goes up by a share of its height, which grows from none at the lowest
+ * place to all of it at the end. So the middle of the board, its lowest place and the other end stay, and the end keeps
+ * its own curve. The curve through the moved points gives a little beside the lowest place (0.7 mm at most on the
+ * starting boards' usual rockers), so the amount is put right until the height is the one asked for. The board itself where the end is flat: there is no curve to scale.
+ */
+export function setEndRocker(
+  board: CurvesBoard,
+  end: BoardEnd,
+  rise: number,
+  r: CurveReader,
+): CurvesBoard {
+  const { rocker, deck, length } = board;
+  const was = rockerRise(board, end, r);
+  if (!Number.isFinite(rise) || !(was > ROCKER_LEAST)) return board;
+  const share = ROCKER_SHARE[end];
+  const to = hold(rise, {
+    min: Math.min(was, share.min * length),
+    max: Math.max(was, share.max * length),
+  });
+  if (Math.abs(to - was) <= RISE_FOUND) return board;
+  const [low, base] = r.lowest(rocker, length);
+  const run = (end === 'nose' ? 1 : 0) - low;
+  const old = r.read(rocker, length);
+  const lift = (at: number): number => {
+    const way = (at - low) / run;
+    return way > 0 ? (old(at) - base) * way : 0;
+  };
+  const lifted = (points: CurvePoints, amount: number): CurvePoints =>
+    points.map(([at, value]) => [at, value + amount * lift(at)] as const);
+  let amount = (to - was) / was;
+  for (let i = 0; i < TRIES; i++) {
+    const off = to - rockerRise({ ...board, rocker: lifted(rocker, amount) }, end, r);
+    if (Math.abs(off) <= RISE_FOUND) break;
+    amount += off / was;
+  }
+  const next = { ...board, rocker: lifted(rocker, amount) };
+  // the deck stands over the new curve as it stood over the old one, at its own points too
+  const bottom = r.read(next.rocker, length);
+  return { ...next, deck: deck.map(([at, z]) => [at, bottom(at) + z - old(at)] as const) };
+}
+
+/** How thick the board is at its middle, cm: the number the specs give. */
+export function middleThickness({ rocker, deck, length }: CurvesBoard, r: CurveReader): number {
+  return r.read(deck, length)(0.5) - r.read(rocker, length)(0.5);
+}
+
+/** The board `thickness` cm thick at its middle, held to the dial's range, and every other place by the same share. */
+export function setThickness(board: CurvesBoard, thickness: number, r: CurveReader): CurvesBoard {
+  const { rocker, deck, length } = board;
+  const was = middleThickness(board, r);
+  if (!Number.isFinite(thickness) || !(was > 0)) return board;
+  const to = hold(thickness, {
+    min: Math.min(was, THICKNESS_RANGE.min),
+    max: Math.max(was, THICKNESS_RANGE.max),
+  });
+  if (to === was) return board;
+  const bottom = r.read(rocker, length);
+  return {
+    ...board,
+    deck: deck.map(([at, z]) => [at, bottom(at) + ((z - bottom(at)) * to) / was] as const),
+  };
+}
+
+/** Whether there is room for one more point at `at`. */
+const roomAt = (points: CurvePoints, at: number, length: number): boolean =>
+  points.every((p) => Math.abs(p[0] - at) * length >= APART);
+
+/** `points` with one more at `at`, on the curve, or as they are where one is that near already. */
+function withOneMore(points: CurvePoints, at: number, length: number, read: ReadCurve) {
+  if (!roomAt(points, at, length)) return points;
+  return [...points, [at, read(points, length)(at)] as const].sort((a, b) => a[0] - b[0]);
+}
+
+/**
+ * The board with one more point at `at` on the rocker, and one on the deck over it, so that the two go on bending as
+ * one. They lie on their curves, which stay as they are. The board itself where the rocker has no room for one.
+ */
+export function addPoint(board: CurvesBoard, at: number, { read }: CurveReader): CurvesBoard {
+  const { rocker, deck, length } = board;
+  if (!(at > 0 && at < 1) || !roomAt(rocker, at, length)) return board;
+  return {
+    ...board,
+    rocker: withOneMore(rocker, at, length, read),
+    deck: withOneMore(deck, at, length, read),
+  };
+}
+
+/** Where along the board one more point goes: halfway to the next point from point `i`, or in the widest gap. */
+export function placeForPoint({ rocker }: CurvesBoard, i: number | null): number {
+  const gap = (k: number): number => rocker[k + 1]![0] - rocker[k]![0];
+  const gaps = rocker.slice(1).map((_, k) => k);
+  const k =
+    i === null
+      ? gaps.reduce((best, g) => (gap(g) > gap(best) ? g : best))
+      : Math.min(i, rocker.length - 2);
+  return rocker[k]![0] + gap(k) / 2;
+}
+
+/** The board without the rocker's point `i`, nor the deck's over it. The two ends stay. */
+export function removePoint(board: CurvesBoard, i: number): CurvesBoard {
+  const { rocker, deck } = board;
+  if (!(i > 0 && i < rocker.length - 1)) return board;
+  const at = rocker[i]![0];
+  return {
+    ...board,
+    rocker: rocker.filter((_, k) => k !== i),
+    deck: deck.filter((p) => p[0] !== at),
+  };
 }

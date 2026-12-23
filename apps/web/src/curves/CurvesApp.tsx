@@ -16,14 +16,7 @@ import { lazy, memo, Suspense, useCallback, useEffect, useMemo, useState } from 
 import { useStore } from 'zustand';
 import { AnalysisLegend } from '../AnalysisLegend';
 import { Brandmark } from '../components/marks';
-import {
-  fmtLen,
-  fmtVol,
-  lengthUnitByKey,
-  NO_VALUE,
-  DEFAULT_LENGTH_UNIT,
-  type LengthUnit,
-} from '../format';
+import { lengthUnitByKey, NO_VALUE, DEFAULT_LENGTH_UNIT, type LengthUnit } from '../format';
 import { LookMenu } from '../LookControls';
 import type { LookAvailability } from '../look';
 import { localizeLengths } from '../nurbs-text';
@@ -37,8 +30,9 @@ import { SplitPane } from '../workspace/SplitPane';
 import { StepPanel } from '../workspace/StepPanel';
 import { DESIGN_STEPS } from '../workspace/steps';
 import { spawnCurvesWorker, type SpawnCurvesWorker } from './drawer';
-import { lowestOf, readCurve, STARTERS } from './engine';
-import { pointValue, sideBounds, thicknessAt, type SidePoint } from './side-view';
+import { READER, STARTERS } from './engine';
+import { nudgeStep, RockerPanel } from './RockerPanel';
+import { isInner, rockerIndex, sideBounds, type SideCurve, type SidePoint } from './side-view';
 import { SideView } from './SideView';
 import { timeThisComputer, type DragTimes } from './timed-drag';
 import { useCurvesSurface, type CurvesView } from './use-curves-surface';
@@ -200,45 +194,13 @@ function Speed({
   );
 }
 
-/** What the board is now: the numbers of the side view as they are dragged, and the volume of the last board let go of. */
-function Numbers({
-  store,
-  view,
-  chosen,
-  units,
-}: {
-  store: CurvesStore;
-  view: CurvesView;
-  chosen: SidePoint | null;
-  units: LengthUnit;
-}) {
-  const board = useStore(store, (s) => s.board);
-  const editing = useStore(store, (s) => s.editing);
-  const { length, rocker } = board;
-  const low = lowestOf(rocker, length);
-  const point = chosen && board[chosen.curve][chosen.i];
-  return (
-    <div className="flex flex-col gap-1 text-sm" data-testid="curves-numbers">
-      {chosen && point ? (
-        <div className="mb-2 flex flex-col gap-1 rounded-md border border-border p-2">
-          <SpecRow
-            label={chosen.curve === 'rocker' ? 'Rocker here' : 'Thickness here'}
-            value={fmtLen(pointValue(board, chosen), units)}
-          />
-          <SpecRow label="From the tail" value={fmtLen(point[0] * length, units)} />
-        </div>
-      ) : null}
-      <SpecRow label="Nose rocker" value={fmtLen(rocker.at(-1)![1] - low, units)} />
-      <SpecRow label="Tail rocker" value={fmtLen(rocker[0]![1] - low, units)} />
-      <SpecRow label="Thickness, middle" value={fmtLen(thicknessAt(board, 0.5), units)} />
-      <SpecRow label="Length" value={fmtLen(length, units)} />
-      <SpecRow label="Width" value={view.width === null ? NO_VALUE : fmtLen(view.width, units)} />
-      <div className={cn(editing && 'opacity-50')}>
-        <SpecRow label="Volume" value={view.volume === null ? NO_VALUE : fmtVol(view.volume)} />
-      </div>
-    </div>
-  );
-}
+/** The arrow keys, and how each moves a point: along the board, and up. */
+const ARROWS: Readonly<Record<string, readonly [along: number, up: number]>> = {
+  ArrowLeft: [-1, 0],
+  ArrowRight: [1, 0],
+  ArrowUp: [0, 1],
+  ArrowDown: [0, -1],
+};
 
 export interface CurvesAppProps {
   /** Tests give an engine without a worker. */
@@ -246,14 +208,38 @@ export interface CurvesAppProps {
 }
 
 export function CurvesApp({ spawn = spawnCurvesWorker }: CurvesAppProps) {
-  const [store] = useState(() => createCurvesStore(STARTERS[0]!, readCurve));
+  const [store] = useState(() => createCurvesStore(STARTERS[0]!, READER));
   const [settings, setSettings] = useState<View3DSettings>({
     ...DEFAULT_VIEW_3D,
     analysis: 'patches',
   });
   const [unitKey, setUnitKey] = useState(() => readRaw('bs.lengthUnit') ?? DEFAULT_LENGTH_UNIT.key);
   const units = lengthUnitByKey(unitKey);
-  const [chosen, setChosen] = useState<SidePoint | null>(null);
+  const [comb, setComb] = useState(false);
+  // a point is known by its number, so it is chosen only while the curves have as many as when it was
+  const [pick, setPick] = useState<{ point: SidePoint; of: number } | null>(null);
+  const count = useStore(store, (s) => s.board.rocker.length);
+  const chosen = pick?.of === count ? pick.point : null;
+  const choose = useCallback(
+    (point: SidePoint | null) =>
+      setPick(point && { point, of: store.getState().board.rocker.length }),
+    [store],
+  );
+  const add = useCallback(
+    (curve: SideCurve, at: number) => {
+      const before = store.getState().board;
+      store.getState().addPoint(at);
+      const { board } = store.getState();
+      if (board !== before) choose({ curve, i: board[curve].findIndex((p) => p[0] === at) });
+    },
+    [store, choose],
+  );
+  const remove = useCallback(() => {
+    const { board, removePoint, editing } = store.getState();
+    if (!chosen || editing || !isInner(board, chosen)) return;
+    removePoint(rockerIndex(board, chosen)!);
+    setPick(null);
+  }, [store, chosen]);
   const viewOnly = useViewOnlyLayout();
   const isDesktop = useIsDesktop();
   const view = useCurvesSurface(store, BY_CURVATURE.has(settings.analysis), spawn);
@@ -269,26 +255,58 @@ export function CurvesApp({ spawn = spawnCurvesWorker }: CurvesAppProps) {
   const open = (to: string) => {
     const starter = STARTERS.find((s) => s.name === to);
     if (!starter) return;
-    setChosen(null);
+    setPick(null);
     store.getState().open(starter.name, starter.board);
   };
 
   useEffect(() => {
     if (viewOnly) return;
+    // a held arrow key is one undo step
+    let nudging = false;
+    const stop = () => {
+      if (nudging) store.getState().endEdit();
+      nudging = false;
+    };
     const onKey = (e: KeyboardEvent) => {
-      const typing = isTextEntry(e.target as HTMLElement | null);
-      const { undo, redo, editing } = store.getState();
-      for (const s of SHORTCUTS) {
-        const act = s.id === 'undo' ? undo : s.id === 'redo' || s.id === 'redo-alt' ? redo : null;
-        if (!act || !matches(s, e, typing, typing)) continue;
+      const target = e.target as HTMLElement | null;
+      const inField = target !== null && ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName);
+      const { board, undo, redo, editing, beginEdit, moveRocker, moveDeck } = store.getState();
+      const step = ARROWS[e.key];
+      const point = chosen && board[chosen.curve][chosen.i];
+      if (step && point && !inField && !e.ctrlKey && !e.metaKey && !e.altKey) {
         e.preventDefault();
-        if (!editing) act();
+        if (editing && !nudging) return;
+        if (!nudging) beginEdit();
+        nudging = true;
+        const by = nudgeStep(units, e.shiftKey);
+        const height = point[1] + step[1] * by;
+        if (chosen.curve === 'rocker')
+          moveRocker(chosen.i, [point[0] + (step[0] * by) / board.length, height]);
+        else moveDeck(chosen.i, height);
         return;
       }
+      const acts: Partial<Record<string, () => void>> = {
+        undo,
+        redo,
+        'redo-alt': redo,
+        'delete-point': chosen ? remove : undefined,
+      };
+      const hit = SHORTCUTS.find((s) => acts[s.id] && matches(s, e, inField, isTextEntry(target)));
+      if (!hit) return;
+      e.preventDefault();
+      if (!editing) acts[hit.id]!();
     };
+    const onKeyUp = (e: KeyboardEvent) => e.key in ARROWS && stop();
     window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [store, viewOnly]);
+    window.addEventListener('keyup', onKeyUp);
+    window.addEventListener('blur', stop);
+    return () => {
+      stop();
+      window.removeEventListener('keydown', onKey);
+      window.removeEventListener('keyup', onKeyUp);
+      window.removeEventListener('blur', stop);
+    };
+  }, [store, viewOnly, chosen, units, remove]);
 
   const said = view.refused
     ? `This cannot be built. ${localizeLengths(view.refused, units)} Let go here and the board goes back to how it was.`
@@ -301,7 +319,9 @@ export function CurvesApp({ spawn = spawnCurvesWorker }: CurvesAppProps) {
       <ViewPaneHeader className="flex items-center justify-between gap-3">
         <PanelTitle>Rocker and foil</PanelTitle>
         <span className="truncate text-xs text-muted-foreground">
-          {viewOnly ? 'Tail on the left' : 'Drag the points. Tail on the left.'}
+          {viewOnly
+            ? 'Tail on the left'
+            : 'Drag a point, or double-click a line to add one. Tail on the left.'}
         </span>
       </ViewPaneHeader>
       <PanelBody className="relative min-h-0 flex-1 p-0">
@@ -310,7 +330,9 @@ export function CurvesApp({ spawn = spawnCurvesWorker }: CurvesAppProps) {
           units={units}
           editable={!viewOnly}
           chosen={chosen}
-          onChoose={setChosen}
+          comb={comb ? (chosen?.curve ?? 'rocker') : null}
+          onChoose={choose}
+          onAdd={add}
         />
         <p
           role="status"
@@ -400,12 +422,21 @@ export function CurvesApp({ spawn = spawnCurvesWorker }: CurvesAppProps) {
         {!viewOnly && (
           <aside aria-label="Board panels" className="flex min-h-0 w-72 shrink-0 flex-col">
             <StepPanel name="Rocker and foil">
+              <RockerPanel
+                store={store}
+                view={view}
+                chosen={chosen}
+                comb={comb}
+                units={units}
+                onAdd={add}
+                onRemove={remove}
+                onComb={setComb}
+              />
               <p className="text-xs text-muted-foreground">
-                The blue line is the rocker. Pull a point and the board bends, as thick as it was.
-                The white line is the deck: pull a point up or down for a thicker or thinner board
-                there. Zoom in to reach the deck’s points where the board is thin.
+                On the drawing, the blue line is the rocker: pull a point and the board bends, as
+                thick as it was. The white line is the deck: pull a point for a thicker or thinner
+                board there. Zoom in to reach its points where the board is thin.
               </p>
-              <Numbers store={store} view={view} chosen={chosen} units={units} />
               <Speed store={store} last={view.times} spawn={spawn} />
             </StepPanel>
           </aside>

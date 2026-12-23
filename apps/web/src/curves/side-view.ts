@@ -8,13 +8,14 @@ import {
   clear,
   defaultStyle,
   drawGrid,
+  screenToWorld,
   worldToScreen,
   type Bounds,
   type ScreenPoint,
   type Viewport,
 } from '@openshaper/render2d';
 import { fmtLen, type LengthUnit } from '../format';
-import { lowestOf, readCurve } from './engine';
+import { bendCurve, lowestOf, readCurve } from './engine';
 
 /** The curves the side view edits (docs/design/engine-requirements.md): along the stringer, and nothing across the board. */
 export type SideCurve = 'rocker' | 'deck';
@@ -27,6 +28,19 @@ export interface SidePoint {
 
 export const samePoint = (a: SidePoint | null, b: SidePoint | null): boolean =>
   a?.curve === b?.curve && a?.i === b?.i;
+
+/** The rocker's point a chosen point stands on: itself, or the one under a deck point; null where there is none. */
+export function rockerIndex(board: CurvesBoard, { curve, i }: SidePoint): number | null {
+  if (curve === 'rocker') return i;
+  const k = board.rocker.findIndex((p) => p[0] === board.deck[i]?.[0]);
+  return k < 0 ? null : k;
+}
+
+/** Whether a point can go: it is over a rocker point that is not an end of the board. */
+export function isInner(board: CurvesBoard, point: SidePoint): boolean {
+  const k = rockerIndex(board, point);
+  return k !== null && k > 0 && k < board.rocker.length - 1;
+}
 
 const CURVES: readonly SideCurve[] = ['rocker', 'deck'];
 /** The spacing of the places a line is drawn through, px. */
@@ -69,6 +83,23 @@ const TOGETHER = 9;
 const hidden = (deck: ScreenPoint, rocker: readonly ScreenPoint[]): boolean =>
   rocker.some((p) => Math.hypot(p.x - deck.x, p.y - deck.y) < TOGETHER);
 
+/** Where along the board, 0 to 1, a pointer on one of the two lines is, and which; null within `reach` px of neither. */
+export function lineAt(
+  board: CurvesBoard,
+  vp: Viewport,
+  at: ScreenPoint,
+  reach: number,
+): { readonly curve: SideCurve; readonly at: number } | null {
+  const share = screenToWorld(vp, at).x / board.length;
+  if (!(share > 0 && share < 1)) return null;
+  const off = (curve: SideCurve): number => {
+    const y = readCurve(board[curve], board.length)(share);
+    return Math.abs(worldToScreen(vp, { x: share * board.length, y }).y - at.y);
+  };
+  const curve = off('deck') < off('rocker') ? 'deck' : 'rocker';
+  return off(curve) <= reach ? { curve, at: share } : null;
+}
+
 /** How thick the board is along the stringer at a place, cm. */
 export function thicknessAt({ rocker, deck, length }: CurvesBoard, at: number): number {
   return readCurve(deck, length)(at) - readCurve(rocker, length)(at);
@@ -91,10 +122,42 @@ export interface SideScene {
   readonly units: LengthUnit;
   /** The points are drawn: the board can be edited here. */
   readonly editable: boolean;
+  /** The curve whose curvature is drawn as a comb beside it, or null. */
+  readonly comb: SideCurve | null;
+}
+
+/** The spacing of a comb's teeth, px. */
+const TOOTH = 7;
+/** A comb's tooth is this much of the board's length squared times the curvature: in proportion on any board, at any zoom. */
+const COMB = 0.03;
+const COMB_COLOUR = 'rgba(249,168,96,0.75)';
+
+/**
+ * The curvature comb: a tooth square to the curve at every place, as long as the curve bends there, on the outside of
+ * the bend. A fair curve's teeth end on a smooth line; a bump, a flat or a kink stands out. A curve that bends the
+ * other way has its teeth on the other side.
+ */
+export function combTeeth(
+  board: CurvesBoard,
+  curve: SideCurve,
+  vp: Viewport,
+): readonly (readonly [ScreenPoint, ScreenPoint])[] {
+  const { length } = board;
+  const [read, bend] = [readCurve(board[curve], length), bendCurve(board[curve], length)];
+  const n = Math.max(2, Math.ceil((length * vp.scale) / TOOTH));
+  return Array.from({ length: n + 1 }, (_, k) => {
+    const [x, y] = [(k / n) * length, read(k / n)];
+    const { slope, curvature } = bend(k / n);
+    const tooth = (COMB * length * length * curvature) / Math.hypot(1, slope);
+    return [
+      worldToScreen(vp, { x, y }),
+      worldToScreen(vp, { x: x + tooth * slope, y: y - tooth }),
+    ] as const;
+  });
 }
 
 export function drawSideView(ctx: CanvasRenderingContext2D, s: SideScene): void {
-  const { board, vp, width, height, chosen, units, editable } = s;
+  const { board, vp, width, height, chosen, units, editable, comb } = s;
   const { length } = board;
   clear(ctx, width, height);
   drawGrid(ctx, vp, width, height);
@@ -114,6 +177,18 @@ export function drawSideView(ctx: CanvasRenderingContext2D, s: SideScene): void 
   ctx.closePath();
   ctx.fillStyle = FILL;
   ctx.fill();
+  if (comb) {
+    const teeth = combTeeth(board, comb, vp);
+    ctx.beginPath();
+    for (const [a, b] of teeth) {
+      ctx.moveTo(a.x, a.y);
+      ctx.lineTo(b.x, b.y);
+    }
+    trace(teeth.map((t) => t[1]));
+    ctx.strokeStyle = COMB_COLOUR;
+    ctx.lineWidth = 1;
+    ctx.stroke();
+  }
   ctx.lineWidth = defaultStyle.curveWidth;
   for (const [points, colour] of [
     [deck, DECK_COLOUR],

@@ -1,14 +1,38 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-import { alongBoard, readerOf } from '@openshaper/board2/core/curve';
+import { alongBoard, rangeOf, readerOf } from '@openshaper/board2/core/curve';
 import { buildCurves } from '@openshaper/board2/core';
 import { STARTERS } from '@openshaper/board2/starters';
 import { describe, expect, it } from 'vitest';
-import { APART, createCurvesStore, moveDeckPoint, moveRockerPoint, type ReadCurve } from './index';
+import {
+  addPoint,
+  APART,
+  createCurvesStore,
+  middleThickness,
+  moveDeckPoint,
+  moveRockerPoint,
+  placeForPoint,
+  removePoint,
+  ROCKER_CHOICES,
+  rockerRise,
+  setEndRocker,
+  setPointRise,
+  setThickness,
+  usualRocker,
+  type CurveReader,
+  type ReadCurve,
+} from './index';
 
 const read: ReadCurve = (points, length) => {
   const at = readerOf(alongBoard(points, length));
   const d = new Float64Array(3);
   return (t) => (at(t * length, d), d[0]!);
+};
+const reader: CurveReader = {
+  read,
+  lowest: (points, length) => {
+    const { least } = rangeOf(alongBoard(points, length));
+    return [least[0] / length, least[1]];
+  },
 };
 const first = STARTERS[0]!;
 const { board } = first;
@@ -53,6 +77,18 @@ describe('a rocker point', () => {
     expect(moveRockerPoint(board, 6, [0.3, 5], read).rocker[6]).toEqual([1, 5]);
   });
 
+  it.each([0, 2, 3, 6])(
+    'point %i typed at a height over the lowest point is at that height',
+    (i) => {
+      for (const rise of [1, 9]) {
+        const next = setPointRise(board, i, rise, reader);
+        const low = reader.lowest(next.rocker, next.length)[1];
+        expect(next.rocker[i]![1] - low).toBeCloseTo(rise, 2);
+        expect(apart(thickness(next), thickness(board))).toBeLessThan(1e-9);
+      }
+    },
+  );
+
   it('put where it is gives the same board', () => {
     expect(moveRockerPoint(board, 2, board.rocker[2]!, read)).toBe(board);
     expect(moveDeckPoint(board, 2, board.deck[2]![1])).toBe(board);
@@ -65,11 +101,130 @@ it('a deck point moves the deck and nothing else', () => {
   expect({ ...next, deck: board.deck }).toEqual(board);
 });
 
+describe.each(STARTERS)('the rocker dials on the $name', ({ board }) => {
+  const [, base] = reader.lowest(board.rocker, board.length);
+  const curve = (b: typeof board) => PLACES.map(read(b.rocker, b.length));
+
+  it.each(['nose', 'tail'] as const)(
+    'every usual %s rocker is that height, keeps the thickness, the lowest place and the other end, and builds',
+    (end) => {
+      for (const { id } of ROCKER_CHOICES[end]) {
+        const rise = usualRocker(end, id, board.length);
+        const next = setEndRocker(board, end, rise, reader);
+        expect(rockerRise(next, end, reader)).toBeCloseTo(rise, 3);
+        expect(apart(thickness(next), thickness(board))).toBeLessThan(1e-9);
+        const now = reader.lowest(next.rocker, next.length);
+        // the curve gives a little beside the lowest place: 0.7 mm at most, the Longboard's nose at its lowest
+        expect(Math.abs(now[1] - base)).toBeLessThan(0.1);
+        const other = end === 'nose' ? 'tail' : 'nose';
+        const moved = rockerRise(next, other, reader) - rockerRise(board, other, reader);
+        expect(Math.abs(moved)).toBeLessThan(0.1);
+        // no hump: from the lowest place the rocker only rises, both ways
+        const z = curve(next);
+        PLACES.forEach((at, k) => {
+          if (k === 0 || Math.abs(at - now[0]) < 0.02) return;
+          const [a, b] = [z[k - 1]!, z[k]!];
+          expect(at > now[0] ? b - a : a - b).toBeGreaterThan(0);
+        });
+        const built = buildCurves(next);
+        expect(built.ok, built.ok ? '' : built.message).toBe(true);
+        // the same choice again changes nothing
+        expect(setEndRocker(next, end, rise, reader)).toBe(next);
+      }
+    },
+  );
+
+  it('is held to its range, and so is the thickness', () => {
+    expect(rockerRise(setEndRocker(board, 'nose', 99, reader), 'nose', reader)).toBeCloseTo(
+      0.12 * board.length,
+      3,
+    );
+    expect(setEndRocker(board, 'nose', NaN, reader)).toBe(board);
+    expect(middleThickness(setThickness(board, 99, reader), reader)).toBeCloseTo(12, 9);
+  });
+
+  it('a thickness is the thickness at the middle, and every place by the same share', () => {
+    const was = middleThickness(board, reader);
+    for (const to of [0.8 * was, 1.25 * was]) {
+      const next = setThickness(board, to, reader);
+      expect(next.rocker).toBe(board.rocker);
+      const share = thickness(board).map((t) => (t * to) / was);
+      expect(apart(thickness(next), share)).toBeLessThan(1e-9);
+      const built = buildCurves(next);
+      expect(built.ok, built.ok ? '' : built.message).toBe(true);
+    }
+  });
+
+  it('a point added anywhere changes neither curve, and is taken off again with the deck’s over it', () => {
+    // in every gap, the first and the last included, off its middle
+    for (const [k, [from]] of board.rocker.slice(0, -1).entries()) {
+      const at = from + 0.4 * (board.rocker[k + 1]![0] - from);
+      const next = addPoint(board, at, reader);
+      expect(next.rocker).toHaveLength(board.rocker.length + 1);
+      expect(next.deck.map((p) => p[0])).toEqual(next.rocker.map((p) => p[0]));
+      expect(apart(curve(next), curve(board))).toBeLessThan(1e-9);
+      expect(apart(thickness(next), thickness(board))).toBeLessThan(1e-9);
+      const i = next.rocker.findIndex((p) => p[0] === at);
+      expect(removePoint(next, i)).toEqual(board);
+    }
+  });
+});
+
+describe('adding and deleting', () => {
+  it('no point goes on top of another, nor off the board, and the two ends stay', () => {
+    const at = board.rocker[2]![0];
+    expect(addPoint(board, at + APART / board.length / 2, reader)).toBe(board);
+    expect(addPoint(board, 0, reader)).toBe(board);
+    expect(addPoint(board, 1.2, reader)).toBe(board);
+    expect(removePoint(board, 0)).toBe(board);
+    expect(removePoint(board, board.rocker.length - 1)).toBe(board);
+  });
+
+  it('halfway to the next point, before the last from the last, or in the widest gap', () => {
+    const at = board.rocker.map((p) => p[0]);
+    expect(placeForPoint(board, 1)).toBeCloseTo((at[1]! + at[2]!) / 2, 12);
+    expect(placeForPoint(board, 6)).toBeCloseTo((at[5]! + at[6]!) / 2, 12);
+    const widest = Math.max(...at.slice(1).map((v, k) => v - at[k]!));
+    const place = placeForPoint(board, null);
+    const after = at.findIndex((v) => v > place);
+    expect(at[after]! - at[after - 1]!).toBe(widest);
+  });
+
+  it('down to the two ends the board stays a board of curves', () => {
+    let b = board;
+    while (b.rocker.length > 2) b = removePoint(b, 1);
+    expect(b.rocker).toEqual([board.rocker[0], board.rocker.at(-1)]);
+    // flat from end to end: nothing to scale, so the dial leaves it
+    const flat = {
+      ...b,
+      rocker: [
+        [0, 1],
+        [1, 1],
+      ] as const,
+    };
+    expect(setEndRocker(flat, 'nose', 12, reader)).toBe(flat);
+  });
+});
+
 describe('the store', () => {
+  it('names the step after the choice', () => {
+    const store = createCurvesStore(first, reader);
+    store.getState().chooseRocker('tail', 'high');
+    store.getState().setThickness(6.5);
+    store.getState().addPoint(0.4);
+    store.getState().removePoint(1);
+    expect(store.getState().past.map((s) => s.label)).toEqual([
+      'Tail rocker: High',
+      'Thickness',
+      'Add point',
+      'Delete point',
+    ]);
+  });
+
   const at = board.rocker[0]![0];
 
   it('makes one step of a drag, each move from where the drag began', () => {
-    const store = createCurvesStore(first, read);
+    const store = createCurvesStore(first, reader);
     store.getState().beginEdit();
     for (const z of [7, 8, 9]) store.getState().moveRocker(0, [at, z]);
     store.getState().endEdit();
@@ -82,7 +237,7 @@ describe('the store', () => {
   });
 
   it('takes a refused board back and leaves no step of it', () => {
-    const store = createCurvesStore(first, read);
+    const store = createCurvesStore(first, reader);
     store.getState().moveDeck(3, 7);
     const good = store.getState().board;
     store.getState().moveDeck(3, -7);
@@ -95,7 +250,7 @@ describe('the store', () => {
   });
 
   it('leaves the board alone when the answer is about one that is gone, or a drag has begun', () => {
-    const store = createCurvesStore(first, read);
+    const store = createCurvesStore(first, reader);
     store.getState().moveDeck(3, -7);
     const bad = store.getState().board;
     store.getState().beginEdit();
@@ -109,7 +264,7 @@ describe('the store', () => {
   });
 
   it('opens another board as a step', () => {
-    const store = createCurvesStore(first, read);
+    const store = createCurvesStore(first, reader);
     const other = STARTERS[2]!;
     store.getState().open(other.name, other.board);
     expect(store.getState().name).toBe(other.name);

@@ -6,7 +6,7 @@
  */
 import { alongBoard, rangeOf, readerOf } from '@openshaper/board2/core/curve';
 import type { CurvePoints } from '@openshaper/board2/core';
-import type { ReadCurve } from '@openshaper/store/curves';
+import type { CurveReader, ReadCurve } from '@openshaper/store/curves';
 
 export { STARTERS } from '@openshaper/board2/starters';
 
@@ -20,6 +20,26 @@ export const readCurve: ReadCurve = (points, length) => {
   };
 };
 
+/** What the store's edits ask of the engine. */
+export const READER: CurveReader = {
+  read: readCurve,
+  lowest: (points, length) => {
+    const { least } = rangeOf(alongBoard(points, length));
+    return [least[0] / length, least[1]];
+  },
+};
+
 /** The lowest height of a stored curve, wherever along the board it is. */
 export const lowestOf = (points: CurvePoints, length: number): number =>
-  rangeOf(alongBoard(points, length)).least[1];
+  READER.lowest(points, length)[1];
+
+/** The slope of a stored curve and its curvature (1/cm, up is plus) at a place along the board, 0 to 1. */
+export const bendCurve = (points: CurvePoints, length: number) => {
+  const read = readerOf(alongBoard(points, length));
+  const d = new Float64Array(3);
+  return (at: number): { readonly slope: number; readonly curvature: number } => {
+    read(at * length, d);
+    const slope = d[1]!;
+    return { slope, curvature: d[2]! / Math.hypot(1, slope) ** 3 };
+  };
+};

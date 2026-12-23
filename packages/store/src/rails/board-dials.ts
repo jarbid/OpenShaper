@@ -24,8 +24,11 @@
  */
 import type { Chain, ChainKnot, Pair, RailsBoard } from '@openshaper/board2';
 import { RADIUS_TAIL } from '@openshaper/board2/defaults';
+import { ROCKER_LEAST, ROCKER_SHARE, THICKNESS_RANGE, type BoardEnd } from '../rocker-numbers';
 import { chainHeightAt, chainLowest, chainSlopeAt, thicknessAt } from './measure';
 import { CORNER_LISTED_TURN, TIP_RADIUS_MIN, headings, turnBetween } from './tail-shapes';
+
+export { ROCKER_LEAST, ROCKER_SHARE, THICKNESS_RANGE, type BoardEnd };
 
 /** A number a dial sets, cm, and the range it is held to. The range always holds the number the board has. */
 export interface BoardDial {
@@ -33,18 +36,6 @@ export interface BoardDial {
   readonly min: number;
   readonly max: number;
 }
-
-/** The thinnest and the thickest a dial makes a board at its middle, cm: a thin kneeboard to a thick SUP. */
-export const THICKNESS_RANGE = { min: 3, max: 12 } as const;
-
-/** The least and the most rocker a dial gives an end, as a share of the board's length. */
-export const ROCKER_SHARE = {
-  nose: { min: 0.005, max: 0.12 },
-  tail: { min: 0.005, max: 0.07 },
-} as const;
-
-/** The least height (cm) of an end over the lowest point for which there is a curve to scale. */
-export const ROCKER_LEAST = 0.05;
 
 /** The largest radius a dial rounds a pointed or a blunt nose to, cm. A round nose has its own most ({@link noseRadius}). */
 export const NOSE_RADIUS_MAX = 4;
@@ -54,8 +45,6 @@ export const NOSE_RADIUS_MAX = 4;
  * the nose is round, and the panels fold where it turns.
  */
 export const NOSE_ROUND_MIN = 1;
-
-export type BoardEnd = 'nose' | 'tail';
 
 const hold = (v: number, r: { readonly min: number; readonly max: number }): number =>
   Math.min(r.max, Math.max(r.min, v));

@@ -1,17 +1,24 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 /**
- * The side view: the rocker and the deck along the stringer, each through its points. Drag a point; drag beside them to
- * move the drawing; the wheel zooms. It follows the store by itself and paints once a frame, so a drag renders nothing
- * in React.
+ * The side view: the rocker and the deck along the stringer, each through its points. Drag a point; double-click a line
+ * for one more; drag beside them to move the drawing; the wheel zooms. It follows the store by itself and paints once a
+ * frame, so a drag renders nothing in React.
  */
 import type { CurvesStore } from '@openshaper/store/curves';
 import { fitToBounds, pan, reframeForSize, screenToWorld, zoomAt } from '@openshaper/render2d';
 import type { ScreenPoint, Viewport } from '@openshaper/render2d';
 import { Button } from '@openshaper/ui';
-import { memo, useEffect, useRef, type PointerEvent } from 'react';
+import { memo, useEffect, useRef, type MouseEvent, type PointerEvent } from 'react';
 import type { LengthUnit } from '../format';
 import { useElementSize } from '../use-element-size';
-import { drawSideView, pointAt, sideBounds, type SidePoint } from './side-view';
+import {
+  drawSideView,
+  lineAt,
+  pointAt,
+  sideBounds,
+  type SideCurve,
+  type SidePoint,
+} from './side-view';
 
 /** How near a pointer must be to a point to take it, px. */
 const REACH = { mouse: 12, touch: 24 } as const;
@@ -32,13 +39,19 @@ export const SideView = memo(function SideView({
   units,
   editable,
   chosen,
+  comb,
   onChoose,
+  onAdd,
 }: {
   store: CurvesStore;
   units: LengthUnit;
   editable: boolean;
   chosen: SidePoint | null;
+  /** The curve whose curvature is shown, or null. */
+  comb: SideCurve | null;
   onChoose: (point: SidePoint | null) => void;
+  /** One more point on `curve`, at a place along the board, 0 to 1. */
+  onAdd: (curve: SideCurve, at: number) => void;
 }) {
   const box = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -75,13 +88,13 @@ export const SideView = memo(function SideView({
     if (el.height !== h) el.height = h;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     const { board } = store.getState();
-    drawSideView(ctx, { board, vp: viewport(), width, height, chosen, units, editable });
+    drawSideView(ctx, { board, vp: viewport(), width, height, chosen, units, editable, comb });
   };
   const repaint = useRef(() => {
     cancelAnimationFrame(queued.current);
     queued.current = requestAnimationFrame(() => paint.current());
   }).current;
-  useEffect(repaint, [repaint, width, height, chosen, units, editable]);
+  useEffect(repaint, [repaint, width, height, chosen, units, editable, comb]);
   useEffect(() => {
     let { name } = store.getState();
     const stop = store.subscribe((s) => {
@@ -160,6 +173,13 @@ export const SideView = memo(function SideView({
     if (g.point.curve === 'rocker') moveRocker(g.point.i, [(w.x + g.off.x) / board.length, height]);
     else moveDeck(g.point.i, height);
   };
+  const add = (e: MouseEvent<HTMLCanvasElement>) => {
+    const { board } = store.getState();
+    const at = place(e);
+    if (!editable || pointAt(board, viewport(), at, REACH.mouse)) return;
+    const on = lineAt(board, viewport(), at, REACH.mouse);
+    if (on) onAdd(on.curve, on.at);
+  };
   const end = (e: PointerEvent<HTMLCanvasElement>) => {
     const g = gesture.current;
     if (g?.id !== e.pointerId) return;
@@ -175,6 +195,7 @@ export const SideView = memo(function SideView({
         aria-label="Side view of the board: its rocker and its deck along the stringer"
         data-testid="side-view"
         className="absolute inset-0 size-full touch-none"
+        onDoubleClick={add}
         onPointerDown={down}
         onPointerMove={move}
         onPointerUp={end}

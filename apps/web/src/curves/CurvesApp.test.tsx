@@ -6,7 +6,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { draw } from '../workers/nurbs-curves';
 import { CurvesApp } from './CurvesApp';
 import type { SpawnCurvesWorker } from './drawer';
-import { STARTERS } from './engine';
+import { readCurve, STARTERS } from './engine';
 import { sideBounds } from './side-view';
 import { fitToBounds, worldToScreen } from '@openshaper/render2d';
 
@@ -40,6 +40,15 @@ const drag = (curve: 'rocker' | 'deck', i: number, up: number) => {
   return () => fireEvent.pointerUp(canvas, { ...pointer, ...at(curve, i, up) });
 };
 const numbers = () => screen.getByTestId('curves-numbers').textContent;
+/** What a number field of the panel shows. */
+const field = (name: string) => Number(screen.getByLabelText<HTMLInputElement>(name).value);
+const type = (name: string, value: string) => {
+  const input = screen.getByLabelText(name);
+  fireEvent.focus(input);
+  fireEvent.change(input, { target: { value } });
+  fireEvent.keyDown(input, { key: 'Enter' });
+};
+const undoOff = () => screen.getByRole('button', { name: 'Undo' }).hasAttribute('disabled');
 const top = (): number => {
   const z = seen.at(-1)!.surface!.curvature.positions;
   let most = -Infinity;
@@ -72,13 +81,14 @@ it('lifts the nose of the 3D board as its rocker point is dragged, holds the boa
   const release = drag('rocker', board.rocker.length - 1, 3);
   await waitFor(() => expect(top()).toBeCloseTo(was + 3, 0));
   release();
-  await waitFor(() => expect(numbers()).toMatch(/Nose rocker16[34]\.\d mm/));
-  expect(numbers()).toContain('Thickness, middle59.7 mm');
+  // the point chosen by the drag has opened Fine tune
+  await waitFor(() => expect(field('Nose height')).toBeCloseTo(163.8, -1));
+  expect(field('Thickness')).toBe(59.7);
   expect(seen.at(-1)!.surface!.centre).toEqual(centre);
   fireEvent.keyDown(window, { key: 'z', ctrlKey: true });
   await waitFor(() => expect(top()).toBeCloseTo(was, 6));
-  expect(numbers()).toContain('Nose rocker133.8 mm');
-  expect(screen.getByRole('button', { name: 'Undo' }).hasAttribute('disabled')).toBe(true);
+  expect(field('Nose height')).toBe(133.8);
+  expect(undoOff()).toBe(true);
 });
 
 it('says why a board cannot be built, takes it back on letting go, and leaves no step', async () => {
@@ -91,8 +101,8 @@ it('says why a board cannot be built, takes it back on letting go, and leaves no
   await waitFor(() =>
     expect(screen.getByTestId('curves-refusal').textContent).toMatch(/taken back.*deck meets/),
   );
-  expect(numbers()).toContain('Thickness, middle59.7 mm');
-  expect(screen.getByRole('button', { name: 'Undo' }).hasAttribute('disabled')).toBe(true);
+  expect(field('Thickness')).toBe(59.7);
+  expect(undoOff()).toBe(true);
 });
 
 it('opens another starting board, which can be undone', async () => {
@@ -103,10 +113,73 @@ it('opens another starting board, which can be undone', async () => {
   await waitFor(() => expect(numbers()).toContain('27.4L'));
 });
 
+it('puts a usual rocker on the board, and says when the board is not at one', async () => {
+  await open();
+  const nose = () => screen.getByTestId('curves-nose-rocker-note').textContent;
+  expect(screen.getByTestId('curves-nose-rocker-high').getAttribute('aria-pressed')).toBe('true');
+  expect(nose()).toContain('Not at the usual numbers');
+  const was = top();
+  fireEvent.click(screen.getByTestId('curves-nose-rocker-low'));
+  await waitFor(() => expect(top()).toBeLessThan(was - 4));
+  expect(screen.getByTestId('curves-nose-rocker-low').getAttribute('aria-pressed')).toBe('true');
+  expect(nose()).not.toContain('Not at');
+  fireEvent.keyDown(window, { key: 'z', ctrlKey: true });
+  await waitFor(() => expect(top()).toBeCloseTo(was, 6));
+});
+
+it('takes typed numbers: the thickness, an end, and the chosen point', async () => {
+  await open();
+  type('Thickness', '65');
+  await waitFor(() => expect(numbers()).not.toContain('27.4L'));
+  expect(field('Thickness')).toBe(65);
+  drag('rocker', 1, 0)();
+  type('Tail height', '50');
+  expect(field('Tail height')).toBe(50);
+  type('Rocker here', '20');
+  expect(field('Rocker here')).toBe(20);
+  type('From the tail', '500');
+  expect(field('From the tail')).toBe(500);
+  type('From the tail', 'nonsense');
+  expect(field('From the tail')).toBe(500);
+});
+
+it('adds a point that changes nothing, moves it with the arrow keys as one step, and deletes it', async () => {
+  await open();
+  const was = top();
+  fireEvent.click(screen.getByRole('button', { name: 'Fine tune' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Add a point' }));
+  const chosen = () => screen.queryByRole('region', { name: 'Chosen point' });
+  expect(chosen()).not.toBeNull();
+  await waitFor(() => expect(top()).toBeCloseTo(was, 6));
+  const before = field('Rocker here');
+  for (let i = 0; i < 4; i++) fireEvent.keyDown(window, { key: 'ArrowUp' });
+  fireEvent.keyUp(window, { key: 'ArrowUp' });
+  expect(field('Rocker here')).toBeCloseTo(before + 2, 0);
+  fireEvent.keyDown(window, { key: 'z', ctrlKey: true });
+  expect(field('Rocker here')).toBe(before);
+  fireEvent.keyDown(window, { key: 'Delete' });
+  expect(chosen()).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
+  expect(undoOff()).toBe(true);
+});
+
+it('adds a point where the line is double-clicked, and none beside it', async () => {
+  await open();
+  const canvas = screen.getByTestId('side-view');
+  const share = 0.4;
+  const y = readCurve(board.rocker, board.length)(share);
+  const p = worldToScreen(vp, { x: share * board.length, y });
+  fireEvent.doubleClick(canvas, { clientX: p.x, clientY: p.y - 60 });
+  expect(undoOff()).toBe(true);
+  fireEvent.doubleClick(canvas, { clientX: p.x, clientY: p.y });
+  expect(field('From the tail')).toBeCloseTo(share * board.length * 10, 0);
+});
+
 it('stores nothing', async () => {
   await open();
   drag('rocker', 0, 2)();
-  await waitFor(() => expect(numbers()).toMatch(/Tail rocker8[45]\./));
+  await waitFor(() => expect(field('Tail height')).toBeCloseTo(85, 0));
   expect(Object.keys(localStorage)).toEqual([]);
 });
 

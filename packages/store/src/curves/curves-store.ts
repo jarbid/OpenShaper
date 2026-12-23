@@ -10,7 +10,17 @@
 import type { CurvePoint, CurvesBoard } from '@openshaper/board2/core';
 import { createStore, type StoreApi } from 'zustand/vanilla';
 import { createHistory, type HistoryFields } from '../history';
-import { moveDeckPoint, moveRockerPoint, type ReadCurve } from './edits';
+import { ROCKER_CHOICES, usualRocker, type BoardEnd, type RockerPresetId } from '../rocker-numbers';
+import {
+  addPoint,
+  moveDeckPoint,
+  moveRockerPoint,
+  removePoint,
+  setEndRocker,
+  setPointRise,
+  setThickness,
+  type CurveReader,
+} from './edits';
 
 export interface CurvesHistoryEntry {
   readonly board: CurvesBoard;
@@ -29,6 +39,16 @@ export interface CurvesState extends HistoryFields<CurvesHistoryEntry> {
   /** Move a point, the first being 0 at the tail. In a drag every call starts from the board the drag began with. */
   moveRocker(i: number, to: CurvePoint): void;
   moveDeck(i: number, height: number): void;
+  /** A rocker point's height over the board's lowest point, cm. */
+  setPointRise(i: number, rise: number): void;
+  /** An end's height over the lowest point, or its thickness at the middle, cm. */
+  setRocker(end: BoardEnd, rise: number): void;
+  setThickness(thickness: number): void;
+  /** One of the usual rockers at an end. */
+  chooseRocker(end: BoardEnd, id: RockerPresetId): void;
+  /** One more point on the rocker and the deck at a place along the board, 0 to 1, or one less. */
+  addPoint(at: number): void;
+  removePoint(i: number): void;
   beginEdit(): void;
   endEdit(): void;
   undo(): void;
@@ -39,9 +59,11 @@ export interface CurvesState extends HistoryFields<CurvesHistoryEntry> {
 
 export type CurvesStore = StoreApi<CurvesState>;
 
+const NAMES: Readonly<Record<BoardEnd, string>> = { nose: 'Nose rocker', tail: 'Tail rocker' };
+
 export function createCurvesStore(
   first: { readonly name: string; readonly board: CurvesBoard },
-  read: ReadCurve,
+  reader: CurveReader,
 ): CurvesStore {
   return createStore<CurvesState>((set, get) => {
     const history = createHistory<CurvesState, CurvesHistoryEntry>(get, (patch) => set(patch), {
@@ -61,8 +83,21 @@ export function createCurvesStore(
       future: [],
       editing: false,
       open: (name, board) => history.commit({ name, board, refusal: null }, `Open ${name}`),
-      moveRocker: (i, to) => edit((b) => moveRockerPoint(b, i, to, read), 'Move rocker point'),
+      moveRocker: (i, to) =>
+        edit((b) => moveRockerPoint(b, i, to, reader.read), 'Move rocker point'),
       moveDeck: (i, height) => edit((b) => moveDeckPoint(b, i, height), 'Move deck point'),
+      setPointRise: (i, rise) => edit((b) => setPointRise(b, i, rise, reader), 'Move rocker point'),
+      setRocker: (end, rise) => edit((b) => setEndRocker(b, end, rise, reader), NAMES[end]),
+      setThickness: (t) => edit((b) => setThickness(b, t, reader), 'Thickness'),
+      chooseRocker: (end, id) => {
+        const { label } = ROCKER_CHOICES[end].find((c) => c.id === id)!;
+        edit(
+          (b) => setEndRocker(b, end, usualRocker(end, id, b.length), reader),
+          `${NAMES[end]}: ${label}`,
+        );
+      },
+      addPoint: (at) => edit((b) => addPoint(b, at, reader), 'Add point'),
+      removePoint: (i) => edit((b) => removePoint(b, i), 'Delete point'),
       beginEdit: () => {
         if (!get().editing) origin = get().board;
         history.beginEdit();
