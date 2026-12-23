@@ -56,6 +56,10 @@ the wait is long.
 
 ## Why the specs are there
 
+Two of the four places tried, on the same board at the same window size:
+
+![The specs under the panel on the right, and the specs in a strip across the bottom](workspace-panels/specs-place.webp)
+
 The owner asked for a quick test of where they fit best. Four places, drawn in the running app, the area being the board and
 the drawing together (px):
 
