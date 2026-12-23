@@ -156,6 +156,7 @@ import {
   fairnessEnergy,
   makeDofMap,
   prepareFairSolver,
+  prepareInterpolation,
   solveFair,
   solveFairInto,
   solveFairRedataInto,
@@ -464,6 +465,13 @@ function cases(seed: number): Case[] {
     return k % 3 === 0 ? i : k % 3 === 1 ? j : Math.sin(i + j) + 0.1 * rng();
   });
   const fitBu = clampedBasis(2, clampedUniformKnots(2, 4));
+  const fitSites = [
+    { t: 0, order: 0 },
+    { t: 0, order: 1 },
+    { t: 0.6, order: 0 },
+    { t: 1, order: 0 },
+  ] as const;
+  const fitValues = [1, 0, 2, 3];
   const fitBv = clampedBasis(2, clampedUniformKnots(2, 3));
   const fitUV = Float64Array.from({ length: 40 }, () => rng());
   const fitScattered = Float64Array.from({ length: 60 }, () => rng());
@@ -1023,6 +1031,18 @@ function cases(seed: number): Case[] {
       inputs: [fitGrid],
       run: () => interpolateSurface(fitGrid, 5, 4, { degreeV: 2, periodicU: rational }),
       frozen: same,
+    },
+    {
+      name: 'prepareInterpolation',
+      inputs: [fitBu, fitSites, fitValues],
+      run: () => {
+        const it = prepareInterpolation(fitBu, fitSites);
+        return { it, solved: it.solve(fitValues) };
+      },
+      frozen: (r) => {
+        const { it } = r as { it: { sites: unknown } };
+        return [it, it.sites];
+      },
     },
     {
       name: 'approximateCurve',

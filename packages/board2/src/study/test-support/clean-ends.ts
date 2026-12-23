@@ -18,6 +18,7 @@ import type { ProbeBase } from './clean-assemble';
 import { RING_RAIL, runNative } from './clean-native';
 import type { NativeRunOptions } from './clean-native';
 
+export * from '../../clean/faces';
 export * from '../../clean/ring';
 
 /** What {@link runRing} takes: the native run's options, less what the ring sets itself. */

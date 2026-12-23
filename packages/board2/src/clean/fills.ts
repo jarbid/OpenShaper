@@ -55,7 +55,7 @@ import type {
   NurbsSurface,
 } from '@openshaper/geom';
 import { GUARD } from './budget';
-import { joinMirror } from './ring';
+import { joinMirror } from './faces';
 import { LAW_BEND } from './curves';
 
 /** The reach of the plan map's end blends, cm of outline from each fill corner (note, 3.2: about 6 cm). */

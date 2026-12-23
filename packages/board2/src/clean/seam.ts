@@ -3,10 +3,10 @@
 import { createScratch, surfaceEvalInto } from '@openshaper/geom';
 import type { NurbsSurface } from '@openshaper/geom';
 import { CLEAN_BUDGET } from './budget';
-import type { Heights } from './heights';
+import type { PanelOnRing } from './finish';
 
 /** Where the ring's s lands on a fill's edge: (u, w) on the plus side (w <= 1/2). */
-export function footOf(F: Pick<Heights, 'sN' | 'sT'>, s: number): readonly [number, number] {
+export function footOf(F: Pick<PanelOnRing, 'sN' | 'sT'>, s: number): readonly [number, number] {
   if (s < F.sN) return [F.sN, (1 - s / F.sN) / 2];
   if (s > F.sT) return [F.sT, (s - F.sT) / (2 * (1 - F.sT))];
   return [s, 0];
@@ -27,7 +27,7 @@ export interface SeamSample {
 }
 
 /** `F`'s angle to the ring along its foot, over s in [from, 1], outside `cornerZone` of its corners. */
-export function seamSamples(band: NurbsSurface, F: Heights, from = 0): SeamSample[] {
+export function seamSamples(band: NurbsSurface, F: PanelOnRing, from = 0): SeamSample[] {
   const sc = createScratch({ maxDegree: 3, maxDerivs: 1 });
   const a = new Float64Array(9);
   const b = new Float64Array(9);

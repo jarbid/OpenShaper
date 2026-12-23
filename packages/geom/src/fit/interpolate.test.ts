@@ -17,7 +17,10 @@
  *   lines only (both directions);
  * - **periodic**: C^(p−1) across the seam;
  * - **convergence**: the error of interpolating a circle (periodic) and a sine
- *   (clamped) falls as h^(p+1).
+ *   (clamped) falls as h^(p+1);
+ * - **on given knots** (`prepareInterpolation`): the same reproductions with
+ *   slopes and second derivatives among the conditions, a constant to the bit,
+ *   and the order of convergence on knots of very uneven spacing.
  *
  * Tolerances ("scale" = diagonal of the data's bounding box): data `1e-12 ·
  * scale` (an LU solve of a collocation matrix of condition ~10–100 loses at
@@ -40,6 +43,7 @@ import {
   isGeomError,
   makeCurve,
   makeSurface,
+  prepareInterpolation,
   surfacePoint,
 } from '../index';
 import type { Dim, GeomErrorCode, NurbsCurve, Parameterization, PointOf } from '../index';
@@ -594,5 +598,94 @@ describe('interpolateSurface (A9.4)', () => {
     const dup = g.slice();
     for (let l = 0; l < 4; l++) dup.set(dup.subarray(l * 3, l * 3 + 3), (4 + l) * 3); // row 1 = row 0
     expectCode(() => interpolateSurface(dup, 4, 4), 'schoenberg-whitney');
+  });
+});
+
+describe('prepareInterpolation: values and derivatives on given knots', () => {
+  const uneven = [0, 0, 0, 0, 0.01, 0.02, 0.05, 0.3, 0.31, 0.7, 0.95, 1, 1, 1, 1];
+  const basis = clampedBasis(3, uneven);
+  const n = basis.count;
+  const greville = (i: number): number =>
+    (basis.knots[i + 1]! + basis.knots[i + 2]! + basis.knots[i + 3]!) / 3;
+  /** Values at the Greville points, with the end slopes in the place of the second and the second to last. */
+  const slopes = [
+    { t: 0, order: 0 },
+    { t: 0, order: 1 },
+    ...Array.from({ length: n - 4 }, (_, k) => ({ t: greville(k + 2), order: 0 as const })),
+    { t: 1, order: 1 },
+    { t: 1, order: 0 },
+  ] as const;
+
+  it('gives back a function of its own space from its values and derivatives', () => {
+    const rng = mulberry32(41);
+    for (const order of [0, 1, 2] as const) {
+      const sites = slopes.map((q, k) =>
+        q.order === 0 ? q : order === 0 ? { t: greville(k), order } : { t: q.t, order },
+      );
+      const it = prepareInterpolation(basis, sites);
+      for (let trial = 0; trial < 20; trial++) {
+        const points = Float64Array.from({ length: n }, () => 200 * rng() - 100);
+        const c = makeCurve({ dim: 1, basis, points });
+        const got = it.solve(sites.map((q) => curveDerivatives(c, q.t, 2)[q.order] as number));
+        got.forEach((v, k) => expect(Math.abs(v - points[k]!)).toBeLessThanOrEqual(REPRO * 200));
+      }
+    }
+  });
+
+  it('gives a constant back to the bit, and any cubic everywhere', () => {
+    const it = prepareInterpolation(basis, slopes);
+    const flat = it.solve(slopes.map((q) => (q.order === 0 ? 187.3 : 0)));
+    expect([...flat]).toEqual(Array<number>(n).fill(187.3));
+    const f = (t: number): number => 3 - 2 * t + 5 * t * t - 4 * t ** 3;
+    const f1 = (t: number): number => -2 + 10 * t - 12 * t * t;
+    const c = makeCurve({
+      dim: 1,
+      basis,
+      points: it.solve(slopes.map((q) => (q.order === 0 ? f(q.t) : f1(q.t)))),
+    });
+    for (let k = 0; k <= 100; k++)
+      expect(Math.abs((curvePoint(c, k / 100) as number) - f(k / 100))).toBeLessThanOrEqual(REPRO);
+  });
+
+  it('converges at order 4 when every span of uneven knots is halved', () => {
+    const errorOn = (breaks: readonly number[]): number => {
+      const b = clampedBasis(3, [0, 0, 0, ...breaks, 1, 1, 1]);
+      const at = (i: number): number => (b.knots[i + 1]! + b.knots[i + 2]! + b.knots[i + 3]!) / 3;
+      const sites = Array.from({ length: b.count }, (_, i) => ({ t: at(i), order: 0 as const }));
+      const c = makeCurve({
+        dim: 1,
+        basis: b,
+        points: prepareInterpolation(b, sites).solve(sites.map((q) => Math.sin(9 * q.t))),
+      });
+      let worst = 0;
+      for (let k = 0; k <= 4000; k++)
+        worst = Math.max(
+          worst,
+          Math.abs((curvePoint(c, k / 4000) as number) - Math.sin((9 * k) / 4000)),
+        );
+      return worst;
+    };
+    const halved = (k: readonly number[]): number[] =>
+      k.flatMap((a, i) => (i + 1 < k.length ? [a, 0.5 * (a + k[i + 1]!)] : [a]));
+    let breaks = [0, 0.02, 0.05, 0.2, 0.45, 0.5, 0.8, 1];
+    let before = errorOn(breaks);
+    for (let round = 0; round < 4; round++) {
+      breaks = halved(breaks);
+      const now = errorOn(breaks);
+      if (round > 0) expect(Math.log2(before / now)).toBeGreaterThan(3.7);
+      before = now;
+    }
+  });
+
+  it('refuses what it cannot solve', () => {
+    expectCode(() => prepareInterpolation(basis, slopes.slice(1)), 'size-mismatch');
+    const at = (k: number, t: number): { t: number; order: 0 | 1 | 2 }[] =>
+      slopes.map((q, i) => (i === k ? { t, order: 0 } : q));
+    expectCode(() => prepareInterpolation(basis, at(n - 1, 1.5)), 'param-out-of-domain');
+    expectCode(() => prepareInterpolation(basis, at(4, 0)), 'param-out-of-domain');
+    // two values asked for at one place: the conditions do not fix the function
+    expectCode(() => prepareInterpolation(basis, at(4, slopes[3]!.t)), 'singular-system');
+    const it = prepareInterpolation(basis, slopes);
+    expectCode(() => it.solve([1, 2]), 'size-mismatch');
   });
 });

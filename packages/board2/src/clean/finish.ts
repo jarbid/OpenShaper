@@ -1,0 +1,166 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+/**
+ * The last step of every build: the rail ring and the two panels checked and named as the shaper's faces.
+ *
+ * It reads only the surfaces, so any route that makes a ring and two panels on it ends here, and the mesh
+ * (mesh.ts), the sections (section.ts) and the measures (measure.ts) read what it gives ({@link BoardSurface}).
+ */
+import { createScratch, surfaceEvalInto } from '@openshaper/geom';
+import type { NurbsSurface } from '@openshaper/geom';
+import { ringFaces } from './faces';
+import type { Stretch, StretchKind } from './faces';
+import { fillFolds, ringFold } from './folds';
+import type { Heights } from './heights';
+import { seamSamples } from './seam';
+
+/** What a face is to a shaper. A tail edge is a wall that runs across the stringer. */
+export type CleanFaceKind = 'deck' | 'bottom' | 'rail' | 'tailEdge' | 'corner' | 'nose';
+
+export interface CleanFace {
+  readonly name: string;
+  readonly kind: CleanFaceKind;
+  readonly surface: NurbsSurface;
+  /** Whether `Su x Sv` points out of the board (else it points in). */
+  readonly outward: boolean;
+}
+
+/** The largest tangent angle between a panel and the rail ring, away from the panels' four corners. */
+export interface SeamReading {
+  readonly degrees: number;
+  /** Where, board cm (the plus side). */
+  readonly x: number;
+  readonly y: number;
+  readonly z: number;
+}
+
+/** The deck or the bottom on the ring: its surface, its corners' s on the ring, and the ring's v at its edge. */
+export type PanelOnRing = Pick<Heights, 'which' | 'surface' | 'sN' | 'sT' | 'vFoot'>;
+
+/** The rail ring and the two panels on it. The ring's s runs nose to tail on the plus side, its v from 1 to 3. */
+export interface RingAndPanels {
+  readonly ring: { readonly band: NurbsSurface };
+  readonly deck: PanelOnRing;
+  readonly bottom: PanelOnRing;
+}
+
+/** What is read of a built board, whichever route built it. */
+export interface BoardSurface {
+  readonly parts: RingAndPanels;
+  readonly stretches: readonly Stretch[];
+  readonly faces: readonly CleanFace[];
+  /**
+   * Where the board starts and ends, cm: its surface runs over x in [start, length]. A tip's rounding stops
+   * short of the corner the shaper drew at x = 0, so a sharp swallow starts a little way in.
+   */
+  readonly start: number;
+  readonly length: number;
+  /** Places round the half outline (the ring's s), 0 and 1 among them, close enough to follow its turning. */
+  readonly outline: ArrayLike<number>;
+  /** The rocker line's height at x, cm. */
+  readonly rocker: (x: number) => number;
+}
+
+/** Runs a part of the build under a name, so that a caller can time it. */
+export type Stage = <T>(name: string, f: () => T) => T;
+
+export type Finished =
+  | {
+      readonly ok: true;
+      readonly faces: readonly CleanFace[];
+      readonly seam: SeamReading;
+      /** Normal flips at the panels' corners, reported and not judged (folds.ts). */
+      readonly cornerFlips: number;
+      /** Control points of all the faces. */
+      readonly controls: number;
+    }
+  | { readonly ok: false; readonly message: string };
+
+const KIND: Record<StretchKind, CleanFaceKind> = {
+  nose: 'nose',
+  rail: 'rail',
+  corner: 'corner',
+  wall: 'tailEdge',
+  crotch: 'corner',
+};
+
+/** The side of the surface `Su x Sv` points to at (u, v), read along `dir`. */
+function normalAlong(S: NurbsSurface, u: number, v: number, dir: readonly number[]): number {
+  const d = new Float64Array(9);
+  surfaceEvalInto(S, u, v, 1, d, 0, createScratch({ maxDegree: 3, maxDerivs: 1 }));
+  return (
+    (d[4]! * d[8]! - d[5]! * d[7]!) * dir[0]! +
+    (d[5]! * d[6]! - d[3]! * d[8]!) * dir[1]! +
+    (d[3]! * d[7]! - d[4]! * d[6]!) * dir[2]!
+  );
+}
+
+const midOf = (S: NurbsSurface): [number, number] => [
+  0.5 * (S.u.domain[0] + S.u.domain[1]),
+  0.25 * S.v.domain[0] + 0.75 * S.v.domain[1],
+];
+
+/** The panels' worst angle to the ring along both feet. */
+function readSeams(p: RingAndPanels): SeamReading {
+  let worst: SeamReading = { degrees: 0, x: 0, y: 0, z: 0 };
+  for (const F of [p.deck, p.bottom])
+    for (const { degrees, x, y, z } of seamSamples(p.ring.band, F))
+      if (degrees > worst.degrees) worst = { degrees, x, y, z };
+  return worst;
+}
+
+const place = (x: number): string => `${x.toFixed(1)} cm from the tail`;
+
+/** `parts` checked for folds and named; `halfLength` is the half outline's length, cm. */
+export function finish(
+  parts: RingAndPanels,
+  stretches: readonly Stretch[],
+  halfLength: number,
+  stage: Stage,
+): Finished {
+  const { ring, deck, bottom } = parts;
+  const placeAt = (s: number): string => {
+    const at = new Float64Array(3);
+    surfaceEvalInto(ring.band, s, 2, 0, at, 0, createScratch({ maxDegree: 3, maxDerivs: 0 }));
+    return place(at[0]!);
+  };
+  const folded = (what: string, s: number): Finished => ({
+    ok: false,
+    message: `The ${what} folds over itself ${placeAt(s)}. A corner radius or a rail width there is too small for the outline.`,
+  });
+  const signs = new Map<PanelOnRing, -1 | 1>();
+  let cornerFlips = 0;
+  for (const F of [deck, bottom]) {
+    const [u, w] = midOf(F.surface);
+    const sign = normalAlong(F.surface, u, w, [0, 0, 1]) > 0 ? 1 : -1;
+    signs.set(F, sign);
+    const r = stage('fold check', () => fillFolds(F.surface, F.sN, F.sT, halfLength, sign));
+    cornerFlips += r.cornerFlips;
+    if (r.folds > 0) return folded(F.which, r.at);
+  }
+  const railFold = stage('fold check', () => ringFold(ring.band));
+  if (!Number.isNaN(railFold)) return folded('rail', railFold);
+  const seam = stage('seam check', () => readSeams(parts));
+  const faces: CleanFace[] = [deck, bottom].map((F) => ({
+    name: F.which,
+    kind: F.which,
+    surface: F.surface,
+    outward: signs.get(F)! === (F.which === 'deck' ? 1 : -1),
+  }));
+  const [us, vs] = [0.5, 2];
+  const plusOut = normalAlong(ring.band, us, vs, [0, 1, 0]) > 0;
+  for (const f of ringFaces(ring.band, stretches))
+    faces.push({
+      name: f.name,
+      kind: KIND[f.kind],
+      surface: f.surface,
+      // a mirror turns the normal over, and the minus faces are mirrors
+      outward: f.name.endsWith(' -') ? !plusOut : plusOut,
+    });
+  return {
+    ok: true,
+    faces,
+    seam,
+    cornerFlips,
+    controls: faces.reduce((n, f) => n + f.surface.u.count * f.surface.v.count, 0),
+  };
+}

@@ -11,7 +11,7 @@ import { surfacePoint } from '@openshaper/geom';
 import type { NurbsSurface } from '@openshaper/geom';
 import { NOTCH } from './budget';
 import { FILL_BLEND } from './fills';
-import type { Stretch } from './ring';
+import type { Stretch } from './faces';
 
 /** Whether a half outline ends in a notch: a crotch on the stringer, or a wall that does not cross it. */
 export const isNotched = (stretches: readonly Stretch[]): boolean =>

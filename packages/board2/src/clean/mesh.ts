@@ -17,8 +17,7 @@
 import { createScratch, surfaceEvalGridInto } from '@openshaper/geom';
 import type { NurbsSurface } from '@openshaper/geom';
 import { DISPLAY, GUARD } from './budget';
-import type { Heights } from './heights';
-import type { CleanFaceKind, CleanSurface } from './surface';
+import type { BoardSurface, CleanFaceKind, PanelOnRing } from './finish';
 
 /** The parts' ids: the 3D view's Patches table reads them. A tuck's is its rail blend's plus `tuck`. */
 export const CLEAN_FACE = { deck: 0, bottom: 1, rail: 2, tail: 3, corner: 4, tuck: 3 } as const;
@@ -157,8 +156,8 @@ interface Spacing {
  * or turns more in plan than `DISPLAY.turn`. The outline alone would not do: beside a pointed nose it runs
  * straight while the panels' own edges are still turning.
  */
-function spacingOf(c: CleanSurface): Spacing {
-  const { s } = c.parts.half.dense;
+function spacingOf(c: BoardSurface): Spacing {
+  const s = c.outline;
   const n = s.length;
   const d = new Float64Array(9 * n * LONG_LINES.length);
   const sc = createScratch({ maxDegree: 3, maxDerivs: 1 });
@@ -197,7 +196,7 @@ function spacingOf(c: CleanSurface): Spacing {
 }
 
 /** The ring's columns from nose to tail (s), every joint of the parts and every one of `more` among them. */
-function columnsOf(c: CleanSurface, more: readonly number[]): number[] {
+function columnsOf(c: BoardSurface, more: readonly number[]): number[] {
   const { needAt, sAt } = spacingOf(c);
   const inside = [...c.stretches.map((q) => q.s0), ...more].filter((q) => q > 0 && q < 1);
   const cuts = [...new Set([0, ...inside, 1])].sort((p, q) => p - q);
@@ -211,22 +210,22 @@ function columnsOf(c: CleanSurface, more: readonly number[]): number[] {
   return out;
 }
 
-const nets = new WeakMap<CleanSurface, HalfNet>();
+const nets = new WeakMap<BoardSurface, HalfNet>();
 
 /** `c` sampled (module comment), once. */
-export function halfNet(c: CleanSurface): HalfNet {
+export function halfNet(c: BoardSurface): HalfNet {
   const hit = nets.get(c);
   if (hit) return hit;
   const { ring, deck, bottom } = c.parts;
   // the ring's columns, every panel corner among them
   const s = columnsOf(c, [deck.sN, bottom.sN, deck.sT, bottom.sT]);
   // a panel's end edges: the ring's columns on them as w, 0 at the corner and 1/2 on the stringer
-  const noseOf = (F: Heights): number[] =>
+  const noseOf = (F: PanelOnRing): number[] =>
     s
       .filter((q) => q <= F.sN)
       .map((q) => (1 - q / F.sN) / 2)
       .reverse();
-  const tailOf = (F: Heights): number[] =>
+  const tailOf = (F: PanelOnRing): number[] =>
     s.filter((q) => q >= F.sT).map((q) => (q - F.sT) / (2 * (1 - F.sT)));
   // the panels' rows across, half a panel: w = 0 at the rail, 1/2 on the stringer
   const rows = [...noseOf(deck), ...tailOf(deck)];
@@ -254,7 +253,7 @@ export function halfNet(c: CleanSurface): HalfNet {
   const ringOut = c.faces.find((f) => f.kind === 'rail')!.outward;
   const ringNet = netOf(ring.band, Float64Array.from(s), vs, ringOut);
   const nv = vs.length;
-  const panel = (F: Heights, col: number): { net: Panel; edge: number[] } => {
+  const panel = (F: PanelOnRing, col: number): { net: Panel; edge: number[] } => {
     const us = Float64Array.from(s.filter((q) => q > F.sN && q < F.sT));
     const noseW = both(noseOf(F));
     const tailW = both(tailOf(F));
@@ -389,7 +388,7 @@ export function panelTriangles(
 }
 
 /** The board's mesh: both halves of the ring, the deck and the bottom (module comment). */
-export function meshClean(c: CleanSurface, o: { readonly curvature?: boolean } = {}): CleanMesh {
+export function meshClean(c: BoardSurface, o: { readonly curvature?: boolean } = {}): CleanMesh {
   const net = halfNet(c);
   const positions: number[] = [];
   const normals: number[] = [];

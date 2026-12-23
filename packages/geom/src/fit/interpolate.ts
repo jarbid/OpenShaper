@@ -2,7 +2,9 @@
 /**
  * Global interpolation (design §6.12): curves through points (P&T A9.1), with
  * end derivatives (§9.2.2), closed periodic curves (the cyclic system), and
- * surfaces through a grid (A9.4 with A9.3's parameters).
+ * surfaces through a grid (A9.4 with A9.3's parameters). For a caller that has
+ * its own knots, {@link prepareInterpolation}: values and derivatives at given
+ * places on a given basis, factored once.
  *
  * Each returns the measured `maxError`: the largest distance between a data
  * point and the result evaluated at that point's parameter (design §7: every
@@ -26,6 +28,7 @@ import { resolveTolerances } from '../tolerance';
 import type { Tolerances } from '../tolerance';
 import type {
   Basis,
+  ClampedBasis,
   ClampedCurve,
   Dim,
   NurbsCurve,
@@ -141,6 +144,93 @@ function putRows(c: Collocation, k: number, idx: Int32Array, val: Float64Array, 
       val[(at + r) * p1 + j] = c.vals[(r * (nDer + 1) + k) * p1 + j]!;
     }
   }
+}
+
+/** One condition of {@link prepareInterpolation}: the value (`order` 0) or a derivative of the curve at `t`. */
+export interface InterpolationSite {
+  readonly t: number;
+  readonly order: 0 | 1 | 2;
+}
+
+/** Interpolation on one basis at fixed sites, factored once ({@link prepareInterpolation}). */
+export interface Interpolator {
+  readonly basis: ClampedBasis;
+  readonly sites: readonly InterpolationSite[];
+  /** The control values of the function whose value or derivative at site `k` is `values[k]`. */
+  solve(values: ArrayLike<number>): Float64Array;
+}
+
+/**
+ * Interpolation on the caller's own knots: as many `sites` as `basis` has control points, ascending in `t`,
+ * and one square system. A solve is one pair of triangular solves, so many functions on the same sites (the
+ * coordinates of a net's columns, say) share one factoring. Two sites at one `t` (a value and a slope at an
+ * end) are ordered by `order`, or its reverse at the far end, so that the system stays banded.
+ *
+ * Throws `size-mismatch` for the wrong number of sites, `param-out-of-domain` for one outside the domain or
+ * out of order, and `singular-system` where the sites do not fix the function (Schoenberg and Whitney: some
+ * control point's span holds too few of them).
+ */
+export function prepareInterpolation(
+  basis: ClampedBasis,
+  sites: readonly InterpolationSite[],
+  tolerances?: Partial<Tolerances>,
+): Interpolator {
+  const n = basis.count;
+  const p1 = basis.degree + 1;
+  if (sites.length !== n) {
+    fail(
+      'size-mismatch',
+      `interpolation on ${n} control points needs ${n} sites; got ${sites.length}`,
+      {
+        value: sites.length,
+      },
+    );
+  }
+  const [a, b] = basis.domain;
+  sites.forEach(({ t }, k) => {
+    if (!(t >= a && t <= b) || (k > 0 && t < sites[k - 1]!.t)) {
+      fail(
+        'param-out-of-domain',
+        `interpolation site ${k} (${t}) is outside the domain or not ascending`,
+        {
+          index: k,
+          value: t,
+        },
+      );
+    }
+  });
+  const c = collocate(
+    basis,
+    sites.map((q) => q.t),
+    Math.max(...sites.map((q) => q.order)),
+  );
+  const val = new Float64Array(n * p1);
+  sites.forEach(({ order }, k) => {
+    for (let j = 0; j < p1; j++) val[k * p1 + j] = c.vals[(k * (c.nDer + 1) + order) * p1 + j]!;
+  });
+  const square = factorSquare(n, p1, c.cols, val, resolveTolerances(tolerances));
+  const isValue = sites.map((q) => q.order === 0);
+  const solve = (values: ArrayLike<number>): Float64Array => {
+    if (values.length !== n) {
+      fail('size-mismatch', `expected ${n} interpolation values; got ${values.length}`, {
+        value: values.length,
+      });
+    }
+    // centred on the middle of the values, as every fit here is: a constant comes back exactly
+    let lo = Infinity;
+    let hi = -Infinity;
+    for (let k = 0; k < n; k++) {
+      if (!isValue[k]) continue;
+      lo = Math.min(lo, values[k]!);
+      hi = Math.max(hi, values[k]!);
+    }
+    const centre = lo <= hi ? 0.5 * (lo + hi) : 0;
+    const x = Float64Array.from(isValue, (value, k) => values[k]! - (value ? centre : 0));
+    solveSquare(square, x, 0, 1);
+    for (let k = 0; k < n; k++) x[k] = x[k]! + centre;
+    return x;
+  };
+  return Object.freeze({ basis, sites: Object.freeze([...sites]), solve });
 }
 
 /** Centre of the bounding box of `count` points of stride `dim`. */

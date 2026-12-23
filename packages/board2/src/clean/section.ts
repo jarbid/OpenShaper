@@ -12,7 +12,7 @@ import { DISPLAY, GUARD } from './budget';
 import { halfNet, panelTriangles, trianglesOf } from './mesh';
 import type { Net } from './mesh';
 import { footOf } from './seam';
-import type { CleanSurface } from './surface';
+import type { BoardSurface } from './finish';
 
 /** The plus half as one connected set of triangles: where parts meet they share a vertex. */
 interface Half {
@@ -24,9 +24,9 @@ interface Half {
   readonly tris: Uint32Array;
 }
 
-const halves = new WeakMap<CleanSurface, Half>();
+const halves = new WeakMap<BoardSurface, Half>();
 
-function halfOf(c: CleanSurface): Half {
+function halfOf(c: BoardSurface): Half {
   const hit = halves.get(c);
   if (hit) return hit;
   const n = halfNet(c);
@@ -77,7 +77,7 @@ const ROUNDS = 60;
  * rail to the deck's (board coordinates, plus side). Behind the bottom of a notch it is the loop round the
  * plus tip, from the wall and back to it. `x` is held `DISPLAY.endInset` inside the ends.
  */
-export function sectionClean(c: CleanSurface, x: number): number[] {
+export function sectionClean(c: BoardSurface, x: number): number[] {
   const h = halfOf(c);
   const X = Math.min(c.length - DISPLAY.endInset, Math.max(c.start + DISPLAY.endInset, x));
   const sc = createScratch({ maxDegree: 3, maxDerivs: 1 });
@@ -199,7 +199,7 @@ function spread(pts: readonly number[], count: number): number[] {
  * above the rocker line at x. The bottom takes the first half of the points, ending on the widest one, and
  * each half is spread evenly by length.
  */
-export function probeClean(c: CleanSurface, x: number, samples: number): number[] {
+export function probeClean(c: BoardSurface, x: number, samples: number): number[] {
   const pts = sectionClean(c, x);
   let wide = 0;
   for (let i = 2; i < pts.length; i += 2) if (pts[i]! > pts[wide]!) wide = i;
@@ -207,7 +207,7 @@ export function probeClean(c: CleanSurface, x: number, samples: number): number[
   const nb = Math.ceil(count / 2);
   const bottom = spread(pts.slice(0, wide + 2), Math.max(2, nb));
   const deck = spread(pts.slice(wide), count - nb + 1).slice(2);
-  const rocker = c.parts.section.rocker(Math.min(c.length, Math.max(0, x)));
+  const rocker = c.rocker(Math.min(c.length, Math.max(0, x)));
   const out = [...bottom, ...deck];
   for (let i = 1; i < out.length; i += 2) out[i] = out[i]! - rocker;
   return out;

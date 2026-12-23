@@ -1305,6 +1305,22 @@ export function interpolateSurface(
   },
 ): SurfaceInterpolation; // A9.4 with A9.3's parameters
 
+// on the caller's own knots: values, slopes and second derivatives at given places (docs/design/core-design.md, 3.1)
+export interface InterpolationSite {
+  readonly t: number;
+  readonly order: 0 | 1 | 2;
+}
+export interface Interpolator {
+  readonly basis: ClampedBasis;
+  readonly sites: readonly InterpolationSite[];
+  solve(values: ArrayLike<number>): Float64Array; // control values
+}
+export function prepareInterpolation(
+  basis: ClampedBasis,
+  sites: readonly InterpolationSite[], // as many as control points, ascending
+  tolerances?: Partial<Tolerances>,
+): Interpolator; // one square system, factored once
+
 export type CurveConstraint<D extends Dim = Dim> =
   | { readonly kind: 'point'; readonly t: number; readonly value: PointOf<D> }
   | {

@@ -12,7 +12,7 @@ import {
   surfaceEvalGridInto,
 } from '@openshaper/geom';
 import type { NurbsSurface } from '@openshaper/geom';
-import type { CleanFace, CleanSurface } from './surface';
+import type { BoardSurface, CleanFace } from './finish';
 
 /** Gauss points per span: the volume's moment has degree 3 * 3 + 2 = 11 in each parameter, which 6 points integrate exactly. */
 const ORDER = 6;
@@ -89,10 +89,10 @@ export function integrateFaces(
   };
 }
 
-const measures = new WeakMap<CleanSurface, CleanMeasure>();
+const measures = new WeakMap<BoardSurface, CleanMeasure>();
 
 /** The integrals of `c` (module comment), once. */
-export function measureClean(c: CleanSurface): CleanMeasure {
+export function measureClean(c: BoardSurface): CleanMeasure {
   const hit = measures.get(c);
   if (hit) return hit;
   const sc = createScratch({ maxDegree: 3, maxDerivs: 1 });

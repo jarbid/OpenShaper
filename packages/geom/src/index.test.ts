@@ -171,6 +171,7 @@ const PUBLIC_VALUES: readonly string[] = [
   'planeSurface',
   'polyline',
   'prepareFairSolver',
+  'prepareInterpolation',
   'principalCurvatures',
   'projectCurveSamplesToSurface',
   'projectCurveToSurface',

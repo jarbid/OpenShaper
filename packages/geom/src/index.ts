@@ -190,8 +190,18 @@ export {
 // Fitting (§6.12)
 export { averagedKnots, lsqKnots, parameterize } from './fit/param';
 export type { Parameterization } from './fit/param';
-export { interpolateCurve, interpolatePeriodic, interpolateSurface } from './fit/interpolate';
-export type { CurveInterpolation, SurfaceInterpolation } from './fit/interpolate';
+export {
+  interpolateCurve,
+  interpolatePeriodic,
+  interpolateSurface,
+  prepareInterpolation,
+} from './fit/interpolate';
+export type {
+  CurveInterpolation,
+  InterpolationSite,
+  Interpolator,
+  SurfaceInterpolation,
+} from './fit/interpolate';
 export { approximateCurve, approximateSurface } from './fit/approximate';
 export type { CurveConstraint, CurveFit, SurfaceConstraint, SurfaceFit } from './fit/approximate';
 export { skinCurves } from './fit/skin';
