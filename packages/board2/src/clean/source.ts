@@ -57,7 +57,7 @@ export const NATIVE_RAIL: RailRule = { yield: 0.6, soft: 5, reach: 1, smooth: 0.
 
 /**
  * The ring's rule for a rail width at a corner (docs/design/clean-ends.md, section 3.1): a share
- * of today's local-feature limit, the smoothed distance to the medial axis of the whole loop,
+ * of the local-feature limit, the graded and smoothed distance to the medial axis of the whole loop,
  * joined to the authored width by a soft minimum. Its own constant, so the body route above and
  * its digests are untouched; `ring.ts` reads the loop and applies it.
  */
@@ -66,12 +66,17 @@ export interface RingRule {
   readonly share: number;
   /** The arc (cm) the local feature size is smoothed over. */
   readonly smooth: number;
+  /** The most the limit may grow per cm of arc, before it is smoothed (docs/design/clean-ends.md, section 3.1.1). */
+  readonly grade: number;
   /** The exponent of the soft minimum. */
   readonly soft: number;
 }
 
-/** Today's numbers (`TRIM.bandShare`, `bandSmooth`, `bandSoftmin`), without today's hard cap and floor (clamps). */
-export const RING_RAIL: RingRule = { share: 0.72, smooth: 0.35, soft: 5 };
+/**
+ * Today's numbers (`TRIM.bandShare`, `bandSmooth`, `bandSoftmin`), without today's hard cap and floor (clamps),
+ * and the grade: a rail's inner edge turns by at most atan(share x grade) = 12 degrees to clear a corner.
+ */
+export const RING_RAIL: RingRule = { share: 0.72, smooth: 0.35, grade: 0.3, soft: 5 };
 
 /** The dense outline's vertex spacing (cm). */
 export const OUTLINE_SPACING = 0.05;

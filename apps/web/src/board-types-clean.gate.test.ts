@@ -6,6 +6,7 @@
  * features are left out, as the preview does not build them yet.
  */
 import { buildClean, CLEAN_BUDGET, measureClean, meshClean } from '@openshaper/board2/clean';
+import { applyTailShape, tailWidthRange } from '@openshaper/store/rails';
 import { describe, expect, it } from 'vitest';
 import { measureRails, sizeRailsBoard } from './board-sizing';
 import { BOARD_TYPES, greatestSize, leastSize } from './board-types';
@@ -35,5 +36,16 @@ describe('every kind of board builds in the new engine at the least and the grea
       (size.thickness / from.thickness);
     const { volume } = measureClean(sized.value);
     expect(Math.abs(volume / predicted - 1)).toBeLessThan(VOLUME_TOLERANCE);
+  });
+});
+
+describe('every kind of board builds in the new engine with the tails whose corners are tightest for its rail', () => {
+  it.each(BOARD_TYPES.map((type) => type.name))('%s', async (name) => {
+    const plain = { ...(await templateRails(name)), features: [] };
+    const widest = tailWidthRange(plain, 'pin').max;
+    for (const request of [{ shape: 'diamond' }, { shape: 'pin', width: widest }] as const) {
+      const r = buildClean(applyTailShape(plain, request));
+      expect(r.ok ? '' : `${request.shape}: ${r.message}`).toBe('');
+    }
   });
 });

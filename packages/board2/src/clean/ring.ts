@@ -29,8 +29,8 @@
  * by the mirror (the surface's curvature in the plane is its own mirror image). Parametric C2
  * there would also need the outline's y'' = 0 at the tip, which its fit does not impose.
  *
- * **Widths.** {@link featureWidthRule}: the band and the tuck yield to today's local-feature
- * limit (the smoothed distance to the medial axis of the whole loop, `trim/loop.ts`), as a soft
+ * **Widths.** {@link featureWidthRule}: the band and the tuck yield to the local-feature limit (the
+ * distance to the medial axis of the whole loop, `trim/loop.ts`, {@link graded} and smoothed), as a soft
  * minimum with source.ts's `RING_RAIL`, in place of the native route's curvature yield.
  * Today's hard cap and floor (`trim/rails.ts`) are clamps and are not taken.
  *
@@ -52,6 +52,7 @@ import {
 import type { ClampedBasis, FairSolver, LinearConstraint, NurbsSurface } from '@openshaper/geom';
 import type { RailsBoard } from '../trim/board';
 import { smoothAlong } from '../trim/loop';
+import type { Loop } from '../trim/loop';
 import { denseOf, outlineLoop } from './curves';
 import type { DenseOutline } from './curves';
 import { OUTLINE_SPACING, RING_RAIL } from './source';
@@ -100,8 +101,29 @@ export interface HalfLoop {
   readonly seg: Int32Array;
   readonly kind: Uint8Array;
   readonly corner: Int8Array;
-  /** Today's smoothed local feature size (cm), `smoothAlong(loop, lfs, rule.smooth)`. */
+  /** The local feature size (cm), graded and smoothed: `smoothAlong(loop, graded(loop, lfs, rule.grade), rule.smooth)`. */
   readonly limit: Float64Array;
+}
+
+/**
+ * The greatest function round the loop that is nowhere above `v` and grows by at most `grade` per cm of arc:
+ * `min over q of v(q) + grade |s - q|`. Two passes each way round reach it exactly: a cone may cross the
+ * loop's first vertex once.
+ */
+export function graded(loop: Loop, v: Float64Array, grade: number): Float64Array {
+  const { n, s } = loop;
+  const out = Float64Array.from(v);
+  for (let pass = 0; pass < 2; pass++) {
+    for (let i = 0; i < n; i++) {
+      const b = (i + 1) % n;
+      out[b] = Math.min(out[b]!, out[i]! + grade * (s[i + 1]! - s[i]!));
+    }
+    for (let i = n - 1; i >= 0; i--) {
+      const b = (i + 1) % n;
+      out[i] = Math.min(out[i]!, out[b]! + grade * (s[i + 1]! - s[i]!));
+    }
+  }
+  return out;
 }
 
 export function halfLoopOf(
@@ -111,7 +133,7 @@ export function halfLoopOf(
 ): HalfLoop {
   const loop = outlineLoop(board, spacing);
   const dense = denseOf(loop);
-  const lim = smoothAlong(loop, loop.lfs, rule.smooth);
+  const lim = smoothAlong(loop, graded(loop, loop.lfs, rule.grade), rule.smooth);
   const n = dense.x.length;
   const seg = new Int32Array(n);
   const kind = new Uint8Array(n);
@@ -135,7 +157,7 @@ export function halfLoopOf(
 }
 
 /**
- * The ring's width rule: the authored width and `share` of today's smoothed local feature size,
+ * The ring's width rule: the authored width and `share` of the graded, smoothed local feature size,
  * joined by the soft minimum `(a^-p + b^-p)^(-1/p)`. Smooth, and no clamp.
  */
 export function featureWidthRule(half: HalfLoop, rule: RingRule = RING_RAIL): WidthRule {

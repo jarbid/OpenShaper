@@ -19,7 +19,9 @@ import type { CleanSurface } from './index';
 import { integrateFaces } from './measure';
 import { denseOf, outlineLoop } from './curves';
 import { gradedKnots } from './panels';
+import { halfLoopOf } from './ring';
 import { footOf, seamSamples } from './seam';
+import { RING_RAIL } from './source';
 
 const plain = (b: RailsBoard): RailsBoard => ({ ...b, features: [] });
 const built = (b: RailsBoard): CleanSurface => {
@@ -418,6 +420,57 @@ describe('a rail', () => {
   });
 });
 
+describe('a rail wider than the corner it goes round', () => {
+  // a pin's two sides meet at the tail at `half` to the stringer, rounded by an arc of `r`
+  const pin = (half: number, r: number, band: number): RailsBoard => {
+    const b = plain(studyBoard('shortboard'));
+    const end = [30 * Math.cos(half), 30 * Math.sin(half)] as const;
+    return {
+      ...b,
+      corners: { ...b.corners, tail: r, plus: [] },
+      outline: {
+        plus: {
+          knots: [
+            { p: [0, 0], in: [0, 0], out: end, smooth: false },
+            { p: [90, 24], in: [40, 24], out: [125, 24], smooth: true },
+            { p: [188, 0], in: [160, 14], out: [188, 0], smooth: false },
+          ],
+        },
+      },
+      rails: {
+        plus: b.rails.plus.map((k) => ({ ...k, rail: { ...k.rail, band, tuck: band / 2 } })),
+      },
+    };
+  };
+  it.each([0.3, 0.6, 1.2])(
+    'narrows to clear a corner of %s cm, and no faster than its grade',
+    (r) => {
+      const half = halfLoopOf(pin(1.1, r, 1), 0.05);
+      const { share, smooth, grade } = RING_RAIL;
+      const s = half.dense.s;
+      let L = 0;
+      for (let j = 1; j < s.length; j++)
+        L += Math.hypot(
+          half.dense.x[j]! - half.dense.x[j - 1]!,
+          half.dense.y[j]! - half.dense.y[j - 1]!,
+        );
+      // At the arc the feature size is r, so the limit is at most r and what smoothing a cone adds: grade
+      // times the mean distance of a Gaussian, sqrt(2 / pi) of its width.
+      const limit = half.limit[s.length - 1]!;
+      expect(limit).toBeLessThan(r + grade * smooth * Math.sqrt(2 / Math.PI) + 1e-3);
+      expect(share * limit).toBeLessThan(r);
+      for (let j = 1; j < s.length; j++)
+        expect(Math.abs(half.limit[j]! - half.limit[j - 1]!)).toBeLessThan(
+          (grade + 0.01) * Math.max(L * (s[j]! - s[j - 1]!), 1e-6),
+        );
+    },
+  );
+  it('builds', () => {
+    const c = built(pin(1.17, 0.6, 1.04));
+    expect(c.report.seam.degrees).toBeLessThan(CLEAN_BUDGET.g1Degrees);
+  });
+});
+
 describe('a nose whose sides come to a point', () => {
   // two straight sides at `half` to the stringer, so the nose is an arc of the corner's radius between them
   const board = plain(studyBoard('shortboard'));
@@ -483,12 +536,22 @@ describe('a board it cannot build', () => {
     );
   });
 
+  it('is not refused for a corner far tighter than its rail', () => {
+    const r = buildClean({ ...short, corners: { ...short.corners, plus: [0.1] } });
+    expect(r.ok && r.value.report.seam.degrees).toBeLessThan(CLEAN_BUDGET.g1Degrees);
+  });
+
   it('is refused when a panel would fold, and says where', () => {
-    const tight = {
+    // the tail's first stretch runs out past the next knot, so the outline doubles back on itself
+    const [, next, ...rest] = short.outline.plus.knots;
+    const end = [12 * Math.cos(1.17), 12 * Math.sin(1.17)] as const;
+    const crossed: RailsBoard = {
       ...short,
-      corners: { ...short.corners, plus: short.corners.plus.map((r) => r * 0.5) },
+      outline: {
+        plus: { knots: [{ p: [0, 0], in: [0, 0], out: end, smooth: false }, next!, ...rest] },
+      },
     };
-    const r = buildClean(tight);
+    const r = buildClean(crossed);
     expect(r.ok).toBe(false);
     if (r.ok) return;
     expect(r.code).toBe('folded');

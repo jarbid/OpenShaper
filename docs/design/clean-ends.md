@@ -120,6 +120,26 @@ Today's own answer, panels trimmed everywhere by the foot, is ruled out by "trim
   1. The skirt (to measure).
   2. Plan lab 1's section family: a convex rational control polygon per range (foot, a point on the deck tangent, near the shoulder, a point on the vertical, apex; the hardness as a weight). It has no inflection and stays inside the foot–shoulder–apex triangle by the variation-diminishing property, whatever the band. That fixes the cause, but it also replaces the body's rail, so it is the owner's call.
 
+#### 3.1.1 How fast a rail may narrow (2026-12-23)
+
+**What went wrong.** The limit was the local feature size `f(s)` smoothed over 0.35 cm of arc. A blunt corner's arc is short (0.5 cm of arc at 0.6 cm radius), and beside it `f` grows by up to 2.4 cm per cm of edge, so the average at the arc read 1.0 cm where the radius is 0.6. Two failures followed on boards whose rail is about 1 cm wide at the tail: a band wider than the radius, whose inner edge turns back on itself; and, with that cured alone, a band that opens from 0.4 to 1.0 cm in under 1 cm of edge, whose inner edge turns past straight across. Nine of the 90 tails swept were refused (diamonds, and the widest pin).
+
+**The rule.** The limit is graded before it is smoothed:
+
+    g(s) = min over q of ( f(q) + m |s - q| ),   |s - q| along the loop, m = 0.3
+    limit = g smoothed by the same Gaussian, sigma = 0.35 cm
+    width = soft minimum of the authored width and 0.72 limit
+
+- **Continuity.** `g` is the greatest function nowhere above `f` that grows by at most `m` per cm, so it is continuous with kinks; the Gaussian then makes it smooth, as it did `f`. The width is as smooth as before.
+- **At a corner.** Smoothing a cone adds at most `m sigma sqrt(2 / pi)` = 0.084 cm, so the limit at an arc of radius r is at most r + 0.084, and 0.72 of it is below r for every r above 0.22 cm. Before, no such bound held.
+- **Beside a corner.** The width changes by at most 0.72 m = 0.22 cm per cm, so the inner edge turns at most atan(0.22) = 12 degrees from the outline to clear the corner.
+- **At the nose, the tail and the stringer.** The loop is closed and `|s - q|` runs round it, so the limit is its own mirror image at both crossings on a mirrored board.
+- **Assumptions.** `f` is right at the arc, and the arc is sampled (the loop is graded to its corners). The bound on the slope is for even steps; the loop's own steps cost a few hundredths of it.
+- **Not a clamp.** Nothing is cut off after the fact: the rule is the largest width that clears the corner at the given grade.
+- **Known limits.** A convex corner sharper than 0.22 cm has no guarantee. A wide rail starts to narrow further from a tight corner (a 1 cm band, 2.6 cm from a 0.6 cm corner).
+
+**Measured.** Grades 0.2, 0.3 and 0.5 build the eight hardest tails; 0.7 folds two of them. At 0.3 all 90 tails build. The five gallery boards change by at most 0.3 cm³ of volume, and the band by at most 0.37 cm, within a few cm of the nose or tail. Diamonds still meet the rail at up to 0.13 degrees at the side corner (the target is 0.05), and deep notches at up to 0.7.
+
 ### 3.2 The fills D(u, w) (the bottom follows the same rules)
 
 - **u, along the board.** u runs on K over [s_tail corner, s_nose corner]. w runs from foot+ through the stringer to foot−.
