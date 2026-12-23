@@ -90,6 +90,8 @@ Done when: the owner can open Shortboard, Funboard and Longboard, edit them, and
 
 **L5. Live test 2: fish and swallow tails.** The notch route joins the build. First the `footCorner` refusal on the real Fish and Swallow, which needs a short Opus design note. The tips keep today's thickness; they do not taper to a point.
 
+**From here the order and the owner's requirements are in `engine-requirements.md` (2026-12-23): the old engine goes only after the new one does everything the app does today.** L6 to L8 below are kept as the record.
+
 **L6. The clean board becomes the document.** The stored board is the clean model's own controls: the outline and each rail law on one shared knot vector, the rocker and deck lines, the panel rows. An edit moves those controls, and the surface is constructed from them with nothing fitted. Old and template boards are converted once, to 0.3 cm at most and 0.1 cm typical. The design note is written while the owner uses L3, so it is informed by how the editing feels.
 
 **L7. The swap.** Specs, 2D sections, STL, DXF, PDF and exact STEP read the clean surface (`swap-inventory.md`). The old engine goes. The P0 digests show exactly what changes.

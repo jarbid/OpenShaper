@@ -1,0 +1,64 @@
+# What the new engine must do: the owner's answers and the work left
+
+Status: current, 2026-12-23. It lists the work left and the order, which replaces L6 to L8 of `live-engine-plan.md`. "Owner" marks an answer given on 2026-12-23. Earlier answers stand: `bottom-features-authoring.md` 7 and 9, `convert-channel-patch.md` 9, `one-time-conversion-plan.md` 2.
+
+## 1. Answers
+
+**Hard edges**
+
+- The sharpest edge is a true sharp line. A radius is a finish added later, not geometry (owner; settles decision 5b of `one-model-plan.md`).
+- The Shortboard's 1 mm tail tuck is a hard edge (owner; settles decision 5a).
+- Default: fully hard from the tail to the front fins, then faded to a soft tucked rail over 15 cm. The owner chose "to the front fins, short fade" subject to what shapers do. There is no standard; forum shapers describe hard behind the front fins and soft 3 to 6 inches ahead of them (<https://forum.swaylocks.com/t/tail-rail-hard-v-soft/34201>), or sharp to 16 inches from the tail (<https://forum.swaylocks.com/t/hard-rails/12613>). The start follows the fins until the shaper drags an end (proposed).
+
+**Editing**
+
+- Handles are points on the curve (owner). The surface's controls are solved from them exactly, by interpolation, not by a fit.
+- The deck and bottom are shaped by curves along the board. Sections are a live view, not a place to edit (owner).
+- The 3D board follows a drag, drawn more coarsely, and sharpens on release (owner). It is the same surface at a coarser mesh, never a second one.
+
+**Old boards**
+
+- Converted once on opening, with a report of how far the board moved. No copy of the original is kept in the file (owner). The file on disk changes only when the shaper saves.
+- `.brd` export is dropped; opening `.brd` stays (owner; settles decision 2).
+
+**Asymmetric boards**
+
+- These may differ by side: outline and tail, rails, bottom features and fins. Deck and rocker are shared (owner; settles D11 for the bottom).
+
+**Bottom**
+
+- Each concave or vee either runs off the tail or fades before it. The shaper controls which, and the control and its effect are easy to see (owner). This replaces "zero at both ends, 10 cm from the tips" in `bottom-features-authoring.md` 2 for the tail end, so the term must be carried through the tail edge.
+- A channel leaves as a crisp cut on a straight path (owner; exit decisions 1, 3 and 9 of `convert-channel-exit.md`).
+- Thin foam: warn and show where, and stop at a minimum (owner: 3 mm). The warning starts at 12 mm. Both numbers can be changed.
+
+**Tail**
+
+- Wings: one pair, two or more pairs, one side only. Bat tail is its own shape in the picker (owner).
+- A notch has its own edge, which the shaper can edit. The deck runs down into the cut-out by a large fillet or chamfer, from about 10 mm to 100 mm or more; the bottom keeps a crisp edge. The size varies from the tips to the centre (owner). It must be limited by the width of the tips, where there is less room.
+
+**Exports**
+
+- STEP, STL, and PDF or DXF templates all matter (owner).
+- STEP is one closed solid with a named face for each element, plus the fin boxes as extra shapes (owner).
+
+**Testing**
+
+- The owner first, then two or three invited shapers with a private link and a task list (owner).
+
+## 2. Work left, in order
+
+The old engine goes only after the new one does everything the app does today.
+
+1. **Before others test.** One rail along the whole board fails; nine tails are refused (`clean-speed.md` 6); the Shape3D test files do not open; a tester guide and a way to send feedback.
+2. **Core.** One design note for the stored board, which must have room for crease laws, feature records, two sides, wings and notch edges from the start. Then hard edges, and direct editing with no fit.
+3. **Concave and vee** as features, vee extracted at import, with the run-off or fade control.
+4. **Exports and readers:** specs, 2D views, STL, DXF, PDF, exact STEP with fin boxes; the 3D lines, 2D overlays and ghost comparison that are off in the preview.
+5. **Notch edge** with its deck fillet or chamfer. **Channels** with their exits. **Asymmetric boards** and a rail for each side.
+6. **Conversion of old boards** with the report.
+7. **Remove the old engine**, then the user docs.
+8. **New tools:** wings and bat tail; drawn tail cut; a hard edge line placed anywhere; rail copy and paste, a curve for each rail number, 3D blend handles; level lines and other views; Shape3D cut layers.
+
+## 3. Still open
+
+- Exit decisions 2 and 4 to 8 of `convert-channel-exit.md`, to be asked with step 5.
+- Licence and wording (`one-model-plan.md` decision 3), before the user docs.
