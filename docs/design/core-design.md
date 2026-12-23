@@ -102,7 +102,7 @@ The surface is as before the rail ring and two panels, each one untrimmed cubic 
 
 **A step of a drag is not checked** for folds, joins or a deck that meets the bottom. A fold may show for a moment, and a step may be drawn of a board that is refused when it is let go of; then the last good board comes back, with the reason. On release the board is always built afresh, checked, and drawn in full. Nothing is stored, measured or exported from a step.
 
-**The room is sampled** every 0.2 along the outline, with a sample at every knot, where the outline's curvature can peak. Over 325 outlines, the gallery's and others changed at random, the rail's widths are then within 0.0012 mm of a sampling sixteen times finer on 95 of 100, and 0.015 mm at worst (M). C1 sampled every 0.05 without the knots and was up to 0.05 mm off.
+**The room is sampled** every 0.2 along the outline, with a sample at every knot, where the outline's curvature can peak. Over 325 outlines, the gallery's and others changed at random, the rail's widths are then within 0.0012 mm of a sampling sixteen times finer on 95 of 100, and 0.015 mm at worst (M). That comes on top of the ring's own limit, which is judged against a section that already holds it. C1 sampled every 0.05 without the knots and was up to 0.05 mm off.
 
 ### 3.2 Continuity, and the special places
 
@@ -171,12 +171,21 @@ All are inside the limits (3 at most, 95% within 1). With curves kept to 0.6 mm 
 | **All**                  | 10       | 19 to 26 | 25 to 33 | 39           | 110         |
 
 - That is 60 boards a second at full speed and 22 slowed. After letting go the checked board is there in about 0.13 seconds, 0.5 slowed (0.9 at most).
-- **Against the owner's mark** (at most 30 ms at the 99th percentile on a mid-range laptop): met here for four of the six, borderline for the lift of the tail, missed by up to 9 ms for the outline. No mid-range laptop was measured. A fixed piece of work timed beside it was steady, so the slow steps are the program's own; which part of it was not found.
+- **Against the owner's mark** (at most 30 ms at the 99th percentile, nine boards, a mid-range laptop): five boards were timed, on this processor and on no laptop. Four of the six drags are inside it, the lift of the tail is on the line, and the outline misses it by up to 9 ms.
+- **The outline's slow steps are mostly waiting.** Over the three runs a step of it takes 10 ms to solve and 3 to mesh, 21 and 7 at the 99th percentile. When one runs past a frame the next waits for it, up to 17 ms at the 99th percentile. The first fifteen moves of a drag are hardly slower than the rest (38 against 37 ms).
 - The time to put the triangles on the screen is not in these numbers: this machine has no graphics card.
 - A browser's slow-down does not reach a worker, so in the slowed run the engine ran on the page's own thread.
 - `apps/web/tools/perf/curves-drag.mjs` repeats this.
 
-**What a drag draws.** The same surface with about 6,500 to 11,600 triangles, against 80,000 to 165,000 when it is let go of. Every point and normal is exact; the straight edges between them stray by about 0.2 mm. On the knots it started with, the surface at the end of a very long drag (the deck 3 higher, the nose 5, the board 25 longer, an edge 60 longer) is within 0.12 mm of the one built on release, with 95% within 0.04. One line beside the centre pulled down 1.5 on the Swallow reached 0.30 at one spot, and a board made 10 wider in one drag 0.66 (M).
+**What a drag draws.** The same surface with about 6,500 to 11,600 triangles, against 80,000 to 165,000 when it is let go of. Every point and normal is exact; the straight edges between them stray by about 0.2 mm.
+
+**How far a long drag drifts.** A drag keeps the knots it started with; a release chooses them afresh. Twelve very long drags on each of the five boards, the last step against the board built on release (M):
+
+- Rocker, deck, lines, rail, edge and length (the deck 3 higher, the nose 5, the board 25 longer, an edge 60 longer): within 0.12 mm, but for one line beside the centre pulled down 1.5 on the Swallow, 0.30 at one spot.
+- The outline: 0.17 to 0.66 mm at one spot where the board is made 10 wider, 0.27 where the Funboard's tail point moves 3, under 0.08 where a point is moved 20 along.
+- 95% of the surface is within 0.04 mm in every one.
+- Four of the sixty were refused during the drag already, with the reason.
+- **Five of the sixty were drawn and then refused on release**: the tail point pushed 3 out on the Shortboard, Longboard and Fish, and the widest point moved 20 along on the Swallow and Fish. The rail would change too suddenly there, or the deck fold. The board would snap back when let go of. So the editors (C4) run the checked build whenever the pointer pauses, and show the refusal before the release (P).
 
 ### 3.5 What C1 has to prove, and did
 
