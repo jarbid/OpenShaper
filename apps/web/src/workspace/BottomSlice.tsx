@@ -347,7 +347,7 @@ export const BottomSlice = memo(function BottomSlice({
       ) : null}
       {features.length === 0 && !chosenFeature ? (
         <p className="pointer-events-none absolute inset-x-2 bottom-2 text-xs text-muted-foreground">
-          No contour: the bottom is flat across. Add one in the panel.
+          No contour: the bottom is flat across. Choose one in the panel.
         </p>
       ) : null}
     </div>

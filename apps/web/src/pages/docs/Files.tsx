@@ -65,13 +65,12 @@ export default function DocsFiles() {
           gallery without making one.
         </p>
         <p>
-          The board is the starter template made at that size by the same scaling as{' '}
-          <strong>Board → Resize…</strong>, so it is a board Resize could have made: the outline
-          stretches with the length and the width, the rocker and the deck line with the length and
-          the thickness, the stations and the rails along the board with the length, and each rail's
-          band and tuck with the width. The corner radii stay as drawn. The thickness is the one the
-          specs show, at the middle of the board. The size a card names opens the template itself,
-          unchanged.
+          The board opens ready to look at: it has the usual tail, fins, rails, deck, rocker and
+          bottom of its kind (<Link to="/docs/editing#presets">each kind's are listed here</Link>),
+          and every one is yours to change in its design step. Its outline and its lines are the
+          starter template's, stretched to the size as <strong>Board → Resize…</strong> does. The
+          thickness is the one the specs show, at the middle of the board. The File menu's own five
+          boards are the same ones at the size their cards name.
         </p>
         <p>
           The new board replaces the one that is open, as choosing a template does, without asking,
@@ -255,7 +254,8 @@ export default function DocsFiles() {
 }
 
 const TEMPLATE_NOTES: Record<string, string> = {
-  Shortboard: 'A performance shortboard — the default board the editor opens with.',
+  Shortboard:
+    'A performance shortboard. The editor opens on it the first time, plain, with no fins.',
   Funboard: 'A mid-length, between a shortboard and a longboard.',
   Longboard: 'A traditional longboard outline and rocker.',
   'Swallow shortboard': 'The shortboard with a swallow tail (NURBS engine only).',

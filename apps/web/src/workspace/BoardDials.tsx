@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 /**
- * The dials for the board's own numbers, and the panels of the two steps that are nothing but them. Each number is
- * one dial wherever it is met: the thickness on the Deck step and with the foil, the rocker on the Bottom step and
- * with the rocker, the nose's radius on the Outline step, which is where a tap on the nose leads. Every edit is a
- * store action (`setBoardThickness`, `setBoardRocker`, `setNoseRadius`), so a slider drag or a held key is one undo
- * step. The dials read the rails board themselves.
+ * The dials for the board's own numbers, and the panels of the two steps that are about them. Each number is one dial
+ * wherever it is met: the thickness on the Deck step and with the foil, the nose's radius on the Outline step, which is
+ * where a tap on the nose leads. The rocker opens on two pick lists, low, medium or high at the nose and at the tail; its two
+ * exact heights are under Fine tune. Every edit is a store action (`setBoardThickness`, `setBoardRocker`, `setNoseRadius`,
+ * `choosePreset`), so a slider drag or a held key is one undo step. The dials read the rails board themselves.
  */
 import {
   boardRocker,
@@ -14,12 +14,14 @@ import {
   type BoardEnd,
 } from '@openshaper/store/rails';
 import type { RailsBoard } from '@openshaper/board2';
-import { Panel, PanelBody, PanelHeader, PanelTitle } from '@openshaper/ui';
 import { memo, useMemo, useState, type ReactNode } from 'react';
-import type { LengthUnit } from '../format';
+import { FineTune } from '../components/fine-tune';
+import { fmtLen, type LengthUnit } from '../format';
 import { railsStore } from '../store';
 import { useRailsDoc } from './deck-data';
 import { LengthDial } from './LengthDial';
+import { PresetPicker } from './PresetPicker';
+import { StepPanel } from './StepPanel';
 import { heldNote } from './tail-panel';
 
 /** One of the board's numbers as a dial: `read` gives it (null for none, which is off for the reason `off`). */
@@ -104,7 +106,27 @@ const ROCKERS: Readonly<
 
 const FLAT_END = 'This end is flat, so there is no curve to lift. Raise it in the drawing first.';
 
-export function RockerDials({ units }: { units: LengthUnit }) {
+/** The rocker at one end as a pick list, with the height it is now beside its name. */
+function RockerPick({ end, units }: { end: BoardEnd; units: LengthUnit }) {
+  const doc = useRailsDoc();
+  const height = doc ? boardRocker(doc, end)?.value : undefined;
+  return (
+    <section
+      aria-label={`${end === 'nose' ? 'Nose' : 'Tail'} rocker`}
+      className="flex flex-col gap-1.5"
+    >
+      <h3 className="flex items-center justify-between text-sm font-medium">
+        {end === 'nose' ? 'Nose rocker' : 'Tail rocker'}
+        {height === undefined ? null : (
+          <span className="text-xs font-normal text-muted-foreground">{fmtLen(height, units)}</span>
+        )}
+      </h3>
+      <PresetPicker feature={end === 'nose' ? 'noseRocker' : 'tailRocker'} columns={3} />
+    </section>
+  );
+}
+
+function RockerDials({ units }: { units: LengthUnit }) {
   return (
     <div className="flex flex-col gap-3">
       <BoardNumber
@@ -122,37 +144,10 @@ export function RockerDials({ units }: { units: LengthUnit }) {
         off={FLAT_END}
       />
       <Note>
-        How high each end is lifted. The curve keeps its character and the deck goes with it.
+        How high each end is lifted. The curve keeps its character and the deck goes with it. To
+        draw the curve itself, drag its points on the drawing.
       </Note>
     </div>
-  );
-}
-
-/** A step's panel: what it is called, its heading (not the drawing's own, which is the step's name), and its dials. */
-function DialPanel({
-  name,
-  title,
-  fluid,
-  children,
-}: {
-  name: string;
-  title: string;
-  fluid: boolean;
-  children: ReactNode;
-}) {
-  return (
-    <Panel
-      role="region"
-      aria-label={`${name} panel`}
-      className={fluid ? 'w-full' : 'w-80 shrink-0'}
-    >
-      <PanelHeader className="min-h-11 px-3 py-2">
-        <PanelTitle>{title}</PanelTitle>
-      </PanelHeader>
-      <PanelBody className="p-3">
-        <div className="flex flex-col gap-3">{children}</div>
-      </PanelBody>
-    </Panel>
   );
 }
 
@@ -165,7 +160,7 @@ interface PanelProps {
 export const OutlinePanel = memo(function OutlinePanel({ units, fluid = false }: PanelProps) {
   if (!useRailsDoc()) return null;
   return (
-    <DialPanel name="Outline" title="Nose" fluid={fluid}>
+    <StepPanel name="Outline" title="Nose" fluid={fluid}>
       <BoardNumber
         name="Nose radius"
         testId="nose-radius"
@@ -178,16 +173,20 @@ export const OutlinePanel = memo(function OutlinePanel({ units, fluid = false }:
         How round the tip of the nose is, seen from above. The rest of the outline is drawn: drag
         its points and handles.
       </Note>
-    </DialPanel>
+    </StepPanel>
   );
 });
 
 export const RockerPanel = memo(function RockerPanel({ units, fluid = false }: PanelProps) {
   if (!useRailsDoc()) return null;
   return (
-    <DialPanel name="Rocker and foil" title="Rocker and thickness" fluid={fluid}>
-      <RockerDials units={units} />
+    <StepPanel name="Rocker and foil" title="Rocker and thickness" fluid={fluid}>
+      <RockerPick end="nose" units={units} />
+      <RockerPick end="tail" units={units} />
       <ThicknessDial units={units} />
-    </DialPanel>
+      <FineTune>
+        <RockerDials units={units} />
+      </FineTune>
+    </StepPanel>
   );
 });

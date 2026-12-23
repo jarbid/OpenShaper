@@ -1,7 +1,14 @@
 import type { BezierBoard, RailPresetId, RefPoints, Vec2 } from '@openshaper/kernel';
 import { adjustCrossSectionsToThicknessAndWidth } from '@openshaper/kernel';
 import { createStore, type StoreApi } from 'zustand/vanilla';
-import type { FinSetup, FinSpec, FinSystem, InterpolationType, Spline } from '@openshaper/kernel';
+import type {
+  FinPresetId,
+  FinSetup,
+  FinSpec,
+  FinSystem,
+  InterpolationType,
+  Spline,
+} from '@openshaper/kernel';
 import { createFinActions, createSectionShapeActions, createSplineActions } from './board-actions';
 import {
   addRefPoint,
@@ -175,6 +182,8 @@ export interface BoardState {
 
   /** Change the fin setup (single/twin/thruster/…), re-seeding default placement. */
   setFinSetup: (setup: FinSetup) => void;
+  /** Put one of the usual fin setups on the board, placed for its length and tail. One undo step. */
+  setFinPreset: (id: FinPresetId) => void;
   /** Change the fin system (FCS/Futures/glass-on). */
   setFinSystem: (system: FinSystem) => void;
   /** Toggle symmetric port/starboard pair editing. */

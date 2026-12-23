@@ -68,7 +68,7 @@ export function BottomStep({ units, station, onStation, renderEditor }: BottomSt
               <p className="truncate text-xs text-muted-foreground">
                 {chosen
                   ? 'Drag the handle to set the depth.'
-                  : 'The bottom is flat. Add a contour in the panel.'}
+                  : 'The bottom is flat. Choose another in the panel.'}
               </p>
             </div>
             <BottomEditCurveButton />

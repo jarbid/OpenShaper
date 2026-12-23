@@ -1,11 +1,12 @@
 import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { expect, type ConsoleMessage, type Locator, type Page } from '@playwright/test';
 import { editorReady } from './helpers';
 
 /**
- * What the two workspace specs share: both engine switches on before the app loads, a Funboard converted
- * into the rails board, the design list, the drawing, and the helpers that drag a control point and read what
- * the 3D model has been rebuilt for.
+ * What the workspace specs share: both engine switches on before the app loads, a plain Funboard opened as the
+ * rails board, the design list, the drawing, and the helpers that drag a control point and read what the 3D
+ * model has been rebuilt for.
  */
 
 export const STEPS = [
@@ -103,12 +104,34 @@ export async function seedSwitches(page: Page, extra: Record<string, string> = {
   }, extra);
 }
 
-/** Open the editor with a Funboard converted into the rails board: the workspace is showing. */
+/** A board of the store's own tests, by its file's name. */
+export const boardFile = (name: string): string =>
+  fileURLToPath(
+    new URL(`../../../packages/store/src/rails/test-support/fixtures/${name}`, import.meta.url),
+  );
+
+/** Open a board's file, as File > Open does. */
+export const openFile = (page: Page, file: string) =>
+  page.locator('input[type=file]').first().setInputFiles(file);
+
+/**
+ * Make a new board of a kind, from the File menu: it opens on the usual choices for its kind. It opens a moment later, so a
+ * spec that edits it waits for something of it first.
+ */
+export async function newBoard(page: Page, kind: string): Promise<void> {
+  await menu(page, 'File').click();
+  await page.getByRole('menuitem', { name: kind, exact: true }).click();
+}
+
+/**
+ * Open the editor on a plain Funboard: the workspace is showing. It is a file, as someone's own board is, with a flat
+ * bottom, no fins, no hard edge and a rail drawn at each of its five stations, so that a spec starts from a board it
+ * knows. A new Funboard ({@link newBoard}) starts with fins, a hard tail edge and a shaped bottom.
+ */
 export async function openFunboard(page: Page): Promise<void> {
   await page.goto('/app');
   await editorReady(page);
-  await menu(page, 'File').click();
-  await page.getByRole('menuitem', { name: 'Funboard', exact: true }).click();
+  await openFile(page, boardFile('funboard.board'));
   await expect(badge(page)).toHaveAttribute('data-engine', 'rails', { timeout: 60_000 });
   await expect(list(page)).toBeVisible();
 }

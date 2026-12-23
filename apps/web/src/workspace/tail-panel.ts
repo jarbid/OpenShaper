@@ -1,10 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 /**
- * The Tail panel's words and numbers, with no React: the shapes it offers, what each is and how it is drawn as a
- * thumbnail, the dials' steps and what a position on one means, how a length is written and typed in the display
- * unit, and the plain reasons a dial is off.
+ * The Tail panel's words and numbers, with no React: the dials' steps and what a position on one means, how a length is
+ * written and typed in the display unit, and the plain reasons a dial is off.
  */
-import { isNotchedShape, type TailShapeId, type TailShapeName } from '@openshaper/store/rails';
+import { isNotchedShape, type TailShapeName } from '@openshaper/store/rails';
 import {
   cmToUnitNumber,
   fineLengthStep,
@@ -14,51 +13,8 @@ import {
   type LengthUnit,
 } from '../format';
 
-/** The shapes the picker offers, in order. A Custom tail is shown by name and is not a choice. */
-export const SHAPE_CHOICES: readonly { readonly id: TailShapeId; readonly label: string }[] = [
-  { id: 'squash', label: 'Squash' },
-  { id: 'round', label: 'Round' },
-  { id: 'pin', label: 'Pin' },
-  { id: 'diamond', label: 'Diamond' },
-  { id: 'swallow', label: 'Swallow' },
-  { id: 'fish', label: 'Fish' },
-];
-
-/** A shape's name as the panel writes it. */
-export const shapeLabel = (shape: TailShapeName): string =>
-  shape === 'custom' ? 'Custom' : (SHAPE_CHOICES.find((c) => c.id === shape)?.label ?? 'Custom');
-
 /** A name with its first letter capital: how a corner's name starts a line. */
 export const sentence = (text: string): string => text.charAt(0).toUpperCase() + text.slice(1);
-
-/** What each shape is, in a sentence of a shaper's words. */
-export const SHAPE_NOTES: Readonly<Record<TailShapeName, string>> = {
-  squash:
-    'A flat tail end, square to the stringer, with a corner each side. The width is from corner to corner.',
-  round:
-    'No corners: the outline sweeps round the tail in one curve. The width is read where the tail ends and the rail begins.',
-  pin: 'The two sides come in to a point at the tail. The width is read where the tail ends and the rail begins.',
-  diamond:
-    'Straight sides run in to a point, with a corner each side where the rail takes over. The width is from corner to corner.',
-  swallow:
-    'A notch cut into the tail with a straight wall, leaving two tips. The width is from tip to tip.',
-  fish: 'A shallow notch with a rounded wall between wide tips. The width is from tip to tip.',
-  custom:
-    'The tail’s points were drawn, or moved since a shape was chosen. Choose a shape to replace them; undo brings them back.',
-};
-
-/**
- * A thumbnail of each shape's plan: the tail at the left, the whole width of the board's tail end, drawn in a
- * 40 by 28 box as one open path (the two sides and the tail end). Hand drawn: a picture of the name, not of any board.
- */
-export const THUMBNAILS: Readonly<Record<TailShapeId, string>> = {
-  squash: 'M38 4 C26 5 12 7 7 9 L7 19 C12 21 26 23 38 24',
-  round: 'M38 4 C22 5 5 8 5 14 C5 20 22 23 38 24',
-  pin: 'M38 4 C26 6 12 11 4 14 C12 17 26 22 38 24',
-  diamond: 'M38 5 C28 6 17 8 13 8.5 L4 14 L13 19.5 C17 20 28 22 38 23',
-  swallow: 'M38 4 C26 5 12 6 5 7 L14 14 L5 21 C12 22 26 23 38 24',
-  fish: 'M38 4 C26 5 10 6 5 7 C9 10 12 12 11 14 C12 16 9 18 5 21 C10 22 26 23 38 24',
-};
 
 /** Positions on a slider, from the least a dial holds to the most. */
 export const DIAL_STEPS = 200;
@@ -100,7 +56,7 @@ export const parseLength = (text: string, units: LengthUnit): number | null =>
 /** Why the width dial is off, or null when it is on. */
 export function widthOffReason(shape: TailShapeName): string | null {
   return shape === 'custom'
-    ? 'This tail is drawn by hand, and a width would replace it. Choose a shape first.'
+    ? 'This tail is drawn by hand, and a width would replace it. Choose a tail first.'
     : null;
 }
 
@@ -111,7 +67,7 @@ export function notchOffReason(shape: TailShapeName): string | null {
   }
   return isNotchedShape(shape)
     ? null
-    : `A ${shapeLabel(shape).toLowerCase()} tail has no notch. Choose Swallow or Fish to cut one.`;
+    : 'This tail has no notch. Choose Swallow or Fish to cut one.';
 }
 
 /** How far (cm) a number may be past the most a tail holds before it counts as held: the rounding of that most. */

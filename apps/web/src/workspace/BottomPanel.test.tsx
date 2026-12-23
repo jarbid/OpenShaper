@@ -1,13 +1,19 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 /**
- * The bottom panel against the real rails store: a board with no contour, Add contour (the four kinds), the
- * chosen contour's Depth (typed, stepped by a key, slid), its second dial, where it runs (From and To), the
- * on/off switch, Remove, and under More the other numbers, the law along the board and Edit curve. Each edit is
- * the store action with the arguments it should have, one undo step with its label, and a number the board holds
- * says so.
+ * The bottom panel against the real rails store: the usual bottoms to pick from, and under Fine tune a board with no
+ * contour, Add contour (the four kinds), the chosen contour's Depth (typed, stepped by a key, slid), its second dial, where
+ * it runs (From and To), the on/off switch, Remove, and under More the other numbers, the law along the board and Edit
+ * curve. Each edit is the store action with the arguments it should have, one undo step with its label, and a number the
+ * board holds says so.
  */
 import type { RailsBoard } from '@openshaper/board2';
-import { MAX_CONTOURS, contourDials, contourExtent, contoursOf } from '@openshaper/store/rails';
+import {
+  MAX_CONTOURS,
+  PRESETS,
+  contourDials,
+  contourExtent,
+  contoursOf,
+} from '@openshaper/store/rails';
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { lengthUnitByKey } from '../format';
@@ -47,7 +53,14 @@ const type = (name: string, value: string) => {
   fireEvent.change(field(name), { target: { value } });
   fireEvent.keyDown(field(name), { key: 'Enter' });
 };
-const openMore = () => fireEvent.click(within(panel()).getByRole('button', { name: /More/ }));
+const what = () => screen.getByTestId('step-what').textContent;
+const openMore = () => fireEvent.click(within(panel()).getByRole('button', { name: 'More' }));
+/** The panel with its contours showing, as whoever works with them has it. */
+function renderOpen(units = CM) {
+  const result = render(<BottomPanel units={units} slice={3} />);
+  fireEvent.click(within(panel()).getByRole('button', { name: 'Fine tune' }));
+  return result;
+}
 
 beforeEach(async () => {
   localStorage.clear();
@@ -59,9 +72,51 @@ afterEach(() => {
   activeStore.use(boardStore);
 });
 
+describe('the usual bottoms', () => {
+  const button = (id: string) => within(panel()).getByTestId(`preset-bottom-${id}`);
+
+  it('are what it opens on, with no number and no contour to know', () => {
+    render(<BottomPanel units={CM} slice={3} />);
+    const buttons = within(within(panel()).getByRole('group', { name: 'Bottom' })).getAllByRole(
+      'button',
+    );
+    expect(buttons.map((b) => b.textContent)).toEqual(PRESETS.bottom.choices.map((c) => c.label));
+    expect(button('flat').getAttribute('aria-pressed')).toBe('true');
+    expect(within(panel()).queryByRole('slider')).toBeNull();
+    expect(within(panel()).queryByRole('textbox')).toBeNull();
+    expect(within(panel()).queryByRole('group', { name: 'Add a contour' })).toBeNull();
+  });
+
+  it('put their contours on the whole board, one undo step, and read back', () => {
+    render(<BottomPanel units={CM} slice={3} />);
+    fireEvent.click(button('single-double'));
+    expect(contours().map((c) => c.name)).toEqual(['Single concave', 'Double concave']);
+    expect(labels()).toEqual([
+      `Bottom: ${PRESETS.bottom.choices.find((c) => c.id === 'single-double')!.label}`,
+    ]);
+    expect(button('single-double').getAttribute('aria-pressed')).toBe('true');
+    fireEvent.click(button('flat'));
+    expect(contours()).toEqual([]);
+    act(() => store().undo());
+    expect(contours()).toHaveLength(2);
+  });
+
+  it('call a mix of contours the shaper’s own, and say what choosing one does to it', () => {
+    renderOpen();
+    add('Vee');
+    add('Channels');
+    expect(what()).toBe('Your own');
+    expect(within(panel()).getByTestId('preset-bottom-note').textContent).toMatch(/of your own/);
+    fireEvent.click(button('single'));
+    expect(within(panel()).getAllByRole('status')[0]!.textContent).toMatch(
+      /^Replaced your own with .*\. Undo brings it back\.$/,
+    );
+  });
+});
+
 describe('a board with no contour', () => {
   it('says so in a sentence and offers the four kinds to add, in a shaper’s order', () => {
-    render(<BottomPanel units={CM} slice={3} />);
+    renderOpen();
     expect(within(panel()).getByTestId('no-contours').textContent).toBe(NO_CONTOURS);
     expect(within(panel()).queryByTestId('contour-list')).toBeNull();
     const group = within(panel()).getByRole('group', { name: 'Add a contour' });
@@ -71,18 +126,18 @@ describe('a board with no contour', () => {
         .map((b) => b.textContent),
     ).toEqual(['Single concave', 'Double concave', 'Vee', 'Channels']);
     expect(within(panel()).queryByRole('textbox', { name: 'Depth number' })).toBeNull();
-    expect(screen.getByRole('heading', { name: 'Bottom' })).toBeTruthy();
+    expect(what()).toBe('Flat');
   });
 });
 
 describe('adding a contour', () => {
   it('adds the kind at its own run and depth, chooses it, and shows its dials', () => {
-    render(<BottomPanel units={CM} slice={3} />);
+    renderOpen();
     add('Single concave');
     expect(contours().map((c) => c.name)).toEqual(['Single concave']);
     expect(labels()).toEqual(['Add Single concave']);
     expect(getChosenContour()).toBe('single-concave');
-    expect(screen.getByRole('heading', { name: /Bottom.*Single concave/ })).toBeTruthy();
+    expect(within(panel()).getByRole('region', { name: 'Single concave numbers' })).toBeTruthy();
     expect(within(panel()).queryByTestId('no-contours')).toBeNull();
     const d = dials('single-concave');
     expect(field('Depth number').value).toBe(d.depth.value.toFixed(2));
@@ -94,7 +149,7 @@ describe('adding a contour', () => {
   });
 
   it('gives each kind its own second dial: a concave’s Width, the channels’ Count, and a vee none', () => {
-    render(<BottomPanel units={CM} slice={3} />);
+    renderOpen();
     add('Vee');
     expect(within(panel()).queryByRole('textbox', { name: 'Width number' })).toBeNull();
     expect(within(panel()).queryByRole('textbox', { name: 'Count number' })).toBeNull();
@@ -108,7 +163,7 @@ describe('adding a contour', () => {
   });
 
   it('is one undo step, and undo takes it away again', () => {
-    render(<BottomPanel units={CM} slice={3} />);
+    renderOpen();
     const before = doc();
     add('Channels');
     act(() => store().undo());
@@ -117,7 +172,7 @@ describe('adding a contour', () => {
   });
 
   it('is not offered when the board holds the most contours, and the panel says why', () => {
-    render(<BottomPanel units={CM} slice={3} />);
+    renderOpen();
     act(() => {
       for (let i = 0; i < MAX_CONTOURS; i++) store().addContour('vee');
     });
@@ -130,15 +185,17 @@ describe('adding a contour', () => {
 
 describe('the list', () => {
   it('chooses a contour when its row is pressed, and shows its numbers', () => {
-    render(<BottomPanel units={CM} slice={3} />);
+    renderOpen();
     add('Vee');
     add('Channels');
     expect(getChosenContour()).toBe('channels');
     fireEvent.click(panel().querySelector('[data-contour="vee"]')!);
     expect(getChosenContour()).toBe('vee');
-    expect(screen.getByRole('heading', { name: /Bottom.*Vee/ })).toBeTruthy();
+    expect(within(panel()).getByRole('region', { name: 'Vee numbers' })).toBeTruthy();
     expect(field('Depth number').value).toBe(dials('vee').depth.value.toFixed(2));
-    const pressed = within(panel()).getAllByRole('button', { pressed: true });
+    const pressed = within(within(panel()).getByTestId('contour-list')).getAllByRole('button', {
+      pressed: true,
+    });
     expect(pressed.map((b) => b.getAttribute('data-contour'))).toEqual(['vee']);
   });
 
@@ -148,12 +205,12 @@ describe('the list', () => {
       store().addContour('channels');
     });
     act(() => setChosenContour('gone'));
-    render(<BottomPanel units={CM} slice={3} />);
-    expect(screen.getByRole('heading', { name: /Bottom.*Vee/ })).toBeTruthy();
+    renderOpen();
+    expect(within(panel()).getByRole('region', { name: 'Vee numbers' })).toBeTruthy();
   });
 
   it('switches a contour off and on, each one undo step, keeping it in the list', () => {
-    render(<BottomPanel units={CM} slice={3} />);
+    renderOpen();
     add('Vee');
     fireEvent.click(within(panel()).getByRole('checkbox', { name: 'Vee on' }));
     expect(doc().features[0]!.enabled).toBe(false);
@@ -165,7 +222,7 @@ describe('the list', () => {
   });
 
   it('removes a contour, chooses its neighbour, says so, and undo brings it back', () => {
-    render(<BottomPanel units={CM} slice={3} />);
+    renderOpen();
     add('Vee');
     add('Channels');
     fireEvent.click(within(panel()).getByRole('button', { name: 'Remove Channels' }));
@@ -184,7 +241,7 @@ describe('the list', () => {
 
 describe('the depth', () => {
   it('is typed in the display unit, one undo step with its label, and reads back what was set', () => {
-    render(<BottomPanel units={CM} slice={3} />);
+    renderOpen();
     add('Single concave');
     type('Depth number', '0.45');
     expect(dials('single-concave').depth.value).toBeCloseTo(0.45, 9);
@@ -195,7 +252,7 @@ describe('the depth', () => {
   });
 
   it('is typed in millimetres when the unit is millimetres', () => {
-    render(<BottomPanel units={MM} slice={3} />);
+    renderOpen(MM);
     add('Vee');
     expect(field('Depth number').value).toBe('2.0');
     type('Depth number', '2.5');
@@ -204,7 +261,7 @@ describe('the depth', () => {
   });
 
   it('is stepped by the arrow keys, a held key one undo step', () => {
-    render(<BottomPanel units={CM} slice={3} />);
+    renderOpen();
     add('Single concave');
     const f = field('Depth number');
     const start = dials('single-concave').depth.value;
@@ -220,7 +277,7 @@ describe('the depth', () => {
   });
 
   it('is slid, the whole drag one undo step, to the least and the most the board holds', () => {
-    render(<BottomPanel units={CM} slice={3} />);
+    renderOpen();
     add('Single concave');
     const s = slider('Depth');
     fireEvent.pointerDown(s);
@@ -237,7 +294,7 @@ describe('the depth', () => {
   });
 
   it('is held at the most the board allows, and the panel says so', () => {
-    render(<BottomPanel units={CM} slice={3} />);
+    renderOpen();
     add('Single concave');
     type('Depth number', '99');
     const d = dials('single-concave');
@@ -249,7 +306,7 @@ describe('the depth', () => {
   });
 
   it('keeps a number that is not one where it was', () => {
-    render(<BottomPanel units={CM} slice={3} />);
+    renderOpen();
     add('Vee');
     const before = doc();
     type('Depth number', 'abc');
@@ -260,7 +317,7 @@ describe('the depth', () => {
 
 describe('the second dial and where it runs', () => {
   it('sets a concave’s width as a percent, held to its range', () => {
-    render(<BottomPanel units={CM} slice={3} />);
+    renderOpen();
     add('Single concave');
     type('Width number', '50');
     const f = doc().features[0]!;
@@ -272,7 +329,7 @@ describe('the second dial and where it runs', () => {
   });
 
   it('sets the channels’ count with its slider, in whole channels', () => {
-    render(<BottomPanel units={CM} slice={3} />);
+    renderOpen();
     add('Channels');
     fireEvent.change(slider('Count'), { target: { value: '3' } });
     const f = doc().features[0]!;
@@ -280,7 +337,7 @@ describe('the second dial and where it runs', () => {
   });
 
   it('sets where it starts and ends, from the tail, and holds an end a least span from the other', () => {
-    render(<BottomPanel units={CM} slice={3} />);
+    renderOpen();
     add('Vee');
     type('From number', '30');
     type('To number', '100');
@@ -293,7 +350,7 @@ describe('the second dial and where it runs', () => {
   });
 
   it('says when it runs out of the tail', () => {
-    render(<BottomPanel units={CM} slice={3} />);
+    renderOpen();
     add('Vee');
     expect(within(panel()).getByText(/and out of the tail/)).toBeTruthy();
     type('From number', '40');
@@ -303,7 +360,7 @@ describe('the second dial and where it runs', () => {
 
 describe('More', () => {
   it('holds the other numbers of the chosen contour, each with a number and a slider', () => {
-    render(<BottomPanel units={CM} slice={3} />);
+    renderOpen();
     add('Channels');
     openMore();
     for (const name of ['Channel width', 'Spacing', 'Rail inset']) {
@@ -323,7 +380,7 @@ describe('More', () => {
   });
 
   it('lists the law along the board: the keys between the ends, to type, add and remove', () => {
-    render(<BottomPanel units={CM} slice={3} />);
+    renderOpen();
     add('Single concave');
     openMore();
     const keys = within(panel()).getByTestId('law-keys');
@@ -350,7 +407,7 @@ describe('More', () => {
   });
 
   it('holds a key’s depth to what the board allows', () => {
-    render(<BottomPanel units={CM} slice={3} />);
+    renderOpen();
     add('Single concave');
     openMore();
     const keys = within(panel()).getByTestId('law-keys');
@@ -363,7 +420,7 @@ describe('More', () => {
   });
 
   it('has Edit curve, a button that is pressed while the drawing shows the bottom curve’s points', () => {
-    render(<BottomPanel units={CM} slice={3} />);
+    renderOpen();
     add('Vee');
     openMore();
     const button = within(panel()).getByRole('button', { name: 'Edit curve' });
@@ -376,12 +433,23 @@ describe('More', () => {
     expect(getBottomEditCurve()).toBe(false);
   });
 
-  it('keeps Edit curve for a board with no contour too, and remembers that More was open', () => {
-    const { unmount } = render(<BottomPanel units={CM} slice={3} />);
+  it('keeps Edit curve for a board with no contour too, and remembers that both were open', () => {
+    const { unmount } = renderOpen();
     openMore();
     expect(within(panel()).getByRole('button', { name: 'Edit curve' })).toBeTruthy();
     unmount();
     render(<BottomPanel units={CM} slice={3} />);
     expect(within(panel()).getByRole('button', { name: 'Edit curve' })).toBeTruthy();
+  });
+
+  it('opens on a contour chosen on the drawing', () => {
+    act(() => {
+      store().addContour('vee');
+      store().addContour('channels');
+    });
+    render(<BottomPanel units={CM} slice={3} />);
+    expect(within(panel()).queryByRole('textbox', { name: 'Depth number' })).toBeNull();
+    act(() => setChosenContour('channels'));
+    expect(within(panel()).getByRole('region', { name: 'Channels numbers' })).toBeTruthy();
   });
 });

@@ -968,6 +968,13 @@ function AppShell() {
   useEffect(() => {
     if (fitEpoch > 0) sendViewCmd('fit');
   }, [fitEpoch]);
+  /** Drop every drawing's framing, shown or still to be restored, so that each fits the board just opened, not the last one. */
+  const frameAfresh = () => {
+    pendingViews2d.current = {};
+    liveViewState.current = { ...liveViewState.current, views2d: {} };
+    setFitEpoch((n) => n + 1);
+    scheduleViewSave();
+  };
 
   // Recent boards: re-read from localStorage whenever the menu is constructed so
   // it stays in sync with saves/opens from this session.
@@ -1476,6 +1483,7 @@ function AppShell() {
   const openRails = (board: RailsBoard, o: Omit<SectionsOpen, 'doc'>) => {
     openRailsBoard(board);
     hydrated.current = true;
+    frameAfresh();
     const m = metaOfDoc(board.meta);
     setMeta(m);
     void docText(board, m).then(
@@ -1641,24 +1649,29 @@ function AppShell() {
     }
   };
 
-  /** The same templates with the NURBS engine on: documents of the section model, opened as they are. */
+  /**
+   * The same templates with the NURBS engine on: the board the gallery makes at the size it is drawn at, or, with
+   * the sections engine, the document it is made from.
+   */
   const newFromNurbsTemplate = async (name: string) => {
     const t = NURBS_TEMPLATES.find((x) => x.name === name);
     if (!t) return;
+    const opening = {
+      recentName: t.name,
+      onOpened: () => {
+        setGhost(null);
+        track('template_loaded', { template: t.name });
+        markTemplate();
+      },
+    };
     try {
+      if (surfaceEngine === 'rails') {
+        const { makeStarterBoard } = await import('./new-board');
+        openRails(await makeStarterBoard(t.name), opening);
+        return;
+      }
       const text = await t.load();
-      const opened = await openSectionsJson(
-        JSON.parse(text) as unknown,
-        {
-          recentName: t.name,
-          onOpened: () => {
-            setGhost(null);
-            track('template_loaded', { template: t.name });
-            markTemplate();
-          },
-        },
-        t.name,
-      );
+      const opened = await openSectionsJson(JSON.parse(text) as unknown, opening, t.name);
       if (!opened) captureError('template_load', new Error(`NURBS template ${t.name}`));
     } catch (err) {
       console.error('Failed to load template', err);
@@ -1768,13 +1781,9 @@ function AppShell() {
 
     setPickedView('quad');
     setSharedCount((n) => n + 1);
-    // Drop any restored framing so the panes fit this board, not the last one.
-    pendingViews2d.current = {};
-    liveViewState.current = { ...liveViewState.current, views2d: {} };
     delete liveViewState.current.camera3d;
     setCameraEpoch((n) => n + 1);
-    setFitEpoch((n) => n + 1);
-    scheduleViewSave();
+    frameAfresh();
 
     hydrated.current = true;
     clearSharedPayload();

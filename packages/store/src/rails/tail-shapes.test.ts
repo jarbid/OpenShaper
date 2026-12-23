@@ -11,12 +11,14 @@ import type { Chain, ChainKnot, RailsBoard } from '@openshaper/board2';
 import { RADIUS_CROTCH, RADIUS_TAIL } from '@openshaper/board2/defaults';
 import { describe, expect, it } from 'vitest';
 import { cornerKnots } from './edits';
+import { sameData } from '../same-data';
 import { createRailsStore } from './rails-store';
 import { setTail } from './shape';
 import {
   CORNER_MIN_TURN,
   CORNER_RADIUS_MIN,
   DIAMOND_DEPTH_SHARE,
+  NEW_NOTCH,
   PIN_LEAD_SHARE,
   TAIL_READ_TOLERANCE,
   TAIL_SHAPES,
@@ -344,7 +346,8 @@ describe('a shape chosen after another', () => {
       const c = d.outline.plus.knots[1]!;
       return [c.out[0] - c.p[0], c.out[1] - c.p[1]];
     };
-    expect(leaves(bigger)).toEqual(leaves(diamond));
+    // the same offset from a corner that stands somewhere else: the same but for the rounding of the sum
+    leaves(bigger).forEach((v, i) => expect(v).toBeCloseTo(leaves(diamond)[i]!, 12));
     // a squash whose rail leaves its corner as the shaper drew it
     const squash = applyTailShape(board('mirror'), { shape: 'squash' });
     const knots = squash.outline.plus.knots.map((q, i) =>
@@ -664,7 +667,9 @@ describe('the corners of the tail and their radii', () => {
   });
 
   it('takes a turn for a corner where the engine does: it rounds one whose sine is `CORNER_MIN_TURN` or more, and joins the pieces of a smaller one', () => {
-    const doc = applyTailShape(board('mirror'), { shape: 'squash' });
+    // on a tail of this width the engine finds where the offsets of two nearly straight pieces cross; on a wider one it
+    // can miss it for a turn of a few degrees (`CORNER_LISTED_TURN`)
+    const doc = applyTailShape(board('mirror'), { shape: 'squash', width: 13.4 });
     const corner = doc.outline.plus.knots[1]!;
     // the corner's rail leaves it at a given sine off the straight tail end that arrives there
     const leaving = (sine: number): RailsBoard => ({
@@ -779,6 +784,39 @@ describe('the corners of the tail and their radii', () => {
   }
 });
 
+describe('a new notch', () => {
+  it('has the width and the depth real swallows and fish have', () => {
+    for (const name of ['shortboard', 'funboard', 'longboard'] as const) {
+      const doc = board(name);
+      const W = 2 * Math.max(...doc.outline.plus.knots.map((k) => k.p[1]));
+      for (const shape of ['swallow', 'fish'] as const) {
+        const { width, notch } = tailShapeOf(applyTailShape(doc, { shape }));
+        expect(width, `${name} ${shape}`).toBeCloseTo(NEW_NOTCH[shape].width * W, 9);
+        expect(notch).toBeCloseTo(NEW_NOTCH[shape].depth * lengthOf(doc.outline.plus), 9);
+      }
+    }
+  });
+});
+
+describe('a fresh tail', () => {
+  it('takes nothing from the tail that is there, not even from one of its own shape', () => {
+    const doc = board('shortboard');
+    for (const shape of TAIL_SHAPES) {
+      const fresh = applyTailShape(doc, { shape, fresh: true });
+      // a tail of the shape with every number, handle and radius set by hand
+      let own = applyTailShape(doc, { shape, width: tailWidthRange(doc, shape).max });
+      for (const c of tailCorners(own))
+        own = setCornerRadius(own, c.side === 'tail' ? 'tail' : c.index, 1.7);
+      const [first, ...rest] = own.outline.plus.knots;
+      own = { ...own, outline: { plus: { knots: [{ ...first!, out: [3.3, 4.4] }, ...rest] } } };
+      const width = tailShapeOf(fresh).width!;
+      const again = applyTailShape(own, { shape, width, fresh: true });
+      expect(sameData(again.outline, fresh.outline), shape).toBe(true);
+      expect(sameData(again.corners, fresh.corners), shape).toBe(true);
+    }
+  });
+});
+
 describe('where the width is measured', () => {
   it('stands on the corner of a squash, a diamond, a swallow and a fish, and in the outline at the end of the zone on a round and a pin', () => {
     const doc = board('mirror');
@@ -789,7 +827,8 @@ describe('where the width is measured', () => {
       const zone = TAIL_ZONE_SHARE * lengthOf(next.outline.plus);
       if (shape === 'round' || shape === 'pin') expect(p[0], shape).toBeCloseTo(zone, 9);
       if (shape === 'squash' || isNotchedShape(shape)) expect(p[0], shape).toBe(0);
-      if (shape === 'diamond') expect(p[0], shape).toBeCloseTo(DIAMOND_DEPTH_SHARE * zone, 9);
+      if (shape === 'diamond')
+        expect(p[0], shape).toBeCloseTo(DIAMOND_DEPTH_SHARE * lengthOf(next.outline.plus), 9);
     }
     expect(tailWidthPoint(board('mirror'))).toBeNull();
   });

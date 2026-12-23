@@ -106,23 +106,16 @@ describe('a design step', () => {
     expect(view('fins')).toBe('outline');
   });
 
-  it('opens only sections that exist, in the tab it shows', () => {
-    for (const s of DESIGN_STEPS) {
-      if (s.sidebar.tab) expect(tabIds, s.id).toContain(s.sidebar.tab);
-      for (const id of s.sidebar.open ?? []) {
-        // a section opened in a tab that is not shown opens where nobody can see it
-        expect(sectionTab(id), `${s.id}: ${id}`).toBe(s.sidebar.tab);
-      }
-    }
+  it('shows only tabs that exist', () => {
+    for (const s of DESIGN_STEPS) if (s.sidebar.tab) expect(tabIds, s.id).toContain(s.sidebar.tab);
   });
 
   it('chooses the tab and sections for Bottom, Tail and Fins', () => {
     // the contours are in the panel, so the old Bottom features section is shut
     expect(stepById('bottom').sidebar).toMatchObject({ tab: 'shape', shut: ['bottomFeatures'] });
-    expect(stepById('bottom').sidebar.open).toBeUndefined();
-    // the tail panel has its own controls, so the sidebar shows the Specs tab
+    // these two have a panel with their own controls, so the sidebar shows the Specs tab
     expect(stepById('tail').sidebar).toEqual({ view: 'outline', tab: 'specs' });
-    expect(stepById('fins').sidebar).toMatchObject({ tab: 'build', open: ['fins'] });
+    expect(stepById('fins').sidebar).toEqual({ view: 'outline', tab: 'specs' });
   });
 });
 

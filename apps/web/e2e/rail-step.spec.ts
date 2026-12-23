@@ -12,15 +12,54 @@ import {
 } from './workspace-helpers';
 
 /**
- * The Rails step of the workspace on the Funboard template: the rail map's zones and blends, a zone added, a
- * rail picked from the menu, a dial moved, a zone's end dragged, undo, and the board saved and reopened with
- * its zones. The 3D model is rebuilt after each edit and nothing logs an error.
+ * The Rails step of the workspace on a plain Funboard: a set of rails chosen from the pick list for the whole board, and
+ * one step further in, the rail map's zones and blends: a zone added, a rail picked from the menu, a dial moved, a zone's
+ * end dragged, undo, and the board saved and reopened with its zones. The 3D model is rebuilt after each edit and nothing
+ * logs an error.
  *
- * The Funboard arrives as a rails board with a rail at each of its five stations: five zones of no length
- * and four blends between them.
+ * The Funboard arrives with a rail at each of its five stations: five zones of no length and four blends between them.
  */
 test.describe('the Rails step', () => {
   test.setTimeout(240_000);
+
+  test('choose a set of rails for the whole board, then another, and undo; a zone chosen has a way back to them', async ({
+    page,
+  }) => {
+    const errors = trackErrors(page);
+    await seedSwitches(page);
+    await openFunboard(page);
+    await entry(page, 'Rails').click();
+    const map = page.getByRole('toolbar', { name: 'Rail zones and blends' });
+    const stops = map.getByRole('button', { name: /^(Zone|Blend) \d/ });
+    const what = page.getByTestId('step-what');
+    const choose = (id: string) => page.getByTestId(`preset-rails-${id}`);
+    await expect(stops).toHaveCount(9);
+
+    let n = await updates(page);
+    await choose('60-40-hard').click();
+    await expect(what).toHaveText('60/40, hard tail');
+    await expect(choose('60-40-hard')).toHaveAttribute('aria-pressed', 'true');
+    // a hard edge from the tail to the fins, the board's own rail, a fine one at the nose, and the blends between them
+    await expect(stops).toHaveCount(5);
+    await rebuilt(page, n);
+    n = await updates(page);
+    await choose('50-50-soft').click();
+    await expect(what).toHaveText('50/50, soft');
+    await rebuilt(page, n);
+
+    // a zone chosen on the map shows that zone, and the way back is the first thing in its card
+    await stops.nth(2).click();
+    await expect(what).toHaveText('Zone 2');
+    await page.getByRole('button', { name: 'All rails' }).click();
+    await expect(what).toHaveText('50/50, soft');
+
+    await page.mouse.click(1, 1);
+    await page.keyboard.press('Control+z');
+    await expect(what).toHaveText('60/40, hard tail');
+    await page.keyboard.press('Control+z');
+    await expect(stops).toHaveCount(9);
+    expect(errors).toEqual([]);
+  });
 
   test('add a zone, pick a rail, move a dial, drag an end, undo, save and reopen', async ({
     page,
@@ -36,7 +75,8 @@ test.describe('the Rails step', () => {
     const stops = map.getByRole('button', { name: /^(Zone|Blend) \d/ });
     await expect(map).toBeVisible();
     await expect(panel).toBeVisible();
-    await expect(panel).toContainText('Tap a rail zone on the board or the strip to choose it.');
+    await panel.getByRole('button', { name: 'Fine tune' }).click();
+    await expect(panel).toContainText('The rail changes along the board in zones.');
     // five zones and the four blends between them, in board order
     await expect(stops).toHaveCount(9);
     await expect(stops.first()).toHaveAttribute('aria-label', /^Zone 1: /);

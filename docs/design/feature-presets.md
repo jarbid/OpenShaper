@@ -1,12 +1,12 @@
 # Presets for every feature, from real boards (design note, 2026-12-23)
 
-Status: researched, and being built. The rule it follows is the owner's, in `.claude/CLAUDE.md`, "Surfboard features: researched, simple first". Tags on numbers: **S** a source gives it, **M** measured for this note, **O** our own choice, because no source gives it or because it is the middle of several. Inches in the research, because shapers write them; the app stores centimetres.
+Status: researched, and built on the boards the app has now. What waits for the new engine is listed under each feature as "not built yet". The rule it follows is the owner's, in `.claude/CLAUDE.md`, "Surfboard features: researched, simple first". Tags on numbers: **S** a source gives it, **M** measured for this note, **O** our own choice, because no source gives it or because it is the middle of several. Inches in the research, because shapers write them; the app stores centimetres.
 
 ## 1. How a preset works
 
 - **Every step opens on a list of named choices, one of them marked.** Picking one sets every number of that feature on the whole board, in one undo step.
-- **A preset is not stored.** The app reads its name off the board. So a board from a file, or one you changed by hand, still says what it is: "60/40, hard in the tail", or "Your own mix".
-- **The name says what kind it is, not that every number is untouched.** Make a single concave deeper and it is still a single concave. That is how a shaper would say it.
+- **A preset is not stored.** The app reads its name off the board. So a board from a file, or one you changed by hand, still says what it is: "60/40, hard tail", or "Your own".
+- **The name says what kind it is, not that every number is untouched.** Make a single concave deeper and it is still a single concave. That is how a shaper would say it. The list then says "Not at the usual numbers for this board", and choosing the same name again puts them back. It says so too when something else has moved what they go by: a new length moves the fins, and other fins move the end of the hard edge.
 - **The numbers are one step further in**, in the same dials as before, and they edit the same data.
 - Lengths that depend on the board (fins, contours, rockers) are worked out from its length, so a preset fits a 5'6 and a 9'6.
 
@@ -29,7 +29,7 @@ Where we could only read a search result and not the page, the text says "excerp
 
 ## 3. What was wrong before
 
-The app's defaults, checked against the sources. Each is corrected for the pick lists; boards already made are not touched.
+The app's defaults, checked against the sources. Each is corrected for the pick lists and for new boards (section 11); boards already made are not touched.
 
 | Default             | Was                                    | Real boards                                                                              | Now                             |
 | ------------------- | -------------------------------------- | ---------------------------------------------------------------------------------------- | ------------------------------- |
@@ -47,18 +47,18 @@ The app's defaults, checked against the sources. Each is corrected for the pick 
 
 **Pick list:** Squash, Square, Round, Rounded pin, Pin, Diamond, Swallow, Fish.
 
-| Preset      | Width                    | Depth                          | Corners       | From                                                                                                                                                                                                                                                                                                                                |
-| ----------- | ------------------------ | ------------------------------ | ------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Squash      | 0.32 W, corner to corner |                                | 3 cm (1¼ in)  | M: 0.29 to 0.35 W, corners 1 to 1½ in                                                                                                                                                                                                                                                                                               |
-| Square      | 0.32 W                   |                                | 6 mm          | M: 0.33 to 0.40 W, narrow ones 0.24                                                                                                                                                                                                                                                                                                 |
-| Round       | as the board has         |                                |               | O                                                                                                                                                                                                                                                                                                                                   |
-| Rounded pin | 0.50 W at 8 % of length  |                                |               | O: between the round and the pin                                                                                                                                                                                                                                                                                                    |
-| Pin         | as the board has         |                                |               | O                                                                                                                                                                                                                                                                                                                                   |
-| Diamond     | 0.32 W                   | Point 1.7 % L past the corners | 6 mm          | S: point 1½ in on two 1971 boards, corners 6¼ and 6½ in apart ([209](https://surfresearch.com.au/00000209.html), [211](https://surfresearch.com.au/00000211.html), [44](https://surfresearch.com.au/00000044.html)); ½ to 1 in cut off each corner ([forum](https://swaylocks.com/t/fins-position-mini-simmons-diamond-tail/33943)) |
-| Swallow     | 0.28 W, tip to tip       | 2 % L                          | 6 mm at a tip | M: 0.22 to 0.25 W and 0.9 to 1½ in on performance boards; S: 5½ to 6 in and 1½ to 2 in on museum twins                                                                                                                                                                                                                              |
-| Fish        | 0.50 W                   | 5.5 % L                        | 6 mm at a tip | S: tips half the wide point apart, crack about half that ([33282](https://swaylocks.com/t/depth-of-crack-swallow-tail-formula/33282)); M: 0.51 to 0.53 W, 3.4 to 4.7 in deep                                                                                                                                                        |
+| Preset      | Width                                                 | Depth                          | Corners       | From                                                                                                                                                                                                                                                                                                                                |
+| ----------- | ----------------------------------------------------- | ------------------------------ | ------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Squash      | 0.32 W, corner to corner                              |                                | 3 cm (1¼ in)  | M: 0.29 to 0.35 W, corners 1 to 1½ in                                                                                                                                                                                                                                                                                               |
+| Square      | 0.32 W                                                |                                | 6 mm          | M: 0.33 to 0.40 W, narrow ones 0.24                                                                                                                                                                                                                                                                                                 |
+| Round       | 0.56 W at 8 % of the length, or wider if the board is |                                |               | M: eight round tails 0.53 to 0.63 W there                                                                                                                                                                                                                                                                                           |
+| Rounded pin | 0.50 W there                                          |                                |               | M: a gun 0.51, a mini gun 0.54, a pin-tailed twin 0.49                                                                                                                                                                                                                                                                              |
+| Pin         | 0.50 W there, ending in a point                       |                                |               | M: the same boards; how the sides run in is fitted to one real longboard pin, whose tip is a little over a right angle                                                                                                                                                                                                              |
+| Diamond     | 0.32 W                                                | Point 1.7 % L past the corners | 6 mm          | S: point 1½ in on two 1971 boards, corners 6¼ and 6½ in apart ([209](https://surfresearch.com.au/00000209.html), [211](https://surfresearch.com.au/00000211.html), [44](https://surfresearch.com.au/00000044.html)); ½ to 1 in cut off each corner ([forum](https://swaylocks.com/t/fins-position-mini-simmons-diamond-tail/33943)) |
+| Swallow     | 0.28 W, tip to tip                                    | 2 % L                          | 6 mm at a tip | M: 0.22 to 0.25 W and 0.9 to 1½ in on performance boards; S: 5½ to 6 in and 1½ to 2 in on museum twins                                                                                                                                                                                                                              |
+| Fish        | 0.50 W                                                | 5.5 % L                        | 6 mm at a tip | S: tips half the wide point apart, crack about half that ([33282](https://swaylocks.com/t/depth-of-crack-swallow-tail-formula/33282)); M: 0.51 to 0.53 W, 3.4 to 4.7 in deep                                                                                                                                                        |
 
-W is the board's width and L its length. The swallow's narrowest setting goes from 0.30 to 0.20 W, because real ones are narrower than the old limit.
+W is the board's width and L its length. A round tail narrower than 0.53 W reads as a rounded pin, and a squash whose corners are rounded by less than 1.5 cm as a square (O: halfway between the two). The swallow's narrowest setting goes from 0.30 to 0.20 W, because real ones are narrower than the old limit.
 
 **Shapers disagree on:** how deep a fish is cut (3½ in on modern ones, 5 to 6½ in on traditional ones); and where a swallow ends and a fish begins (one says tips under 10 in apart is a swallow).
 
@@ -111,26 +111,28 @@ Places are to the back of the fin, from the tail tips. `k` is the board's length
 - **Channels:** four to eight, up to ½ in deep, over the last 2 ft (excerpts); from two-thirds of the way back right out through the tail ([forum](https://forum.realsurf.com/forum/viewtopic.php?t=3478)). Nobody gives their width or spacing. Ours: 2.4 cm wide and 3.2 apart for four, 2 and 2.8 for six (O). Eight can be set by the count.
 - **Shares** make a preset fit any length; the numbers above are the shortboard's converted (O).
 
-**Not built yet:** belly and rolled vee, which need a bottom that bulges out: real logs have them. A contour that runs out of the tail at full depth: today every contour fades to nothing at both ends. Channels that leave the tail as a clean cut. The new engine makes no contour yet; it says so and keeps the last good shape.
+**Not built yet:** belly and rolled vee, which need a bottom that bulges out: real logs have them. A contour that runs out of the tail at full depth: today every contour fades to nothing at both ends. Channels that leave the tail as a clean cut. The new engine makes no contour yet: its preview says so and draws nothing.
 
 ## 7. Rails
 
 **Pick list.** Each preset is a rail for the tail, one for the middle and one for the tips, with a blend between. All are the app's own named rails, so the Rails step shows them by name.
 
-| Preset                       | Middle                                    | Tail                                                         |
-| ---------------------------- | ----------------------------------------- | ------------------------------------------------------------ |
-| 60/40, hard in the tail      | Soft 60/40                                | Hard edge back from the front fins, gone 15 cm ahead of them |
-| 60/40, soft                  | Soft 60/40                                | The same, no edge                                            |
-| 50/50, hard in the tail      | Round                                     | Hard edge, as above                                          |
-| 50/50, soft                  | Full 50/50: the bottom turns up 3.6 cm in | The same, no edge                                            |
-| Down rails, hard in the tail | Down rail 80/20                           | Hard edge, as above                                          |
-| Full rails, hard in the tail | Boxy                                      | Hard edge, as above                                          |
+| Preset           | Middle                                    | Tail                                                         |
+| ---------------- | ----------------------------------------- | ------------------------------------------------------------ |
+| 60/40, hard tail | Soft 60/40                                | Hard edge back from the front fins, gone 15 cm ahead of them |
+| 60/40, soft      | Soft 60/40                                | The same, no edge                                            |
+| 50/50, hard tail | Round                                     | Hard edge, as above                                          |
+| 50/50, soft      | Full 50/50: the bottom turns up 3.6 cm in | The same, no edge                                            |
+| Down, hard tail  | Down rail 80/20                           | Hard edge, as above                                          |
+| Boxy, hard tail  | Boxy                                      | Hard edge, as above                                          |
 
 - **What 60/40 means:** the share of the rail above the widest point to the share below it ([84025](https://swaylocks.com/t/84025), [45651](https://swaylocks.com/t/45651)). Some read it on the board's thickness, some on the rail's own height. **Measured on 23 sections called 60/40, the widest point is at 0.39 of the rail's own height** (0.31 to 0.46), so we use the rail's own height, and 0.40. In a hard tail it drops to 0.33. Of three called 50/50, two measure 0.48 and 0.52 and the third 0.64 (M).
 - **How far the bottom stays flat:** 95 to 97 % of the half width on shortboards, which is a tuck of about 1 cm; 80 to 87 % on longboards, a tuck of 4 to 6 cm (M). Greenlight's true 50/50 has its mark 1½ in in, which is our 3.6 cm.
 - **Hard edges:** the owner's rule of 2026-12-23, hard from the tail to the front fins, faded over 15 cm (`engine-requirements.md` 1). Forum shapers agree in outline and differ in length: hard behind the fins and soft 3 to 6 in ahead ([34201](https://swaylocks.com/t/tail-rail-hard-v-soft/34201)), or sharp for 16 in ([12613](https://swaylocks.com/t/12613)).
 - **"60/40, hard in the tail" is by far the most common label** on the drawings (M).
-- "Down" is a low, full rail with its widest point near the bottom. "Full" is boxy: a tall wall and little curve.
+- **Where the hard edge ends** is worked out from the fins when a set is chosen. Move the fins afterwards and the list says the rails are not at the usual numbers; choose the set again to bring the edge along. It will follow the fins by itself once hard edges are part of the new engine (step C2 of `core-design.md`).
+- **What a board's rails read as** goes by how high the widest point is in the middle of the board, and by whether the tail third has a hard edge: below 0.31 of the rail's height is a down rail, below 0.45 a 60/40, above it a 50/50, or boxy when it is that full (O: halfway between the rails of the list).
+- "Down" is a low, full rail with its widest point near the bottom. "Boxy" has a tall wall and little curve.
 
 **Not built yet:** "pinched" rails as a preset, because how thin a rail is comes from the deck: pick a domed deck. The new engine draws the soft presets only, until it has hard edges (step C2 of `core-design.md`).
 
@@ -138,13 +140,13 @@ Places are to the back of the fin, from the tail tips. `k` is the board's length
 
 **Pick list:** Flat, Medium, Domed. The number is how far the deck falls between the stringer and the rail, as a share of the thickness there. The same share is used from nose to tail, as real boards do (M: centre and ends within a few points of each other).
 
-| Preset | Falls | Real boards (M)                                                            |
-| ------ | ----- | -------------------------------------------------------------------------- |
-| Flat   | 22 %  | Mid-lengths 16, 22, 31 % and longboards 19, 23, 27 % (least, middle, most) |
-| Medium | 38 %  | Shortboards 31, 38, 41 %; fish 27, 33, 51 %                                |
-| Domed  | 50 %  | The most domed ones; the app's starter boards are 44 to 53 %               |
+| Preset | Falls | Real boards (M)                                                              |
+| ------ | ----- | ---------------------------------------------------------------------------- |
+| Flat   | 22 %  | Mid-lengths 16, 22, 31 % and longboards 19, 23, 27 % (least, middle, most)   |
+| Medium | 38 %  | Shortboards 31, 38, 41 %; fish 27, 33, 51 %                                  |
+| Domed  | 50 %  | The most domed ones; the starter boards as BoardCAD drew them are 44 to 53 % |
 
-- **A flatter deck is a bigger board:** Medium to Flat adds about 1.7 litres to the Shortboard and 4 to the Longboard. The panel says so.
+- **A flatter deck is a bigger board:** Medium to Flat adds 1.7 litres to the Shortboard and 3.9 to the Longboard. The docs page says so.
 - **Real decks are flatter in the middle than our dome.** They fall about as the cube of the distance from the stringer (M: a power of 2.7 on shortboards, 3.5 on longboards) where ours falls as the square. At half and three-quarters of the way out, real shortboards have fallen 7 and 22 % of the thickness, longboards 3 and 14 %. The new core has lines across the deck that can hold the true shape, and its presets should use these numbers.
 
 **Not built yet:** step decks (about ¼ in of step, one thread), S-decks and concave decks.
@@ -183,8 +185,22 @@ No pick list yet. The outline is points the shaper drags, and the new core (C1) 
 - **Thickness:** on shortboard drawings the nose is 60 % and the tail 65 % of the centre's, 12 in from each end (M). Tails at 12 in: 1⅜ in on a gun, 1½ on a shortboard or performance longboard, 1⅝ on a modern fish, 1⅞ on a classic longboard (S, Greenlight).
 - **Wide point:** 0 to 6 in ahead of centre on 1970s boards, 3 in behind on a 1982 thruster (S, museum).
 
-## 11. Findings for the owner
+## 11. What a new board opens on
 
-1. **The starter boards are older than today's shapes.** They come from BoardCAD: decks more domed than any shortboard we measured, 50/50 rails with no edge on the Shortboard, high rocker at both ends, no fins. They are left as they are.
-2. **The Fish is a shortboard with a fish tail.** Its width is 0.25 of its length; real fish are 0.28 to 0.33.
-3. Once the new core is in, each starter board could open on the usual choices for its type. That changes the boards, so it is the owner's call.
+**The owner's answers (2026-12-23).**
+
+- **New boards: "Fins and shape now".** Each board opens on the usual choices for everything straight away. The new engine's preview cannot show hard edges or bottom shapes yet, so it refuses these boards until it can; the owner accepted that.
+- **The Fish starter board: "Make it a real fish".** About 5'8 by 21 in, done when the boards are rebuilt for the new engine. Until then it is the shortboard with a fish tail that it was: its width is 0.25 of its length, and real fish are 0.28 to 0.33.
+
+| New board          | Tail    | Fins      | Rocker, both ends | Deck   | Rails            | Bottom               |
+| ------------------ | ------- | --------- | ----------------- | ------ | ---------------- | -------------------- |
+| Shortboard         | Squash  | Thruster  | Medium            | Medium | 60/40, hard tail | Single to double     |
+| Funboard           | Round   | 2 + 1     | Medium            | Flat   | 50/50, hard tail | Single with vee tail |
+| Longboard          | Squash  | 2 + 1     | Medium            | Flat   | 50/50, hard tail | Single with vee tail |
+| Swallow shortboard | Swallow | Thruster  | Medium            | Medium | 60/40, hard tail | Single to double     |
+| Fish shortboard    | Fish    | Keel twin | Low               | Medium | 60/40, hard tail | Flat with vee tail   |
+
+- **From the sources:** squash and three fins on a shortboard, the hard tail on every one (the owner chose it for the longboard too), medium decks on shortboards and flat on longer boards, a single going to a double on shortboards, a vee behind on longer ones, two keels and low rocker on a fish.
+- **Ours, where the sources give more than one (O):** 50/50 rather than 60/40 on the longer boards; 2 + 1 rather than a single fin; medium rocker rather than low on the longer boards; a flat front with a vee tail for the fish, as Greenlight describes retro ones, rather than a single concave.
+- **The board the editor shows on a first visit** is still the plain Shortboard, with no fins. It is a classic board file, opened before anybody has asked for a new board, and the preview of the new engine can draw it.
+- The outline, the thickness from nose to tail and the character of the rocker are still BoardCAD's. They change when the boards are rebuilt.

@@ -3,13 +3,13 @@
  * The bottom panel: the board's contours in a shaper's words. It sits above the sidebar's own sections while
  * the Bottom step is open.
  *
- * - **Its face**: the rocker at each end (`BoardDials.tsx`), then the contours as a short list (name, depth, where it runs, an on/off switch, Remove),
- *   Add contour (the four kinds), and for the chosen contour its **Depth** dial, the one other dial its kind
- *   has (a concave's Width, the channels' Count) and where it runs as two numbers, From and To, both measured
- *   from the tail. A board with no contour says so and offers the same Add. Every number can be typed in the
- *   display unit, nudged with the arrow keys or slid, and Depth and the ends of the run are dragged on the
- *   drawing too.
- * - **More**: the chosen contour's other numbers, each with its slider; its law along the board (the keys of
+ * - **Its face**: the usual bottoms, from nose to tail, as a pick list (`PresetPicker`).
+ * - **Fine tune**: the contours as a short list (name, depth, where it runs, an on/off switch, Remove), Add contour (the four
+ *   kinds), and for the chosen contour its **Depth** dial, the one other dial its kind has (a concave's Width, the channels'
+ *   Count) and where it runs as two numbers, From and To, both measured from the tail. It opens for a contour chosen on the
+ *   drawing. Every number can be typed in the display unit, nudged with the arrow keys or slid, and Depth and the ends of the
+ *   run are dragged on the drawing too.
+ * - **More**, inside it: the chosen contour's other numbers, each with its slider; its law along the board (the keys of
  *   its depth curve between the two ends: where along the board and how deep, with Add key and Remove); and
  *   Edit curve, which shows the bottom curve of the chosen station, knots and handles, in the drawing.
  *
@@ -26,17 +26,10 @@ import {
   type ContourDial,
   type ContourKind,
 } from '@openshaper/store/rails';
-import {
-  Button,
-  Checkbox,
-  Disclosure,
-  Panel,
-  PanelBody,
-  PanelHeader,
-  PanelTitle,
-} from '@openshaper/ui';
+import { Button, Checkbox, Disclosure } from '@openshaper/ui';
 import { Plus, Trash2 } from 'lucide-react';
 import { memo, useState } from 'react';
+import { FineTune } from '../components/fine-tune';
 import { fmtLen, type LengthUnit } from '../format';
 import { readStored, writeStored } from '../persisted';
 import { railsStore } from '../store';
@@ -46,8 +39,8 @@ import {
   setChosenContour,
   useBottomEditCurve,
   useBottomStatus,
+  useChosenContourId,
 } from './bottom-choice';
-import { RockerDials } from './BoardDials';
 import { useBottomContours } from './bottom-data';
 import { colourOfKind } from './contour-colour';
 import {
@@ -62,7 +55,9 @@ import {
   runText,
 } from './contour-panel';
 import { ContourDialRow } from './ContourDialRow';
+import { PresetPicker, usePreset } from './PresetPicker';
 import { NumField } from './RailPanel';
+import { StepPanel } from './StepPanel';
 
 const MORE_KEY = 'bs.bottomPanelMore';
 
@@ -183,9 +178,12 @@ export const BottomPanel = memo(function BottomPanel({
   fluid?: boolean;
 }) {
   const { doc, contours, chosen, dials } = useBottomContours();
+  const preset = usePreset('bottom');
+  // the contour a shaper chose, not the one the panel is about when they have chosen none
+  const picked = useChosenContourId();
   const status = useBottomStatus();
   const [more, setMore] = useState<boolean>(() => readStored(MORE_KEY, false, (v) => v === true));
-  if (!doc) return null;
+  if (!doc || !preset) return null;
 
   const store = () => railsStore.getState();
   const room = canAddContour(doc);
@@ -216,28 +214,10 @@ export const BottomPanel = memo(function BottomPanel({
   };
 
   return (
-    <Panel
-      role="region"
-      aria-label="Bottom panel"
-      className={fluid ? 'w-full' : 'w-80 shrink-0'}
-      data-testid="bottom-panel"
-    >
-      <PanelHeader className="min-h-11 px-3 py-2">
-        <PanelTitle className="flex items-center gap-1.5">
-          Bottom
-          {chosen ? (
-            <>
-              <span aria-hidden className="text-muted-foreground">
-                ›
-              </span>
-              <span className="font-normal">{chosen.name}</span>
-            </>
-          ) : null}
-        </PanelTitle>
-      </PanelHeader>
-      <PanelBody className="p-3">
+    <StepPanel name="Bottom" what={preset.label} fluid={fluid}>
+      <PresetPicker feature="bottom" columns={3} />
+      <FineTune reveal={chosen?.id === picked ? picked : null}>
         <div className="flex flex-col gap-3">
-          <RockerDials units={units} />
           {/* the contours the board has */}
           <section aria-label="Contours" className="flex flex-col gap-1.5">
             {contours.length === 0 ? (
@@ -416,7 +396,7 @@ export const BottomPanel = memo(function BottomPanel({
             </Disclosure>
           )}
         </div>
-      </PanelBody>
-    </Panel>
+      </FineTune>
+    </StepPanel>
   );
 });

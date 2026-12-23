@@ -1,13 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-/** The Tail panel's words and numbers: the shapes it offers, the dials' positions and steps, how a length is written and typed, why a dial is off. */
+/** The Tail panel's words and numbers: the dials' positions and steps, how a length is written and typed, why a dial is off. */
 import { TAIL_SHAPES } from '@openshaper/store/rails';
 import { describe, expect, it } from 'vitest';
 import { lengthUnitByKey } from '../format';
 import {
   DIAL_STEPS,
-  SHAPE_CHOICES,
-  SHAPE_NOTES,
-  THUMBNAILS,
   dialFromPosition,
   dialPosition,
   heldNote,
@@ -16,7 +13,6 @@ import {
   notchOffReason,
   parseLength,
   sentence,
-  shapeLabel,
   widthOffReason,
 } from './tail-panel';
 
@@ -24,30 +20,9 @@ const CM = lengthUnitByKey('cm');
 const MM = lengthUnitByKey('mm');
 const IN = lengthUnitByKey('in');
 
-describe('the shapes the picker offers', () => {
-  it('are the store’s, in its order, each with a name, a note and a thumbnail', () => {
-    expect(SHAPE_CHOICES.map((c) => c.id)).toEqual([...TAIL_SHAPES]);
-    expect(SHAPE_CHOICES.map((c) => c.label)).toEqual([
-      'Squash',
-      'Round',
-      'Pin',
-      'Diamond',
-      'Swallow',
-      'Fish',
-    ]);
-    for (const c of SHAPE_CHOICES) {
-      expect(SHAPE_NOTES[c.id].length).toBeGreaterThan(20);
-      expect(THUMBNAILS[c.id]).toMatch(/^M[\d. ]+[CL]/);
-    }
-    expect(shapeLabel('custom')).toBe('Custom');
-    expect(shapeLabel('fish')).toBe('Fish');
-    expect(SHAPE_NOTES.custom).toMatch(/Choose a shape to replace/);
-  });
-
-  it('start a corner’s name with a capital', () => {
-    expect(sentence('tail corner, left')).toBe('Tail corner, left');
-    expect(sentence('')).toBe('');
-  });
+it('starts a corner’s name with a capital', () => {
+  expect(sentence('tail corner, left')).toBe('Tail corner, left');
+  expect(sentence('')).toBe('');
 });
 
 describe('a slider position', () => {
@@ -94,7 +69,7 @@ describe('a length as the field shows it and takes it', () => {
 
 describe('why a dial is off', () => {
   it('gives the width of every shape and none of a Custom tail', () => {
-    for (const c of SHAPE_CHOICES) expect(widthOffReason(c.id)).toBeNull();
+    for (const shape of TAIL_SHAPES) expect(widthOffReason(shape)).toBeNull();
     expect(widthOffReason('custom')).toMatch(/drawn by hand/);
   });
 
@@ -102,9 +77,8 @@ describe('why a dial is off', () => {
     expect(notchOffReason('swallow')).toBeNull();
     expect(notchOffReason('fish')).toBeNull();
     expect(notchOffReason('squash')).toBe(
-      'A squash tail has no notch. Choose Swallow or Fish to cut one.',
+      'This tail has no notch. Choose Swallow or Fish to cut one.',
     );
-    expect(notchOffReason('round')).toMatch(/^A round tail has no notch/);
     expect(notchOffReason('custom')).toMatch(/Choose Swallow or Fish first/);
   });
 });

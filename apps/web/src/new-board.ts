@@ -1,23 +1,25 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 /**
- * Making the board the New board gallery asks for: a starter template, as the rails board the engine makes
- * of it, at the size chosen.
+ * Making a new board, for the New board gallery and the File menu: a starter template, as the rails board the
+ * engine makes of it, at the size chosen and with the usual choices of its kind on it.
  *
- * The template is loaded from its chunk of its own and revived (board2's file code, loaded on demand), the
- * conversion to a rails board runs in the NURBS worker as it does when a template is opened from the File
- * menu (`rails-engine.ts`), and only the scaling, which is a handful of multiplications, is done here
- * (`board-sizing.ts`). Building and meshing the board is the engine's job as ever, once it is open.
+ * The template is loaded from its chunk of its own and revived (board2's file code, loaded on demand), and the
+ * conversion to a rails board runs in the NURBS worker. Only the scaling (`board-sizing.ts`) and the choices
+ * (the design steps' own lists), which are a few milliseconds, are done here. Building and meshing the board is
+ * the engine's job as ever, once it is open.
  */
 import type { RailsBoard } from '@openshaper/board2';
+import { withPresets } from '@openshaper/store/rails';
 import { sizeRailsBoard } from './board-sizing';
-import type { BoardSize, BoardType } from './board-types';
+import { boardTypeNamed, type BoardSize, type BoardType } from './board-types';
 import { readSections } from './section-files';
 import { NURBS_TEMPLATES } from './templates';
 
 /**
- * The rails board of the starter template `type` is, made at `size`. Rejects, with the reason in the
- * message, when the template cannot be loaded or the engine refuses it. The size is not held to the type's
- * ranges here: that is the caller's.
+ * The rails board of the starter template `type` is, made at `size` with the type's own choices. They go on last,
+ * so that what is a size of its own (a fin, a rocker's height) is not scaled with the board. Rejects, with the
+ * reason in the message, when the template cannot be loaded or the engine refuses it. The size is not held to the
+ * type's ranges here: that is the caller's.
  */
 export async function makeBoardOfType(type: BoardType, size: BoardSize): Promise<RailsBoard> {
   const template = NURBS_TEMPLATES.find((t) => t.name === type.name);
@@ -38,8 +40,15 @@ export async function makeBoardOfType(type: BoardType, size: BoardSize): Promise
   try {
     const made = await client.toRails(read.doc);
     if (!made.ok) throw new Error(made.error);
-    return sizeRailsBoard(made.board, size);
+    return withPresets(sizeRailsBoard(made.board, size), type.presets);
   } finally {
     client.dispose();
   }
+}
+
+/** The starter board called `name`, at the size it is drawn at: what the File menu opens. */
+export function makeStarterBoard(name: string): Promise<RailsBoard> {
+  const type = boardTypeNamed(name);
+  if (type === undefined) return Promise.reject(new Error(`There is no ${name} template.`));
+  return makeBoardOfType(type, type.drawn);
 }

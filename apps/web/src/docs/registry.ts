@@ -40,8 +40,7 @@ export type FeatureKind =
   | 'tail-type'
   | 'bottom-feature'
   | 'built-in-rail'
-  | 'deck-shape'
-  | 'tail-shape'
+  | 'preset'
   | 'shortcut';
 
 export interface DocEntry {
@@ -132,18 +131,54 @@ export const DOC_ENTRIES: readonly DocEntry[] = [
     'tucked',
     'boxy',
     'hard',
+    'full',
     'tip',
   ]),
-  // The deck shapes of the Deck step's panel (`packages/store/src/rails/deck-shapes.ts`); documented in its section.
-  ...entries('deck-shape', '/docs/editing', ['flat', 'domed']),
-  // The tail shapes of the Tail step's picker (`packages/store/src/rails/tail-shapes.ts`); documented in its section.
-  ...entries('tail-shape', '/docs/editing', [
-    'squash',
-    'round',
-    'pin',
-    'diamond',
-    'swallow',
-    'fish',
+  // The pick lists the design steps open on (`packages/store/src/rails/presets`), as feature/choice; each is listed in
+  // the section of its step.
+  ...entries('preset', '/docs/editing', [
+    'tail/squash',
+    'tail/square',
+    'tail/round',
+    'tail/rounded-pin',
+    'tail/pin',
+    'tail/diamond',
+    'tail/swallow',
+    'tail/fish',
+    'noseRocker/low',
+    'noseRocker/medium',
+    'noseRocker/high',
+    'tailRocker/low',
+    'tailRocker/medium',
+    'tailRocker/high',
+    'deck/flat',
+    'deck/medium',
+    'deck/domed',
+    'rails/60-40-hard',
+    'rails/60-40-soft',
+    'rails/50-50-hard',
+    'rails/50-50-soft',
+    'rails/down-hard',
+    'rails/boxy-hard',
+    'bottom/flat',
+    'bottom/single',
+    'bottom/single-double',
+    'bottom/single-double-vee',
+    'bottom/single-vee',
+    'bottom/vee',
+    'bottom/nose-vee',
+    'bottom/four-channels',
+    'bottom/six-channels',
+  ]),
+  ...entries('preset', '/docs/fins', [
+    'fins/thruster',
+    'fins/quad',
+    'fins/twin',
+    'fins/keel-twin',
+    'fins/single',
+    'fins/2+1',
+    'fins/5-fin',
+    'fins/none',
   ]),
   ...entries('shortcut', '/docs/shortcuts', [
     'undo',

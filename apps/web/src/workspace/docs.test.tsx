@@ -9,10 +9,13 @@ import { render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { describe, expect, it, vi } from 'vitest';
 import DocsEditing from '../pages/docs/Editing';
+import DocsFins from '../pages/docs/Fins';
 import DocsOverview from '../pages/docs/Overview';
 import DocsShortcuts from '../pages/docs/Shortcuts';
 import DocsSpecs from '../pages/docs/Specs';
-import { BUILT_IN_RAILS } from '@openshaper/store/rails';
+import { FIN_PRESETS } from '@openshaper/kernel';
+import { BUILT_IN_RAILS, PRESETS, type PresetFeature } from '@openshaper/store/rails';
+import { BOARD_TYPES } from '../board-types';
 import { DESIGN_STEPS, PANEL_ENTRIES } from './steps';
 import { VIEW_ONLY_NOTE } from './view-only';
 import { LIGHTS, LOOK_GROUPS, LOOKS } from '../look';
@@ -175,9 +178,7 @@ describe('the Rails step on the editing page', () => {
     page(<DocsEditing />);
     const section = document.getElementById('rails-step');
     expect(section).not.toBeNull();
-    expect(
-      within(section!).getByRole('heading', { name: 'The Rails step: zones and blends' }),
-    ).toBeTruthy();
+    expect(within(section!).getByRole('heading', { name: 'The Rails step' })).toBeTruthy();
     expect(document.querySelector('a[href="#rails-step"]')).not.toBeNull();
     // the Rails entry of the workspace section points at it
     expect(
@@ -213,6 +214,46 @@ describe('the Rails step on the editing page', () => {
     page(<DocsEditing />);
     const text = document.getElementById('rails-step')!.textContent!;
     expect(text).not.toMatch(/rail keys?\b|\brecipe\b/i);
+  });
+});
+
+describe('the usual choices', () => {
+  const texts = (id: string) =>
+    Array.from(document.getElementById(id)!.querySelectorAll('dt')).map((dt) => [
+      dt.textContent,
+      dt.nextElementSibling!.textContent,
+    ]);
+
+  it('are in the section of their step, each with the words the step says of it', () => {
+    page(<DocsEditing />);
+    const sections: Readonly<Record<Exclude<PresetFeature, 'fins'>, string>> = {
+      tail: 'tail-step',
+      noseRocker: 'board-dials',
+      tailRocker: 'board-dials',
+      deck: 'deck-step',
+      rails: 'rails-step',
+      bottom: 'bottom-step',
+    };
+    for (const [feature, id] of Object.entries(sections)) {
+      const listed = texts(id);
+      for (const c of PRESETS[feature as PresetFeature].choices)
+        expect(listed, `${feature}/${c.id}`).toContainEqual([c.label, c.note]);
+    }
+  });
+
+  it('are on the fins page for the fins', () => {
+    page(<DocsFins />);
+    expect(texts('setups')).toEqual(FIN_PRESETS.map((p) => [p.label, p.note]));
+  });
+
+  it('are said for each kind of new board', () => {
+    page(<DocsEditing />);
+    const listed = texts('presets');
+    expect(listed.map(([name]) => name)).toEqual(BOARD_TYPES.map((t) => t.name));
+    const fish = listed.find(([name]) => name === 'Fish shortboard')!;
+    expect(fish[1]).toContain('Tail: Fish.');
+    expect(fish[1]).toContain('Fins: ');
+    expect(document.querySelector('a[href="#presets"]')).not.toBeNull();
   });
 });
 

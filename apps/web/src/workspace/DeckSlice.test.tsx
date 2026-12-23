@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 /**
  * The deck slice against the real rails store: the section and the deck curve it draws, and the one handle, the crown:
- * dragged or stepped by a key it sets the crown as the panel's dial does (one undo step), off for a Flat deck and a
- * drawn one with the reason, and held at the most the station can hold.
+ * dragged or stepped by a key it sets the crown as the panel's dial does (one undo step), from a level deck to the most the
+ * station can hold, and off for a drawn deck with the reason.
  */
 import type { RailsBoard } from '@openshaper/board2';
 import { deckCrownRangeAt, deckShapeAt } from '@openshaper/store/rails';
@@ -42,14 +42,14 @@ afterEach(() => {
 });
 
 describe('what it draws', () => {
-  it('is a section of the board with the deck named in its label', () => {
+  it('is a section of the board with the crown in its label', () => {
     railsStore
       .getState()
       .setDeckShape({ shape: 'domed', crown: 1.5 }, { station: STATION, all: true });
     render(<DeckSlice units={CM} slice={SLICE} />);
-    const label = screen.getByRole('img').getAttribute('aria-label')!;
-    expect(label).toContain('deck domed');
-    expect(label).toContain('Crown 1.50 cm');
+    expect(screen.getByRole('img').getAttribute('aria-label')).toBe(
+      'Section of the board at the chosen station. Crown 1.50 cm.',
+    );
   });
 
   it('draws the deck curve on both sides of the stringer: solid to the band edge, dashed under the rail', () => {
@@ -79,6 +79,9 @@ describe('what it draws', () => {
   it('draws a drawn curve with the handle off and the reason on it', () => {
     drawDecksAsSlabs();
     render(<DeckSlice units={CM} slice={SLICE} />);
+    expect(screen.getByRole('img').getAttribute('aria-label')).toContain(
+      'The deck is drawn by hand.',
+    );
     expect(handle().getAttribute('aria-disabled')).toBe('true');
     expect(handle().title).toContain('drawn by hand');
     expect(handle().tabIndex).toBe(-1);
@@ -177,11 +180,11 @@ describe('the crown handle', () => {
     fireEvent.pointerUp(handle(), { ...pointer, clientY: from + 5000 });
     expect(crown()).toBeCloseTo(range.max, 9);
     expect(getDeckStatus()).toMatch(/^Held at the most this station can hold/);
-    // and the least, the other way
+    // and a level deck, the other way
     fireEvent.pointerDown(handle(), { ...pointer, clientY: centre() });
     fireEvent.pointerMove(handle(), { ...pointer, clientY: -5000 });
     fireEvent.pointerUp(handle(), { ...pointer, clientY: -5000 });
-    expect(crown()).toBeCloseTo(range.min, 9);
+    expect(crown()).toBe(0);
   });
 
   it('reaches the chosen station alone when the scope says so', () => {
@@ -230,7 +233,7 @@ describe('the crown handle', () => {
     fireEvent.keyDown(handle(), { key: 'End' });
     expect(crown()).toBeCloseTo(range.max, 9);
     fireEvent.keyDown(handle(), { key: 'Home' });
-    expect(crown()).toBeCloseTo(range.min, 9);
+    expect(crown()).toBe(0);
   });
 
   it('keeps its keys from the editor’s own key handler, and leaves others to it', () => {
@@ -246,24 +249,17 @@ describe('the crown handle', () => {
   });
 });
 
-describe('a deck that is Flat', () => {
-  beforeEach(() => {
+describe('a level deck', () => {
+  it('has the handle on, at the stringer’s height, and is lifted by it', () => {
     railsStore.getState().setDeckShape({ shape: 'flat' }, { station: STATION, all: true });
-  });
-
-  it('shows the handle off, on the stringer’s height, and the reason on it', () => {
     render(<DeckSlice units={CM} slice={SLICE} />);
-    expect(handle().getAttribute('aria-disabled')).toBe('true');
-    expect(handle().title).toBe('A flat deck has no crown. Choose Domed to give it one.');
+    expect(handle().getAttribute('aria-disabled')).toBe('false');
     expect(handle().getAttribute('aria-valuetext')).toBe('0.00 cm');
-  });
-
-  it('does nothing when it is dragged or stepped', () => {
-    render(<DeckSlice units={CM} slice={SLICE} />);
-    const was = doc();
-    fireEvent.pointerDown(handle(), { ...pointer, clientY: centre() });
-    fireEvent.pointerMove(handle(), { ...pointer, clientY: centre() + 30 });
-    fireEvent.keyDown(handle(), { key: 'ArrowDown' });
-    expect(doc()).toBe(was);
+    const from = centre();
+    fireEvent.pointerDown(handle(), { ...pointer, clientY: from });
+    fireEvent.pointerMove(handle(), { ...pointer, clientY: from + 20 });
+    fireEvent.pointerUp(handle(), { ...pointer, clientY: from + 20 });
+    expect(crown()).toBeGreaterThan(0.1);
+    expect(deckShapeAt(doc(), STATION)!.shape).toBe('domed');
   });
 });

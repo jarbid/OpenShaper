@@ -5,8 +5,8 @@
  *
  * Dragging the handle up and down sets the crown (the fall of the deck from the stringer's height down to the
  * handle), as the panel's dial does: one undo step for a drag, a held key or a slider, and the 3D board follows.
- * The handle is the same dial, so a Flat deck shows it off (a flat deck has no crown) and a Custom one, which is
- * shown with its own points in the cross-section editor, has none. What is behind the curve is the engine's
+ * The handle is the same dial, so it is at the stringer's own height on a level deck, and off on a Custom one, which is
+ * shown with its own points in the cross-section editor. What is behind the curve is the engine's
  * section as it is built, or the station's curves until the engine has answered; it lags a drag by a
  * frame, and the deck curve does not.
  */
@@ -19,7 +19,8 @@ import { railsStore } from '../store';
 import { useElementSize } from '../use-element-size';
 import { setDeckStatus, useDeckScope } from './deck-choice';
 import { useDeckStation, useRailsProjection, useStationProbe } from './deck-data';
-import { crownOffReason, crownStep, heldNote } from './deck-panel';
+import { crownOffReason, crownRange, deckOfCrown, heldNote } from './deck-panel';
+import { lengthStep } from './tail-panel';
 import {
   crownAtPointer,
   crownMark,
@@ -101,15 +102,14 @@ export const DeckSlice = memo(function DeckSlice({
   const top = toScreen(frame, 0, plus.T, 'right');
   const bottom = toScreen(frame, 0, 0, 'right');
 
-  const live = reading.shape === 'domed' && range !== null;
+  const dial = crownRange(range);
+  const live = reading.shape !== 'custom' && dial !== null;
   const off = crownOffReason(reading.shape, range !== null);
   // the crown as the panel reads it, from the dome the curve is (the curve drawn is that dome exactly)
   const crown = reading.crown;
 
   const setCrown = (next: number) => {
-    railsStore
-      .getState()
-      .setDeckShape({ shape: 'domed', crown: next }, { station: index, all: scope === 'all' });
+    railsStore.getState().setDeckShape(deckOfCrown(next), { station: index, all: scope === 'all' });
   };
   /** After an edit, say so when the station held the crown at the most it can. */
   const sayHeld = (asked: number) => {
@@ -156,13 +156,13 @@ export const DeckSlice = memo(function DeckSlice({
     if (dir !== 0) {
       consume(e);
       edit.begin();
-      const asked = crown + dir * crownStep(units, big || e.key.startsWith('Page'));
+      const asked = crown + dir * lengthStep(units, big || e.key.startsWith('Page'));
       setCrown(asked);
       sayHeld(asked);
     } else if (e.key === 'Home' || e.key === 'End') {
       consume(e);
       edit.begin();
-      setCrown(e.key === 'Home' ? range!.min : range!.max);
+      setCrown(e.key === 'Home' ? dial.min : dial.max);
     }
   };
 
@@ -177,9 +177,9 @@ export const DeckSlice = memo(function DeckSlice({
     >
       <svg
         role="img"
-        aria-label={`Section of the board at the chosen station, with the deck ${
-          reading.shape === 'custom' ? 'drawn by hand' : reading.shape
-        }. ${label}.`}
+        aria-label={`Section of the board at the chosen station. ${
+          reading.shape === 'custom' ? 'The deck is drawn by hand. ' : ''
+        }${label}.`}
         width={size.width}
         height={size.height}
         className="block text-foreground"
@@ -225,8 +225,8 @@ export const DeckSlice = memo(function DeckSlice({
         aria-label="Crown"
         aria-orientation="vertical"
         aria-disabled={!live}
-        aria-valuemin={range ? cmToUnitNumber(range.min, units) : 0}
-        aria-valuemax={range ? cmToUnitNumber(range.max, units) : 0}
+        aria-valuemin={0}
+        aria-valuemax={dial ? cmToUnitNumber(dial.max, units) : 0}
         aria-valuenow={cmToUnitNumber(crown, units)}
         aria-valuetext={fmtLen(crown, units)}
         title={off ?? 'Drag up and down to set the crown'}

@@ -233,8 +233,8 @@ const side = (
   profile,
 });
 
-/** A symmetric pair of side fins (port + starboard) sharing one spec. */
-const pair = (
+/** A symmetric pair of side fins (port + starboard) sharing one spec: places and depth in cm, toe and cant in degrees. */
+export const finPair = (
   trailingFromTail: number,
   insetFromRail: number,
   depth: number,
@@ -246,8 +246,8 @@ const pair = (
   side(1, trailingFromTail, insetFromRail, depth, toe, cant, '80/20', profile),
 ];
 
-/** A center (on-stringer) fin, defaulting to the tall longboard noserider outline. */
-const center = (
+/** A center (on-stringer) fin (cm), defaulting to the tall longboard noserider outline. */
+export const centerFin = (
   trailingFromTail: number,
   depth: number,
   profile: FinProfile = 'noserider',
@@ -264,20 +264,20 @@ export function defaultFinConfig(setup: FinSetup, system: FinSystem): FinConfig 
   const fins = ((): FinSpec[] => {
     switch (setup) {
       case 'single':
-        return [center(inch(8.5), 16, 'single')];
+        return [centerFin(inch(8.5), 16, 'single')];
       case 'twin':
-        return pair(inch(11.5), 3.2, 12, 3, 7, 'keel');
+        return finPair(inch(11.5), 3.2, 12, 3, 7, 'keel');
       case 'thruster':
-        return [...pair(inch(11), 2.9, 11.5, 3, 6.5), center(inch(3.5), 11.5, 'thruster')];
+        return [...finPair(inch(11), 2.9, 11.5, 3, 6.5), centerFin(inch(3.5), 11.5, 'thruster')];
       case 'quad':
-        return [...pair(inch(11.5), 2.9, 11, 4, 6), ...pair(inch(6.2), 4.4, 10, 2, 4.5)];
+        return [...finPair(inch(11.5), 2.9, 11, 4, 6), ...finPair(inch(6.2), 4.4, 10, 2, 4.5)];
       case '2+1':
-        return [...pair(inch(12.5), 3.4, 9, 3, 6), center(inch(5.5), 16)];
+        return [...finPair(inch(12.5), 3.4, 9, 3, 6), centerFin(inch(5.5), 16)];
       case '5-fin':
         return [
-          ...pair(inch(11.5), 2.9, 11, 4, 6),
-          ...pair(inch(6.2), 4.4, 10, 2, 4.5),
-          center(inch(3.5), 11, 'thruster'),
+          ...finPair(inch(11.5), 2.9, 11, 4, 6),
+          ...finPair(inch(6.2), 4.4, 10, 2, 4.5),
+          centerFin(inch(3.5), 11, 'thruster'),
         ];
       default:
         return [];

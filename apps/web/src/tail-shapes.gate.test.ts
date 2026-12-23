@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 /**
  * The gate of the Tail step: every tail in the picker gives a good board at every size in the gallery. Each kind of
- * board is made at the least and at the greatest size it allows (`sizeRailsBoard`, the scaling a new board goes
- * through), every shape is applied to it at the least, a typical and the greatest width and, for a notch, the least and
+ * board is made as the app opens it at the least and at the greatest size it allows, its usual rails and bottom
+ * included, every shape is applied to it at the least, a typical and the greatest width and, for a notch, the least and
  * the greatest depth, and the engine builds the result with no issue and no coarsening and its mesh is closed. Only the
  * two corners of each kind are built, as `board-types.gate.test.ts` does, and at draft quality, the one a drag is meshed at.
  *
@@ -25,11 +25,11 @@ import { describe, expect, it } from 'vitest';
 import { measureRails, sizeRailsBoard } from './board-sizing';
 import { BOARD_TYPES, greatestSize, leastSize } from './board-types';
 import { openEdges } from './test/mesh-closed';
-import { templateRails } from './test/template-rails';
+import { openedRails, templateRails } from './test/template-rails';
 
 const corners = BOARD_TYPES.flatMap((type) => [
-  [type.name, 'least', leastSize(type)] as const,
-  [type.name, 'greatest', greatestSize(type)] as const,
+  [type.name, 'least', leastSize(type), type] as const,
+  [type.name, 'greatest', greatestSize(type), type] as const,
 ]);
 
 /** The widths and depths a board is built at: the least, a typical (none asked: the shape's own) and the greatest. */
@@ -50,10 +50,10 @@ function requests(
 }
 
 describe('every tail in the picker gives a closed board at every size in the gallery', () => {
-  for (const [name, end, size] of corners) {
+  for (const [name, end, size, type] of corners) {
     describe(`${name} at its ${end} size`, () => {
       it.each(TAIL_SHAPES)('%s', async (shape) => {
-        const board = sizeRailsBoard(await templateRails(name), size);
+        const board = await openedRails(type, size);
         for (const request of requests(board, shape)) {
           const label = `${name} ${end} ${shape} ${JSON.stringify(request)}`;
           const next = applyTailShape(board, request);

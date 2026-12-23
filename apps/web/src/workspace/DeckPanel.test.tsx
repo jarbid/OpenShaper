@@ -1,14 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 /**
- * The deck panel against the real rails store: the shape by name, the crown dial (typed, dragged, stepped by a key),
- * why the dial is off, the scope and Edit curve under More. Each edit is the store action with the arguments it
- * should have, one undo step with its label; choosing a shape replaces a drawn curve with no question, and undo
+ * The deck panel against the real rails store: the usual decks to pick from, and under Fine tune the crown dial (typed,
+ * dragged, stepped by a key), why the dial is off, the scope and Edit curve. Each edit is the store action with the
+ * arguments it should have, one undo step with its label; choosing a deck replaces a drawn one with no question, and undo
  * brings it back.
  */
 import type { RailsBoard } from '@openshaper/board2';
 import {
-  CROWN_MIN,
-  DEFAULT_WALL_FALL_SHARE,
+  PRESETS,
   bandAt,
   bandEdge,
   deckCrownRangeAt,
@@ -20,7 +19,7 @@ import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { lengthUnitByKey } from '../format';
 import { activeStore, boardStore, railsStore } from '../store';
-import { drawDecksAsSlabs, key, showRails } from '../test/rails-board';
+import { drawDecksAsSlabs, key, sampleRailsBoard, showRails } from '../test/rails-board';
 import { getDeckEditCurve, getDeckScope, getDeckStatus, resetDeckChoice } from './deck-choice';
 import { DeckPanel } from './DeckPanel';
 
@@ -39,14 +38,20 @@ const panel = () => screen.getByRole('region', { name: 'Deck panel' });
 const field = () =>
   within(panel()).getByRole('textbox', { name: 'Crown number' }) as HTMLInputElement;
 const slider = () => within(panel()).getByRole('slider', { name: 'Crown' }) as HTMLInputElement;
-const shapeMenu = () =>
-  within(panel()).getByRole('combobox', { name: 'Deck shape' }) as HTMLSelectElement;
+const deckButton = (id: 'flat' | 'medium' | 'domed') =>
+  within(panel()).getByTestId(`preset-deck-${id}`);
+const what = () => screen.getByTestId('step-what').textContent;
 const reading = (index = STATION) => deckShapeAt(doc(), index)!;
 const typeCrown = (value: string) => {
   fireEvent.change(field(), { target: { value } });
   fireEvent.keyDown(field(), { key: 'Enter' });
 };
-const openMore = () => fireEvent.click(within(panel()).getByRole('button', { name: /More/ }));
+/** The panel with its exact numbers showing, as whoever works with them has it. */
+function renderOpen(units = CM, slice = SLICE) {
+  const result = render(<DeckPanel units={units} slice={slice} />);
+  fireEvent.click(within(panel()).getByRole('button', { name: 'Fine tune' }));
+  return result;
+}
 
 beforeEach(async () => {
   localStorage.clear();
@@ -59,31 +64,40 @@ afterEach(() => {
 });
 
 describe('what it shows', () => {
-  it('names the station in its heading, and shows nothing at an end slice', () => {
-    const { rerender } = render(<DeckPanel units={CM} slice={SLICE} />);
-    expect(screen.getByRole('heading', { name: /Deck.*Station 3 of \d+/ })).toBeTruthy();
-    rerender(<DeckPanel units={CM} slice={0} />);
-    expect(screen.queryByRole('region', { name: 'Deck panel' })).toBeNull();
+  it('opens on the usual decks and the thickness, and no number of the curve', () => {
+    render(<DeckPanel units={CM} slice={SLICE} />);
+    const buttons = within(within(panel()).getByRole('group', { name: 'Deck' })).getAllByRole(
+      'button',
+    );
+    expect(buttons.map((b) => b.textContent)).toEqual(PRESETS.deck.choices.map((c) => c.label));
+    expect(within(panel()).getAllByRole('slider')).toEqual([
+      within(panel()).getByRole('slider', { name: 'Thickness' }),
+    ]);
   });
 
-  it('reads a board as it is shipped as Domed: a close dome, with the dial on at the crown the curve has', () => {
-    render(<DeckPanel units={CM} slice={SLICE} />);
-    expect(shapeMenu().value).toBe('domed');
+  it('has the chosen station under Fine tune, and the deck alone at an end slice, which is no station', () => {
+    const { rerender } = renderOpen();
+    expect(screen.getByTestId('deck-station').textContent).toMatch(/^Station 3 of \d+$/);
+    rerender(<DeckPanel units={CM} slice={0} />);
+    expect(within(panel()).queryByRole('button', { name: 'Fine tune' })).toBeNull();
+    expect(deckButton('medium')).toBeTruthy();
+  });
+
+  it('reads a drawn deck that is close to a dome as one of the three, with the dial on at the crown it has', async () => {
+    await showRails((await sampleRailsBoard()).rails);
+    renderOpen();
+    expect(what()).toBe('Domed');
     expect(slider().disabled).toBe(false);
     expect(Number.parseFloat(field().value)).toBeCloseTo(reading().crown, 2);
   });
 
-  it('reads a drawn deck as Custom: the name is shown, it is not a choice, the dial is off and says why', () => {
+  it('reads a drawn deck as its own: none is chosen, the dial is off and says why', () => {
     drawDecksAsSlabs();
-    render(<DeckPanel units={CM} slice={SLICE} />);
-    expect(shapeMenu().value).toBe('custom');
-    const options = within(shapeMenu()).getAllByRole('option') as HTMLOptionElement[];
-    expect(options.map((o) => [o.textContent, o.disabled])).toEqual([
-      ['Flat', false],
-      ['Domed', false],
-      ['Custom', true],
-    ]);
-    expect(panel().textContent).toContain('drawn point by point');
+    renderOpen();
+    expect(what()).toBe('Your own');
+    for (const id of ['flat', 'medium', 'domed'] as const)
+      expect(deckButton(id).getAttribute('aria-pressed')).toBe('false');
+    expect(panel().textContent).toContain('A deck of your own');
     expect(slider().disabled).toBe(true);
     expect(panel().textContent).toContain('This curve is drawn by hand');
     // it still reads the crown it has, but not as a field to type in
@@ -92,9 +106,9 @@ describe('what it shows', () => {
   });
 
   it('says where the crown is measured', () => {
-    render(<DeckPanel units={CM} slice={SLICE} />);
+    renderOpen();
     expect(panel().textContent).toMatch(
-      /Measured where the rail starts to roll over the deck, \d+\.\d\d cm from the stringer/,
+      /from the stringer to where the rail starts to roll over it, \d+\.\d\d cm out/,
     );
   });
 
@@ -104,83 +118,46 @@ describe('what it shows', () => {
   });
 });
 
-describe('choosing a shape', () => {
-  it('replaces the drawn curves with Domed, one step, and says so; undo brings them back exactly', () => {
+describe('choosing a deck', () => {
+  it('replaces the drawn curves of the whole board, one step, and says so; undo brings them back exactly', () => {
     drawDecksAsSlabs();
     render(<DeckPanel units={CM} slice={SLICE} />);
     const was = doc();
-    fireEvent.change(shapeMenu(), { target: { value: 'domed' } });
-    expect(labels()).toEqual(['Domed deck']);
-    expect(shapeMenu().value).toBe('domed');
-    for (let i = 0; i < doc().stations.length; i++) {
+    fireEvent.click(deckButton('domed'));
+    expect(labels()).toEqual(['Deck: Domed']);
+    expect(what()).toBe('Domed');
+    // the same share of its own thickness at every station, the thin ones at the ends too
+    const entries = stationSplines(doc(), 'plus');
+    const share = reading().wallFall! / entries[STATION]!.T;
+    entries.forEach(({ T }, i) => {
       const r = deckShapeAt(doc(), i);
-      // a station too thin to hold a crown stays level
-      if (r) expect(r.shape).toBe(deckCrownRangeAt(doc(), i) === null ? 'flat' : 'domed');
-    }
-    expect(getDeckStatus()).toMatch(
-      /^Replaced the drawn curves with Domed\. Undo brings them back\./,
+      if (r === null) return;
+      expect(r.shape).toBe('domed');
+      expect(r.wallFall! / T).toBeCloseTo(share, 9);
+    });
+    expect(screen.getByRole('status').textContent).toBe(
+      'Replaced your own with Domed. Undo brings it back.',
     );
     act(() => railsStore.getState().undo());
     expect(doc()).toBe(was);
-    expect(shapeMenu().value).toBe('custom');
+    expect(what()).toBe('Your own');
   });
 
-  it('keeps the crown each station has when a drawn curve becomes Domed', () => {
-    drawDecksAsSlabs();
-    const before = [0, 1, 2, 3].map((i) => deckShapeAt(doc(), i)?.crown);
+  it('gives a flatter deck less crown than a domed one, at the same station', () => {
     render(<DeckPanel units={CM} slice={SLICE} />);
-    fireEvent.change(shapeMenu(), { target: { value: 'domed' } });
-    [0, 1, 2, 3].forEach((i) => {
-      const r = deckShapeAt(doc(), i);
-      // a station whose drawn curve had less crown than the least a dome has is given a dome of its own
-      if (r && before[i] !== undefined && before[i]! >= CROWN_MIN)
-        expect(r.crown).toBeCloseTo(before[i]!, 9);
+    const crowns = (['flat', 'medium', 'domed'] as const).map((id) => {
+      fireEvent.click(deckButton(id));
+      return reading().crown;
     });
+    expect(crowns[0]!).toBeLessThan(crowns[1]!);
+    expect(crowns[1]!).toBeLessThan(crowns[2]!);
   });
 
-  it('makes a Flat deck, turns the dial off and says why', () => {
+  it('does not record a step for the deck it already is', () => {
     render(<DeckPanel units={CM} slice={SLICE} />);
-    fireEvent.change(shapeMenu(), { target: { value: 'flat' } });
-    expect(labels()).toEqual(['Flat deck']);
-    expect(reading().shape).toBe('flat');
-    expect(slider().disabled).toBe(true);
-    expect(panel().textContent).toContain('A flat deck has no crown. Choose Domed to give it one.');
-  });
-
-  it('gives a flat deck the typical crown for its thickness when it is made Domed', () => {
-    render(<DeckPanel units={CM} slice={SLICE} />);
-    fireEvent.change(shapeMenu(), { target: { value: 'flat' } });
-    fireEvent.change(shapeMenu(), { target: { value: 'domed' } });
-    const e = stationSplines(doc(), 'plus')[STATION]!;
-    const edge = bandEdge(e.w, bandAt(doc(), 'plus', doc().stations[STATION]!.x));
-    const range = deckCrownRangeAt(doc(), STATION)!;
-    // a new dome falls the default share of the thickness at the wall, which is a crown at the band edge
-    expect(reading().crown).toBeCloseTo(
-      Math.min(range.max, domeFall(DEFAULT_WALL_FALL_SHARE * e.T, e.w, edge)),
-      9,
-    );
-    expect(slider().disabled).toBe(false);
-    expect(field()).toBeTruthy();
-  });
-
-  it('does not record a step for the shape it already is', () => {
-    render(<DeckPanel units={CM} slice={SLICE} />);
-    fireEvent.change(shapeMenu(), { target: { value: 'flat' } });
-    fireEvent.change(shapeMenu(), { target: { value: 'flat' } });
-    expect(labels()).toEqual(['Flat deck']);
-  });
-
-  it('reaches this station alone when the scope says so, and the others keep their curves', () => {
-    render(<DeckPanel units={CM} slice={SLICE} />);
-    openMore();
-    fireEvent.click(within(panel()).getByRole('radio', { name: 'This station' }));
-    expect(getDeckScope()).toBe('station');
-    const was = doc();
-    fireEvent.change(shapeMenu(), { target: { value: 'flat' } });
-    expect(reading().shape).toBe('flat');
-    doc().stations.forEach((st, i) => {
-      if (i !== STATION) expect(st).toBe(was.stations[i]);
-    });
+    fireEvent.click(deckButton('flat'));
+    fireEvent.click(deckButton('flat'));
+    expect(labels()).toEqual(['Deck: Flat']);
   });
 });
 
@@ -192,7 +169,7 @@ describe('the crown dial', () => {
   });
 
   it('types a crown in the display unit: this station’s number, one step named Deck crown', () => {
-    render(<DeckPanel units={CM} slice={SLICE} />);
+    renderOpen();
     typeCrown('1.8');
     expect(reading().crown).toBeCloseTo(1.8, 9);
     expect(labels()).toEqual(['Deck crown', 'Deck crown']);
@@ -200,13 +177,13 @@ describe('the crown dial', () => {
   });
 
   it('takes millimetres when the display unit is millimetres', () => {
-    render(<DeckPanel units={MM} slice={SLICE} />);
+    renderOpen(MM);
     typeCrown('18');
     expect(reading().crown).toBeCloseTo(1.8, 9);
   });
 
   it('gives every other station the same share of its thickness at the wall when it reaches all stations', () => {
-    render(<DeckPanel units={CM} slice={SLICE} />);
+    renderOpen();
     typeCrown('1.8');
     const entries = stationSplines(doc(), 'plus');
     const share = reading().wallFall! / entries[STATION]!.T;
@@ -224,9 +201,9 @@ describe('the crown dial', () => {
   });
 
   it('changes only this station when the scope is this station', () => {
-    render(<DeckPanel units={CM} slice={SLICE} />);
-    openMore();
+    renderOpen();
     fireEvent.click(within(panel()).getByRole('radio', { name: 'This station' }));
+    expect(getDeckScope()).toBe('station');
     const before = doc();
     typeCrown('2');
     expect(reading().crown).toBeCloseTo(2, 9);
@@ -235,7 +212,7 @@ describe('the crown dial', () => {
   });
 
   it('holds a crown the station cannot hold at the most it can, and says so', () => {
-    render(<DeckPanel units={CM} slice={SLICE} />);
+    renderOpen();
     typeCrown('999');
     const range = deckCrownRangeAt(doc(), STATION)!;
     expect(reading().crown).toBeCloseTo(range.max, 9);
@@ -245,7 +222,7 @@ describe('the crown dial', () => {
   });
 
   it('puts the number back for text that is not one', () => {
-    render(<DeckPanel units={CM} slice={SLICE} />);
+    renderOpen();
     const was = doc();
     typeCrown('abc');
     expect(doc()).toBe(was);
@@ -253,7 +230,7 @@ describe('the crown dial', () => {
   });
 
   it('steps by a millimetre with the arrow keys, ten with Shift, a held key one undo step', () => {
-    render(<DeckPanel units={CM} slice={SLICE} />);
+    renderOpen();
     const steps = past().length;
     fireEvent.keyDown(field(), { key: 'ArrowUp' });
     fireEvent.keyDown(field(), { key: 'ArrowUp' });
@@ -264,8 +241,8 @@ describe('the crown dial', () => {
     expect(past().length).toBe(steps + 1);
   });
 
-  it('moves with the slider, one step for a drag, from the range the station has', () => {
-    render(<DeckPanel units={CM} slice={SLICE} />);
+  it('moves with the slider, one step for a drag, from a level deck to the most the station has', () => {
+    renderOpen();
     const steps = past().length;
     const range = deckCrownRangeAt(doc(), STATION)!;
     fireEvent.pointerDown(slider());
@@ -275,11 +252,22 @@ describe('the crown dial', () => {
     expect(reading().crown).toBeCloseTo(range.max, 9);
     expect(past().length).toBe(steps + 1);
     fireEvent.change(slider(), { target: { value: '0' } });
-    expect(reading().crown).toBeCloseTo(range.min, 9);
+    expect(reading().shape).toBe('flat');
+    expect(reading().crown).toBe(0);
+  });
+
+  it('is on for a level deck, at 0, and lifts it from there', () => {
+    railsStore.getState().setDeckShape({ shape: 'flat' }, { station: STATION, all: true });
+    renderOpen();
+    expect(slider().disabled).toBe(false);
+    expect(field().value).toBe('0.00');
+    typeCrown('1');
+    expect(reading().shape).toBe('domed');
+    expect(reading().crown).toBeCloseTo(1, 9);
   });
 
   it('leaves the keys of its slider to the slider, and the editor’s key handler none of them', () => {
-    render(<DeckPanel units={CM} slice={SLICE} />);
+    renderOpen();
     const seen: string[] = [];
     const on = (e: KeyboardEvent) => seen.push(e.key);
     window.addEventListener('keydown', on);
@@ -290,7 +278,7 @@ describe('the crown dial', () => {
   });
 
   it('is undone to the exact board it was made from', () => {
-    render(<DeckPanel units={CM} slice={SLICE} />);
+    renderOpen();
     const was = doc();
     typeCrown('2');
     act(() => railsStore.getState().undo());
@@ -298,24 +286,20 @@ describe('the crown dial', () => {
   });
 });
 
-describe('More', () => {
-  it('opens on every station, and remembers that it was left open', () => {
-    const { unmount } = render(<DeckPanel units={CM} slice={SLICE} />);
+describe('how far the crown reaches, and Edit curve', () => {
+  it('starts on every station', () => {
+    render(<DeckPanel units={CM} slice={SLICE} />);
     expect(within(panel()).queryByRole('radio', { name: 'All stations' })).toBeNull();
-    openMore();
+    fireEvent.click(within(panel()).getByRole('button', { name: 'Fine tune' }));
     expect(
       (within(panel()).getByRole('radio', { name: 'All stations' }) as HTMLInputElement).checked,
     ).toBe(true);
-    expect(panel().textContent).toContain('usually one shape from tail to nose');
-    unmount();
-    render(<DeckPanel units={CM} slice={SLICE} />);
-    expect(within(panel()).getByRole('radio', { name: 'All stations' })).toBeTruthy();
+    expect(panel().textContent).toContain('the same share of its own thickness');
   });
 
   it('shows the curve’s own points with Edit curve, and a drawn curve has them always', () => {
     railsStore.getState().setDeckShape({ shape: 'domed' }, { station: STATION, all: true });
-    render(<DeckPanel units={CM} slice={SLICE} />);
-    openMore();
+    renderOpen();
     const button = within(panel()).getByRole('button', { name: 'Edit curve' }) as HTMLButtonElement;
     expect(button.getAttribute('aria-pressed')).toBe('false');
     fireEvent.click(button);
@@ -325,10 +309,9 @@ describe('More', () => {
     expect(getDeckEditCurve()).toBe(false);
   });
 
-  it('has Edit curve pressed and off while the deck is Custom, with the reason', () => {
+  it('has Edit curve pressed and off while the curve is drawn, with the reason', () => {
     drawDecksAsSlabs();
-    render(<DeckPanel units={CM} slice={SLICE} />);
-    openMore();
+    renderOpen();
     const button = within(panel()).getByRole('button', { name: 'Edit curve' }) as HTMLButtonElement;
     expect(button.disabled).toBe(true);
     expect(button.getAttribute('aria-pressed')).toBe('true');
@@ -337,12 +320,10 @@ describe('More', () => {
 });
 
 describe('a deck that is edited as a curve', () => {
-  it('reads Custom after a point is moved, and the panel says so', () => {
-    railsStore
-      .getState()
-      .setDeckShape({ shape: 'domed', crown: 1.5 }, { station: STATION, all: false });
-    render(<DeckPanel units={CM} slice={SLICE} />);
-    expect(shapeMenu().value).toBe('domed');
+  it('is the shaper’s own after a point is moved, and the panel says so', () => {
+    act(() => railsStore.getState().choosePreset('deck', 'medium'));
+    renderOpen();
+    expect(what()).toBe('Medium');
     const knots = railsStore.getState().board!.stationCurves[STATION]!.deck.knots;
     const end = knots[knots.length - 1]!.end;
     act(() =>
@@ -353,14 +334,13 @@ describe('a deck that is edited as a curve', () => {
           y: end.y - 2,
         }),
     );
-    expect(shapeMenu().value).toBe('custom');
-    expect(panel().textContent).toContain('drawn point by point');
+    expect(what()).toBe('Your own');
     expect(slider().disabled).toBe(true);
   });
 });
 
 describe('a station with no deck to shape', () => {
-  it('says so and offers the board’s thickness alone', () => {
+  it('says so under Fine tune, with no dial for it', () => {
     const base = railsStore.getState().doc as RailsBoard;
     // a station on the very tip of the tail: the board has no width there
     const tip = {
@@ -369,11 +349,10 @@ describe('a station with no deck to shape', () => {
     } as RailsBoard;
     act(() => railsStore.getState().loadDoc(tip));
     expect(stationSplines(tip, 'plus')[0]!.w).toBe(0);
-    render(<DeckPanel units={CM} slice={1} />);
+    renderOpen(CM, 1);
     expect(panel().textContent).toContain('no deck to shape here');
     expect(within(panel()).getAllByRole('slider')).toEqual([
       within(panel()).getByRole('slider', { name: 'Thickness' }),
     ]);
-    expect(within(panel()).queryByRole('combobox')).toBeNull();
   });
 });

@@ -5,6 +5,7 @@ import {
   TAIL_SHAPES,
   applyTailShape,
   isNotchedShape,
+  presetsOf,
   tailCorners,
   tailShapeOf,
   tailWidthPoint,
@@ -297,6 +298,22 @@ describe('the handles of a small tail, under a mouse and under a fingertip', () 
             expect(r.spot.y - layout.target / 2, where).toBeGreaterThanOrEqual(-1e-6);
             expect(r.spot.x + layout.target / 2, where).toBeLessThanOrEqual(w + 1e-6);
             expect(r.spot.y + layout.target / 2, where).toBeLessThanOrEqual(h + 1e-6);
+          }
+        }
+      }
+    }
+  });
+
+  it('has the whole of each width handle inside the pane, for every usual tail', () => {
+    const tails = presetsOf('tail');
+    for (const { id } of tails.choices) {
+      const doc = tails.apply(sample, id);
+      for (const [name, layout] of LAYOUTS) {
+        for (const [w, h] of PANES) {
+          for (const spot of laidOut(doc, w, h, layout).widths) {
+            const where = `${name}, ${id}, ${w}x${h}`;
+            expect(spot.y - layout.target / 2, where).toBeGreaterThanOrEqual(0);
+            expect(spot.y + layout.target / 2, where).toBeLessThanOrEqual(h);
           }
         }
       }

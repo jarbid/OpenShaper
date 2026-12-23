@@ -54,7 +54,7 @@
  * tail. (The width twelve inches in, which the specs show, is the Outline's: the rail's, not the tail's.)
  */
 import type { Chain, ChainKnot, Outline, Pair, RailsBoard } from '@openshaper/board2';
-import { RADIUS_TAIL } from '@openshaper/board2/defaults';
+import { RADIUS_CROTCH, RADIUS_TAIL } from '@openshaper/board2/defaults';
 import { refitFeatures, type ChordProvider } from '../sections/features';
 import { clampDepth, notchedOutline, notchDepthRange, tipIndex } from '../sections/shape';
 import { cornerKnots, remapCorners } from './edits';
@@ -102,11 +102,12 @@ export const SAME_NUMBER = 1e-9;
 export const TAIL_SIDES_TOLERANCE = 0.05;
 
 /**
- * How far a new pin's first handle leans out from the tail point's square, as a share of the tail zone: at the
- * width the golden shortboard has at the end of its zone the two sides of the pin meet at about a right angle. A
- * pin keeps the lean it has when its width is changed, and any lean of at least {@link PIN_LEAD_MIN} is a pin.
+ * How far a new pin's first handle leans out from the tail point's square, as a share of the tail zone. Of the leans from
+ * 0.35 to 1 it gives the outline nearest a real pin tail's, measured from its tip to a tenth of the length in
+ * (`docs/design/feature-presets.md` 4); the two sides then meet at a little over a right angle. A pin keeps the lean it
+ * has when its width is changed, and any lean of at least {@link PIN_LEAD_MIN} is a pin.
  */
-export const PIN_LEAD_SHARE = 1;
+export const PIN_LEAD_SHARE = 0.7;
 
 /**
  * The least lean (cm) of a pin's first handle: a lean under it, and over the tolerance, is neither a round nor a pin.
@@ -116,11 +117,12 @@ export const PIN_LEAD_SHARE = 1;
 export const PIN_LEAD_MIN = 1;
 
 /**
- * How far in from the tail a new diamond's corner stands, as a share of the tail zone: 6 cm on a zone of 15, which at
- * the width a new diamond takes makes its two straight sides meet at about a right angle. A diamond keeps the depth it has when its
- * width is changed, and a corner at least {@link DIAMOND_DEPTH_MIN} in on straight sides is a diamond.
+ * How far in from the tail a new diamond's corner stands, as a share of the board's length: 3.2 cm on a 6'2. Two museum
+ * diamonds have their point 1½ in past the corners, and shapers cut ½ to 1 in off each corner of a square tail
+ * (`docs/design/feature-presets.md` 4). A diamond keeps the depth it has when its width is changed, and a corner at least
+ * {@link DIAMOND_DEPTH_MIN} in on straight sides is a diamond.
  */
-export const DIAMOND_DEPTH_SHARE = 0.4;
+export const DIAMOND_DEPTH_SHARE = 0.017;
 
 /** The least depth (cm) of a diamond's corner: a corner nearer the tail than this, and over the tolerance, is neither a squash nor a diamond. A length of its own, as {@link PIN_LEAD_MIN} is. */
 export const DIAMOND_DEPTH_MIN = 1;
@@ -145,11 +147,22 @@ export const FLARE_RISE_SHARE = 0.15;
 export const TAIL_LEAD_MIN = 1;
 
 /**
- * The tail width a new squash or diamond takes, as a share of the board's width: the two soft squashes of
- * the project (the golden shortboard, 0.246 of its width across its corners, and the longboard, 0.326) and
- * their mean.
+ * The tail width a new squash or diamond takes, as a share of the board's width: squash tails on real boards measure 0.29
+ * to 0.35 of it across their corners, and square ones 0.33 to 0.40 (`docs/design/feature-presets.md` 4).
  */
-export const DEFAULT_CORNER_WIDTH_SHARE = 0.286;
+export const DEFAULT_CORNER_WIDTH_SHARE = 0.32;
+
+/**
+ * A new notch: its width tip to tip as a share of the board's width, and its depth as a share of the board's length.
+ * Swallows on real boards are 0.22 to 0.30 of the width and 1 to 2 in deep; a fish has its tips half the board's width
+ * apart and is cut about 4 in deep (`docs/design/feature-presets.md` 4).
+ */
+export const NEW_NOTCH: Readonly<
+  Record<'swallow' | 'fish', { readonly width: number; readonly depth: number }>
+> = {
+  swallow: { width: 0.28, depth: 0.02 },
+  fish: { width: 0.5, depth: 0.055 },
+};
 
 /**
  * The corner of the loop that the engine rounds: two sides that turn less than this (a sine) join
@@ -187,9 +200,9 @@ export const CORNER_RADIUS_MIN = 0.05;
  * (`apps/web/src/tail-shapes.gate.test.ts`). So the ends are not the engine's limit: they are where a shape stops
  * looking like itself, which is what they are for. Drawn on the golden shortboard, a round tail
  * narrower than 0.4 of the board's width at the end of its zone is a point, a pin narrower than 0.35 turns to a
- * needle with a kink in its side, a diamond narrower than 0.2 is a bump on the rail, and a notch is a slot where the
- * tips are narrower than 0.3. The project's own tails are well inside: its squashes are 0.25 and 0.33 of the board's
- * width across their corners, its swallow 0.42 and its fish 0.5.
+ * needle with a kink in its side, a diamond narrower than 0.2 is a bump on the rail, and a fish is a slot where the
+ * tips are narrower than 0.3. Swallows on real boards go down to 0.22 (`docs/design/feature-presets.md` 4), so a
+ * swallow goes to 0.2.
  */
 export const TAIL_WIDTH_SHARE: Readonly<
   Record<TailShapeId, readonly [least: number, greatest: number]>
@@ -198,7 +211,7 @@ export const TAIL_WIDTH_SHARE: Readonly<
   round: [0.4, 0.9],
   pin: [0.35, 0.9],
   diamond: [0.2, 0.5],
-  swallow: [0.3, 0.7],
+  swallow: [0.2, 0.7],
   fish: [0.3, 0.7],
 };
 
@@ -360,16 +373,18 @@ export interface TailWidthRange {
  * or a pin has no less than what its curve gives with the least first handle there is, which on a board whose rail knot is near
  * is more than the share. With no `side`, a board with a minus side gets the widths both sides can have (the
  * narrowest of the greatest, the widest of the least); a board that has no room for a tail (an outline of two knots) gets the
- * one width its rail knot has.
+ * one width its rail knot has. A pin's least width goes with its lean: the tail's own, or a new pin's where the tail is to be
+ * written `fresh`.
  */
 export function tailWidthRange(
   doc: RailsBoard,
   shape: TailShapeId,
   side?: TailSide,
+  fresh = false,
 ): TailWidthRange {
   if (side === undefined && doc.outline.minus !== undefined) {
-    const a = tailWidthRange(doc, shape, 'plus');
-    const b = tailWidthRange(doc, shape, 'minus');
+    const a = tailWidthRange(doc, shape, 'plus', fresh);
+    const b = tailWidthRange(doc, shape, 'minus', fresh);
     const max = Math.min(a.max, b.max);
     return { min: Math.min(Math.max(a.min, b.min), max), max };
   }
@@ -381,7 +396,8 @@ export function tailWidthRange(
   const max = Math.min(greatest * board, 2 * rail.p[1]);
   let min = Math.min(least * board, max);
   if (shape === 'round' || shape === 'pin') {
-    const probe = leadReadings(chain, shape === 'pin' ? pinLead(chain) : 0);
+    const lead = fresh ? newPinLead(chain) : pinLead(chain);
+    const probe = leadReadings(chain, shape === 'pin' ? lead : 0);
     min = Math.min(max, Math.max(min, 2 * (probe.at0 + probe.slope * TAIL_LEAD_MIN)));
   }
   return { min, max };
@@ -464,6 +480,9 @@ function diamondFlare(chain: Chain, c: Pair, carry: Carry): Pair {
   return [c[0] + len * Math.cos(heading), Math.max(0, c[1] + len * Math.sin(heading))];
 }
 
+/** The lean of a new pin's first handle. */
+const newPinLead = (chain: Chain): number => PIN_LEAD_SHARE * zoneOf(chain);
+
 /** The lean of a pin's first handle: the one the tail has where it is a pin's, else a new pin's. */
 function pinLead(chain: Chain): number {
   const first = chain.knots[0]!;
@@ -472,7 +491,7 @@ function pinLead(chain: Chain): number {
     railKnotIndex(chain) === 1 &&
     lean >= PIN_LEAD_MIN
     ? lean
-    : PIN_LEAD_SHARE * zoneOf(chain);
+    : newPinLead(chain);
 }
 
 /** The chain with its tail knots (those before the rail knot) replaced by `own`. */
@@ -518,7 +537,6 @@ function writeShape(
   carry: Carry,
 ): Chain {
   const hw = width / 2;
-  const zone = zoneOf(chain);
   switch (shape) {
     case 'squash':
       return withTail(chain, [
@@ -526,7 +544,7 @@ function writeShape(
         corner([0, hw], flare(chain, [0, hw], carry), [0, (2 * hw) / 3]),
       ]);
     case 'diamond': {
-      const c: Pair = [carry.depth ?? DIAMOND_DEPTH_SHARE * zone, hw];
+      const c: Pair = [carry.depth ?? DIAMOND_DEPTH_SHARE * lengthOf(chain), hw];
       return withTail(chain, [
         corner([0, 0], third(c, 1 / 3)),
         corner(c, diamondFlare(chain, c, carry), third(c, 2 / 3)),
@@ -535,7 +553,7 @@ function writeShape(
     case 'round':
       return leadChain(chain, 0, width);
     case 'pin':
-      return leadChain(chain, carry.lead ?? PIN_LEAD_SHARE * zone, width);
+      return leadChain(chain, carry.lead ?? newPinLead(chain), width);
     case 'swallow':
     case 'fish': {
       // the section store's own surgery builds the wall from the tip's half width and the notch depth
@@ -558,30 +576,41 @@ export interface TailShapeRequest {
   /**
    * The tail width (cm, whole). Left out, a tail that already is the shape keeps its width, a new squash or
    * diamond takes {@link DEFAULT_CORNER_WIDTH_SHARE} of the board's width, a new round or pin keeps the width the
-   * board has at the end of its tail zone, and a new swallow or fish the section store's default tip.
+   * board has at the end of its tail zone, and a new swallow or fish has {@link NEW_NOTCH}'s.
    */
   readonly width?: number;
-  /** The notch depth (cm) of a swallow or a fish. Left out, the one it has, or the section store's default for a new notch. */
+  /** The notch depth (cm) of a swallow or a fish. Left out, the one a tail that already is the shape has, or {@link NEW_NOTCH}'s. */
   readonly notch?: number;
+  /**
+   * Take nothing from the tail that is there, not even from one that already is the shape: every number that is not
+   * given is a new tail's, and so are the way the rail leaves a corner and every corner's radius.
+   */
+  readonly fresh?: boolean;
 }
 
 const chordsOf: ChordProvider<RailsBoard> = (doc, side) => halfWidthFn(doc.outline, side);
 
 /** The default width (cm) of `shape` on a chain that does not read as it. */
 function defaultWidth(outline: Outline, side: TailSide, shape: TailShapeId): number {
-  return shape === 'round' || shape === 'pin'
-    ? widthAtZone(outline, side)
-    : DEFAULT_CORNER_WIDTH_SHARE * 2 * widestOf(chainOf(outline, side));
+  if (shape === 'round' || shape === 'pin') return widthAtZone(outline, side);
+  const share = isNotchedShape(shape) ? NEW_NOTCH[shape].width : DEFAULT_CORNER_WIDTH_SHARE;
+  return share * 2 * widestOf(chainOf(outline, side));
 }
 
 /**
  * The corner radii of one side after its tail was rewritten from `was` to `now`: the rest of the outline keeps
  * its corners' radii (the knots are the same objects), the first corner among the new tail's knots has the old
- * tail's first corner's radius where it had one, and every corner a shape creates takes the default radius.
+ * tail's first corner's radius where it had one (unless the tail is `fresh`), and every corner a shape creates takes
+ * the default radius.
  */
-function tailRadii(was: Chain, now: Chain, radii: readonly number[]): readonly number[] {
+function tailRadii(
+  was: Chain,
+  now: Chain,
+  radii: readonly number[],
+  fresh: boolean,
+): readonly number[] {
   const firstOwn = (c: Chain): number => cornerKnots(c).find((k) => k < railKnotIndex(c)) ?? -1;
-  const oldFirst = firstOwn(was);
+  const oldFirst = fresh ? -1 : firstOwn(was);
   const newFirst = firstOwn(now);
   const match = now.knots.map((k, i) => (i === newFirst ? oldFirst : was.knots.indexOf(k)));
   return remapCorners(was, now, radii, match, RADIUS_TAIL);
@@ -594,11 +623,12 @@ function tailRadii(was: Chain, now: Chain, radii: readonly number[]): readonly n
  * stations behind the notch bottom, and the channels are refitted inside the new outline.
  *
  * A width or a depth the board cannot hold is held at the nearest it can, never refused. A corner a shape creates
- * takes the default radius (the crotch of a notch the crotch's); the first corner of the old tail keeps its radius.
- * A notch is one for the whole board: choosing a notched shape on one side, or leaving one, is applied to both.
+ * takes the default radius (the crotch of a notch the crotch's); the first corner of the old tail keeps its radius,
+ * except that a `fresh` tail keeps nothing. A notch is one for the whole board: choosing a notched shape on one side, or
+ * leaving one, is applied to both.
  *
- * Returns `doc` itself when the tail already is the shape at the numbers asked, and every part an edit does not
- * touch by reference.
+ * Returns `doc` itself when the tail already is the shape at the numbers asked and is not asked to be `fresh`, and every
+ * part an edit does not touch by reference.
  */
 export function applyTailShape(
   doc: RailsBoard,
@@ -617,18 +647,27 @@ export function applyTailShape(
       ? ['plus', 'minus']
       : [side];
   const finite = (v: number | undefined): v is number => v !== undefined && Number.isFinite(v);
+  const fresh = request.fresh === true;
   // the widths the board as given can hold: a notch's surgery leaves a tail point that is not the shaper's, so it is not read
-  const range = tailWidthRange(doc, shape, reach.length === 2 || !both ? undefined : reach[0]);
+  const one = reach.length === 2 || !both ? undefined : reach[0];
+  const range = tailWidthRange(doc, shape, one, fresh);
   const asked = finite(request.width) ? hold(request.width, range) : null;
+
+  // what each side reached is on the board as given: a side that already is the shape keeps the numbers that are not asked
+  const reads = new Map(reach.map((s) => [s, tailShapeOf(doc, s)]));
+  const keeps = (s: TailSide): boolean => !fresh && reads.get(s)!.shape === shape;
+  const length = lengthOf(doc.outline.plus);
   const depth = finite(request.notch)
-    ? clampDepth(request.notch, lengthOf(doc.outline.plus))
-    : null;
+    ? clampDepth(request.notch, length)
+    : wantNotched && !reach.some(keeps)
+      ? clampDepth(NEW_NOTCH[shape].depth * length, length)
+      : null;
 
   // is every side reached already the shape, at the numbers asked?
   const already = reach.every((s) => {
-    const now = tailShapeOf(doc, s);
+    const now = reads.get(s)!;
     return (
-      now.shape === shape &&
+      keeps(s) &&
       (asked === null || (now.width !== null && Math.abs(now.width - asked) <= SAME_NUMBER)) &&
       (depth === null || (now.notch !== null && Math.abs(now.notch - depth) <= SAME_NUMBER))
     );
@@ -647,40 +686,28 @@ export function applyTailShape(
 
   // the width each reached side is written at: the one asked; else what it has, if it already is the shape; else, for a
   // side that is not, the width of a side that is, or the shape's default (the mean of the sides' where both need it)
-  const reads = new Map(reach.map((s) => [s, tailShapeOf(base, s)]));
-  const own = (s: TailSide): number | null => {
-    const r = reads.get(s)!;
-    return r.shape === shape ? r.width : null;
-  };
-  const tip = (s: TailSide): number => {
-    const c = chainOf(base.outline, s);
-    return 2 * c.knots[tipIndex(c)]!.p[1];
-  };
+  const own = (s: TailSide): number | null => (keeps(s) ? reads.get(s)!.width : null);
   const lacking = reach.filter((s) => own(s) === null);
-  const shared =
+  const having = reach.find((s) => own(s) !== null);
+  const width =
     asked ??
-    // a new notch has one width for both sides, the mean of the two the section store gave them
-    (flip && wantNotched && reach.length === 2
-      ? (tip('plus') + tip('minus')) / 2
-      : lacking.length === reach.length || lacking.length === 0
-        ? null
-        : (own(reach.find((s) => own(s) !== null)!) as number));
-  const fallback = (s: TailSide): number =>
-    wantNotched
-      ? tip(s)
-      : lacking.reduce((sum, q) => sum + defaultWidth(base.outline, q, shape), 0) / lacking.length;
+    (lacking.length === 0
+      ? null
+      : having !== undefined
+        ? own(having)!
+        : lacking.reduce((sum, q) => sum + defaultWidth(base.outline, q, shape), 0) /
+          lacking.length);
   const rewritten = new Map<TailSide, Chain>();
   for (const s of reach) {
-    const width = shared ?? own(s) ?? fallback(s);
     const chain = chainOf(base.outline, s);
-    // a tail the section store has just made standard is nobody's shape to keep
-    const same = !flip && reads.get(s)!.shape === shape;
+    const same = keeps(s);
     const carry: Carry = {
-      flare: same || wantNotched,
+      flare: same || (!fresh && wantNotched && notchedNow),
       lead: same && shape === 'pin' ? pinLead(chain) : null,
       depth: same && shape === 'diamond' ? chain.knots[1]!.p[0] : null,
     };
-    rewritten.set(s, writeShape(chain, shape, hold(width, range), chain.knots[0]!.p[0], carry));
+    const at = hold(width ?? own(s)!, range);
+    rewritten.set(s, writeShape(chain, shape, at, chain.knots[0]!.p[0], carry));
   }
 
   const plus = rewritten.get('plus') ?? base.outline.plus;
@@ -692,18 +719,19 @@ export function applyTailShape(
       : (rewritten.get('minus') ?? base.outline.minus)
     : undefined;
   // the radii follow the board as it was given, so a corner that the notch's surgery drops and the shape makes again keeps its own
-  const cornersPlus = tailRadii(doc.outline.plus, plus, doc.corners.plus);
+  const cornersPlus = tailRadii(doc.outline.plus, plus, doc.corners.plus, fresh);
   const cornersMinus =
     minus === undefined || doc.corners.minus === undefined
       ? doc.corners.minus
       : shareMinus && doc.corners.minus === doc.corners.plus
         ? cornersPlus
-        : tailRadii(doc.outline.minus!, minus, doc.corners.minus);
+        : tailRadii(doc.outline.minus!, minus, doc.corners.minus, fresh);
   const next: RailsBoard = {
     ...base,
     outline: { plus, ...(minus === undefined ? {} : { minus }) },
     corners: {
       ...base.corners,
+      ...(fresh ? { tail: wantNotched ? RADIUS_CROTCH : RADIUS_TAIL } : {}),
       plus: cornersPlus,
       ...(cornersMinus === undefined ? {} : { minus: cornersMinus }),
     },

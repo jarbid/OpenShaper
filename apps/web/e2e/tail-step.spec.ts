@@ -1,12 +1,19 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { board3d, entry, menu, openFunboard, seedSwitches, trackErrors } from './workspace-helpers';
+import {
+  board3d,
+  entry,
+  newBoard,
+  openFunboard,
+  seedSwitches,
+  trackErrors,
+} from './workspace-helpers';
 
 /**
- * The Tail step of the workspace on the Funboard template: the tail named in the panel and chosen from its picker (the 3D
- * board changes), the tail width typed and set by its handle and by a key, a round handle on each corner dragged and
- * stepped (the radius changes, one undo step), a point of the outline dragged (the panel reads Custom), undo, and a tap
- * on a corner of the 3D board choosing that corner.
+ * The Tail step of the workspace on a plain Funboard: the tail named in the panel and chosen from its pick list (the 3D
+ * board changes), and one step further in, under Fine tune, the tail width typed and set by its handle and by a key and
+ * each corner's radius. A round handle on each corner is dragged and stepped (the radius changes, one undo step), a point
+ * of the outline dragged (the panel reads Your own), undo, and a tap on a corner of the 3D board choosing that corner.
  *
  * The Funboard draws its tail as one curve from the tail point, which reads as a Round.
  */
@@ -17,16 +24,16 @@ test.describe('the Tail step', () => {
   test.setTimeout(240_000);
 
   const panel = (page: Page) => page.getByRole('region', { name: 'Tail panel' });
-  const shapeButton = (page: Page, name: string) => page.getByTestId(`tail-shape-${name}`);
+  const shapeButton = (page: Page, name: string) => page.getByTestId(`preset-tail-${name}`);
   const widthField = (page: Page) =>
     panel(page).getByRole('textbox', { name: 'Tail width number' });
-  const heading = (page: Page) => page.getByTestId('tail-shape-name');
+  const heading = (page: Page) => page.getByTestId('step-what');
   const radiusHandle = (page: Page, key = 'plus:0:1') =>
     page.getByTestId(`tail-radius-handle-${key}`);
   const widthHandle = (page: Page, key = ':1') => page.getByTestId(`tail-width-handle-plus${key}`);
-  const openMore = async (page: Page) => {
-    const more = panel(page).getByRole('button', { name: /More/ });
-    if ((await more.getAttribute('aria-expanded')) !== 'true') await more.click();
+  const openFineTune = async (page: Page) => {
+    const button = panel(page).getByRole('button', { name: 'Fine tune' });
+    if ((await button.getAttribute('aria-expanded')) !== 'true') await button.click();
   };
   const row = (page: Page, side = 'plus', index = 0) =>
     page.getByTestId(`tail-corner-${side}-${index}`);
@@ -64,8 +71,11 @@ test.describe('the Tail step', () => {
     // the Funboard draws one curve from the tail point: a Round, with no corner to round
     await expect(heading(page)).toHaveText('Round');
     await expect(shapeButton(page, 'round')).toHaveAttribute('aria-pressed', 'true');
+    // the numbers are one step further in
+    await expect(panel(page).getByRole('slider')).toHaveCount(0);
+    await openFineTune(page);
     await expect(panel(page).getByRole('slider', { name: 'Notch depth' })).toBeDisabled();
-    await expect(panel(page)).toContainText('A round tail has no notch');
+    await expect(panel(page)).toContainText('This tail has no notch');
     await expect(page.getByRole('heading', { name: 'Outline: tail' })).toBeVisible();
 
     const round = await snapshot(page);
@@ -90,6 +100,7 @@ test.describe('the Tail step', () => {
     const errors = trackErrors(page);
     await shapeButton(page, 'squash').click();
     await expect(heading(page)).toHaveText('Squash');
+    await openFineTune(page);
     const was = Number(await widthField(page).inputValue());
     const before = await snapshot(page);
     await widthField(page).fill('20');
@@ -135,13 +146,13 @@ test.describe('the Tail step', () => {
     const errors = trackErrors(page);
     await shapeButton(page, 'squash').click();
     await expect(radiusHandle(page)).toBeVisible();
-    await openMore(page);
+    await openFineTune(page);
     const start = await radiusOf(page);
-    expect(start).toBeCloseTo(0.6, 2);
+    expect(start).toBeCloseTo(3, 2);
 
     const handle = radiusHandle(page);
     await expect(handle).toHaveAttribute('aria-label', 'Tail corner radius');
-    await expect(handle).toHaveAttribute('title', /^Tail corner: radius 0\.60 cm$/);
+    await expect(handle).toHaveAttribute('title', /^Tail corner: radius 3\.00 cm$/);
     const from = await centre(handle);
     const before = await snapshot(page);
     await page.mouse.move(from.x, from.y);
@@ -171,7 +182,7 @@ test.describe('the Tail step', () => {
   }) => {
     const errors = trackErrors(page);
     await shapeButton(page, 'diamond').click();
-    await openMore(page);
+    await openFineTune(page);
     const handle = radiusHandle(page, 'plus:0:1');
     await handle.focus();
     await expect(row(page)).toHaveAttribute('aria-current', 'true');
@@ -198,7 +209,7 @@ test.describe('the Tail step', () => {
     expect(errors).toEqual([]);
   });
 
-  test('a point of the outline dragged makes the tail Custom, the panel says so, and choosing a shape replaces it; undo restores it', async ({
+  test('a point of the outline dragged makes the tail your own, the panel says so, and choosing a shape replaces it; undo restores it', async ({
     page,
   }) => {
     const errors = trackErrors(page);
@@ -211,8 +222,9 @@ test.describe('the Tail step', () => {
     await page.mouse.down();
     await page.mouse.move(knot.x + 4, knot.y + 30, { steps: 8 });
     await page.mouse.up();
-    await expect(heading(page)).toHaveText('Custom');
-    await expect(panel(page)).toContainText('drawn, or moved since a shape was chosen');
+    await expect(heading(page)).toHaveText('Your own');
+    await expect(panel(page)).toContainText('A tail of your own');
+    await openFineTune(page);
     await expect(panel(page).getByRole('slider', { name: 'Tail width' })).toBeDisabled();
     await expect(panel(page)).toContainText(
       'This tail is drawn by hand, and a width would replace it.',
@@ -220,11 +232,9 @@ test.describe('the Tail step', () => {
 
     await shapeButton(page, 'fish').click();
     await expect(heading(page)).toHaveText('Fish');
-    await expect(panel(page)).toContainText(
-      'Replaced the tail’s points with Fish. Undo brings them back.',
-    );
+    await expect(panel(page)).toContainText('Replaced your own with Fish. Undo brings it back.');
     await undo(page);
-    await expect(heading(page)).toHaveText('Custom');
+    await expect(heading(page)).toHaveText('Your own');
     expect(errors).toEqual([]);
   });
 
@@ -234,7 +244,7 @@ test.describe('the Tail step', () => {
     const errors = trackErrors(page);
     await page.setViewportSize({ width: 1440, height: 900 });
     await shapeButton(page, 'squash').click();
-    await openMore(page);
+    await openFineTune(page);
     // a corner with a radius a tap can land on
     const field = panel(page).getByRole('textbox', { name: 'Radius of the tail corner number' });
     await field.fill('4');
@@ -306,11 +316,11 @@ test.describe('the Tail step under a coarse pointer', () => {
     await openFunboard(page);
     await entry(page, 'Tail').tap();
     await expect(entry(page, 'Tail')).toHaveAttribute('aria-current', 'step');
-    await page.getByTestId('tail-shape-squash').tap();
-    await expect(page.getByTestId('tail-shape-name')).toHaveText('Squash');
+    await page.getByTestId('preset-tail-squash').tap();
+    await expect(page.getByTestId('step-what')).toHaveText('Squash');
     const targets = [
-      page.getByTestId('tail-shape-squash'),
-      page.getByTestId('tail-shape-swallow'),
+      page.getByTestId('preset-tail-squash'),
+      page.getByTestId('preset-tail-swallow'),
       page.getByTestId('tail-radius-handle-plus:0:1'),
       page.getByTestId('tail-width-handle-plus:1'),
     ];
@@ -366,23 +376,32 @@ test.describe('the Tail step under a coarse pointer', () => {
     await seedSwitches(page, QUIET);
     await openFunboard(page);
     // a board with a swallow tail: the notch and its tips are the densest of the handles
-    await menu(page, 'File').click();
-    await page.getByRole('menuitem', { name: 'Swallow shortboard', exact: true }).click();
+    await newBoard(page, 'Swallow shortboard');
     await entry(page, 'Tail').click();
     await expect(entry(page, 'Tail')).toHaveAttribute('aria-current', 'step');
+    await expect(page.getByTestId('step-what')).toHaveText('Swallow', { timeout: 30_000 });
     await expect(page.getByTestId('tail-handles')).toBeAttached();
 
-    for (const shape of ['squash', 'round', 'pin', 'diamond', 'swallow', 'fish']) {
+    for (const [id, name] of [
+      ['squash', 'Squash'],
+      ['square', 'Square'],
+      ['round', 'Round'],
+      ['rounded-pin', 'Rounded pin'],
+      ['pin', 'Pin'],
+      ['diamond', 'Diamond'],
+      ['swallow', 'Swallow'],
+      ['fish', 'Fish'],
+    ] as const) {
       // the panel is a strip in the sheet's peek, where the buttons scroll: the click is the button's own
-      await page.getByTestId(`tail-shape-${shape}`).dispatchEvent('click');
-      await expect(page.getByTestId('tail-shape-name')).toHaveText(new RegExp(`^${shape}$`, 'i'));
+      await page.getByTestId(`preset-tail-${id}`).dispatchEvent('click');
+      await expect(page.getByTestId('step-what')).toHaveText(name);
       // the plan is fitted to the shape in an effect after the board changes
-      await expect.poll(() => faults(page), { message: shape, timeout: 15_000 }).toEqual([]);
+      await expect.poll(() => faults(page), { message: name, timeout: 15_000 }).toEqual([]);
     }
 
     // the width set by its handle's key: the handle moves out and the plan does not rescale (the tail line stays where it is)
-    await page.getByTestId('tail-shape-squash').dispatchEvent('click');
-    await expect(page.getByTestId('tail-shape-name')).toHaveText('Squash');
+    await page.getByTestId('preset-tail-squash').dispatchEvent('click');
+    await expect(page.getByTestId('step-what')).toHaveText('Squash');
     const handle = widthHandle(page);
     await expect(handle).toBeVisible();
     const before = await centre(handle);

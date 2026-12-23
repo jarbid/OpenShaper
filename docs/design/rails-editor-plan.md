@@ -7,6 +7,9 @@
 > clamping are open for the geometry reassessment, and are not settled. The note is kept
 > as background and design history.
 
+> **Since 2026-12-23** every step opens on a pick list of the usual choices, and what this note calls More on a panel's face is
+> Fine tune (`feature-presets.md`).
+
 Status: **plan, agreed with the project owner on 2026-11-13**. It says what the editor on
 `experiment/nurbs-overhaul` becomes now that a board is built by trim and blend
 (`trim-blend-plan.md`, `trim-blend-engine.md`), and in what order it is built.

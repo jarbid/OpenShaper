@@ -15,14 +15,18 @@ import {
 } from './workspace-helpers';
 
 /**
- * The Bottom step of the workspace on the Funboard template, which carries no contour: a board with none says so,
- * Add contour adds one and the 3D board follows its depth, its end is dragged on the plan from below, Edit curve
- * shows the bottom curve and a knot is dragged, undo steps each of them back, Remove, the keyboard on the numbers
- * and on the handles, and a tap on the bottom of the 3D board choosing the Bottom step, the station nearest the tap
- * and the contour it is over.
+ * The Bottom step of the workspace on a plain Funboard, which carries no contour: a usual bottom chosen from the pick
+ * list with no number to know, and one step further in, under Fine tune, the contours one by one: a board with none says
+ * so, Add contour adds one and the 3D board follows its depth, its end is dragged on the plan from below, Edit curve shows
+ * the bottom curve and a knot is dragged, undo steps each of them back, Remove, the keyboard on the numbers and on the
+ * handles, and a tap on the bottom of the 3D board choosing the Bottom step, the station nearest the tap and the contour
+ * it is over.
  */
-/** Storage seeded before the page loads: centimetres to read numbers in, and the consent banner answered (it sits over the drawing's foot while it is up). */
-const QUIET = { 'bs.lengthUnit': 'cm', 'bs.consent': 'rejected' };
+/**
+ * Storage seeded before the page loads: centimetres to read numbers in, the consent banner answered (it sits over the
+ * drawing's foot while it is up), and Fine tune open, as it stays for whoever opened it once.
+ */
+const FINE = { 'bs.lengthUnit': 'cm', 'bs.consent': 'rejected', 'bs.fineTune': 'true' };
 
 test.describe('the Bottom step', () => {
   test.setTimeout(240_000);
@@ -36,6 +40,9 @@ test.describe('the Bottom step', () => {
       .getByRole('group', { name: 'Add a contour' })
       .getByRole('button', { name: kind })
       .click();
+  /** The numbers of the chosen contour, by its name. */
+  const numbersOf = (page: Page, name: string) =>
+    panel(page).getByRole('region', { name: `${name} numbers`, exact: true });
   const planEnd = (page: Page) => page.getByTestId('plan-to');
   const lane = (page: Page) => page.getByRole('toolbar', { name: 'Stations along the board' });
   /** Undo, with the focus off any field. */
@@ -50,13 +57,45 @@ test.describe('the Bottom step', () => {
     expect.poll(async () => !(await snapshot(page)).equals(before), { timeout: 20_000 }).toBe(true);
   /** A camera under the board, a three-quarter view from below the tail, so the bottom is in sight. */
   const below = (D = 230) => ({
-    ...QUIET,
+    ...FINE,
     'bs.viewState': JSON.stringify({
       version: 1,
       view: 'quad',
       views2d: {},
       camera3d: { position: [-0.55 * D, -0.8 * D, -0.7 * D], target: [0, 0, 0] },
     }),
+  });
+
+  test('choose a usual bottom, then another, and go back to flat: the 3D board follows, one undo step each', async ({
+    page,
+  }) => {
+    const errors = trackErrors(page);
+    await seedSwitches(page, { ...below(), 'bs.fineTune': 'false' });
+    await openFunboard(page);
+    await entry(page, 'Bottom').click();
+    const what = page.getByTestId('step-what');
+    const choose = (id: string) => page.getByTestId(`preset-bottom-${id}`).click();
+    await expect(what).toHaveText('Flat');
+    await expect(page.getByTestId('contour-list')).toHaveCount(0);
+
+    let n = await updates(page);
+    const flat = await snapshot(page);
+    await choose('single-vee');
+    await expect(what).toHaveText('Single with vee tail');
+    await expect(page.getByRole('heading', { name: /^Bottom: station \d/ })).toBeVisible();
+    await rebuilt(page, n);
+    n = await updates(page);
+    await changesFrom(page, flat);
+
+    await choose('four-channels');
+    await expect(what).toHaveText('Four channels');
+    await rebuilt(page, n);
+    n = await updates(page);
+    await undo(page);
+    await expect(what).toHaveText('Single with vee tail');
+    await undo(page);
+    await expect(what).toHaveText('Flat');
+    expect(errors).toEqual([]);
   });
 
   test('add a contour, move its depth and its end, edit the curve, undo, remove; the 3D board follows', async ({
@@ -81,7 +120,7 @@ test.describe('the Bottom step', () => {
     const flat = await snapshot(page);
     await add(page, 'Single concave');
     await expect(panel(page).getByTestId('contour-list')).toContainText('Single concave');
-    await expect(page.getByRole('heading', { name: /Bottom.*Single concave/ })).toBeVisible();
+    await expect(numbersOf(page, 'Single concave')).toBeVisible();
     await expect(number(page, 'Depth number')).toHaveValue('0.30');
     await expect(number(page, 'Width number')).toHaveValue('70');
     await rebuilt(page, n);
@@ -155,16 +194,16 @@ test.describe('the Bottom step', () => {
     page,
   }) => {
     const errors = trackErrors(page);
-    await seedSwitches(page, QUIET);
+    await seedSwitches(page, FINE);
     await openFunboard(page);
     await entry(page, 'Bottom').click();
     await add(page, 'Vee');
     await add(page, 'Channels');
-    await expect(page.getByRole('heading', { name: /Bottom.*Channels/ })).toBeVisible();
+    await expect(numbersOf(page, 'Channels')).toBeVisible();
     // the list chooses by keyboard: a row is a button, and the panel follows it
     await panel(page).getByRole('button', { name: /^Vee/ }).first().focus();
     await page.keyboard.press('Enter');
-    await expect(page.getByRole('heading', { name: /Bottom.*Vee/ })).toBeVisible();
+    await expect(numbersOf(page, 'Vee')).toBeVisible();
 
     // arrow keys on the Depth number step it, a held key one undo step
     const depth = await value(page, 'Depth number');
@@ -222,7 +261,7 @@ test.describe('the Bottom step', () => {
     await entry(page, 'Bottom').click();
     await add(page, 'Vee');
     await add(page, 'Channels');
-    await expect(page.getByRole('heading', { name: /Bottom.*Channels/ })).toBeVisible();
+    await expect(numbersOf(page, 'Channels')).toBeVisible();
     await entry(page, 'Outline').click();
 
     const box = (await board3d(page).boundingBox())!;
@@ -247,7 +286,7 @@ test.describe('the Bottom step', () => {
     const ticks = lane(page).getByRole('button', { name: /^Station \d/ });
     await expect(ticks.first()).toHaveAttribute('aria-pressed', 'true');
     // the contour it is over: the vee, which runs there and the channels do not
-    await expect(page.getByRole('heading', { name: /Bottom.*Vee/ })).toBeVisible();
+    await expect(numbersOf(page, 'Vee')).toBeVisible();
 
     expect(errors).toEqual([]);
   });
@@ -259,7 +298,7 @@ test.describe('the Bottom step under a coarse pointer', () => {
 
   test('every handle has a 44 px target, and every button is 44 px tall', async ({ page }) => {
     const errors = trackErrors(page);
-    await seedSwitches(page, { 'bs.lengthUnit': 'cm', 'bs.consent': 'rejected' });
+    await seedSwitches(page, FINE);
     await openFunboard(page);
     await entry(page, 'Bottom').click();
     const panel = page.getByRole('region', { name: 'Bottom panel' });

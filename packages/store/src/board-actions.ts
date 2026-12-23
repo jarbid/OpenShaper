@@ -8,7 +8,7 @@
  * for every engine (docs/design/m2-editor.md §1).
  */
 import type { BezierBoard, Spline, Vec2 } from '@openshaper/kernel';
-import { applyRailProfile, railPresetById } from '@openshaper/kernel';
+import { FIN_PRESETS, applyRailProfile, railPresetById } from '@openshaper/kernel';
 import type { BoardState } from './board-store';
 import {
   alignTangentsHorizontal,
@@ -30,6 +30,7 @@ import {
   rotateKnotTangent,
   scaleBoard,
   setFinFromPlanPoint,
+  setFinPreset,
   setFinSetup,
   setFinSymmetrical,
   setFinSystem,
@@ -76,6 +77,7 @@ export type SplineActions = Pick<BoardState, SplineActionNames>;
 
 export type FinActionNames =
   | 'setFinSetup'
+  | 'setFinPreset'
   | 'setFinSystem'
   | 'setFinSymmetrical'
   | 'updateFin'
@@ -339,6 +341,15 @@ export function createFinActions(ctx: ActionContext): FinActions {
       const { board } = get();
       if (!board || board.fins.setup === setup) return;
       commit(setFinSetup(board, setup), 'Change fin setup');
+      set({ selectedFin: null });
+    },
+
+    setFinPreset: (id) => {
+      const { board } = get();
+      if (!board) return;
+      const next = setFinPreset(board, id);
+      if (next === board) return;
+      commit(next, `Fins: ${FIN_PRESETS.find((p) => p.id === id)!.label}`);
       set({ selectedFin: null });
     },
 

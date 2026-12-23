@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 /**
- * The built-in rails: seven named rails for the middle of a board, and how a rail is named, as one
+ * The built-in rails: eight named rails for the middle of a board, and how a rail is named, as one
  * of them, as one of a shaper's own, or as Custom. A rail's name is never stored; it is read off its
  * numbers.
  *
@@ -93,6 +93,12 @@ export const BUILT_IN_RAILS: readonly BuiltInRail[] = Object.freeze([
     'Fine tip',
     'A thin, nearly knife-sharp rail for the last stretch of the nose and tail, where the board narrows to nothing.',
     [0.15, 0.45, 0.05, 0.9, 0, 0, 0.4],
+  ),
+  make(
+    'full',
+    'Full 50/50',
+    'Rounded evenly top and bottom, with the bottom turning up well in from the rail: the soft rail of a traditional longboard.',
+    [2.6, 0.5, 3.6, 0.45, 0, 0, 0.5],
   ),
 ]);
 

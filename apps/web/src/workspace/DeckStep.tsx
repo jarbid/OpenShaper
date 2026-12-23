@@ -3,7 +3,7 @@
  * The drawing for the Deck step: the deck at the chosen station, and under it the strip of the board's stations.
  *
  * - **The slice** (`DeckSlice`): the board's section there, to scale, with the deck curve and one handle, the
- *   crown. It is what the step shows while the deck is Flat or Domed.
+ *   crown. It is what the step shows unless the deck is drawn by hand.
  * - **The curve's own points**: the cross-section editor, with the deck curve forced, for Edit curve and for a
  *   Custom deck, whose points are all there is to it. The shell builds the editor (it owns the editor's many
  *   props) and hands in a function that makes it.
@@ -38,14 +38,6 @@ export interface DeckStepProps {
   renderEditor: (control: ReactNode) => ReactNode;
 }
 
-/** What the slice's header says under its title, by the shape of the deck. */
-function hint(shape: string | undefined, handle: boolean): string {
-  if (shape === 'flat')
-    return 'Flat: level from the stringer to the rail. Choose Domed for a crown.';
-  if (shape === 'domed' || handle) return 'Drag the handle up and down to set the crown.';
-  return 'Nothing to shape at this station.';
-}
-
 export function DeckStep({ units, station, onStation, renderEditor }: DeckStepProps) {
   const doc = useRailsDoc();
   const deck = useDeckStation(station);
@@ -61,8 +53,7 @@ export function DeckStep({ units, station, onStation, renderEditor }: DeckStepPr
   }, []);
   useEffect(() => () => clearTimeout(timer.current), []);
 
-  const shape = deck?.reading?.shape;
-  const custom = shape === 'custom';
+  const custom = deck?.reading?.shape === 'custom';
   const showKnots = editCurve || custom;
 
   // a point selected in the editor is still selected in the store when the shape's handle is shown: the editor's
@@ -118,7 +109,9 @@ export function DeckStep({ units, station, onStation, renderEditor }: DeckStepPr
               <div className="min-w-0">
                 <PanelTitle>Deck{chosen === null ? '' : `: station ${chosen + 1}`}</PanelTitle>
                 <p className="truncate text-xs text-muted-foreground">
-                  {hint(shape, deck?.range != null)}
+                  {deck?.range
+                    ? 'Drag the handle up and down to set the crown.'
+                    : 'Nothing to shape at this station.'}
                 </p>
               </div>
               {control}

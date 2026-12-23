@@ -333,19 +333,23 @@ export interface DeckCrownRange {
 }
 
 /**
+ * The most (cm) a dome may fall at a station's wall: no more than the deck's height over the bottom's end
+ * there, less {@link WALL_MIN} (the half-curve rule that a deck ends at or above the bottom, with a margin
+ * the engine builds a closed rail at), and no more than a slope of {@link WALL_SLOPE_MAX} at the wall makes.
+ * Zero or less where the station is too thin for any dome.
+ */
+export const wallFallMax = ({ w, T, bottom }: StationSplines): number =>
+  Math.min(T - bottom.knots[bottom.knots.length - 1]!.end.y - WALL_MIN, (w * WALL_SLOPE_MAX) / 2);
+
+/**
  * The crowns a station's deck can have on one side, or null where it can have none (no width or no
- * thickness, or too thin to hold {@link CROWN_MIN} and still keep {@link WALL_MIN} above the bottom).
- *
- * The most is the crown of the deepest dome the station allows. The dome may fall at the wall no more than
- * the deck's height over the bottom's end there, less {@link WALL_MIN} (the half-curve rule that a deck
- * ends at or above the bottom, with a margin the engine builds a closed rail at), and no more than a
- * slope of {@link WALL_SLOPE_MAX} at the wall makes.
+ * thickness, or too thin to hold {@link CROWN_MIN} and still keep {@link WALL_MIN} above the bottom). The
+ * most is the crown of the deepest dome the station allows ({@link wallFallMax}).
  */
 export function deckCrownRange(entry: StationSplines, band: number): DeckCrownRange | null {
-  const { w, T, bottom } = entry;
+  const { w, T } = entry;
   if (!(w > 0 && T > 0)) return null;
-  const bottomEnd = bottom.knots[bottom.knots.length - 1]!.end.y;
-  const wall = Math.min(T - bottomEnd - WALL_MIN, (w * WALL_SLOPE_MAX) / 2);
+  const wall = wallFallMax(entry);
   if (!(wall > 0)) return null;
   const max = domeFall(wall, w, bandEdge(w, band));
   return max >= CROWN_MIN ? { min: CROWN_MIN, max } : null;

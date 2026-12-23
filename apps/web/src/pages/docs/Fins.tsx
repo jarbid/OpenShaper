@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-import { FIN_PROFILE_LABELS, FIN_SETUP_LABELS, FIN_SYSTEM_LABELS } from '@openshaper/kernel';
+import { FIN_PRESETS, FIN_PROFILE_LABELS, FIN_SYSTEM_LABELS } from '@openshaper/kernel';
+import { Link } from 'react-router-dom';
 import { DocsPage, Section, Term, Terms } from './DocsPage';
 
 /**
- * Setups, systems and profiles are listed from the kernel's own label records, so
+ * Setups, systems and profiles are listed from the kernel's own records, so
  * this page cannot list a setup the app doesn't have (or miss one it does). The
  * prose below still has to be written by hand — see docs/coverage.test.ts.
  */
@@ -35,14 +36,30 @@ export default function DocsFins() {
       </Section>
 
       <Section id="setups" title="Setups">
-        <p>How many fins, and where they sit.</p>
+        <p>
+          The fins open on the usual setups, in the Fins step of the workspace and in Fins under the
+          Build tab. Choose one and every fin is placed for your board.
+        </p>
         <Terms>
-          {Object.entries(FIN_SETUP_LABELS).map(([id, label]) => (
-            <Term key={id} name={label}>
-              {SETUP_NOTES[id] ?? 'Fin arrangement.'}
+          {FIN_PRESETS.map((p) => (
+            <Term key={p.id} name={p.label}>
+              {p.note}
             </Term>
           ))}
         </Terms>
+        <p>
+          Places are measured from the tail to the back of the fin and go with the board&rsquo;s
+          length. On a 6&prime;0&Prime; a thruster&rsquo;s side fins are 11 inches up and its centre
+          fin 3&frac12;; on a 9&prime;0&Prime; they are 14&frac12; and 5. Side fins stand 1&frac14;
+          inches in from the rail. On a swallow or a fish the centre fin sits forward by half the
+          depth of the notch. The numbers are the middle of what shapers and fin makers give.
+        </p>
+        <p>
+          Under <strong>Fine tune</strong>, choose a fin to change its place, size, angles and
+          blade. The setup keeps its name whatever you change, and choosing it again puts the usual
+          places back. The <Link to="/docs/editing#rails-step">hard edge of a rail</Link> ends at
+          the front fins, so choose the rails again after moving them.
+        </p>
       </Section>
 
       <Section id="systems" title="Systems">
@@ -79,16 +96,6 @@ export default function DocsFins() {
     </DocsPage>
   );
 }
-
-const SETUP_NOTES: Record<string, string> = {
-  none: 'No fins — the default, and what every geometry calculation assumes unless you add them.',
-  single: 'One centre fin. Longboards and classic single-fin shapes.',
-  twin: 'Two side fins, no centre. Loose and fast through the flats.',
-  thruster: 'Two side fins plus a centre fin. The default modern arrangement.',
-  quad: 'Four fins, two per side, no centre.',
-  '2+1': 'Two side fins plus a centre box — the longboard/mid-length convention.',
-  '5-fin': 'Five boxes so the board can be ridden as a thruster or a quad.',
-};
 
 const SYSTEM_NOTES: Record<string, string> = {
   'glass-on': 'Fins laminated directly to the board. No box, so nothing is routed.',

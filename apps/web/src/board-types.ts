@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 /**
- * The kinds of board the New board gallery offers: what each is, the size it is drawn at, and the least and
- * greatest length, width and thickness at which it is still that board.
+ * The kinds of board the New board gallery offers: what each is, the usual choices it opens on, the size it is
+ * drawn at, and the least and greatest length, width and thickness at which it is still that board.
  *
  * A kind is one of the starter templates (`templates.ts`), so its name is the template's. Its drawn size and
- * its plan outline are not typed here: they are read from the template by `tools/make-nurbs-templates.ts` and
- * committed in `board-type-shapes.ts`, which a test holds to the templates. This module is plain data and
- * arithmetic, with nothing of the engine or the store in it, so a page that quotes a range does not carry
- * them; `board-sizing.ts` makes the board at a size.
+ * its plan outline are not typed here: they are read from the board it opens as by
+ * `tools/make-nurbs-templates.ts` and committed in `board-type-shapes.ts`, which a test holds to the templates.
+ * This module is plain data and arithmetic, with nothing of the engine or the store in it but types, so a page
+ * that quotes a range does not carry them; `new-board.ts` makes the board.
  *
  * ## The ranges
  *
@@ -22,8 +22,9 @@
  * Thickness is the one the specs show and Resize scales: the deck's height over the bottom's at mid-length,
  * which is a little under the board's thickest place.
  */
+import type { PresetChoices } from '@openshaper/store/rails';
 import { INCH, INCHES_PR_FOOT } from '@openshaper/units';
-import { BOARD_TYPE_SHAPES } from './board-type-shapes';
+import { BOARD_TYPE_SHAPES, type BoardTypeShape } from './board-type-shapes';
 
 /** A length, a width and a thickness, all in cm: the numbers the specs show and the Resize section scales to. */
 export interface BoardSize {
@@ -54,7 +55,7 @@ const inches = (n: number): number => n * INCH;
 /**
  * Shortboard: 5'0" to 7'2" long, from a small groveler to a step-up; 17" to 21" wide, a narrow performance
  * board to a wide one for small waves; 1 7/8" to 2 3/4" thick, a thin board for a light surfer to a full one.
- * At the corners of this box the board holds 16 to 42 litres.
+ * At the corners of this box the board holds 17 to 43 litres.
  */
 export const SHORTBOARD_RANGES: BoardRanges = {
   length: { least: feet(5, 0), greatest: feet(7, 2) },
@@ -64,7 +65,7 @@ export const SHORTBOARD_RANGES: BoardRanges = {
 
 /**
  * Funboard: 6'6" to 8'6" long, a small mini-mal to a long one; 20" to 23 1/2" wide; 2 3/8" to 3 1/8" thick.
- * At the corners of this box the board holds 33 to 67 litres.
+ * At the corners of this box the board holds 34 to 68 litres.
  */
 export const FUNBOARD_RANGES: BoardRanges = {
   length: { least: feet(6, 6), greatest: feet(8, 6) },
@@ -74,7 +75,7 @@ export const FUNBOARD_RANGES: BoardRanges = {
 
 /**
  * Longboard: 8'6" to 11'0" long, the shortest a longboard is called one to a classic single fin; 21 1/2" to
- * 24 1/2" wide; 2 5/8" to 3 1/2" thick. At the corners of this box the board holds 52 to 103 litres.
+ * 24 1/2" wide; 2 5/8" to 3 1/2" thick. At the corners of this box the board holds 53 to 105 litres.
  */
 export const LONGBOARD_RANGES: BoardRanges = {
   length: { least: feet(8, 6), greatest: feet(11, 0) },
@@ -94,7 +95,7 @@ export const SWALLOW_RANGES: BoardRanges = {
 
 /**
  * Fish shortboard: 4'10" to 6'8" long, a fish being short for its width; 18" to 22 1/2" wide; 1 7/8" to 2 5/8"
- * thick. At the corners of this box the board holds 17 to 41 litres.
+ * thick. At the corners of this box the board holds 17 to 42 litres.
  */
 export const FISH_RANGES: BoardRanges = {
   length: { least: feet(4, 10), greatest: feet(6, 8) },
@@ -106,8 +107,10 @@ export const FISH_RANGES: BoardRanges = {
 export interface BoardType {
   /** The template's name (`NURBS_TEMPLATES`), which is what the New menu lists and the docs name. */
   readonly name: string;
-  /** One line in a shaper's words: the tail, the rail, how it rides. */
+  /** One line in a shaper's words: the tail, the fins, how it rides. */
   readonly description: string;
+  /** What it opens with, by the names of the design steps' own lists. */
+  readonly presets: PresetChoices;
   /** The size the template is drawn at. */
   readonly drawn: BoardSize;
   /** The plan outline of the board's plus half, an SVG path in cm with the tail at x = 0 and y up from the stringer. */
@@ -115,56 +118,95 @@ export interface BoardType {
   readonly ranges: BoardRanges;
 }
 
-/** What each kind is, and the ranges it allows, in the order the gallery lists them. */
-const KINDS: readonly {
-  readonly name: string;
-  readonly description: string;
-  readonly ranges: BoardRanges;
-}[] = [
+/**
+ * What each kind is, in the order the gallery lists them. The choices are what the sources of
+ * `docs/design/feature-presets.md` give as usual for the kind; its section 11 says where they are this project's.
+ */
+const KINDS: readonly Pick<BoardType, 'name' | 'description' | 'presets' | 'ranges'>[] = [
   {
     name: 'Shortboard',
     description:
-      'Squash tail and a tucked rail that stays hard at the tail. Quick to turn and loose off the tail, for waves with some push.',
+      'Squash tail, three fins and a rail that stays hard at the tail. Quick to turn and loose off the tail, for waves with some push.',
+    presets: {
+      tail: 'squash',
+      fins: 'thruster',
+      noseRocker: 'medium',
+      tailRocker: 'medium',
+      deck: 'medium',
+      rails: '60-40-hard',
+      bottom: 'single-double',
+    },
     ranges: SHORTBOARD_RANGES,
   },
   {
     name: 'Funboard',
     description:
-      'Round tail, a full outline and plenty of foam. Paddles early and rides smooth and forgiving, from small waves to head high.',
+      'Round tail, a full outline and plenty of foam, with a centre fin and side bites. Paddles early and rides smooth and forgiving, from small waves to head high.',
+    presets: {
+      tail: 'round',
+      fins: '2+1',
+      noseRocker: 'medium',
+      tailRocker: 'medium',
+      deck: 'flat',
+      rails: '50-50-hard',
+      bottom: 'single-vee',
+    },
     ranges: FUNBOARD_RANGES,
   },
   {
     name: 'Longboard',
     description:
-      'Round tail, a wide full outline and a long even rail. Glides on small soft waves and trims in a straight line.',
+      'Squash tail, a wide full outline and an even rail, with a centre fin and side bites. Glides on small soft waves and trims in a straight line.',
+    presets: {
+      tail: 'squash',
+      fins: '2+1',
+      noseRocker: 'medium',
+      tailRocker: 'medium',
+      deck: 'flat',
+      rails: '50-50-hard',
+      bottom: 'single-vee',
+    },
     ranges: LONGBOARD_RANGES,
   },
   {
     name: 'Swallow shortboard',
     description:
-      'A swallow tail on the shortboard outline. Two points hold in the turn while the notch lets the tail release, so it feels lively and quick.',
+      'A swallow tail and three fins on the shortboard outline. Two points hold in the turn while the notch lets the tail release, so it feels lively and quick.',
+    presets: {
+      tail: 'swallow',
+      fins: 'thruster',
+      noseRocker: 'medium',
+      tailRocker: 'medium',
+      deck: 'medium',
+      rails: '60-40-hard',
+      bottom: 'single-double',
+    },
     ranges: SWALLOW_RANGES,
   },
   {
     name: 'Fish shortboard',
     description:
-      'A fish tail: a shallow notch and a wide, full tail. Planes early and holds its speed through flat sections of small waves.',
+      'A deep fish tail with two keel fins, and little rocker. Planes early and holds its speed through flat sections of small waves.',
+    presets: {
+      tail: 'fish',
+      fins: 'keel-twin',
+      noseRocker: 'low',
+      tailRocker: 'low',
+      deck: 'medium',
+      rails: '60-40-hard',
+      bottom: 'vee',
+    },
     ranges: FISH_RANGES,
   },
 ];
 
-function shapeOf(name: string) {
-  const shape = BOARD_TYPE_SHAPES[name];
-  if (shape === undefined) {
-    throw new Error(`No drawn size for the "${name}" template: regenerate board-type-shapes.ts.`);
-  }
-  return shape;
-}
+/** A new kind's shape until it is generated: the generator reads this module for the choices. A test refuses it. */
+const NOT_GENERATED: BoardTypeShape = { length: 0, width: 0, thickness: 0, plan: '' };
 
 /** The kinds of board, in the order the gallery shows them. */
-export const BOARD_TYPES: readonly BoardType[] = KINDS.map(({ name, description, ranges }) => {
-  const { length, width, thickness, plan } = shapeOf(name);
-  return { name, description, drawn: { length, width, thickness }, plan, ranges };
+export const BOARD_TYPES: readonly BoardType[] = KINDS.map((kind) => {
+  const { plan, ...drawn } = BOARD_TYPE_SHAPES[kind.name] ?? NOT_GENERATED;
+  return { ...kind, drawn, plan };
 });
 
 /** The kind with this name, if the gallery offers one. */

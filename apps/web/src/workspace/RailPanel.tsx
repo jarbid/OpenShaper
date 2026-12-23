@@ -9,7 +9,8 @@
  *   the zone starts and ends, by number). Save as my rail, Tidy rails and Delete zone are at the foot.
  * - **A blend**: the two zones it runs between, each with an Edit button, and its length. A blend has
  *   nothing of its own: it is where two zones end and begin.
- * - **Nothing chosen**: how to choose, and the board's zones.
+ * - **Nothing chosen**: the usual rails of a whole board as a pick list (`PresetPicker`), and under Fine tune how to choose
+ *   a zone, and the board's zones. A zone's or a blend's card has a way back to it.
  *
  * Every edit is a store action (`railsStore`), so it is an undo step with a label, and a slider drag or
  * a held key is one step. The panel reads the rails board and the shared choice itself; the shell does not
@@ -25,18 +26,9 @@ import {
   type RailSide,
 } from '@openshaper/store/rails';
 import { railZoneColor } from '@openshaper/render3d/patches';
-import {
-  Button,
-  Disclosure,
-  Input,
-  Panel,
-  PanelBody,
-  PanelHeader,
-  PanelTitle,
-  Select,
-  cn,
-} from '@openshaper/ui';
+import { Button, Disclosure, Input, Select, cn } from '@openshaper/ui';
 import { memo, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
+import { FineTune } from '../components/fine-tune';
 import {
   cmToUnitNumber,
   fineLengthStep,
@@ -75,6 +67,8 @@ import {
 } from '../rail-zones';
 import { sideWord } from '../patch-text';
 import { railsStore } from '../store';
+import { PresetPicker, usePreset } from './PresetPicker';
+import { StepPanel } from './StepPanel';
 import { removeChosenZone, setRailStatus, tidyBoard, useRailStatus } from './rail-actions';
 import {
   DIALS,
@@ -641,46 +635,66 @@ function NothingChosen({
 }) {
   return (
     <div className="flex flex-col gap-3">
-      <p className="text-sm">
-        Tap a rail zone on the board or the strip to choose it. Tap + to add one.
-      </p>
-      {lanes.map((side) => {
-        const { zones } = zonesOfSide(rails, side);
-        return (
-          <div key={side} className="flex flex-col gap-1">
-            {lanes.length > 1 ? (
-              <h3 className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
-                {sideName(side)}
-              </h3>
-            ) : null}
-            <ul
-              className="flex flex-col gap-0.5"
-              aria-label={lanes.length > 1 ? `${sideName(side)} zones` : 'Zones'}
-            >
-              {zones.map((zone, i) => (
-                <li key={i}>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      chooseRail({ side, zone: i }, place ?? (zone.from + zone.to) / 2)
-                    }
-                    className="flex min-h-8 w-full items-center gap-2 rounded px-1 text-left text-sm hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:min-h-11"
-                  >
-                    <Swatch index={i} />
-                    <span className="min-w-0 flex-1 truncate">
-                      Zone {i + 1}: {railTitle(zone.rail, mine).name}
-                    </span>
-                    <span className="text-xs text-muted-foreground">
-                      {placesOf(zone.from, zone.to, units)}
-                    </span>
-                  </button>
-                </li>
-              ))}
-            </ul>
-          </div>
-        );
-      })}
+      <PresetPicker feature="rails" columns={3} />
+      <FineTune>
+        <div className="flex flex-col gap-3">
+          <p className="text-sm">
+            The rail changes along the board in zones. Tap one on the board, on the strip or here to
+            shape it. Tap + on the strip to add one.
+          </p>
+          {lanes.map((side) => {
+            const { zones } = zonesOfSide(rails, side);
+            return (
+              <div key={side} className="flex flex-col gap-1">
+                {lanes.length > 1 ? (
+                  <h3 className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+                    {sideName(side)}
+                  </h3>
+                ) : null}
+                <ul
+                  className="flex flex-col gap-0.5"
+                  aria-label={lanes.length > 1 ? `${sideName(side)} zones` : 'Zones'}
+                >
+                  {zones.map((zone, i) => (
+                    <li key={i}>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          chooseRail({ side, zone: i }, place ?? (zone.from + zone.to) / 2)
+                        }
+                        className="flex min-h-8 w-full items-center gap-2 rounded px-1 text-left text-sm hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:min-h-11"
+                      >
+                        <Swatch index={i} />
+                        <span className="min-w-0 flex-1 truncate">
+                          Zone {i + 1}: {railTitle(zone.rail, mine).name}
+                        </span>
+                        <span className="text-xs text-muted-foreground">
+                          {placesOf(zone.from, zone.to, units)}
+                        </span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            );
+          })}
+        </div>
+      </FineTune>
     </div>
+  );
+}
+
+/** The way back from a zone's or a blend's card to the rails of the whole board. */
+function AllRails() {
+  return (
+    <Button
+      size="sm"
+      variant="ghost"
+      onClick={() => chooseRail(null)}
+      className="mb-2 -ml-2 px-2 text-muted-foreground pointer-coarse:min-h-11"
+    >
+      ‹ All rails
+    </Button>
   );
 }
 
@@ -834,7 +848,8 @@ export const RailPanel = memo(function RailPanel({
   const place = useRailPlace();
   const sides = useRailSides();
   const mine = useMyRails();
-  if (!rails) return null;
+  const preset = usePreset('rails');
+  if (!rails || !preset) return null;
 
   const twoLanes = !isLinked(rails) || sides !== 'both';
   const lanes: Side[] = twoLanes ? ['plus', 'minus'] : ['plus'];
@@ -847,52 +862,33 @@ export const RailPanel = memo(function RailPanel({
       ? `Zone ${choice.zone! + 1}${twoLanes ? ` (${sideName(choice.side)})` : ''}`
       : choice && blend
         ? `Blend ${choice.blend! + 1}`
-        : null;
+        : preset.label;
 
   return (
-    <Panel
-      role="region"
-      aria-label="Rail panel"
-      className={fluid ? 'w-full' : 'w-80 shrink-0'}
-      data-testid="rail-panel"
-    >
-      <PanelHeader className="min-h-11 px-3 py-2">
-        <PanelTitle className="flex items-center gap-1.5">
-          Rails
-          {where ? (
-            <>
-              <span aria-hidden className="text-muted-foreground">
-                ›
-              </span>
-              <span className="font-normal">{where}</span>
-            </>
-          ) : null}
-        </PanelTitle>
-      </PanelHeader>
-      <PanelBody className="p-3">
-        {choice && zones && zone ? (
-          <ZoneCard
-            rails={rails}
-            side={choice.side}
-            index={choice.zone!}
-            sides={sides}
-            mine={mine}
-            units={units}
-            length={length}
-          />
-        ) : choice && zones && blend ? (
-          <BlendCard
-            side={choice.side}
-            zones={zones}
-            blend={choice.blend!}
-            mine={mine}
-            units={units}
-          />
-        ) : (
-          <NothingChosen rails={rails} lanes={lanes} mine={mine} units={units} place={place} />
-        )}
-      </PanelBody>
-    </Panel>
+    <StepPanel name="Rail" title="Rails" what={where} fluid={fluid}>
+      {zone || blend ? <AllRails /> : null}
+      {choice && zones && zone ? (
+        <ZoneCard
+          rails={rails}
+          side={choice.side}
+          index={choice.zone!}
+          sides={sides}
+          mine={mine}
+          units={units}
+          length={length}
+        />
+      ) : choice && zones && blend ? (
+        <BlendCard
+          side={choice.side}
+          zones={zones}
+          blend={choice.blend!}
+          mine={mine}
+          units={units}
+        />
+      ) : (
+        <NothingChosen rails={rails} lanes={lanes} mine={mine} units={units} place={place} />
+      )}
+    </StepPanel>
   );
 });
 

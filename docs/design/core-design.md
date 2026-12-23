@@ -103,11 +103,10 @@ So three, against the conversion limits of 3 mm at most and 1 mm typical. Not me
 - **Every handle is a point on its curve.** Drag it, nudge it, type its place, add one by tapping the curve, delete it. The old handle arms go.
 - **Side view:** the rocker and the deck's centre line, nothing else (owner).
 - **Cross-section:** the dome of the deck and the base shape of the bottom (owner). Slide the cut along the board. The dots on the section are the lines of section 2 at that place, so a drag sets a point on each line it moves, and the shape flows along the board from there. There is no stored section.
-- **Presets first.** The section opens on a list, with the numbers behind "More":
-  - _Deck:_ **Domed** (the default: described as the most common deck, with foam in the middle and thinner rails), **Flat** (level across, thicker rails for the same volume). A **step deck** is a third real type, but it needs a ledge, so it waits for a feature of its own.
-  - _Bottom, before features:_ **Flat**, **Rolled** (belly, common on longboards). Concave, vee and channels are features on top.
-  - A preset applies to the whole board or to one area.
-  - _Evidence, thin so far:_ search excerpts of shop and magazine guides (among them <https://www.theinertia.com/surf/glenn-pang-surfboard-shaper-decks/>, <https://surfscience.com/topics/surfboard-anatomy/deck/all-hands-on-deck> and <https://www.boardcave.com/the-surfers-corner/surfboard-bottom-contours>); the pages themselves refused to load, and no excerpt gave a number. Before these presets are built (C4) the sources must be read properly and the numbers either found or measured off the gallery boards and marked as ours.
+- **Presets first.** Every step opens on a pick list, with the numbers one step further in, under Fine tune. The lists, their numbers and their sources are in `feature-presets.md`, built on the current boards. For the new core:
+  - _Deck:_ Flat, Medium, Domed by how far they fall at the rail, with the shape across the deck measured on real boards (`feature-presets.md` 8), which today's two-point dome cannot hold.
+  - _Bottom, before features:_ Flat and Rolled (belly, common on longboards). Concave, vee and channels are features on top.
+  - _Outline, thickness flow, staged and continuous rocker:_ the numbers are measured (`feature-presets.md` 9 and 10); the lists wait for the stored curves.
 - **An edit changes one curve.** Undo stores the curve list, which is small.
 - **While dragging**, the 3D board follows, drawn coarsely; on release it sharpens. It is one surface, meshed more or less finely.
 - **Reach.** A point moves its own curve most between its neighbours; a spline's effect dies away quickly beyond them but is not exactly zero. If testing shows that annoys, the fix is a local curve type, decided then.

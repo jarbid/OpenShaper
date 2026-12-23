@@ -9,6 +9,7 @@ import {
   entry,
   list,
   menu,
+  newBoard,
   rebuilt,
   savedText,
   selectPoint,
@@ -18,8 +19,8 @@ import {
 
 /**
  * The rails board as the document (rails-engine.ts), edited in the workspace: with the NURBS and rails
- * switches on, a template is converted to a rails board and the editor is the design list over the board and
- * the drawing. The outline, then a station's deck curve and bottom curve are edited in their steps, a station
+ * switches on, a new Funboard is a rails board and the editor is the design list over the board and the
+ * drawing. The outline, then a station's deck curve and bottom curve are edited in their steps, a station
  * is added, undo steps back, the board is saved and reopened as the same text, and an STL is exported. The 3D
  * model updates after each edit and nothing logs an error.
  */
@@ -40,9 +41,8 @@ test.describe('the rails board as the document', () => {
     await page.getByLabel('Rails engine').check();
     await page.getByRole('button', { name: 'Apply' }).click();
 
-    // a template, converted into the rails board
-    await menu(page, 'File').click();
-    await page.getByRole('menuitem', { name: 'Funboard', exact: true }).click();
+    // a new board, as the rails board
+    await newBoard(page, 'Funboard');
     await expect(badge(page)).toHaveAttribute('data-engine', 'rails', { timeout: 60_000 });
     await expect(badge(page)).toHaveText('NURBS — editing');
 

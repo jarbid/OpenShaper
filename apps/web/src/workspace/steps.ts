@@ -64,8 +64,6 @@ export interface StepSidebar {
   readonly view: View;
   /** A tab to show. */
   readonly tab?: TabId;
-  /** Sections to open besides what the view opens. They are not marked as the user's own. */
-  readonly open?: readonly SectionId[];
   /**
    * Sections to shut that the view opens, because the step has a panel of its own that does their work. A
    * section the user has opened or shut by hand is theirs and is left as they have it.
@@ -167,7 +165,8 @@ export const DESIGN_STEPS: readonly DesignStep[] = [
     icon: Triangle,
     key: '7',
     drawing: { editor: 'outline', title: 'Outline: fins' },
-    sidebar: { view: 'outline', tab: 'build', open: ['fins'] },
+    // the panel above it has the fins' own controls, as the tail's has
+    sidebar: { view: 'outline', tab: 'specs' },
   },
 ];
 

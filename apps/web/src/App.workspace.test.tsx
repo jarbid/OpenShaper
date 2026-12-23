@@ -273,9 +273,9 @@ describe('the drawing', () => {
       2,
     );
     expect(screen.getByRole('slider', { name: 'Place along the board' })).toBeTruthy();
-    // the panel says how to choose; choosing a zone on the map shows that zone's rail in it
+    // the panel opens on the usual rails; choosing a zone on the map shows that zone's rail in it
     const panel = screen.getByRole('region', { name: 'Rail panel' });
-    expect(panel.textContent).toContain('Tap a rail zone on the board or the strip to choose it.');
+    expect(within(panel).getByRole('group', { name: 'Rails' })).toBeTruthy();
     fireEvent.click(within(map).getAllByRole('button', { name: /^Zone 2/ })[0]!, { detail: 0 });
     expect(within(panel).getByRole('combobox', { name: 'Rail' })).toBeTruthy();
     expect(within(panel).getByRole('slider', { name: 'Apex' })).toBeTruthy();
@@ -301,6 +301,17 @@ describe('the drawing', () => {
 });
 
 describe('the sidebar follows the step', () => {
+  it('shows the Specs tab for Fins, whose panel has the fins’ own controls, and not the Fins section beside it', async () => {
+    setTier('desktop');
+    await openRailsBoard();
+    fireEvent.click(entry('Fins'));
+    expect(tab('Specs').getAttribute('aria-selected')).toBe('true');
+    const panel = screen.getByRole('region', { name: 'Fins panel' });
+    fireEvent.click(within(panel).getByRole('button', { name: 'Quad' }));
+    expect(railsStore.getState().board!.fins.setup).toBe('quad');
+    expect(sidebar().queryByRole('button', { name: 'Fins' })).toBeNull();
+  });
+
   it('shows the Specs tab for Tail, whose panel has the tail’s own controls, and not Board shape beside it', async () => {
     setTier('desktop');
     await openRailsBoard();
@@ -311,20 +322,6 @@ describe('the sidebar follows the step', () => {
     expect(sidebar().queryByRole('button', { name: 'Board shape' })).toBeNull();
     fireEvent.click(tab('Shape'));
     expect(sidebar().getByRole('button', { name: 'Board shape' })).toBeTruthy();
-  });
-
-  it('shows the Build tab with the fins open for Fins, and shuts them again for Outline', async () => {
-    setTier('desktop');
-    await openRailsBoard();
-    fireEvent.click(entry('Fins'));
-    expect(tab('Build').getAttribute('aria-selected')).toBe('true');
-    expect(sidebar().getByRole('button', { name: 'Fins' }).getAttribute('aria-expanded')).toBe(
-      'true',
-    );
-    fireEvent.click(entry('Outline'));
-    expect(sidebar().getByRole('button', { name: 'Fins' }).getAttribute('aria-expanded')).toBe(
-      'false',
-    );
   });
 
   it('shows the Shape tab for Bottom, with the old bottom features shut: the contours are in the panel', async () => {

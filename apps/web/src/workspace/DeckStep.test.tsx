@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 /**
- * The Deck step's drawing against the real rails store: the slice and the strip for a deck that is Flat or Domed,
+ * The Deck step's drawing against the real rails store: the slice and the strip for a deck that is level or a dome,
  * the cross-section editor for Edit curve and for a drawn deck, and the strip's actions as store edits: choose,
  * drag (one step), add (a new station, chosen), remove (never below the least), each with its label.
  */
@@ -77,20 +77,17 @@ describe('what it draws', () => {
     expect(screen.getByTestId('station-strip')).toBeTruthy();
   });
 
-  it('is the slice with one handle while the deck is Domed, and the strip', () => {
-    railsStore.getState().setDeckShape({ shape: 'domed', crown: 1.5 }, { station: 2, all: true });
+  it.each([
+    ['a dome', { shape: 'domed', crown: 1.5 } as const],
+    ['level', { shape: 'flat' } as const],
+  ])('is the slice with one handle while the deck is %s, and the strip', (_, shape) => {
+    railsStore.getState().setDeckShape(shape, { station: 2, all: true });
     render(<Harness />);
     expect(screen.getByTestId('deck-slice')).toBeTruthy();
     expect(screen.queryByTestId('editor')).toBeNull();
     expect(screen.getByRole('slider', { name: 'Crown' })).toBeTruthy();
     expect(screen.getByRole('heading', { name: 'Deck: station 3' })).toBeTruthy();
     expect(screen.getByText('Drag the handle up and down to set the crown.')).toBeTruthy();
-  });
-
-  it('says what a flat deck is, and offers Edit curve', () => {
-    railsStore.getState().setDeckShape({ shape: 'flat' }, { station: 2, all: true });
-    render(<Harness />);
-    expect(screen.getByText(/Flat: level from the stringer to the rail/)).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Edit curve' })).toBeTruthy();
   });
 
@@ -108,7 +105,7 @@ describe('what it draws', () => {
     expect(screen.getByTestId('deck-slice')).toBeTruthy();
   });
 
-  it('goes to the editor by itself when the deck becomes Custom, and the shape’s handle comes back with a shape', () => {
+  it('goes to the editor by itself when the curve is drawn, and the one handle comes back with a dome', () => {
     railsStore.getState().setDeckShape({ shape: 'domed', crown: 1.5 }, { station: 2, all: false });
     render(<Harness />);
     expect(screen.getByTestId('deck-slice')).toBeTruthy();
@@ -125,7 +122,7 @@ describe('what it draws', () => {
     expect(screen.getByTestId('deck-slice')).toBeTruthy();
   });
 
-  it('clears a point selected in the editor when the shape’s handle takes over, so Delete cannot reach it', () => {
+  it('clears a point selected in the editor when the one handle takes over, so Delete cannot reach it', () => {
     railsStore.getState().setDeckShape({ shape: 'domed', crown: 1.5 }, { station: 2, all: true });
     render(<Harness />);
     act(() => setDeckEditCurve(true));

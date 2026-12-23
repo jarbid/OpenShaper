@@ -12,7 +12,7 @@ import {
   leastSize,
 } from './board-types';
 import { NURBS_TEMPLATES } from './templates';
-import { templateRails } from './test/template-rails';
+import { openedRails } from './test/template-rails';
 
 describe('the kinds of board', () => {
   it('are the five starter templates, in the order the New menu lists them', () => {
@@ -44,11 +44,11 @@ describe('the kinds of board', () => {
   });
 
   it.each(BOARD_TYPES.map((t) => t.name))(
-    '%s: is drawn at the size of the board the template opens as',
+    '%s: is drawn at the size of the board it opens as',
     async (name) => {
-      // the committed numbers are rounded to a micrometre; the board's own are read here from the template
+      // the committed numbers are rounded to a micrometre; the board's own are read here from the board
       const type = boardTypeNamed(name)!;
-      const read = measureRails(await templateRails(name));
+      const read = measureRails(await openedRails(type));
       for (const d of DIMENSIONS) expect(Math.abs(type.drawn[d] - read[d]), d).toBeLessThan(1e-4);
     },
   );

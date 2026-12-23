@@ -142,9 +142,7 @@ describe('the sidebar', () => {
     expect(apply(onSidebar.mock.calls[0]![0]).open).toContain('controlPoint');
     fireEvent.click(step('Fins'));
     expect(onSidebar).toHaveBeenCalledTimes(2);
-    const next = apply(onSidebar.mock.calls[1]![0]);
-    expect(next.activeTab).toBe('build');
-    expect(next.open).toContain('fins');
+    expect(apply(onSidebar.mock.calls[1]![0]).activeTab).toBe('specs');
   });
 
   it('is set for the step the last visit ended on, when the workspace opens', () => {

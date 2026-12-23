@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 /**
- * The rail panel against the real rails store: the zone's rail by name, the sides, the three dials, More, the
- * footer; a blend's two ends; and what it says with nothing chosen. Each edit is the store action with the
+ * The rail panel against the real rails store: the usual rails to pick from, and under Fine tune the zones; a zone's rail
+ * by name, the sides, the three dials, More, the footer; and a blend's two ends. Each edit is the store action with the
  * arguments it should have, one undo step with its label.
  */
 import type { RailsBoard } from '@openshaper/board2';
-import { BUILT_IN_RAILS, DIAL_RANGES, railZones } from '@openshaper/store/rails';
+import { BUILT_IN_RAILS, DIAL_RANGES, PRESETS, railZones } from '@openshaper/store/rails';
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { lengthUnitByKey } from '../format';
@@ -57,12 +57,54 @@ afterEach(() => {
   activeStore.use(boardStore);
 });
 
-describe('with nothing chosen', () => {
+const fineTune = () => fireEvent.click(within(panel()).getByRole('button', { name: 'Fine tune' }));
+
+describe('the usual rails', () => {
+  const button = (id: string) => within(panel()).getByTestId(`preset-rails-${id}`);
+
+  it('are what it opens on, with no zone and no number to know', () => {
+    render(<RailPanel units={CM} />);
+    const buttons = within(within(panel()).getByRole('group', { name: 'Rails' })).getAllByRole(
+      'button',
+    );
+    expect(buttons.map((b) => b.textContent)).toEqual(PRESETS.rails.choices.map((c) => c.label));
+    // drawn zones: the set they are nearest, said to have numbers of its own
+    expect(screen.getByTestId('step-what').textContent).toBe('60/40, soft');
+    expect(within(panel()).getByTestId('preset-rails-note').textContent).toContain(
+      'Not at the usual numbers for this board: choose 60/40, soft again for them.',
+    );
+    expect(within(panel()).queryByRole('listitem')).toBeNull();
+    expect(within(panel()).queryByRole('slider')).toBeNull();
+  });
+
+  it('put their zones on the whole board, one undo step, and undo brings the shaper’s own back', () => {
+    render(<RailPanel units={CM} />);
+    const was = rails();
+    fireEvent.click(button('60-40-hard'));
+    expect(labels()).toEqual(['Rails: 60/40, hard tail']);
+    expect(screen.getByTestId('step-what').textContent).toBe('60/40, hard tail');
+    expect(button('60-40-hard').getAttribute('aria-pressed')).toBe('true');
+    fineTune();
+    expect(within(panel()).getAllByRole('listitem').length).toBeGreaterThan(1);
+    act(() => railsStore.getState().undo());
+    expect(rails()).toBe(was);
+  });
+
+  it('are one press away from a zone, with All rails', () => {
+    render(<RailPanel units={CM} />);
+    choose(0, 40);
+    expect(within(panel()).queryByTestId('preset-rails-60-40-hard')).toBeNull();
+    fireEvent.click(within(panel()).getByRole('button', { name: /All rails/ }));
+    expect(getRailChoice()).toBeNull();
+    expect(button('60-40-hard')).toBeTruthy();
+  });
+});
+
+describe('the zones, under Fine tune', () => {
   it('says how to choose and lists the board’s zones with their names and places', () => {
     render(<RailPanel units={CM} />);
-    expect(panel().textContent).toContain(
-      'Tap a rail zone on the board or the strip to choose it. Tap + to add one.',
-    );
+    fineTune();
+    expect(panel().textContent).toContain('Tap one on the board, on the strip or here to shape it');
     const rows = within(panel())
       .getAllByRole('listitem')
       .map((li) => li.textContent);
@@ -75,6 +117,7 @@ describe('with nothing chosen', () => {
 
   it('chooses a zone from its row', () => {
     render(<RailPanel units={CM} />);
+    fineTune();
     fireEvent.click(within(panel()).getAllByRole('button', { name: /^Zone 3/ })[0]!);
     expect(getRailChoice()).toEqual({ side: 'plus', zone: 2 });
     expect(screen.getByRole('heading', { name: /Zone 3/ })).toBeTruthy();
@@ -83,6 +126,7 @@ describe('with nothing chosen', () => {
   it('lists each side when the board has two', async () => {
     await showRails({ plus: KEYS, minus: [key(30, 0.5)] });
     render(<RailPanel units={CM} />);
+    fineTune();
     expect(within(panel()).getByRole('list', { name: 'Left zones' })).toBeTruthy();
     expect(within(panel()).getByRole('list', { name: 'Right zones' })).toBeTruthy();
   });
@@ -567,6 +611,6 @@ describe('the choice', () => {
     expect(screen.getByRole('heading', { name: /Zone 1/ })).toBeTruthy();
     act(() => setRailSides('both'));
     act(() => setRailChoice(null));
-    expect(panel().textContent).toContain('Tap a rail zone');
+    expect(within(panel()).getByRole('group', { name: 'Rails' })).toBeTruthy();
   });
 });

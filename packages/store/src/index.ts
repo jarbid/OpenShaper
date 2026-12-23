@@ -39,6 +39,7 @@ export {
   sameTarget,
   scaleBoard,
   sectionApexIndex,
+  setFinPreset,
   stationCurvesOf,
   setKnotContinuous,
   setKnotLock,

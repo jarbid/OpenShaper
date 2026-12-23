@@ -165,6 +165,7 @@ export {
   DIAMOND_TURN,
   FLARE_RISE_SHARE,
   FLARE_RUN_SHARE,
+  NEW_NOTCH,
   PIN_LEAD_SHARE,
   SAME_NUMBER,
   TAIL_SIDES_TOLERANCE,
@@ -195,6 +196,22 @@ export {
   type TailSide,
   type TailWidthRange,
 } from './tail-shapes';
+export {
+  PRESETS,
+  choiceOf,
+  presetsOf,
+  withPresets,
+  type BottomPresetId,
+  type DeckPresetId,
+  type Preset,
+  type PresetChoices,
+  type PresetFeature,
+  type PresetIdOf,
+  type PresetList,
+  type RailPresetId,
+  type RockerPresetId,
+  type TailPresetId,
+} from './presets';
 export { blendMatched, insertStation, splitChainAt, withKnotsLike } from './station-insert';
 export { MIN_STATIONS } from '../sections/edits';
 export { sliceOfStation, stationOfSlice } from './types';

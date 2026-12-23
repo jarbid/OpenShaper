@@ -20,10 +20,11 @@ const TABLE: readonly [string, string, ...number[]][] = [
   ['boxy', 'Boxy', 1.2, 0.7, 1.0, 0.7, 0, 0, 0.5],
   ['hard', 'Hard edge', 1.0, 0.6, 0.3, 0.8, 35, 0, 0.35],
   ['tip', 'Fine tip', 0.15, 0.45, 0.05, 0.9, 0, 0, 0.4],
+  ['full', 'Full 50/50', 2.6, 0.5, 3.6, 0.45, 0, 0, 0.5],
 ];
 
 describe('BUILT_IN_RAILS', () => {
-  it('are the seven rails of the design table, with their numbers', () => {
+  it('are the eight rails of the design table, with their numbers', () => {
     expect(BUILT_IN_RAILS.map((b) => [b.id, b.name])).toEqual(
       TABLE.map(([id, name]) => [id, name]),
     );
@@ -34,8 +35,8 @@ describe('BUILT_IN_RAILS', () => {
   });
 
   it('have distinct ids and names, and a summary that is one sentence', () => {
-    expect(new Set(BUILT_IN_RAILS.map((b) => b.id)).size).toBe(7);
-    expect(new Set(BUILT_IN_RAILS.map((b) => b.name)).size).toBe(7);
+    expect(new Set(BUILT_IN_RAILS.map((b) => b.id)).size).toBe(8);
+    expect(new Set(BUILT_IN_RAILS.map((b) => b.name)).size).toBe(8);
     for (const b of BUILT_IN_RAILS) {
       expect(b.summary, b.id).toMatch(/^[A-Z][^.\n]+\.$/);
       expect(b.summary.length, b.id).toBeLessThan(200);

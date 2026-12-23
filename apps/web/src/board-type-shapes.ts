@@ -4,8 +4,9 @@
 // and commit the result; the same test fails when this file is not what the generator makes.
 
 /**
- * What each starter template is, read from the board it opens as (the rails board the engine makes of it), so
- * that the New board gallery can draw it and name its size without loading the template:
+ * What each starter template is, read from the board it opens as (the rails board the engine makes of it, with the
+ * usual choices of its kind), so that the New board gallery can draw it and name its size without loading the
+ * template:
  * - `length`, `width` and `thickness` (cm, to a micrometre): the numbers the sidebar's specs show for the
  *   board, the thickness being the one at mid-length;
  * - `plan`: the outline of the board's plus half as an SVG path in cm (the tail at x = 0, the nose toward +x,
@@ -23,30 +24,30 @@ export const BOARD_TYPE_SHAPES: Readonly<Record<string, BoardTypeShape>> = {
     length: 187.96,
     width: 46.99,
     thickness: 5.9642,
-    plan: 'M0 0C0 3.1 0.1 4.5 1.4 5.8C7.4 11.5 30.4 23.5 90.1 23.5C129.1 23.5 165.4 16.7 188 0.5C188 0.5 188 0 188 0',
+    plan: 'M0 0C0 2.5 0 5 0 7.5C3.1 11 30.4 23.5 90.1 23.5C129.1 23.5 165.4 16.7 188 0.5C188 0.5 188 0 188 0',
   },
   Funboard: {
     length: 228.6,
     width: 54.61,
-    thickness: 6.9831,
+    thickness: 6.9834,
     plan: 'M0 0C0 17.7 55 27.3 114.4 27.3C157 27.3 228.6 19.1 228.6 0',
   },
   Longboard: {
     length: 274.32,
     width: 57.785,
-    thickness: 7.5594,
-    plan: 'M0 0C0 5.9 0.3 7 5 9.4C26 20 77 28.9 137.3 28.9C188.4 28.9 274.3 24.6 274.3 0',
+    thickness: 7.5595,
+    plan: 'M0 0C0 3.1 0 6.2 0 9.2C3.8 13.6 77 28.9 137.3 28.9C188.4 28.9 274.3 24.6 274.3 0',
   },
   'Swallow shortboard': {
     length: 187.96,
     width: 46.99,
     thickness: 5.9642,
-    plan: 'M11.3 0C7.5 3.3 3.8 6.6 0 9.9C3.1 13.4 30.4 23.5 90.1 23.5C129.1 23.5 165.4 16.7 188 0.5C188 0.5 188 0 188 0',
+    plan: 'M3.8 0C2.5 2.2 1.3 4.4 0 6.6C3.1 10.1 30.4 23.5 90.1 23.5C129.1 23.5 165.4 16.7 188 0.5C188 0.5 188 0 188 0',
   },
   'Fish shortboard': {
     length: 187.96,
     width: 46.99,
     thickness: 5.9642,
-    plan: 'M6.6 0C3.9 4.7 0.7 7 0 11.7C3.1 15.3 30.4 23.5 90.1 23.5C129.1 23.5 165.4 16.7 188 0.5C188 0.5 188 0 188 0',
+    plan: 'M10.3 0C6.2 4.7 1 7 0 11.7C3.1 15.3 30.4 23.5 90.1 23.5C129.1 23.5 165.4 16.7 188 0.5C188 0.5 188 0 188 0',
   },
 };

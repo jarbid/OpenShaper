@@ -1,12 +1,14 @@
-import { fileURLToPath } from 'node:url';
 import { expect, test, type Page } from '@playwright/test';
 import { editorReady } from './helpers';
 import {
   badge,
   board3dBox,
+  boardFile,
   drag,
+  entry,
   list,
-  menu,
+  newBoard,
+  openFile,
   rebuilt,
   selectPoint,
   trackErrors,
@@ -21,19 +23,6 @@ import {
  */
 const ready = (page: Page, engine: string) =>
   expect(badge(page)).toHaveAttribute('data-engine', engine, { timeout: 60_000 });
-
-/** A board the new engine does not build yet. */
-const ASYMMETRIC = fileURLToPath(
-  new URL(
-    '../../../packages/store/src/rails/test-support/fixtures/asymmetric.board',
-    import.meta.url,
-  ),
-);
-
-const openBoard = async (page: Page, name: string) => {
-  await menu(page, 'File').click();
-  await page.getByRole('menuitem', { name, exact: true }).click();
-};
 
 /** How many colours there are in the board's own picture, with what is written over it hidden. */
 async function colours(page: Page): Promise<number> {
@@ -84,7 +73,7 @@ test.describe('the new geometry engine’s preview', () => {
     await page.goto('/app?engine=clean');
     await editorReady(page);
     await ready(page, 'clean');
-    await openBoard(page, 'Funboard');
+    await openFile(page, boardFile('funboard.board'));
     await expect(page.getByTestId('clean-readout')).toContainText('47.5L', { timeout: 30_000 });
     const at = await selectPoint(page, [0.3, 0.7], [0.14, 0.9]);
     const before = await updates(page);
@@ -100,7 +89,7 @@ test.describe('the new geometry engine’s preview', () => {
     await page.goto('/app?engine=clean');
     await editorReady(page);
     await ready(page, 'clean');
-    await openBoard(page, 'Fish shortboard');
+    await openFile(page, boardFile('fish-shortboard.board'));
     await expect(page.getByTestId('clean-readout')).toContainText('28.0L', { timeout: 30_000 });
     await expect(badge(page)).toHaveAttribute('data-showing', 'nurbs');
     await expect(page.getByTestId('clean-empty')).toHaveCount(0);
@@ -112,7 +101,7 @@ test.describe('the new geometry engine’s preview', () => {
     await page.goto('/app?engine=clean');
     await editorReady(page);
     await ready(page, 'clean');
-    await page.locator('input[type=file]').first().setInputFiles(ASYMMETRIC);
+    await openFile(page, boardFile('asymmetric.board'));
     await expect(list(page)).toBeVisible();
     await expect(page.getByTestId('clean-empty')).toContainText('asymmetric boards');
     await expect(badge(page)).toHaveAttribute('data-showing', 'none');
@@ -121,6 +110,27 @@ test.describe('the new geometry engine’s preview', () => {
     await page.getByRole('button', { name: 'Show it with the current engine' }).click();
     await ready(page, 'rails');
     await expect.poll(() => colours(page)).toBeGreaterThan(1);
+    expect(errors).toEqual([]);
+  });
+
+  test('says what of a new board it cannot draw yet, and draws it once that is taken off', async ({
+    page,
+  }) => {
+    const errors = trackErrors(page);
+    await page.goto('/app?engine=clean');
+    await editorReady(page);
+    await ready(page, 'clean');
+    await newBoard(page, 'Funboard');
+    const why = page.getByTestId('clean-empty');
+    await expect(why).toContainText('bottom features', { timeout: 30_000 });
+    await entry(page, 'Bottom').click();
+    await page.getByTestId('preset-bottom-flat').click();
+    await expect(why).toContainText('edge angle', { timeout: 30_000 });
+    await entry(page, 'Rails').click();
+    await page.getByTestId('preset-rails-50-50-soft').click();
+    await expect(why).toHaveCount(0, { timeout: 30_000 });
+    await expect(page.getByTestId('clean-readout')).toContainText(/4\d\.\dL/);
+    await expect(badge(page)).toHaveAttribute('data-showing', 'nurbs');
     expect(errors).toEqual([]);
   });
 

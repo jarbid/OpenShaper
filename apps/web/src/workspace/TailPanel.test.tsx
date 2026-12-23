@@ -1,17 +1,19 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 /**
- * The tail panel against the real rails store: the shape by name with a thumbnail, the two dials (typed, dragged, stepped by
- * a key), why a dial is off, the sides where they differ, and each corner's radius under More. Each edit is the store action
- * with the arguments it should have, one undo step with its label; choosing a shape replaces a drawn tail with no question,
- * and undo brings it back.
+ * The tail panel against the real rails store: the usual tails to pick from, and under Fine tune the two dials (typed,
+ * dragged, stepped by a key), why a dial is off, the sides where they differ, and each corner's radius. Each edit is the
+ * store action with the arguments it should have, one undo step with its label; choosing a tail replaces a drawn one with no
+ * question, and undo brings it back.
  */
 import type { RailsBoard } from '@openshaper/board2';
 import {
+  PRESETS,
   applyTailShape,
   tailCorners,
   tailShapeAt,
   tailShapeOf,
   tailWidthRange,
+  type TailPresetId,
   type TailShapeId,
 } from '@openshaper/store/rails';
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
@@ -36,9 +38,8 @@ const doc = () => railsStore.getState().doc as RailsBoard;
 const labels = () => railsStore.getState().past.map((p) => p.label);
 
 const panel = () => screen.getByRole('region', { name: 'Tail panel' });
-const shapeButton = (id: TailShapeId) =>
-  within(panel()).getByRole('button', { name: new RegExp(`^${id}$`, 'i') }) as HTMLButtonElement;
-const choose = (id: TailShapeId) => fireEvent.click(shapeButton(id));
+const tailButton = (id: TailPresetId) => within(panel()).getByTestId(`preset-tail-${id}`);
+const choose = (id: TailPresetId) => fireEvent.click(tailButton(id));
 const widthField = () =>
   within(panel()).getByRole('textbox', { name: 'Tail width number' }) as HTMLInputElement;
 const widthSlider = () =>
@@ -49,7 +50,11 @@ const typeInto = (field: HTMLInputElement, value: string) => {
   fireEvent.change(field, { target: { value } });
   fireEvent.keyDown(field, { key: 'Enter' });
 };
-const openMore = () => fireEvent.click(within(panel()).getByRole('button', { name: /More/ }));
+/** The panel with its exact numbers showing, as whoever works with them has it. */
+function renderOpen(units = CM): void {
+  render(<TailPanel units={units} />);
+  fireEvent.click(within(panel()).getByRole('button', { name: 'Fine tune' }));
+}
 
 /** Put `shape` on the board being edited, as the document the panel opens on. */
 async function showShape(shape: TailShapeId): Promise<void> {
@@ -68,27 +73,22 @@ afterEach(() => {
 });
 
 describe('what it shows', () => {
-  it('names the tail in its heading and offers the six shapes, none chosen for a tail drawn by hand', () => {
+  it('opens on the usual tails and no number, none of them chosen for a tail drawn by hand', () => {
     render(<TailPanel units={CM} />);
     expect(tailShapeAt(doc()).shape).toBe('custom');
-    expect(screen.getByRole('heading', { name: /Tail.*Custom/ })).toBeTruthy();
-    const buttons = within(panel()).getAllByRole('button', {
-      name: /^(squash|round|pin|diamond|swallow|fish)$/i,
-    });
-    expect(buttons.map((b) => b.textContent)).toEqual([
-      'Squash',
-      'Round',
-      'Pin',
-      'Diamond',
-      'Swallow',
-      'Fish',
-    ]);
+    expect(screen.getByRole('heading', { name: /Tail.*Your own/ })).toBeTruthy();
+    const buttons = within(within(panel()).getByRole('group', { name: 'Tail' })).getAllByRole(
+      'button',
+    );
+    expect(buttons.map((b) => b.textContent)).toEqual(PRESETS.tail.choices.map((c) => c.label));
     expect(buttons.every((b) => b.getAttribute('aria-pressed') === 'false')).toBe(true);
-    expect(panel().textContent).toContain('drawn, or moved since a shape was chosen');
+    expect(panel().textContent).toContain('A tail of your own');
+    expect(within(panel()).queryByRole('slider')).toBeNull();
+    expect(within(panel()).queryByRole('textbox')).toBeNull();
   });
 
   it('turns both dials off for a drawn tail and says why', () => {
-    render(<TailPanel units={CM} />);
+    renderOpen();
     expect(widthSlider().disabled).toBe(true);
     expect(notchSlider().disabled).toBe(true);
     expect(panel().textContent).toContain(
@@ -97,11 +97,11 @@ describe('what it shows', () => {
     expect(panel().textContent).toContain('a notch would replace it');
   });
 
-  it('shows the shape the tail is, with its width and, for a notch, its depth', async () => {
+  it('shows the tail the board has, with its width and, for a notch, its depth', async () => {
     await showShape('swallow');
-    render(<TailPanel units={CM} />);
-    expect(shapeButton('swallow').getAttribute('aria-pressed')).toBe('true');
-    expect(screen.getByTestId('tail-shape-name').textContent).toBe('Swallow');
+    renderOpen();
+    expect(tailButton('swallow').getAttribute('aria-pressed')).toBe('true');
+    expect(screen.getByTestId('step-what').textContent).toBe('Swallow');
     const r = tailShapeOf(doc());
     expect(widthField().value).toBe(r.width!.toFixed(2));
     expect(notchSlider().disabled).toBe(false);
@@ -109,44 +109,61 @@ describe('what it shows', () => {
   });
 });
 
-describe('choosing a shape', () => {
-  it('replaces a drawn tail with no question, one undo step named for the shape, and undo brings it back', () => {
+describe('choosing a tail', () => {
+  it('replaces a drawn one with no question, one undo step named for it, and undo brings it back', () => {
     render(<TailPanel units={CM} />);
     const was = doc();
     choose('squash');
     expect(tailShapeOf(doc()).shape).toBe('squash');
-    expect(labels()).toEqual(['Squash tail']);
-    expect(getTailStatus()).toBe('Replaced the tail’s points with Squash. Undo brings them back.');
-    expect(shapeButton('squash').getAttribute('aria-pressed')).toBe('true');
+    expect(labels()).toEqual(['Tail: Squash']);
+    expect(screen.getByRole('status').textContent).toBe(
+      'Replaced your own with Squash. Undo brings it back.',
+    );
+    expect(tailButton('squash').getAttribute('aria-pressed')).toBe('true');
     act(() => railsStore.getState().undo());
     expect(doc()).toBe(was);
-    expect(screen.getByRole('heading', { name: /Tail.*Custom/ })).toBeTruthy();
+    expect(screen.queryByRole('status')).toBeNull();
+    expect(screen.getByRole('heading', { name: /Tail.*Your own/ })).toBeTruthy();
   });
 
-  it('does not record a step for the shape it already is', () => {
+  it('does not record a step for the tail it already is', () => {
     render(<TailPanel units={CM} />);
     choose('round');
     choose('round');
-    expect(labels()).toEqual(['Round tail']);
+    expect(labels()).toEqual(['Tail: Round']);
+  });
+
+  it('keeps the name when a number is changed, says so, and gives the usual numbers back', () => {
+    renderOpen();
+    choose('squash');
+    const usual = doc();
+    typeInto(widthField(), '15');
+    expect(screen.getByTestId('step-what').textContent).toBe('Squash');
+    expect(screen.getByTestId('preset-tail-note').textContent).toContain(
+      'Not at the usual numbers for this board: choose Squash again for them.',
+    );
+    choose('squash');
+    expect(doc().outline).toEqual(usual.outline);
+    expect(screen.getByTestId('preset-tail-note').textContent).not.toContain('Not at the usual');
   });
 
   it.each(['squash', 'round', 'pin', 'diamond'] as const)(
     '%s has no notch: the dial is off and says what to choose',
     (id) => {
-      render(<TailPanel units={CM} />);
+      renderOpen();
       choose(id);
       expect(notchSlider().disabled).toBe(true);
       expect(widthSlider().disabled).toBe(false);
       expect(panel().textContent).toContain(
-        `A ${id} tail has no notch. Choose Swallow or Fish to cut one.`,
+        'This tail has no notch. Choose Swallow or Fish to cut one.',
       );
     },
   );
 
   it.each(['swallow', 'fish'] as const)(
-    '%s turns the notch dial on, and a notch off again for a standard tail',
+    '%s turns the notch dial on, and a notch off again for a tail with none',
     (id) => {
-      render(<TailPanel units={CM} />);
+      renderOpen();
       choose(id);
       expect(tailShapeOf(doc()).shape).toBe(id);
       expect(notchSlider().disabled).toBe(false);
@@ -162,7 +179,7 @@ describe('the width dial', () => {
   });
 
   it('types a width in the display unit: one step named Set tail width', () => {
-    render(<TailPanel units={CM} />);
+    renderOpen();
     typeInto(widthField(), '15');
     expect(tailShapeOf(doc()).width).toBeCloseTo(15, 9);
     expect(labels()).toEqual(['Set tail width']);
@@ -170,13 +187,13 @@ describe('the width dial', () => {
   });
 
   it('takes millimetres when the display unit is millimetres', () => {
-    render(<TailPanel units={MM} />);
+    renderOpen(MM);
     typeInto(widthField(), '150');
     expect(tailShapeOf(doc()).width).toBeCloseTo(15, 9);
   });
 
   it('holds a width the tail cannot have at the nearest it can, and says so', () => {
-    render(<TailPanel units={CM} />);
+    renderOpen();
     typeInto(widthField(), '999');
     const range = tailWidthRange(doc(), 'squash');
     expect(tailShapeOf(doc()).width).toBeCloseTo(range.max, 9);
@@ -187,7 +204,7 @@ describe('the width dial', () => {
   });
 
   it('is one undo step for a drag of the slider', () => {
-    render(<TailPanel units={CM} />);
+    renderOpen();
     const slider = widthSlider();
     fireEvent.pointerDown(slider);
     for (const v of ['20', '60', '120', '90']) fireEvent.change(slider, { target: { value: v } });
@@ -201,7 +218,7 @@ describe('the width dial', () => {
   });
 
   it('steps by a millimetre with the arrow keys and by a centimetre with Shift, a held key being one step', () => {
-    render(<TailPanel units={CM} />);
+    renderOpen();
     const before = tailShapeOf(doc()).width!;
     fireEvent.keyDown(widthField(), { key: 'ArrowUp' });
     fireEvent.keyDown(widthField(), { key: 'ArrowUp' });
@@ -220,7 +237,7 @@ describe('the notch depth dial', () => {
   });
 
   it('types a depth: one step named Set notch depth, and the width stays', () => {
-    render(<TailPanel units={CM} />);
+    renderOpen();
     const width = tailShapeOf(doc()).width!;
     typeInto(
       within(panel()).getByRole('textbox', { name: 'Notch depth number' }) as HTMLInputElement,
@@ -232,7 +249,7 @@ describe('the notch depth dial', () => {
   });
 
   it('holds a depth at the most a board can have, 30% of its length', () => {
-    render(<TailPanel units={CM} />);
+    renderOpen();
     typeInto(
       within(panel()).getByRole('textbox', { name: 'Notch depth number' }) as HTMLInputElement,
       '9999',
@@ -245,7 +262,7 @@ describe('the notch depth dial', () => {
 describe('the sides', () => {
   it('names no side on a board whose sides cannot differ', async () => {
     await showShape('squash');
-    render(<TailPanel units={CM} />);
+    renderOpen();
     expect(within(panel()).queryByRole('radio', { name: 'Left' })).toBeNull();
   });
 
@@ -269,7 +286,7 @@ describe('the sides', () => {
     activeStore.use(railsStore);
     railsStore.getState().loadDoc(asym);
     expect(tailShapeAt(doc()).sidesDiffer).toBe(true);
-    render(<TailPanel units={CM} />);
+    renderOpen();
     expect(within(panel()).getByRole('radio', { name: 'Both' })).toBeTruthy();
     act(() => setTailSide('plus'));
     const before = tailShapeOf(doc(), 'minus').width;
@@ -282,14 +299,13 @@ describe('the sides', () => {
   });
 });
 
-describe('each corner’s radius under More', () => {
+describe('each corner’s radius', () => {
   beforeEach(async () => {
     await showShape('swallow');
   });
 
   it('lists the corners from the tail, named by where they are, each a number and a slider', () => {
-    render(<TailPanel units={CM} />);
-    openMore();
+    renderOpen();
     const list = within(panel()).getByRole('list', { name: 'Corners of the tail' });
     const rows = within(list).getAllByRole('listitem');
     expect(rows.map((r) => within(r).getByRole('button').textContent)).toEqual([
@@ -303,8 +319,7 @@ describe('each corner’s radius under More', () => {
   });
 
   it('sets a radius typed in the display unit, one step named Set corner radius, held to its range', () => {
-    render(<TailPanel units={CM} />);
-    openMore();
+    renderOpen();
     const field = within(panel()).getByRole('textbox', {
       name: 'Radius of the tail tip number',
     }) as HTMLInputElement;
@@ -323,7 +338,7 @@ describe('each corner’s radius under More', () => {
     expect(doc().corners.tail).toBeCloseTo(1, 9);
   });
 
-  it('brings a corner chosen elsewhere to the face of the panel, with More left as it was', () => {
+  it('brings a corner chosen elsewhere to the face of the panel, with Fine tune left shut', () => {
     render(<TailPanel units={CM} />);
     const dial = () => within(panel()).queryByRole('slider', { name: 'Tail tip radius' });
     expect(dial()).toBeNull();
@@ -343,8 +358,7 @@ describe('each corner’s radius under More', () => {
   });
 
   it('marks the chosen corner in the list, and chooses one by its name', () => {
-    render(<TailPanel units={CM} />);
-    openMore();
+    renderOpen();
     act(() => setChosenCorner({ side: 'plus', index: 0 }));
     const list = within(panel()).getByRole('list', { name: 'Corners of the tail' });
     const rows = within(list).getAllByRole('listitem');
@@ -357,8 +371,7 @@ describe('each corner’s radius under More', () => {
 
   it('says there is no corner where the tail is smooth', async () => {
     await showShape('round');
-    render(<TailPanel units={CM} />);
-    openMore();
+    renderOpen();
     expect(tailCorners(doc())).toHaveLength(0);
     expect(panel().textContent).toContain('This tail has no corner to round');
   });

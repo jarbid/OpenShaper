@@ -8,7 +8,8 @@
  * - a Swallow shortboard and a Fish shortboard: the shortboard with `setTail`.
  *
  * It also makes `src/board-type-shapes.ts`, what the New board gallery knows of each template without
- * loading it: the size it is drawn at and its plan outline, read from the rails board it opens as.
+ * loading it: the size it is drawn at and its plan outline, read from the rails board it opens as (the engine's,
+ * with the usual choices of its kind on it: `src/new-board.ts`).
  *
  * This module is pure (it returns the texts); `make-nurbs-templates.test.ts` compares them with the
  * committed files, so a change to the converter or to `setTail` that would change a template (or the
@@ -30,8 +31,10 @@ import {
 import { convertClassic } from '@openshaper/board2/classic';
 import { parseBrd } from '@openshaper/io';
 import { createBoardStore } from '@openshaper/store';
+import { withPresets } from '@openshaper/store/rails';
 import { setTail } from '@openshaper/store/sections';
 import { measureRails } from '../src/board-sizing';
+import { boardTypeNamed } from '../src/board-types';
 import funboardBrd from '../src/funboard.brd?raw';
 import longboardBrd from '../src/longboard.brd?raw';
 import shortboardBrd from '../src/sample-board.brd?raw';
@@ -93,7 +96,8 @@ const um = (n: number): number => Math.round(n * 1e4) / 1e4;
 /**
  * An outline chain as an SVG path in the chain's own units, cm to a millimetre: one cubic segment from each
  * knot to the next, left open. Filled, it closes along the stringer; so a board's plan is this path and the
- * same path mirrored, drawn with no stroke along the stringer.
+ * same path mirrored, drawn with no stroke along the stringer. The corner radii, which a board keeps apart from its
+ * outline, take less than a pixel off a corner in the gallery and are left out.
  */
 export function planPath(chain: Chain): string {
   const k = chain.knots;
@@ -111,8 +115,9 @@ const HEADER = `// SPDX-License-Identifier: GPL-3.0-or-later
 // and commit the result; the same test fails when this file is not what the generator makes.
 
 /**
- * What each starter template is, read from the board it opens as (the rails board the engine makes of it), so
- * that the New board gallery can draw it and name its size without loading the template:
+ * What each starter template is, read from the board it opens as (the rails board the engine makes of it, with the
+ * usual choices of its kind), so that the New board gallery can draw it and name its size without loading the
+ * template:
  * - \`length\`, \`width\` and \`thickness\` (cm, to a micrometre): the numbers the sidebar's specs show for the
  *   board, the thickness being the one at mid-length;
  * - \`plan\`: the outline of the board's plus half as an SVG path in cm (the tail at x = 0, the nose toward +x,
@@ -136,7 +141,7 @@ export function makeBoardTypeShapes(): string {
     if (!read.ok) throw new Error(`${t.name}: ${read.issues.map((i) => i.message).join('; ')}`);
     const made = convertSections(read.value);
     if (!made.ok) throw new Error(`${t.name}: ${made.issues.map((i) => i.message).join('; ')}`);
-    const board = made.value.board;
+    const board = withPresets(made.value.board, boardTypeNamed(t.name)!.presets);
     const size = measureRails(board);
     return `  ${quoted(t.name)}: {
     length: ${um(size.length)},

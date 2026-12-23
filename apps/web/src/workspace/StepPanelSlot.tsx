@@ -1,15 +1,14 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 /**
- * The panel of the step that is open, in the column above the sidebar: the rail panel for the Rails step, the
- * deck panel for the Deck step, the bottom panel for the Bottom step, the tail panel for the Tail step,
- * the board's own dials for the Outline and the Rocker steps, and nothing for a step that has no panel (Fins). It decides for itself
- * whether to show, so the shell mounts it once and a step change re-renders it and nothing else.
+ * The panel of the step that is open, in the column above the sidebar. The shell mounts it once, and a step change
+ * re-renders it and nothing else.
  */
 import { memo } from 'react';
 import type { LengthUnit } from '../format';
 import { OutlinePanel, RockerPanel } from './BoardDials';
 import { BottomPanel } from './BottomPanel';
 import { DeckPanel } from './DeckPanel';
+import { FinsPanel } from './FinsPanel';
 import { RailPanel } from './RailPanel';
 import { TailPanel } from './TailPanel';
 import { useWorkspaceStep } from './use-step';
@@ -32,5 +31,5 @@ export const StepPanelSlot = memo(function StepPanelSlot({
   if (step === 'deck') return <DeckPanel units={units} slice={slice} fluid={fluid} />;
   if (step === 'bottom') return <BottomPanel units={units} slice={slice} fluid={fluid} />;
   if (step === 'tail') return <TailPanel units={units} fluid={fluid} />;
-  return null;
+  return <FinsPanel units={units} fluid={fluid} />;
 });

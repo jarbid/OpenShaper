@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 /**
  * The gate of the New board gallery: every kind of board opens at the least and at the greatest size it
- * allows, and the board that results is a good one. Each is built and meshed as the app does (rails engine,
+ * allows, with the usual choices of its kind on it, and the board that results is a good one that every design
+ * step opens on by the names of those choices. Each is built and meshed as the app does (rails engine,
  * view quality), so a corner takes a fraction of a second; only these two corners of each kind are built
  * here, and `board-types.measure.test.ts` studies the rest of the box.
  *
@@ -11,11 +12,12 @@
  * a foam board has.
  */
 import { buildRails, meshRails } from '@openshaper/board2';
+import { PRESETS, presetsOf, withPresets, type PresetFeature } from '@openshaper/store/rails';
 import { describe, expect, it } from 'vitest';
-import { measureRails, sizeRailsBoard } from './board-sizing';
+import { measureRails } from './board-sizing';
 import { BOARD_TYPES, DIMENSIONS, greatestSize, leastSize, type BoardType } from './board-types';
 import { openEdges } from './test/mesh-closed';
-import { templateRails } from './test/template-rails';
+import { openedRails } from './test/template-rails';
 
 /** The share of its length by width by thickness a board's volume is: 0.52 to 0.55 for the starter templates. */
 const FILL = { least: 0.45, greatest: 0.62 };
@@ -29,18 +31,24 @@ const corners = BOARD_TYPES.flatMap((type) => [
 ]);
 
 describe('every kind of board opens at the least and the greatest size it allows', () => {
-  it.each(corners)('%s at its %s size', async (name, _end, type: BoardType, size) => {
-    const drawn = await templateRails(name);
+  it.each(corners)('%s at its %s size', async (_name, _end, type: BoardType, size) => {
+    const drawn = await openedRails(type);
     const drawnSize = measureRails(drawn);
     const built0 = buildRails(drawn);
     expect(built0.ok).toBe(true);
     if (!built0.ok) return;
     const drawnVolume = meshRails(built0.value).volume;
 
-    const board = sizeRailsBoard(drawn, size);
+    const board = await openedRails(type, size);
     // the three numbers are the ones asked for
     const read = measureRails(board);
     for (const d of DIMENSIONS) expect(Math.abs(read[d] - size[d]), d).toBeLessThan(0.01);
+
+    // every design step opens on the choice the kind was given
+    for (const feature of Object.keys(PRESETS) as PresetFeature[])
+      expect(presetsOf(feature).read(board), feature).toBe(type.presets[feature]);
+    // and at that choice's usual numbers for the size: no list says that they were changed
+    expect(withPresets(board, type.presets)).toBe(board);
 
     // it builds, with no issue and no coarsening
     const built = buildRails(board);

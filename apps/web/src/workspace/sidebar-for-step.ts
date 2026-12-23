@@ -4,12 +4,11 @@
  *
  * The sidebar already knows how to open and shut its sections for a view (`applyViewChange`) and
  * how to show a tab (`selectTab`); a step names the view the sidebar is for and adds, where it
- * needs them, a tab and some sections. Nothing here decides which sections a view implies.
+ * needs them, a tab and sections to shut. Nothing here decides which sections a view implies.
  *
- * Sections a step opens are not marked as the user's own: the next step shuts them again, and a
- * section the user has opened or shut by hand keeps the state they gave it. (`revealSection`
- * marks its section as the user's, which is right for a menu command that names a tool and wrong
- * here: after one visit to each of Bottom, Tail and Fins those three would stay open for good.)
+ * What a step or a panel opens or shuts is not marked as the user's own, and a section the user has
+ * opened or shut by hand keeps the state they gave it. (`revealSection` marks its section as the
+ * user's, which is right for a menu command that names a tool and wrong here.)
  *
  * Each reducer returns the state it was given when nothing changes, so the shell neither
  * re-renders nor re-saves the view state for a step it has already applied.
@@ -51,9 +50,8 @@ function showTab(state: SidebarState, tab: TabId): SidebarState {
 }
 
 /**
- * `after` unless it says what `before` already said. A step shuts what the view does not want and
- * opens its extras again, which makes a new object holding the same answer; the only fields these
- * reducers move are compared.
+ * `after` unless it says what `before` already said: a view's sections opened and a step's shut again
+ * make a new object holding the same answer. The only fields these reducers move are compared.
  */
 function unlessSame(before: SidebarState, after: SidebarState): SidebarState {
   const same =
@@ -66,9 +64,8 @@ function unlessSame(before: SidebarState, after: SidebarState): SidebarState {
 
 /** The sidebar for a design step. */
 export function sidebarForStep(state: SidebarState, id: StepId): SidebarState {
-  const { view, tab, open, shut } = stepById(id).sidebar;
+  const { view, tab, shut } = stepById(id).sidebar;
   let next = applyViewChange(state, view);
-  if (open) next = openUntouched(next, open);
   if (shut) next = shutUntouched(next, shut);
   if (tab) next = showTab(next, tab);
   return unlessSame(state, next);

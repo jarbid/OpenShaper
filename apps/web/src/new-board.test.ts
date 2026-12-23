@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { describe, expect, it, vi } from 'vitest';
+import { PRESETS, presetsOf, type PresetFeature } from '@openshaper/store/rails';
 import { measureRails } from './board-sizing';
 import { BOARD_TYPES, type BoardType } from './board-types';
-import { makeBoardOfType } from './new-board';
+import { makeBoardOfType, makeStarterBoard } from './new-board';
 import { NURBS_TEMPLATES } from './templates';
 
 describe('makeBoardOfType', () => {
@@ -17,12 +18,20 @@ describe('makeBoardOfType', () => {
     expect(Math.abs(size.thickness - 7)).toBeLessThan(0.01);
   });
 
-  it('makes the template itself at the size it is drawn at', async () => {
+  it('makes the starter board of the File menu at the size it is drawn at', async () => {
     const type = BOARD_TYPES[2]!;
-    const board = await makeBoardOfType(type, type.drawn);
+    const board = await makeStarterBoard(type.name);
     const size = measureRails(board);
     expect(Math.abs(size.length - type.drawn.length)).toBeLessThan(1e-3);
     expect(Math.abs(size.thickness - type.drawn.thickness)).toBeLessThan(1e-3);
+    await expect(makeStarterBoard('Gun')).rejects.toThrow('There is no Gun template.');
+  });
+
+  it('puts the usual choices of the kind on the board', async () => {
+    const type = BOARD_TYPES[4]!;
+    const board = await makeBoardOfType(type, { length: 180, width: 52, thickness: 6 });
+    for (const feature of Object.keys(PRESETS) as PresetFeature[])
+      expect(presetsOf(feature).read(board), feature).toBe(type.presets[feature]);
   });
 
   it('says so when the template cannot be loaded', async () => {

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 /**
  * What a step does to the sidebar. The view part is `applyViewChange`'s and is not re-tested; what
- * is pinned here is what a step adds to it: a tab, sections opened without being marked as the
+ * is pinned here is what a step adds to it: a tab, sections shut without being marked as the
  * user's, and nothing at all against a section the user took over.
  */
 import { describe, expect, it } from 'vitest';
@@ -48,48 +48,33 @@ describe('a design step', () => {
     expect(sidebarForStep(theirs, 'bottom').open).toContain('bottomFeatures');
   });
 
-  it('Tail shows the Specs tab, so the Board shape section (with its own tail choice) is not beside the tail panel', () => {
-    const next = sidebarForStep(start, 'tail');
-    expect(next.activeTab).toBe('specs');
-    expect(next.touched).toEqual([]);
+  it('Tail and Fins show the Specs tab, so the sections with the same choices are not beside their panels', () => {
+    for (const id of ['tail', 'fins'] as const) {
+      const next = sidebarForStep(start, id);
+      expect(next.activeTab, id).toBe('specs');
+      expect(next.open, id).not.toContain('fins');
+    }
   });
 
-  it('Fins shows the Build tab with the fins open, which the outline view alone would not open', () => {
-    expect(applyViewChange(start, 'outline').open).not.toContain('fins');
-    const next = sidebarForStep(start, 'fins');
-    expect(next.activeTab).toBe('build');
-    expect(next.open).toContain('fins');
-  });
-
-  it('shuts what it opened when the next step does not want it', () => {
-    const fins = sidebarForStep(start, 'fins');
-    expect(sidebarForStep(fins, 'outline').open).not.toContain('fins');
-    expect(sidebarForStep(sidebarForStep(start, 'bottom'), 'outline').open).not.toContain(
-      'bottomFeatures',
-    );
-    // ...but keeps it for a step whose view wants it as well (bottom features show in the rocker too)
+  it('opens again what it shut, for a step whose view wants it', () => {
+    // bottom features show in the rocker too
     expect(sidebarForStep(sidebarForStep(start, 'bottom'), 'rocker').open).toContain(
       'bottomFeatures',
     );
   });
 
-  it('does not mark what it opened as the user’s own', () => {
+  it('does not mark what it changed as the user’s own', () => {
     for (const id of ['bottom', 'tail', 'fins'] as const) {
       expect(sidebarForStep(start, id).touched, id).toEqual([]);
     }
   });
 
   it('keeps a section the user shut shut, and a section the user opened open', () => {
-    const shut = toggleSection(start, 'fins', false);
-    expect(sidebarForStep(shut, 'fins').open).not.toContain('fins');
+    const shut = toggleSection(start, 'analysis', false);
+    expect(applyViewChange(start, 'outline').open).toContain('analysis');
+    expect(sidebarForStep(shut, 'outline').open).not.toContain('analysis');
     const opened = toggleSection(start, 'fins', true);
     expect(sidebarForStep(opened, 'rocker').open).toContain('fins');
-  });
-
-  it('keeps registry order in the open list', () => {
-    const open = sidebarForStep(start, 'fins').open;
-    const order = ['specs', 'boardShape', 'controlPoint', 'analysis', 'fins', 'trace', 'compare'];
-    expect(open).toEqual(order.filter((id) => (open as readonly string[]).includes(id)));
   });
 
   it('returns the very state it was given when it has nothing to change', () => {
@@ -134,7 +119,7 @@ describe('a panel entry', () => {
   });
 
   it('does not touch the design step’s sections', () => {
-    const fins = sidebarForStep(start, 'fins');
-    expect(sidebarForPanel(fins, 'specs').open).toEqual(fins.open);
+    const bottom = sidebarForStep(start, 'bottom');
+    expect(sidebarForPanel(bottom, 'specs').open).toEqual(bottom.open);
   });
 });

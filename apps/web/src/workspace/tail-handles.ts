@@ -47,9 +47,11 @@ export const FRAME_HEIGHT_AT = 0.5;
 /**
  * The plan's height, as a share more than what the tail takes across the board: for a shape, the half width at the middle of its
  * range; for a tail drawn by hand, the greater of the board's half width read at {@link FRAME_HEIGHT_AT} and its own knots. The rail
- * runs off the pane's edges, and the share leaves room outside the corners for the width handle that stands there.
+ * runs off the pane's edges, and the share leaves room outside the corners for the width handle that stands there: under a
+ * fingertip its square reaches 44 px out ({@link WIDTH_HANDLE_OFFSET_PX} and half its target), 20 more than the editor's own
+ * margin, which on the shortest pane (a tablet's, 186 px) is three tenths of the half height the plan has.
  */
-export const FRAME_HEIGHT_SHARE = 1.35;
+export const FRAME_HEIGHT_SHARE = 1.5;
 
 /**
  * The box the Tail step's drawing frames: the tail end and the board as far in as the tail's shape takes, derived from

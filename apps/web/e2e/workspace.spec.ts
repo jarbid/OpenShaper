@@ -13,6 +13,7 @@ import {
   list,
   lookButton,
   menu,
+  newBoard,
   openFunboard,
   PANELS,
   seedSwitches,
@@ -79,9 +80,13 @@ test.describe('the workspace', () => {
     await expect(page.getByRole('tab', { name: 'Specs' })).toHaveAttribute('aria-selected', 'true');
     await expect(page.getByRole('region', { name: 'Tail panel' })).toBeVisible();
 
+    // so has the fins panel: a setup by name, and its numbers under Fine tune
     await entry(page, 'Fins').click();
-    await expect(page.getByRole('tab', { name: 'Build' })).toHaveAttribute('aria-selected', 'true');
-    await expect(section('Fins')).toHaveAttribute('aria-expanded', 'true');
+    const fins = page.getByRole('region', { name: 'Fins panel' });
+    await expect(fins.getByTestId('step-what')).toHaveText('No fins');
+    await page.getByTestId('preset-fins-thruster').click();
+    await expect(fins.getByTestId('step-what')).toHaveText('Thruster');
+    await expect(page.getByRole('tab', { name: 'Specs' })).toHaveAttribute('aria-selected', 'true');
 
     // Bottom shows the Shape tab with the old Bottom features section shut: the contours are in the panel
     await entry(page, 'Bottom').click();
@@ -519,8 +524,7 @@ test.describe('the Look and Show controls', () => {
     await page.getByRole('menuitem', { name: 'Settings…' }).click();
     await page.getByLabel('Rails engine').check();
     await page.getByRole('button', { name: 'Apply' }).click();
-    await menu(page, 'File').click();
-    await page.getByRole('menuitem', { name: 'Funboard', exact: true }).click();
+    await newBoard(page, 'Funboard');
     await expect(badge(page)).toHaveAttribute('data-engine', 'rails', { timeout: 60_000 });
     await expect(list(page)).toBeVisible();
 

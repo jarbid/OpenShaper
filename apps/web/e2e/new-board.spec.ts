@@ -1,7 +1,17 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { expect, test, type Page } from '@playwright/test';
 import { editorReady } from './helpers';
-import { badge, menu, seedSwitches, trackErrors } from './workspace-helpers';
+import {
+  badge,
+  boardFile,
+  drawing,
+  entry,
+  menu,
+  newBoard,
+  openFile,
+  seedSwitches,
+  trackErrors,
+} from './workspace-helpers';
 
 /**
  * File > New board… (NewBoardDialog.tsx): with the NURBS and rails engines on, a gallery of kinds of board and
@@ -76,6 +86,70 @@ test.describe('File > New board…', () => {
     await page.keyboard.press('Escape');
 
     expect(errors).toEqual([]);
+  });
+
+  test('a new board opens on the usual choices for its kind, in every design step', async ({
+    page,
+  }) => {
+    const errors = trackErrors(page);
+    await openEditor(page);
+    await newBoard(page, 'Funboard');
+    await expect(headline(page)).toContainText('2286.0 mm × 546.1 mm × 69.8 mm', {
+      timeout: 60_000,
+    });
+    const panel = page.getByTestId('step-panel');
+    const what = page.getByTestId('step-what');
+    const usual = {
+      Tail: ['Round', 'preset-tail-round'],
+      Deck: ['Flat', 'preset-deck-flat'],
+      Bottom: ['Single with vee tail', 'preset-bottom-single-vee'],
+      Rails: ['50/50, hard tail', 'preset-rails-50-50-hard'],
+      Fins: ['2 + 1', 'preset-fins-2+1'],
+    } as const;
+    for (const [step, [name, choice]] of Object.entries(usual)) {
+      await entry(page, step).click();
+      await expect(what, step).toHaveText(name);
+      await expect(page.getByTestId(choice), step).toHaveAttribute('aria-pressed', 'true');
+      await expect(panel, step).not.toContainText('Not at the usual numbers');
+    }
+    await entry(page, 'Rocker and foil').click();
+    await expect(page.getByTestId('preset-noseRocker-medium')).toHaveAttribute('aria-pressed', 'true'); // prettier-ignore
+    await expect(page.getByTestId('preset-tailRocker-medium')).toHaveAttribute('aria-pressed', 'true'); // prettier-ignore
+    await expect(panel).not.toContainText('Not at the usual numbers');
+    expect(errors).toEqual([]);
+  });
+
+  test('every board opened is framed whole in the drawing, whichever way it is opened', async ({
+    page,
+  }) => {
+    await openEditor(page);
+    /** Whether the outline's drawing shows the whole of a board of these sizes (cm), and as close as it can. */
+    const framed = (length: number, width: number) =>
+      expect
+        .poll(
+          async () => {
+            const box = (await drawing(page).boundingBox())!;
+            const view = await page.evaluate(
+              () => JSON.parse(localStorage.getItem('bs.viewState') ?? '{}').views2d?.outline,
+            );
+            if (!view) return 'no framing yet';
+            const half = box.width / 2 / view.scale;
+            if (view.cx - half > 0 || view.cx + half < length) return 'an end is off the drawing';
+            const closest = Math.min(box.width / length, box.height / width);
+            return view.scale > 0.6 * closest ? 'whole' : 'far too small';
+          },
+          { timeout: 30_000 },
+        )
+        .toBe('whole');
+    await newBoard(page, 'Longboard');
+    await expect(headline(page)).toContainText('2743.2 mm', { timeout: 60_000 });
+    await framed(274.32, 57.78);
+    await newBoard(page, 'Shortboard');
+    await expect(headline(page)).toContainText('1879.6 mm', { timeout: 60_000 });
+    await framed(187.96, 46.99);
+    await openFile(page, boardFile('funboard.board'));
+    await expect(headline(page)).toContainText('2286.0 mm', { timeout: 60_000 });
+    await framed(228.6, 54.61);
   });
 
   test('is done with the keyboard alone, and Escape gives the focus back to the File menu', async ({

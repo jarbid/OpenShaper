@@ -82,11 +82,17 @@ test.describe('NURBS files', () => {
     await expect(badge(page)).toHaveAttribute('data-phase', 'ready', { timeout: 30_000 });
     await expect(badge(page)).toHaveAttribute('data-source', 'doc');
 
-    const text = await savedText(page);
-    const doc = JSON.parse(text) as { version: number; model: string; stations: unknown[] };
-    expect(doc.version).toBe(3);
-    expect(doc.model).toBe('sections');
-    expect(doc.stations.length).toBeGreaterThan(2);
+    // the badge says ready of the board before this one too, and until this one is converted Save writes the classic
+    // board: save until it is
+    type Saved = { version: number; model: string; stations: unknown[] };
+    let doc: Saved | null = null;
+    await expect
+      .poll(async () => (doc = JSON.parse(await savedText(page)) as Saved).version, {
+        timeout: 30_000,
+      })
+      .toBe(3);
+    expect(doc!.model).toBe('sections');
+    expect(doc!.stations.length).toBeGreaterThan(2);
     // the specs in the sidebar are measured on the NURBS mesh
     await expect(page.getByTestId('engine-refusal')).toHaveCount(0);
   });

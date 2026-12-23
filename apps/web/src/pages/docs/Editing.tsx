@@ -1,14 +1,38 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { Link } from 'react-router-dom';
 import { RAIL_PRESETS } from '@openshaper/kernel';
-import { BUILT_IN_RAILS, CONTOUR_KINDS, DECK_SHAPES, TAIL_SHAPES } from '@openshaper/store/rails';
+import {
+  BUILT_IN_RAILS,
+  CONTOUR_KINDS,
+  PRESETS,
+  choiceOf,
+  presetsOf,
+  type PresetFeature,
+} from '@openshaper/store/rails';
 import type { ReactNode } from 'react';
+import { BOARD_TYPES, type BoardType } from '../../board-types';
 import { NUDGE, shortcutKeys } from '../../shortcuts';
-import { SHAPE_NOTES, shapeLabel } from '../../workspace/deck-panel';
-import { SHAPE_NOTES as TAIL_NOTES, shapeLabel as tailLabel } from '../../workspace/tail-panel';
 import { DESIGN_STEPS, PANEL_ENTRIES, type PanelId, type StepId } from '../../workspace/steps';
 import { VIEW_ONLY_NOTE } from '../../workspace/view-only';
 import { DocsPage, Section, Term, Terms } from './DocsPage';
+
+/** The choices of a design step's list, with the words the step itself says of each. */
+const Choices = ({ feature }: { feature: PresetFeature }) => (
+  <Terms>
+    {PRESETS[feature].choices.map((c) => (
+      <Term key={c.id} name={c.label}>
+        {c.note}
+      </Term>
+    ))}
+  </Terms>
+);
+
+/** What a kind of board has when it is new: "Tail: Squash. Fins: Thruster. ..." */
+const usualOf = (type: BoardType): string => {
+  const say = <F extends PresetFeature>(feature: F): string =>
+    `${presetsOf(feature).name}: ${choiceOf(presetsOf(feature), type.presets[feature]).label}.`;
+  return (Object.keys(PRESETS) as PresetFeature[]).map((f) => say(f)).join(' ');
+};
 
 /**
  * What each workspace step shows and what it does to the sidebar. A `Record` over the step ids, so a
@@ -25,8 +49,9 @@ const STEP_DOCS: Record<StepId, ReactNode> = {
   rocker: (
     <>
       The profile: the deck line and the bottom line, in the rocker editor. The sidebar opens
-      Control point, Analysis, Trace image and Bottom features. Above them are the{' '}
-      <a href="#board-dials">rocker and thickness dials</a>.
+      Control point, Analysis, Trace image and Bottom features. Above them is the{' '}
+      <a href="#board-dials">rocker</a>, low, medium or high at each end, and the board&rsquo;s
+      thickness.
     </>
   ),
   deck: (
@@ -34,9 +59,10 @@ const STEP_DOCS: Record<StepId, ReactNode> = {
       The <strong>slice</strong> at the chosen station, to scale, with the deck curve and one
       handle, the crown, and under it the <strong>station strip</strong>: every station along the
       board, to add, move or remove. The right-hand column opens with the{' '}
-      <strong>deck panel</strong>: the board&rsquo;s thickness, the deck&rsquo;s shape, Flat or
-      Domed, and the crown dial. <em>Edit curve</em> shows the curve&rsquo;s own knots and handles
-      in the cross-section editor. See <a href="#deck-step">The Deck step</a> below for all of it.
+      <strong>deck panel</strong>: a flat, medium or domed deck and the board&rsquo;s thickness, and
+      under Fine tune the station&rsquo;s crown. <em>Edit curve</em> shows the curve&rsquo;s own
+      knots and handles in the cross-section editor. See <a href="#deck-step">The Deck step</a>{' '}
+      below for all of it.
     </>
   ),
   bottom: (
@@ -44,9 +70,9 @@ const STEP_DOCS: Record<StepId, ReactNode> = {
       The <strong>slice</strong> at the chosen station with the contours&rsquo; relief under it,
       magnified, and the <strong>bottom seen from below</strong> with each contour drawn on it as a
       band along the board. The right-hand column opens with the <strong>bottom panel</strong>: the
-      rocker at each end, the board&rsquo;s contours, each with its depth and where along the board
-      it runs, and Add contour. <em>Edit curve</em> shows the station&rsquo;s bottom curve in the
-      cross-section editor. The Shape tab opens for the control point of a knot. See{' '}
+      usual bottoms, and under Fine tune the board&rsquo;s contours, each with its depth and where
+      along the board it runs, and Add contour. <em>Edit curve</em> shows the station&rsquo;s bottom
+      curve in the cross-section editor. The Shape tab opens for the control point of a knot. See{' '}
       <a href="#bottom-step">The Bottom step</a> below for all of it.
     </>
   ),
@@ -54,26 +80,27 @@ const STEP_DOCS: Record<StepId, ReactNode> = {
     <>
       The <strong>rail map</strong>: the board&rsquo;s rail laid out straight, tail to nose, as
       coloured zones with blends between them, and under it the board&rsquo;s section at the cursor,
-      to scale. The right-hand column opens with the <strong>rail panel</strong>, above the sidebar.
-      See <a href="#rails-step">The Rails step</a> below for all of it.
+      to scale. The right-hand column opens with the <strong>rail panel</strong>: the usual rails
+      for the whole board, and under Fine tune its zones. See{' '}
+      <a href="#rails-step">The Rails step</a> below for all of it.
     </>
   ),
   tail: (
     <>
       The <strong>plan, zoomed on the tail</strong>, with a round handle on each corner and one on
       the tail&rsquo;s width. The right-hand column opens with the <strong>tail panel</strong>: the
-      tail&rsquo;s shape by name (squash, round, pin, diamond, swallow or fish), its width and, for
-      a swallow or a fish, its notch depth, and under <em>More</em> each corner&rsquo;s radius. The
-      outline&rsquo;s own points stay editable. The sidebar opens on the Specs tab, so the
-      board&rsquo;s numbers, the width twelve inches in among them, are beside the tail&rsquo;s own
-      width; Board shape, with the symmetry, is in the Shape tab. See{' '}
+      usual tails, and under Fine tune the width, the depth of a notch and each corner&rsquo;s
+      radius. The outline&rsquo;s own points stay editable. The sidebar opens on the Specs tab, so
+      the board&rsquo;s numbers, the width twelve inches in among them, are beside the tail&rsquo;s
+      own width; Board shape, with the symmetry, is in the Shape tab. See{' '}
       <a href="#tail-step">The Tail step</a> below for all of it.
     </>
   ),
   fins: (
     <>
-      The outline with the fins drawn on it. The Build tab opens with Fins: the setup, the system
-      and each fin.
+      The outline with the fins drawn on it. The right-hand column opens with the{' '}
+      <strong>fins panel</strong>: the usual setups and the fin system, and under Fine tune each
+      fin. See <Link to="/docs/fins">Fins</Link>.
     </>
   ),
 };
@@ -100,11 +127,12 @@ export default function DocsEditing() {
       toc={[
         { id: 'views', label: 'The views' },
         { id: 'workspace', label: 'The workspace (rails boards)' },
-        { id: 'board-dials', label: 'Nose, rocker and thickness dials' },
-        { id: 'rails-step', label: 'The Rails step: zones and blends' },
-        { id: 'deck-step', label: 'The Deck step: shapes and the crown' },
-        { id: 'bottom-step', label: 'The Bottom step: contours' },
-        { id: 'tail-step', label: 'The Tail step: shapes, width and corners' },
+        { id: 'presets', label: 'The usual choices, and Fine tune' },
+        { id: 'board-dials', label: 'Nose, rocker and thickness' },
+        { id: 'rails-step', label: 'The Rails step' },
+        { id: 'deck-step', label: 'The Deck step' },
+        { id: 'bottom-step', label: 'The Bottom step' },
+        { id: 'tail-step', label: 'The Tail step' },
         { id: 'guides', label: 'Guides in 3D' },
         { id: 'analysis', label: 'Surface analysis in 3D' },
         { id: 'nurbs', label: 'The NURBS engine' },
@@ -305,11 +333,10 @@ export default function DocsEditing() {
           tap, the bottom Bottom, with the station nearest the tap and the contour it is over, a
           rail Rails, the straight edge of a tail or a notch&rsquo;s wall Tail, and a corner chooses
           Tail, and that corner, when it is in the tail half of the board and Outline, where the
-          nose&rsquo;s radius is, when it is in the nose half. Each part opens on a few sliders; the
-          curves they set are in the drawing and under <em>More</em>. The tapped patch stays lit,
-          and a tap on nothing changes no step. The first time the workspace opens the board wears
-          the Patches look, if the 3D look was at No analysis (a realistic look); choose another
-          look with the Look button and it stays chosen.
+          nose&rsquo;s radius is, when it is in the nose half. The tapped patch stays lit, and a tap
+          on nothing changes no step. The first time the workspace opens the board wears the Patches
+          look, if the 3D look was at No analysis (a realistic look); choose another look with the
+          Look button and it stays chosen.
         </p>
         <p>
           <strong>The divider.</strong> Drag the bar between the board and the drawing, or focus it
@@ -346,7 +373,52 @@ export default function DocsEditing() {
         </p>
       </Section>
 
-      <Section id="board-dials" title="Nose, rocker and thickness dials">
+      <Section id="presets" title="The usual choices, and Fine tune">
+        <p>
+          Each design step opens on a short list of the usual choices, by the names shapers use: the
+          tail, the rails, the deck, the bottom, the rocker at each end and the{' '}
+          <Link to="/docs/fins#setups">fins</Link>. The one your board is now is marked, and a line
+          under the list says what it is and who it is for. Choose another and the whole board has
+          it at once, in one undo step. There is no number to know: they come from shapers&rsquo;
+          own drawings and guides and from boards measured in a museum, and where those differ they
+          are the middle of them.
+        </p>
+        <p>
+          <strong>Fine tune</strong>, under the list, has the exact numbers. It is shut until you
+          open it, and stays open on every step once you have. It edits the same board: a choice is
+          a place to start from, not a mode. Change a number, or the size of the board, and the list
+          still names the choice your board is, and says that it is not at the usual numbers; choose
+          it again for them. A board that is none of the choices reads <em>Your own</em>, and
+          choosing one replaces what you drew until you undo it.
+        </p>
+        <p>
+          A <Link to="/docs/files#new-board">new board</Link> opens with the usual choices of its
+          kind:
+        </p>
+        <Terms>
+          {BOARD_TYPES.map((type) => (
+            <Term key={type.name} name={type.name}>
+              {usualOf(type)}
+            </Term>
+          ))}
+        </Terms>
+      </Section>
+
+      <Section id="board-dials" title="Nose, rocker and thickness">
+        <p>
+          The Rocker and foil step opens on the rocker at each end. The height is the end&rsquo;s
+          own over the board&rsquo;s lowest point.
+        </p>
+        <h3 className="mt-4 text-base font-semibold">Nose rocker</h3>
+        <p>3&frac12;, 4&frac12; or 5&frac12; inches, about the same on a board of any length.</p>
+        <Choices feature="noseRocker" />
+        <h3 className="mt-4 text-base font-semibold">Tail rocker</h3>
+        <p>
+          It grows with the board: 1&frac12;, 2 or 2&frac12; inches on a 6&prime;0&Prime;, and half
+          as much again on a 9&prime;0&Prime;.
+        </p>
+        <Choices feature="tailRocker" />
+        <h3 className="mt-4 text-base font-semibold">The dials</h3>
         <p>
           Four of the board&rsquo;s own numbers have a dial: a number to type in your display unit,
           a slider, and the arrow keys (a step of the unit, ten with Shift). Each moves the points
@@ -361,7 +433,7 @@ export default function DocsEditing() {
             tip it is the radius of the corners beside the flat, and the flat grows with it. On a
             pointed one it is the radius the point is rounded to.
           </Term>
-          <Term name="Nose rocker, Tail rocker (Bottom, Rocker and foil)">
+          <Term name="Nose rocker, Tail rocker (Rocker and foil, under Fine tune)">
             The height of each end. The lift is greatest at the end and dies away smoothly to
             nothing at the lowest point of the rocker, so the other half does not move. The deck
             goes with it; between its points the thickness may change a little, by about a tenth of
@@ -373,17 +445,28 @@ export default function DocsEditing() {
           </Term>
         </Terms>
         <p>
-          The undo steps are <em>Set nose radius</em>, <em>Set nose rocker</em>,{' '}
-          <em>Set tail rocker</em> and <em>Set thickness</em>.
+          The undo steps are named for what they set: <em>Nose rocker: Medium</em>,{' '}
+          <em>Set nose rocker</em>, <em>Set thickness</em>.
         </p>
       </Section>
 
-      <Section id="rails-step" title="The Rails step: zones and blends">
+      <Section id="rails-step" title="The Rails step">
+        <p>
+          The step opens on the usual rails, each for the whole board: a rail for the middle, a hard
+          or a soft tail, and fine tips. <strong>60/40</strong> is how much of the rail is above its
+          widest point and how much below. A <strong>hard tail</strong> has a sharp edge along the
+          bottom from the tail to the front fins, gone 15 cm ahead of them. It is placed for the
+          fins the board has when you choose it, so choose the rails again after moving the fins.
+        </p>
+        <Choices feature="rails" />
+        <h3 className="mt-4 text-base font-semibold">Zones and blends</h3>
         <p>
           A board&rsquo;s rail is not one shape: it changes from the tail to the nose. The Rails
           step draws that change as a strip, the <strong>rail map</strong>, and the panel beside it
-          sets the rail of the part you choose. Tap a rail on the 3D board, or click the strip, to
-          choose; what is chosen is lit on the board.
+          sets the rail of the part you choose. Tap a rail on the 3D board, click the strip, or take
+          a zone from the list under <em>Fine tune</em>, to choose; what is chosen is lit on the
+          board, and <em>All rails</em> in the panel goes back to the lists. The usual rails are
+          made of the same zones, so any of them is there to change.
         </p>
         <Terms>
           <Term name="Zone">
@@ -516,99 +599,59 @@ export default function DocsEditing() {
         </p>
       </Section>
 
-      <Section id="deck-step" title="The Deck step: shapes and the crown">
+      <Section id="deck-step" title="The Deck step">
         <p>
-          The Deck step is about the curve the deck makes across the board at one station: how it
-          falls from the stringer to the rail. It draws that station&rsquo;s <strong>slice</strong>{' '}
-          with the deck curve on it, under it the <strong>station strip</strong>, and the panel
-          beside it has the board&rsquo;s <a href="#board-dials">thickness</a>, the deck&rsquo;s
-          shape by name and its crown. The shape is read off the curve and never stored. A deck that
-          is a dome, or close to one, reads Domed: inside the rail&rsquo;s band edge it stays within
-          three tenths of its crown and four millimetres of the dome that crown makes, which every
-          deck of the starter templates and the made boards does. Moving the crown, or choosing
-          Domed again, replaces such a deck with that dome, and undo brings it back. A deck you have
-          drawn further from a dome reads Custom and stays yours: nothing is replaced unless you
-          choose a shape.
+          The Deck step is about how the deck falls from the stringer to the rail. It opens on three
+          decks, each the same from tail to nose, and the board&rsquo;s{' '}
+          <a href="#board-dials">thickness</a>. The flatter the deck, the bigger the board: Medium
+          to Flat is about 2 litres on the Shortboard and 4 on the Longboard.
         </p>
-        <Terms>
-          {DECK_SHAPES.map((shape) => (
-            <Term key={shape} name={shapeLabel(shape)}>
-              {SHAPE_NOTES[shape]}
-            </Term>
-          ))}
-          <Term name="Custom">
-            {SHAPE_NOTES.custom} It is a name, not a choice: the menu offers Flat and Domed. A deck
-            that is not close to a dome inside the rail&rsquo;s band edge, such as one that is level
-            over most of its width and steep at the edge, or has a hollow, reads Custom.
-          </Term>
-        </Terms>
+        <Choices feature="deck" />
+        <p>
+          The drawing is the <strong>slice</strong> at one station, with the deck curve on it, and
+          under it the <strong>station strip</strong>. Which of the three a deck is, is read in the
+          middle of the board and never stored. A curve drawn by hand that is not close to a dome,
+          at any station, makes the deck <em>Your own</em>: nothing replaces it unless you choose a
+          deck.
+        </p>
         <h3 className="mt-4 text-base font-semibold">The crown</h3>
         <p>
-          The <strong>crown</strong> is how far the deck falls from the stringer to the place where
-          the rail starts to roll over it, the rail&rsquo;s band edge: the half width less the
-          rail&rsquo;s band at that station. Lay a straightedge across the deck from one band edge
-          to the other and the crown is the gap under it at the stringer. It is shown in your
-          display unit, as a number you can type, a slider, the arrow keys (a millimetre a press in
-          centimetres, ten with Shift) and a handle on the slice that you drag up and down. All four
-          are one dial, and a drag or a held key is one undo step.
+          Under <em>Fine tune</em> is the crown of the chosen station: how far the deck falls from
+          the stringer to where the rail starts to roll over it. Lay a straightedge across the deck
+          between those two places and the crown is the gap under it at the stringer. 0 is a level
+          deck. It is a number you can type in your display unit, a slider, the arrow keys (a
+          millimetre a press in centimetres, ten with Shift) and a handle on the slice that you drag
+          up and down. All four are one dial, and a drag or a held key is one undo step.
         </p>
         <ul className="list-disc space-y-1 pl-5">
           <li>
-            <strong>Its range</strong> runs from half a millimetre to the most the station holds:
-            the deck keeps a millimetre above the bottom where it meets the rail, and is no steeper
-            than 60 degrees there. The engine itself would build a closed board right down to a deck
-            level with the bottom. A crown typed or dragged past the most is held at the most, and
-            the panel says so; it is never refused.
+            <strong>Its most</strong> is what the station holds: the deck keeps a millimetre above
+            the bottom where it meets the rail, and is no steeper than 60 degrees there. A crown
+            typed or dragged past it is held at the most, and the panel says so.
           </li>
           <li>
-            <strong>What is typical</strong> on the boards of the project: a crown of 1.2 to 2.5 cm
-            over the thick part of a board (6 to 7.5 cm at the stringer), which is 25 to 45 percent
-            of the thickness there. A Flat deck made Domed falls 50 percent of the thickness at the
-            rail at each station, the median of the 47 stations measured (28 to 68 percent): a crown
-            of about 2.5 cm on a shortboard.
+            <strong>Apply to</strong> says how far it reaches. It starts as{' '}
+            <strong>All stations</strong>: the crown you type is this station&rsquo;s, and every
+            other station falls the same share of its own thickness at the rail, as real decks do.{' '}
+            <strong>This station</strong> changes that one alone, and the deck blends between it and
+            its neighbours. The choice is not remembered between sessions.
           </li>
           <li>
-            <strong>The rail</strong> goes on being measured from the same band: change the
-            rail&rsquo;s band in the Rails step and the crown, which is read at the band edge, reads
-            a little different, while the deck is still Domed. The dome goes on past the band edge
-            to the rail, so the deck&rsquo;s height there sets how full the rail is: a flatter deck
-            makes a fuller rail. Near the tips, where the engine narrows the band, the crown is read
-            at the band as the rail&rsquo;s numbers give it.
+            <strong>The rail</strong> is measured from the same place, so changing the band of the
+            rail there changes the crown you read, and a flatter deck makes a fuller rail.
           </li>
           <li>
-            <strong>Off</strong> for a Flat deck, which has none, and for a Custom one, where a
-            crown would replace the curve you drew. The panel says which, in a sentence, and the
-            handle on the slice is drawn off.
+            <strong>Off</strong> for a curve drawn by hand, which a crown would replace, and for a
+            station too thin to hold one. The panel says which.
           </li>
         </ul>
-        <h3 className="mt-4 text-base font-semibold">Choosing a shape</h3>
-        <p>
-          Choosing Flat or Domed replaces the deck curve at once, with no question: the undo is the
-          way back, and brings a drawn curve back exactly. Choosing Domed on a drawn deck keeps the
-          crown the deck has at each station and makes the curve the dome through it, so the board
-          changes least; on a Flat deck it gives the typical crown. A station too thin to hold a
-          crown, such as the very tip, stays Flat. Both sides of an asymmetric board get the shape,
-          and a crown typed reaches both as the same number.
-        </p>
-        <h3 className="mt-4 text-base font-semibold">All stations or this one</h3>
-        <p>
-          Under <em>More</em>, <em>Apply to</em> says how far a shape and a crown reach. It starts
-          as <strong>All stations</strong>, since a board&rsquo;s deck is usually one shape from
-          tail to nose. A crown you type is the chosen station&rsquo;s, and every other station
-          falls the same share of its own thickness at the rail, so the whole board has one curve
-          and the tips keep their rails: the same number of centimetres at every station would take
-          the rail to nothing where the board is thin, and so would the same share read at the band
-          edge where the band is wide beside the half width, as at the nose end of some boards.{' '}
-          <strong> This station</strong> changes the chosen station alone and the deck blends
-          between it and its neighbours. The choice is not remembered between sessions.
-        </p>
         <h3 className="mt-4 text-base font-semibold">Edit curve</h3>
         <p>
-          <em>Edit curve</em>, in the slice&rsquo;s header and under <em>More</em>, shows the deck
-          curve&rsquo;s own knots and handles in the cross-section editor, for the station you have
-          chosen, and the button takes you back to the shape&rsquo;s one handle. Moving a knot or a
-          handle far enough from a dome makes the deck Custom and the panel says so; a Custom curve
-          is always shown with its knots. Choosing a shape again replaces it.
+          <em>Edit curve</em>, in the slice&rsquo;s header and under <em>Fine tune</em>, shows the
+          deck curve&rsquo;s own knots and handles in the cross-section editor, for the station you
+          have chosen, and the button takes you back to the one handle, the crown. Moving a knot or
+          a handle far enough from a dome makes the deck your own, and its curve is then always
+          shown with its knots. Choosing a deck again replaces it.
         </p>
         <h3 className="mt-4 text-base font-semibold">The station strip</h3>
         <p>
@@ -631,9 +674,8 @@ export default function DocsEditing() {
             ticks, or with <em>Add station</em>, which adds one midway between the chosen station
             and the next (or the nose). Its curves follow its neighbours&rsquo;: where they have
             different numbers of knots the curve with fewer is given the knots it lacks, without
-            changing its shape, and the two are blended. On the nine boards measured, as shipped and
-            with every deck made Flat or Domed, that moves the surface by at most 1.4 mm, and by
-            under 1 mm as shipped. The new station is chosen.
+            changing its shape, and the two are blended. On the nine boards measured that moves the
+            surface by under 1.4 mm. The new station is chosen.
           </li>
           <li>
             <strong>Remove</strong> the chosen station with <em>Remove station</em> or Delete. A
@@ -648,22 +690,28 @@ export default function DocsEditing() {
           </li>
         </ul>
         <p>
-          Every one of these is an undo step with its name in the history: <em>Flat deck</em>,{' '}
-          <em>Domed deck</em>, <em>Deck crown</em>, <em>Add station</em>,{' '}
-          <em>Move cross-section</em> and <em>Delete cross-section</em>.
+          Every one of these is an undo step with its name in the history: <em>Deck: Medium</em>,{' '}
+          <em>Deck crown</em>, <em>Add station</em>, <em>Move cross-section</em> and{' '}
+          <em>Delete cross-section</em>.
         </p>
       </Section>
 
-      <Section id="bottom-step" title="The Bottom step: contours">
+      <Section id="bottom-step" title="The Bottom step">
         <p>
-          The Bottom step is about what is cut into the bottom along the board. A{' '}
-          <strong>contour</strong> is a vee, a concave or channels with a <strong>depth</strong>{' '}
-          (how far it raises the bottom into the board at its deepest place) and a{' '}
-          <strong>run</strong> (where along the board it starts and ends, measured from the tail).
-          The panel lists the board&rsquo;s contours, the slice shows what they make at the chosen
-          station, and a plan of the bottom seen from below shows each as a band along the board.
-          The bottom curve of each station stays the one you drew: a contour raises the bottom by
-          its own depth over that curve and never replaces it.
+          The Bottom step is about what is cut into the bottom along the board. It opens on the
+          usual bottoms, each from nose to tail, in shares of the board&rsquo;s length and no deeper
+          than the board is thick enough for.
+        </p>
+        <Choices feature="bottom" />
+        <h3 className="mt-4 text-base font-semibold">Contours</h3>
+        <p>
+          Under <em>Fine tune</em> are the pieces a bottom is made of. A <strong>contour</strong> is
+          a vee, a concave or channels with a <strong>depth</strong> (how far it raises the bottom
+          into the board at its deepest place) and a <strong>run</strong> (where along the board it
+          starts and ends, measured from the tail). The panel lists the board&rsquo;s contours, the
+          slice shows what they make at the chosen station, and a plan of the bottom seen from below
+          shows each as a band along the board. The bottom curve of each station stays the one you
+          drew: a contour raises the bottom by its own depth over that curve and never replaces it.
         </p>
         <Terms>
           {CONTOUR_KINDS.map((k) => (
@@ -683,12 +731,11 @@ export default function DocsEditing() {
         </Terms>
         <h3 className="mt-4 text-base font-semibold">The panel</h3>
         <p>
-          At the top is the <a href="#board-dials">rocker</a> at each end. Below it each contour is
-          a row: its name, its depth and its run, a switch that keeps it and stops it being built,
-          and Remove. <em>Add contour</em> has the four kinds; a board with none says the bottom is
-          flat and offers the same. A contour&rsquo;s kind is not changed: remove it and add
-          another. For the chosen contour the face has its <strong>Depth</strong>, the one other
-          dial of its kind (a concave&rsquo;s Width, the channels&rsquo; Count) and{' '}
+          Under <em>Fine tune</em> each contour is a row: its name, its depth and its run, a switch
+          that keeps it and stops it being built, and Remove. <em>Add contour</em> has the four
+          kinds. A contour&rsquo;s kind is not changed: remove it and add another. Choosing one on
+          the drawing opens Fine tune on it. The chosen contour has its <strong>Depth</strong>, the
+          one other dial of its kind (a concave&rsquo;s Width, the channels&rsquo; Count) and{' '}
           <strong>From</strong> and <strong>To</strong>, both measured from the tail. Each number is
           typed in your display unit; a slider and the arrow keys move it too, and the number is
           held to what the board allows, with a line saying so. Under <em>More</em> are the
@@ -794,56 +841,39 @@ export default function DocsEditing() {
           station.
         </p>
         <p>
-          Every edit is an undo step with its name in the history: <em>Add Single concave</em>,{' '}
-          <em>Set depth of vee</em>, <em>Set extent of channels</em>, <em>Move double concave</em>,{' '}
-          <em>Set channels</em>, <em>Move a key of vee</em>, <em>Disable vee</em> and{' '}
-          <em>Remove vee</em>. A tap on the bottom of the 3D board chooses the Bottom step, the
-          station nearest the tap and the contour it is over.
+          Every edit is an undo step with its name in the history: <em>Bottom: Single concave</em>,{' '}
+          <em>Add Single concave</em>, <em>Set depth of vee</em>, <em>Set extent of channels</em>,{' '}
+          <em>Move double concave</em>, <em>Set channels</em>, <em>Move a key of vee</em>,{' '}
+          <em>Disable vee</em> and <em>Remove vee</em>. A tap on the bottom of the 3D board chooses
+          the Bottom step, the station nearest the tap and the contour it is over.
         </p>
       </Section>
 
-      <Section id="tail-step" title="The Tail step: shapes, width and corners">
+      <Section id="tail-step" title="The Tail step">
         <p>
-          The Tail step is about the end of the board. It draws the plan zoomed on the tail, with a
-          round handle on each corner and one on the tail&rsquo;s width, and the panel beside it
-          names the tail&rsquo;s shape and has a dial or two. The shape is read off the
-          outline&rsquo;s points and never stored, so a tail you draw stays yours: nothing is
-          replaced unless you choose a shape.
+          The Tail step is about the end of the board. It opens on the usual tails, in the widths
+          and depths real boards have for the size of yours, and draws the plan zoomed on the tail,
+          with a round handle on each corner and one on the tail&rsquo;s width.
         </p>
-        <Terms>
-          {TAIL_SHAPES.map((shape) => (
-            <Term key={shape} name={tailLabel(shape)}>
-              {TAIL_NOTES[shape]}
-            </Term>
-          ))}
-          <Term name="Custom">{TAIL_NOTES.custom}</Term>
-        </Terms>
-        <h3 className="mt-4 text-base font-semibold">How a shape is read</h3>
+        <Choices feature="tail" />
+        <h3 className="mt-4 text-base font-semibold">How a tail is read</h3>
         <p>
-          The tail&rsquo;s own points are those nearer the tail than 8 percent of the board&rsquo;s
-          length, and for a notch the notch bottom and the tip. The first point past them is the
-          rail&rsquo;s, and a shape never changes it or anything beyond it. A tail is a shape when
-          its own points are exactly what choosing that shape writes, to a tenth of a millimetre;
-          move one and it is Custom, and the panel says so. A few numbers are yours whatever the
-          shape: the way the rail leaves a corner, how far a pin leans out and how far in a
-          diamond&rsquo;s corner stands. A board&rsquo;s length edited, or any point of the rail,
-          the rocker or the deck, leaves the tail the shape it was.
-        </p>
-        <p>
-          Of the starter boards, the Funboard reads Round and the Swallow shortboard and the Fish
-          shortboard read Swallow and Fish. The Shortboard and the Longboard draw their tail end
-          soft, in the curve of a smooth point, and read Custom; so will an older board when it is
-          converted, unless its tail happens to be exactly one of the shapes. Choosing a shape
-          replaces the tail&rsquo;s own points at once, with no question: the undo is the way back,
-          and brings the drawn tail back exactly.
+          What a tail is, is read off the outline and never stored, so a tail you draw stays yours:
+          nothing is replaced unless you choose one. The tail&rsquo;s own points are those nearer
+          the tail than 8 percent of the board&rsquo;s length, and for a notch its bottom and the
+          tip. The first point past them is the rail&rsquo;s, and choosing a tail never changes it
+          or anything beyond it. Move one of the tail&rsquo;s points by hand and it reads{' '}
+          <em>Your own</em>; its width, its notch and its corners can be anything and it keeps its
+          name. An older board, once converted, may read <em>Your own</em> for the same reason.
+          Choosing a tail replaces those points at once, and undo brings a drawn tail back exactly.
         </p>
         <h3 className="mt-4 text-base font-semibold">Tail width</h3>
         <p>
-          The width is the board&rsquo;s width across the tail&rsquo;s corners: tip to tip on a
-          swallow or a fish, corner to corner on a squash or a diamond. A round or a pin tail has no
-          corner to measure between, so its width is read where the tail ends, 8 percent of the
-          board&rsquo;s length in from the tail. It is not the width twelve inches in that the specs
-          show, which belongs to the rail.
+          Under <em>Fine tune</em>. The width is the board&rsquo;s width across the tail&rsquo;s
+          corners: tip to tip on a swallow or a fish, corner to corner on a squash or a diamond. A
+          round or a pin tail has no corner to measure between, so its width is read where the tail
+          ends, 8 percent of the board&rsquo;s length in from the tail. It is not the width twelve
+          inches in that the specs show, which belongs to the rail.
         </p>
         <p>
           Type it in your unit, drag the slider, use the arrow keys in the field (a step of the
@@ -851,14 +881,9 @@ export default function DocsEditing() {
           corner so that the outline&rsquo;s own point there is still yours to move. Under a finger
           the handle&rsquo;s 44-pixel square reaches the corner itself: take the corner from the
           board&rsquo;s side, or zoom in. A width the board cannot hold is held at the nearest it
-          can, with a line saying so, never refused: a shape stops looking like itself when it is
-          narrower than about an eighth to two fifths of the board&rsquo;s width (the range of each
-          is under the dial) and the widest is held to the rail&rsquo;s own width. The engine builds
-          the board at every width in between, and far beyond them. Choosing another shape gives the
-          tail that shape&rsquo;s usual width for the board (a squash or a diamond about 29 percent
-          of the board&rsquo;s width, a swallow or a fish its usual tips, a round or a pin the width
-          the board has where the tail ends) unless you have typed one. Between a swallow and a fish
-          the tips and the notch stay as they are, and only the walls change.
+          can, with a line saying so, never refused: the range of each tail is under the dial, from
+          where it stops looking like itself to the rail&rsquo;s own width. Choosing a tail gives it
+          its usual width for the board again.
         </p>
         <h3 className="mt-4 text-base font-semibold">Notch depth</h3>
         <p>
@@ -871,15 +896,15 @@ export default function DocsEditing() {
         </p>
         <h3 className="mt-4 text-base font-semibold">Each corner&rsquo;s radius</h3>
         <p>
-          Under <em>More</em> are the tail&rsquo;s corners from the tail, named by where they are:
-          the notch crotch, the tail point where two sides meet at a slant, and the corners and tips
-          of each side (&ldquo;tail corner, left&rdquo;). A corner has a number, a slider and a
+          Under <em>Fine tune</em> are the tail&rsquo;s corners from the tail, named by where they
+          are: the notch crotch, the tail point where two sides meet at a slant, and the corners and
+          tips of each side (&ldquo;tail corner, left&rdquo;). A corner has a number, a slider and a
           round handle on the drawing, and choosing it in any one marks it in the others. Drag the
           handle outward for a larger radius; it moves as you drag and the radius is written beside
           it in your unit. Under a finger the handles are 44 pixels wide, and one that would sit on
           another stands a little off its own line, joined to its corner by a thin line, so that
           each can be pressed where it is drawn. A tap on a corner of the 3D board chooses that
-          corner and brings its radius to the face of the panel; a tap on the tail&rsquo;s edge or a
+          corner and brings its radius up under the list; a tap on the tail&rsquo;s edge or a
           notch&rsquo;s wall chooses the tail with no corner.
         </p>
         <p>
@@ -898,13 +923,11 @@ export default function DocsEditing() {
           Both gives each side the same tail.
         </p>
         <p>
-          Every edit is an undo step with its name in the history: <em>Squash tail</em>,{' '}
-          <em>Round tail</em>, <em>Pin tail</em>, <em>Diamond tail</em>, <em>Swallow tail</em>,{' '}
-          <em>Fish tail</em>, <em>Set tail width</em>, <em>Set notch depth</em> and{' '}
-          <em>Set corner radius</em>, and a slider or a handle dragged, or a key held down, is one
-          step. With a handle focused, the arrow keys and Page Up and Down change it, Home and End
-          take it to its least and its most; they are listed with{' '}
-          <Link to="/docs/shortcuts">the other shortcuts</Link>.
+          Every edit is an undo step with its name in the history: <em>Tail: Squash</em>,{' '}
+          <em>Set tail width</em>, <em>Set notch depth</em> and <em>Set corner radius</em>, and a
+          slider or a handle dragged, or a key held down, is one step. With a handle focused, the
+          arrow keys and Page Up and Down change it, Home and End take it to its least and its most;
+          they are listed with <Link to="/docs/shortcuts">the other shortcuts</Link>.
         </p>
       </Section>
 

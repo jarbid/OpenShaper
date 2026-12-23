@@ -7,6 +7,7 @@ import {
   curveLength,
   defaultFinConfig,
   editableCrossSection,
+  finPresetConfig,
   getLength,
   hasTailCutout,
   knot,
@@ -26,6 +27,7 @@ import {
   type BezierBoard,
   type CrossSection,
   type FinConfig,
+  type FinPresetId,
   type FinSetup,
   type FinSpec,
   type FinSystem,
@@ -37,6 +39,7 @@ import {
   type Spline,
   type Vec2,
 } from '@openshaper/kernel';
+import { sameData } from './same-data';
 
 /**
  * Pure editing helpers. The kernel is immutable, so every edit returns a NEW
@@ -1105,6 +1108,17 @@ export const withFins = (b: BezierBoard, fins: FinConfig): BezierBoard =>
 /** Change the fin setup, re-seeding placement from defaults but keeping the system. */
 export const setFinSetup = (b: BezierBoard, setup: FinSetup): BezierBoard =>
   withFins(b, defaultFinConfig(setup, b.fins.system));
+
+/**
+ * The board with one of the usual fin setups (`fin-presets.ts` of the kernel) placed for its length and tail, keeping
+ * its fin system. The board itself when those are the fins it has.
+ */
+export const setFinPreset = (b: BezierBoard, id: FinPresetId): BezierBoard => {
+  // a notched tail's outline starts at the bottom of the notch, on the stringer; any other starts at the tail tip
+  const notch = Math.max(0, b.outline.knots[0]?.end.x ?? 0);
+  const fins = finPresetConfig(id, { length: getLength(b), notch }, b.fins.system);
+  return sameData(fins, b.fins) ? b : withFins(b, fins);
+};
 
 /** Change the fin system (FCS/Futures/glass-on), keeping placement. */
 export const setFinSystem = (b: BezierBoard, system: FinSystem): BezierBoard =>

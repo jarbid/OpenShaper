@@ -1,9 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 /**
- * Test-only: a starter template as the rails board the app opens it as, converted by the engine's own code
- * (`toRails`, what the NURBS worker runs) and kept, since a board is never changed.
+ * Test-only: a starter template as a rails board, converted by the engine's own code (`toRails`, what the NURBS
+ * worker runs) and kept, since a board is never changed; and the board the app opens for it.
  */
 import type { RailsBoard } from '@openshaper/board2';
+import { withPresets } from '@openshaper/store/rails';
+import { sizeRailsBoard } from '../board-sizing';
+import type { BoardType } from '../board-types';
 import { NURBS_TEMPLATES } from '../templates';
 
 const made = new Map<string, Promise<RailsBoard>>();
@@ -27,3 +30,7 @@ export function templateRails(name: string): Promise<RailsBoard> {
   }
   return board;
 }
+
+/** The board a kind opens as at `size`: what `new-board.ts` makes, without its worker. */
+export const openedRails = async (type: BoardType, size = type.drawn): Promise<RailsBoard> =>
+  withPresets(sizeRailsBoard(await templateRails(type.name), size), type.presets);

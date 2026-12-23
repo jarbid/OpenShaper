@@ -87,6 +87,7 @@ import {
   scaleRailWidths,
 } from './edits';
 import { halfWidthFn, isNotched } from './measure';
+import { choiceOf, presetsOf, type PresetFeature, type PresetIdOf } from './presets';
 import { insertStation } from './station-insert';
 import { projectRails } from './project';
 import { setNotchDepth, setSymmetry, setTail } from './shape';
@@ -226,6 +227,11 @@ export interface RailsState extends BoardState {
    * function of the pointer.
    */
   setTailShape: (request: TailShapeRequest, side?: TailSide) => void;
+  /**
+   * Put one of a feature's usual choices on the whole board (`presets/`): "Tail: Squash". One undo step, and
+   * nothing recorded when the board already has every number of it.
+   */
+  choosePreset: <F extends PresetFeature>(feature: F, id: PresetIdOf<F>) => void;
   /**
    * Set the radius of a corner of the tail (`setCornerRadius` of `tail-shapes.ts`): a corner knot by its place
    * among its side's corner knots, or `'tail'` for the notch crotch or the tail point. One undo step per drag.
@@ -739,6 +745,17 @@ export const createRailsStore = (): StoreApi<RailsState> =>
         const was = tailShapeAt(doc).shape;
         commitDoc(next, tailLabel(request, was));
         // the outline's knots are new ones: a selected knot may no longer be there
+        const s = get();
+        if (s.board) set(selectionAfterHistory(board, s.board, s.refPoints, s));
+      },
+      choosePreset: (feature, id) => {
+        const { doc, board } = get();
+        if (!doc || !board) return;
+        const list = presetsOf(feature);
+        const next = list.apply(doc, id);
+        if (next === doc) return;
+        commitDoc(next, `${list.name}: ${choiceOf(list, id).label}`);
+        // a selected knot, fin or contour of the board before may no longer be there
         const s = get();
         if (s.board) set(selectionAfterHistory(board, s.board, s.refPoints, s));
       },
