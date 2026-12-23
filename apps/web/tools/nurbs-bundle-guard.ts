@@ -19,8 +19,8 @@ export const NURBS_CODE_MARKERS = [
   'outline-not-function',
 ] as const;
 
-/** The only chunks that carry board2 and geom: the worker and the core its synchronous fallback loads. */
-const NURBS_CODE_CHUNK = /^nurbs-(?:core|worker)-[^/]*\.js$/;
+/** The only chunks that carry board2 and geom: the workers and the core one's synchronous fallback loads. */
+const NURBS_CODE_CHUNK = /^nurbs-(?:core|worker|curves-worker)-[^/]*\.js$/;
 
 export interface Chunk {
   /** The file name, without its directory. */

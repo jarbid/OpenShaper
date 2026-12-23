@@ -138,6 +138,11 @@ export interface Board3DViewProps {
    */
   surfaceOnly?: boolean;
   /**
+   * With `surfaceOnly`, the size of a board that has no classic one behind it (the store's board is null): the view
+   * is framed by it, and the surface drawn alone.
+   */
+  box?: BoxSize | null;
+  /**
    * The rail's zones along the board for the Patches look (`analysis` 'patches' on a surface that
    * has patches). Without them the rail is one neutral colour.
    */
@@ -660,7 +665,8 @@ function BoardMesh({
   onPatchPick,
   targetFaceSize,
 }: {
-  board: BezierBoard;
+  /** Null for a surface with no classic board behind it. */
+  board: BezierBoard | null;
   mode: Board3DMode;
   material: MaterialPreset;
   color: string;
@@ -687,7 +693,7 @@ function BoardMesh({
   const needHull = !(surface?.tracking === 'live') || analysis === 'ghost-deviation';
 
   useEffect(() => {
-    if (!needHull) return;
+    if (!needHull || !board) return;
     let cancelled = false;
     const abort = new AbortController();
     tessellateAsync(board, targetFaceSize, abort.signal)
@@ -806,6 +812,7 @@ function BoardMesh({
     status.state === 'ready' &&
     status.mode !== 'ghost-deviation' &&
     status.mode !== 'nurbs-deviation' &&
+    board &&
     curvature &&
     'mesh' in curvature &&
     curvature.board === board
@@ -899,6 +906,7 @@ export function Board3DView({
   deviationBand = DEFAULT_DEVIATION_BAND,
   surface: surfaceProp = null,
   surfaceOnly = false,
+  box = null,
   railZones = NO_ZONES,
   patchSelection = null,
   onPatchPick,
@@ -917,21 +925,22 @@ export function Board3DView({
   const board = useSyncExternalStore(store.subscribe, () => store.getState().board);
   const refPoints = useSyncExternalStore(store.subscribe, () => store.getState().refPoints);
   const selectedRef = useSyncExternalStore(store.subscribe, () => store.getState().selectedRef);
-  const span = board ? boardSpan(board) : 200;
+  const span = board ? boardSpan(board) : box ? Math.max(box.x, box.y, box.z) : 200;
   const d = span * 1.1;
   // A board that opens in three quarters is fitted by its silhouette, not by its length (see
   // `OrthographicFit`). Whether a pose was restored is no part of the choice: the pose changes with
   // every orbit, and a fit that followed it would rescale the board under the person's hand.
   const fitBox = useMemo(
-    () => (board && defaultView === 'threeQuarter' ? boardBox(board) : null),
-    [board, defaultView],
+    () => (defaultView !== 'threeQuarter' ? null : board ? boardBox(board) : box),
+    [board, box, defaultView],
   );
   const resolved: Board3DMode = mode ?? 'shaded';
   const [flipViewSequence, setFlipViewSequence] = useState(0);
   const [flipHovered, setFlipHovered] = useState(false);
 
   // An external surface counts only for the hull it was built from.
-  const surface = surfaceProp && board && surfaceApplies(surfaceProp, board) ? surfaceProp : null;
+  const applies = surfaceProp && (board ? surfaceApplies(surfaceProp, board) : surfaceOnly);
+  const surface = applies ? surfaceProp : null;
   // With the surface alone being the board there is nothing to draw, or to hang fins on, until it is here.
   const bare = surfaceOnly && !surface;
   const standalone = surface?.tracking === 'standalone' || bare;
@@ -996,7 +1005,7 @@ export function Board3DView({
         <RepaintWhenOverlaysChange overlays={overlays} />
         <color attach="background" args={[BACKGROUND[lighting]]} />
         <Lights preset={lighting} span={span} />
-        {board && !bare && (
+        {(board || surface) && !bare && (
           <BoardMesh
             board={board}
             mode={resolved}

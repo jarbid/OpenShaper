@@ -11,6 +11,8 @@
     "./classic": "./src/classic/index.ts",
     "./clean": "./src/clean/index.ts",
     "./core": "./src/core/index.ts",
+    "./core/curve": "./src/core/curve.ts",
+    "./starters": "./src/starters/index.ts",
     "./defaults": "./src/defaults.ts",
     "./testing": "./src/testing/index.ts"
   },

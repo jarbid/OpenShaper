@@ -116,7 +116,7 @@ import {
   type Pt,
 } from '@openshaper/export';
 import type { BezierBoard, Spline } from '@openshaper/kernel';
-import { curvatureArrays, curvatureScale, excludeUndefined, vertexAreas } from './nurbs-curvature';
+import { curvatureOf } from './nurbs-curvature';
 import { classicDeviation } from './nurbs-deviation';
 import { patchesOfFaces, patchTable } from './patch-map';
 
@@ -621,20 +621,7 @@ const finishMesh = (
   progress?: Progress,
 ): NurbsOutcome => {
   const t2 = now();
-  let curvature: NurbsMeshData['curvature'] = null;
-  if (m.k1 && m.k2) {
-    const c = curvatureArrays(m.k1, m.k2);
-    const area = excludeUndefined(
-      vertexAreas(m.positions, m.indices, m.vertexCount),
-      c.undefinedAt,
-    );
-    curvature = {
-      mean: c.mean,
-      gaussian: c.gaussian,
-      minRadius: c.minRadius,
-      scale: curvatureScale(c.mean, c.gaussian, c.minRadius, area),
-    };
-  }
+  const curvature = curvatureOf(m);
   const curvatureMs = now() - t2;
 
   let deviation: Float32Array | null = null;

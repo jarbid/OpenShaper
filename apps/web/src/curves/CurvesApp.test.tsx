@@ -1,0 +1,133 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+/** The first editor of the new engine, on the engine itself with no worker between; the 3D view is a stand-in. */
+import type { Board3DViewProps } from '@openshaper/render3d';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { draw } from '../workers/nurbs-curves';
+import { CurvesApp } from './CurvesApp';
+import type { SpawnCurvesWorker } from './drawer';
+import { STARTERS } from './engine';
+import { sideBounds } from './side-view';
+import { fitToBounds, worldToScreen } from '@openshaper/render2d';
+
+const seen: Board3DViewProps[] = [];
+vi.mock('@openshaper/render3d', () => ({
+  Board3DView: (props: Board3DViewProps) => {
+    seen.push(props);
+    return null;
+  },
+}));
+
+const spawn: SpawnCurvesWorker = ({ onDrawn }) => ({
+  post: (step) => void setTimeout(() => act(() => onDrawn(draw(step)))),
+  close: () => {},
+});
+
+const { board } = STARTERS[0]!;
+// what `useElementSize` gives where there is no layout, and the drawing's own margin
+const vp = fitToBounds(sideBounds(board), 600, 200, 36);
+const at = (curve: 'rocker' | 'deck', i: number, up = 0) => {
+  const [share, y] = board[curve][i]!;
+  const p = worldToScreen(vp, { x: share * board.length, y: y + up });
+  return { clientX: p.x, clientY: p.y };
+};
+const pointer = { pointerId: 1, isPrimary: true, button: 0, pointerType: 'mouse' };
+const drag = (curve: 'rocker' | 'deck', i: number, up: number) => {
+  const canvas = screen.getByTestId('side-view');
+  fireEvent.pointerDown(canvas, { ...pointer, ...at(curve, i) });
+  fireEvent.pointerMove(canvas, { ...pointer, ...at(curve, i, up / 2) });
+  fireEvent.pointerMove(canvas, { ...pointer, ...at(curve, i, up) });
+  return () => fireEvent.pointerUp(canvas, { ...pointer, ...at(curve, i, up) });
+};
+const numbers = () => screen.getByTestId('curves-numbers').textContent;
+const top = (): number => {
+  const z = seen.at(-1)!.surface!.curvature.positions;
+  let most = -Infinity;
+  for (let i = 2; i < z.length; i += 3) most = Math.max(most, z[i]!);
+  return most;
+};
+
+beforeEach(() => {
+  seen.length = 0;
+  localStorage.clear();
+  HTMLCanvasElement.prototype.setPointerCapture = () => {};
+  // desktop
+  window.matchMedia = ((query: string) => ({
+    matches: query.includes('min-width: 1024px'),
+    addEventListener: () => {},
+    removeEventListener: () => {},
+  })) as unknown as typeof window.matchMedia;
+});
+afterEach(cleanup);
+
+async function open() {
+  render(<CurvesApp spawn={spawn} />);
+  await waitFor(() => expect(numbers()).toContain('27.4L'));
+}
+
+it('lifts the nose of the 3D board as its rocker point is dragged, holds the board still, and undoes it in one step', async () => {
+  await open();
+  const was = top();
+  const { centre } = seen.at(-1)!.surface!;
+  const release = drag('rocker', board.rocker.length - 1, 3);
+  await waitFor(() => expect(top()).toBeCloseTo(was + 3, 0));
+  release();
+  await waitFor(() => expect(numbers()).toMatch(/Nose rocker16[34]\.\d mm/));
+  expect(numbers()).toContain('Thickness, middle59.7 mm');
+  expect(seen.at(-1)!.surface!.centre).toEqual(centre);
+  fireEvent.keyDown(window, { key: 'z', ctrlKey: true });
+  await waitFor(() => expect(top()).toBeCloseTo(was, 6));
+  expect(numbers()).toContain('Nose rocker133.8 mm');
+  expect(screen.getByRole('button', { name: 'Undo' }).hasAttribute('disabled')).toBe(true);
+});
+
+it('says why a board cannot be built, takes it back on letting go, and leaves no step', async () => {
+  await open();
+  const release = drag('deck', 2, -8);
+  await waitFor(() =>
+    expect(screen.getByTestId('curves-refusal').textContent).toMatch(/cannot be built.*deck meets/),
+  );
+  release();
+  await waitFor(() =>
+    expect(screen.getByTestId('curves-refusal').textContent).toMatch(/taken back.*deck meets/),
+  );
+  expect(numbers()).toContain('Thickness, middle59.7 mm');
+  expect(screen.getByRole('button', { name: 'Undo' }).hasAttribute('disabled')).toBe(true);
+});
+
+it('opens another starting board, which can be undone', async () => {
+  await open();
+  fireEvent.change(screen.getByLabelText('Board'), { target: { value: 'Longboard' } });
+  await waitFor(() => expect(numbers()).toContain('66.6L'));
+  fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
+  await waitFor(() => expect(numbers()).toContain('27.4L'));
+});
+
+it('stores nothing', async () => {
+  await open();
+  drag('rocker', 0, 2)();
+  await waitFor(() => expect(numbers()).toMatch(/Tail rocker8[45]\./));
+  expect(Object.keys(localStorage)).toEqual([]);
+});
+
+it('is for looking at on a phone', async () => {
+  window.matchMedia = ((query: string) => ({
+    matches: query.includes('max-width'),
+    addEventListener: () => {},
+    removeEventListener: () => {},
+  })) as unknown as typeof window.matchMedia;
+  render(<CurvesApp spawn={spawn} />);
+  await waitFor(() => expect(seen.at(-1)?.surface).toBeTruthy());
+  const was = top();
+  drag('rocker', 0, 2)();
+  expect(top()).toBe(was);
+  expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull();
+});
+
+it('says so when the engine does not start', async () => {
+  const none: SpawnCurvesWorker = () => {
+    throw new Error('no workers here');
+  };
+  render(<CurvesApp spawn={none} />);
+  await screen.findByText(/did not start/);
+});

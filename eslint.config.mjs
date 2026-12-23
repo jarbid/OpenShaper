@@ -35,7 +35,11 @@ const LAYERS = {
   store: {
     pkgs: ['io', 'units', 'render2d', 'render3d', 'export', 'ui', 'geom', 'board2'],
     ui: true,
-    ignores: ['packages/store/src/sections/**', 'packages/store/src/rails/**'],
+    ignores: [
+      'packages/store/src/sections/**',
+      'packages/store/src/rails/**',
+      'packages/store/src/curves/**',
+    ],
   },
   // The section store (docs/design/m2-editor.md §1) and the rails store edit board2's documents, so
   // they may name board2's *types*; a runtime import would put board2 and geom into the main chunk.
@@ -57,6 +61,13 @@ const LAYERS = {
     runtime: ['@openshaper/board2/defaults'],
     ui: true,
     ignores: ['**/test-support/**'],
+  },
+  // The store of the new engine's board (docs/design/core-design.md, 2): the same, with nothing at run time.
+  'store/curves': {
+    files: ['packages/store/src/curves/**/*.{ts,tsx}'],
+    pkgs: ['io', 'units', 'render2d', 'render3d', 'export', 'ui', 'geom'],
+    typeOnly: ['board2'],
+    ui: true,
   },
   render2d: { pkgs: ['io', 'units', 'render3d', 'export', 'geom', 'board2'], ui: false },
   render3d: { pkgs: ['io', 'units', 'render2d', 'export', 'ui', 'geom', 'board2'], ui: false },
@@ -226,6 +237,10 @@ const layerConfigs = Object.entries(LAYERS).map(
 const NURBS_VIEWER_MODULES = [
   'apps/web/src/workers/nurbs-core.ts',
   'apps/web/src/workers/nurbs-worker.ts',
+  // the new engine's worker, and the little its screen reads on the page (both load with that screen only)
+  'apps/web/src/workers/nurbs-curves.ts',
+  'apps/web/src/workers/nurbs-curves-worker.ts',
+  'apps/web/src/curves/engine.ts',
 ];
 
 const appConfigs = [

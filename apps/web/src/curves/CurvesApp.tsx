@@ -1,0 +1,416 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+/**
+ * The first editor of the new engine (`/app?engine=curves`, docs/design/core-design.md, 5): the side view, where the
+ * rocker and the deck's centre line are drawn, under the board in 3D. Its document is the board of curves itself; it
+ * starts from one of the five starting boards and is not saved anywhere, and the person's own board is never read.
+ *
+ * The layout is the workspace's: the steps, the board over its drawing, and one panel. The steps that have no editor on
+ * this engine yet are listed and off.
+ */
+import { createBoardStore } from '@openshaper/store';
+import { createCurvesStore, type CurvesStore } from '@openshaper/store/curves';
+import type { AnalysisStatus, ExactAnalysisMode } from '@openshaper/render3d';
+import { Button, cn, Panel, PanelBody, PanelTitle, Select } from '@openshaper/ui';
+import { Redo2, Undo2 } from 'lucide-react';
+import { lazy, memo, Suspense, useCallback, useEffect, useMemo, useState } from 'react';
+import { useStore } from 'zustand';
+import { AnalysisLegend } from '../AnalysisLegend';
+import { Brandmark } from '../components/marks';
+import {
+  fmtLen,
+  fmtVol,
+  lengthUnitByKey,
+  NO_VALUE,
+  DEFAULT_LENGTH_UNIT,
+  type LengthUnit,
+} from '../format';
+import { LookMenu } from '../LookControls';
+import type { LookAvailability } from '../look';
+import { localizeLengths } from '../nurbs-text';
+import { PatchKey } from '../PatchKey';
+import { readRaw, writeRaw } from '../persisted';
+import { isTextEntry, matches, SHORTCUTS } from '../shortcuts';
+import { useIsDesktop, useViewOnlyLayout } from '../useMediaQuery';
+import { SpecRow, UnitSelect, ViewPaneHeader } from '../view-toolkit';
+import { DEFAULT_VIEW_3D, type View3DSettings } from '../view3d-settings';
+import { SplitPane } from '../workspace/SplitPane';
+import { StepPanel } from '../workspace/StepPanel';
+import { DESIGN_STEPS } from '../workspace/steps';
+import { spawnCurvesWorker, type SpawnCurvesWorker } from './drawer';
+import { lowestOf, readCurve, STARTERS } from './engine';
+import { pointValue, sideBounds, thicknessAt, type SidePoint } from './side-view';
+import { SideView } from './SideView';
+import { timeThisComputer, type DragTimes } from './timed-drag';
+import { useCurvesSurface, type CurvesView } from './use-curves-surface';
+
+const Board3DView = lazy(() =>
+  import('@openshaper/render3d').then((m) => ({ default: m.Board3DView })),
+);
+
+/** The 3D view asks a store for the classic board, and this engine has none. */
+const noClassicBoard = createBoardStore();
+
+/** The looks that need something this screen does not have. */
+const LOOKS: LookAvailability = {
+  exact: null,
+  ghost: { reason: 'There is no ghost board on this screen.', short: 'no ghost' },
+  patches: true,
+};
+/** The looks that paint by the surface's own curvature. */
+const BY_CURVATURE: ReadonlySet<View3DSettings['analysis']> = new Set<ExactAnalysisMode>([
+  'mean-curvature',
+  'gaussian-curvature',
+  'rail-radius',
+]);
+const ONE_RAIL = { plus: [], minus: [] };
+
+/** The board in 3D, with its look. */
+const Board = memo(function Board({
+  store,
+  view,
+  settings,
+  units,
+}: {
+  store: CurvesStore;
+  view: CurvesView;
+  settings: View3DSettings;
+  units: LengthUnit;
+}) {
+  const [status, setStatus] = useState<AnalysisStatus>({ state: 'off' });
+  const name = useStore(store, (s) => s.name);
+  // the frame is a new board's, not each edit's
+  const box = useMemo(() => {
+    const { board } = store.getState();
+    const { maxY } = sideBounds(board);
+    const y = 2 * Math.max(...board.outline.points.map((p) => p.out));
+    return { name, x: board.length, y, z: maxY };
+  }, [store, name]);
+  return (
+    <div className="relative h-full" data-testid="curves-3d" data-drawn={view.surface !== null}>
+      <Suspense fallback={null}>
+        <Board3DView
+          store={noClassicBoard}
+          surface={view.surface}
+          surfaceOnly
+          box={box}
+          defaultView="threeQuarter"
+          mode={settings.mode}
+          lighting={settings.lighting}
+          material={settings.material}
+          color={settings.color}
+          analysis={settings.analysis}
+          onAnalysisStatus={setStatus}
+        />
+      </Suspense>
+      {!view.surface && (
+        <p className="pointer-events-none absolute inset-0 grid place-items-center text-sm text-muted-foreground">
+          {view.failed ? 'The new engine did not start in this browser.' : 'Building the board…'}
+        </p>
+      )}
+      {settings.analysis === 'patches' ? (
+        <PatchKey zones={ONE_RAIL} />
+      ) : (
+        settings.analysis !== 'none' && <AnalysisLegend status={status} units={units} />
+      )}
+    </div>
+  );
+});
+
+/** The steps of a board, in the order it is shaped: the one that has an editor here, and the ones to come. */
+function Steps() {
+  return (
+    <nav
+      aria-label="Design steps"
+      className="flex w-[168px] shrink-0 flex-col gap-0.5 overflow-y-auto rounded-lg border border-border bg-card p-1.5"
+    >
+      {DESIGN_STEPS.map(({ id, label, icon: Icon }) => {
+        const here = id === 'rocker';
+        return (
+          <Button
+            key={id}
+            size="sm"
+            variant={here ? 'secondary' : 'ghost'}
+            aria-current={here ? 'step' : undefined}
+            disabled={!here}
+            className="h-11 w-full shrink-0 justify-start px-2 text-sm"
+          >
+            <Icon aria-hidden />
+            <span className="flex min-w-0 flex-col items-start leading-tight">
+              <span className="max-w-full truncate">{label}</span>
+              {!here && (
+                <span className="text-[11px] font-normal text-muted-foreground">Not yet</span>
+              )}
+            </span>
+          </Button>
+        );
+      })}
+    </nav>
+  );
+}
+
+const ms = (t: number): string => `${t.toFixed(0)} ms`;
+const timesText = ({ usual, slow }: DragTimes): string => `${ms(usual)}, slowest ${ms(slow)}`;
+
+/** How fast this computer follows a drag: the last one made, and the heaviest there is, run by itself. */
+function Speed({
+  store,
+  last,
+  spawn,
+}: {
+  store: CurvesStore;
+  last: DragTimes | null;
+  spawn: SpawnCurvesWorker;
+}) {
+  const [test, setTest] = useState<DragTimes | 'running' | 'failed' | null>(null);
+  const run = () => {
+    setTest('running');
+    timeThisComputer(store.getState().board, spawn).then(
+      (t) => setTest(t ?? 'failed'),
+      () => setTest('failed'),
+    );
+  };
+  return (
+    <section
+      aria-label="Speed"
+      className="flex flex-col gap-1.5 border-t border-border pt-3 text-xs"
+    >
+      <h3 className="text-sm font-medium">Speed on this computer</h3>
+      <SpecRow label="Your last drag" value={last ? timesText(last) : NO_VALUE} />
+      <SpecRow
+        label="Heaviest drag"
+        value={
+          test === null
+            ? NO_VALUE
+            : test === 'running'
+              ? 'Timing…'
+              : test === 'failed'
+                ? 'Could not be timed'
+                : timesText(test)
+        }
+      />
+      <Button size="sm" variant="secondary" disabled={test === 'running'} onClick={run}>
+        Time this computer
+      </Button>
+      <p className="text-muted-foreground">
+        From a move of your hand to the new shape. Under about 30 ms feels live. The heaviest drag
+        is the outline’s, which has no editor here yet. The button runs one for you without showing
+        it, so its times leave out drawing on the screen, which your own drags count.
+      </p>
+    </section>
+  );
+}
+
+/** What the board is now: the numbers of the side view as they are dragged, and the volume of the last board let go of. */
+function Numbers({
+  store,
+  view,
+  chosen,
+  units,
+}: {
+  store: CurvesStore;
+  view: CurvesView;
+  chosen: SidePoint | null;
+  units: LengthUnit;
+}) {
+  const board = useStore(store, (s) => s.board);
+  const editing = useStore(store, (s) => s.editing);
+  const { length, rocker } = board;
+  const low = lowestOf(rocker, length);
+  const point = chosen && board[chosen.curve][chosen.i];
+  return (
+    <div className="flex flex-col gap-1 text-sm" data-testid="curves-numbers">
+      {chosen && point ? (
+        <div className="mb-2 flex flex-col gap-1 rounded-md border border-border p-2">
+          <SpecRow
+            label={chosen.curve === 'rocker' ? 'Rocker here' : 'Thickness here'}
+            value={fmtLen(pointValue(board, chosen), units)}
+          />
+          <SpecRow label="From the tail" value={fmtLen(point[0] * length, units)} />
+        </div>
+      ) : null}
+      <SpecRow label="Nose rocker" value={fmtLen(rocker.at(-1)![1] - low, units)} />
+      <SpecRow label="Tail rocker" value={fmtLen(rocker[0]![1] - low, units)} />
+      <SpecRow label="Thickness, middle" value={fmtLen(thicknessAt(board, 0.5), units)} />
+      <SpecRow label="Length" value={fmtLen(length, units)} />
+      <SpecRow label="Width" value={view.width === null ? NO_VALUE : fmtLen(view.width, units)} />
+      <div className={cn(editing && 'opacity-50')}>
+        <SpecRow label="Volume" value={view.volume === null ? NO_VALUE : fmtVol(view.volume)} />
+      </div>
+    </div>
+  );
+}
+
+export interface CurvesAppProps {
+  /** Tests give an engine without a worker. */
+  spawn?: SpawnCurvesWorker;
+}
+
+export function CurvesApp({ spawn = spawnCurvesWorker }: CurvesAppProps) {
+  const [store] = useState(() => createCurvesStore(STARTERS[0]!, readCurve));
+  const [settings, setSettings] = useState<View3DSettings>({
+    ...DEFAULT_VIEW_3D,
+    analysis: 'patches',
+  });
+  const [unitKey, setUnitKey] = useState(() => readRaw('bs.lengthUnit') ?? DEFAULT_LENGTH_UNIT.key);
+  const units = lengthUnitByKey(unitKey);
+  const [chosen, setChosen] = useState<SidePoint | null>(null);
+  const viewOnly = useViewOnlyLayout();
+  const isDesktop = useIsDesktop();
+  const view = useCurvesSurface(store, BY_CURVATURE.has(settings.analysis), spawn);
+  const name = useStore(store, (s) => s.name);
+  const refusal = useStore(store, (s) => s.refusal);
+  const canUndo = useStore(store, (s) => s.past.length > 0);
+  const canRedo = useStore(store, (s) => s.future.length > 0);
+
+  const changeUnits = useCallback((key: string) => {
+    setUnitKey(key);
+    writeRaw('bs.lengthUnit', key);
+  }, []);
+  const open = (to: string) => {
+    const starter = STARTERS.find((s) => s.name === to);
+    if (!starter) return;
+    setChosen(null);
+    store.getState().open(starter.name, starter.board);
+  };
+
+  useEffect(() => {
+    if (viewOnly) return;
+    const onKey = (e: KeyboardEvent) => {
+      const typing = isTextEntry(e.target as HTMLElement | null);
+      const { undo, redo, editing } = store.getState();
+      for (const s of SHORTCUTS) {
+        const act = s.id === 'undo' ? undo : s.id === 'redo' || s.id === 'redo-alt' ? redo : null;
+        if (!act || !matches(s, e, typing, typing)) continue;
+        e.preventDefault();
+        if (!editing) act();
+        return;
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [store, viewOnly]);
+
+  const said = view.refused
+    ? `This cannot be built. ${localizeLengths(view.refused, units)} Let go here and the board goes back to how it was.`
+    : refusal
+      ? `Your last change was taken back. ${localizeLengths(refusal, units)}`
+      : null;
+
+  const drawing = (
+    <Panel className="flex h-full min-h-0 flex-col">
+      <ViewPaneHeader className="flex items-center justify-between gap-3">
+        <PanelTitle>Rocker and foil</PanelTitle>
+        <span className="truncate text-xs text-muted-foreground">
+          {viewOnly ? 'Tail on the left' : 'Drag the points. Tail on the left.'}
+        </span>
+      </ViewPaneHeader>
+      <PanelBody className="relative min-h-0 flex-1 p-0">
+        <SideView
+          store={store}
+          units={units}
+          editable={!viewOnly}
+          chosen={chosen}
+          onChoose={setChosen}
+        />
+        <p
+          role="status"
+          data-testid="curves-refusal"
+          className={cn(
+            'absolute left-2 right-40 top-2 w-fit rounded-md border border-destructive bg-card px-3 py-1.5 text-sm shadow-sm',
+            !said && 'hidden',
+          )}
+        >
+          {said}
+        </p>
+      </PanelBody>
+    </Panel>
+  );
+
+  return (
+    <div className="flex h-full flex-col" data-testid="curves-app">
+      <header className="flex min-h-11 shrink-0 flex-wrap items-center gap-2 border-b border-border bg-card px-2 py-1 text-card-foreground">
+        <a
+          href="/"
+          aria-label="OpenShaper home"
+          className="flex items-center gap-2 px-1.5 font-semibold hover:text-primary pointer-coarse:min-h-11"
+        >
+          <Brandmark className="h-6 w-6" />
+        </a>
+        <Select aria-label="Board" value={name} onChange={(e) => open(e.target.value)}>
+          {STARTERS.map((s) => (
+            <option key={s.name}>{s.name}</option>
+          ))}
+        </Select>
+        {!viewOnly && (
+          <>
+            <Button
+              size="sm"
+              variant="ghost"
+              aria-label="Undo"
+              disabled={!canUndo}
+              onClick={() => store.getState().undo()}
+            >
+              <Undo2 className="size-4" />
+            </Button>
+            <Button
+              size="sm"
+              variant="ghost"
+              aria-label="Redo"
+              disabled={!canRedo}
+              onClick={() => store.getState().redo()}
+            >
+              <Redo2 className="size-4" />
+            </Button>
+          </>
+        )}
+        <p className="order-last min-w-0 basis-full px-1.5 text-xs text-muted-foreground sm:order-none sm:flex-1 sm:basis-0">
+          <strong className="font-semibold text-foreground">New engine, first try.</strong> Nothing
+          here is saved, and your own board is not touched.
+        </p>
+        <UnitSelect value={unitKey} onChange={changeUnits} />
+        <a
+          href="/app"
+          className="px-2 text-sm text-primary hover:underline pointer-coarse:min-h-11 pointer-coarse:content-center"
+        >
+          Normal editor
+        </a>
+      </header>
+      <main className="flex min-h-0 flex-1 gap-3 p-3">
+        {isDesktop && <Steps />}
+        <SplitPane
+          className="min-h-0 min-w-0 flex-1"
+          top={
+            <Panel className="flex h-full min-h-0 flex-col">
+              <ViewPaneHeader className="flex items-center justify-between gap-3">
+                <PanelTitle>3D</PanelTitle>
+                <LookMenu
+                  settings={settings}
+                  onChange={(patch) => setSettings((s) => ({ ...s, ...patch }))}
+                  available={LOOKS}
+                  viewOnly
+                />
+              </ViewPaneHeader>
+              <PanelBody className="min-h-0 flex-1 p-0">
+                <Board store={store} view={view} settings={settings} units={units} />
+              </PanelBody>
+            </Panel>
+          }
+          bottom={drawing}
+        />
+        {!viewOnly && (
+          <aside aria-label="Board panels" className="flex min-h-0 w-72 shrink-0 flex-col">
+            <StepPanel name="Rocker and foil">
+              <p className="text-xs text-muted-foreground">
+                The blue line is the rocker. Pull a point and the board bends, as thick as it was.
+                The white line is the deck: pull a point up or down for a thicker or thinner board
+                there. Zoom in to reach the deck’s points where the board is thin.
+              </p>
+              <Numbers store={store} view={view} chosen={chosen} units={units} />
+              <Speed store={store} last={view.times} spawn={spawn} />
+            </StepPanel>
+          </aside>
+        )}
+      </main>
+    </div>
+  );
+}

@@ -34,6 +34,12 @@ export interface ExternalSurface {
    */
   readonly tracking?: 'hull' | 'live' | 'standalone';
   /**
+   * The point of the board that a `'live'` surface is turned about and placed by, in board cm; its own middle when
+   * absent. The middle moves with every edit, and the board with it: an app that gives one for as long as a board is
+   * edited shows the part that is dragged moving, and the rest still.
+   */
+  readonly centre?: readonly [number, number, number];
+  /**
    * The surface itself (positions, exact outward normals, triangles) with the exact
    * curvature at every vertex, in the units and signs of {@link CurvatureMesh}: the
    * mean curvature is positive where convex. `hullIndexCount` is the whole index

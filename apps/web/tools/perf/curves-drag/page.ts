@@ -4,8 +4,9 @@
  * draws what it can, and a board that a newer one overtakes is never drawn.
  */
 import type { CurvePoints, CurvesBoard } from '@openshaper/board2/core';
+import { widened } from '../../../src/curves/timed-drag';
 import { draw, spin } from './step';
-import type { Drawn, Step } from './step';
+import type { CurvesDrawn, CurvesStep } from './step';
 
 const moved = (points: CurvePoints, i: number, by: number): CurvePoints =>
   points.map((p, k) => (k === i ? [p[0], p[1] + by] : p));
@@ -36,18 +37,7 @@ const EDITS: Record<string, (b: CurvesBoard, t: number) => CurvesBoard> = {
       return { ...e, places: [0, 0, e.places[2] + by, e.places[3] + by] as const };
     }),
   }),
-  'the outline': (b, t) => {
-    const { points } = b.outline;
-    // the widest point of the rail
-    const most = Math.max(...points.map((p) => p.out));
-    return {
-      ...b,
-      outline: {
-        ...b.outline,
-        points: points.map((p) => (p.out === most ? { ...p, out: p.out + 2 * t } : p)),
-      },
-    };
-  },
+  'the outline': (b, t) => widened(b, 2 * t),
 };
 
 export interface Drag {
@@ -84,7 +74,8 @@ const frame = (): Promise<number> => new Promise((resolve) => requestAnimationFr
 
 async function drag({ board, edit, moves, where }: Drag): Promise<DragReport> {
   const change = EDITS[edit]!;
-  const step = async (s: Step): Promise<Drawn> => (where === 'page' ? draw(s) : ask<Drawn>(s));
+  const step = async (s: CurvesStep): Promise<CurvesDrawn> =>
+    where === 'page' ? draw(s) : ask<CurvesDrawn>(s);
   await step({ board, done: true });
   const shown: { age: number; solve: number; mesh: number }[] = [];
   const refused: string[] = [];

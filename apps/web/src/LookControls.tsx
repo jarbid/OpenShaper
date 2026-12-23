@@ -73,7 +73,8 @@ function Swatch({ background }: { background: string }) {
 
 // --- Look --------------------------------------------------------------------
 
-function LookMenu({
+/** The Look button and its menu. */
+export function LookMenu({
   settings,
   onChange,
   available,

@@ -84,6 +84,8 @@ describe('surfaceApplies and surfaceCenter', () => {
     const s: ExternalSurface = { board: null, tracking: 'live', curvature: box, deviation: null };
     expect(ownSurfaceCenter(s)).toBe(ownSurfaceCenter(s));
     expect(ownSurfaceCenter(s)).toEqual([5, 2, 1]);
+    // one the app gives holds the board still while it is edited
+    expect(ownSurfaceCenter({ ...s, centre: [4, 0, 1] })).toEqual([4, 0, 1]);
   });
 });
 

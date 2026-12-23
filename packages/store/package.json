@@ -9,7 +9,8 @@
   "exports": {
     ".": "./src/index.ts",
     "./sections": "./src/sections/index.ts",
-    "./rails": "./src/rails/index.ts"
+    "./rails": "./src/rails/index.ts",
+    "./curves": "./src/curves/index.ts"
   },
   "dependencies": {
     "@openshaper/board2": "workspace:*",

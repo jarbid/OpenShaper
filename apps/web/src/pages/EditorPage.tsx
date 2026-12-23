@@ -1,5 +1,6 @@
 import { lazy, Suspense } from 'react';
 import { ClientOnly } from 'vite-react-ssg';
+import { curvesFromSearch } from '../nurbs-flag';
 import { Seo } from '../seo/Seo';
 import { UpdatePrompt } from '../UpdatePrompt';
 
@@ -7,6 +8,9 @@ import { UpdatePrompt } from '../UpdatePrompt';
 // which assume a browser. Load it only on the client, inside ClientOnly, so the
 // /app route still prerenders to a clean (noindex) shell.
 const App = lazy(() => import('../App').then((m) => ({ default: m.App })));
+
+// The first editor of the new engine, on a page of its own (`?engine=curves`).
+const CurvesApp = lazy(() => import('../curves/CurvesApp').then((m) => ({ default: m.CurvesApp })));
 
 export default function EditorPage() {
   return (
@@ -31,7 +35,7 @@ export default function EditorPage() {
                 </div>
               }
             >
-              <App />
+              {curvesFromSearch(window.location.search) ? <CurvesApp /> : <App />}
             </Suspense>
           </>
         )}

@@ -292,6 +292,7 @@ const ownCenters = new WeakMap<object, readonly [number, number, number]>();
 
 /** The bounding-box centre of an external surface's own mesh, one computation per surface object. */
 export const ownSurfaceCenter = (surface: ExternalSurface): readonly [number, number, number] => {
+  if (surface.centre) return surface.centre;
   let c = ownCenters.get(surface);
   if (!c) {
     c = boardCenter(surface.curvature);

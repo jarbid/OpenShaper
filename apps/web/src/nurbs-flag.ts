@@ -11,6 +11,8 @@
  * session override of the classic editor would have to outrank, so the classic editor is chosen in Settings.
  * `?engine=clean` turns it on in the same way, with the new geometry engine's preview over it
  * (`clean-preview.ts`).
+ * `?engine=curves` opens another screen altogether, the first editor of the new engine's own board
+ * (`curves/CurvesApp.tsx`): it has its own document, saves nothing, and leaves the person's board alone.
  * With the engine on the editors edit the NURBS section store (docs/design/m2-editor.md); saving and
  * exporting write the NURBS board.
  */
@@ -21,6 +23,8 @@ export const ENGINE_PARAM = 'engine';
 export const ENGINE_NURBS = 'nurbs';
 /** The value that also offers the new geometry engine. */
 export const ENGINE_CLEAN = 'clean';
+/** The value that opens the new engine's own editor. */
+export const ENGINE_CURVES = 'curves';
 
 const asked = (search: string): string | undefined => {
   try {
@@ -32,6 +36,9 @@ const asked = (search: string): string | undefined => {
 
 /** Whether a URL query string asks for the new geometry engine. */
 export const cleanFromSearch = (search: string): boolean => asked(search) === ENGINE_CLEAN;
+
+/** Whether a URL query string asks for the new engine's own editor. */
+export const curvesFromSearch = (search: string): boolean => asked(search) === ENGINE_CURVES;
 
 /** Whether a URL query string (`location.search`) asks for the NURBS engine. */
 export const engineFromSearch = (search: string): boolean =>

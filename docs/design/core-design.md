@@ -1,6 +1,6 @@
 # The stored board, direct editing and hard edges (design, 2026-12-23)
 
-Status: approved by the owner on 2026-12-23 (C1 to C3, the Longboard's edge, and where the deck is edited). **C1, C2 and C3 are built**, in `packages/board2/src/core/`: a stored board to its surface, hard edges included, fast enough to follow a drag. No editor uses it yet. Sections 2 to 4 say what it does; 3.6 and the end of 4 say what changed since the approval. It covers step 2 of `engine-requirements.md` 2, and the owner's answers there are its brief. Tags: **M** measured (3.4 says which numbers committed code gives; the rest came from throwaway scripts), **A** argued, **P** proposal. Lengths in cm unless stated.
+Status: approved by the owner on 2026-12-23 (C1 to C3, the Longboard's edge, and where the deck is edited). **C1, C2 and C3 are built**, in `packages/board2/src/core/`: a stored board to its surface, hard edges included, fast enough to follow a drag. The first editor on it, the side view, is online at `/app?engine=curves` (section 5). Sections 2 to 4 say what it does; 3.6 and the end of 4 say what changed since the approval. It covers step 2 of `engine-requirements.md` 2, and the owner's answers there are its brief. Tags: **M** measured (3.4 says which numbers committed code gives; the rest came from throwaway scripts), **A** argued, **P** proposal. Lengths in cm unless stated.
 
 ## 1. In plain words
 
@@ -170,7 +170,7 @@ All are inside the limits (3 at most, 95% within 1). With curves kept to 0.6 mm 
 | The outline              | 13 to 21 | 24 to 33 | 33 to 39 | 58           | 97          |
 | **All**                  | 10       | 19 to 26 | 25 to 33 | 39           | 110         |
 
-- That is 60 boards a second at full speed and 22 slowed. After letting go the checked board is there in about 0.13 seconds, 0.5 slowed (0.9 at most).
+- That is 60 boards a second at full speed and 22 slowed. After letting go the checked board is there in about 0.13 seconds, 0.5 slowed (0.9 at most). In the editor it also works out the curvature for the looks and the volume, and is there in about 0.18 seconds, 0.21 at most (M, three boards).
 - **Against the owner's mark** (at most 30 ms at the 99th percentile, nine boards, a mid-range laptop): five boards were timed, on this processor and on no laptop. Four of the six drags are inside it, the lift of the tail is on the line, and the outline misses it by up to 9 ms.
 - **The outline's slow steps are mostly waiting.** Over the three runs a step of it takes 10 ms to solve and 3 to mesh, 21 and 7 at the 99th percentile. When one runs past a frame the next waits for it, up to 17 ms at the 99th percentile. The first fifteen moves of a drag are hardly slower than the rest (38 against 37 ms).
 - The time to put the triangles on the screen is not in these numbers: this machine has no graphics card.
@@ -273,9 +273,15 @@ All are inside the limits (3 at most, 95% within 1). With curves kept to 0.6 mm 
   - _Deck:_ Flat, Medium, Domed by how far they fall at the rail, with the shape across the deck measured on real boards (`feature-presets.md` 8), which today's two-point dome cannot hold.
   - _Bottom, before features:_ Flat and Rolled (belly, common on longboards). Concave, vee and channels are features on top.
   - _Outline, thickness flow, staged and continuous rocker:_ the numbers are measured (`feature-presets.md` 9 and 10); the lists wait for the stored curves.
-- **An edit changes one curve.** Undo stores the curve list, which is small.
+- **An edit changes one curve, but for the rocker, which takes the deck along.** The deck is stored as a height, so a rocker moved alone would change the thickness. A shaper who adds rocker bends the board and means the foil to stay. So each deck point stands as far over the new rocker as the old deck stood over the old rocker at that place. Where the two curves have their points at the same places, a rocker point moved up or down leaves the thickness exactly as it was all along the board; moved along the board, it takes the deck point with it, and between points the thickness then changes by under 1 mm for a point moved 5% of the length (`packages/store/src/curves/curves-store.test.ts`). A deck point moves up and down only and changes the thickness alone. Undo stores the curve list, which is small.
 - **While dragging**, the 3D board follows, drawn coarsely; on release it sharpens. It is one surface, meshed more or less finely.
 - **Reach.** A point moves its own curve most between its neighbours; a spline's effect dies away quickly beyond them but is not exactly zero. If testing shows that annoys, the fix is a local curve type, decided then.
+- **A board the engine refuses goes back** to how it was before the edit, with the reason on screen, and leaves no undo step.
+
+**The first editor (2026-12-23),** `apps/web/src/curves/`, at `/app?engine=curves`. The document is the stored board itself, and the 3D view shows its surface alone; no older board stands behind it. It saves nothing and never reads the person's own board. It has the side view with points to drag, undo, and the times of a drag on the computer it runs on. Still to come before it counts as done: the rocker pick lists and thickness, typed values, adding and deleting points, and the curvature comb.
+
+**The starting boards** are committed as data (`packages/board2/src/starters/boards.json`), made once from the five gallery boards without their bottom contours and with the usual hard tail. The rocker and the deck have seven points each at shared places (eight on the Funboard, which needs one more to stay within 1 mm). Each is within 2.5 mm of the gallery's surface everywhere and within 1 mm over 95 parts in 100 (M); `packages/board2/src/study/starters.test.ts` holds them to the owner's 3 mm and 1 mm.
+
 - **Tools that stay:** set width, thickness or rocker at a place; fair; resize; copy a rail.
 
 ## 6. Build order, cheapest proof first
@@ -283,7 +289,7 @@ All are inside the limits (3 at most, 95% within 1). With curves kept to 0.6 mm 
 1. **C1. The document and its surface.** The types, checks, and the build by interpolation. Proof: 3.5; the five gallery boards, converted by a scratch script, are within 3 mm at most and 1 mm typical all over, including the ends; the time of one rebuild. **Done:** 3.4 and 3.5.
 2. **C2. Hard edges** on that build. Proof: h = 0 is the smooth board to the last bit; nothing past the fade; the angle asked for on every gallery board, round a square tail and a diamond. **Done:** section 4.
 3. **C3. Drag.** One curve re-solved with K held. Proof: time per drag step on a desktop and a phone-speed browser. **Done:** 3.4. It just misses the owner's mark on this processor when the outline is dragged, and went back to the owner with the numbers.
-4. **C4. The editors** in the preview, one at a time: rocker and deck, outline and tail, lines, rail, edges. Each can be tried online as it lands.
+4. **C4. The editors** in the preview, one at a time: rocker and deck, outline and tail, lines, rail, edges. Each can be tried online as it lands. **Begun:** the side view, section 5.
 
 If C1 misses the limits or C3 is too slow, it comes back to the owner with the numbers before C4.
 
