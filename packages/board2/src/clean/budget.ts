@@ -187,3 +187,75 @@ export const DISPLAY = {
   /** A section asked for at the board's very end is taken this far in from it, cm: at the end itself it has no height. */
   endInset: 0.01,
 } as const;
+
+/**
+ * What the numbers of a stored board mean (docs/design/core-design.md, 2.1). They are part of the file's
+ * meaning and not tolerances: changing one changes the shape of every saved board, so it needs a new file
+ * version.
+ */
+export const CURVES = {
+  /**
+   * Rule 4, the line width. The rail's reach is cut into stretches at these shares of it, tail to nose; the
+   * width follows each stretch's mean, and is never much under `least` of the whole rail's mean: the two are
+   * joined as `(w^power + (least mean)^power)^(1/power)`.
+   */
+  lineWidth: {
+    stretches: [0, 0.05, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 0.95, 1],
+    least: 0.15,
+    power: 4,
+  },
+  /** Rule 5: how far out the deck and the bottom are defined, as a share of the line width. */
+  reach: 1.4,
+  /**
+   * Rule 6, the rail's room (clean-ends.md, 3.1.1): a width takes at most about `share` of the room, the two
+   * joined with the power `soft`; the room grows by at most `grade` per cm along the outline and is averaged
+   * over a bell curve `smooth` cm wide.
+   */
+  room: { share: 0.72, soft: 5, grade: 0.3, smooth: 0.35 },
+  /** Rule 7: the upright handle at the widest line, in heights of its quarter, where the curvature there is 0. */
+  handle: 0.5,
+} as const;
+
+/** How near the new engine's surface keeps to the exact shape of 2.1, square to itself (core-design.md, 3.1). */
+export const CURVES_BUDGET = {
+  /** The rail ring between its stations, cm. At its stations it is exact. */
+  ring: 0.001,
+  /** The deck and the bottom, cm. Their edge is the ring's, itself off by up to `ring`. */
+  panel: 0.002,
+} as const;
+
+/** What a stored board may ask for (validate.ts and outline.ts). A board outside is refused with the place. */
+export const CURVES_LIMITS = {
+  /** Two points of a curve lie at least this far apart, cm: nearer ones ask for a kink, not a curve. */
+  spacing: 0.1,
+  /** Two lines beside the centre, and the first and the centre, are at least this far apart, as a share of the line width. */
+  shares: 0.02,
+  /** A piece of the outline between two corners, and a corner's own arc, are at least this long, cm. */
+  piece: 0.05,
+  /** The outline may bulge this far past the tail or the nose, cm: the curves beside it are read there. */
+  past: 1,
+} as const;
+
+/** How the new engine's surface is laid out (core-design.md, 3.1). Construction constants, not tolerances. */
+export const CURVES_LAYOUT = {
+  /** The longest span along the outline before any is halved, cm. */
+  span: 16,
+  /** A span is halved at most this many times; a board that needs more is refused. */
+  halvings: 8,
+  /** How many steps each quarter of the rail's section is compared in. */
+  section: 8,
+  /** Even rows across each half of the deck and the bottom, before any is added. */
+  rows: 8,
+  /** How far from each end the deck and the bottom ease from the outline's own shape into an even spread, cm. */
+  blend: 6,
+  /** The same where the end is hollow (a notch), in depths of the hollow, if that is more. */
+  hollow: 3,
+  /** Two knots nearer than this, as a share of the whole, are one: they differ by rounding. */
+  same: 1e-9,
+  /** The spacing, cm, of the outline's samples that the room is worked out from. */
+  outline: 0.05,
+  /** How many times `room.smooth` its bell curve is summed over, each way: the rest is under 2e-8 of it. */
+  bell: 6,
+  /** The room where nothing bounds it (a straight side), cm. */
+  open: 1e3,
+} as const;

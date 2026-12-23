@@ -1,0 +1,34 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+/**
+ * Why a stored board has no surface. A board is refused, never patched up: the reason names the place in the
+ * shaper's words, and the caller keeps the last good surface.
+ */
+
+export type CurvesRefusal =
+  /** A curve's points are missing, out of order or not numbers. */
+  | 'points'
+  /** The outline: a radius that does not fit its corner, or a line that leaves the board's half. */
+  | 'outline'
+  /** A rail number runs outside its range. */
+  | 'rail'
+  /** The deck and the bottom: they meet, or a line is asked for past its reach. */
+  | 'heights'
+  /** Something turns too sharply for the surface to follow it within the budget. */
+  | 'detail'
+  | 'folded'
+  | 'failed';
+
+/** Thrown inside the build and turned into its result (build.ts). */
+export class Refused extends Error {
+  constructor(
+    readonly code: CurvesRefusal,
+    message: string,
+    /** Where, cm from the tail. */
+    readonly at?: number,
+  ) {
+    super(message);
+    this.name = 'Refused';
+  }
+}
+
+export const placeOf = (x: number): string => `${x.toFixed(1)} cm from the tail`;

@@ -1,6 +1,6 @@
 # The stored board, direct editing and hard edges (design, 2026-12-23)
 
-Status: approved by the owner on 2026-12-23 (C1 to C3, the Longboard's edge, and where the deck is edited). C1's method was then tried on whole boards; sections 2 and 3 say what it is now, and 3.6 what changed since the approval. No product code yet. It covers step 2 of `engine-requirements.md` 2, and the owner's answers there are its brief. Tags: **M** measured for this note with throwaway scripts (not committed), **A** argued, **P** proposal. Lengths in cm unless stated.
+Status: approved by the owner on 2026-12-23 (C1 to C3, the Longboard's edge, and where the deck is edited). **C1 is built**, in `packages/board2/src/core/`: a stored board to its surface. No editor uses it yet. Sections 2 and 3 say what it does, and 3.6 what changed since the approval. It covers step 2 of `engine-requirements.md` 2, and the owner's answers there are its brief. Tags: **M** measured (3.4 says which numbers committed code gives; the rest came from throwaway scripts), **A** argued, **P** proposal. Lengths in cm unless stated.
 
 ## 1. In plain words
 
@@ -31,13 +31,22 @@ Status: approved by the owner on 2026-12-23 (C1 to C3, the Longboard's edge, and
 
 These rules turn a file into a shape. Changing one would change every saved board, so it needs a new file version.
 
-1. **A curve along the board** is the cubic spline with continuous curvature through its points, whose knots are the points ("not a knot" at both ends). Its first point is at the tail and its last at the nose, so no curve is ever read past its ends. A point added on the curve leaves the curve exactly as it was.
+1. **A curve along the board** is the cubic spline with continuous curvature through its points, whose knots are the points ("not a knot" at both ends). Its first point is at the tail and its last at the nose. An outline may bulge up to 1 past either; there a curve's last piece carries on. A point added on the curve leaves the curve exactly as it was.
 2. **An outline piece** is the same spline for x and for y, over the length of the chords between its points. Two points are a straight line. Where a piece crosses the stringer squarely, x is level there and y is odd, so the two halves are one smooth curve.
 3. **A corner radius** is a true arc touching both pieces. One that does not fit is refused, never shrunk.
 4. **The line width W** is what the lines' shares are taken of. The outline's rail pieces are cut into twelve stretches from their tail end to their nose end (at 0, 5, 10, 20, 30 ... 90, 95 and 100%); the mean half width of each stretch is a point at its middle; W is the smooth curve through them, straight on past the first and the last, and never under about 15% of the board's mean half width: `W = (w^4 + (0.15 mean)^4)^(1/4)`. Means, not readings at places, so a wing or a corner dragged past a place does not make the deck jump. With two sides it is the mean of the two.
 5. **The deck** is `z = deck(x) - F(x, |y| / W(x))` and **the bottom** `z = rocker(x) + G(x, |y| / W(x))`. Across the board F and G are the cubic splines with continuous curvature through 0 at the centre, level there, and the three lines. Their last piece carries on past the last line, to a share of 1.4; a board that asks for more is refused.
 6. **The rail's widths** are the stored ones, narrowed where the outline has no room for them: `(width^-5 + (0.72 room)^-5)^(-1/5)`. The room at a place is the radius of the largest circle inside the outline that touches it there. It may grow by at most 0.3 per cm along the outline, and is averaged over a bell curve 0.35 cm wide. These are the numbers of `clean-ends.md` 3.1.1.
-7. **The rail's section** stands square to the outline: two conics, the upper from the deck's edge to the widest line and the lower from there to the bottom's edge, each leaving its panel along the panel's own slope and upright at the widest line, as now.
+7. **The rail's section** stands square to the outline. It is two quarters that meet at the widest line, the upper from the deck's edge and the lower from the bottom's. A quarter lies in the corner of its two tangents: its panel's own slope at the edge, and upright at the widest line. Its fullness ρ is the stored hardness or tuck shape: how far it passes from the middle of its chord toward that corner, 0.5 a parabola and near 1 a box. It is one smooth cubic curve of three even spans, with six controls, each given by its shares of the way from the corner to the panel's edge and to the widest line:
+
+   ```
+   (1, 0)   (1 - h, 0)   (n - p, q)   (p, n - q)   (0, 1 - k)   (0, 1)
+
+   h = 4ρ/9      q = 8(1 - ρ)²/27      n = 1 - 28ρ/27
+   g = ((1 - ρ)/ρ)²/2      p = 3 g r k²      1/k² = (1 - r)/0.5² + r/h²
+   ```
+
+   **Both quarters have the same curvature at the widest line:** the mean of what each would have by itself, `g · width / height²` in the quarter's own width and height. r is that mean over the quarter's own, so it is never under a half.
 
 ### 2.2 Is a short list of points enough? (M)
 
@@ -65,9 +74,11 @@ So three, against the conversion limits of 3 mm at most and 1 mm typical. Whole 
 
 The surface is as before the rail ring and two panels, each one untrimmed cubic B-spline surface. Nothing in it is a fit: every number comes from a square system with one answer.
 
-**The ring.** At any place on the outline the section of 2.1 can be worked out exactly from the stored curves. Across, it is held as one cubic curve through 17 of its points, with continuous curvature over the widest line. Along, each of that curve's 25 control points is a cubic spline in the outline's arc length, on one knot vector K, **through the exact sections** at K's Greville points. So the ring passes through as many exact sections as K has points, and between them it is the smoothest cubic there is.
+**The ring.** At any place on the outline the section of 2.1 can be worked out exactly from the stored curves: eleven controls, written down and not solved for. Along the outline each of them is a cubic spline in arc length, on one knot vector K, **through its exact values** at K's Greville points. So the ring is the exact section at as many stations as K has points, and between them it is the smoothest cubic there is.
 
-**The panels.** The plan is as now: the ring's inner edge spread across the board and eased into the ends (`clean-ends.md` 3.2). The height is a cubic spline in both directions **through the exact heights of 2.1 at the crossings** of the two directions' Greville points. The edge row is the ring's own edge, and the row beside it lies in the ring's tangent plane.
+**A rail cannot go hollow.** A curve whose controls only ever turn one way does the same. A quarter's six controls do, for every fullness a rail may have (0.05 to 0.95) and every r from a half up (M), and the mean in rule 7 never gives less than a half. So every station's section is free of hollows, and between two stations the ring is within its limit of one that is.
+
+**The panels.** The plan is as now: the ring's inner edge spread across the board and eased into the ends (`clean-ends.md` 3.2), over 6 from each end, or three times the depth of a hollow one if that is more. One half is worked out and the other is its mirror. The height is a cubic spline in both directions **through the exact heights of 2.1 at the crossings** of the two directions' Greville points. The edge row is the ring's own edge, and the row beside it lies in the ring's tangent plane.
 
 **The knots.** K starts at the outline's joints, with spans of at most 16. The surface is compared with the exact shape between its stations, square to itself, and each span that is off by more than the limit is halved: 0.001 for the ring, 0.002 for the panels, whose edge is the ring's. A panel's span is also halved where its seam is over 0.05 degrees. A span is halved at most eight times; a board that needs more is refused, with the place. Limits are never widened to let a board through.
 
@@ -75,57 +86,61 @@ The surface is as before the rail ring and two panels, each one untrimmed cubic 
 
 ### 3.2 Continuity, and the special places
 
-| Place                  | What holds                                                                                                                                                                                                                                         |
-| ---------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Inside each face       | Continuous curvature                                                                                                                                                                                                                               |
-| The widest line        | Exactly upright everywhere. Curvature continuous at the stations; between them the two sides differ by at most 1%, or 4.3% at one place on the Shortboard where the curvature is all but zero (M)                                                  |
-| Deck or bottom to rail | The edges are the same curve, to rounding (2e-9 micrometres, M). Tangent planes within 0.05 degrees, not judged within 1 of a panel's corners, as now                                                                                              |
-| Nose, tail             | The outline crosses the stringer squarely, or on its radius. Along the outline the ring's x and z are even there and y is odd, so the mirrored half carries on with continuous curvature and no triple knots                                       |
-| Stringer               | The panels are symmetric and level across it, with continuous curvature                                                                                                                                                                            |
-| Outline joints         | Where a straight side meets an arc the outline's own curvature jumps. The ring turns that into a ramp over one or two short spans, with an overshoot of up to about 60% of the arc's curvature; today's preview overshoots by 5 to 13 times it (M) |
+| Place                  | What holds                                                                                                                                                                                                                                               |
+| ---------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Inside each face       | Continuous curvature                                                                                                                                                                                                                                     |
+| The widest line        | Exactly upright everywhere. Curvature continuous at the stations. Between them the two sides differ by at most 0.07% on the Shortboard, Funboard and Longboard, 0.35% on the arcs round the Fish's tips, and 0.6% on the worst of the hundred boards (M) |
+| Deck or bottom to rail | The edges are the same curve, to rounding. Tangent planes within 0.05 degrees, not judged within 1 of a panel's corners, as now                                                                                                                          |
+| Nose, tail             | The outline crosses the stringer squarely, or on its radius. Along the outline the ring's x and z are even there and y is odd, so the mirrored half carries on with continuous curvature and no triple knots                                             |
+| Stringer               | The panels are symmetric and level across it, with continuous curvature                                                                                                                                                                                  |
+| Outline joints         | Where a straight side meets an arc the outline's own curvature jumps. The ring turns that into a ramp over one or two short spans, with an overshoot of up to about 60% of the arc's curvature; today's preview overshoots by 5 to 13 times it (M)       |
 
 ### 3.3 Assumptions and known failure modes
 
-- **Assumed:** points on a curve keep their order; an outline piece does not cross itself; the deck's edge is above the bottom's; every rail number stays in its range along the whole curve and not only at its points, because a smooth curve can dip between two uneven points. Each is checked before anything is built, and a board that breaks one is refused with the place. While editing, the last good board stays.
+- **Assumed:** points on a curve keep their order; an outline piece does not cross itself; the deck's edge is above the bottom's; every rail number stays in its range along the whole curve and not only at its points, because a smooth curve can dip between two uneven points. Also: points of a curve at least 0.1 apart, lines at least 2% of the line width apart, an outline that reaches from the tail to the nose and no further than 1 past them, and the deck over the bottom everywhere. Each is checked, and a board that breaks one is refused with the place. While editing, the last good board stays.
 - **A curve can be wavy.** The surface follows its curves faithfully, so it shows their waviness. The editor shows the curvature comb, and points closer than a set distance are refused.
 - **Three lines cannot follow a curl in the last 2 or 3 before the rail.** Today's Longboard bottom has one; the new board has a straighter bottom there and a slightly different tuck (3.4).
-- **A rail wider than its place** is narrowed by rule 6. Where a radius is too small for the rail, a panel can still fold; the fold check refuses it, as now.
+- **A rail wider than its place** is narrowed by rule 6. Where a radius is too small for the rail, a panel can still fold; the fold check refuses it, as now. On the 6'2 squash and swallow of the tests the least radius that builds is 0.25 at the corners of a square tail, 0.2 at a swallow's tips and at the nose, and 0.15 in its notch (M).
 - **A line's last points can lie off the board**, where it narrows at the tips, and the outer line can lie under a wide rail. They still shape the deck inside. How to show that is a matter for the editor (C4).
 
-### 3.4 Tried on whole boards (M)
+### 3.4 Whole boards (M)
 
-Each gallery board was converted by a throwaway script, which adds points at the worst miss until every curve is within 0.3 mm. It was then built, and measured against the surface the app shows today, both ways, by area, ends included. The Diamond is a sixth board, not in the gallery.
+**The five gallery boards.** Each is stored as curves by a script, which adds points at the worst miss until every curve is within 0.3 mm. It is then built, and measured against the surface the app shows today, both ways, by area, ends included. `packages/board2/src/study/curves.test.ts` checks this on every push; `CURVES_STUDY=1` prints the numbers.
 
 | Board      | Points: outline | rocker, deck | deck lines | bottom lines | Worst, mm | 95% within | Half within | Rail alone, 95% | Last 5 cm at each end, 95% |
 | ---------- | --------------- | ------------ | ---------- | ------------ | --------- | ---------- | ----------- | --------------- | -------------------------- |
-| Shortboard | 17              | 9, 9         | 9, 9, 12   | 4, 7, 7      | 1.2       | 0.4        | 0.1         | 0.9             | 0.3                        |
-| Funboard   | 17              | 11, 11       | 10, 12, 18 | 8, 9, 9      | 1.3       | 0.5        | 0.1         | 1.0             | 0.5                        |
-| Longboard  | 21              | 11, 11       | 11, 14, 15 | 4, 6, 9      | 1.6       | 0.4        | 0.1         | 1.3             | 0.6                        |
-| Swallow    | 17              | 9, 9         | 6, 6, 10   | 4, 7, 7      | 1.2       | 0.3        | 0.1         | 0.9             | 0.2                        |
-| Fish       | 19              | 9, 9         | 6, 7, 10   | 4, 7, 7      | 1.4       | 0.3        | 0.1         | 1.0             | 0.3                        |
-| Diamond    | 15              | 9, 9         | 11, 12, 14 | 4, 8, 9      | 2.2       | 0.4        | 0.1         | 0.9             | 1.1                        |
+| Shortboard | 16              | 9, 9         | 9, 9, 12   | 4, 7, 7      | 1.2       | 0.4        | 0.1         | 0.9             | 0.3                        |
+| Funboard   | 17              | 11, 11       | 10, 12, 18 | 8, 9, 9      | 1.4       | 0.5        | 0.1         | 1.0             | 0.5                        |
+| Longboard  | 21              | 11, 11       | 12, 14, 15 | 4, 6, 9      | 1.6       | 0.4        | 0.1         | 1.3             | 0.6                        |
+| Swallow    | 15              | 9, 9         | 6, 6, 10   | 4, 7, 7      | 1.2       | 0.3        | 0.1         | 0.9             | 0.2                        |
+| Fish       | 17              | 9, 9         | 6, 7, 10   | 4, 7, 7      | 1.4       | 0.3        | 0.1         | 1.0             | 0.3                        |
 
-All are inside the limits (3 at most, 95% within 1). With curves kept to 0.6 mm instead, most lines need 4 to 9 points and every board is still inside them. Two regions are past 1 at 95%, though their boards are not: the Longboard's rail, from the curl described in 3.3, and the last 5 at the Diamond's ends.
+All are inside the limits (3 at most, 95% within 1). With curves kept to 0.6 mm instead, most lines need 4 to 9 points and every board is still inside them. Two places are past 1 at 95%, though their boards are not: the Longboard's rail, from the curl described in 3.3, and the last 5 at each end of a sixth board, the Shortboard with a diamond tail.
 
-**A hundred boards.** The five gallery boards with each of the eight tail choices, and at their least and greatest sizes, each with the soft 60/40 and the soft 50/50 rail. All build: no fold, no refusal, every join within 0.05 degrees and every surface within its limit. On the first eighty that were run both ways, today's preview engine refuses one and has joins over 0.05 degrees on twenty more.
+**A hundred boards.** The five gallery boards with each of the eight tail choices, and at their least and greatest sizes, each with the soft 60/40 and the soft 50/50 rail. All build: no fold, no refusal, every join within 0.05 degrees and every surface within its limit. `apps/web/src/curves.measure.test.ts` repeats it on demand. On the first eighty that were run both ways, today's preview engine refuses one and has joins over 0.05 degrees on twenty more.
 
-**Waviness.** Swings of curvature were counted along five lines of the ring and six of the panels, away from the corners. At the limits above, the surface has the same number as the stored curves on 63 of 66 lines. The other three are one swing fewer, and two flat bottoms (Swallow, Fish) whose extra swings are under 5e-4 per cm, a radius of 20 m or more. At 0.005, the limit first approved, more lines gained swings; that is why the limits are tighter. Against today's preview 33 lines are calmer, 19 the same and 14 wavier. Those 14 are as wavy as the curves they came from, whose points a throwaway script placed.
+**Waviness.** Swings of curvature were counted along five lines of the ring and six of the panels, on six boards, away from the corners. At the limits above, the surface has the same number as the stored curves on 63 of 66 lines. The other three are one swing fewer, and two flat bottoms (Swallow, Fish) whose extra swings are under 5e-4 per cm, a radius of 20 m or more. At 0.005, the limit first approved, more lines gained swings; that is why the limits are tighter. Against today's preview 31 lines are calmer, 21 the same and 14 wavier. Those 14 are as wavy as the curves they came from, whose points a script placed. (Counted, like the times below, by a script that is not committed, on the committed engine.)
 
-**Time**, on this machine:
+**Time**, on this machine, five boards:
 
-| Step                                        | ms                                                             |
-| ------------------------------------------- | -------------------------------------------------------------- |
-| A whole build, knots chosen, hundred boards | 320 to 460 at the median, 1100 at worst (four running at once) |
-| The knots held: the ring                    | 37 to 43                                                       |
-| The two panels                              | 17 to 26                                                       |
-| The room, only when the outline changes     | 60 to 90                                                       |
+| Step                                               | ms          |
+| -------------------------------------------------- | ----------- |
+| A whole build, knots chosen                        | 113 to 171  |
+| The same board in today's preview engine           | 490 to 1170 |
+| A rebuild with the knots held, as in a drag        | 55 to 90    |
+| of it: the ring                                    | 2 to 3      |
+| the two panels                                     | 9 to 17     |
+| the room, only needed when the outline changes     | 14 to 23    |
+| the checks before and after (folds, joins, ranges) | 28 to 47    |
 
-### 3.5 What C1 has to prove
+### 3.5 What C1 has to prove, and did
 
-- A flat deck, a flat bottom and every section at a station come back to rounding. Everything else is proved by convergence: the miss falls as the fourth power of the span.
-- Volume and area against closed forms: a board of constant section round a known outline.
-- A small change to a stored number makes a small change to the surface, with the knots held.
-- The table and the hundred boards above, from committed code.
+- **What is exact comes back exactly.** Every section at a station, and a deck or bottom that is a tilted plane: to rounding.
+- **The rest closes in.** Halving the spans brings the rail 15 times nearer, and the panels 18 times once a span is shorter than the 6 over which their plan eases into the ends.
+- **Volume and area.** A flat plank with round corners and one rail all round, against its closed form: both within 2 parts in ten million, and 12 to 14 times nearer with each halving.
+- **A small change stays small.** With the knots held, moving a point by a hundredth of a millimetre moves no control further than twice that, and twice the change moves them twice as far. (Hardness, a plain number: 3.6 cm of movement per 1.)
+- **One closed skin** on a squash, a swallow, a round tail and a winger; the knots of a finished board, given back, make the same surface to the last bit.
+- The table and the hundred boards of 3.4, from committed code.
 
 ### 3.6 What changed since the approval
 
@@ -134,10 +149,11 @@ All are inside the limits (3 at most, 95% within 1). With curves kept to 0.6 mm 
 3. The limits are 0.001 and 0.002, not 0.005 (waviness, above).
 4. The room is worked out from the exact outline. Today's reads it from a polyline, and finer samples made it noisier, not better: at small corners the band changed by up to 3 mm with the spacing. At the spacing it uses, today's rule is within 0.09 mm of the exact one, so boards look the same.
 5. "A board of known shape comes back exactly" was too strong. 3.5 says what is exact.
+6. **The rail's section is written down, and cannot go hollow.** It was two conics, read at 17 points, with one curvature forced on both at the widest line. Each conic has its own there, so the forced one bent the rail hollow beside it: at 14 of 61 places round the Shortboard and 21 of 61 round the Funboard, with 17 to 20 swings of curvature down a section (M). The rules of 2.1 are fixed once boards are saved, so this was the time to put it right. Now both quarters take the mean of the two, on a curve that can hold it: never hollow, and never more than three swings (M). Against the old section half of a rail is within 0.17 mm and all of it within 0.24 mm on six boards, and within 0.41 mm over the app's rail choices (M). The ring has 11 rows across, not 25, and is solved about fifteen times faster.
 
 ## 4. Hard edges
 
-**Formulation.** The rail strip between the apex and the bottom is a conic. It leaves the bottom along the bottom's own slope, so the join is smooth. A hard edge turns that end of the conic toward the apex:
+**Formulation.** The rail's lower quarter (rule 7) leaves the bottom along the bottom's own slope, so the join is smooth. A hard edge turns that end of it toward the apex; its corner moves with it, and the quarter is worked out from there as before:
 
     phi(s)   = the angle between the bottom's slope and the straight line from the edge to the apex
     theta(s) = h(s) phi(s),   h from 0 (smooth) to 0.95 (sharp)
@@ -156,7 +172,7 @@ All are inside the limits (3 at most, 95% within 1). With curves kept to 0.6 mm 
 - **Assumptions.** The apex is above the edge line. The edge is convex: a hollow edge is not offered.
 - **Known failure modes.** Where the strip is wide and the apex low, phi is small and "fully hard" is not very sharp: the readout shows the angle in degrees, and narrowing the tuck sharpens it. A fade shorter than about 5 cm needs more knots. A tight hollow in a notch is not tested.
 
-**Tried on three boards (M).** Shortboard, Funboard and Longboard, h 0.9 to x = 30, then a fade:
+**Tried on three boards (M)**, with the lower quarter still a conic; C2 repeats it. Shortboard, Funboard and Longboard, h 0.9 to x = 30, then a fade:
 
 | Read                                         | Result                                                                                                                                           |
 | -------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -186,7 +202,7 @@ All are inside the limits (3 at most, 95% within 1). With curves kept to 0.6 mm 
 
 ## 6. Build order, cheapest proof first
 
-1. **C1. The document and its surface.** The types, checks, and the build by interpolation. Proof: 3.5; the five gallery boards, converted by a scratch script, are within 3 mm at most and 1 mm typical all over, including the ends; the time of one rebuild.
+1. **C1. The document and its surface.** The types, checks, and the build by interpolation. Proof: 3.5; the five gallery boards, converted by a scratch script, are within 3 mm at most and 1 mm typical all over, including the ends; the time of one rebuild. **Done:** 3.4 and 3.5.
 2. **C2. Hard edges** on that build. Proof: h = 0 is the smooth board to the last bit; exact zero past the fade; the angle table above on every gallery board, round a square tail and a diamond.
 3. **C3. Drag.** One curve re-solved with K held. Proof: time per drag step on a desktop and a phone-speed browser.
 4. **C4. The editors** in the preview, one at a time: rocker and deck, outline and tail, lines, rail, edges. Each can be tried online as it lands.

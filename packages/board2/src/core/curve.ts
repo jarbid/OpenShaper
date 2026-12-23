@@ -1,0 +1,178 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+/**
+ * The one kind of curve a board is stored as: the cubic spline with continuous curvature through its points,
+ * whose knots are the points (docs/design/core-design.md, 2.1, rules 1 and 2).
+ *
+ * At a free end the first point after it is no knot ("not a knot"), so the curve is as smooth there as it is
+ * between two points, and three free points give a parabola, two a straight line. Everything follows from the
+ * points: a point added on the curve leaves it as it was.
+ */
+import {
+  clampedBasis,
+  createScratch,
+  curveEvalInto,
+  makeCurve,
+  prepareInterpolation,
+} from '@openshaper/geom';
+import type { ClampedBasis, ClampedCurve, InterpolationSite } from '@openshaper/geom';
+import type { CurvePoints } from './types';
+
+/**
+ * How a curve ends: free, level, or straight (no curvature). Mirrored across the stringer, a level end
+ * carries on as an even function and a straight one through 0 as an odd one, each with continuous curvature.
+ */
+export type End = 'free' | 'level' | 'straight';
+
+const ORDER: Record<Exclude<End, 'free'>, 1 | 2> = { level: 1, straight: 2 };
+
+/** The curves through points at the same places: one factoring, a solve for each curve's values. */
+export interface CurvesThrough {
+  readonly basis: ClampedBasis;
+  /** The control values of the curve with these values at the points. */
+  solve(values: ArrayLike<number>): Float64Array;
+}
+
+/** Curves through points at `at`, ascending. `to`: the last piece carries on past the last point to here. */
+export function curvesThrough(
+  at: readonly number[],
+  ends: readonly [End, End] = ['free', 'free'],
+  to = at[at.length - 1]!,
+): CurvesThrough {
+  const n = at.length;
+  const [first, last] = ends;
+  const count = n + (first === 'free' ? 0 : 1) + (last === 'free' ? 0 : 1);
+  const degree = Math.min(3, count - 1);
+  const knots =
+    degree < 3 ? [] : at.slice(first === 'free' ? 2 : 1, last === 'free' ? n - 2 : n - 1);
+  const basis = clampedBasis(degree, [
+    ...Array<number>(degree + 1).fill(at[0]!),
+    ...knots,
+    ...Array<number>(degree + 1).fill(to),
+  ]);
+  const sites: InterpolationSite[] = at.map((t) => ({ t, order: 0 }));
+  if (last !== 'free') sites.splice(n - 1, 0, { t: at[n - 1]!, order: ORDER[last] });
+  if (first !== 'free') sites.splice(1, 0, { t: at[0]!, order: ORDER[first] });
+  const it = prepareInterpolation(basis, sites);
+  return {
+    basis,
+    solve(values) {
+      const all = Array.from(values);
+      if (last !== 'free') all.splice(n - 1, 0, 0);
+      if (first !== 'free') all.splice(1, 0, 0);
+      return it.solve(all);
+    },
+  };
+}
+
+/** The curve through `values` at `at`. */
+export function curveThrough(
+  at: readonly number[],
+  values: readonly number[],
+  ends?: readonly [End, End],
+): ClampedCurve<1> {
+  const c = curvesThrough(at, ends);
+  return makeCurve({ dim: 1, basis: c.basis, points: c.solve(values) });
+}
+
+/**
+ * The plan curve through `points`, x and y each over the length of the chords between them. A `square` end
+ * lies on the stringer and crosses it at a right angle: x is level there and y straight, so that the curve
+ * and its mirror are one smooth curve.
+ */
+export function planThrough(
+  points: readonly (readonly [x: number, y: number])[],
+  square: readonly [boolean, boolean],
+): ClampedCurve<2> {
+  const at = [0];
+  for (let i = 1; i < points.length; i++) {
+    const [a, b] = [points[i - 1]!, points[i]!];
+    at.push(at[i - 1]! + Math.hypot(b[0] - a[0], b[1] - a[1]));
+  }
+  const X = curvesThrough(at, [square[0] ? 'level' : 'free', square[1] ? 'level' : 'free']);
+  const Y = curvesThrough(at, [square[0] ? 'straight' : 'free', square[1] ? 'straight' : 'free']);
+  const x = X.solve(points.map((p) => p[0]));
+  const y = Y.solve(points.map((p) => p[1]));
+  const cw = new Float64Array(2 * x.length);
+  for (let i = 0; i < x.length; i++) {
+    cw[2 * i] = x[i]!;
+    cw[2 * i + 1] = y[i]!;
+  }
+  return makeCurve({ dim: 2, basis: X.basis, points: cw });
+}
+
+/** A curve read at x: its value, slope and curvature (its second derivative) into `out`. */
+export type Reader = (x: number, out: Float64Array) => void;
+
+/** Reads `c`; past an end its last piece carries on (an outline may bulge a hair past the tail or the nose). */
+export function readerOf(c: ClampedCurve<1>): Reader {
+  const [a, b] = c.basis.domain;
+  const sc = createScratch({ maxDegree: 3, maxDerivs: 3 });
+  const d = new Float64Array(4);
+  return (x, out) => {
+    const at = Math.min(b, Math.max(a, x));
+    if (at === x) {
+      curveEvalInto(c, x, 2, d, 0, sc);
+      out[0] = d[0]!;
+      out[1] = d[1]!;
+      out[2] = d[2]!;
+      return;
+    }
+    curveEvalInto(c, at, 3, d, 0, sc);
+    const h = x - at;
+    out[0] = d[0]! + h * (d[1]! + (h / 2) * (d[2]! + (h / 3) * d[3]!));
+    out[1] = d[1]! + h * (d[2]! + (h / 2) * d[3]!);
+    out[2] = d[2]! + h * d[3]!;
+  };
+}
+
+/** A stored curve along a board of this length, over x in cm. */
+export function alongBoard(points: CurvePoints, length: number): ClampedCurve<1> {
+  return curveThrough(
+    points.map(([at]) => at * length),
+    points.map(([, value]) => value),
+  );
+}
+
+/** The distinct knots of a basis: where its pieces meet. */
+export const breaksOf = (b: ClampedBasis): number[] => [...new Set(b.knots)];
+
+/**
+ * Where coordinate `axis` of `c` is stationary inside its pieces, ascending: a cubic piece's slope is a
+ * parabola, so its places are exact. Between two of them (and the pieces' ends) the coordinate only rises or
+ * only falls.
+ */
+export function turnsOf(c: ClampedCurve<1 | 2>, axis = 0): number[] {
+  const sc = createScratch({ maxDegree: 3, maxDerivs: 3 });
+  const d = new Float64Array(4 * c.dim);
+  const ks = breaksOf(c.basis);
+  const out: number[] = [];
+  for (let i = 0; i + 1 < ks.length; i++) {
+    const h = ks[i + 1]! - ks[i]!;
+    curveEvalInto(c, ks[i]!, 3, d, 0, sc);
+    const [p, q, r] = [d[c.dim + axis]!, d[2 * c.dim + axis]!, d[3 * c.dim + axis]! / 2];
+    // p + q t + r t^2 = 0 for t in (0, h), the larger root first so that neither loses digits
+    const D = q * q - 4 * p * r;
+    if (!(D >= 0)) continue;
+    const m = -0.5 * (q + (q < 0 ? -1 : 1) * Math.sqrt(D));
+    const at = [m / r, p / m].filter((t) => t > 0 && t < h).sort((u, v) => u - v);
+    out.push(...at.map((t) => ks[i]! + t));
+  }
+  return out;
+}
+
+/** The least and the greatest value of `c`, and where. */
+export function rangeOf(c: ClampedCurve<1>): {
+  readonly least: readonly [at: number, value: number];
+  readonly most: readonly [at: number, value: number];
+} {
+  const read = readerOf(c);
+  const d = new Float64Array(3);
+  let least: readonly [number, number] = [NaN, Infinity];
+  let most: readonly [number, number] = [NaN, -Infinity];
+  for (const t of [...breaksOf(c.basis), ...turnsOf(c)]) {
+    read(t, d);
+    if (d[0]! < least[1]) least = [t, d[0]!];
+    if (d[0]! > most[1]) most = [t, d[0]!];
+  }
+  return { least, most };
+}
