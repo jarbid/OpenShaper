@@ -52,7 +52,7 @@ The old engine goes only after the new one does everything the app does today.
 1. **Before others test.**
    - Done: one rail along the whole board; all 90 tails swept build (`clean-ends.md` 3.1.1); six of the seven Shape3D test files open.
    - Left: the seventh (`synthetic-degenerate-section`) has no section thick and wide enough for a rail, and is refused with that message; no real Shape3D board has been tried; seams above the 0.05 degree target on deep notches (up to 0.7), some diamonds and wide rails on the Swallow shortboard's tail; a tester guide and a way to send feedback.
-2. **Core.** One design note for the stored board, which must have room for crease laws, feature records, two sides, wings and notch edges from the start. Then hard edges, and direct editing with no fit.
+2. **Core.** Designed in `core-design.md`, waiting for approval. One design note for the stored board, which must have room for crease laws, feature records, two sides, wings and notch edges from the start. Then hard edges, and direct editing with no fit.
 3. **Concave and vee** as features, vee extracted at import, with the run-off or fade control.
 4. **Exports and readers:** specs, 2D views, STL, DXF, PDF, exact STEP with fin boxes; the 3D lines, 2D overlays and ghost comparison that are off in the preview.
 5. **Notch edge** with its deck fillet or chamfer. **Channels** with their exits. **Asymmetric boards** and a rail for each side.
