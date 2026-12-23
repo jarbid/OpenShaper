@@ -8,6 +8,7 @@
  */
 import { createScratch, curveLength, surfaceEvalInto } from '@openshaper/geom';
 import type { NurbsSurface } from '@openshaper/geom';
+import { RAIL_LIMITS } from '../defaults';
 import type { RailsBoard } from '../trim/board';
 import { compileClean } from './build';
 import type { CleanParts, CompileCleanOptions } from './build';
@@ -133,6 +134,25 @@ function readSeams(p: CleanParts): SeamReading {
 
 const place = (x: number): string => `${x.toFixed(1)} cm from the tail`;
 
+/**
+ * The board with every rail key's numbers held to the ranges a rail is defined on (`RAIL_LIMITS`: a number
+ * outside its range is the range's end). An imported board can hold a tuck or an apex of 0. The keys are held,
+ * not the laws between them, so the laws stay as smooth as they are drawn. The same object if none is outside.
+ */
+function withinRanges(board: RailsBoard): RailsBoard {
+  let moved = false;
+  const plus = board.rails.plus.map((k) => {
+    const rail = { ...k.rail };
+    for (const name of Object.keys(RAIL_LIMITS) as (keyof typeof RAIL_LIMITS)[]) {
+      const [lo, hi] = RAIL_LIMITS[name];
+      rail[name] = Math.min(hi, Math.max(lo, rail[name]));
+      moved ||= rail[name] !== k.rail[name];
+    }
+    return { ...k, rail };
+  });
+  return moved ? { ...board, rails: { ...board.rails, plus } } : board;
+}
+
 /** Builds and checks `board`'s clean surface (module comment). Never throws. */
 export function buildClean(
   board: RailsBoard,
@@ -148,7 +168,7 @@ export function buildClean(
     return v;
   };
   try {
-    const parts = compileClean(board, { ...o, stage });
+    const parts = compileClean(withinRanges(board), { ...o, stage });
     const stretches = stretchesOf(parts.half);
     const { ring, deck, bottom } = parts;
     const halfLength = curveLength(parts.pb.O).value;

@@ -98,9 +98,63 @@ export interface DenseOutline {
   readonly sAt: (x: number, y: number, hint: number) => number;
 }
 
+/**
+ * The loop begun at the nose's crossing of the stringer.
+ *
+ * The kernel begins it with the outline's first piece. Where the nose is an edge square across the stringer
+ * that is the crossing. Where the sides come to a point, it is the plus end of the arc that rounds the
+ * point, and the arc itself, with the crossing on it, is the end of the loop. The arc's half on the plus
+ * side belongs to the plus half, so the loop is turned to begin at the crossing, a vertex put in between
+ * the two it falls between: the same reading as at the tail's crossing ({@link denseOf}).
+ */
+export function noseFirst(loop: Loop): Loop {
+  const { n } = loop;
+  if (Math.abs(loop.y[0]!) <= GUARD.onStringer) return loop;
+  let b = 0;
+  let a = n - 1;
+  while (a > 0 && loop.y[a]! > 0) b = a--;
+  if (!(loop.y[0]! > 0 && loop.y[a]! <= 0))
+    throw new Error('the outline does not cross the stringer at the nose');
+  const f = loop.y[a]! / (loop.y[a]! - loop.y[b]!);
+  // after the crossing: the vertices from b round to a, which is left out if it is the crossing itself
+  const m = f > 0 ? n + 1 : n;
+  const at = (k: number): number => (b + k - 1) % n;
+  const turned = (v: Float64Array, first: number): Float64Array =>
+    Float64Array.from({ length: m }, (_, k) => (k === 0 ? first : v[at(k)]!));
+  const between = (v: Float64Array): number => lerp(v[a]!, v[b]!, f);
+  const [nx, ny] = [between(loop.nx), between(loop.ny)];
+  const l = Math.hypot(nx, ny);
+  const perimeter = loop.s[n]!;
+  // a is before b on the loop, and the last vertex is before the first one's image at the perimeter
+  const s0 = lerp(loop.s[a]!, b === 0 ? perimeter : loop.s[b]!, f);
+  const s = new Float64Array(m + 1);
+  for (let k = 1; k < m; k++) {
+    const d = loop.s[at(k)]! - s0;
+    s[k] = d < 0 ? d + perimeter : d;
+  }
+  s[m] = perimeter;
+  return {
+    ...loop,
+    n: m,
+    x: turned(loop.x, between(loop.x)),
+    y: turned(loop.y, 0),
+    nx: turned(loop.nx, nx / l),
+    ny: turned(loop.ny, ny / l),
+    s,
+    lfs: turned(loop.lfs, between(loop.lfs)),
+    kind: Uint8Array.from({ length: m }, (_, k) => loop.kind[k === 0 ? b : at(k)]!),
+    seg: Uint16Array.from({ length: m }, (_, k) => loop.seg[k === 0 ? b : at(k)]!),
+    corner: Int8Array.from({ length: m }, (_, k) => loop.corner[k === 0 ? b : at(k)]!),
+  };
+}
+
+/** The outline's rounded loop from the nose's crossing, at most `spacing` cm between vertices. */
+export const outlineLoop = (board: RailsBoard, spacing: number): Loop =>
+  noseFirst(buildLoop(loopDefOf(board.outline, board.corners), { spacingMax: spacing }));
+
 /** The outline loop's plus half as a dense polyline, at most `spacing` cm between vertices. */
 export function denseOutline(k: { readonly board: RailsBoard }, spacing: number): DenseOutline {
-  return denseOf(buildLoop(loopDefOf(k.board.outline, k.board.corners), { spacingMax: spacing }));
+  return denseOf(outlineLoop(k.board, spacing));
 }
 
 /** The plus half of a loop already built (`denseOutline`'s own reading of it). */

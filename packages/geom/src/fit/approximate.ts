@@ -406,10 +406,17 @@ function boxDiagonal(points: ArrayLike<number>, count: number, dim: number): num
  * length (1 when the data are one point). Constant, so the metric is
  * the parametric one times fixed factors that make the weights independent
  * of the domain length and comparable across data scales.
+ *
+ * To a fit, data are one point when their whole extent is within `tol.fit`, the
+ * largest error accepted of any approximation. Testing for an extent of exactly 0
+ * is not enough: the bending weight grows as speed⁻³, so a constant with only
+ * rounding for an extent got a penalty that swamps the data's equations, and the
+ * control points read as undetermined; so did small real extents, larger the more
+ * knots there are (`fairness.test.ts` holds the range).
  */
-function fitSpeed(diagonal: number, b: Basis): number {
+function fitSpeed(diagonal: number, b: Basis, tol: Tolerances): number {
   const len = b.domain[1] - b.domain[0];
-  return diagonal > 0 ? diagonal / len : 1;
+  return diagonal > tol.fit ? diagonal / len : 1;
 }
 
 function fitPenaltyCurve(
@@ -419,7 +426,7 @@ function fitPenaltyCurve(
   diagonal: number,
   tol: Tolerances,
 ): ReturnType<typeof curveFairnessMatrix> {
-  const sp = fitSpeed(diagonal, b);
+  const sp = fitSpeed(diagonal, b, tol);
   return curveFairnessMatrix(b, [], dim, false, fw, { kind: 'uniform', u: sp, v: sp }, tol);
 }
 
@@ -1335,7 +1342,7 @@ export function approximateSurface(
       used === null
         ? boxDiagonal(points, n, 3)
         : boxDiagonal(pick(points, 3, used), used.length, 3);
-    const speed = (b: Basis): number => fitSpeed(diag, b);
+    const speed = (b: Basis): number => fitSpeed(diag, b, tol);
     penalty = surfaceFairnessMatrix(
       bu,
       bv,

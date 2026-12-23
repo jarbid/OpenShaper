@@ -172,6 +172,34 @@ describe('fits with fairness', () => {
     }
   });
 
+  it('fits a constant with rounding in it, and data that vary by less than a fit can tell', () => {
+    // The closed form is the data's own cubic, base + R (3 t^2 - 2 t^3): in the space, flat at both ends.
+    const n = 1000;
+    const params = Float64Array.from({ length: n + 1 }, (_, i) => i / n);
+    for (const count of [20, 100, 250]) {
+      const inner = Array.from({ length: count }, (_, i) => (i + 1) / (count + 1));
+      const knots = [0, 0, 0, 0, ...inner, 1, 1, 1, 1];
+      for (const base of [0.45, 0.5, 8]) {
+        for (const R of [0, 1e-17, 1e-15, 1e-12, 1e-9, 1e-6, 9e-6, 1.1e-4, 1e-2]) {
+          const at = (t: number) => base + R * t * t * (3 - 2 * t);
+          const fit = approximateCurve(Float64Array.from(params, at), 1, {
+            knots,
+            params,
+            constraints: [
+              { kind: 'point', t: 0, value: at(0) },
+              { kind: 'point', t: 1, value: at(1) },
+              { kind: 'derivative', t: 0, order: 1, value: 0 },
+              { kind: 'derivative', t: 1, order: 1, value: 0 },
+            ],
+            fairness: { bend: 1e-12 },
+          });
+          expect(fit.ok, `${count} knots, ${base} + ${R}`).toBe(true);
+          if (fit.ok) expect(fit.value.maxError).toBeLessThan(1e-12);
+        }
+      }
+    }
+  });
+
   it('fairness determines control points the data leave free; displacement fairness is refused', () => {
     // 12 control points, 8 data points: underdetermined without fairness.
     const ts = Float64Array.from({ length: 8 }, (_, k) => k / 7);

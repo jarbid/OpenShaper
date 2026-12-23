@@ -51,9 +51,8 @@ import {
 } from '@openshaper/geom';
 import type { ClampedBasis, FairSolver, LinearConstraint, NurbsSurface } from '@openshaper/geom';
 import type { RailsBoard } from '../trim/board';
-import { buildLoop, smoothAlong } from '../trim/loop';
-import { loopDefOf } from '../trim/outline';
-import { denseOf } from './curves';
+import { smoothAlong } from '../trim/loop';
+import { denseOf, outlineLoop } from './curves';
 import type { DenseOutline } from './curves';
 import { OUTLINE_SPACING, RING_RAIL } from './source';
 import type { RingRule, WidthRule } from './source';
@@ -110,7 +109,7 @@ export function halfLoopOf(
   spacing = OUTLINE_SPACING,
   rule: RingRule = RING_RAIL,
 ): HalfLoop {
-  const loop = buildLoop(loopDefOf(board.outline, board.corners), { spacingMax: spacing });
+  const loop = outlineLoop(board, spacing);
   const dense = denseOf(loop);
   const lim = smoothAlong(loop, loop.lfs, rule.smooth);
   const n = dense.x.length;

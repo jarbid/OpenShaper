@@ -17,6 +17,7 @@ import { CLEAN_BUDGET, PANELS } from './budget';
 import { buildClean, CLEAN_FACE, measureClean, meshClean, probeClean, sectionClean } from './index';
 import type { CleanSurface } from './index';
 import { integrateFaces } from './measure';
+import { denseOf, outlineLoop } from './curves';
 import { gradedKnots } from './panels';
 import { footOf, seamSamples } from './seam';
 
@@ -384,6 +385,78 @@ describe('an edit', () => {
     };
     expect(top(c) - top(shortboard)).toBeCloseTo(0.2, 2);
     expect(measureClean(c).volume).toBeGreaterThan(measureClean(shortboard).volume);
+  });
+});
+
+describe('a rail', () => {
+  it('can be the same all along the board', () => {
+    // A number that never changes has only rounding for an extent (0.45 is not a double; 0.5 is).
+    const b = plain(studyBoard('shortboard'));
+    const rail = {
+      band: 2,
+      hardness: 0.5,
+      tuck: 1.4,
+      tuckShape: 0.45,
+      bottomEdge: 0,
+      deckEdge: 0,
+      apex: 0.5,
+    };
+    const c = built({ ...b, rails: { plus: b.rails.plus.map((k) => ({ ...k, rail })) } });
+    expect(c.report.seam.degrees).toBeLessThan(CLEAN_BUDGET.g1Degrees);
+  });
+  it('is built at the end of its range where a number is outside it, as an import can leave it', () => {
+    const b = plain(studyBoard('shortboard'));
+    const mid = (rail: object): RailsBoard => ({
+      ...b,
+      rails: {
+        plus: b.rails.plus.map((k, i) => (i === 1 ? { ...k, rail: { ...k.rail, ...rail } } : k)),
+      },
+    });
+    const outside = built(mid({ tuck: 0, apex: 0, hardness: 1 }));
+    const end = built(mid({ tuck: 0.05, apex: 0.02, hardness: 0.95 }));
+    expect(measureClean(outside)).toEqual(measureClean(end));
+  });
+});
+
+describe('a nose whose sides come to a point', () => {
+  // two straight sides at `half` to the stringer, so the nose is an arc of the corner's radius between them
+  const board = plain(studyBoard('shortboard'));
+  const L = 188;
+  const W = 24;
+  const kite: RailsBoard['outline'] = {
+    plus: {
+      knots: [
+        { p: [0, 0], in: [0, 0], out: [0, 14], smooth: false },
+        { p: [90, W], in: [40, W], out: [120, W], smooth: true },
+        { p: [L, 0], in: [160, 14], out: [L, 0], smooth: false },
+      ],
+    },
+  };
+  it('begins its loop at the crossing, with the whole of the rounding on it', () => {
+    const loop = outlineLoop({ ...board, outline: kite }, 0.05);
+    const dense = denseOf(loop);
+    expect(loop.y[0]).toBe(0);
+    expect(loop.x[0]).toBeGreaterThan(Math.max(...Array.from(loop.x).slice(1)) - 1e-3);
+    // the kernel's normals are chords' over unequal steps: off by about (step / radius)^2
+    expect(loop.nx[0]).toBeCloseTo(-1, 4);
+    // the arc of radius r between two sides at angle a to the stringer: its tip stands r (1 / sin a - 1)
+    // short of the point where the sides would meet (to the arc's chords and the sides' own curve)
+    const a = Math.atan2(14, L - 160);
+    const r = board.corners.nose;
+    expect(L - dense.x[0]!).toBeCloseTo(r * (1 / Math.sin(a) - 1), 1);
+    // distances run on round the loop, none skipped or run twice
+    let sum = 0;
+    for (let i = 0; i < loop.n; i++) {
+      const j = (i + 1) % loop.n;
+      expect(loop.s[i + 1]! - loop.s[i]!).toBeGreaterThan(0);
+      sum += Math.hypot(loop.x[j]! - loop.x[i]!, loop.y[j]! - loop.y[i]!);
+    }
+    expect(loop.s[loop.n]).toBeGreaterThanOrEqual(sum - 1e-9);
+    expect(loop.s[loop.n]! - sum).toBeLessThan(1e-2);
+  });
+  it('builds', () => {
+    const c = built({ ...board, outline: kite });
+    expect(c.report.seam.degrees).toBeLessThan(CLEAN_BUDGET.g1Degrees);
   });
 });
 
