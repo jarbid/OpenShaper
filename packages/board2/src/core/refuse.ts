@@ -13,6 +13,8 @@ export type CurvesRefusal =
   | 'rail'
   /** A hard edge: its places are out of order or too close together, or it lies over another. */
   | 'edges'
+  /** The edge of a notch: a number runs outside its range, or the tail is not cut inward. */
+  | 'notch'
   /** A contour of the bottom: its places are out of order or too close together, or it is too narrow. */
   | 'contours'
   /** A fin with no size, or off the board. */

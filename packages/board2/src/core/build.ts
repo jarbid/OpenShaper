@@ -30,6 +30,7 @@ import type { CurvesKnots } from './knots';
 import { jointsOf, shareAt } from './knots';
 import { lineWidthOf } from './line-width';
 import type { LineWidth } from './line-width';
+import type { Notch } from './notch';
 import { planOf, planPoint, stretchesOf } from './outline';
 import type { Plan } from './outline';
 import { choosePanel, panelOn } from './panel';
@@ -88,6 +89,8 @@ export interface Shape extends Footprint {
   readonly section: SectionAt;
   readonly heights: Readonly<Record<PanelName, HeightAt>>;
   readonly edges: EdgeRuns;
+  /** The edge of the cut into the tail, if it has one of its own. */
+  readonly notch: Notch | null;
 }
 
 /** What follows from the outline and the length alone, which most drags leave as they are. */
@@ -160,7 +163,7 @@ export function shapeOf(
       }),
     }),
   ).at;
-  return { plan, samples, width, place, places: places.all, section, heights, edges };
+  return { plan, samples, width, place, places: places.all, section, heights, edges, notch: null };
 }
 
 type Built = Pick<CurvesDraft, 'parts' | 'knots'> & Pick<CurvesReport, 'miss'>;
@@ -179,6 +182,7 @@ function chosen(shape: Shape, stage: Stage): Built {
     parts: { ring: ringPart(ring.band, edges), deck: deck.panel, bottom: bottom.panel },
     knots: {
       segments: plan.segments.length,
+      notch: shape.notch !== null,
       ring: ring.knots,
       deck: deck.knots,
       bottom: bottom.knots,
