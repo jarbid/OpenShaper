@@ -12,6 +12,7 @@ import type { ExactAnalysisMode, SurfaceAnalysis } from '@openshaper/render3d/lo
 import type { PatchName, PatchPick } from '@openshaper/render3d/patches';
 import { surfaceStatus } from '@openshaper/render3d/looks';
 import type { BoardSide, SurfaceViewHandle } from '@openshaper/render3d/surface-view';
+import type { CurvesBoard } from '@openshaper/board2/core';
 import type { OutlineSpot } from '@openshaper/board2/core/outline-reader';
 import { contourAt, contoursIn, type CurvesStore } from '@openshaper/store/curves';
 import { Button, cn, Panel, PanelBody } from '@openshaper/ui';
@@ -358,6 +359,16 @@ const ARROWS: Readonly<Record<string, readonly [along: number, up: number]>> = {
   ArrowDown: [0, -1],
 };
 
+/** Where the board is cut until somebody cuts it somewhere else. */
+const MIDDLE = 0.5;
+
+/** The board cut where its concave or vee `i` is seen: at `at` if it is there, or else in the middle of it. */
+function cutOn(board: CurvesBoard, i: number, at: number): number {
+  const places = contoursIn(board)[i]?.places;
+  if (!places || (at >= places[0] && at <= places[3])) return at;
+  return holdCut(board, (places[1] + places[2]) / 2);
+}
+
 export interface CurvesAppProps {
   /** Tests give an engine without a worker. */
   spawn?: SpawnCurvesWorker;
@@ -380,7 +391,7 @@ export function CurvesApp({ spawn = spawnCurvesWorker }: CurvesAppProps) {
   const [pick, setPick] = useState<{ point: BoardPoint; of: number } | null>(null);
   const count = useStore(store, (s) => pick && countOf(s.board, pick.point));
   // where the board is cut, 0 to 1: the same for every step that cuts it
-  const [cutAt, setCutAt] = useState(0.5);
+  const [cutAt, setCutAt] = useState(MIDDLE);
   const { part = null, side = null } = EDITORS[step];
   // the concave or vee that is worked on, by its number: one of those the board has
   const [picked, setContour] = useState(0);
@@ -442,32 +453,52 @@ export function CurvesApp({ spawn = spawnCurvesWorker }: CurvesAppProps) {
     removePoint(s, chosen);
     setPick(null);
   }, [store, chosen]);
-  const goTo = useCallback((id: EditorId) => {
-    setStep(id);
-    setPick(null);
-  }, []);
-  const tapped = useCallback(
-    (at: PatchPick | null) => {
-      const to = at && SHAPED_AT[at.patch];
-      if (!to) return;
-      goTo(to);
-      const { board } = store.getState();
-      const shaped = EDITORS[to].part;
-      const share = at.x / board.length;
-      if (shaped) setCutAt(slideCut(board, shaped, share));
-      const there = to === 'bottom' ? contourAt(board, share) : -1;
+  const toContour = useCallback(
+    (i: number) => {
+      setContour(i);
+      setCutAt((at) => cutOn(store.getState().board, i, at));
+    },
+    [store],
+  );
+  const goTo = useCallback(
+    (id: EditorId) => {
+      setStep(id);
+      setPick(null);
+      if (id === 'bottom')
+        setCutAt((at) => (at === MIDDLE ? cutOn(store.getState().board, picked, at) : at));
+    },
+    [store, picked],
+  );
+  /** Cuts the bottom at a place, for the concave or vee that is there. */
+  const cutBottom = useCallback(
+    (at: number) => {
+      goTo('bottom');
+      setCutAt(at);
+      const there = contourAt(store.getState().board, at);
       if (there >= 0) setContour(there);
     },
     [store, goTo],
   );
+  const tapped = useCallback(
+    (at: PatchPick | null) => {
+      const to = at && SHAPED_AT[at.patch];
+      if (!to) return;
+      const { board } = store.getState();
+      const shaped = EDITORS[to].part;
+      const share = shaped && slideCut(board, shaped, at.x / board.length);
+      if (to === 'bottom' && share) return cutBottom(share);
+      goTo(to);
+      if (share) setCutAt(share);
+    },
+    [store, goTo, cutBottom],
+  );
   const thin = thinPlace(view.foam, limits);
   const showThin = useCallback(
     (x: number) => {
-      goTo('bottom');
       const { board } = store.getState();
-      setCutAt(holdCut(board, x / board.length));
+      cutBottom(holdCut(board, x / board.length));
     },
-    [store, goTo],
+    [store, cutBottom],
   );
   const finTapped = useCallback(
     (i: number) => {
@@ -487,7 +518,8 @@ export function CurvesApp({ spawn = spawnCurvesWorker }: CurvesAppProps) {
   const opened = useCallback(() => {
     setPick(null);
     setContour(0);
-  }, []);
+    setCutAt(step === 'bottom' ? cutOn(store.getState().board, 0, MIDDLE) : MIDDLE);
+  }, [store, step]);
 
   useEffect(() => {
     if (viewOnly) return;
@@ -759,7 +791,7 @@ export function CurvesApp({ spawn = spawnCurvesWorker }: CurvesAppProps) {
                     units={units}
                     at={cutAt}
                     limits={limits}
-                    onContour={setContour}
+                    onContour={toContour}
                     onCut={setCutAt}
                     onFine={setFine}
                     onLimits={changeLimits}

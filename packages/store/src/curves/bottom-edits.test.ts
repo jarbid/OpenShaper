@@ -27,7 +27,7 @@ import {
 } from './index';
 import { reader } from './test-support/reader';
 
-const { board } = STARTERS[0]!;
+const board = setBottom(STARTERS[0]!.board, 'flat');
 const ids = BOTTOM_CHOICES.map((c) => c.id);
 const single = setBottom(board, 'single');
 const first = (b: CurvesBoard): Contour => contoursIn(b)[0]!;

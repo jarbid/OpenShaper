@@ -151,7 +151,7 @@ it('slides the cut along the board and not off it, and onto a place the part has
 });
 
 describe('the underside', () => {
-  const flat = starter('Shortboard');
+  const flat = setBottom(starter('Shortboard'), 'flat');
   const hollow = setBottom(flat, 'single');
   /** How high the bottom is over the rocker, `y` cm out; null where the rail has begun. */
   const heightAt = ({ board, at, line, rail }: CutView, y: number): number | null => {

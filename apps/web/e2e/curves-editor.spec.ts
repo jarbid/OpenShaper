@@ -29,10 +29,10 @@ async function outlinePlace(page: Page, x: number, y: number): Promise<[number, 
   return [b.x + b.width / 2 + (x - length / 2) * scale, b.y + b.height / 2 - y * scale];
 }
 
-/** Where the Shortboard cut in the middle is in the section view, out and up in cm: fitted in the same way. */
+/** Where the Shortboard cut in the middle is in the section view, out and over the rocker in cm: fitted in the same way. */
 async function cutPlace(page: Page, out: number, up: number): Promise<[number, number]> {
   const b = (await page.getByTestId('section-view').boundingBox())!;
-  const [width, thick] = [48.9, 6.2];
+  const [width, thick] = [48.9, 6.49];
   const scale = Math.min((b.width - 72) / width, (b.height - 72) / thick);
   return [b.x + b.width / 2 + out * scale, b.y + b.height / 2 - (up - thick / 2) * scale];
 }
@@ -120,9 +120,9 @@ test.describe('the editors of the new engine', () => {
       await expect(page.getByTestId('curves-refusal')).toHaveText('');
     }
     // the notch takes foam off, and the squash puts it back
-    await expect(numbers(page)).not.toContainText('29.3');
+    await expect(numbers(page)).not.toContainText('30.2');
     await tail('squash').click();
-    await expect(numbers(page)).toContainText('29.3');
+    await expect(numbers(page)).toContainText('30.2');
     expect(errors).toEqual([]);
   });
 
@@ -132,7 +132,7 @@ test.describe('the editors of the new engine', () => {
     const errors = trackErrors(page);
     await page.goto('/app?engine=curves');
     await drawn(page);
-    await expect(numbers(page)).toContainText('29.3L');
+    await expect(numbers(page)).toContainText('30.2L');
     await goToRocker(page);
     const board = page.getByTestId('curves-3d');
     const before = await board.screenshot();
@@ -142,7 +142,7 @@ test.describe('the editors of the new engine', () => {
     await expect.poll(async () => (await board.screenshot()).equals(before)).toBe(false);
     await page.mouse.up();
     await expect(field(page, 'Nose height')).toHaveValue(/^1[78]\d\.\d$/);
-    await expect(field(page, 'Thickness')).toHaveValue('62.0');
+    await expect(field(page, 'Thickness')).toHaveValue('61.9');
     await page.keyboard.press('ControlOrMeta+z');
     await expect(field(page, 'Nose height')).toHaveValue('140.0');
 
@@ -150,7 +150,7 @@ test.describe('the editors of the new engine', () => {
     await expect(page.getByTestId('curves-refusal')).toContainText('cannot be built');
     await page.mouse.up();
     await expect(page.getByTestId('curves-refusal')).toContainText('was taken back');
-    await expect(field(page, 'Thickness')).toHaveValue('62.0');
+    await expect(field(page, 'Thickness')).toHaveValue('61.9');
     expect(errors).toEqual([]);
   });
 
@@ -164,18 +164,18 @@ test.describe('the editors of the new engine', () => {
     const board = page.getByTestId('curves-3d');
     await step('Deck');
     await expect(page.getByTestId('cut-size')).toHaveText(
-      '901.7 mm from the tail: 489.0 mm wide, 62.0 mm thick',
+      '901.7 mm from the tail: 489.0 mm wide, 61.9 mm thick',
     );
     const before = await board.screenshot();
-    // the line three quarters of the way out, where the deck has fallen 22 % of the thickness
-    await pull(page, 0.75 * 24.45, 0.78 * 6.2, 0.78 * 6.2 + 0.6, cutPlace);
+    // the line three quarters of the way out, where the deck has fallen 22 % of its height over the rocker
+    await pull(page, 0.75 * 24.45, 0.78 * 6.49, 0.78 * 6.49 + 0.6, cutPlace);
     // 3D follows before the hand lets go
     await expect.poll(async () => (await board.screenshot()).equals(before)).toBe(false);
     await page.mouse.up();
-    await expect(field(page, 'Three quarters out')).toHaveValue(/^7\.\d$/);
+    await expect(field(page, 'Three quarters out')).toHaveValue(/^8\.\d$/);
     await expect(page.getByTestId('curves-deck-note')).toContainText('Not at the usual numbers');
     await page.getByTestId('curves-deck-domed').click();
-    await expect(field(page, 'Three quarters out')).toHaveValue('18.6');
+    await expect(field(page, 'Three quarters out')).toHaveValue('19.5');
 
     await step('Rails');
     await page.getByTestId('curves-rails-50-50-hard').click();
@@ -192,9 +192,9 @@ test.describe('the editors of the new engine', () => {
     await page.mouse.move(x, y - (20 / 180.34) * (plan.height - 28), { steps: 8 });
     await page.mouse.up();
     await expect(field(page, 'Gone by')).toHaveValue(/^7[45]\d\.\d$/);
-    await expect(field(page, 'Fully hard to')).toHaveValue('400.0');
+    await expect(field(page, 'Fully hard to')).toHaveValue('396.2');
     await page.keyboard.press('ControlOrMeta+z');
-    await expect(field(page, 'Gone by')).toHaveValue('550.0');
+    await expect(field(page, 'Gone by')).toHaveValue('546.2');
     await expect(page.getByTestId('curves-refusal')).toHaveText('');
     expect(errors).toEqual([]);
   });
@@ -213,7 +213,7 @@ test.describe('the editors of the new engine', () => {
     await expect.poll(async () => (await board.screenshot()).equals(deck)).toBe(false);
     await page.getByTestId('curves-bottom-single').click();
     await expect(numbers(page)).toContainText(/Thinnest foam\d\d\.\d mm/);
-    await expect(page.getByTestId('cut-size')).toContainText('59.0 mm thick. Heights are drawn 10');
+    await expect(page.getByTestId('cut-size')).toContainText('61.9 mm thick. Heights are drawn 10');
 
     const card = page.getByTestId('curves-contour-0');
     const handle = page.getByTestId('contour-tail');
