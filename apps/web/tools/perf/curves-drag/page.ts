@@ -40,6 +40,13 @@ const EDITS: Record<string, (b: CurvesBoard, t: number) => CurvesBoard> = {
   'the outline': (b, t) => widened(b, 2 * t),
 };
 
+/** These are made with the board cut across on screen, which each step then cuts too: here in the middle. */
+const ON_A_CUT: ReadonlySet<string> = new Set([
+  'a line beside the centre',
+  'the rail’s width',
+  'the end of a hard edge',
+]);
+
 export interface Drag {
   readonly board: CurvesBoard;
   readonly edit: string;
@@ -74,8 +81,9 @@ const frame = (): Promise<number> => new Promise((resolve) => requestAnimationFr
 
 async function drag({ board, edit, moves, where }: Drag): Promise<DragReport> {
   const change = EDITS[edit]!;
+  const cut = ON_A_CUT.has(edit) ? { cut: 0.5 } : {};
   const step = async (s: CurvesStep): Promise<CurvesDrawn> =>
-    where === 'page' ? draw(s) : ask<CurvesDrawn>(s);
+    where === 'page' ? draw({ ...s, ...cut }) : ask<CurvesDrawn>({ ...s, ...cut });
   await step({ board, done: true });
   const shown: { age: number; solve: number; mesh: number }[] = [];
   const refused: string[] = [];

@@ -6,7 +6,14 @@ import { STARTERS } from './engine';
 import { timesOf, timeThisComputer, widened } from './timed-drag';
 
 const { board } = STARTERS[0]!;
-const DRAWN: CurvesDrawn = { mesh: null, refused: null, volume: null, solveMs: 0, meshMs: 0 };
+const DRAWN: CurvesDrawn = {
+  mesh: null,
+  refused: null,
+  volume: null,
+  cut: null,
+  solveMs: 0,
+  meshMs: 0,
+};
 
 /** A worker that answers when it is told to. */
 function handWorker() {

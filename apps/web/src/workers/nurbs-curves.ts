@@ -6,9 +6,15 @@
  *
  * It carries the engine, so only its worker imports it, and `tools/perf/curves-drag`, which times the same steps.
  */
-import { CLEAN_FACE, DRAG_DISPLAY, measureClean, meshClean } from '@openshaper/board2/clean';
-import { buildCurves, draftCurves } from '@openshaper/board2/core';
-import type { CurvesBoard, CurvesDraft } from '@openshaper/board2/core';
+import {
+  CLEAN_FACE,
+  cutClean,
+  DRAG_DISPLAY,
+  measureClean,
+  meshClean,
+} from '@openshaper/board2/clean';
+import { buildCurves, draftCurves, lineWidthAt, railAt } from '@openshaper/board2/core';
+import type { CurvesBoard, CurvesDraft, RailThere } from '@openshaper/board2/core';
 import type { PatchSeams } from '@openshaper/render3d/patches';
 import { curvatureOf, type MeshCurvature } from './nurbs-curvature';
 import { patchesOfFaces, patchTable } from './patch-map';
@@ -21,6 +27,31 @@ export interface CurvesStep {
   readonly check?: boolean;
   /** The look on screen paints by curvature, which is then worked out in a drag too. A board let go of always has it. */
   readonly curvature?: boolean;
+  /** Where the drawing on screen cuts the board, 0 at the tail to 1 at the nose. */
+  readonly cut?: number;
+}
+
+/** The rail where a cut goes through it, and which points of the cut are on its three lines. */
+export interface CutRail extends RailThere {
+  readonly deckEdge: number;
+  readonly widest: number;
+  readonly bottomEdge: number;
+  /** Where the deck ends that begins at `deckEdge`: on the stringer, or at the wall of a notch. */
+  readonly deckEnd: number;
+}
+
+/** The board cut across. */
+export interface CurvesCut {
+  readonly at: number;
+  /**
+   * Half of the section, `[y0, z0, y1, z1, …]` in board cm: from the bottom's centre round the rail to the deck's, or once
+   * round a tip of the tail behind a notch. Empty where the board cannot be cut in one piece.
+   */
+  readonly line: Float64Array;
+  /** The width that the lines of the deck and the bottom are shares of there, cm. */
+  readonly width: number;
+  /** Null at the very ends, where the cut is all rail. */
+  readonly rail: CutRail | null;
 }
 
 export interface CurvesMesh {
@@ -35,43 +66,91 @@ export interface CurvesMesh {
 }
 
 export interface CurvesDrawn {
-  /** Null for a board that cannot be built. */
+  /** Null for a board that cannot be built, and for one that is let go of as it was drawn last. */
   readonly mesh: CurvesMesh | null;
   readonly refused: string | null;
   /** cm³; null while the board is dragged. */
   readonly volume: number | null;
+  /** Null where none was asked for, or the board cannot be built. */
+  readonly cut: CurvesCut | null;
   readonly solveMs: number;
   readonly meshMs: number;
 }
 
 const PATCHES = patchTable(CLEAN_FACE);
-let last: CurvesDraft | undefined;
 
-export function draw({ board, done, check = false, curvature = false }: CurvesStep): CurvesDrawn {
-  const t0 = performance.now();
-  const built = done || check ? buildCurves(board) : null;
-  const r = built ?? draftCurves(board, last);
-  const t1 = performance.now();
-  const solveMs = t1 - t0;
-  if (!r.ok) return { mesh: null, refused: r.message, volume: null, solveMs, meshMs: 0 };
-  const c = (last = r.value);
-  const m = meshClean(c, {
-    curvature: done || curvature,
-    ...(done ? {} : { detail: DRAG_DISPLAY }),
-  });
-  const { positions, normals, indices, seams } = m;
-  const patch = patchesOfFaces(m.face, PATCHES);
-  const mesh = { positions, normals, indices, curvature: curvatureOf(m), patch, seams };
-  // the volume takes longer than a step of a drag has
-  const volume = built?.ok ? measureClean(built.value).volume : null;
-  return { mesh, refused: null, volume, solveMs, meshMs: performance.now() - t1 };
+function cutOf(c: CurvesDraft, at: number): CurvesCut {
+  const x = at * c.board.length;
+  const width = lineWidthAt(c, x);
+  try {
+    const { line, marks } = cutClean(c, x);
+    // round a tip there are two of each, and the rail is the outer one
+    const mark = (row: number) =>
+      marks
+        .filter((m) => m.row === row)
+        .sort((a, b) => line[2 * b.i]! - line[2 * a.i]!)
+        .at(0);
+    const [deckEdge, widest, bottomEdge] = [mark(1), mark(2), mark(3)];
+    if (!deckEdge || !widest || !bottomEdge)
+      return { at, line: Float64Array.from(line), width, rail: null };
+    const wall = marks.find((m) => m.row === 1 && m.i > deckEdge.i);
+    const rail = {
+      ...railAt(c, widest.s),
+      deckEdge: deckEdge.i,
+      widest: widest.i,
+      bottomEdge: bottomEdge.i,
+      deckEnd: wall?.i ?? line.length / 2 - 1,
+    };
+    return { at, line: Float64Array.from(line), width, rail };
+  } catch {
+    // in more than one piece
+    return { at, line: new Float64Array(0), width, rail: null };
+  }
+}
+
+/** One worker's drawing: each step is drawn from the one before it. */
+export function createDraw(): (step: CurvesStep) => CurvesDrawn {
+  let last: CurvesDraft | undefined;
+  /** The board of `last` was let go of, and drawn in full. */
+  let whole = false;
+  return ({ board, done, check = false, curvature = false, cut: at }) => {
+    const t0 = performance.now();
+    const cut = (c: CurvesDraft): CurvesCut | null => (at === undefined ? null : cutOf(c, at));
+    // the board is on screen as it is: only the cut moved
+    if (done && whole && last && JSON.stringify(last.board) === JSON.stringify(board)) {
+      const line = cut(last);
+      const meshMs = performance.now() - t0;
+      return { mesh: null, refused: null, volume: null, cut: line, solveMs: 0, meshMs };
+    }
+    const built = done || check ? buildCurves(board) : null;
+    const r = built ?? draftCurves(board, last);
+    const t1 = performance.now();
+    const solveMs = t1 - t0;
+    if (!r.ok)
+      return { mesh: null, refused: r.message, volume: null, cut: null, solveMs, meshMs: 0 };
+    const c = (last = r.value);
+    whole = done;
+    const m = meshClean(c, {
+      curvature: done || curvature,
+      ...(done ? {} : { detail: DRAG_DISPLAY }),
+    });
+    const { positions, normals, indices, seams } = m;
+    const patch = patchesOfFaces(m.face, PATCHES);
+    const mesh = { positions, normals, indices, curvature: curvatureOf(m), patch, seams };
+    // the volume takes longer than a step of a drag has
+    const volume = built?.ok ? measureClean(built.value).volume : null;
+    const line = cut(c);
+    return { mesh, refused: null, volume, cut: line, solveMs, meshMs: performance.now() - t1 };
+  };
 }
 
 /** The buffers of an answer, which go to the page without a copy. */
-export function buffersOf({ mesh }: CurvesDrawn): ArrayBuffer[] {
-  if (!mesh) return [];
+export function buffersOf({ mesh, cut }: CurvesDrawn): ArrayBuffer[] {
+  const line = cut ? [cut.line] : [];
+  if (!mesh) return line.map((a) => a.buffer as ArrayBuffer);
   const { positions, normals, indices, patch, seams, curvature: c } = mesh;
   return [
+    ...line,
     positions,
     normals,
     indices,

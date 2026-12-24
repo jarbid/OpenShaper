@@ -70,7 +70,9 @@ const SHARED = [
   'packages/render3d/src/tap.ts',
   'packages/render3d/src/view-directions.ts',
   'packages/render3d/src/view-framing.ts',
+  'packages/store/src/deck-choices.ts',
   'packages/store/src/history.ts',
+  'packages/store/src/rail-choices.ts',
   'packages/store/src/rocker-numbers.ts',
   'packages/store/src/tail-choices.ts',
 ];

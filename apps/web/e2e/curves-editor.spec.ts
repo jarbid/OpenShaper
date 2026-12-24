@@ -29,6 +29,14 @@ async function outlinePlace(page: Page, x: number, y: number): Promise<[number, 
   return [b.x + b.width / 2 + (x - length / 2) * scale, b.y + b.height / 2 - y * scale];
 }
 
+/** Where the Shortboard cut in the middle is in the section view, out and up in cm: fitted in the same way. */
+async function cutPlace(page: Page, out: number, up: number): Promise<[number, number]> {
+  const b = (await page.getByTestId('section-view').boundingBox())!;
+  const [width, thick] = [48.9, 6.2];
+  const scale = Math.min((b.width - 72) / width, (b.height - 72) / thick);
+  return [b.x + b.width / 2 + out * scale, b.y + b.height / 2 - (up - thick / 2) * scale];
+}
+
 async function pull(page: Page, x: number, from: number, to: number, where = place) {
   await page.mouse.move(...(await where(page, x, from)));
   await page.mouse.down();
@@ -143,6 +151,51 @@ test.describe('the editors of the new engine', () => {
     await page.mouse.up();
     await expect(page.getByTestId('curves-refusal')).toContainText('was taken back');
     await expect(field(page, 'Thickness')).toHaveValue('62.0');
+    expect(errors).toEqual([]);
+  });
+
+  test('shapes the deck and the rails where the board is cut', async ({ page }) => {
+    const errors = trackErrors(page);
+    // the notice of a first visit is over the small outline until it is answered
+    await page.addInitScript(() => localStorage.setItem('bs.consent', 'rejected'));
+    await page.goto('/app?engine=curves');
+    await drawn(page);
+    const step = (name: string) => page.getByRole('button', { name, exact: true }).click();
+    const board = page.getByTestId('curves-3d');
+    await step('Deck');
+    await expect(page.getByTestId('cut-size')).toHaveText(
+      '901.7 mm from the tail: 489.0 mm wide, 62.0 mm thick',
+    );
+    const before = await board.screenshot();
+    // the line three quarters of the way out, where the deck has fallen 22 % of the thickness
+    await pull(page, 0.75 * 24.45, 0.78 * 6.2, 0.78 * 6.2 + 0.6, cutPlace);
+    // 3D follows before the hand lets go
+    await expect.poll(async () => (await board.screenshot()).equals(before)).toBe(false);
+    await page.mouse.up();
+    await expect(field(page, 'Three quarters out')).toHaveValue(/^7\.\d$/);
+    await expect(page.getByTestId('curves-deck-note')).toContainText('Not at the usual numbers');
+    await page.getByTestId('curves-deck-domed').click();
+    await expect(field(page, 'Three quarters out')).toHaveValue('18.6');
+
+    await step('Rails');
+    await page.getByTestId('curves-rails-50-50-hard').click();
+    // the cut slides to where the board is pressed, a tenth of the way from the tail
+    const plan = (await page.getByTestId('cut-plan').boundingBox())!;
+    await page.mouse.click(plan.x + 14, plan.y + plan.height / 2 + 0.4 * (plan.height - 28));
+    await expect(page.getByTestId('cut-size')).toContainText(/^18\d\.\d mm from the tail/);
+    await expect(page.getByTestId('edge-corner')).toContainText(/turns \d\d°/);
+    // the end of the hard edge by its handle, 20 cm nearer the nose
+    const end = (await page.getByTestId('edge-end').boundingBox())!;
+    const [x, y] = [end.x + end.width / 2, end.y + end.height / 2];
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await page.mouse.move(x, y - (20 / 180.34) * (plan.height - 28), { steps: 8 });
+    await page.mouse.up();
+    await expect(field(page, 'Gone by')).toHaveValue(/^7[45]\d\.\d$/);
+    await expect(field(page, 'Fully hard to')).toHaveValue('400.0');
+    await page.keyboard.press('ControlOrMeta+z');
+    await expect(field(page, 'Gone by')).toHaveValue('550.0');
+    await expect(page.getByTestId('curves-refusal')).toHaveText('');
     expect(errors).toEqual([]);
   });
 

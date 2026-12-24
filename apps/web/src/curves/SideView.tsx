@@ -5,7 +5,14 @@ import { memo, useCallback } from 'react';
 import type { LengthUnit } from '../lengths';
 import type { BoardPoint } from './board-points';
 import { CurveCanvas, type CurveCanvasProps } from './CurveCanvas';
-import { drawSideView, lineAt, pointAt, sideBounds, type SideCurve } from './side-view';
+import {
+  drawSideView,
+  lineAt,
+  pointAt,
+  sideBounds,
+  type SideCurve,
+  type SidePoint,
+} from './side-view';
 
 export const SideView = memo(function SideView({
   store,
@@ -19,7 +26,7 @@ export const SideView = memo(function SideView({
   store: CurvesStore;
   units: LengthUnit;
   editable: boolean;
-  chosen: BoardPoint | null;
+  chosen: SidePoint | null;
   /** The curve whose curvature is shown, or null. */
   comb: SideCurve | null;
   onChoose: (point: BoardPoint | null) => void;

@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 /**
  * A drawing of the board to take hold of: drag a point; double-click a line for one more; drag beside them to move the
- * drawing; the wheel zooms. What is drawn and what is under the pointer is the view's to say (`SideView`, `OutlineView`).
+ * drawing; the wheel zooms. What is drawn and what is under the pointer is the view's to say (`SideView`, `OutlineView`,
+ * `SectionView`).
  * It follows the store by itself and paints once a frame, so a drag renders nothing in React.
  */
 import type { CurvesBoard } from '@openshaper/board2/core';
@@ -40,10 +41,14 @@ export interface CurveCanvasProps {
   editable: boolean;
   /** What the drawing shows when it is fitted. */
   bounds: (board: CurvesBoard) => Bounds;
+  /** What it is fitted for besides the board's length: seen whole, it is fitted again when this changes. */
+  frame?: number;
   /** Paints it; a new function is a new painting. */
   draw: (ctx: CanvasRenderingContext2D, vp: Viewport, width: number, height: number) => void;
   /** The point within `reach` px of a place on the screen. */
   pointAt: (board: CurvesBoard, vp: Viewport, at: ScreenPoint, reach: number) => BoardPoint | null;
+  /** A point under the hand as the drawing has it now, where that changes with what is drawn. */
+  pointNow?: (point: BoardPoint) => BoardPoint;
   /** A place that is on no point was clicked twice. */
   onAdd: (board: CurvesBoard, vp: Viewport, at: ScreenPoint, reach: number) => void;
   onChoose: (point: BoardPoint | null) => void;
@@ -55,8 +60,10 @@ export function CurveCanvas({
   testId,
   editable,
   bounds,
+  frame = 0,
   draw,
   pointAt,
+  pointNow = (point) => point,
   onAdd,
   onChoose,
 }: CurveCanvasProps) {
@@ -68,6 +75,7 @@ export function CurveCanvas({
     width: number;
     height: number;
     length: number;
+    frame: number;
     fitted: boolean;
   } | null>(null);
   const gesture = useRef<Gesture | null>(null);
@@ -77,9 +85,10 @@ export function CurveCanvas({
   const viewport = (): Viewport => {
     const v = view.current;
     const { length } = store.getState().board;
-    // seen whole, it stays so in another frame and at another length
-    if (!v || (v.fitted && (v.width !== width || v.height !== height || v.length !== length)))
-      view.current = { vp: fit(), width, height, length, fitted: true };
+    const now = { width, height, length, frame };
+    // seen whole, it stays so in another pane, at another length and for another place
+    const other = v && Object.entries(now).some(([k, value]) => v[k as keyof typeof now] !== value);
+    if (!v || (v.fitted && other)) view.current = { vp: fit(), ...now, fitted: true };
     else if (v.width !== width || v.height !== height)
       view.current = {
         ...v,
@@ -121,7 +130,7 @@ export function CurveCanvas({
   }, [store, repaint]);
 
   const show = (vp: Viewport, fitted = false): void => {
-    view.current = { vp, width, height, length: store.getState().board.length, fitted };
+    view.current = { vp, width, height, length: store.getState().board.length, frame, fitted };
     repaint();
   };
   const place = (e: { clientX: number; clientY: number }): ScreenPoint => {
@@ -179,7 +188,7 @@ export function CurveCanvas({
     if (at.x === g.at.x && at.y === g.at.y) return;
     g.at = at;
     const w = screenToWorld(viewport(), at);
-    movePoint(store.getState(), g.point, w.x + g.off.x, w.y + g.off.y);
+    movePoint(store.getState(), pointNow(g.point), w.x + g.off.x, w.y + g.off.y);
   };
   const add = (e: MouseEvent<HTMLCanvasElement>) => {
     const { board } = store.getState();

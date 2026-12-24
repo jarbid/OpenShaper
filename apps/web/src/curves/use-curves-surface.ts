@@ -8,13 +8,20 @@ import type { CurvesBoard } from '@openshaper/board2/core';
 import type { BoardSurface } from '@openshaper/render3d/looks';
 import type { CurvesStore } from '@openshaper/store/curves';
 import { useEffect, useRef, useState } from 'react';
-import type { CurvesMesh } from '../workers/nurbs-curves';
+import type { CurvesCut, CurvesMesh } from '../workers/nurbs-curves';
 import { createCurvesDrawer, type CurvesDrawer, type SpawnCurvesWorker } from './drawer';
 import { timesOf, type DragTimes } from './timed-drag';
+
+/** A board cut across, and the board it is of. */
+export interface CutView extends CurvesCut {
+  readonly board: CurvesBoard;
+}
 
 export interface CurvesView {
   /** The last board that could be drawn. */
   readonly surface: BoardSurface | null;
+  /** It cut across, where that was asked for. */
+  readonly cut: CutView | null;
   /** Of the last board let go of: cm³, and its greatest width in cm. */
   readonly volume: number | null;
   readonly width: number | null;
@@ -28,6 +35,7 @@ export interface CurvesView {
 
 const NOTHING: CurvesView = {
   surface: null,
+  cut: null,
   volume: null,
   width: null,
   refused: null,
@@ -82,12 +90,15 @@ export function useCurvesSurface(
   store: CurvesStore,
   /** The look on screen paints by curvature. */
   curvature: boolean,
+  /** Where the drawing on screen cuts the board, 0 to 1, or null: it does not. */
+  cutAt: number | null,
   spawn: SpawnCurvesWorker,
 ): CurvesView {
   const [view, setView] = useState(NOTHING);
   // read when a board is sent: the last one let go of has its curvature already, whatever the look
-  const wanted = useRef(curvature);
-  wanted.current = curvature;
+  const wanted = useRef({ curvature, cutAt });
+  wanted.current = { curvature, cutAt };
+  const sendAgain = useRef(() => {});
   useEffect(() => {
     const show = (next: Partial<CurvesView>): void => setView((v) => ({ ...v, ...next }));
     let ages: number[] = [];
@@ -97,19 +108,34 @@ export function useCurvesSurface(
     let pause: ReturnType<typeof setTimeout> | undefined;
     const send = (check = false): void => {
       clearTimeout(pause);
-      drawer?.draw({ board, done: !editing, curvature: wanted.current, ...(check && { check }) });
+      const { curvature: painted, cutAt: at } = wanted.current;
+      drawer?.draw({
+        board,
+        done: !editing,
+        curvature: painted,
+        ...(check && { check }),
+        ...(at !== null && { cut: at }),
+      });
       // a step of a drag is not checked: a board that would go back on letting go is told of while it is held
       if (editing && !check) pause = setTimeout(() => send(true), STILL);
     };
     try {
       drawer = createCurvesDrawer(
         spawn,
-        ({ step, since, mesh, refused, volume }) => {
+        ({ step, since, mesh, refused, volume, cut }) => {
           const surface = mesh && surfaceFrom(mesh, centre);
+          // the answer may come when the drawing that shows it is gone
+          const seen = cut &&
+            wanted.current.cutAt !== null && { cut: { ...cut, board: step.board } };
           if (!step.done) {
             // the answer to a check may come when the hand has moved on
             if (step.check && (step.board !== board || !editing)) return;
-            show({ refused, ...(surface && { surface }), ...(volume !== null && { volume }) });
+            show({
+              refused,
+              ...seen,
+              ...(surface && { surface }),
+              ...(volume !== null && { volume }),
+            });
             if (surface && !step.check)
               requestAnimationFrame(() => ages.push(performance.now() - since));
             return;
@@ -118,6 +144,7 @@ export function useCurvesSurface(
           ages = [];
           show({
             refused: null,
+            ...seen,
             ...(mesh && { surface, volume, width: widthOf(mesh) }),
             ...(times && { times }),
           });
@@ -139,11 +166,22 @@ export function useCurvesSurface(
       send();
     });
     send();
+    sendAgain.current = send;
     return () => {
+      sendAgain.current = () => {};
       stop();
       clearTimeout(pause);
       drawer?.close();
     };
   }, [store, spawn]);
+  // the board stays: the worker knows it and only cuts it again. Nothing is kept of a cut that no drawing shows: the
+  // board may be another when the next one does
+  const cutBefore = useRef(cutAt);
+  useEffect(() => {
+    if (cutBefore.current === cutAt) return;
+    cutBefore.current = cutAt;
+    if (cutAt !== null) sendAgain.current();
+    else setView((v) => ({ ...v, cut: null }));
+  }, [cutAt]);
   return view;
 }

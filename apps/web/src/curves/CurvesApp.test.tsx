@@ -3,12 +3,14 @@
 import type { SurfaceViewProps } from '@openshaper/render3d/surface-view';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { draw } from '../workers/nurbs-curves';
+import { createDraw } from '../workers/nurbs-curves';
 import { STEPS } from '../workspace/step-list';
+import { placeOf } from './board-points';
 import { CurvesApp } from './CurvesApp';
 import type { SpawnCurvesWorker } from './drawer';
 import { readCurve, STARTERS } from './engine';
 import { outlineBounds } from './outline-view';
+import { cutBounds, cutPoints, type CutPart } from './section-view';
 import { sideBounds } from './side-view';
 import { fitToBounds, worldToScreen } from '@openshaper/render2d/viewport';
 
@@ -20,10 +22,13 @@ vi.mock('@openshaper/render3d/surface-view', () => ({
   },
 }));
 
-const spawn: SpawnCurvesWorker = ({ onDrawn }) => ({
-  post: (step) => void setTimeout(() => act(() => onDrawn(draw(step)))),
-  close: () => {},
-});
+const spawn: SpawnCurvesWorker = ({ onDrawn }) => {
+  const draw = createDraw();
+  return {
+    post: (step) => void setTimeout(() => act(() => onDrawn(draw(step)))),
+    close: () => {},
+  };
+};
 
 const { board } = STARTERS[0]!;
 // what `useElementSize` gives where there is no layout, and the drawing's own margin
@@ -336,6 +341,209 @@ it('adds a point where the line is double-clicked, and none beside it', async ()
   expect(field('From the tail')).toBeCloseTo(share * board.length * 10, 0);
 });
 
+/** The screen at a step that cuts the board across, with the board cut in the middle. */
+async function openCut(step: 'Deck' | 'Rails') {
+  await openOutline();
+  goTo(step);
+  await waitFor(() => expect(cutSize()).toContain('from the tail'));
+}
+const cutSize = () => screen.getByTestId('cut-size').textContent;
+/** Pulls a point of the first board's cut in the middle by so much, cm: the deck's line, or the rail's point. */
+const pullCut = (part: CutPart, i: number, out: number, up: number) => {
+  const cut = { ...createDraw()({ board, done: false, cut: 0.5 }).cut!, board };
+  const fit = fitToBounds(cutBounds(cut, part), 600, 200, 36);
+  const from = placeOf(board, cutPoints(cut, part)[i]!);
+  const to = (share: number) => {
+    const p = worldToScreen(fit, { x: from.x + share * out, y: from.y + share * up });
+    return { ...pointer, clientX: p.x, clientY: p.y };
+  };
+  const canvas = screen.getByTestId('section-view');
+  fireEvent.pointerDown(canvas, to(0));
+  fireEvent.pointerMove(canvas, to(0.5));
+  fireEvent.pointerMove(canvas, to(1));
+  return () => fireEvent.pointerUp(canvas, to(1));
+};
+/** A place on the small outline beside the cut, by its share of the length: it stands 200 px high with a margin of 14. */
+const onPlan = (share: number, clientX = 14) => ({
+  ...pointer,
+  clientX,
+  clientY: 100 + (0.5 - share) * 172,
+});
+const slideTo = (share: number) => {
+  const plan = screen.getByTestId('cut-plan');
+  fireEvent.pointerDown(plan, onPlan(share));
+  fireEvent.pointerUp(plan, onPlan(share));
+};
+const cutFromTail = () => Number(screen.getByTestId('cut-line').getAttribute('aria-valuenow'));
+
+it('puts a usual deck on, pulls a point of the cut, and takes its number', async () => {
+  await openCut('Deck');
+  const deck = (id: string) => screen.getByTestId(`curves-deck-${id}`).getAttribute('aria-pressed');
+  const note = () => screen.getByTestId('curves-deck-note').textContent;
+  expect(cutSize()).toBe('901.7 mm from the tail: 489.0 mm wide, 62.0 mm thick');
+  expect([deck('medium'), note()!.includes('Not at')]).toEqual(['true', false]);
+  // the board is marked in 3D where it is cut
+  expect(seen.at(-1)!.mark).toBeTruthy();
+  fireEvent.click(screen.getByTestId('curves-deck-domed'));
+  expect(deck('domed')).toBe('true');
+  await waitFor(() => expect(numbers()).not.toContain('29.3L'));
+  fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
+  await waitFor(() => expect(numbers()).toContain('29.3L'));
+
+  const release = pullCut('deck', 1, 0, 0.5);
+  release();
+  // the point chosen by the drag has opened Fine tune: a deck that fell 13.6 mm there falls 5 mm less
+  await waitFor(() => expect(field('Three quarters out')).toBeCloseTo(8.6, 1));
+  expect(field('Half way out')).toBeCloseTo(4.3, 1);
+  expect([deck('medium'), note()!.includes('Not at')]).toEqual(['true', true]);
+  type('Three quarters out', '12');
+  expect(field('Three quarters out')).toBe(12);
+  // the same all along the board, which has one shape from tail to nose
+  slideTo(0.2);
+  await waitFor(() => expect(cutFromTail()).toBe(36));
+  expect(field('Cut, from the tail')).toBeCloseTo(360.7, 1);
+  expect(field('Three quarters out') / field('Half way out')).toBeCloseTo(12 / 4.34, 1);
+  fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
+  expect(note()).not.toContain('Not at');
+  expect(undoOff()).toBe(true);
+});
+
+it('gives a place of the deck its own shape, and takes it away again', async () => {
+  await openCut('Deck');
+  fireEvent.click(screen.getByRole('button', { name: 'Fine tune' }));
+  type('Cut, from the tail', '600');
+  fireEvent.click(screen.getByRole('button', { name: 'Give this place its own shape' }));
+  type('Beside the rail', '10');
+  expect(field('Beside the rail')).toBe(10);
+  // half way to the nose it is half gone, and the nose keeps its own
+  type('Cut, from the tail', '1200');
+  const between = field('Beside the rail');
+  type('Cut, from the tail', '1793');
+  const nose = field('Beside the rail');
+  slideTo(600 / 1803.4);
+  expect(field('Cut, from the tail')).toBeCloseTo(600, 6);
+  fireEvent.click(screen.getByRole('button', { name: 'Delete the shape of this place' }));
+  expect(field('Beside the rail')).toBeGreaterThan(15);
+  type('Cut, from the tail', '1200');
+  expect(field('Beside the rail')).toBeGreaterThan(between + 2);
+  type('Cut, from the tail', '1793');
+  expect(field('Beside the rail')).toBeCloseTo(nose, 0);
+});
+
+it('puts usual rails on, sets how hard their edge is, and where it fades by its handle', async () => {
+  await openCut('Rails');
+  const rails = (id: string) =>
+    screen.getByTestId(`curves-rails-${id}`).getAttribute('aria-pressed');
+  const hardness = () => screen.getByRole<HTMLInputElement>('slider', { name: 'Hard edge' });
+  expect([rails('60-40-hard'), hardness().value]).toEqual(['true', '100']);
+  fireEvent.click(screen.getByTestId('curves-rails-60-40-soft'));
+  expect([rails('60-40-soft'), hardness().value]).toEqual(['true', '0']);
+  expect(screen.queryByTestId('edge-fade')).toBeNull();
+  expect(screen.queryByLabelText('Fully hard to')).toBeNull();
+  // half as hard is a hard tail, and not at its usual numbers; a slide of the slider is one step
+  fireEvent.pointerDown(hardness());
+  for (const value of ['20', '40', '50']) fireEvent.change(hardness(), { target: { value } });
+  fireEvent.pointerUp(hardness());
+  expect(rails('60-40-hard')).toBe('true');
+  expect(screen.getByTestId('curves-rails-note').textContent).toContain('Not at');
+  fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
+  expect(hardness().value).toBe('0');
+  fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
+  expect(rails('60-40-hard')).toBe('true');
+
+  expect([field('Fully hard to'), field('Gone by')]).toEqual([400, 550]);
+  const fade = screen.getByTestId('edge-fade');
+  const at = {
+    ...pointer,
+    clientX: parseFloat(fade.style.left),
+    clientY: parseFloat(fade.style.top),
+  };
+  const plan = screen.getByTestId('cut-plan');
+  fireEvent.pointerDown(plan, at);
+  // 10 cm nearer the tail
+  fireEvent.pointerMove(plan, { ...at, clientY: at.clientY + (10 / board.length) * 172 });
+  fireEvent.pointerUp(plan, at);
+  expect(field('Fully hard to')).toBeCloseTo(300, 0);
+  expect(field('Gone by')).toBe(550);
+  // the cut stayed where it was, and slid nearer the tail it shows the edge's corner
+  expect(cutFromTail()).toBe(90);
+  const corner = () => screen.getByTestId('edge-corner').textContent;
+  expect(corner()).toContain('Slide the cut nearer the tail');
+  slideTo(0.1);
+  await waitFor(() => expect(corner()).toMatch(/turns 5\d°/));
+  fireEvent.keyDown(fade, { key: 'ArrowUp' });
+  fireEvent.keyDown(fade, { key: 'ArrowUp' });
+  fireEvent.keyUp(fade, { key: 'ArrowUp' });
+  expect(field('Fully hard to')).toBeCloseTo(301, 0);
+  fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
+  expect(undoOff()).toBe(true);
+});
+
+it('shapes the rail by the three points of its cut and by typing, and a chosen point goes with the cut', async () => {
+  await openCut('Rails');
+  pullCut('rail', 1, 0, 0.5)();
+  const apex = () => screen.getByLabelText<HTMLInputElement>('Widest point').value;
+  await waitFor(() => expect(apex()).not.toBe('60/40'));
+  type('Widest point', '50/50');
+  expect(apex()).toBe('50/50');
+  pullCut('rail', 0, -0.6, 0)();
+  await waitFor(() => expect(field('Rail on the deck')).toBeCloseTo(28, 0));
+  type('Tuck', '20');
+  type('Fullness underneath', '60');
+  expect([field('Tuck'), field('Fullness underneath')]).toEqual([20, 60]);
+  type('Fullness on the deck', 'round');
+  expect(field('Fullness on the deck')).toBe(50);
+
+  // the point chosen last is the rail's on the deck: the cut slid, the arrow keys move it there
+  const line = screen.getByTestId('cut-line');
+  for (let i = 0; i < 2; i++) fireEvent.keyDown(line, { key: 'ArrowUp', shiftKey: true });
+  await waitFor(() => expect(cutSize()).toContain('1101.7 mm from the tail'));
+  const was = field('Rail on the deck');
+  fireEvent.keyDown(window, { key: 'ArrowLeft' });
+  fireEvent.keyDown(window, { key: 'ArrowLeft' });
+  fireEvent.keyUp(window, { key: 'ArrowLeft' });
+  expect(field('Rail on the deck')).toBeCloseTo(was + 1, 0);
+  fireEvent.keyDown(window, { key: 'Delete' });
+  expect(field('Rail on the deck')).toBeCloseTo(was + 1, 0);
+});
+
+it('says how much of a rail there is room for near an end of the board', async () => {
+  await openCut('Rails');
+  fireEvent.click(screen.getByRole('button', { name: 'Fine tune' }));
+  expect(screen.queryByTestId('rail-room')).toBeNull();
+  slideTo(0.99);
+  await waitFor(() =>
+    expect(screen.getByTestId('rail-room').textContent).toMatch(
+      /room for \d\.\d mm of the rail on the deck/,
+    ),
+  );
+});
+
+it('goes to the step that shapes a part of the board that is tapped in 3D, cut where it was tapped', async () => {
+  await openOutline();
+  expect(seen.at(-1)!.mark).toBeNull();
+  const tap = (patch: 'deck' | 'bottom' | 'rail' | 'tailEdge') =>
+    act(() => seen.at(-1)!.onPatchPick!({ patch, side: 'plus', x: 60, y: 5 }));
+  const on = () =>
+    screen.getAllByRole('button').find((b) => b.getAttribute('aria-current') === 'step')!
+      .textContent;
+  tap('deck');
+  expect([on(), cutFromTail()]).toEqual(['Deck', 60]);
+  await waitFor(() => expect(cutSize()).toContain('600.0 mm from the tail'));
+  tap('rail');
+  expect(on()).toBe('Rails');
+  // there is no editor of the bottom yet, and nothing is beside the board
+  tap('bottom');
+  act(() => seen.at(-1)!.onPatchPick!(null));
+  expect(on()).toBe('Rails');
+  tap('tailEdge');
+  expect(on()).toBe('Outline and tail');
+  expect(seen.at(-1)!.mark).toBeNull();
+  expect(undoOff()).toBe(true);
+});
+
 it('stores nothing', async () => {
   await open();
   drag('rocker', 0, 2)();
@@ -355,6 +563,13 @@ it('is for looking at on a phone', async () => {
   pullOut(widest, 2)();
   goTo('Rocker and foil');
   drag('rocker', 0, 2)();
+  // the board can be cut anywhere and is not shaped there
+  goTo('Rails');
+  await waitFor(() => expect(cutSize()).toContain('from the tail'));
+  pullCut('rail', 1, 0, 0.5)();
+  slideTo(0.1);
+  await waitFor(() => expect(cutSize()).toContain('180.3 mm from the tail'));
+  expect(screen.queryByTestId('edge-fade')).toBeNull();
   expect(top()).toBe(was);
   expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull();
 });

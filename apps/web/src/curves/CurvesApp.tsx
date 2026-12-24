@@ -1,13 +1,15 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 /**
- * The new engine's screen (`/app?engine=curves`, docs/design/core-design.md, 5): a step's drawing, the outline from above
- * or the rocker and the deck's centre line from the side, under the board in 3D. Its document is the board of curves itself; it
- * starts from one of the five starting boards and is not saved anywhere, and the person's own board is never read.
+ * The new engine's screen (`/app?engine=curves`, docs/design/core-design.md, 5): a step's drawing, the outline from above,
+ * the rocker and the deck's centre line from the side, or the board cut across for its deck and its rails, under the board
+ * in 3D. Its document is the board of curves itself; it starts from one of the starting boards and is not saved anywhere,
+ * and the person's own board is never read.
  *
  * The layout is the workspace's: the steps, the board over its drawing, and one panel. The steps that have no editor on
  * this engine yet are listed and off.
  */
 import type { ExactAnalysisMode, SurfaceAnalysis } from '@openshaper/render3d/looks';
+import type { PatchName, PatchPick } from '@openshaper/render3d/patches';
 import { surfaceStatus } from '@openshaper/render3d/looks';
 import type { SurfaceViewHandle } from '@openshaper/render3d/surface-view';
 import type { OutlineSpot } from '@openshaper/board2/core/outline-reader';
@@ -40,17 +42,23 @@ import {
   canRemove,
   countOf,
   movePoint,
+  onSide,
   placeOf,
   removePoint,
+  samePoint,
   type BoardPoint,
 } from './board-points';
+import { DeckPanel } from './DeckPanel';
 import { spawnCurvesWorker, type SpawnCurvesWorker } from './drawer';
 import { READER, STARTERS } from './engine';
 import { OutlinePanel } from './OutlinePanel';
 import { OutlineView } from './OutlineView';
 import { nudgeStep } from './panel-parts';
 import { PaneHeader, ToolPanel } from './parts';
+import { RailsPanel } from './RailsPanel';
 import { RockerPanel } from './RockerPanel';
+import { cutPoints, slideCut, tapeOf, type CutPart } from './section-view';
+import { SectionView } from './SectionView';
 import { sideBounds, type SideCurve } from './side-view';
 import { SideView } from './SideView';
 import { timeThisComputer, type DragTimes } from './timed-drag';
@@ -75,11 +83,14 @@ const Board = memo(function Board({
   view,
   settings,
   units,
+  onPick,
 }: {
   store: CurvesStore;
   view: CurvesView;
   settings: LookSettings;
   units: LengthUnit;
+  /** A part of the board was tapped. */
+  onPick: (pick: PatchPick | null) => void;
 }) {
   const scene = useRef<SurfaceViewHandle>(null);
   // the menu offers no other
@@ -92,6 +103,7 @@ const Board = memo(function Board({
     const y = 2 * Math.max(...board.outline.points.map((p) => p.out));
     return { name, x: board.length, y, z: maxY };
   }, [store, name]);
+  const mark = useMemo(() => view.cut && tapeOf(view.cut), [view.cut]);
   return (
     <div className="relative h-full" data-testid="curves-3d" data-drawn={view.surface !== null}>
       <Suspense fallback={null}>
@@ -103,6 +115,8 @@ const Board = memo(function Board({
           material={settings.material}
           color={settings.color}
           analysis={analysis}
+          onPatchPick={onPick}
+          mark={mark}
         />
       </Suspense>
       {!view.surface && (
@@ -134,15 +148,48 @@ const HERE = STEPS.filter((s) => s.id !== 'tail').map((s) =>
   s.id === 'outline' ? { ...s, label: 'Outline and tail' } : s,
 );
 /** The steps that have an editor on this engine. */
-type EditorId = Extract<StepId, 'outline' | 'rocker'>;
-const EDITORS: Readonly<Record<EditorId, { readonly title: string; readonly hint: string }>> = {
+type EditorId = Extract<StepId, 'outline' | 'rocker' | 'deck' | 'rails'>;
+interface Editor {
+  readonly title: string;
+  readonly hint: string;
+  /** Which way round the board is on its drawing. */
+  readonly way: string;
+  /** It works on the board cut across, and on this part of it. */
+  readonly part?: CutPart;
+}
+const [TAIL_LEFT, NOSE_UP] = ['Tail on the left', 'Nose up'] as const;
+const EDITORS: Readonly<Record<EditorId, Editor>> = {
   outline: {
     title: 'Outline and tail',
     hint: 'Drag a point, or double-click the blue line to add one.',
+    way: TAIL_LEFT,
   },
-  rocker: { title: 'Rocker and foil', hint: 'Drag a point, or double-click a line to add one.' },
+  rocker: {
+    title: 'Rocker and foil',
+    hint: 'Drag a point, or double-click a line to add one.',
+    way: TAIL_LEFT,
+  },
+  deck: {
+    title: 'Deck',
+    hint: 'Slide the orange line to where you want to look, then drag a point.',
+    way: NOSE_UP,
+    part: 'deck',
+  },
+  rails: {
+    title: 'Rails',
+    hint: 'Slide the orange line to where you want to look, then drag a point.',
+    way: NOSE_UP,
+    part: 'rail',
+  },
 };
 const isEditor = (id: StepId): id is EditorId => id in EDITORS;
+/** The step that shapes a part of the board that is tapped in 3D. */
+const SHAPED_AT: Readonly<Partial<Record<PatchName, EditorId>>> = {
+  deck: 'deck',
+  rail: 'rails',
+  tailEdge: 'outline',
+  corner: 'outline',
+};
 
 /** The steps of a board, in the order it is shaped: the ones that have an editor here, and the ones to come. */
 function Steps({ step, onStep }: { step: EditorId; onStep: (id: EditorId) => void }) {
@@ -258,7 +305,22 @@ export function CurvesApp({ spawn = spawnCurvesWorker }: CurvesAppProps) {
   // a point is known by its number, so it is chosen only while the curves have as many as when it was
   const [pick, setPick] = useState<{ point: BoardPoint; of: number } | null>(null);
   const count = useStore(store, (s) => pick && countOf(s.board, pick.point));
-  const chosen = pick && pick.of === count ? pick.point : null;
+  // where the board is cut, 0 to 1: the same for every step that cuts it
+  const [cutAt, setCutAt] = useState(0.5);
+  const { part = null } = EDITORS[step];
+  const viewOnly = useViewOnlyLayout();
+  const isDesktop = useIsDesktop();
+  const view = useCurvesSurface(store, BY_CURVATURE.has(settings.analysis), part && cutAt, spawn);
+  const { cut } = view;
+  const known = pick && pick.of === count ? pick.point : null;
+  // a point of a cut goes where the cut goes
+  const chosen = useMemo(
+    () =>
+      known?.curve === 'cut'
+        ? ((cut && part && cutPoints(cut, part).find((p) => samePoint(p, known))) ?? null)
+        : known,
+    [known, cut, part],
+  );
   const choose = useCallback(
     (point: BoardPoint | null) =>
       setPick(point && { point, of: countOf(store.getState().board, point) }),
@@ -291,9 +353,17 @@ export function CurvesApp({ spawn = spawnCurvesWorker }: CurvesAppProps) {
     setStep(id);
     setPick(null);
   }, []);
-  const viewOnly = useViewOnlyLayout();
-  const isDesktop = useIsDesktop();
-  const view = useCurvesSurface(store, BY_CURVATURE.has(settings.analysis), spawn);
+  const tapped = useCallback(
+    (at: PatchPick | null) => {
+      const to = at && SHAPED_AT[at.patch];
+      if (!to) return;
+      goTo(to);
+      const { board } = store.getState();
+      const shaped = EDITORS[to].part;
+      if (shaped) setCutAt(slideCut(board, shaped, at.x / board.length));
+    },
+    [store, goTo],
+  );
   const name = useStore(store, (s) => s.name);
   const refusal = useStore(store, (s) => s.refusal);
   const canUndo = useStore(store, (s) => s.past.length > 0);
@@ -375,7 +445,7 @@ export function CurvesApp({ spawn = spawnCurvesWorker }: CurvesAppProps) {
     <Panel className="flex h-full min-h-0 flex-col">
       <PaneHeader title={EDITORS[step].title}>
         <span className="truncate text-xs text-muted-foreground">
-          {viewOnly ? 'Tail on the left' : `${EDITORS[step].hint} Tail on the left.`}
+          {viewOnly ? EDITORS[step].way : `${EDITORS[step].hint} ${EDITORS[step].way}.`}
         </span>
         {!isDesktop && (
           <div role="group" aria-label="Design steps" className="flex shrink-0 gap-1">
@@ -396,7 +466,19 @@ export function CurvesApp({ spawn = spawnCurvesWorker }: CurvesAppProps) {
         )}
       </PaneHeader>
       <PanelBody className="relative min-h-0 flex-1 p-0">
-        {step === 'outline' ? (
+        {part ? (
+          <SectionView
+            store={store}
+            units={units}
+            editable={!viewOnly}
+            part={part}
+            cut={cut}
+            at={cutAt}
+            chosen={chosen}
+            onCut={setCutAt}
+            onChoose={choose}
+          />
+        ) : step === 'outline' ? (
           <OutlineView
             store={store}
             units={units}
@@ -411,7 +493,7 @@ export function CurvesApp({ spawn = spawnCurvesWorker }: CurvesAppProps) {
             store={store}
             units={units}
             editable={!viewOnly}
-            chosen={chosen}
+            chosen={onSide(chosen)}
             comb={comb ? (chosen?.curve === 'deck' ? 'deck' : 'rocker') : null}
             onChoose={choose}
             onAdd={add}
@@ -496,7 +578,13 @@ export function CurvesApp({ spawn = spawnCurvesWorker }: CurvesAppProps) {
                 />
               </PaneHeader>
               <PanelBody className="min-h-0 flex-1 p-0">
-                <Board store={store} view={view} settings={settings} units={units} />
+                <Board
+                  store={store}
+                  view={view}
+                  settings={settings}
+                  units={units}
+                  onPick={tapped}
+                />
               </PanelBody>
             </Panel>
           }
@@ -505,7 +593,39 @@ export function CurvesApp({ spawn = spawnCurvesWorker }: CurvesAppProps) {
         {!viewOnly && (
           <aside aria-label="Board panels" className="flex min-h-0 w-72 shrink-0 flex-col">
             <ToolPanel title={EDITORS[step].title}>
-              {step === 'outline' ? (
+              {step === 'deck' ? (
+                <>
+                  <DeckPanel
+                    store={store}
+                    view={view}
+                    chosen={chosen}
+                    units={units}
+                    at={cutAt}
+                    onCut={setCutAt}
+                  />
+                  <p className="text-xs text-muted-foreground">
+                    The drawing is the board cut across at the orange line. Pull a point to raise or
+                    lower the deck. The thickness in the middle is set in Rocker and foil.
+                  </p>
+                </>
+              ) : step === 'rails' ? (
+                <>
+                  <RailsPanel
+                    store={store}
+                    view={view}
+                    chosen={chosen}
+                    units={units}
+                    at={cutAt}
+                    onCut={setCutAt}
+                  />
+                  <p className="text-xs text-muted-foreground">
+                    The drawing is the rail at the orange line. Pull the top point for where it
+                    begins on the deck, the outer one for its widest point, the lower one for the
+                    tuck. The heavy line on the small outline is the hard edge: pull its two handles
+                    to fade it sooner or later.
+                  </p>
+                </>
+              ) : step === 'outline' ? (
                 <>
                   <OutlinePanel
                     store={store}
@@ -527,7 +647,7 @@ export function CurvesApp({ spawn = spawnCurvesWorker }: CurvesAppProps) {
                   <RockerPanel
                     store={store}
                     view={view}
-                    chosen={chosen?.curve === 'outline' ? null : chosen}
+                    chosen={onSide(chosen)}
                     comb={comb}
                     units={units}
                     onAdd={add}

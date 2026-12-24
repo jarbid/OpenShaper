@@ -6,6 +6,7 @@
  */
 import { OrbitControls } from '@react-three/drei';
 import { Canvas, useThree } from '@react-three/fiber';
+import { BufferAttribute, BufferGeometry, DoubleSide } from 'three';
 import {
   useEffect,
   useImperativeHandle,
@@ -44,6 +45,12 @@ export interface SurfaceViewHandle {
   turnOver(): void;
 }
 
+/** A strip laid on the board to mark a place on it: triangles in board coordinates, cm. */
+export interface SurfaceMark {
+  readonly positions: Float32Array;
+  readonly indices: Uint32Array;
+}
+
 export interface SurfaceViewProps {
   /** Null while there is none: the room is empty. */
   surface: BoardSurface | null;
@@ -57,10 +64,15 @@ export interface SurfaceViewProps {
   patchSelection?: PatchSelection | null;
   /** A tap on the board in the Patches look: the part under it, or null beside the board. */
   onPatchPick?: (pick: PatchPick | null) => void;
+  /** Where on the board the person is at work, over every look. */
+  mark?: SurfaceMark | null;
   ref?: Ref<SurfaceViewHandle>;
 }
 
 const NO_ZONES: RailZones = { plus: [], minus: [] };
+const MARK_COLOR = '#F97316';
+/** The mark is not there to be tapped: it takes no ray. */
+const noRaycast = (): void => undefined;
 /** A tap this near the pane's bottom right corner is the cube's. */
 const CUBE_CORNER = 2 * CUBE_MARGIN;
 /** The camera stands this many board lengths off: far enough that no part of a turned board is behind it. */
@@ -112,6 +124,21 @@ function Camera({ box, handle }: { box: BoxSize; handle: Ref<SurfaceViewHandle> 
   );
 }
 
+function Mark({ mark }: { mark: SurfaceMark }) {
+  const geometry = useMemo(() => {
+    const g = new BufferGeometry();
+    g.setAttribute('position', new BufferAttribute(mark.positions, 3));
+    g.setIndex(new BufferAttribute(mark.indices, 1));
+    return g;
+  }, [mark]);
+  useEffect(() => () => geometry.dispose(), [geometry]);
+  return (
+    <mesh geometry={geometry} raycast={noRaycast}>
+      <meshBasicMaterial color={MARK_COLOR} side={DoubleSide} />
+    </mesh>
+  );
+}
+
 function Surface({
   surface,
   analysis,
@@ -120,6 +147,7 @@ function Surface({
   railZones,
   patchSelection,
   onPatchPick,
+  mark,
 }: Omit<SurfaceViewProps, 'surface' | 'box' | 'lighting' | 'ref'> & { surface: BoardSurface }) {
   const geometry = useMemo(() => surfaceGeometry(surface.mesh, surface.patch), [surface]);
   useEffect(() => () => geometry.dispose(), [geometry]);
@@ -148,7 +176,12 @@ function Surface({
         <SurfaceMaterial preset={material} color={color} wireframe={false} />
       </mesh>
     );
-  return <group position={[-x, -y, -z]}>{body}</group>;
+  return (
+    <group position={[-x, -y, -z]}>
+      {body}
+      {mark && <Mark mark={mark} />}
+    </group>
+  );
 }
 
 export function SurfaceView({ surface, box, lighting, ref, ...look }: SurfaceViewProps) {

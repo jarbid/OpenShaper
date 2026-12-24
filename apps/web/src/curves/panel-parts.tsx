@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 /** What the panels of the new screen's steps have in common. */
 import type { CurvesStore } from '@openshaper/store/curves';
-import { useMemo } from 'react';
+import { useMemo, type ReactNode } from 'react';
 import { NumField, type EditGroup } from '../components/num-field';
 import {
   cmToUnitNumber,
@@ -27,6 +27,16 @@ export const useEditGroup = (store: CurvesStore): EditGroup =>
     [store],
   );
 
+/** A number's field with its name before it. */
+export function Named({ name, children }: { name: string; children: ReactNode }) {
+  return (
+    <div className="flex items-center justify-between gap-2 text-sm">
+      <span>{name}</span>
+      {children}
+    </div>
+  );
+}
+
 /** A length with its name before it, to type or to step with the arrow keys. */
 export function Length({
   name,
@@ -42,8 +52,7 @@ export function Length({
   onSet: (cm: number) => void;
 }) {
   return (
-    <div className="flex items-center justify-between gap-2 text-sm">
-      <span>{name}</span>
+    <Named name={name}>
       <NumField
         label={name}
         shown={cmToUnitNumber(value, units).toFixed(unitDecimals(units))}
@@ -53,7 +62,40 @@ export function Length({
         onCommit={onSet}
         onStep={(dir, big) => onSet(value + dir * nudgeStep(units, big))}
       />
-    </div>
+    </Named>
+  );
+}
+
+/** One arrow key's step of a share: a hundredth, or five of them. */
+export const shareStep = (dir: -1 | 1, big: boolean): number => (dir * (big ? 5 : 1)) / 100;
+
+/** A share of something with its name before it, in hundredths. */
+export function Share({
+  name,
+  value,
+  edit,
+  onSet,
+}: {
+  name: string;
+  value: number;
+  edit: EditGroup;
+  onSet: (share: number) => void;
+}) {
+  return (
+    <Named name={name}>
+      <NumField
+        label={name}
+        shown={(100 * value).toFixed(0)}
+        parse={(t) => {
+          const n = Number(t.replace(',', '.').replace('%', ''));
+          return t.trim() !== '' && Number.isFinite(n) ? n / 100 : null;
+        }}
+        suffix="%"
+        edit={edit}
+        onCommit={onSet}
+        onStep={(dir, big) => onSet(value + shareStep(dir, big))}
+      />
+    </Named>
   );
 }
 

@@ -111,7 +111,7 @@ export interface SideScene {
   readonly vp: Viewport;
   readonly width: number;
   readonly height: number;
-  readonly chosen: { readonly curve: string; readonly i: number } | null;
+  readonly chosen: SidePoint | null;
   readonly units: LengthUnit;
   /** The points are drawn: the board can be edited here. */
   readonly editable: boolean;

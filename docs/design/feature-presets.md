@@ -145,11 +145,20 @@ Places are to the back of the fin, from the tail tips. `k` is the board's length
 - **How far the bottom stays flat:** 95 to 97 % of the half width on shortboards, which is a tuck of about 1 cm; 80 to 95 % on longboards, a tuck of 1.5 to 6 cm (M). Greenlight's true 50/50 has its mark 1½ in in, which is our 3.6 cm.
 - **Hard edges:** the owner's rule of 2026-12-23, hard from the tail to the front fins, faded over 15 cm (`engine-requirements.md` 1). Forum shapers agree in outline and differ in length: hard behind the fins and soft 3 to 6 in ahead ([34201](https://swaylocks.com/t/tail-rail-hard-v-soft/34201)), or sharp for 16 in ([12613](https://swaylocks.com/t/12613)).
 - **"60/40, hard in the tail" is by far the most common label** on the drawings (M).
-- **Where the hard edge ends** is worked out from the fins when a set is chosen. Move the fins afterwards and the list says the rails are not at the usual numbers; choose the set again to bring the edge along. It will follow the fins by itself once hard edges are part of the new engine (step C2 of `core-design.md`).
+- **Where the hard edge ends** is worked out from the fins when a set is chosen. Move the fins afterwards and the list says the rails are not at the usual numbers; choose the set again to bring the edge along. It will follow the fins by itself once the new engine has fins.
 - **What a board's rails read as** goes by how high the widest point is in the middle of the board, and by whether the tail third has a hard edge: below 0.31 of the rail's height is a down rail, below 0.45 a 60/40, above it a 50/50, or boxy when it is that full (O: halfway between the rails of the list).
 - "Down" is a low, full rail with its widest point near the bottom. "Boxy" has a tall wall and little curve.
 
-**Not built yet:** "pinched" rails as a preset, because how thin a rail is comes from the deck: pick a domed deck. The new engine draws the soft presets only, until it has hard edges (step C2 of `core-design.md`).
+**On the new engine** a rail is five numbers, given at four places: the tail, the front fins (a fifth of the length), the middle and the nose. The widths are cm; the fullness goes from 0 to 1, and the widest point is a share of the way up the rail. In the middle each is the rail of the table above. **An edge is only sharp where the bottom does not roll up before it,** so a hard tail keeps its tuck narrow as far as the front fins: 50 to 65° there on the six starting boards as they open, against 24 to 32 when the tuck widened evenly from the tail to the middle (M). The numbers between are ours, chosen so that each goes evenly from one rail to the next (O). `packages/store/src/curves/rail-numbers.ts` holds them all; a hard tail and the soft one, 60/40:
+
+| 60/40, hard and soft | Width on the deck | Tuck under the board | Fullness, deck and under | Widest point |
+| -------------------- | ----------------- | -------------------- | ------------------------ | ------------ |
+| Tail                 | 1.2 and 1.2       | 0.2 and 0.8          | .55, .6 and .5, .45      | .35 and .4   |
+| Front fins           | 1.8 and 1.8       | 0.4 and 1.05         | .52, .55 and .5, .45     | .37 and .4   |
+| Middle               | 2.2               | 1.2                  | .5, .45                  | .4           |
+| Nose                 | 1.2               | 0.8                  | .5, .45                  | .4           |
+
+**Not built yet:** "pinched" rails as a preset, because how thin a rail is comes from the deck: pick a domed deck.
 
 ## 8. Deck
 
