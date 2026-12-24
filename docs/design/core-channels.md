@@ -187,13 +187,13 @@ Everything else is as `panelOn` does it: a square system through exact values, t
 
 What assumption 3 allows, from the rails measured at the six starting boards' tails (M for α, the rest by the formula):
 
-| The channel leaves through                               | α         | θ        | Steepest side allowed |
-| -------------------------------------------------------- | --------- | -------- | --------------------- |
-| A square or squash tail's block                          | 67 to 71  | 90       | any                   |
-| The rail in front of a squash's corner                   | 52 to 58  | 12 to 35 | 53 to 57              |
-| The side of a round tail                                 | 64 to 71  | about 45 | 71                    |
-| The wall of a fish's notch                               | 68 to 75  | about 45 | 74                    |
-| The same with an edge of its own (`core-notch-edges.md`) | nearly 90 | about 45 | any                   |
+| The channel leaves through                               | α        | θ        | Steepest side allowed |
+| -------------------------------------------------------- | -------- | -------- | --------------------- |
+| A square or squash tail's block                          | 67 to 71 | 90       | any                   |
+| The rail in front of a squash's corner                   | 52 to 58 | 12 to 35 | 53 to 57              |
+| The side of a round tail                                 | 64 to 71 | about 45 | 71                    |
+| The wall of a fish's notch                               | 68 to 75 | about 45 | 74                    |
+| The same with an edge of its own (`core-notch-edges.md`) | 74 to 83 | about 45 | 78                    |
 
 | Side of the channel, 2.4 wide       | 5 mm deep | Half an inch deep |
 | ----------------------------------- | --------- | ----------------- |
