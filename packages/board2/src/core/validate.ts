@@ -13,6 +13,7 @@ import type {
   CrossLine,
   CurvePoints,
   CurvesBoard,
+  FinSet,
   HardEdge,
   OutlineCurve,
   RailCurves,
@@ -160,6 +161,27 @@ function checkEdges(edges: readonly HardEdge[], length: number): void {
   }
 }
 
+/** The most a fin turns or leans, degrees: a splayed keel stands at about half of it. */
+const MOST_TURN = 45;
+
+/** The fins: each on the board, with a size and an angle a fin can have. */
+function checkFins({ fins }: FinSet, length: number): void {
+  fins.forEach(({ where, at, inset, base, depth, sweep, toe, cant }, k) => {
+    const wrong = (message: string): Refused =>
+      new Refused('fins', `Fin ${k + 1} ${message}`, Number.isFinite(at) ? at * length : undefined);
+    if (![at, inset, base, depth, sweep, toe, cant].every(Number.isFinite))
+      throw wrong('has a number that is missing.');
+    if (!(base > 0 && depth > 0)) throw wrong('has no size.');
+    if (!(at >= 0 && at * length + base <= length)) throw wrong('is not on the board.');
+    if (where === 'centre' ? inset !== 0 : !(inset >= 0))
+      throw wrong(
+        'is off its place. A centre fin is on the stringer, the others inside the outline.',
+      );
+    if (![sweep, toe, cant].every((a) => Math.abs(a) <= MOST_TURN))
+      throw wrong(`turns or leans over ${MOST_TURN} degrees.`);
+  });
+}
+
 /** The deck lies over the bottom all along the stringer. */
 function checkStringer(board: CurvesBoard): void {
   const [deck, rocker] = makeCompatible([
@@ -194,5 +216,6 @@ export function checkBoard(board: CurvesBoard): void {
   checkLines('bottom', board.bottomLines, length);
   checkRail(board.rail, length);
   checkEdges(board.edges, length);
+  if (board.fins) checkFins(board.fins, length);
   checkStringer(board);
 }

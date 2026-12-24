@@ -70,6 +70,35 @@ export interface HardEdge {
    * the tail itself, all the way round its end. The last two both 1: the same at the nose.
    */
   readonly places: readonly [start: number, full: number, fade: number, end: number];
+  /** Its last two places go along with the front fins, until a hand moves one of them. The editor keeps it, not the engine. */
+  readonly follows?: 'fins';
+}
+
+/** A fin under the board, or a pair of them. Its angles are in degrees. */
+export interface Fin {
+  /** On the stringer, or one on each side of it, mirrored. */
+  readonly where: 'centre' | 'pair';
+  /** The back of its base. */
+  readonly at: number;
+  /** How far in from the outline that is; 0 on the stringer. */
+  readonly inset: number;
+  /** The length of its base, and how far it stands out of the bottom. */
+  readonly base: number;
+  readonly depth: number;
+  /** How much further back it leans than its blade's own outline does. */
+  readonly sweep: number;
+  /** How far its front turns in to the stringer, and how far its tip leans out. */
+  readonly toe: number;
+  readonly cant: number;
+  /** Which of the usual outlines its blade has, and how it is foiled. */
+  readonly blade: 'side' | 'single' | 'noserider' | 'keel';
+  readonly foil: 'flat' | '80/20' | '50/50';
+}
+
+export interface FinSet {
+  /** What holds them, which says what is routed into the board. */
+  readonly system: 'glass-on' | 'fcs-ii' | 'fcs-x2' | 'futures';
+  readonly fins: readonly Fin[];
 }
 
 export interface CurvesBoard {
@@ -84,4 +113,6 @@ export interface CurvesBoard {
   readonly bottomLines: readonly CrossLine[];
   readonly rail: RailCurves;
   readonly edges: readonly HardEdge[];
+  /** Without it the board has no fins and no boxes. The surface does not know of them. */
+  readonly fins?: FinSet;
 }

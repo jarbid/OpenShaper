@@ -16,6 +16,8 @@ export type {
   CurvePoint,
   CurvePoints,
   CurvesBoard,
+  Fin,
+  FinSet,
   HardEdge,
   OutlineCurve,
   OutlinePart,

@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { buildCurves } from './build';
 import type { CurvesRefusal } from './refuse';
 import { plank, shortboard, swallow } from './test-support/boards';
-import type { CurvePoints, CurvesBoard, HardEdge, OutlinePoint } from './types';
+import type { CurvePoints, CurvesBoard, Fin, HardEdge, OutlinePoint } from './types';
 import { checkBoard } from './validate';
 
 const L = shortboard.length;
@@ -43,6 +43,19 @@ const edges = (...all: readonly HardEdge['places'][]): CurvesBoard => ({
     hard: 1,
     places: places.map((x) => x / L) as unknown as HardEdge['places'],
   })),
+});
+
+const SIDE: Fin = {
+  ...{ where: 'pair', at: 0.17, inset: 3, base: 11.4, depth: 11.4, sweep: 0, toe: 3, cant: 6 },
+  ...{ blade: 'side', foil: '80/20' },
+};
+/** A pair of fins and one on the stringer, which is this. */
+const fins = (centre: Partial<Fin>): CurvesBoard => ({
+  ...shortboard,
+  fins: {
+    system: 'futures',
+    fins: [SIDE, { ...SIDE, where: 'centre', at: 0.15, inset: 0, toe: 0, cant: 0, ...centre }],
+  },
 });
 
 /** What is wrong, the board, what kind of refusal it is, words its message has, and where it points, cm. */
@@ -182,6 +195,11 @@ const BROKEN: [string, CurvesBoard, CurvesRefusal, string, number?][] = [
     'heights',
     'cm out from the stringer',
   ],
+  ['a fin with a number missing', fins({ toe: NaN }), 'fins', 'Fin 2 has a number', 0.15 * L],
+  ['a fin of no depth', fins({ depth: 0 }), 'fins', 'has no size'],
+  ['a fin past the nose', fins({ at: 0.99 }), 'fins', 'not on the board', 0.99 * L],
+  ['a centre fin off the stringer', fins({ inset: 3 }), 'fins', 'on the stringer'],
+  ['a fin that lies down', fins({ cant: 80 }), 'fins', 'over 45 degrees'],
   ['a corner too sharp for its rail', at(1, { corner: 0.1 }), 'folded', 'deck folds over itself'],
   ['a nose too sharp for its rail', at(7, { corner: 0.1 }), 'folded', 'to a point at the nose'],
 ];
@@ -197,8 +215,14 @@ describe('a board that breaks a rule is refused, with the reason and the place',
   });
 });
 
-it('good boards pass, with and without hard edges', () => {
-  for (const board of [shortboard, swallow, plank(), edges([0, 0, 30, 45], [45, 60, 60, 80])])
+it('good boards pass, with and without hard edges and fins', () => {
+  for (const board of [
+    shortboard,
+    swallow,
+    plank(),
+    edges([0, 0, 30, 45], [45, 60, 60, 80]),
+    fins({}),
+  ])
     expect(buildCurves(board).ok).toBe(true);
 });
 

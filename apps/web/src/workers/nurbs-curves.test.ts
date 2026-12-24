@@ -33,6 +33,15 @@ it('draws a board in full that was last seen in a drag, or is another', () => {
   expect(draw({ board, done: true }).mesh).not.toBeNull();
 });
 
+it('draws a board in full that comes back after a step of a drag: undone, or refused when it was let go of', () => {
+  const draw = createDraw();
+  const whole = draw({ board, done: true, cut: 0.5 }).mesh!.indices.length;
+  expect(draw({ board: widened(board, 1), done: false, cut: 0.5 }).mesh).not.toBeNull();
+  // let go of, it is one that cannot be
+  expect(draw({ board: { ...board, length: -1 }, done: true, cut: 0.5 }).refused).not.toBeNull();
+  expect(draw({ board: copy(board), done: true, cut: 0.5 }).mesh!.indices.length).toBe(whole);
+});
+
 it('cuts the board under the hand, not the one before', () => {
   const draw = createDraw();
   const wide = (b: CurvesBoard, done: boolean): number =>
