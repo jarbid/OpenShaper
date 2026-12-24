@@ -34,7 +34,17 @@ import {
 } from './bottom-edits';
 import type { ContourKind } from './bottom-numbers';
 import { setDeck } from './deck-edits';
-import { moveEdge, setEdgeHard, setRails, type EdgeEnd } from './rail-edits';
+import {
+  moveFin,
+  setFinBlade,
+  setFinNumber,
+  setFins,
+  setFinSystem,
+  type FinNumber,
+  type FinSystem,
+} from './fin-edits';
+import { FIN_CHOICES, type FinPresetId } from './fin-numbers';
+import { followFins, moveEdge, setEdgeHard, setRails, type EdgeEnd } from './rail-edits';
 import { RAIL_CHOICES } from './rail-numbers';
 import {
   addPlace,
@@ -129,6 +139,14 @@ export interface CurvesState extends HistoryFields<CurvesHistoryEntry> {
   /** How hard the edge under the tail is, 0 to 1, and where it begins to fade or is gone, cm from the tail. */
   setEdgeHard(hard: number): void;
   moveEdge(which: EdgeEnd, x: number): void;
+  /** One of the usual fin setups, and what holds the fins. */
+  chooseFins(id: FinPresetId): void;
+  chooseFinSystem(system: FinSystem): void;
+  /** One number, or the blade and foil, of fin `i`; of both sides of a pair. */
+  setFin(i: number, name: FinNumber, value: number): void;
+  setFinBlade(i: number, to: Parameters<typeof setFinBlade>[2]): void;
+  /** The back of fin `i`'s base, cm from the tail, and how far in from the rail it is. */
+  moveFin(i: number, x: number, inset: number): void;
   beginEdit(): void;
   endEdit(): void;
   undo(): void;
@@ -197,7 +215,12 @@ export function createCurvesStore(
       addOutlinePoint: (spot) => edit((b) => addOutlinePoint(b, spot), 'Add outline point'),
       removeOutlinePoint: (i) => edit((b) => removeOutlinePoint(b, i), 'Delete outline point'),
       setCorner: (i, radius) => edit((b) => setCorner(b, i, radius), 'Corner radius'),
-      setLength: (length) => edit((b) => setLength(b, length, reader), 'Length'),
+      setLength: (length) =>
+        edit((b) => {
+          const next = setLength(b, length, reader);
+          // the fins keep their shares along the board, and an edge that follows them goes too
+          return next === b ? b : followFins(next);
+        }, 'Length'),
       setWidth: (width) => edit((b) => setWidth(b, width, reader), 'Width'),
       setEndWidth: (end, share) => edit((b) => setEndWidth(b, end, share, reader), WIDTHS[end]),
       chooseWidth: (end, id) => {
@@ -238,6 +261,14 @@ export function createCurvesStore(
       removeContour: (i) => contour(i, 'delete', (b) => removeContour(b, i)),
       setEdgeHard: (hard) => edit((b) => setEdgeHard(b, hard), 'Hard edge'),
       moveEdge: (which, x) => edit((b) => moveEdge(b, which, x), 'Hard edge length'),
+      chooseFins: (id) => {
+        const { label } = FIN_CHOICES.find((c) => c.id === id)!;
+        edit((b) => setFins(b, id), `Fins: ${label}`);
+      },
+      chooseFinSystem: (system) => edit((b) => setFinSystem(b, system), 'Fin system'),
+      setFin: (i, name, value) => edit((b) => setFinNumber(b, i, name, value, reader), 'Fin'),
+      setFinBlade: (i, to) => edit((b) => setFinBlade(b, i, to, reader), 'Fin blade'),
+      moveFin: (i, x, inset) => edit((b) => moveFin(b, i, x, inset, reader), 'Move fin'),
       beginEdit: () => {
         if (!get().editing) origin = get().board;
         history.beginEdit();

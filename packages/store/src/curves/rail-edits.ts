@@ -32,21 +32,52 @@ const sameCurves = (a: RailCurves, b: RailCurves, within: number): boolean =>
       ),
   );
 
+/** The shortest fade a hand can make, cm. The engine takes half of that. */
+const LEAST_FADE = 2;
+
 /** The hard edge under the rail that starts at the tail, if there is a record of one. */
 export const tailEdge = ({ edges }: CurvesBoard): HardEdge | undefined =>
   edges.find((e) => e.seam === 'bottom' && e.places[0] === 0 && e.places[1] === 0);
 
+/** Where the front fins end, cm from the tail: the front of the forwardmost pair's base. Null with no pair. */
+function frontFins({ fins, length }: CurvesBoard): number | null {
+  const ends = (fins?.fins ?? [])
+    .filter((f) => f.where === 'pair')
+    .map((f) => f.at * length + f.base);
+  return ends.length ? Math.max(...ends) : null;
+}
+
+/** An edge's places when it fades from `x` cm on, over the usual length. */
+function fadingFrom(x: number, length: number): HardEdge['places'] {
+  const fade = hold(x / length, { min: 0, max: 1 - LEAST_FADE / length });
+  return [0, 0, fade, Math.min(1, fade + EDGE_FADE / length)];
+}
+
 /** The board's tail edge, or the usual one, which is as hard as nothing until it is made hard. */
 export function edgeOr(board: CurvesBoard): HardEdge {
   const { length } = board;
-  const fade = usualEdgeEnd(length) / length;
   return (
     tailEdge(board) ?? {
       seam: 'bottom',
       hard: 0,
-      places: [0, 0, fade, Math.min(1, fade + EDGE_FADE / length)],
+      places: fadingFrom(frontFins(board) ?? usualEdgeEnd(length), length),
+      follows: 'fins',
     }
   );
+}
+
+/**
+ * The board with a tail edge that follows the fins faded from the front fins. An edge a hand has moved stays, and so does
+ * one on a board with no pair of fins.
+ */
+export function followFins(board: CurvesBoard): CurvesBoard {
+  const edge = tailEdge(board);
+  const front = frontFins(board);
+  if (edge?.follows !== 'fins' || front === null) return board;
+  const places = fadingFrom(front, board.length);
+  return places.every((p, i) => p === edge.places[i])
+    ? board
+    : withEdge(board, { ...edge, places });
 }
 
 const withEdge = (board: CurvesBoard, edge: HardEdge): CurvesBoard => {
@@ -67,8 +98,6 @@ export function setEdgeHard(board: CurvesBoard, hard: number): CurvesBoard {
 
 /** The two places of the tail edge that are taken hold of: where it begins to fade, and where it is gone. */
 export type EdgeEnd = 'fade' | 'end';
-/** The shortest fade a hand can make, cm. The engine takes half of that. */
-const LEAST_FADE = 2;
 
 /** The board with one of them `x` cm from the tail, or as near as the other lets it. */
 export function moveEdge(board: CurvesBoard, which: EdgeEnd, x: number): CurvesBoard {
@@ -81,9 +110,10 @@ export function moveEdge(board: CurvesBoard, which: EdgeEnd, x: number): CurvesB
     which === 'fade'
       ? [start, full, hold(at, { min: full, max: Math.max(full, end - room) }), end]
       : [start, full, fade, hold(at, { min: Math.min(1, fade + room), max: 1 })];
-  return places.every((p, i) => p === edge.places[i])
-    ? board
-    : withEdge(board, { ...edge, places });
+  if (places.every((p, i) => p === edge.places[i])) return board;
+  // a hand on an end of it ends its following the fins
+  const { follows: _, ...own } = edge;
+  return withEdge(board, { ...own, places });
 }
 
 /** A widest point lower than this share of the rail's height is a down rail, lower than the second a 60/40: halfway between the rails. */

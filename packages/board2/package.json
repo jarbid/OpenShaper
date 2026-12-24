@@ -15,6 +15,7 @@
     "./core/curve": "./src/core/curve.ts",
     "./core/heights": "./src/core/heights.ts",
     "./core/outline-reader": "./src/core/outline-reader.ts",
+    "./core/fin-plan": "./src/core/fin-plan.ts",
     "./starters": "./src/starters/index.ts",
     "./defaults": "./src/defaults.ts",
     "./testing": "./src/testing/index.ts"

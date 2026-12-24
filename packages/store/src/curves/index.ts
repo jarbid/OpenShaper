@@ -50,6 +50,15 @@ export { railBends, SOFT_BUMP } from './rail-bends';
 export { readTail, setTail, spoiltTails, type TailRead } from './tail-edits';
 export { TAIL_CHOICES, type TailPresetId } from '../tail-choices';
 export { DECK_FALL, readDeck, setDeck, type DeckRead } from './deck-edits';
+export {
+  finsOf,
+  FIRST_SYSTEM,
+  readFins,
+  setFins,
+  type FinNumber,
+  type FinSystem,
+} from './fin-edits';
+export { FIN_CHOICES, type FinPresetId } from './fin-numbers';
 export { DECK_CHOICES, type DeckPresetId } from '../deck-choices';
 export {
   edgeOr,

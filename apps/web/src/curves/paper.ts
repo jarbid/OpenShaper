@@ -15,6 +15,8 @@ export const INK = {
   line: '#22D3EE',
   /** The line beside it. */
   second: '#C7D2E0',
+  /** A shape that the drawn one is made on. */
+  base: 'rgba(199,210,224,0.55)',
   chosen: '#F97316',
   comb: 'rgba(253,186,116,0.7)',
   /** Another board, laid under this one to compare with. */

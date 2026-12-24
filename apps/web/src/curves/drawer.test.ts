@@ -8,6 +8,7 @@ import { timesOf, timeThisComputer, widened } from './timed-drag';
 const { board } = STARTERS[0]!;
 const DRAWN: CurvesDrawn = {
   mesh: null,
+  fins: null,
   refused: null,
   volume: null,
   shape: null,

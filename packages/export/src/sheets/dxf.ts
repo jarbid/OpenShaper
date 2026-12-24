@@ -14,6 +14,7 @@ const LAYERS = {
   DECK: 4,
   SECTIONS: 3,
   LABELS: 8,
+  FINS: 6,
 } as const;
 type Layer = keyof typeof LAYERS;
 
@@ -77,7 +78,10 @@ export function templatesDxf(board: SheetBoard): string {
   const round = [...outline];
   for (let i = outline.length - 4; i >= 2; i -= 2) round.push(outline[i]!, -outline[i + 1]!);
   polyline(round, 'OUTLINE', 0, 0, true);
-  // Fins, once the board says where they are, are drawn here.
+  for (const fin of board.fins) {
+    polyline(fin.base, 'FINS');
+    for (const box of fin.boxes) polyline(box, 'FINS', 0, 0, true);
+  }
   line(10 * outline[0]!, 0, 10 * outline[outline.length - 2]!, 0);
   let wide = 0;
   for (let i = 1; i < outline.length; i += 2) wide = Math.max(wide, 10 * outline[i]!);

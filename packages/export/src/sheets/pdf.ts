@@ -128,7 +128,11 @@ function outlinePiece(board: SheetBoard): Piece {
   const top = most(outline, 1);
   p.text(length * 0.22, top * 0.55, `${board.name} - outline, half, from the stringer`, 14);
   board.facts.forEach((fact, i) => p.text(length * 0.22, top * 0.55 - 0.7 - 0.55 * i, fact, 10));
-  // Fins, once the board says where they are, are drawn here.
+  // the half that is drawn is the left one
+  for (const fin of board.fins.filter((f) => f.side !== -1)) {
+    p.line(fin.base, 'cut');
+    for (const box of fin.boxes) p.line([...box, box[0]!, box[1]!], 'help');
+  }
   return { width: length + 2 * x0, height: top + y0 + 0.8, ops: p.ops };
 }
 

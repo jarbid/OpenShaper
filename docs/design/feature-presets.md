@@ -100,6 +100,22 @@ Places are to the back of the fin, from the tail tips. `k` is the board's length
 - **Single fins:** "an inch of fin for every foot of board" is the old rule ([48338](https://swaylocks.com/t/stubby-fin-rule/48338)); too much with side bites, says the same thread. True Ames lists 5½ to 8 in centres with 2.6 to 4 in side bites. A single sits in a 10½ in box whose back is 4½ to 5 in from the tail; we put the fin in the middle of it (O). The thruster, quad and twin depths are from excerpts; the keel's and the quad rears' are as the app had them.
 - **Shapers disagree on:** toe and cant (5° of cant for speed, 8 to 9° for a looser board, in the Greenlight guide) and on where a quad's rears go. Rears closer to the stringer are a setup of their own, which we have not added.
 
+### On the new engine
+
+The setups, places, toe, cant and depths are the table's. What no source gives is our own (O):
+
+- **Bases:** 4.7 in on the thruster and the quad fronts, 4.2 quad rears, 5.2 twin, 6.5 keel, 3.5 side bites, 7 in on a single, which puts its long box's back 4½ to 5 in from the tail as the sources do, and four fifths of the depth on the centre of a 2+1.
+- **Blades:** four outlines of our own (side, single, noserider, keel), each a front and a back curve of four points; nothing is traced from a fin. Foil: thickest 5 % of the base, a third back.
+- **Foils:** pairs 80/20, centre fins 50/50.
+- **Where a fin stands:** its place and "from the rail" are of the back of its base, and toe turns it about that point. It stands square to the line between the two ends of its base, leant by its cant, its root on the bottom surface. A pair is one record, the same on both sides.
+- **Boxes** are cut square to the bottom: FCS II, FCS and Futures build the cant into the plug, the tab or the fin. Plan sizes are the older editor's (Futures one slot 4½ x 5/16 in; FCS II slots 1½ and 0.85 by 0.31 in; FCS two 5/8 in plugs 3 in apart). **No maker publishes the routed sizes on a page we could read, so these want checking with a box in the hand before a STEP file is cut.** A retailer gives 110 x 37.5 mm as the most an FCS II plug measures ([excerpt](https://sanded.com.au/blogs/news/q-a-about-the-fcs2-fin-system)), which the two slots do not cover.
+- **Box depths:** Futures ¾ in for the front and side fins and ½ in for the centre and the quad rears ([an installation guide](https://greenlightsurfsupply.com/blogs/news/how-to-install-futures-surfboard-fin-boxes)); FCS and FCS II ¾ in (O).
+- **Single and noserider blades** get a long box of 10½ in (the length is the sources'), 1 in wide and deep (O), in every system but glass-on.
+- **The hard edge** that follows the fins fades from the front of the front pair's base over 15 cm. With no pair (single, no fins) it stays where it was.
+- **Does not fit:** the base or the box reaches past the bottom surface: over the rail, the notch or an end. Said in the panel; the board is not refused.
+
+**Starting boards:** Shortboard thruster, Mid length 2+1, Mini Simmons keel twin, Longboard 2+1, Fish keel twin, Groveler quad (the mini Simmons and groveler choices are our own).
+
 ## 6. Bottoms
 
 ![The nine bottoms, each cut across at the front, the middle and the fins](feature-presets/bottoms.svg)

@@ -15,8 +15,14 @@ import {
   shapeNumbers,
 } from '@openshaper/board2/clean';
 import type { MeasuredNumbers, ShapeNumbers } from '@openshaper/board2/clean';
-import { buildCurves, draftCurves, lineWidthAt, railAt } from '@openshaper/board2/core';
-import type { CurvesBoard, CurvesDraft, RailThere } from '@openshaper/board2/core';
+import { buildCurves, draftCurves, lineWidthAt, railAt, standFins } from '@openshaper/board2/core';
+import type {
+  CurvesBoard,
+  CurvesDraft,
+  FinBody,
+  FinWarning,
+  RailThere,
+} from '@openshaper/board2/core';
 import type { PatchSeams } from '@openshaper/render3d/patches';
 import { curvatureOf, type MeshCurvature } from './nurbs-curvature';
 import { patchesOfFaces, patchTable } from './patch-map';
@@ -67,10 +73,18 @@ export interface CurvesMesh {
   readonly seams: PatchSeams | null;
 }
 
+/** The fins standing on the board that was drawn: one body each, and what to say of those that do not fit. */
+export interface CurvesFins {
+  readonly bodies: readonly (FinBody & { readonly fin: number })[];
+  readonly warnings: readonly FinWarning[];
+}
+
 export interface CurvesDrawn {
   /** Null for a board that cannot be built, and for one that is let go of as it was drawn last. */
   readonly mesh: CurvesMesh | null;
   readonly refused: string | null;
+  /** Null where there is no mesh: they stand as they were drawn last. */
+  readonly fins: CurvesFins | null;
   /** cm³; null while the board is dragged. */
   readonly volume: number | null;
   /** The board's quick numbers, of every step that is drawn. */
@@ -84,8 +98,13 @@ export interface CurvesDrawn {
 }
 
 const PATCHES = patchTable(CLEAN_FACE);
-/** An answer with nothing measured: the page keeps what it has. */
-const NONE = { volume: null, shape: null, measured: null };
+/** An answer with nothing drawn or measured: the page keeps what it has. */
+const NONE = { mesh: null, fins: null, volume: null, shape: null, measured: null };
+
+function finsOn(c: CurvesDraft): CurvesFins {
+  const { fins, warnings } = standFins(c);
+  return { bodies: fins.map(({ fin, body }) => ({ ...body, fin })), warnings };
+}
 
 function cutOf(c: CurvesDraft, at: number): CurvesCut {
   const x = at * c.board.length;
@@ -128,13 +147,13 @@ export function createDraw(): (step: CurvesStep) => CurvesDrawn {
     if (done && whole && last && JSON.stringify(last.board) === JSON.stringify(board)) {
       const line = cut(last);
       const meshMs = performance.now() - t0;
-      return { mesh: null, refused: null, ...NONE, cut: line, solveMs: 0, meshMs };
+      return { ...NONE, refused: null, cut: line, solveMs: 0, meshMs };
     }
     const built = done || check ? buildCurves(board) : null;
     const r = built ?? draftCurves(board, last);
     const t1 = performance.now();
     const solveMs = t1 - t0;
-    if (!r.ok) return { mesh: null, refused: r.message, ...NONE, cut: null, solveMs, meshMs: 0 };
+    if (!r.ok) return { ...NONE, refused: r.message, cut: null, solveMs, meshMs: 0 };
     const c = (last = r.value);
     whole = done;
     const m = meshClean(c, {
@@ -151,18 +170,20 @@ export function createDraw(): (step: CurvesStep) => CurvesDrawn {
       : null;
     const volume = measured?.volume ?? null;
     const line = cut(c);
+    const fins = finsOn(c);
     const meshMs = performance.now() - t1;
-    return { mesh, refused: null, volume, shape, measured, cut: line, solveMs, meshMs };
+    return { mesh, fins, refused: null, volume, shape, measured, cut: line, solveMs, meshMs };
   };
 }
 
 /** The buffers of an answer, which go to the page without a copy. */
-export function buffersOf({ mesh, cut }: CurvesDrawn): ArrayBuffer[] {
+export function buffersOf({ mesh, cut, fins }: CurvesDrawn): ArrayBuffer[] {
   const line = cut ? [cut.line] : [];
   if (!mesh) return line.map((a) => a.buffer as ArrayBuffer);
   const { positions, normals, indices, patch, seams, curvature: c } = mesh;
   return [
     ...line,
+    ...(fins?.bodies.flatMap((b) => [b.positions, b.indices]) ?? []),
     positions,
     normals,
     indices,

@@ -211,7 +211,8 @@ function checkFins({ fins }: FinSet, length: number): void {
     if (![at, inset, base, depth, sweep, toe, cant].every(Number.isFinite))
       throw wrong('has a number that is missing.');
     if (!(base > 0 && depth > 0)) throw wrong('has no size.');
-    if (!(at >= 0 && at * length + base <= length)) throw wrong('is not on the board.');
+    if (!(at >= 0 && atLeast(length - (at * length + base), 0)))
+      throw wrong('is not on the board.');
     if (where === 'centre' ? inset !== 0 : !(inset >= 0))
       throw wrong(
         'is off its place. A centre fin is on the stringer, the others inside the outline.',

@@ -1,0 +1,193 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+import { describe, expect, it } from 'vitest';
+import { cutClean } from '../clean';
+import { STARTERS } from '../starters';
+import { buildCurves, draftCurves } from './build';
+import type { CurvesDraft } from './build';
+import { standFins, type FinBody, type StandingFin } from './fins';
+import type { CurvePoints, CurvesBoard, Fin, FinSet } from './types';
+
+const starter = (name: string): CurvesBoard => STARTERS.find((s) => s.name === name)!.board;
+const side = (at: number, inset = 3.2, over: Partial<Fin> = {}): Fin => ({
+  where: 'pair',
+  at,
+  inset,
+  base: 12,
+  depth: 11.4,
+  sweep: 0,
+  toe: 3,
+  cant: 6,
+  blade: 'side',
+  foil: '80/20',
+  ...over,
+});
+const centre = (at: number, over: Partial<Fin> = {}): Fin =>
+  side(at, 0, { where: 'centre', toe: 0, cant: 0, foil: '50/50', ...over });
+const set = (...fins: Fin[]): FinSet => ({ system: 'futures', fins });
+const all = (value: number): CurvePoints => [
+  [0, value],
+  [1, value],
+];
+const shortboard = starter('Shortboard');
+const thruster = set(side(28 / 180.34), centre(9 / 180.34));
+
+const drawn = (board: CurvesBoard): CurvesDraft => {
+  const r = draftCurves(board);
+  if (!r.ok) throw new Error(r.message);
+  return r.value;
+};
+
+/** Six times the volume inside, plus when the triangles face out; and every edge walked once each way. */
+function closed({ positions: p, indices }: FinBody): { volume: number; open: number } {
+  let volume = 0;
+  const edges = new Map<string, number>();
+  for (let t = 0; t < indices.length; t += 3) {
+    const [a, b, c] = [indices[t]!, indices[t + 1]!, indices[t + 2]!];
+    const at = (v: number, k: number): number => p[3 * v + k]!;
+    volume +=
+      at(a, 0) * (at(b, 1) * at(c, 2) - at(b, 2) * at(c, 1)) +
+      at(a, 1) * (at(b, 2) * at(c, 0) - at(b, 0) * at(c, 2)) +
+      at(a, 2) * (at(b, 0) * at(c, 1) - at(b, 1) * at(c, 0));
+    for (const [i, j] of [
+      [a, b],
+      [b, c],
+      [c, a],
+    ] as const) {
+      const key = i < j ? `${i} ${j}` : `${j} ${i}`;
+      edges.set(key, (edges.get(key) ?? 0) + (i < j ? 1 : -1));
+    }
+  }
+  return { volume: volume / 6, open: [...edges.values()].filter((v) => v !== 0).length };
+}
+
+/** The farthest vertex from the board: the fin's tip. */
+const tipOf = ({ body }: StandingFin): [number, number, number] => {
+  const p = body.positions;
+  let low = 0;
+  for (let i = 3; i < p.length; i += 3) if (p[i + 2]! < p[low + 2]!) low = i;
+  return [p[low]!, p[low + 1]!, p[low + 2]!];
+};
+
+/** The bottom's height at (x, y) as the surface's own section gives it. */
+function heightAt(c: CurvesDraft, x: number, y: number): number {
+  const { line } = cutClean(c, x);
+  for (let i = 2; i < line.length; i += 2) {
+    const [y0, z0, y1, z1] = [line[i - 2]!, line[i - 1]!, line[i]!, line[i + 1]!];
+    if ((y0 - y) * (y1 - y) <= 0 && y1 !== y0) return z0 + ((y - y0) / (y1 - y0)) * (z1 - z0);
+  }
+  throw new Error('not on the section');
+}
+
+describe('standFins', () => {
+  it('stands a thruster: pairs mirrored, toed to the nose and leant out, bodies closed', () => {
+    const { fins, warnings } = standFins(drawn({ ...shortboard, fins: thruster }));
+    expect(warnings).toEqual([]);
+    expect(fins.map((f) => f.name)).toEqual(['side left fin', 'side right fin', 'centre fin']);
+    const [left, right, middle] = fins as [StandingFin, StandingFin, StandingFin];
+    // the front turns in by the toe, about the back
+    expect(left.back[1]).toBeGreaterThan(0);
+    expect(left.front[1]).toBeCloseTo(left.back[1] - 12 * Math.sin((3 * Math.PI) / 180), 10);
+    expect(right.front[1]).toBeCloseTo(-left.front[1], 10);
+    // the tip leans out
+    expect(tipOf(left)[1]).toBeGreaterThan(left.back[1]);
+    expect(tipOf(right)[1]).toBeLessThan(right.back[1]);
+    for (const f of fins) {
+      expect(closed(f.body).open).toBe(0);
+      expect(closed(f.body).volume).toBeGreaterThan(10);
+      expect(f.pockets.length).toBe(1);
+    }
+    expect(closed(left.body).volume).toBeCloseTo(closed(right.body).volume, 3);
+    expect(middle.pockets[0]!.name).toBe('Centre fin box');
+    // Futures: the front box is deep, the centre one shallow
+    expect(left.pockets[0]!.depth).toBeCloseTo(1.905, 10);
+    expect(middle.pockets[0]!.depth).toBeCloseTo(1.27, 10);
+  });
+
+  it('stands on the bottom as it is, along the whole base, on a built board and on a draft', () => {
+    for (const name of ['Shortboard', 'Fish', 'Longboard']) {
+      const board = starter(name);
+      const fins = set(side(16 / board.length, 3.2, { base: 18, blade: 'keel' }));
+      const built = buildCurves({ ...board, fins });
+      if (!built.ok) throw new Error(built.message);
+      for (const c of [built.value, drawn({ ...board, fins })]) {
+        const [left] = standFins(c).fins as [StandingFin];
+        const p = left.body.positions;
+        // the first row of the body is its root: 24 vertices round it
+        for (let i = 0; i < 24; i++) {
+          const [x, y, z] = [p[3 * i]!, p[3 * i + 1]!, p[3 * i + 2]!];
+          expect(Math.abs(z - heightAt(c, x, y)), `${name} at ${x}`).toBeLessThan(0.02);
+        }
+      }
+    }
+  });
+
+  it('hangs a fin straight down by its depth under a flat bottom', () => {
+    const flat: CurvesBoard = {
+      ...shortboard,
+      rocker: [
+        [0, 0],
+        [1, 0],
+      ],
+      deck: [
+        [0, 6],
+        [1, 6],
+      ],
+      bottomLines: shortboard.bottomLines.map(({ share }) => ({
+        share,
+        points: [
+          [0, 0],
+          [1, 0],
+        ],
+      })),
+      fins: set(centre(0.2), side(0.3, 3, { toe: 0, cant: 30 })),
+    };
+    const [middle, left] = standFins(drawn(flat)).fins as [StandingFin, StandingFin];
+    expect(tipOf(middle)[2]).toBeCloseTo(-11.4, 2);
+    expect(tipOf(left)[2]).toBeCloseTo(-11.4 * Math.cos(Math.PI / 6), 1);
+    expect(tipOf(left)[1] - left.back[1]).toBeCloseTo(11.4 * Math.sin(Math.PI / 6), 1);
+    expect(left.pockets[0]!.inward[2]).toBeCloseTo(1, 6);
+  });
+
+  it('says where a fin does not fit, and still stands it', () => {
+    const warned = (board: CurvesBoard, ...fins: Fin[]) => {
+      const r = standFins(drawn({ ...board, fins: set(...fins) }));
+      expect(r.fins.length).toBeGreaterThan(0);
+      return r.warnings.map((w) => w.text).join(' ');
+    };
+    expect(warned(shortboard, side(0.3, 0.2))).toContain('hang over the rail');
+    // a long box reaches behind a fin that is near the tail
+    expect(warned(shortboard, centre(0.03, { blade: 'single' }))).toContain(
+      'its box hangs over the end of the board',
+    );
+    const fish = starter('Fish');
+    expect(warned(fish, centre(5 / fish.length))).toContain('over the notch of the tail');
+    expect(warned(fish, side(20 / fish.length))).toBe('');
+  });
+
+  it('stands on a vee and a concave run off the tail, and reads the foam left over them for its box', () => {
+    const contours: CurvesBoard['contours'] = [
+      { kind: 'concave', depth: all(0.6), out: 0.7, places: [0, 0, 0.55, 0.8] },
+      { kind: 'vee', keel: 0.3, depth: all(0.8), places: [0, 0, 0.3, 0.5] },
+    ];
+    const fins = set(side(28 / shortboard.length, 3.2, { base: 12 }));
+    const c = drawn({ ...shortboard, contours, fins });
+    const [left] = standFins(c).fins as [StandingFin];
+    const [plain] = standFins(drawn({ ...shortboard, fins })).fins as [StandingFin];
+    const p = left.body.positions;
+    for (let i = 0; i < 24; i++)
+      expect(Math.abs(p[3 * i + 2]! - heightAt(c, p[3 * i]!, p[3 * i + 1]!))).toBeLessThan(0.02);
+    expect(Math.abs(left.pockets[0]!.at[2] - plain.pockets[0]!.at[2])).toBeGreaterThan(0.2);
+    expect(standFins(c).warnings).toEqual([]);
+    // nearer the tail the board is thin, and what the hollow and the vee take leaves less than the box is deep
+    const near = set(side(10 / shortboard.length, 3.2, { base: 12 }));
+    const said = (board: CurvesBoard) => standFins(drawn(board)).warnings.map((w) => w.text);
+    expect(said({ ...shortboard, fins: near })).toEqual([]);
+    expect(said({ ...shortboard, contours, fins: near })).toEqual([
+      'The side fins: their boxes are deeper than the board is thick there.',
+    ]);
+  });
+
+  it('has no fins where the board has none', () => {
+    expect(standFins(drawn(shortboard))).toEqual({ fins: [], warnings: [] });
+  });
+});

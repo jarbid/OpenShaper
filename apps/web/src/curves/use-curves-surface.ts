@@ -8,7 +8,7 @@ import type { CurvesBoard } from '@openshaper/board2/core';
 import type { BoardSurface } from '@openshaper/render3d/looks';
 import type { CurvesStore } from '@openshaper/store/curves';
 import { useEffect, useRef, useState } from 'react';
-import type { CurvesCut, CurvesMesh } from '../workers/nurbs-curves';
+import type { CurvesCut, CurvesFins, CurvesMesh } from '../workers/nurbs-curves';
 import type { Numbers } from './BoardNumbers';
 import { createCurvesDrawer, type CurvesDrawer, type SpawnCurvesWorker } from './drawer';
 import { timesOf, type DragTimes } from './timed-drag';
@@ -21,6 +21,8 @@ export interface CutView extends CurvesCut {
 export interface CurvesView {
   /** The last board that could be drawn. */
   readonly surface: BoardSurface | null;
+  /** The fins on it. */
+  readonly fins: CurvesFins | null;
   /** It cut across, where that was asked for. */
   readonly cut: CutView | null;
   /** Of the last board let go of: cm³, and its greatest width in cm. */
@@ -39,6 +41,7 @@ export interface CurvesView {
 
 const NOTHING: CurvesView = {
   surface: null,
+  fins: null,
   cut: null,
   volume: null,
   width: null,
@@ -128,7 +131,7 @@ export function useCurvesSurface(
     try {
       drawer = createCurvesDrawer(
         spawn,
-        ({ step, since, mesh, refused, volume, shape, measured, cut }) => {
+        ({ step, since, mesh, fins, refused, volume, shape, measured, cut }) => {
           // the answer to a check may come when the hand has moved on
           if (!step.done && step.check && (step.board !== board || !editing)) return;
           // a drag's numbers lay over the last that were measured. A board that was only cut again is the one they are of
@@ -146,7 +149,7 @@ export function useCurvesSurface(
             show({
               refused,
               ...seen,
-              ...(surface && { surface }),
+              ...(surface && { surface, fins }),
               ...(volume !== null && { volume }),
             });
             if (surface && !step.check)
@@ -158,7 +161,7 @@ export function useCurvesSurface(
           show({
             refused: null,
             ...seen,
-            ...(mesh && { surface, volume, width: widthOf(mesh) }),
+            ...(mesh && { surface, fins, volume, width: widthOf(mesh) }),
             ...(times && { times }),
           });
           if (refused !== null) store.getState().refuse(step.board, refused);

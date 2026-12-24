@@ -27,3 +27,7 @@ export type {
   Places,
   RailCurves,
 } from './types';
+export type { FinPlan } from './fin-plan';
+export { standFins } from './fins';
+export type { FinBody, FinWarning } from './fins';
+export { boxOutline, planFins } from './fin-plan';

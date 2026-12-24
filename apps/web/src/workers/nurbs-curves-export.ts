@@ -13,7 +13,8 @@ import {
   stepOf,
   stlOf,
 } from '@openshaper/board2/clean';
-import { buildCurves } from '@openshaper/board2/core';
+import { boxOutline, buildCurves, planFins } from '@openshaper/board2/core';
+import { readOutline } from '@openshaper/board2/core/outline-reader';
 import type { CurvesBoard, CurvesSurface } from '@openshaper/board2/core';
 import {
   plotterTemplates,
@@ -48,8 +49,18 @@ export type ExportResult =
     }
   | { readonly ok: false; readonly message: string };
 
+function finsOf({ fins, outline, length }: CurvesBoard): SheetBoard['fins'] {
+  if (!fins) return [];
+  const read = readOutline(outline, length);
+  return planFins(fins, length, (share) => read.outAt(share)).map((plan) => ({
+    side: plan.side,
+    base: [...plan.back, ...plan.front],
+    boxes: plan.boxes.map((box) => boxOutline(box, plan).flat()),
+  }));
+}
+
 /** The board's lines, and the words that go with them in the units on screen. */
-export function sheetOf(c: CurvesSurface, { name, units, every }: ExportJob): SheetBoard {
+export function sheetOf(c: CurvesSurface, { board, name, units, every }: ExportJob): SheetBoard {
   const unit = lengthUnitByKey(units);
   const len = (cm: number): string => fmtLen(cm, unit);
   const { outline, deck, bottom, cuts, missed } = drawBoard(c, every);
@@ -62,6 +73,7 @@ export function sheetOf(c: CurvesSurface, { name, units, every }: ExportJob): Sh
   const [step, said] = inches ? [12 * 2.54, 12] : [25, 25];
   return {
     name,
+    fins: finsOf(board),
     facts: [
       `Length ${len(sizes.length)}    Width ${len(sizes.width)}    Thickness ${len(sizes.middleThickness)}    Volume ${fmtVol(measured.volume)}`,
       `Rocker: nose ${len(measured.noseRocker)}, tail ${len(measured.tailRocker)}    Widest ${len(sizes.widestAt)} from the tail`,
