@@ -23,6 +23,8 @@ export const INK = {
   /** Another board, laid under this one to compare with. */
   ghost: 'rgba(196,167,255,0.75)',
   fill: 'rgba(34,211,238,0.08)',
+  /** How much foam is where along the board. */
+  foam: '#34D399',
   /** What a concave takes out of the board, or a vee. */
   hollow: 'rgba(34,211,238,0.5)',
 } as const;

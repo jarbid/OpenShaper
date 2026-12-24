@@ -20,7 +20,7 @@ export { measureClean } from './measure';
 export type { CleanMeasure } from './measure';
 export { measuredNumbers, numbersAt, shapeNumbers } from './numbers';
 export type { MeasuredNumbers, PlaceNumbers, ShapeNumbers } from './numbers';
-export { cutClean, probeClean, sectionClean } from './section';
+export { areaClean, cutClean, probeClean, sectionClean, volumeAlong } from './section';
 export type { CleanCut, SectionMark } from './section';
 export { CLEAN_BUDGET, DRAG_DISPLAY } from './budget';
 export type { Detail } from './budget';

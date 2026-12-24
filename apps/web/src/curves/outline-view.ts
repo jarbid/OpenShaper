@@ -15,6 +15,7 @@ import {
 import { FROM_END } from '@openshaper/store/curves';
 import { fmtLen, type LengthUnit } from '../lengths';
 import { placeOf, type BoardPoint } from './board-points';
+import type { VolumeLine } from '../workers/nurbs-curves';
 import { outlineOf } from './engine';
 import {
   INK,
@@ -78,12 +79,60 @@ export interface OutlineScene {
   readonly ghost?: CurvesBoard | undefined;
   /** A picture to trace over, under everything. */
   readonly picture?: Underlay | undefined;
+  /** How much foam is where, where that is shown. */
+  readonly along?: VolumeLine | null | undefined;
+  /** A drag is on: the volume line is still that of the board before it. */
+  readonly stale?: boolean;
 }
 
 /** The spacing of the places the line is drawn through, px. */
 const EVERY = 3;
 /** A comb's tooth is this much of the board's length squared times the curvature: in proportion on any board, at any zoom. */
 const COMB = 0.012;
+
+/** The most of the volume line stands this far out, as a share of the half width: it has a scale of its own. */
+const ALONG_HIGH = 0.8;
+
+/**
+ * The volume along the board as a line over the outline, as high as the section there is large, and the centre of volume
+ * on it with its distance from the tail.
+ */
+function drawAlong(
+  ctx: CanvasRenderingContext2D,
+  { board, vp, width, units }: OutlineScene,
+  { line, centreAt }: VolumeLine,
+): void {
+  let most = 0;
+  for (let i = 1; i < line.length; i += 2) most = Math.max(most, line[i]!);
+  if (most <= 0) return;
+  const high = (ALONG_HIGH * outlineBounds(board).maxY) / most;
+  const points = Array.from({ length: line.length / 2 }, (_, i) =>
+    worldToScreen(vp, { x: line[2 * i]!, y: high * line[2 * i + 1]! }),
+  );
+  ctx.beginPath();
+  trace(ctx, points);
+  ctx.strokeStyle = INK.foam;
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+  // the line's own height at the centre, between the two places beside it
+  let i = 2;
+  while (i < line.length - 2 && line[i]! < centreAt) i += 2;
+  const [x0, a0, x1, a1] = line.slice(i - 2, i + 2) as [number, number, number, number];
+  const at = a0 + ((a1 - a0) * (centreAt - x0)) / (x1 - x0);
+  const foot = worldToScreen(vp, { x: centreAt, y: 0 });
+  const head = worldToScreen(vp, { x: centreAt, y: high * at });
+  ctx.beginPath();
+  trace(ctx, [foot, head]);
+  ctx.stroke();
+  drawHandle(ctx, head, INK.foam, false);
+  drawNote(
+    ctx,
+    `Centre of volume ${fmtLen(centreAt, units)} from the tail`,
+    { x: foot.x, y: foot.y + 18 },
+    width,
+    INK.foam,
+  );
+}
 
 /** The curvature comb of each smooth piece of the rail, on the outside of its bend (`combTeeth` of `side-view.ts`). */
 export function outlineTeeth(board: CurvesBoard, vp: Viewport): readonly (readonly Tooth[])[] {
@@ -102,7 +151,7 @@ export function outlineTeeth(board: CurvesBoard, vp: Viewport): readonly (readon
 }
 
 export function drawOutlineView(ctx: CanvasRenderingContext2D, s: OutlineScene): void {
-  const { board, vp, width, height, chosen, units, editable, comb, ghost, picture } = s;
+  const { board, vp, width, height, chosen, units, editable, comb, ghost, picture, along } = s;
   const { length } = board;
   drawPaper(ctx, vp, width, height, picture);
   if (ghost) {
@@ -148,6 +197,11 @@ export function drawOutlineView(ctx: CanvasRenderingContext2D, s: OutlineScene):
     trace(ctx, points);
     ctx.strokeStyle = colour;
     ctx.stroke();
+  }
+  if (along) {
+    ctx.globalAlpha = s.stale ? 0.4 : 1;
+    drawAlong(ctx, s, along);
+    ctx.globalAlpha = 1;
   }
   if (!editable) return;
 

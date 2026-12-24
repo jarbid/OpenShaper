@@ -112,6 +112,8 @@ export function OutlinePanel({
   onAdd,
   onRemove,
   onComb,
+  along,
+  onAlong,
   picture,
   pictureFine,
 }: {
@@ -123,6 +125,9 @@ export function OutlinePanel({
   onAdd: (spot: OutlineSpot) => void;
   onRemove: () => void;
   onComb: (on: boolean) => void;
+  /** The volume along the board is shown over the outline. */
+  along: boolean;
+  onAlong: (on: boolean) => void;
   /** The picture to trace over, and its part of Fine tune. */
   picture?: ReactNode;
   pictureFine?: ReactNode;
@@ -149,6 +154,21 @@ export function OutlinePanel({
       >
         <SpecRow label="Volume" value={view.volume === null ? NO_VALUE : fmtVol(view.volume)} />
       </div>
+      <label className="flex items-center gap-2 text-sm pointer-coarse:min-h-11">
+        <input
+          type="checkbox"
+          checked={along}
+          onChange={(e) => onAlong(e.target.checked)}
+          className="accent-[var(--primary)]"
+        />
+        Show where the volume is
+      </label>
+      {along && (
+        <p className="text-xs text-muted-foreground">
+          The green line stands as high as the board has foam there. The mark on it is the middle of
+          the volume.
+        </p>
+      )}
       {picture}
       <FineTune reveal={i === null ? null : `outline ${i}`}>
         <div className="flex flex-col gap-2">

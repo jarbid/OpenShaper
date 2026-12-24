@@ -91,7 +91,7 @@ import { sideBounds, type SideCurve } from './side-view';
 import { SideView } from './SideView';
 import { timeThisComputer, type DragTimes } from './timed-drag';
 import { useCurvesSurface, type CurvesView } from './use-curves-surface';
-import { COMPARE_WITH, useGhost, type Ghost } from './use-ghost';
+import { COMPARE_WITH, useCompare, useGhost, type Compare, type Ghost } from './use-ghost';
 
 const SurfaceView = lazy(() => import('@openshaper/render3d/surface-view'));
 
@@ -116,7 +116,6 @@ const Board = memo(function Board({
   compare,
   ghost,
   side,
-  onCompare,
   onPick,
   onFinPick,
 }: {
@@ -126,11 +125,10 @@ const Board = memo(function Board({
   units: LengthUnit;
   /** The numbers of the board as it was opened. */
   opened: Numbers | null;
-  compare: string;
+  compare: Compare;
   ghost: Ghost | null;
   /** The side of the board to see, or null: as the person has it. */
   side: BoardSide | null;
-  onCompare: (name: string) => void;
   /** A part of the board was tapped, or a fin. */
   onPick: (pick: PatchPick | null) => void;
   onFinPick: (fin: number) => void;
@@ -190,8 +188,8 @@ const Board = memo(function Board({
         units={units}
         compare={compare}
         choices={COMPARE_WITH}
+        otherName={ghost?.name ?? ''}
         other={ghost?.numbers ?? null}
-        onCompare={onCompare}
       />
       {analysis === 'patches' ? (
         <PatchKey zones={ONE_RAIL} />
@@ -417,9 +415,17 @@ export function CurvesApp({ spawn = spawnCurvesWorker }: CurvesAppProps) {
   const unpick = useCallback(() => setPick(null), []);
   const isDesktop = useIsDesktop();
   const curvature = BY_CURVATURE.has(settings.analysis);
-  const view = useCurvesSurface(store, curvature, part && cutAt, limits, spawn);
+  const [along, setAlong] = useState(false);
+  const view = useCurvesSurface(
+    store,
+    curvature,
+    part && cutAt,
+    limits,
+    spawn,
+    along && step === 'outline',
+  );
   const { cut } = view;
-  const [compare, setCompare] = useState('');
+  const compare = useCompare();
   const asOpened = useSyncExternalStore(desk.subscribe, () => desk.view().opened);
   const openedNumbers = useOpenedNumbers(asOpened, view.numbers, view.numbersOf);
   const ghost = useGhost(store, compare, asOpened, part && cutAt, spawn);
@@ -662,6 +668,7 @@ export function CurvesApp({ spawn = spawnCurvesWorker }: CurvesAppProps) {
                 comb={comb}
                 ghost={ghost?.board}
                 picture={viewOnly ? undefined : picture}
+                along={view.along}
                 onChoose={choose}
                 onAdd={addSpot}
               />
@@ -771,7 +778,6 @@ export function CurvesApp({ spawn = spawnCurvesWorker }: CurvesAppProps) {
                   compare={compare}
                   ghost={ghost}
                   side={side}
-                  onCompare={setCompare}
                   onPick={tapped}
                   onFinPick={finTapped}
                 />
@@ -862,6 +868,8 @@ export function CurvesApp({ spawn = spawnCurvesWorker }: CurvesAppProps) {
                     onAdd={addSpot}
                     onRemove={remove}
                     onComb={setComb}
+                    along={along}
+                    onAlong={setAlong}
                     picture={<PicturePanel view="outline" pictures={pictures} />}
                     pictureFine={<PictureFine view="outline" pictures={pictures} units={units} />}
                   />

@@ -338,3 +338,6 @@ export const CURVES_LAYOUT = {
   /** The room where nothing bounds it (a straight side), cm. */
   open: 1e3,
 } as const;
+
+/** The volume along the board (section.ts): places it is read at, and points per stretch of a section that its area is added up at. */
+export const ALONG = { places: 48, gauss: 4 } as const;

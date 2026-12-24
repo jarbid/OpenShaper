@@ -79,6 +79,20 @@ const starter = (name: string): { board: CurvesBoard; doc: Doc } => {
   return { board, doc: newDoc(found.name, { saved: text, untouched: text }) };
 };
 
+/** A board's file as a board, or why not, in words for the shaper. */
+export async function readBoardFrom(
+  file: File,
+): Promise<{ ok: true; name: string; board: CurvesBoard } | { ok: false; why: string }> {
+  const no = (why: string) =>
+    ({ ok: false, why: `“${file.name}” was not opened. ${why}` }) as const;
+  if (/\.(brd|s3d|s3dx|srf)$/i.test(file.name)) return no(OLDER_EDITOR);
+  if (file.size > BOARD_FILE_LIMITS.characters) return no(TOO_BIG);
+  const got = readBoardFile(await file.text());
+  if (!got.ok) return no(got.why);
+  const name = got.name.trim() || file.name.replace(/(\.board)?(\.json)?$/i, '');
+  return { ok: true, name, board: got.board };
+}
+
 const NOT_KEPT = 'This browser would not keep the board. Save it to a file to keep it.';
 
 export function createDesk(): Desk {
@@ -229,14 +243,10 @@ export function createDesk(): Desk {
       open(doc, got.board);
     },
     openFile: async (file, handle) => {
-      const no = (why: string) => say(`“${file.name}” was not opened. ${why}`);
-      if (/\.(brd|s3d|s3dx|srf)$/i.test(file.name)) return no(OLDER_EDITOR);
-      if (file.size > BOARD_FILE_LIMITS.characters) return no(TOO_BIG);
-      const got = readBoardFile(await file.text());
-      if (!got.ok) return no(got.why);
-      const name = got.name.trim() || file.name.replace(/(\.board)?(\.json)?$/i, '');
-      const saved = writeBoardFile(name, got.board);
-      open(newDoc(name, { saved, file: handle ?? null, fromFile: true }), got.board);
+      const got = await readBoardFrom(file);
+      if (!got.ok) return say(got.why);
+      const saved = writeBoardFile(got.name, got.board);
+      open(newDoc(got.name, { saved, file: handle ?? null, fromFile: true }), got.board);
     },
     openFailed: () => say('The file could not be read.'),
     save: async (copy = false) => {
