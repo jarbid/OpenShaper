@@ -62,6 +62,9 @@ import {
   type BoardPoint,
 } from './board-points';
 import { createDesk } from './board-desk';
+import { PictureFine, PicturePanel } from './PicturePanel';
+import { createPictures } from './picture-store';
+import { Traced } from './Traced';
 import { BottomPanel } from './BottomPanel';
 import { DeckPanel } from './DeckPanel';
 import { ExportMenu } from './ExportMenu';
@@ -407,6 +410,11 @@ export function CurvesApp({ spawn = spawnCurvesWorker }: CurvesAppProps) {
     keepFoamLimits(next);
   }, []);
   const viewOnly = useViewOnlyLayout();
+  const [pictures] = useState(() => createPictures());
+  useEffect(() => {
+    if (!viewOnly) void pictures.getState().load();
+  }, [pictures, viewOnly]);
+  const unpick = useCallback(() => setPick(null), []);
   const isDesktop = useIsDesktop();
   const curvature = BY_CURVATURE.has(settings.analysis);
   const view = useCurvesSurface(store, curvature, part && cutAt, limits, spawn);
@@ -644,27 +652,37 @@ export function CurvesApp({ spawn = spawnCurvesWorker }: CurvesAppProps) {
             onChoose={choose}
           />
         ) : step === 'outline' ? (
-          <OutlineView
-            store={store}
-            units={units}
-            editable={!viewOnly}
-            chosen={chosen}
-            comb={comb}
-            ghost={ghost?.board}
-            onChoose={choose}
-            onAdd={addSpot}
-          />
+          <Traced key="outline" view="outline" store={store} pictures={pictures} onPlacing={unpick}>
+            {(picture) => (
+              <OutlineView
+                store={store}
+                units={units}
+                editable={!viewOnly}
+                chosen={chosen}
+                comb={comb}
+                ghost={ghost?.board}
+                picture={viewOnly ? undefined : picture}
+                onChoose={choose}
+                onAdd={addSpot}
+              />
+            )}
+          </Traced>
         ) : (
-          <SideView
-            store={store}
-            units={units}
-            editable={!viewOnly}
-            chosen={onSide(chosen)}
-            comb={comb ? (chosen?.curve === 'deck' ? 'deck' : 'rocker') : null}
-            ghost={ghost?.board}
-            onChoose={choose}
-            onAdd={add}
-          />
+          <Traced key="side" view="side" store={store} pictures={pictures} onPlacing={unpick}>
+            {(picture) => (
+              <SideView
+                store={store}
+                units={units}
+                editable={!viewOnly}
+                chosen={onSide(chosen)}
+                comb={comb ? (chosen?.curve === 'deck' ? 'deck' : 'rocker') : null}
+                ghost={ghost?.board}
+                picture={viewOnly ? undefined : picture}
+                onChoose={choose}
+                onAdd={add}
+              />
+            )}
+          </Traced>
         )}
         <p
           role="status"
@@ -844,6 +862,8 @@ export function CurvesApp({ spawn = spawnCurvesWorker }: CurvesAppProps) {
                     onAdd={addSpot}
                     onRemove={remove}
                     onComb={setComb}
+                    picture={<PicturePanel view="outline" pictures={pictures} />}
+                    pictureFine={<PictureFine view="outline" pictures={pictures} units={units} />}
                   />
                   <p className="text-xs text-muted-foreground">
                     On the drawing, pull a point of the blue side: the other side does the same. The
@@ -861,6 +881,8 @@ export function CurvesApp({ spawn = spawnCurvesWorker }: CurvesAppProps) {
                     onAdd={add}
                     onRemove={remove}
                     onComb={setComb}
+                    picture={<PicturePanel view="side" pictures={pictures} />}
+                    pictureFine={<PictureFine view="side" pictures={pictures} units={units} />}
                   />
                   <p className="text-xs text-muted-foreground">
                     On the drawing, the blue line is the rocker: pull a point and the board bends,
