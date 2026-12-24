@@ -1,6 +1,6 @@
 # Two different sides (formulation, 2026-12-24)
 
-Status: a design, nothing is built. First version: the numbers marked "to measure" are not in yet. Tags as in `core-design.md`: **M** measured, **S** from a source, **A** argued, **O** our own choice of number, **P** proposal. Lengths in cm unless stated. File and line numbers are those of commit `a1d7ea4`.
+Status: a design, nothing is built. **The only new shape in it, the plan of a deck between two different sides, is tried in throwaway scripts and does not fold** (9). Tags as in `core-design.md`: **M** measured, **S** from a source, **A** argued, **O** our own choice of number, **P** proposal. Lengths in cm unless stated. File and line numbers are those of commit `a1d7ea4`, and for the fins, which came later, of `93a05f2`.
 
 ## 1. In plain words
 
@@ -8,6 +8,7 @@ Status: a design, nothing is built. First version: the numbers marked "to measur
 - **Deck and bottom are shared.** Lay a straightedge across the board anywhere: at the same distance from the stringer both sides are equally high. The wider side just goes on a little further.
 - **The two outlines meet on the stringer**, at the nose and at the tail, in one point, and run through it as one line. Or they meet in a corner there, with one radius. The furthest point of the tail may lie beside the stringer: half a fish on one side and half a round pin on the other is one board.
 - **Round the tail and the nose the one rail becomes the other**, gradually, so there is no step on the stringer.
+- **Fins can differ on a board whose sides are equal.** That needs nothing of the rest and can be built first.
 - **A board you do not split stays exactly as it is,** and files saved before stay the boards they were.
 - **On screen** there is a switch, _Both sides the same_. Turn it off and work on one half at a time. You can copy one side to the other at any time, or make both the same again.
 
@@ -37,9 +38,9 @@ A list of records does not need a second list. A record that is on one side only
 
 - `HardEdge` gets `side?: Side`. Without it the edge is on both sides.
 - `Contour` gets the same, in the kinds that come to nothing on the stringer: `double`, and `channels` when they are built. A single concave lies across the stringer and a vee turns on it, so both belong to both sides.
-- `Fin.where` gets two more words, `'left'` and `'right'`, beside `'centre'` and `'pair'`.
+- `Fin.where` gets two more words, `'left'` and `'right'`, for a fin that stands alone. A pair stays one record: on a board with two outlines each of its fins stands as far in from its own side's rail, at the same place along the board.
 
-A notch's edge (`core-notch-edges.md`) is one record for the whole cut, and stays one.
+A notch's edge (`core-notch-edges.md`) is one record for the whole cut, and stays one. It does nothing on a side that is not cut.
 
 **In a file.** In `core/board-file.ts`:
 
@@ -84,7 +85,7 @@ m = up((l - l0) / (l1 - l0))          0 on the left, 1 on the right
 every number = (1 - m) · left(x) + m · right(x)
 ```
 
-On a side whose tail is cut, the change ends at its corner: that side has its own rail right up to there, and the change runs over the tail's edge. On a round side it ends 10 from the stringer, along the outline (O). The nose is the same. The room of rule 6 is worked out over the whole closed line, once.
+On a side whose tail is cut, the change ends at its corner: that side has its own rail right up to there, and the change runs over the tail's edge. On a round side it ends 10 from the stringer, along the outline (O). The nose is the same. This is not only for looks: with each side's own rail right up to the stringer the deck's edge has a step there, and 8 of 90 decks folded; with the change none does (M). The room of rule 6 is worked out over the whole closed line, once.
 
 ### 3.4 The ring
 
@@ -118,7 +119,7 @@ So the stringer is the middle column, and the stored centre lines come back on i
 
 The heights are solved as today, over the whole width instead of over one half.
 
-**When it cannot fold across.** With a the left side's width there and b the right side's, y goes from a to -b as `a(1 - w) - bw - 2w(1 - w)(a - b)`. Its slope at the two ends is `b - 3a` and `a - 3b`. So it goes one way only as long as neither side is more than three times as wide as the other.
+**When it cannot fold across.** With a the left side's width there and b the right side's, y goes from a to -b as `a(1 - w) - bw - 2w(1 - w)(a - b)`. Its slope at the two ends is `b - 3a` and `a - 3b`. So it goes one way only as long as neither side is more than three times as wide as the other. Drawn boards agree: they build up to about 3 times, and fold from 3.2 on (M).
 
 ## 4. Continuity, and the special places
 
@@ -135,12 +136,11 @@ The heights are solved as today, over the whole width instead of over one half.
 ## 5. Assumptions and known failure modes
 
 - **The two outlines have the same two points on the stringer.** A pull on the tail's point moves both sides.
-- **The outline crosses the stringer less than 45 degrees off square.** Past that one side of an end has no corner for its panel. Refused.
-- **Neither side is over three times as wide as the other** (3.5), at the deck's or the bottom's edge. In the middle of a board nobody comes near that. Beside a tail that is half fish and half pin it can happen, and how near the usual tails come to it is to measure (9).
+- **The outline crosses the stringer less than 45 degrees off square.** Past that one side of an end has no corner for its panel. Refused. Of the 197 boards of 9 one comes to it: half a fish beside half a sharp pin, on the Mid length.
+- **Neither side is over three times as wide as the other** (3.5), at the deck's or the bottom's edge. No usual board comes near that: at most 1.4 times (M).
 - **Two very different tails** lean the lines across: the corner on the one side stands further forward than on the other. A fold there is caught as today, on release.
 - **A hard edge on one side only** ends at the tail's stringer by m, so the other half of the tail's edge is not fully soft until its corner.
-- **More knots.** The panels carry both sides' knots, and corners that stand at different places add rows.
-- **A pair of fins** measures its place in from each side's own outline, so on such a board it is not a mirror pair.
+- **More knots, but not many.** On six pairs of tails the deck asks for no more controls than the worse of the two has with equal sides, and the bottom once for half as many again (M).
 
 ## 6. What the shaper sees
 
@@ -148,6 +148,7 @@ The heights are solved as today, over the whole width instead of over one half.
 - **Off:** the drawing from above shows the half you work on strong and the other thin, and says _Left_ and _Right_. Touch the other half, or choose **Left · Both · Right**. What you pull, type or pick is for that side: a point, a corner, the tail, the rails, the hard edge. _Both_ moves the two together, as long as the two are still the same in it.
 - **What is always for both does not ask:** length, thickness, rocker, deck, the lines, a concave, a vee.
 - **Width** is left and right together: "52.1 wide, left 26.4, right 25.7". Typing a width scales both sides.
+- **Fins** have their own switch, at the fin: _The fin on the other side does the same_. Turned off, the pair becomes a left and a right fin with the same numbers, each to pull by itself. Turned on again, it asks which one to keep.
 - **Copy to the other side** stands in both panels and copies that part only: the outline with its tail, or the rail with its hard edges.
 - **Make both sides the same** asks which side to keep. It is one step of undo.
 - **The cut across** shows both rails, and either can be taken hold of. It is seen from the tail, so left is on the left.
@@ -207,6 +208,7 @@ The heights are solved as today, over the whole width instead of over one half.
 | `section.ts` 219, 252 to 275, 298, 359 to 371                            | A line `[y, z]` with y > 0                                                           | One for each side                                                                                                                                    |
 | `drawing.ts` 30 to 50, 158 to 193                                        | Half an outline, half a cut; the stringer is w = 1/2; the widest place is one side's | Both halves; the stringer is found where y = 0, as a cut is where x is; the widest place is where left and right together are widest                 |
 | `measure.ts` 99 to 107                                                   | The area is twice one side's                                                         | The sum of the two. Volume, centre and surface go through all the faces already                                                                      |
+| `numbers.ts` 106, 124, 132 (`93a05f2`)                                   | The stringer is w = 1/2; a width is twice one side's                                 | As in `drawing.ts`; left and right together                                                                                                          |
 | `chain.ts` 96 to 100                                                     | The mirror                                                                           | Stays, for boards with equal sides                                                                                                                   |
 | `surface.ts`, `source.ts` and the rest of the older route in this folder | Refuse such a board (`surface.ts` 42)                                                | Nothing: they go with the old engine                                                                                                                 |
 
@@ -247,6 +249,22 @@ The heights are solved as today, over the whole width instead of over one half.
 
 `side-view.ts`, `RockerPanel.tsx` and `DeckPanel.tsx` know nothing of sides and stay.
 
+**The fins** (commit `93a05f2`). The surface does not know of them. So the third column is all that fins which differ on equal sides need. The last one comes with two outlines.
+
+| File and lines                                                      | Takes for granted                                                                                    | Different fins, equal sides                                                                              | Two outlines                                                                                          |
+| ------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| `core/types.ts` 109, `core/board-file.ts` 165                       | A fin is in the centre or one of a pair                                                              | The two words of 2. `checkFins` stays as it is                                                           | Nothing more                                                                                          |
+| `core/fin-plan.ts` 83 to 131                                        | The right fin is the left one's mirror. Front, rear and a quad's shallow boxes are told by the pairs | A fin alone gives one plan, with its side. Front and rear go by the fins of its own side                 | `outAt` is asked for a side                                                                           |
+| `core/fins.ts` 262 to 311                                           | The right fin's body, pockets and warning are the left one's                                         | A fin alone is checked by itself: "The front left fin: its box hangs over the rail."                     | Each fin has its own body, and is looked for over the whole bottom and not over half of it (45 to 81) |
+| `store/curves/fin-edits.ts` 38 to 106                               | What is done to one side is done to the other. A setup is known by its count of pairs                | A pair turned into a left and a right fin, and back. A set with a fin alone is "one of the shaper's own" | A fin is held inside its own side's rail                                                              |
+| `store/curves/rail-edits.ts` 44, 73 to 81                           | A hard edge that follows the fins ends at the front pair                                             | At the front fin that stands furthest forward (O)                                                        | Each side's edge at its own front fin                                                                 |
+| `fins-view.ts` 26, 48 to 50, 117 to 121; `FinsPanel.tsx` 169 to 177 | A pull moves both                                                                                    | The switch of 6                                                                                          | Nothing more                                                                                          |
+| `sheets/pdf.ts` 132                                                 | The half template shows the left side's fins                                                         | It says for each fin which side it is on                                                                 | Two templates (above)                                                                                 |
+
+The drawing for a cutter and `sheets/board.ts` give every fin its side already.
+
+**When this is built,** `core-design.md` changes with it: rule 2 ("crosses the stringer squarely") and the nose and the tail in 3.2.
+
 ## 8. What is refused, and in which words
 
 | When                                                           | Words                                                                                                                                                          |
@@ -258,13 +276,18 @@ The heights are solved as today, over the whole width instead of over one half.
 
 ## 9. The first test: can it be wrong?
 
-**The plan of the deck and the bottom between two different sides**, before anything else. Every other piece is today's work done twice, or a small system that has one answer. This is the only new shape.
+**The plan of the deck and the bottom between two different sides** is the only new shape here. Everything else is today's work done twice, or a small system with one answer. So it was tried first, in throwaway scripts: the outlines and rails of the six starting boards, the room of rule 6 over the whole line, and 3.5's plan on a fine grid.
 
-- **What:** a script that takes the feet of the six starting boards with every pair of tails that meet at one point on the stringer, and the pairs of different widths, and works out 3.5's plan alone.
-- **Pass mark:** the plan's Jacobian has one sign at every place of a fine grid, but for the four corners, on every pair; and it is nowhere less than a fifth of what the worse of the two tails has on a board with equal sides.
-- **If pairs that boards have fail,** the middle column does not have to lie on the stringer near the ends (3.5): the plan without the bow in y is tried next, and the note is changed before any code.
+| Boards (M)                                                                                           | Tried | Folds | Widths differ at most | Slant on the stringer at most |
+| ---------------------------------------------------------------------------------------------------- | ----- | ----- | --------------------- | ----------------------------- |
+| Two tails of one length that meet on the stringer (squash, square, diamond, round, rounded pin, pin) | 60    | 0     | 1.4 times             | 25 degrees                    |
+| Half a fish or a swallow beside a squash, a round tail or a pin                                      | 65    | 0     | 1.2                   | 45                            |
+| A tail cut at a slant, one corner 3 to 10 further forward                                            | 52    | 0     | 1.2                   | 37                            |
+| Two notches with unlike tips                                                                         | 20    | 0     | 1.1                   | 30                            |
 
-Then, as the first lines of real code: the outline and the ring of 3.1 and 3.4 on a board with equal sides, written as two sides, against today's. **They must agree to rounding** (1e-9): that checks the two by two systems, their signs and the mean of rule 4 in one go.
+Where the plan is tightest, beside a corner of a panel, its Jacobian is 0.10 to 0.11 of its usual size. The same boards with equal sides go down to 0.11. Not tried: the heights and joins of a finished surface.
+
+**The first test of real code** is the outline and the ring of 3.1 and 3.4 on a board with equal sides, written as two sides, against today's. **They must agree to rounding** (1e-9). That checks the two by two systems, their signs and the mean of rule 4 in one go. Then half a fish beside half a round tail as one closed skin, with its joins within 0.05 degrees.
 
 ## 10. What was weighed
 
@@ -286,32 +309,34 @@ Then, as the first lines of real code: the outline and the ring of 3.1 and 3.4 o
 | Today's code | Keeps its place from the nose (0) to the tail (1), and is called twice | Every place gets another meaning        |
 | Equal sides  | The second half is the mirror, as now                                  | A path of its own, or other last digits |
 
-**Across the deck.**
+**Across the deck** (M, on 90 pairs of tails).
 
-|                                 | The middle column lies on the stringer (this note)   | Spread evenly from rail to rail                           |
-| ------------------------------- | ---------------------------------------------------- | --------------------------------------------------------- |
-| The centre line                 | Comes back as stored, but for the two ends           | Within 0.02 mm, everywhere                                |
-| A deck line or a double concave | Stays near one place across, so few knots are needed | Drifts across as the two widths change, and asks for more |
-| Can fail                        | One side over three times the other                  | Nothing of this kind                                      |
+|                             | The middle column lies on the stringer (this note)                              | Spread evenly from rail to rail |
+| --------------------------- | ------------------------------------------------------------------------------- | ------------------------------- |
+| The centre line             | Comes back as stored, but for the two ends                                      | Within 0.02 mm, everywhere      |
+| Whatever reads the stringer | Finds it at w = 1/2, as today                                                   | Has to look for y = 0           |
+| Folds                       | None. The tightest place keeps 0.77 of what the worse tail has with equal sides | None, 0.67                      |
+| Controls                    | The same, within 10%                                                            | The same                        |
+| Can fail                    | One side over three times the other                                             | Nothing of this kind            |
 
-The first of each is recommended.
+The first of each is recommended. The panel's corners stay where the foot heads at 45 degrees: half way to the end edge's own direction folds nothing either, but leaves 0.03 to 0.05 at the tightest place instead of 0.10.
 
 **The older note** (`convert-features.md` 3) wanted the ring fitted over the whole loop, and a blend of the two rails at the nose and the tail. The blend stays (3.3). The fit is gone, and so is its worry about a jump in the data.
 
 ## 11. What it costs
 
-**Work.** The order that keeps every step small: first the pair of halves inside the engine with the second one still the mirror, which changes no board by a bit; then two outlines and two rails; then the cut, the drawings and the paper; then the screen and the file.
+**Work.** The order that keeps every step small: the fins by themselves, whenever they are wanted; then the pair of halves inside the engine with the second one still the mirror, which changes no board by a bit; then two outlines and two rails; then the cut, the drawings and the paper; then the screen and the file.
 
 **A step of a drag** (A, from `core-design.md` 3.4), once the sides differ:
 
-| Work              | Today, ms | Two sides | Why                                                  |
-| ----------------- | --------- | --------- | ---------------------------------------------------- |
-| The ring          | 1 to 2    | 2 to 4    | Two halves                                           |
-| The two panels    | 0 to 6    | 0 to 14   | The whole width in place of half, and some more rows |
-| The room          | 1 to 2    | 2 to 4    | Twice the samples                                    |
-| The hard edge     | 1         | 2         | Two halves                                           |
-| The triangles     | 2 to 4    | 3 to 6    | The panels are drawn whole already                   |
-| **At the median** | 7 to 17   | 11 to 32  |                                                      |
+| Work              | Today, ms | Two sides | Why                                                   |
+| ----------------- | --------- | --------- | ----------------------------------------------------- |
+| The ring          | 1 to 2    | 2 to 4    | Two halves                                            |
+| The two panels    | 0 to 6    | 0 to 14   | The whole width in place of half, and a few more rows |
+| The room          | 1 to 2    | 2 to 4    | Twice the samples                                     |
+| The hard edge     | 1         | 2         | Two halves                                            |
+| The triangles     | 2 to 4    | 3 to 6    | The panels are drawn whole already                    |
+| **At the median** | 7 to 17   | 11 to 32  |                                                       |
 
 So the outline of such a board, which takes 33 to 39 ms at the 99th percentile today, will take about twice that and miss the owner's mark of 30. It can still be followed: a board that a newer one overtakes is skipped. Boards with equal sides keep today's times.
 
