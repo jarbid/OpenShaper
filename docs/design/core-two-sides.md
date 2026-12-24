@@ -37,7 +37,7 @@ export interface CurvesBoard {
 A list of records does not need a second list. A record that is on one side only says so:
 
 - `HardEdge` gets `side?: Side`. Without it the edge is on both sides.
-- `Contour` gets the same, in the kinds that come to nothing on the stringer: `double`, and `channels` when they are built. A single concave lies across the stringer and a vee turns on it, so both belong to both sides.
+- `Contour` gets the same, in the kinds that come to nothing on the stringer: `double`, and `channels` when they are built (then a board has one set to a side). A single concave lies across the stringer and a vee turns on it, so both belong to both sides.
 - `Fin.where` gets two more words, `'left'` and `'right'`, for a fin that stands alone. A pair stays one record: on a board with two outlines each of its fins stands as far in from its own side's rail, at the same place along the board.
 
 A notch's edge (`core-notch-edges.md`) is one record for the whole cut, and stays one. It does nothing on a side that is not cut.

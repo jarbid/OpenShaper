@@ -1,6 +1,6 @@
 # Channels (formulation, 2026-12-24)
 
-Status: a design, nothing is built. First version: the numbers marked "to measure" are not in yet. Tags as in `core-design.md`: **M** measured, **S** from a source, **A** argued, **O** our own choice of number, **P** proposal. Lengths in cm unless stated.
+Status: a design, nothing is built. **The two shapes that could have proved it wrong are tried in throwaway scripts and hold** (12). Tags as in `core-design.md`: **M** measured, **S** from a source, **A** argued, **O** our own choice of number, **P** proposal. Lengths in cm unless stated.
 
 ## 1. In plain words
 
@@ -134,9 +134,9 @@ F and E are cubic splines, so the plan is one as it stands and nothing is solved
 
 The bottom between the outermost line and the rail is not such a strip: its outer side is the ring's foot, which is curved. It is **today's panel with the outermost line in the place of the other rail**: points spread evenly between the line and the ring's foot, and the bow of its two end edges eased out over the same `blend` and `ease` as a panel's.
 
-Its fourth corner is today's, where the ring's foot heads at 45 degrees, if the line leaves the board behind that. If the line leaves through the rail in front of it, the band is a wedge that comes to a point there. Then the corner is a new one on the ring's foot, a little in front of the exit: a corner of 180 degrees on a smooth curve, like today's four.
+Its fourth corner is today's, where the ring's foot heads at 45 degrees, if the line leaves the board behind that. If the line leaves through the rail in front of it, the band is a wedge that comes to a point there. Then the corner is a new one on the ring's foot, 1 in front of the exit (O; of 0.5, 1, 2 and 4 it leaves the most room): a corner of 180 degrees on a smooth curve, like today's four.
 
-**Why it should not fold (A).** Without the bow, P = (1 - τ) line(σ) + τ foot(σ), so across the band the Jacobian is a straight line in τ. On the line it is positive because the foot lies outside the line. On the foot it is the distance from a point of the line to the foot's tangent, positive wherever the outline is rounded outward. It comes to nothing only at the new corner. What the bow does to that is the first thing to test (12).
+**Why it does not fold.** Without the bow, P = (1 - τ) line(σ) + τ foot(σ), so across the band the Jacobian is a straight line in τ. On the line it is positive because the foot lies outside the line. On the foot it is the distance from a point of the line to the foot's tangent, positive wherever the outline is rounded outward. It comes to nothing only at the new corner. The bow does not spoil that: of 366 bands none folds (M, 12).
 
 ### 4.4 The rail over a channel
 
@@ -187,12 +187,13 @@ Everything else is as `panelOn` does it: a square system through exact values, t
 
 What assumption 3 allows, from the rails measured at the six starting boards' tails (M for α, the rest by the formula):
 
-| The channel leaves through             | α        | θ        | Steepest side allowed |
-| -------------------------------------- | -------- | -------- | --------------------- |
-| A square or squash tail's block        | 67 to 71 | 90       | any                   |
-| The rail in front of a squash's corner | 52 to 58 | about 15 | 53                    |
-| The side of a round tail               | 64 to 71 | about 45 | 71                    |
-| The wall of a fish's notch             | 68 to 75 | about 45 | 74                    |
+| The channel leaves through                               | α         | θ        | Steepest side allowed |
+| -------------------------------------------------------- | --------- | -------- | --------------------- |
+| A square or squash tail's block                          | 67 to 71  | 90       | any                   |
+| The rail in front of a squash's corner                   | 52 to 58  | 12 to 35 | 53 to 57              |
+| The side of a round tail                                 | 64 to 71  | about 45 | 71                    |
+| The wall of a fish's notch                               | 68 to 75  | about 45 | 74                    |
+| The same with an edge of its own (`core-notch-edges.md`) | nearly 90 | about 45 | any                   |
 
 | Side of the channel, 2.4 wide       | 5 mm deep | Half an inch deep |
 | ----------------------------------- | --------- | ----------------- |
@@ -205,10 +206,10 @@ What assumption 3 allows, from the rails measured at the six starting boards' ta
 ## 7. Known failure modes
 
 - **Too thin.** The rail's widest line at the starting boards' tails lies 3.4 to 12 mm over the bottom's edge, and the deck's edge 9.6 to 34 (M). A 5 mm channel stays under the widest line in the middle of every tail and passes it at a squash's corners and a fish's tips. Half an inch passes it everywhere, and leaves about 5.6 mm under the deck's edge in the middle of the Shortboard's tail but only 1 to 2 at its corners, which is refused.
-- **A slanting exit in front of the corner.** A set of six, 2 wide and 0.8 apart, is 8 out from the stringer, and the Shortboard's tail block is 5.4. If its lines run parallel, the outer channel leaves through the rail at about 15 degrees, over 8 of its length. It can be cut, and it is not what boards look like: shapers turn the lines in, or end each channel at a wing (13). So the pick list turns the set in to pass inside the tail's corners (O).
+- **A slanting exit in front of the corner.** Six channels, 2 wide and 0.8 apart, reach 8 out from the stringer, and the Shortboard's tail block 5.4. Run straight back, the outermost leaves through the rail half a centimetre in front of the corner, at 35 degrees. Of eight, which reach 10.8 out, it leaves 8 in front of the corner, at 21 (M). That can be cut, and it is not what boards look like: shapers turn the lines in, or end each channel at a wing (13). So the pick list turns the set in to pass inside the tail's corners (O).
 - **Thin slivers.** Lines that come together at a pin make strips of a few millimetres. A channel has a least width at both ends.
-- **Knots.** Every mouth asks for its own stations. The front of a set with a short fade asks for more.
-- **A fin over a lip.** The surface does not know of the fins. A fin box across a lip does not lie flat, and the app has to say so.
+- **Knots.** Every mouth asks for its own stations, a deep arc for the most (12). The front of a set with a short fade asks for more.
+- **A fin over a lip.** The fins read the height under them off the one bottom surface (`core/fins.ts`), so they have to look through the strips. A box across a lip does not lie flat, and gets one more warning.
 - **What is drawn for paper and for a cutter** (`clean/drawing.ts`) reads the board cut across and its outline. The cut now has corners at the lips, and the lips belong on the paper too.
 
 ## 8. What is refused, and in which words
@@ -221,14 +222,14 @@ Nothing is moved, shrunk or left out to make a set fit. As everywhere, the last 
 | Lines out of order, or the first nearer the stringer than 3 mm      | "The channels' lines are out of order at the tail. The inner one lies between the stringer and the outer one."                                                        |
 | A channel narrower than 8 mm anywhere, or a flat narrower than 2 mm | "The channels are only 5 mm wide at the tail. They need at least 8 mm. Take fewer of them, or spread their lines."                                                    |
 | Comes in or closes over less than 5                                 | "The channels come in too suddenly 40.0 cm from the tail. Give them at least 50 mm."                                                                                  |
-| The deck's edge or the deck itself less than 3 mm over a floor      | "Only 2 mm of foam is left over a channel 1.4 cm from the tail. Make the channels shallower there, or the board thicker."                                             |
+| Less foam over a floor than the least, on the deck or at its edge   | Today's words, from the app and not from the engine: "It would leave 0.20 cm of foam 1.4 cm from the tail, and the least is 0.3 cm."                                  |
 | Assumption 3 broken, the edge being soft                            | "The rail is soft where a channel leaves the board, 6.0 cm from the tail. Make its bottom edge hard there."                                                           |
 | Assumption 3 broken, the edge being hard                            | "The side of a channel is as steep as the rail's edge where it leaves the board, 6.0 cm from the tail. Make the wall wider, the channels shallower, or turn them in." |
 | A line leaves the board and comes back in                           | "A channel leaves the board 12.0 cm from the tail and comes back in. Move its line in there."                                                                         |
 | `fade` and `end` at the nose                                        | "Channels can run off the tail, not the nose."                                                                                                                        |
 | Two sets                                                            | "A board has one set of channels. Change the one it has."                                                                                                             |
 
-The 3 mm, and the warning from 12 mm down inside 0.8 of the line width, are the owner's numbers for every contour (`core-design.md` 8). The 8, 3 and 2 mm are ours (O).
+The least foam of 3 mm and the warning from 12 mm down are the owner's numbers for every contour (`core-design.md` 8), and a shaper can change both. The warning leaves out the rails, and with channels it leaves out the tail's edge too (O): a tail is 14 to 18 mm thick there, so it would show on every board. The 8, 3 and 2 mm are ours (O).
 
 ## 9. What changes in the code
 
@@ -248,8 +249,9 @@ The 3 mm, and the warning from 12 mm down inside 0.8 of the line width, are the 
 | `clean/mesh.ts`                        | `netsOf` samples every shared edge once, and gives both faces the same points. Today it does that for one seam to a panel; a strip has four edges, and the cut has one long edge against many short ones                       |
 | `clean/section.ts`, `clean/drawing.ts` | A cut across walks from face to face, and marks the lips. The paper templates get the lips                                                                                                                                     |
 | `clean/measure.ts`, `clean/folds.ts`   | Go through the list of faces                                                                                                                                                                                                   |
-| `store/curves/channel-edits.ts`, new   | Put in a set, take it out, move one of the four points, the count, the depth                                                                                                                                                   |
-| `apps/web/src/curves/`                 | The pick list, the four points on the small outline beside the cut, the dots on the section                                                                                                                                    |
+| `core/fins.ts`                         | Finds the bottom under a fin through the strips, and warns of a box across a lip                                                                                                                                               |
+| `store/curves/channel-edits.ts`, new   | Put in a set, take it out, move one of the four points, the count. The depth, the two ends and "runs off the tail" are there for any contour (`bottom-edits.ts`)                                                               |
+| `apps/web/src/curves/`                 | In the Bottom step: the pick list, the four points on the small outline beside the cut, the dots on the section                                                                                                                |
 
 **On screen.** Three steps, over the one record. First a list: _none, four, six, eight_. Then the set on the small outline: four points to pull, one slider for the depth, and where the set starts and is fully deep. Under Fine tune: the shape across, how wide a wall is, the flat between two channels, and the depth as a curve.
 
@@ -274,25 +276,34 @@ The mesh for STL and for the screen is closed for the same reason: every shared 
 
 Estimated from `core-design.md` 3.4 (A). Four wedges, one half worked out, the other mirrored.
 
-| Work                       | From                                                                                                         | ms         |
-| -------------------------- | ------------------------------------------------------------------------------------------------------------ | ---------- |
-| The strips' heights        | About as many exact heights as today's bottom, which takes up to 3                                           | 1 to 3     |
-| The rail over the channels | 4 pieces a side, about 12 stations each, a section and a root each. The ring's 60 to 85 sections take 1 to 2 | 1 to 2     |
-| The triangles              | About 25 small faces beside three large ones, whose triangles take 2 to 4                                    | 1 to 2     |
-| **More on a step**         |                                                                                                              | **3 to 7** |
+| Work                       | From                                                                                                               | ms         |
+| -------------------------- | ------------------------------------------------------------------------------------------------------------------ | ---------- |
+| The strips' heights        | About as many exact heights as today's bottom, which takes up to 3                                                 | 1 to 3     |
+| The rail over the channels | 4 pieces a side with 4 to 10 stations (M, 12), a section and a root each. The ring's 60 to 85 sections take 1 to 2 | 1 to 2     |
+| The triangles              | About 25 small faces beside three large ones, whose triangles take 2 to 4                                          | 1 to 2     |
+| **More on a step**         |                                                                                                                    | **3 to 7** |
 
 - **Dragging a channel** leaves the ring, the deck and the front of the bottom as they were, so such a step is about 6 to 12 at the median: like a rail's or a line's today.
 - **Dragging the outline** does all of today's work and this on top. That drag misses the owner's mark today (33 to 39 at the 99th percentile, the mark is 30) and will miss it by more. The way to win it back is the waiting described in 3.4 there, not a coarser channel.
 
 ## 12. The first test: can it be wrong?
 
-**The outer band's plan**, before any height is worked out. It is the one face whose shape is not ruled out from folding by the argument of 4.2, it is a sharp wedge on every board with a rail exit, and a face like it folded at 15 degrees in the older engine.
+Two shapes in this note were not safe by an argument. Both were tried first, in throwaway scripts on the exact outlines and rails of the starting boards.
 
-- **What:** a script that takes the exact outlines of the six starting boards with the eight tails, sets of four, six and eight, lines parallel and turned in, and works out the band's plan alone, corner included.
-- **Pass mark:** the Jacobian of the plan has one sign at every place of a grid of 60 by 60 on every band, but for the one point at each corner of 180 degrees, down to the smallest angle that occurs. If it fails only below some angle, that angle is the least allowed and becomes a refusal in 8.
-- **If it fails at angles boards have:** the band needs another shape and the note comes back before any code.
+- **The outer band's plan.** The six boards with the eight tails, four, six and eight channels, lines straight back, turned in, and along the rail: 366 bands, on a grid of 60 by 60. **None folds** (M). 197 leave behind today's corner; at their tightest place the Jacobian keeps 0.04 of its usual size. 169 leave through the rail in front of it, at 12 to 44 degrees, and keep 0.03.
+- **The rail over one channel**, on the Shortboard's tail, straight out and at 21 degrees. How many stations a face needs to be within 0.001 of the exact rail and of the mouth (M):
 
-Then, still as throwaway code, **one mouth** on the Shortboard's tail, an arc and a wedge, 5 mm and half an inch: the piece within 0.001 of the exact rail at places between its stations, its sides' joins within 0.05 degrees, at no more than about 16 stations. Then the closed skin of one whole tail: every shared edge number for number, and the volume against the closed form of a plank with a groove cut off its end.
+  |       | 5 mm deep | Half an inch deep |
+  | ----- | --------- | ----------------- |
+  | Wedge | 4 to 10   | 9 to 13           |
+  | Arc   | 14 to 16  | 24 to 27          |
+
+  The hoped-for mark was 16. Only an arc half an inch deep misses it: it can be built and costs more.
+
+**The first test left** is the closed skin of one whole tail, still as throwaway code: the Shortboard's squash with four wedges, 5 mm deep.
+
+- **Pass mark:** every shared edge the same numbers in both faces; the joins that should be smooth within 0.05 degrees; and on a plank with a groove cut off its end the volume of the closed form.
+- **If the joins beside a lip's end miss their mark,** the piece over a channel (4.4) needs more rows beside its sides, and the note comes back before any code.
 
 ## 13. What real boards have
 
@@ -325,7 +336,7 @@ The first is what the owner asked for ("deep, sharp cuts out of the tail").
 | ---------------- | ------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
 | Sides of a piece | The ring's own columns, so flats are exact pieces of it | New curves across the ring: the flats, and a piece at each end of the set, have to be laid out again too |
 | Walls            | No steeper than the rail's edge (6)                     | Any, upright ones too                                                                                    |
-| Work             | One section for a station: about 12 a piece             | One for every crossing: about 12 times as many                                                           |
+| Work             | One section for a station: 4 to 16 a piece              | One for every crossing: ten times as many and more                                                       |
 | Soft edges       | No                                                      | No: the mouth leaves the foot along the lip                                                              |
 
 The first is recommended. What it refuses is half an inch deep, with steep inner walls, through the rail in front of a squash's corner. If shapers ask for that, the second can be added for those pieces alone.
@@ -349,46 +360,18 @@ They worked on an engine whose bottom was solved together with its rail.
 
 ## 15. Questions for the owner
 
-The open points 2 and 4 to 8 of `convert-channel-exit.md` 9, as questions about boards. The first choice is the one recommended.
+**One needs an answer: which side of a wedge is the steep one?** The usual set is of wedges, steep on one side and running out gently on the other.
 
-1. **When the outermost channel does not fit through the tail, may it run out through the side of the board?** (its point 2)
-   - **Yes, it runs straight on and cuts the rail**, a long slanting notch in the lower rail in front of the tail's corner or round the side of a round tail. Why: it is what you asked for, "all the way to the outline", and round tails and pins cannot have it otherwise.
-   - No: the app turns the lines in until all of them leave through the tail.
-   - It fades out before it reaches the rail.
+- **The side toward the rail (recommended).** From behind, each groove drops gently from the stringer's side and stops against a small wall. The one description of the work that we found guides the block along that edge (13).
+- The side toward the stringer: the same grooves the other way round.
 
-   The pick list starts with the lines turned in, whichever you choose. _For the engine the point is settled: nothing has to be moved for it._
+**The open points 2 and 4 to 8 of `convert-channel-exit.md` 9 need no answer any more.** They were questions of an engine that had to move other things to make a channel fit.
 
-2. **How sharp is the corner where a channel leaves the board?** (its point 4)
-   - **As cut: a crisp corner all round the groove's end.** Why: it is a cut, and sanding it over is a finish for the whole board later.
-   - As hard as the rail's own edge there, so a softer tail gets softer ends.
-   - A small radius that you set.
-
-   _Made unnecessary: the cut makes its own corner, whatever the rail's edge does beside it._
-
-3. **May a channel still be getting deeper where it leaves the tail?** (its point 5)
-   - **Yes, its depth is a curve right to the end of the board**, and the groove is as deep there as the curve says. Why: nothing in this design needs it level.
-   - No, it runs level over the last centimetres.
-
-   _Made unnecessary._
-
-4. **How much foam must be left above a channel where it cuts through the edge of the tail?** (its point 6)
-   - **3 mm, as everywhere, and the 12 mm warning only away from the rails, as for a concave.** Why: a tail is 14 to 18 mm thick at its edge, so a 12 mm warning there would show on every board with channels.
-   - The same, and the warning at the edge too.
-   - More than 3 mm at the edge, for example 6. It would refuse half an inch on most tails.
-
-   _Settled by your 12 and 3 mm, but for where the warning shows._
-
-5. **When a set cannot be cut, what should the app do?** (its point 7)
-   - **Keep the last good board and say in one sentence what to change**, as everywhere else. Why: a set that changes by itself is not the one you drew.
-   - Change the set to the nearest one that fits, and say so.
-
-   _Mostly made unnecessary: of the seven cases only the nose is left, and a steep wall or a soft edge at a slanting exit is new (8)._
-
-6. **Which board do you want to try first?** (its point 8, which was the order of our proofs)
-   - **A squash with four channels out of the tail.** Why: it is the usual board, and every wall works there.
-   - A round tail or a pin, where they leave through the side.
-   - A fish, where they leave through the notch.
-
-   _The order of the proofs needs no answer: 12 says what comes first._
-
-New, from this note: is the steep wall of a wedge on the rail's side (as here) or on the stringer's?
+| Point | The question                                                                                            | What the board gets, and why                                                                                                                                                                                                     | What else was possible                                                                   |
+| ----- | ------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| 2     | When the outermost channel does not fit through the tail, may it run out through the side of the board? | Yes. It runs straight on and cuts a long slanting notch into the lower rail. You asked for it ("all the way to the outline"), and nothing has to move for it now. The usual sets start turned in, so they leave through the tail | The app turns the lines in until all fit; or the channel fades out before the rail       |
+| 4     | How sharp is the corner where a channel leaves the board?                                               | As cut: a crisp corner all round the groove's end. The cut makes its own corner, whatever the rail's edge does beside it                                                                                                         | As hard as the rail's edge there; or a small radius you set                              |
+| 5     | May a channel still be getting deeper where it leaves the tail?                                         | Yes. The groove is as deep there as its curve says                                                                                                                                                                               | It runs level over the last centimetres                                                  |
+| 6     | How much foam must be left over a channel where it cuts through the tail's edge?                        | Your 3 mm, as everywhere, and the 12 mm warning only away from the edges (8)                                                                                                                                                     | The warning at the edge too; or more than 3 mm, which refuses half an inch on most tails |
+| 7     | When a set cannot be cut, what should the app do?                                                       | Keep the last good board and say in one sentence what to change, as everywhere. A set that changes by itself is not the one you drew                                                                                             | Change it to the nearest set that fits, and say so                                       |
+| 8     | Which board comes first?                                                                                | A squash with four channels out of the tail, the usual board. It was the order of our proofs, and 12 says what comes first now                                                                                                   | A round tail or a pin, out through the side; a fish, out through the notch               |
