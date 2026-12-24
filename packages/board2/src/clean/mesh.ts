@@ -166,7 +166,7 @@ interface Spacing {
 }
 
 /** The angle between two directions, radians. */
-const between = (a: readonly number[], b: readonly number[]): number =>
+const between = (a: ArrayLike<number>, b: ArrayLike<number>): number =>
   Math.atan2(
     Math.hypot(
       a[1]! * b[2]! - a[2]! * b[1]!,
@@ -209,7 +209,10 @@ function spacingOf(c: DrawnSurface, detail: Detail): Spacing {
       const len = Math.hypot(d[b]! - d[a]!, d[b + 1]! - d[a + 1]!);
       const [ax, ay, bx, by] = [d[a + 3]!, d[a + 4]!, d[b + 3]!, d[b + 4]!];
       const turn = Math.abs(Math.atan2(ax * by - ay * bx, ax * bx + ay * by));
-      const bent = Math.sqrt((len * turn) / (8 * detail.sag));
+      // a line that runs off a hollow tail bends up and down, and not in plan
+      const chord = Math.hypot(len, d[b + 2]! - d[a + 2]!);
+      const bend = between(d.subarray(a + 3, a + 6), d.subarray(b + 3, b + 6));
+      const bent = Math.sqrt((chord * bend) / (8 * detail.sag));
       most = Math.max(most, len / detail.step, turn / detail.turn, bent);
       if (edges) most = Math.max(most, between(square(a), square(b)) / detail.turn);
     }

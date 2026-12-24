@@ -280,23 +280,40 @@ describe('a step of a drag', () => {
     expect(numbersOf(drawn(c.board, c))).toEqual(numbersOf(c));
   });
 
-  it.each(BOARDS)('is drawn with the outline of %s to 0.3 mm', (_, c) => {
-    const { us, vs, pos } = halfNet(c, DRAG_DISPLAY).ring;
-    const nv = vs.length;
-    // the outline, and where the rail meets the deck and the bottom
-    for (const j of [0, vs.indexOf(2), nv - 1])
-      for (let i = 0; i + 1 < us.length; i++) {
-        const [a, b] = [i, i + 1].map((q) => pos.subarray(3 * (q * nv + j), 3 * (q * nv + j) + 3));
-        const side = [0, 1, 2].map((q) => b![q]! - a![q]!);
-        const long = Math.hypot(...side);
-        for (const t of [0.25, 0.5, 0.75]) {
-          const p = surfacePoint(c.parts.ring.band, us[i]! + t * (us[i + 1]! - us[i]!), vs[j]!);
-          const to = [p.x - a![0]!, p.y - a![1]!, p.z - a![2]!];
-          const along = to.reduce((sum, v, q) => sum + (v * side[q]!) / long, 0);
-          expect(Math.sqrt(Math.max(0, Math.hypot(...to) ** 2 - along ** 2))).toBeLessThan(0.03);
-        }
-      }
+  // two hollows and a vee that run off its tail: the edges of the deck and the bottom turn up and down there
+  const depth = [
+    [0, 0.4],
+    [1, 0.4],
+  ] as const;
+  const hollow = built({
+    ...swallow,
+    contours: [
+      { kind: 'double', from: 0.05, to: 0.75, depth, places: [0, 0, 0.25, 0.45] },
+      { kind: 'vee', keel: 0.3, depth, places: [0, 0, 0.2, 0.4] },
+    ],
   });
+  it.each([...BOARDS, ['a hollow swallow tail', hollow] as const])(
+    'is drawn with the outline of %s to 0.3 mm',
+    (_, c) => {
+      const { us, vs, pos } = halfNet(c, DRAG_DISPLAY).ring;
+      const nv = vs.length;
+      // the outline, and where the rail meets the deck and the bottom
+      for (const j of [0, vs.indexOf(2), nv - 1])
+        for (let i = 0; i + 1 < us.length; i++) {
+          const [a, b] = [i, i + 1].map((q) =>
+            pos.subarray(3 * (q * nv + j), 3 * (q * nv + j) + 3),
+          );
+          const side = [0, 1, 2].map((q) => b![q]! - a![q]!);
+          const long = Math.hypot(...side);
+          for (const t of [0.25, 0.5, 0.75]) {
+            const p = surfacePoint(c.parts.ring.band, us[i]! + t * (us[i + 1]! - us[i]!), vs[j]!);
+            const to = [p.x - a![0]!, p.y - a![1]!, p.z - a![2]!];
+            const along = to.reduce((sum, v, q) => sum + (v * side[q]!) / long, 0);
+            expect(Math.sqrt(Math.max(0, Math.hypot(...to) ** 2 - along ** 2))).toBeLessThan(0.03);
+          }
+        }
+    },
+  );
 });
 
 describe('volume and area against closed forms', () => {
