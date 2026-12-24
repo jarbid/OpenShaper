@@ -5,6 +5,7 @@ import type { OutlineSpot } from '@openshaper/board2/core/outline-reader';
 import type { CurvesStore } from '@openshaper/store/curves';
 import { memo, useCallback } from 'react';
 import type { LengthUnit } from '../lengths';
+import type { VolumeLine } from '../workers/nurbs-curves';
 import type { BoardPoint } from './board-points';
 import type { Underlay } from './paper';
 import { CurveCanvas, type CurveCanvasProps } from './CurveCanvas';
@@ -18,6 +19,7 @@ export const OutlineView = memo(function OutlineView({
   comb,
   ghost,
   picture,
+  along,
   onChoose,
   onAdd,
 }: {
@@ -28,6 +30,7 @@ export const OutlineView = memo(function OutlineView({
   comb: boolean;
   ghost?: CurvesBoard | undefined;
   picture?: Underlay | undefined;
+  along?: VolumeLine | null | undefined;
   onChoose: (point: BoardPoint | null) => void;
   onAdd: (spot: OutlineSpot) => void;
 }) {
@@ -44,8 +47,10 @@ export const OutlineView = memo(function OutlineView({
         comb,
         ghost,
         picture,
+        along,
+        stale: store.getState().editing,
       }),
-    [store, chosen, units, editable, comb, ghost, picture],
+    [store, chosen, units, editable, comb, ghost, picture, along],
   );
   return (
     <CurveCanvas
