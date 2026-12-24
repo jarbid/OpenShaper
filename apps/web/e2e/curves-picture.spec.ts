@@ -76,14 +76,17 @@ test.describe('tracing over a picture', () => {
     await page.mouse.click(...(await inPicture(page, NOSE)));
     await expect(page.getByTestId('outline-view')).toBeVisible();
 
+    // half strength over the dark paper. A spot is about 23 px in radius here: it is at 20 px from each
+    // end and gone at 27, so its middle is on the end to a few px.
     const onTheEnds = async () => {
-      // half strength over the dark paper: each spot's own colour is the strong one
-      await expect.poll(async () => (await beyond(page, 'tail', 14))[0]).toBeGreaterThan(100);
-      const [tail, nose] = [await beyond(page, 'tail', 14), await beyond(page, 'nose', 14)];
+      await expect.poll(async () => (await beyond(page, 'tail', 20))[0]).toBeGreaterThan(100);
+      const [tail, nose] = [await beyond(page, 'tail', 20), await beyond(page, 'nose', 20)];
       expect(tail[2]).toBeGreaterThan(100);
       expect(tail[1]).toBeLessThan(60);
       expect(nose[1]).toBeGreaterThan(100);
       expect(nose[0]).toBeLessThan(60);
+      expect((await beyond(page, 'tail', 27))[0]).toBeLessThan(60);
+      expect((await beyond(page, 'nose', 27))[1]).toBeLessThan(60);
     };
     await onTheEnds();
 
@@ -92,7 +95,7 @@ test.describe('tracing over a picture', () => {
     await onTheEnds();
 
     await page.getByLabel('Show it').uncheck();
-    await expect.poll(async () => (await beyond(page, 'tail', 14))[0]).toBeLessThan(60);
+    await expect.poll(async () => (await beyond(page, 'tail', 20))[0]).toBeLessThan(60);
     expect(errors).toEqual([]);
   });
 });

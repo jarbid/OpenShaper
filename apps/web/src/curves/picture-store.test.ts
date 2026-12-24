@@ -54,6 +54,14 @@ describe('the pictures to trace over', () => {
     expect(pictures.getState().pictures.side?.marks.low).toEqual({ u: 0.5, v: 0.3 });
   });
 
+  it('starts a new placing straight, whatever was turned or mirrored before', async () => {
+    const pictures = open();
+    await placed(pictures);
+    pictures.getState().change('outline', { turn: 3, mirrored: true });
+    await placed(pictures);
+    expect(pictures.getState().pictures.outline).toMatchObject({ turn: 0, mirrored: false });
+  });
+
   it('says so of a file that is no picture, and keeps the one there', async () => {
     const pictures = open();
     await placed(pictures);

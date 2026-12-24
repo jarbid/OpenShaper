@@ -96,10 +96,13 @@ export function Traced({
   const picture = useStore(pictures, (s) => s.pictures[view]);
   const placing = useStore(pictures, (s) => (s.placing?.view === view ? s.placing : null));
   const said = useStore(pictures, (s) => s.said);
+  const length = useStore(store, (s) => s.board.length);
   const under = useMemo<Underlay | undefined>(() => {
-    const frame = picture?.shown && frameOf(view, picture.marks, picture);
-    return frame ? { image: picture!.image, frame, strength: picture!.strength } : undefined;
-  }, [view, picture]);
+    if (!picture?.shown) return undefined;
+    const marks = picture.byEnds ? { ...picture.marks, to: length } : picture.marks;
+    const frame = frameOf(view, marks, picture);
+    return frame ? { image: picture.image, frame, strength: picture.strength } : undefined;
+  }, [view, picture, length]);
   const on = placing !== null;
 
   // placing ends with Escape, another step or another board
@@ -124,17 +127,19 @@ export function Traced({
 
   return (
     <>
-      {placing ? <Marking store={store} pictures={pictures} placing={placing} /> : children(under)}
+      {placing ? (
+        <Marking key={placing.id} store={store} pictures={pictures} placing={placing} />
+      ) : (
+        children(under)
+      )}
       {(placing || said) && (
         <div className="absolute left-2 right-40 top-2 flex w-fit items-center gap-2 rounded-md border border-border bg-card px-3 py-1.5 text-sm shadow-sm">
           <p role="status" data-testid="picture-next">
             {said ?? tapNext(placing!)}
           </p>
-          {placing && (
-            <Button size="sm" variant="secondary" onClick={() => pictures.getState().cancel()}>
-              Cancel
-            </Button>
-          )}
+          <Button size="sm" variant="secondary" onClick={() => pictures.getState().cancel()}>
+            {placing ? 'Cancel' : 'OK'}
+          </Button>
         </div>
       )}
     </>

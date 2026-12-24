@@ -1,14 +1,17 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { createCurvesStore } from '@openshaper/store/curves';
 import { IDBFactory } from 'fake-indexeddb';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { READER, STARTERS } from './engine';
+import { placeIn } from './picture-placing';
 import { PicturePanel } from './PicturePanel';
 import { createPictures, UNREADABLE } from './picture-store';
 import { Traced } from './Traced';
 
 afterEach(cleanup);
+/** How far from the tail the nose mark lies, cm, at every drawing over a picture. */
+const noses: number[] = [];
 
 const decode = async (file: Blob) => {
   if (file.type !== 'image/png') throw new Error('not a picture');
@@ -16,12 +19,17 @@ const decode = async (file: Blob) => {
 };
 
 function screenOf() {
+  noses.length = 0;
   const store = createCurvesStore(STARTERS[0]!, READER);
   const pictures = createPictures(new IDBFactory(), decode);
   render(
     <>
       <Traced view="outline" store={store} pictures={pictures} onPlacing={() => {}}>
-        {(picture) => <p>{picture ? 'drawn over a picture' : 'drawn alone'}</p>}
+        {(picture) => {
+          const nose = pictures.getState().pictures.outline?.marks.b;
+          if (picture && nose) noses.push(placeIn(picture.frame, nose).x);
+          return <p>{picture ? 'drawn over a picture' : 'drawn alone'}</p>;
+        }}
       </Traced>
       <PicturePanel view="outline" pictures={pictures} />
     </>,
@@ -30,7 +38,7 @@ function screenOf() {
     fireEvent.change(screen.getByTestId('picture-file'), {
       target: { files: [new File(['x'], 'a', { type })] },
     });
-  return { pictures, choose };
+  return { store, pictures, choose };
 }
 
 /** A tap on a place of the 400 by 200 picture, fitted in the test's 600 by 200 drawing. */
@@ -46,7 +54,7 @@ const next = () => screen.getByTestId('picture-next').textContent;
 
 describe('a drawing with a picture under it', () => {
   it('says what to tap, one line at a time, and draws over the picture once placed', async () => {
-    const { choose, pictures } = screenOf();
+    const { store, choose, pictures } = screenOf();
     choose('image/png');
     await waitFor(() => expect(next()).toContain('Tap the middle of the tail end'));
     tap(0.1, 0.25);
@@ -59,6 +67,9 @@ describe('a drawing with a picture under it', () => {
     const { marks } = pictures.getState().pictures.outline!;
     expect(marks.a.u).toBeCloseTo(0.1, 6);
     expect(marks.b.u).toBeCloseTo(0.9, 6);
+    // the nose follows the board's length
+    act(() => store.getState().setLength(200));
+    expect(noses.at(-1)).toBeCloseTo(200, 6);
     fireEvent.click(screen.getByLabelText('Show it'));
     expect(screen.getByText('drawn alone')).toBeTruthy();
   });

@@ -12,6 +12,8 @@ import { frameOf, type Mark, type Marks, type PictureView, type Turned } from '.
 
 export interface Look extends Turned {
   readonly marks: Marks;
+  /** Placed by the board's two ends: `marks.to` follows the length of the board that is open. */
+  readonly byEnds: boolean;
   /** How strongly it shows, 0 to 1. */
   readonly strength: number;
   readonly shown: boolean;
@@ -23,6 +25,8 @@ export interface Picture extends Look {
 }
 
 export interface Placing {
+  /** Another for each placing, so that the picture's view starts fitted. */
+  readonly id: number;
   readonly view: PictureView;
   readonly image: ImageBitmap;
   readonly file: Blob;
@@ -84,9 +88,9 @@ function marksOf(placing: Placing, board: CurvesBoard): Marks {
     return { a: a!, b: b!, low: low ?? a!, from: 0, to: board.length, ground };
   }
   // the first place is taken to be on the board's bottom there
-  const ground =
-    view === 'side' ? readCurve(board.rocker, board.length)(by.from / board.length) : 0;
-  return { a: a!, b: b!, low: a!, from: by.from, to: by.from + by.distance, ground };
+  const from = Math.max(0, Math.min(board.length, by.from));
+  const ground = view === 'side' ? readCurve(board.rocker, board.length)(from / board.length) : 0;
+  return { a: a!, b: b!, low: a!, from, to: from + by.distance, ground };
 }
 
 const isLook = (v: unknown): v is Look => {
@@ -94,7 +98,7 @@ const isLook = (v: unknown): v is Look => {
   const m = look?.marks;
   const numbers = [look?.strength, look?.turn, m?.from, m?.to, m?.ground];
   for (const mark of [m?.a, m?.b, m?.low]) numbers.push(mark?.u, mark?.v);
-  return numbers.every((n) => Number.isFinite(n));
+  return typeof look?.byEnds === 'boolean' && numbers.every((n) => Number.isFinite(n));
 };
 
 export function createPictures(
@@ -166,13 +170,20 @@ export function createPictures(
           set({ said: UNREADABLE });
           return;
         }
-        if (done[view] === mine) set({ placing: { view, image, file, taps: [], by: 'ends' } });
+        if (done[view] !== mine) {
+          image.close();
+          return;
+        }
+        // one that was still being placed is given up
+        get().cancel();
+        set({ placing: { id: mine, view, image, file, taps: [], by: 'ends' } });
       },
       placeAgain(view, by = 'ends') {
         const { placing, pictures } = get();
         const of = placing?.view === view ? placing : pictures[view];
-        if (of)
-          set({ placing: { view, image: of.image, file: of.file, taps: [], by }, said: null });
+        if (!of) return;
+        const id = ++done[view];
+        set({ placing: { id, view, image: of.image, file: of.file, taps: [], by }, said: null });
       },
       tap(mark, board) {
         const { placing, pictures } = get();
@@ -186,8 +197,10 @@ export function createPictures(
         const was = pictures[view];
         const look: Look = {
           marks: marksOf(next, board),
-          mirrored: was?.mirrored ?? false,
-          turn: was?.turn ?? 0,
+          byEnds: next.by === 'ends',
+          // a turn put right one placing; mirrored belongs to the photo
+          mirrored: was?.file === file && was.mirrored,
+          turn: 0,
           strength: was?.strength ?? 0.5,
           shown: true,
         };
