@@ -38,19 +38,9 @@ import {
 import type { ImportWarning } from '@openshaper/io';
 import type { BezierBoard, RefPoints } from '@openshaper/kernel';
 import { recordRecentBoard } from './recent-boards';
+import { slugifyName } from './slug';
 
-/**
- * Turn a board model name into a safe download-filename stem: lowercase,
- * non-alphanumerics collapsed to single hyphens, edges trimmed. Falls back to
- * 'board' when the name is missing or has nothing usable in it.
- */
-export function slugifyName(name: string | undefined): string {
-  const slug = (name ?? '')
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '');
-  return slug || 'board';
-}
+export { slugifyName };
 
 /**
  * How long an object URL outlives its click. Safari and Firefox start the

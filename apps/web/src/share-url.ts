@@ -18,15 +18,10 @@ import {
   SHARE_URL_WARN_CHARS,
   type ShareLinkErrorCode,
 } from '@openshaper/io';
+import { isTauri } from './is-tauri';
 import { SITE_URL } from './seo/site';
 
-/**
- * Whether we are running inside the Tauri WebView. Tauri v2 injects
- * `__TAURI_INTERNALS__`; `__TAURI__` is checked too so a build with
- * `withGlobalTauri` still reports correctly.
- */
-export const isTauri = (): boolean =>
-  typeof window !== 'undefined' && ('__TAURI_INTERNALS__' in window || '__TAURI__' in window);
+export { isTauri };
 
 /** The origin a share link should point at: public web address, never an app-internal one. */
 export const shareOrigin = (): string =>
