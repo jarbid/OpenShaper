@@ -4,13 +4,17 @@
  * so the screen goes on; where there is no worker it is made on the page.
  */
 import { Button, Panel, PanelBody, PanelHeader, PanelTitle, Select } from '@openshaper/ui';
-import { useState } from 'react';
-import type { CurvesStore } from '@openshaper/store/curves';
+import { lazy, Suspense, useState } from 'react';
 import type { SheetPaper } from '@openshaper/export/sheets';
 import { Modal } from '../components/modal';
 import { localizeLengths, type LengthUnit } from '../lengths';
 import { MenuButton, MenuItemRow } from '../menu-button';
 import type { ExportJob, ExportKind, ExportResult } from '../workers/nurbs-curves-export';
+import type { Desk } from './board-desk';
+import type { FilmedBoard } from './ShareVideo';
+
+// the video's muxer and fonts load when it is asked for
+const ShareVideo = lazy(() => import('./ShareVideo'));
 
 /** The entries of the menu; one with a `dialog` has something to choose first. */
 const ENTRIES: readonly { kind: ExportKind; label: string; dialog?: boolean }[] = [
@@ -46,7 +50,21 @@ function save({ file, mime, data }: Extract<ExportResult, { ok: true }>): void {
   setTimeout(() => URL.revokeObjectURL(url), 60_000);
 }
 
-export function ExportMenu({ store, units }: { store: CurvesStore; units: LengthUnit }) {
+export function ExportMenu({
+  desk,
+  units,
+  video,
+  canRename,
+}: {
+  desk: Desk;
+  units: LengthUnit;
+  /** The board as it would be filmed now, or null: it is not all there yet. */
+  video: FilmedBoard | null;
+  canRename: boolean;
+}) {
+  const { store } = desk;
+  // the board as it was when the video was asked for
+  const [filmed, setFilmed] = useState<FilmedBoard | null>(null);
   const [asking, setAsking] = useState(false);
   const [busy, setBusy] = useState(false);
   const [refused, setRefused] = useState<string | null>(null);
@@ -87,11 +105,30 @@ export function ExportMenu({ store, units }: { store: CurvesStore; units: Length
             {label}
           </MenuItemRow>
         ))}
+        <MenuItemRow
+          role="menuitem"
+          onSelect={() => setFilmed(video)}
+          blocked={
+            video ? undefined : { short: 'building', reason: 'The board is still being built.' }
+          }
+        >
+          Share video…
+        </MenuItemRow>
       </MenuButton>
       {refused !== null && (
         <p role="alert" className="order-last basis-full px-1.5 text-sm text-destructive">
           The file could not be made. {localizeLengths(refused, units)}
         </p>
+      )}
+      {filmed && (
+        <Suspense fallback={null}>
+          <ShareVideo
+            desk={desk}
+            board={filmed}
+            canRename={canRename}
+            onClose={() => setFilmed(null)}
+          />
+        </Suspense>
       )}
       {asking && (
         <TemplatesDialog

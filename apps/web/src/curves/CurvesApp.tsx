@@ -69,6 +69,7 @@ import { spawnCurvesWorker, type SpawnCurvesWorker } from './drawer';
 import { FileMenu } from './FileMenu';
 import { FinsPanel } from './FinsPanel';
 import { FinsView } from './FinsView';
+import type { FilmedBoard } from './ShareVideo';
 import {
   foamLimits,
   keepFoamLimits,
@@ -373,6 +374,15 @@ export interface CurvesAppProps {
   spawn?: SpawnCurvesWorker;
 }
 
+/** The board to make a video of: the one in the store, once it is drawn and measured. */
+const filmable = (view: CurvesView, board: unknown): FilmedBoard | null => {
+  const { surface, fins, numbers, numbersOf } = view;
+  const volume = numbers?.volume;
+  return surface && numbers && volume !== undefined && numbersOf === board
+    ? { surface, fins: fins?.bodies ?? [], numbers: { ...numbers, volume } }
+    : null;
+};
+
 export function CurvesApp({ spawn = spawnCurvesWorker }: CurvesAppProps) {
   const [desk] = useState(createDesk);
   const { store } = desk;
@@ -508,6 +518,7 @@ export function CurvesApp({ spawn = spawnCurvesWorker }: CurvesAppProps) {
   );
   const refusal = useStore(store, (s) => s.refusal);
   const canUndo = useStore(store, (s) => s.past.length > 0);
+  const onScreen = useStore(store, (s) => s.board);
   const canRedo = useStore(store, (s) => s.future.length > 0);
 
   const changeUnits = useCallback((key: string) => {
@@ -719,7 +730,12 @@ export function CurvesApp({ spawn = spawnCurvesWorker }: CurvesAppProps) {
             ? 'Boards are kept in this browser.'
             : 'Kept in this browser. Save to a file to keep it safe.'}
         </p>
-        <ExportMenu store={store} units={units} />
+        <ExportMenu
+          desk={desk}
+          units={units}
+          video={filmable(view, onScreen)}
+          canRename={!viewOnly}
+        />
         <UnitSelect value={unitKey} onChange={changeUnits} />
         <a
           href="/app"
