@@ -342,8 +342,8 @@ So the outline of such a board, which takes 33 to 39 ms at the 99th percentile t
 
 **Export.** One closed solid of whole four-sided faces, as today: the deck, the bottom, a left and a right rail, and the pieces of the nose and the tail. Nothing is trimmed. The volume, the areas and STL go through the list of faces and need nothing.
 
-## 12. Questions for the owner
+## 12. Settled
 
-1. **Left and right, or toe side and heel side?** Left and right as you stand on the board; or toes and heels, which turn over for a goofy rider. _Recommended: left and right. It is what a shaper marks on a blank._
-2. **May one side have more vee than the other?** No, a vee belongs to both sides; or yes, and then its curvature jumps on the stringer, a line you can find with your fingertips but not see. _Recommended: no, until somebody asks for it._
-3. **Half a swallow beside half a round pin: how long is the round half?** It ends on the stringer where the cut is deepest, so that side of the board is shorter by the depth of the cut; or it is as long as the swallow's tip, and the cut stops against the stringer. _Recommended: the first. The outline stays one line that a saw can follow (A)._
+1. **The two sides are called left and right** (owner), as you stand on the board and look to the nose. It is what a shaper marks on a blank.
+2. **A vee belongs to both sides** (O). With more of it on one side its curvature would jump on the stringer, a line you can find with your fingertips but not see.
+3. **Half a swallow beside half a round pin** ends on the stringer where the cut is deepest, so the round side is shorter by the depth of the cut (O). The outline stays one line that a saw can follow (A).

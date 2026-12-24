@@ -358,12 +358,9 @@ They worked on an engine whose bottom was solved together with its rail.
 | Creases on the seam are not built                                                                                     | Built, as the hard edge                                                                     |
 | Its test boards' tucks of 0.05 and less                                                                               | Gone. A hard tail now has a tuck of about 0.2 and leaves the bottom at 49 to 75 degrees (M) |
 
-## 15. Questions for the owner
+## 15. Settled
 
-**One needs an answer: which side of a wedge is the steep one?** The usual set is of wedges, steep on one side and running out gently on the other.
-
-- **The side toward the rail (recommended).** From behind, each groove drops gently from the stringer's side and stops against a small wall. The one description of the work that we found guides the block along that edge (13).
-- The side toward the stringer: the same grooves the other way round.
+**The steep side of a wedge is toward the rail** (owner). From behind, each groove drops gently from the stringer's side and stops against a small wall. The one description of the work that we found guides the block along that edge (13).
 
 **The open points 2 and 4 to 8 of `convert-channel-exit.md` 9 need no answer any more.** They were questions of an engine that had to move other things to make a channel fit.
 
