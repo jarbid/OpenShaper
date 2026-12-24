@@ -26,6 +26,7 @@ import {
   drawPaper,
   trace,
   type Tooth,
+  type Underlay,
 } from './paper';
 
 export function outlineBounds(board: CurvesBoard): Bounds {
@@ -75,6 +76,8 @@ export interface OutlineScene {
   readonly comb: boolean;
   /** Another board to compare with, its tail where this one's is. */
   readonly ghost?: CurvesBoard | undefined;
+  /** A picture to trace over, under everything. */
+  readonly picture?: Underlay | undefined;
 }
 
 /** The spacing of the places the line is drawn through, px. */
@@ -99,9 +102,9 @@ export function outlineTeeth(board: CurvesBoard, vp: Viewport): readonly (readon
 }
 
 export function drawOutlineView(ctx: CanvasRenderingContext2D, s: OutlineScene): void {
-  const { board, vp, width, height, chosen, units, editable, comb, ghost } = s;
+  const { board, vp, width, height, chosen, units, editable, comb, ghost, picture } = s;
   const { length } = board;
-  drawPaper(ctx, vp, width, height);
+  drawPaper(ctx, vp, width, height, picture);
   if (ghost) {
     const other = outlineOf(ghost).line(EVERY / vp.scale);
     for (const sign of [1, -1])

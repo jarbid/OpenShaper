@@ -6,6 +6,7 @@
 import type { CurvesBoard } from '@openshaper/board2/core';
 import { createStore, type StoreApi } from 'zustand/vanilla';
 import { objectStore, openSingleStoreDb, promisify } from '../idb';
+import { readRaw, writeRaw } from '../persisted';
 import { lowestOf, readCurve } from './engine';
 import { frameOf, type Mark, type Marks, type PictureView, type Turned } from './picture-placing';
 
@@ -50,6 +51,8 @@ export type Pictures = StoreApi<PicturesState>;
 
 export const PICTURES_DB = 'bs.curves.pictures';
 const TABLE = 'pictures';
+/** Set once a picture has been kept: until then there is no database, and none is made to look. */
+const KEPT = 'bs.curves.pictures';
 export const UNREADABLE = 'That file could not be read as a picture.';
 const NOT_KEPT = 'This browser would not keep the picture: it is here until the page is closed.';
 const VIEWS: readonly PictureView[] = ['outline', 'side'];
@@ -116,6 +119,7 @@ export function createPictures(
   return createStore<PicturesState>((set, get) => {
     /** The file is written once; how it is shown, at every change. */
     const keep = (view: PictureView, withFile: boolean): void => {
+      writeRaw(KEPT, 'yes');
       const picture = get().pictures[view]!;
       const { image: _, file, ...look } = picture;
       const writes = [inDb('readwrite', (t) => t.put({ key: `${view}.look`, look }))];
@@ -133,6 +137,7 @@ export function createPictures(
       placing: null,
       said: null,
       async load() {
+        if (!readRaw(KEPT)) return;
         await Promise.all(
           VIEWS.map(async (view) => {
             const before = done[view];

@@ -22,7 +22,7 @@ import {
   type CurvesStore,
 } from '@openshaper/store/curves';
 import { Button, cn } from '@openshaper/ui';
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import { useStore } from 'zustand';
 import { FineTune } from '../components/fine-tune';
 import { PickList } from '../components/pick-list';
@@ -112,6 +112,8 @@ export function OutlinePanel({
   onAdd,
   onRemove,
   onComb,
+  picture,
+  pictureFine,
 }: {
   store: CurvesStore;
   view: CurvesView;
@@ -121,6 +123,9 @@ export function OutlinePanel({
   onAdd: (spot: OutlineSpot) => void;
   onRemove: () => void;
   onComb: (on: boolean) => void;
+  /** The picture to trace over, and its part of Fine tune. */
+  picture?: ReactNode;
+  pictureFine?: ReactNode;
 }) {
   const board = useStore(store, (s) => s.board);
   const editing = useStore(store, (s) => s.editing);
@@ -144,6 +149,7 @@ export function OutlinePanel({
       >
         <SpecRow label="Volume" value={view.volume === null ? NO_VALUE : fmtVol(view.volume)} />
       </div>
+      {picture}
       <FineTune reveal={i === null ? null : `outline ${i}`}>
         <div className="flex flex-col gap-2">
           <p className="text-xs text-muted-foreground">
@@ -216,6 +222,7 @@ export function OutlinePanel({
             Add a point
           </Button>
           <CombSwitch on={comb} onChange={onComb} />
+          {pictureFine}
         </div>
       </FineTune>
     </>
