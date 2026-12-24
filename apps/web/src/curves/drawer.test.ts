@@ -13,6 +13,7 @@ const DRAWN: CurvesDrawn = {
   volume: null,
   shape: null,
   measured: null,
+  foam: null,
   cut: null,
   solveMs: 0,
   meshMs: 0,

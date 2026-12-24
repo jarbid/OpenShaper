@@ -2,15 +2,16 @@
 /**
  * The board of curves as the new engine makes it, followed live: every board of the store goes to the worker, coarse
  * and unchecked while it is dragged, in full and checked when it is let go of. One the engine refuses is then taken back
- * (`refuse` of the store).
+ * (`refuse` of the store), and so is an edit that leaves less foam than the shaper's limit (`takeBack`).
  */
-import type { CurvesBoard } from '@openshaper/board2/core';
+import type { CurvesBoard, Thinnest } from '@openshaper/board2/core';
 import type { BoardSurface } from '@openshaper/render3d/looks';
 import type { CurvesStore } from '@openshaper/store/curves';
 import { useEffect, useRef, useState } from 'react';
 import type { CurvesCut, CurvesFins, CurvesMesh } from '../workers/nurbs-curves';
 import type { Numbers } from './BoardNumbers';
 import { createCurvesDrawer, type CurvesDrawer, type SpawnCurvesWorker } from './drawer';
+import { tooThin, type FoamLimits } from './foam-limits';
 import { timesOf, type DragTimes } from './timed-drag';
 
 /** A board cut across, and the board it is of. */
@@ -31,7 +32,9 @@ export interface CurvesView {
   /** The numbers of the board on screen, and the last board let go of that they are of. */
   readonly numbers: Numbers | null;
   readonly numbersOf: CurvesBoard | null;
-  /** Why the board under the hand cannot be drawn. */
+  /** The least foam over the concaves and vees of the last board that was checked, or null: it has none. */
+  readonly foam: Thinnest | null;
+  /** Why the board under the hand goes back when it is let go of, in full sentences. */
   readonly refused: string | null;
   /** The engine itself did not start. */
   readonly failed: string | null;
@@ -47,6 +50,7 @@ const NOTHING: CurvesView = {
   width: null,
   numbers: null,
   numbersOf: null,
+  foam: null,
   refused: null,
   failed: null,
   times: null,
@@ -101,12 +105,13 @@ export function useCurvesSurface(
   curvature: boolean,
   /** Where the drawing on screen cuts the board, 0 to 1, or null: it does not. */
   cutAt: number | null,
+  limits: FoamLimits,
   spawn: SpawnCurvesWorker,
 ): CurvesView {
   const [view, setView] = useState(NOTHING);
   // read when a board is sent: the last one let go of has its curvature already, whatever the look
-  const wanted = useRef({ curvature, cutAt });
-  wanted.current = { curvature, cutAt };
+  const wanted = useRef({ curvature, cutAt, limits });
+  wanted.current = { curvature, cutAt, limits };
   const sendAgain = useRef(() => {});
   useEffect(() => {
     const show = (next: Partial<CurvesView>): void => setView((v) => ({ ...v, ...next }));
@@ -115,6 +120,8 @@ export function useCurvesSurface(
     let { name, board, editing } = store.getState();
     let centre = centreOf(board);
     let pause: ReturnType<typeof setTimeout> | undefined;
+    /** Of the last board let go of: an edit is judged by it. */
+    let before: Thinnest | null = null;
     const send = (check = false): void => {
       clearTimeout(pause);
       const { curvature: painted, cutAt: at } = wanted.current;
@@ -131,7 +138,7 @@ export function useCurvesSurface(
     try {
       drawer = createCurvesDrawer(
         spawn,
-        ({ step, since, mesh, fins, refused, volume, shape, measured, cut }) => {
+        ({ step, since, mesh, fins, refused, volume, shape, measured, foam, cut }) => {
           // the answer to a check may come when the hand has moved on
           if (!step.done && step.check && (step.board !== board || !editing)) return;
           // a drag's numbers lay over the last that were measured. A board that was only cut again is the one they are of
@@ -145,12 +152,14 @@ export function useCurvesSurface(
           // the answer may come when the drawing that shows it is gone
           const seen = cut &&
             wanted.current.cutAt !== null && { cut: { ...cut, board: step.board } };
+          // the engine can build it, and nobody could make it
+          const thin = tooThin(foam, before, wanted.current.limits);
           if (!step.done) {
             show({
-              refused,
+              refused: refused === null ? thin : `This cannot be built. ${refused}`,
               ...seen,
               ...(surface && { surface, fins }),
-              ...(volume !== null && { volume }),
+              ...(volume !== null && { volume, foam }),
             });
             if (surface && !step.check)
               requestAnimationFrame(() => ages.push(performance.now() - since));
@@ -161,10 +170,12 @@ export function useCurvesSurface(
           show({
             refused: null,
             ...seen,
-            ...(mesh && { surface, fins, volume, width: widthOf(mesh) }),
+            ...(mesh && { surface, fins, volume, foam, width: widthOf(mesh) }),
             ...(times && { times }),
           });
           if (refused !== null) store.getState().refuse(step.board, refused);
+          else if (thin) store.getState().takeBack(step.board, thin);
+          if (mesh && store.getState().board === step.board) before = foam;
         },
         (failed) => show({ failed }),
       );

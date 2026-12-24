@@ -91,6 +91,7 @@ export { USUAL_BOTTOMS, type ContourKind } from './bottom-numbers';
 export {
   addContour,
   CONTOUR_PLACES,
+  contourAt,
   contourDepth,
   contourName,
   contoursIn,

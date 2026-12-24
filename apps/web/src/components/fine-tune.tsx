@@ -32,7 +32,9 @@ export function FineTune({
     setRevealed(reveal);
     if (reveal !== null) setOpen(true);
   }
-  useEffect(() => onOpen?.(open), [open, onOpen]);
+  useEffect(() => {
+    onOpen?.(open);
+  }, [open, onOpen]);
   return (
     <>
       {open ? null : whileShut}

@@ -154,10 +154,12 @@ describe.each(STARTERS)('the rocker dials on the $name', ({ name, board }) => {
 
   it('a thickness is the thickness at the middle, and every place by the same share', () => {
     const was = middleThickness(board, reader);
+    // the foam from the deck to the rocker, of which a hollow takes the same however thick the board is
+    const under = reader.lift(board)(0.5);
     for (const to of [0.8 * was, 1.25 * was]) {
       const next = setThickness(board, to, reader);
       expect(next.rocker).toBe(board.rocker);
-      const share = thickness(board).map((t) => (t * to) / was);
+      const share = thickness(board).map((t) => (t * (to + under)) / (was + under));
       expect(apart(thickness(next), share)).toBeLessThan(1e-9);
       const built = buildCurves(next);
       expect(built.ok, built.ok ? '' : built.message).toBe(true);

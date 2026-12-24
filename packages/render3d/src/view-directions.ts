@@ -31,3 +31,13 @@ export const cubeDirection = (at: Direction): Direction | null => {
 
 /** From where the camera is about the board, the place across the water line: the deck's view becomes the bottom's. */
 export const otherSide = ([x, y, z]: Direction): Direction => settled([x, y, -z]);
+
+export type BoardSide = 'deck' | 'bottom';
+/** Nearer the water line than this, the sine of 15 degrees, the board is seen from its rail: neither side is behind it. */
+const BESIDE = 0.26;
+
+/** Where to look from to see that side of the board, or null: it is not behind the other. */
+export const toSee = (side: BoardSide, [x, y, z]: Direction): Direction | null => {
+  const up = z / Math.hypot(x, y, z);
+  return (side === 'deck' ? up < -BESIDE : up > BESIDE) ? otherSide([x, y, z]) : null;
+};

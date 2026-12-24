@@ -137,6 +137,27 @@ describe('the deck and the bottom', () => {
     });
   });
 
+  it('have more knots along the board, and none across it, for a hollow that comes and goes along it', () => {
+    const { plan, section, heights } = shapeOf(plank());
+    const ring = chooseRing(plan, section);
+    const plain = choosePanel(ring, 'bottom', heights.bottom, plan).knots;
+    for (const middle of [55, 70, 80]) {
+      const hollow: HeightAt = (x, y, out) => {
+        heights.bottom(x, y, out);
+        const [a, b] = [(x - middle) / 8, y / 14];
+        if (Math.abs(a) >= 1 || Math.abs(b) >= 1) return;
+        const [p, q] = [1 - a * a, 1 - b * b];
+        out[0]! += 0.05 * p ** 4 * q ** 4;
+        out[1]! -= (0.4 * a * p ** 3 * q ** 4) / 8;
+        out[2]! -= (0.4 * b * p ** 4 * q ** 3) / 14;
+      };
+      const { knots, miss } = choosePanel(ring, 'bottom', hollow, plan);
+      expect(miss).toBeLessThanOrEqual(CURVES_BUDGET.panel);
+      expect(knots.along.length).toBeGreaterThan(plain.along.length);
+      expect(knots.across).toEqual(plain.across);
+    }
+  });
+
   it('close in on the exact heights sixteen times faster each time their spans are halved', () => {
     const { plan, section, heights } = plate();
     // near its middle the outline has a point, where its curvature turns a corner: there it is eight times

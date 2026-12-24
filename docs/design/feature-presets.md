@@ -140,7 +140,9 @@ The setups, places, toe, cant and depths are the table's. What no source gives i
 - **Channels:** four to eight, up to ½ in deep, over the last 2 ft (excerpts); from two-thirds of the way back right out through the tail ([forum](https://forum.realsurf.com/forum/viewtopic.php?t=3478)). Nobody gives their width or spacing. Ours: 2.4 cm wide and 3.2 apart for four, 2 and 2.8 for six (O). Eight can be set by the count.
 - **Shares** make a preset fit any length; the numbers above are the shortboard's converted (O).
 
-**Not built yet:** belly and rolled vee, which need a bottom that bulges out: real logs have them. A contour that runs out of the tail at full depth: today every contour fades to nothing at both ends. Channels that leave the tail as a clean cut. The new engine makes no contour yet: its preview says so and draws nothing.
+**Not built yet:** belly and rolled vee, which need a bottom that bulges out: real logs have them. Channels that leave the tail as a clean cut.
+
+**On the new engine** a bottom is a list of concaves and vees, each with its own depth, its own width and four places: where it starts, is all there, begins to fade and ends. The usual ones have the table's places and depths, with these differences (O): a single and a double **run off the tail at full depth**, as the owner asked for, and the shaper can have either fade before it; and a width is a share of the board's own line width, so that it follows the outline. A single reaches .95 of the way out, the two hollows of a double lie from .05 to .75, and a vee's middle is rounded over the inner .3. The hollow is taken off the thickness, so the thickness shown is what a calliper reads. `packages/store/src/curves/bottom-numbers.ts` holds the numbers.
 
 ## 7. Rails
 
@@ -161,7 +163,7 @@ The setups, places, toe, cant and depths are the table's. What no source gives i
 - **How far the bottom stays flat:** 95 to 97 % of the half width on shortboards, which is a tuck of about 1 cm; 80 to 95 % on longboards, a tuck of 1.5 to 6 cm (M). Greenlight's true 50/50 has its mark 1½ in in, which is our 3.6 cm.
 - **Hard edges:** the owner's rule of 2026-12-23, hard from the tail to the front fins, faded over 15 cm (`engine-requirements.md` 1). Forum shapers agree in outline and differ in length: hard behind the fins and soft 3 to 6 in ahead ([34201](https://swaylocks.com/t/tail-rail-hard-v-soft/34201)), or sharp for 16 in ([12613](https://swaylocks.com/t/12613)).
 - **"60/40, hard in the tail" is by far the most common label** on the drawings (M).
-- **Where the hard edge ends** is worked out from the fins when a set is chosen. Move the fins afterwards and the list says the rails are not at the usual numbers; choose the set again to bring the edge along. It will follow the fins by itself once the new engine has fins.
+- **Where the hard edge ends** is worked out from the fins when a set is chosen. Move the fins afterwards and the list says the rails are not at the usual numbers; choose the set again to bring the edge along. On the new engine the edge follows the front fins by itself until one of its ends is moved by hand.
 - **What a board's rails read as** goes by how high the widest point is in the middle of the board, and by whether the tail third has a hard edge: below 0.31 of the rail's height is a down rail, below 0.45 a 60/40, above it a 50/50, or boxy when it is that full (O: halfway between the rails of the list).
 - "Down" is a low, full rail with its widest point near the bottom. "Boxy" has a tall wall and little curve.
 
@@ -352,14 +354,27 @@ The owner's choice (2026-12-24): a shortboard, a mid length, a mini Simmons, a l
 
 | Board        | Length | Width  | Thickness  | Litres | Nose and tail width    | Nose and tail rocker | Tail                             | Widest        | Outline points |
 | ------------ | ------ | ------ | ---------- | ------ | ---------------------- | -------------------- | -------------------------------- | ------------- | -------------- |
-| Shortboard   | 5'11   | 19¼ in | 2 7/16 in  | 29.3   | Narrow, Medium         | High, High           | Squash, 5¾ in                    | In the middle | 8              |
-| Mid length   | 7'0    | 21¼ in | 2 11/16 in | 46     | Medium, Narrow         | Medium, Medium       | Rounded pin                      | 1¾ in ahead   | 12             |
-| Mini Simmons | 5'6    | 22 in  | 2¾ in      | 41     | Extra wide, Extra wide | Low, Flat            | Squash, 13 in                    | 2 in behind   | 11             |
-| Longboard    | 9'0    | 22½ in | 3 in       | 73.8   | Wide, Narrow           | Medium, Medium       | Squash, 7 in                     | 1½ in ahead   | 11             |
-| Fish         | 5'6    | 21 in  | 2⅝ in      | 33.2   | Wide, Wide             | Low, Low             | Tips 11 in apart, cut 5½ in deep | 3 in ahead    | 10             |
-| Groveler     | 5'8    | 20½ in | 2½ in      | 32     | Medium, Wide           | Low, Medium          | Squash, 8½ in                    | 1½ in ahead   | 8              |
+| Shortboard   | 5'11   | 19¼ in | 2 7/16 in  | 30.2   | Narrow, Medium         | High, High           | Squash, 5¾ in                    | In the middle | 8              |
+| Mid length   | 7'0    | 21¼ in | 2 11/16 in | 47.3   | Medium, Narrow         | Medium, Medium       | Rounded pin                      | 1¾ in ahead   | 12             |
+| Mini Simmons | 5'6    | 22 in  | 2¾ in      | 40.9   | Extra wide, Extra wide | Low, Flat            | Squash, 13 in                    | 2 in behind   | 11             |
+| Longboard    | 9'0    | 22½ in | 3 in       | 75.6   | Wide, Narrow           | Medium, Medium       | Squash, 7 in                     | 1½ in ahead   | 11             |
+| Fish         | 5'6    | 21 in  | 2⅝ in      | 32.8   | Wide, Wide             | Low, Low             | Tips 11 in apart, cut 5½ in deep | 3 in ahead    | 10             |
+| Groveler     | 5'8    | 20½ in | 2½ in      | 32.9   | Medium, Wide           | Low, Medium          | Squash, 8½ in                    | 1½ in ahead   | 8              |
 
-Their decks are the usual ones of section 8: Medium on the Shortboard, the Fish and the Groveler, Flat on the other three. Their rails are those of section 7 with a hard tail: 50/50 on the Mid length, the Mini Simmons and the Longboard, 60/40 on the other three. Bottoms are flat until the new engine has concaves and vees. The sizes are held to the ranges below by `packages/board2/src/study/starters.test.ts`.
+Their decks are the usual ones of section 8: Medium on the Shortboard, the Fish and the Groveler, Flat on the other three. Their rails are those of section 7 with a hard tail: 50/50 on the Mid length, the Mini Simmons and the Longboard, 60/40 on the other three. The thickness is the finished one, over the hollow of a concave: under a single concave the deck stands 3 mm higher than it would over a flat bottom. The sizes are held to the ranges below by `packages/board2/src/study/starters.test.ts`, and the bottoms and fins to the usual ones by `apps/web/src/curves/starting-boards.test.ts`.
+
+| Board        | Bottom                     | Fins      | Why                                                                            |
+| ------------ | -------------------------- | --------- | ------------------------------------------------------------------------------ |
+| Shortboard   | Single to double           | Thruster  | The most common of both on shortboards (6, 12)                                 |
+| Mid length   | Single with vee tail       | 2+1       | A single or a flat front with a vee behind (6, 12); fins as in section 11      |
+| Mini Simmons | Flat with vee tail         | Keel twin | Our own pick (O), after the threads below                                      |
+| Longboard    | Single with vee tail       | 2+1       | As performance longboards (6, 12); fins as in section 11                       |
+| Fish         | Flat with vee tail         | Keel twin | "Flat with a vee behind on retro ones" (12)                                    |
+| Groveler     | Single to double, vee tail | Quad      | Our own pick (O): a shortboard's bottom with the vee that a wide tail asks for |
+
+- **Mini Simmons bottoms.** "A flat bottom w/chine through the middle and a very subtle panel vee in the tail", about ⅛ in ([51140](https://swaylocks.com/t/51140)); "hull to flat to vee" ([51244](https://swaylocks.com/t/51244)); "very flat bottom" ([46132](https://swaylocks.com/t/46132)). Others put a double concave out of the back ([47161](https://swaylocks.com/t/47161)).
+- **Wide tails want a vee.** "Big wide tails with single concaves refuse to turn well … With all these wider tails, Vee is the key!" ([38197](https://swaylocks.com/t/38197)).
+- **Groveler bottoms.** "A flat bottom on a board like this is not a bad idea" ([28873](https://swaylocks.com/t/28873)), and flatter contours than a shortboard's ([excerpt](https://www.gong-galaxy.com/en/blogs/magazine/insights-what-is-a-groveler)).
 
 **Where each comes from.** Shares are of the greatest width, 12 in from an end; all are single boards or ranges that shapers and makers give (S), and the pick between them is ours (O).
 

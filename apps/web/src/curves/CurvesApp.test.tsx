@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 /** The new engine's screen and its editors, on the engine itself with no worker between; the 3D view is a stand-in. */
 import type { SurfaceViewProps } from '@openshaper/render3d/surface-view';
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { createDraw } from '../workers/nurbs-curves';
 import { STEPS } from '../workspace/step-list';
@@ -86,7 +86,7 @@ async function open() {
 /** The screen as it opens: at the outline. */
 async function openOutline() {
   render(<CurvesApp spawn={spawn} />);
-  await waitFor(() => expect(numbers()).toContain('29.3L'));
+  await waitFor(() => expect(numbers()).toContain('30.2L'));
 }
 
 const above = fitToBounds(outlineBounds(board), 600, 200, 36);
@@ -199,7 +199,7 @@ it('says that a held outline cannot be built once the hand rests, and that it ca
   fireEvent.pointerMove(canvas, { ...pointer, clientX: back.x, clientY: back.y });
   await waitFor(() => expect(refusal()).toBe(''));
   release();
-  await waitFor(() => expect(numbers()).toContain('29.3L'));
+  await waitFor(() => expect(numbers()).toContain('30.2L'));
   expect(refusal()).toBe('');
   expect(field('Width')).toBe(489);
 });
@@ -246,7 +246,7 @@ it('lifts the nose of the 3D board as its rocker point is dragged, holds the boa
   release();
   // the point chosen by the drag has opened Fine tune
   await waitFor(() => expect(field('Nose height')).toBeCloseTo(170, -1));
-  expect(field('Thickness')).toBe(62);
+  expect(field('Thickness')).toBe(61.9);
   expect(seen.at(-1)!.surface!.centre).toEqual(centre);
   fireEvent.keyDown(window, { key: 'z', ctrlKey: true });
   await waitFor(() => expect(top()).toBeCloseTo(was, 6));
@@ -264,7 +264,7 @@ it('says why a board cannot be built, takes it back on letting go, and leaves no
   await waitFor(() =>
     expect(screen.getByTestId('curves-refusal').textContent).toMatch(/taken back.*deck meets/),
   );
-  expect(field('Thickness')).toBe(62);
+  expect(field('Thickness')).toBe(61.9);
   expect(undoOff()).toBe(true);
 });
 
@@ -272,9 +272,9 @@ it('opens another starting board, which can be undone', async () => {
   await open();
   fireEvent.click(screen.getByRole('button', { name: 'File' }));
   fireEvent.click(screen.getByRole('menuitem', { name: 'Longboard' }));
-  await waitFor(() => expect(numbers()).toContain('73.8L'));
+  await waitFor(() => expect(numbers()).toContain('75.6L'));
   fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
-  await waitFor(() => expect(numbers()).toContain('29.3L'));
+  await waitFor(() => expect(numbers()).toContain('30.2L'));
 });
 
 it('puts a usual rocker on the board, and says when the board is not at one', async () => {
@@ -296,7 +296,7 @@ it('puts a usual rocker on the board, and says when the board is not at one', as
 it('takes typed numbers: the thickness, an end, and the chosen point', async () => {
   await open();
   type('Thickness', '65');
-  await waitFor(() => expect(numbers()).not.toContain('29.3L'));
+  await waitFor(() => expect(numbers()).not.toContain('30.2L'));
   expect(field('Thickness')).toBe(65);
   drag('rocker', 1, 0)();
   type('Tail height', '50');
@@ -343,7 +343,7 @@ it('adds a point where the line is double-clicked, and none beside it', async ()
 });
 
 /** The screen at a step that cuts the board across, with the board cut in the middle. */
-async function openCut(step: 'Deck' | 'Rails') {
+async function openCut(step: 'Deck' | 'Bottom' | 'Rails') {
   await openOutline();
   goTo(step);
   await waitFor(() => expect(cutSize()).toContain('from the tail'));
@@ -381,21 +381,21 @@ it('puts a usual deck on, pulls a point of the cut, and takes its number', async
   await openCut('Deck');
   const deck = (id: string) => screen.getByTestId(`curves-deck-${id}`).getAttribute('aria-pressed');
   const note = () => screen.getByTestId('curves-deck-note').textContent;
-  expect(cutSize()).toBe('901.7 mm from the tail: 489.0 mm wide, 62.0 mm thick');
+  expect(cutSize()).toBe('901.7 mm from the tail: 489.0 mm wide, 61.9 mm thick');
   expect([deck('medium'), note()!.includes('Not at')]).toEqual(['true', false]);
   // the board is marked in 3D where it is cut
   expect(seen.at(-1)!.mark).toBeTruthy();
   fireEvent.click(screen.getByTestId('curves-deck-domed'));
   expect(deck('domed')).toBe('true');
-  await waitFor(() => expect(numbers()).not.toContain('29.3L'));
+  await waitFor(() => expect(numbers()).not.toContain('30.2L'));
   fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
-  await waitFor(() => expect(numbers()).toContain('29.3L'));
+  await waitFor(() => expect(numbers()).toContain('30.2L'));
 
   const release = pullCut('deck', 1, 0, 0.5);
   release();
-  // the point chosen by the drag has opened Fine tune: a deck that fell 13.6 mm there falls 5 mm less
-  await waitFor(() => expect(field('Three quarters out')).toBeCloseTo(8.6, 1));
-  expect(field('Half way out')).toBeCloseTo(4.3, 1);
+  // the point chosen by the drag has opened Fine tune: a deck that fell 14.3 mm there falls 5 mm less
+  await waitFor(() => expect(field('Three quarters out')).toBeCloseTo(9.3, 1));
+  expect(field('Half way out')).toBeCloseTo(4.5, 1);
   expect([deck('medium'), note()!.includes('Not at')]).toEqual(['true', true]);
   type('Three quarters out', '12');
   expect(field('Three quarters out')).toBe(12);
@@ -403,7 +403,7 @@ it('puts a usual deck on, pulls a point of the cut, and takes its number', async
   slideTo(0.2);
   await waitFor(() => expect(cutFromTail()).toBe(36));
   expect(field('Cut, from the tail')).toBeCloseTo(360.7, 1);
-  expect(field('Three quarters out') / field('Half way out')).toBeCloseTo(12 / 4.34, 1);
+  expect(field('Three quarters out') / field('Half way out')).toBeCloseTo(12 / 4.54, 1);
   fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
   fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
   expect(note()).not.toContain('Not at');
@@ -432,6 +432,180 @@ it('gives a place of the deck its own shape, and takes it away again', async () 
   expect(field('Beside the rail')).toBeCloseTo(nose, 0);
 });
 
+const undo = () => fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
+const fineTune = () => fireEvent.click(screen.getByRole('button', { name: 'Fine tune' }));
+
+it('opens the bottom of a board where its vee is, and of one with a concave in the middle there', async () => {
+  await openCut('Bottom');
+  expect(cutFromTail()).toBe(90);
+  const open = async (name: string) => {
+    fireEvent.click(screen.getByRole('button', { name: 'File' }));
+    fireEvent.click(await screen.findByRole('menuitem', { name }));
+  };
+  await open('Fish');
+  await waitFor(() => expect(cutFromTail()).toBe(27));
+  await open('Longboard');
+  await waitFor(() => expect(cutFromTail()).toBe(137));
+  // from another step too, but not away from where somebody has cut it
+  goTo('Deck');
+  await open('Fish');
+  await waitFor(() => expect(cutFromTail()).toBe(84));
+  goTo('Bottom');
+  expect(cutFromTail()).toBe(27);
+  goTo('Deck');
+  slideTo(0.8);
+  goTo('Bottom');
+  expect(cutFromTail()).toBe(134);
+});
+
+it('puts a usual bottom on, and shapes each concave and vee by its own depth, tail and handles', async () => {
+  await openCut('Bottom');
+  const on = (id: string) =>
+    screen.getByTestId(`curves-bottom-${id}`).getAttribute('aria-pressed') === 'true';
+  const usual = () =>
+    !screen.getByTestId('curves-bottom-note').textContent!.includes('Not at the usual');
+  const card = (i: number) => within(screen.getByTestId(`curves-contour-${i}`));
+  const depth = (i: number) => Number(card(i).getByLabelText<HTMLInputElement>('Depth').value);
+  expect([on('single-double'), usual(), depth(0), depth(1)]).toEqual([true, true, 3, 3]);
+  await waitFor(() => expect(numbers()).toBe('Volume30.2LThinnest foam15.9 mm'));
+  expect(cutSize()).toBe(
+    '901.7 mm from the tail: 489.0 mm wide, 61.9 mm thick. Heights are drawn 10 times too big.',
+  );
+  fireEvent.click(screen.getByTestId('curves-bottom-flat'));
+  expect([on('flat'), usual(), screen.queryByTestId('curves-contour-0')]).toEqual([
+    true,
+    true,
+    null,
+  ]);
+  expect(screen.queryByTestId('contour-tail')).toBeNull();
+  await waitFor(() => expect(numbers()).not.toContain('foam'));
+  // the hollow came off the thickness, which a calliper reads
+  await waitFor(() => expect(cutSize()).toContain('64.9 mm thick'));
+  expect(cutFromTail()).toBe(90);
+  // a vee is nowhere near the middle, and the cut goes to where it is seen
+  fireEvent.click(screen.getByTestId('curves-bottom-vee'));
+  expect(cutFromTail()).toBe(29);
+  await waitFor(() => expect(cutSize()).toContain('288.5 mm from the tail'));
+  undo();
+  undo();
+
+  // the handles are the chosen one's
+  const handle = (end: 'tail' | 'nose') => screen.getByTestId(`contour-${end}`);
+  const says = () => handle('nose').getAttribute('aria-label');
+  const from = (end: 'tail' | 'nose') => Number(handle(end).getAttribute('aria-valuenow'));
+  expect(says()).toBe('Where the concave ends');
+  fireEvent.pointerDown(screen.getByTestId('curves-contour-1'));
+  expect(says()).toBe('Where the double concave ends');
+  fireEvent.change(card(1).getByLabelText('Depth'), { target: { value: '6' } });
+  fireEvent.keyDown(card(1).getByLabelText('Depth'), { key: 'Enter' });
+  expect([depth(0), depth(1), usual()]).toEqual([3, 6, false]);
+  undo();
+
+  const off = (name: string) => card(1).getByRole('button', { name }).getAttribute('aria-pressed');
+  expect([off('Runs off the tail'), from('tail')]).toEqual(['true', 0]);
+  fireEvent.click(card(1).getByRole('button', { name: 'Fades out' }));
+  expect([off('Fades out'), from('tail') > 0]).toEqual(['true', true]);
+  undo();
+  // a key brings it in from the tail too
+  fireEvent.keyDown(handle('tail'), { key: 'ArrowUp' });
+  expect(off('Fades out')).toBe('true');
+  undo();
+  expect(off('Runs off the tail')).toBe('true');
+
+  const was = from('nose');
+  const plan = screen.getByTestId('cut-plan');
+  const at = {
+    ...pointer,
+    clientX: parseFloat(handle('nose').style.left),
+    clientY: parseFloat(handle('nose').style.top),
+  };
+  fireEvent.pointerDown(plan, at);
+  // 10 cm nearer the nose, and the cut stays
+  fireEvent.pointerMove(plan, { ...at, clientY: at.clientY - (10 / board.length) * 172 });
+  fireEvent.pointerUp(plan, at);
+  expect(from('nose')).toBeCloseTo(was + 10, 0);
+  expect(cutFromTail()).toBe(29);
+  undo();
+  expect([on('single-double'), usual(), undoOff()]).toEqual([true, true, true]);
+});
+
+it('shapes the bottom itself under Fine tune, adds a vee to it and deletes it', async () => {
+  await openCut('Bottom');
+  // nothing to take hold of on the drawing before
+  pullCut('bottom', 1, 0, 3)();
+  expect(undoOff()).toBe(true);
+  fireEvent.click(screen.getByTestId('curves-bottom-flat'));
+  fireEvent.click(screen.getByRole('button', { name: 'Fit' }));
+  fineTune();
+  pullCut('bottom', 1, 0, 3)();
+  // the drawing is ten times too tall: 3 cm on it are 3 mm
+  expect(field('Three quarters out')).toBeCloseTo(3, 1);
+  expect(screen.getByTestId('curves-bottom-note').textContent).toContain('A bottom of your own');
+  fireEvent.keyDown(window, { key: 'ArrowUp' });
+  fireEvent.keyUp(window, { key: 'ArrowUp' });
+  expect(field('Three quarters out')).toBeCloseTo(3.5, 1);
+  // shut, the keys move it no more
+  fineTune();
+  fireEvent.keyDown(window, { key: 'ArrowUp' });
+  fireEvent.keyUp(window, { key: 'ArrowUp' });
+  fineTune();
+  expect(field('Three quarters out')).toBeCloseTo(3.5, 1);
+  undo();
+  undo();
+
+  fireEvent.click(screen.getByRole('button', { name: 'Vee' }));
+  expect(screen.getByTestId('curves-bottom-vee').getAttribute('aria-pressed')).toBe('true');
+  type('Round in the middle', '30');
+  expect(field('Round in the middle')).toBe(30);
+  type('Gone by', '900');
+  expect(field('Gone by')).toBe(900);
+  fireEvent.click(screen.getByRole('button', { name: 'Delete this vee' }));
+  expect(screen.getByTestId('curves-bottom-flat').getAttribute('aria-pressed')).toBe('true');
+  for (let i = 0; i < 5; i++) undo();
+  expect(undoOff()).toBe(true);
+});
+
+it('warns of thin foam and shows where, stops an edit that leaves too little, and lets the board be opened', async () => {
+  await openCut('Bottom');
+  const refusal = () => screen.getByTestId('curves-refusal').textContent;
+  const warning = () => screen.queryByTestId('thin-foam');
+  fireEvent.click(screen.getByTestId('curves-bottom-single'));
+  await waitFor(() => expect(numbers()).toContain('Thinnest foam16.7 mm'));
+  expect(warning()).toBeNull();
+  type('Depth', '8');
+  await waitFor(() => expect(warning()?.textContent).toBe('Thin foam, 11.7 mm: show where'));
+  goTo('Outline and tail');
+  fireEvent.click(warning()!);
+  expect(screen.getByRole('button', { name: 'Bottom' }).getAttribute('aria-current')).toBe('step');
+  await waitFor(() => expect(cutFromTail()).toBe(1));
+
+  type('Depth', '18');
+  await waitFor(() =>
+    expect(refusal()).toBe(
+      'Your last change was taken back. Too thin: 1.7 mm of foam would be left 2 mm from the tail, and the least is 3 mm.',
+    ),
+  );
+  expect(field('Depth')).toBe(8);
+
+  // with a lower limit it stays, and at the old one it is opened again by undo and redo, and made no thinner
+  fineTune();
+  type('Stop at', '1');
+  type('Depth', '18');
+  await waitFor(() => expect(numbers()).toContain('Thinnest foam1.7 mm'));
+  type('Stop at', '3');
+  expect([field('Stop at'), field('Warn under')]).toEqual([3, 12]);
+  undo();
+  await waitFor(() => expect(numbers()).toContain('Thinnest foam11.7 mm'));
+  fireEvent.click(screen.getByRole('button', { name: 'Redo' }));
+  await waitFor(() => expect(numbers()).toContain('Thinnest foam1.7 mm'));
+  expect([refusal(), field('Depth')]).toEqual(['', 18]);
+  type('Depth', '18.5');
+  await waitFor(() => expect(refusal()).toContain('Too thin'));
+  type('Depth', '17.5');
+  await waitFor(() => expect(numbers()).toContain('Thinnest foam2.2 mm'));
+  expect(refusal()).toBe('');
+});
+
 it('puts usual rails on, sets how hard their edge is, and where it fades by its handle', async () => {
   await openCut('Rails');
   const rails = (id: string) =>
@@ -453,7 +627,8 @@ it('puts usual rails on, sets how hard their edge is, and where it fades by its 
   fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
   expect(rails('60-40-hard')).toBe('true');
 
-  expect([field('Fully hard to'), field('Gone by')]).toEqual([400, 550]);
+  // it ends at the front of the front fins, and fades over 15 cm
+  expect([field('Fully hard to'), field('Gone by')]).toEqual([396.2, 546.2]);
   const fade = screen.getByTestId('edge-fade');
   const at = {
     ...pointer,
@@ -465,8 +640,8 @@ it('puts usual rails on, sets how hard their edge is, and where it fades by its 
   // 10 cm nearer the tail
   fireEvent.pointerMove(plan, { ...at, clientY: at.clientY + (10 / board.length) * 172 });
   fireEvent.pointerUp(plan, at);
-  expect(field('Fully hard to')).toBeCloseTo(300, 0);
-  expect(field('Gone by')).toBe(550);
+  expect(field('Fully hard to')).toBeCloseTo(296.2, 0);
+  expect(field('Gone by')).toBe(546.2);
   // the cut stayed where it was, and slid nearer the tail it shows the edge's corner
   expect(cutFromTail()).toBe(90);
   const corner = () => screen.getByTestId('edge-corner').textContent;
@@ -476,7 +651,7 @@ it('puts usual rails on, sets how hard their edge is, and where it fades by its 
   fireEvent.keyDown(fade, { key: 'ArrowUp' });
   fireEvent.keyDown(fade, { key: 'ArrowUp' });
   fireEvent.keyUp(fade, { key: 'ArrowUp' });
-  expect(field('Fully hard to')).toBeCloseTo(301, 0);
+  expect(field('Fully hard to')).toBeCloseTo(297.2, 0);
   fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
   fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
   expect(undoOff()).toBe(true);
@@ -535,10 +710,14 @@ it('goes to the step that shapes a part of the board that is tapped in 3D, cut w
   await waitFor(() => expect(cutSize()).toContain('600.0 mm from the tail'));
   tap('rail');
   expect(on()).toBe('Rails');
-  // there is no editor of the bottom yet, and nothing is beside the board
   tap('bottom');
+  expect([on(), cutFromTail()]).toEqual(['Bottom', 60]);
+  expect(screen.getByTestId('contour-nose').getAttribute('aria-label')).toBe(
+    'Where the double concave ends',
+  );
+  // nothing is beside the board
   act(() => seen.at(-1)!.onPatchPick!(null));
-  expect(on()).toBe('Rails');
+  expect(on()).toBe('Bottom');
   tap('tailEdge');
   expect(on()).toBe('Outline and tail');
   expect(seen.at(-1)!.mark).toBeNull();

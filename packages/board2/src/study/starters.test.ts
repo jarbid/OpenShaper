@@ -2,18 +2,19 @@
 /**
  * The starting boards against real ones: the sizes of docs/design/feature-presets.md, and curves with no bump. To draw
  * them again after a size was changed in `test-support/starters.ts`:
- * `WRITE_STARTERS=1 pnpm exec vitest run src/study/starters.test.ts`, then format the file.
+ * `WRITE_STARTERS=1 pnpm exec vitest run src/study/starters.test.ts`. They then want their bottoms and fins, which
+ * `starting-boards.test.ts` of apps/web/src/curves puts on them.
  */
 import { writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { createScratch, curveEvalInto } from '@openshaper/geom';
 import { describe, expect, it } from 'vitest';
-import { measureClean } from '../clean';
+import { measureClean, shapeNumbers } from '../clean';
 import { buildCurves } from '../core';
 import type { CurvePoints, CurvesBoard } from '../core';
 import { alongBoard, planThrough, readerOf } from '../core/curve';
 import { STARTERS } from '../starters';
-import { DRAWN, draw } from './test-support/starters';
+import { DRAWN, draw, KEPT } from './test-support/starters';
 
 const drawn = DRAWN.map((s) => ({ name: s.name, board: draw(s) }));
 if (process.env.WRITE_STARTERS)
@@ -134,8 +135,13 @@ function bump(bends: readonly number[]): number {
   return Math.max(rises(bends.slice(0, least + 1)), rises(bends.slice(least).reverse()));
 }
 
+/** A board without what it is given after it is drawn. */
+const bare = ({ name, board }: (typeof boards)[number]) => {
+  const { contours: _contours, fins: _fins, edges: _edges, ...rest } = board;
+  return { name, ...rest };
+};
 it('are the drawn ones, stored', () => {
-  expect(boards).toEqual(drawn);
+  expect(boards.map(bare)).toEqual(drawn.map(bare));
   expect(boards.map((b) => b.name)).toEqual(Object.keys(REAL).sort(byDrawn));
 });
 const byDrawn = (a: string, b: string): number =>
@@ -162,10 +168,9 @@ describe.each(boards.map((b) => [b.name, b.board] as const))('the %s', (name, bo
         return d[0]!;
       });
     };
-    const [low, top] = [heights(board.rocker), heights(board.deck)];
+    const low = heights(board.rocker);
     const ground = Math.min(...low);
     within((2 * widest) / length, real.wide);
-    within(Math.max(...top.map((z, i) => z - low[i]!)) / (2 * widest), real.thick);
     within(outAt(length - 12 * INCH), real.nose);
     within(outAt(12 * INCH), real.tail);
     within((low[PLACES]! - ground) / INCH, real.noseRocker);
@@ -175,6 +180,10 @@ describe.each(boards.map((b) => [b.name, b.board] as const))('the %s', (name, bo
   it('is built as it is, and holds what a real one does', () => {
     const r = buildCurves(board);
     if (!r.ok) throw new Error(r.message);
+    // on the finished board, over its concave
+    const { thickness } = shapeNumbers(r.value);
+    expect(Math.abs(thickness - DRAWN.find((s) => s.name === name)!.thickness)).toBeLessThan(KEPT);
+    within(thickness / (2 * widest), real.thick);
     const litres = measureClean(r.value).volume / 1000;
     if (real.litres) within(litres, real.litres);
   });

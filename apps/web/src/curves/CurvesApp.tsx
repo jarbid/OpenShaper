@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 /**
- * The new engine's screen (`/app?engine=curves`, docs/design/core-design.md, 5): a step's drawing, the outline from above,
- * the rocker and the deck's centre line from the side, or the board cut across for its deck and its rails, under the board
- * in 3D. Its document is the board of curves itself, saved as a file of its own and kept in the browser (`board-desk.ts`).
- * The older editor's board is never read.
+ * The new engine's screen (`/app?engine=curves`, docs/design/core-design.md, 5): a step's drawing, the outline or the fins
+ * from above, the rocker and the deck's centre line from the side, or the board cut across for its deck, bottom and rails,
+ * under the board in 3D. Its document is the board of curves itself, saved as a file of its own and kept in the browser
+ * (`board-desk.ts`). The older editor's board is never read.
  *
  * The layout is the workspace's: the steps, the board over its drawing, and one panel. The steps that have no editor on
  * this engine yet are listed and off.
@@ -11,11 +11,12 @@
 import type { ExactAnalysisMode, SurfaceAnalysis } from '@openshaper/render3d/looks';
 import type { PatchName, PatchPick } from '@openshaper/render3d/patches';
 import { surfaceStatus } from '@openshaper/render3d/looks';
-import type { SurfaceViewHandle } from '@openshaper/render3d/surface-view';
+import type { BoardSide, SurfaceViewHandle } from '@openshaper/render3d/surface-view';
+import type { CurvesBoard } from '@openshaper/board2/core';
 import type { OutlineSpot } from '@openshaper/board2/core/outline-reader';
-import type { CurvesStore } from '@openshaper/store/curves';
+import { contourAt, contoursIn, type CurvesStore } from '@openshaper/store/curves';
 import { Button, cn, Panel, PanelBody } from '@openshaper/ui';
-import { FlipHorizontal2, Redo2, Undo2 } from 'lucide-react';
+import { FlipHorizontal2, Redo2, TriangleAlert, Undo2 } from 'lucide-react';
 import {
   lazy,
   memo,
@@ -34,6 +35,7 @@ import { SpecRow } from '../components/spec-row';
 import { UnitSelect } from '../components/unit-select';
 import {
   DEFAULT_LENGTH_UNIT,
+  fmtLen,
   lengthUnitByKey,
   localizeLengths,
   NO_VALUE,
@@ -57,22 +59,31 @@ import {
   placeOf,
   removePoint,
   samePoint,
+  stepOn,
   type BoardPoint,
 } from './board-points';
 import { createDesk } from './board-desk';
+import { BottomPanel } from './BottomPanel';
 import { DeckPanel } from './DeckPanel';
 import { ExportMenu } from './ExportMenu';
 import { spawnCurvesWorker, type SpawnCurvesWorker } from './drawer';
 import { FileMenu } from './FileMenu';
 import { FinsPanel } from './FinsPanel';
 import { FinsView } from './FinsView';
+import {
+  foamLimits,
+  keepFoamLimits,
+  readFoamLimits,
+  thinPlace,
+  type FoamLimits,
+} from './foam-limits';
 import { OutlinePanel } from './OutlinePanel';
 import { OutlineView } from './OutlineView';
 import { nudgeStep } from './panel-parts';
 import { PaneHeader, ToolPanel } from './parts';
 import { RailsPanel } from './RailsPanel';
 import { RockerPanel } from './RockerPanel';
-import { cutPoints, slideCut, tapeOf, type CutPart } from './section-view';
+import { cutPoints, holdCut, slideCut, tapeOf, type CutPart } from './section-view';
 import { SectionView } from './SectionView';
 import { sideBounds, type SideCurve } from './side-view';
 import { SideView } from './SideView';
@@ -102,6 +113,7 @@ const Board = memo(function Board({
   opened,
   compare,
   ghost,
+  side,
   onCompare,
   onPick,
   onFinPick,
@@ -114,6 +126,8 @@ const Board = memo(function Board({
   opened: Numbers | null;
   compare: string;
   ghost: Ghost | null;
+  /** The side of the board to see, or null: as the person has it. */
+  side: BoardSide | null;
   onCompare: (name: string) => void;
   /** A part of the board was tapped, or a fin. */
   onPick: (pick: PatchPick | null) => void;
@@ -132,6 +146,9 @@ const Board = memo(function Board({
   }, [store, name]);
   const mark = useMemo(() => view.cut && tapeOf(view.cut), [view.cut]);
   const editing = useStore(store, (s) => s.editing);
+  useEffect(() => {
+    if (side) scene.current?.show(side);
+  }, [side]);
   return (
     <div className="relative h-full" data-testid="curves-3d" data-drawn={view.surface !== null}>
       <Suspense fallback={null}>
@@ -188,7 +205,7 @@ const HERE = STEPS.filter((s) => s.id !== 'tail').map((s) =>
   s.id === 'outline' ? { ...s, label: 'Outline and tail' } : s,
 );
 /** The steps that have an editor on this engine. */
-type EditorId = Extract<StepId, 'outline' | 'rocker' | 'deck' | 'rails' | 'fins'>;
+type EditorId = Extract<StepId, 'outline' | 'rocker' | 'deck' | 'bottom' | 'rails' | 'fins'>;
 interface Editor {
   readonly title: string;
   readonly hint: string;
@@ -196,6 +213,8 @@ interface Editor {
   readonly way: string;
   /** It works on the board cut across, and on this part of it. */
   readonly part?: CutPart;
+  /** The side of the board that it shapes, which is then the one to see. */
+  readonly side?: BoardSide;
 }
 const [TAIL_LEFT, NOSE_UP] = ['Tail on the left', 'Nose up'] as const;
 const EDITORS: Readonly<Record<EditorId, Editor>> = {
@@ -214,6 +233,14 @@ const EDITORS: Readonly<Record<EditorId, Editor>> = {
     hint: 'Slide the orange line to where you want to look, then drag a point.',
     way: NOSE_UP,
     part: 'deck',
+    side: 'deck',
+  },
+  bottom: {
+    title: 'Bottom',
+    hint: 'Pull a band’s two handles on the small outline to make it longer or shorter.',
+    way: NOSE_UP,
+    part: 'bottom',
+    side: 'bottom',
   },
   rails: {
     title: 'Rails',
@@ -225,12 +252,14 @@ const EDITORS: Readonly<Record<EditorId, Editor>> = {
     title: 'Fins',
     hint: 'Drag a fin along the board, or in and out.',
     way: TAIL_LEFT,
+    side: 'bottom',
   },
 };
 const isEditor = (id: StepId): id is EditorId => id in EDITORS;
 /** The step that shapes a part of the board that is tapped in 3D. */
 const SHAPED_AT: Readonly<Partial<Record<PatchName, EditorId>>> = {
   deck: 'deck',
+  bottom: 'bottom',
   rail: 'rails',
   tailEdge: 'outline',
   corner: 'outline',
@@ -330,6 +359,16 @@ const ARROWS: Readonly<Record<string, readonly [along: number, up: number]>> = {
   ArrowDown: [0, -1],
 };
 
+/** Where the board is cut until somebody cuts it somewhere else. */
+const MIDDLE = 0.5;
+
+/** The board cut where its concave or vee `i` is seen: at `at` if it is there, or else in the middle of it. */
+function cutOn(board: CurvesBoard, i: number, at: number): number {
+  const places = contoursIn(board)[i]?.places;
+  if (!places || (at >= places[0] && at <= places[3])) return at;
+  return holdCut(board, (places[1] + places[2]) / 2);
+}
+
 export interface CurvesAppProps {
   /** Tests give an engine without a worker. */
   spawn?: SpawnCurvesWorker;
@@ -352,11 +391,26 @@ export function CurvesApp({ spawn = spawnCurvesWorker }: CurvesAppProps) {
   const [pick, setPick] = useState<{ point: BoardPoint; of: number } | null>(null);
   const count = useStore(store, (s) => pick && countOf(s.board, pick.point));
   // where the board is cut, 0 to 1: the same for every step that cuts it
-  const [cutAt, setCutAt] = useState(0.5);
-  const { part = null } = EDITORS[step];
+  const [cutAt, setCutAt] = useState(MIDDLE);
+  const { part = null, side = null } = EDITORS[step];
+  // the concave or vee that is worked on, by its number: one of those the board has
+  const [picked, setContour] = useState(0);
+  const contours = useStore(store, (s) => contoursIn(s.board).length);
+  const contour = Math.max(0, Math.min(picked, contours - 1));
+  // the bottom's own shape is under Fine tune, and is taken hold of only while that is open
+  const [fine, setFine] = useState(false);
+  const held = part !== 'bottom' || fine;
+  const [limits, setLimits] = useState(readFoamLimits);
+  const changeLimits = useCallback(({ warn, stop }: FoamLimits) => {
+    const next = foamLimits(warn, stop);
+    if (!next) return;
+    setLimits(next);
+    keepFoamLimits(next);
+  }, []);
   const viewOnly = useViewOnlyLayout();
   const isDesktop = useIsDesktop();
-  const view = useCurvesSurface(store, BY_CURVATURE.has(settings.analysis), part && cutAt, spawn);
+  const curvature = BY_CURVATURE.has(settings.analysis);
+  const view = useCurvesSurface(store, curvature, part && cutAt, limits, spawn);
   const { cut } = view;
   const [compare, setCompare] = useState('');
   const asOpened = useSyncExternalStore(desk.subscribe, () => desk.view().opened);
@@ -367,9 +421,9 @@ export function CurvesApp({ spawn = spawnCurvesWorker }: CurvesAppProps) {
   const chosen = useMemo(
     () =>
       known?.curve === 'cut'
-        ? ((cut && part && cutPoints(cut, part).find((p) => samePoint(p, known))) ?? null)
+        ? (cut && part && held && cutPoints(cut, part).find((p) => samePoint(p, known))) || null
         : known,
-    [known, cut, part],
+    [known, cut, part, held],
   );
   const choose = useCallback(
     (point: BoardPoint | null) =>
@@ -399,20 +453,52 @@ export function CurvesApp({ spawn = spawnCurvesWorker }: CurvesAppProps) {
     removePoint(s, chosen);
     setPick(null);
   }, [store, chosen]);
-  const goTo = useCallback((id: EditorId) => {
-    setStep(id);
-    setPick(null);
-  }, []);
+  const toContour = useCallback(
+    (i: number) => {
+      setContour(i);
+      setCutAt((at) => cutOn(store.getState().board, i, at));
+    },
+    [store],
+  );
+  const goTo = useCallback(
+    (id: EditorId) => {
+      setStep(id);
+      setPick(null);
+      if (id === 'bottom')
+        setCutAt((at) => (at === MIDDLE ? cutOn(store.getState().board, picked, at) : at));
+    },
+    [store, picked],
+  );
+  /** Cuts the bottom at a place, for the concave or vee that is there. */
+  const cutBottom = useCallback(
+    (at: number) => {
+      goTo('bottom');
+      setCutAt(at);
+      const there = contourAt(store.getState().board, at);
+      if (there >= 0) setContour(there);
+    },
+    [store, goTo],
+  );
   const tapped = useCallback(
     (at: PatchPick | null) => {
       const to = at && SHAPED_AT[at.patch];
       if (!to) return;
-      goTo(to);
       const { board } = store.getState();
       const shaped = EDITORS[to].part;
-      if (shaped) setCutAt(slideCut(board, shaped, at.x / board.length));
+      const share = shaped && slideCut(board, shaped, at.x / board.length);
+      if (to === 'bottom' && share) return cutBottom(share);
+      goTo(to);
+      if (share) setCutAt(share);
     },
-    [store, goTo],
+    [store, goTo, cutBottom],
+  );
+  const thin = thinPlace(view.foam, limits);
+  const showThin = useCallback(
+    (x: number) => {
+      const { board } = store.getState();
+      cutBottom(holdCut(board, x / board.length));
+    },
+    [store, cutBottom],
   );
   const finTapped = useCallback(
     (i: number) => {
@@ -429,7 +515,11 @@ export function CurvesApp({ spawn = spawnCurvesWorker }: CurvesAppProps) {
     setUnitKey(key);
     writeRaw('bs.lengthUnit', key);
   }, []);
-  const opened = useCallback(() => setPick(null), []);
+  const opened = useCallback(() => {
+    setPick(null);
+    setContour(0);
+    setCutAt(step === 'bottom' ? cutOn(store.getState().board, 0, MIDDLE) : MIDDLE);
+  }, [store, step]);
 
   useEffect(() => {
     if (viewOnly) return;
@@ -449,7 +539,7 @@ export function CurvesApp({ spawn = spawnCurvesWorker }: CurvesAppProps) {
         if (editing && !nudging) return;
         if (!nudging) beginEdit();
         nudging = true;
-        const by = nudgeStep(units, e.shiftKey);
+        const by = stepOn(chosen, nudgeStep(units, e.shiftKey));
         const { x, y } = placeOf(board, chosen);
         movePoint(store.getState(), chosen, x + arrow[0] * by, y + arrow[1] * by);
         return;
@@ -487,7 +577,7 @@ export function CurvesApp({ spawn = spawnCurvesWorker }: CurvesAppProps) {
   }, [store, viewOnly, chosen, units, remove, goTo]);
 
   const said = view.refused
-    ? `This cannot be built. ${localizeLengths(view.refused, units)} Let go here and the board goes back to how it was.`
+    ? `${localizeLengths(view.refused, units)} Let go here and the board goes back to how it was.`
     : refusal
       ? `Your last change was taken back. ${localizeLengths(refusal, units)}`
       : null;
@@ -495,11 +585,25 @@ export function CurvesApp({ spawn = spawnCurvesWorker }: CurvesAppProps) {
   const drawing = (
     <Panel className="flex h-full min-h-0 flex-col">
       <PaneHeader title={EDITORS[step].title}>
-        <span className="truncate text-xs text-muted-foreground">
+        <span className="truncate text-xs text-muted-foreground max-sm:hidden">
           {viewOnly ? EDITORS[step].way : `${EDITORS[step].hint} ${EDITORS[step].way}.`}
         </span>
+        {thin && !viewOnly && (
+          <Button
+            size="sm"
+            variant="outline"
+            data-testid="thin-foam"
+            title={`${fmtLen(thin.x, units)} from the tail. The limit is under Bottom, in Fine tune.`}
+            className="shrink-0 border-destructive"
+            onClick={() => showThin(thin.x)}
+          >
+            <TriangleAlert aria-hidden className="size-4 text-destructive" />
+            Thin foam, {fmtLen(thin.left, units)}: show where
+          </Button>
+        )}
         {!isDesktop && (
-          <div role="group" aria-label="Design steps" className="flex shrink-0 gap-1">
+          // on a narrow phone they share the width
+          <div role="group" aria-label="Design steps" className="flex min-w-0 gap-0.5 sm:shrink-0">
             {HERE.filter((s) => isEditor(s.id)).map(({ id, label, icon: Icon }) => (
               <Button
                 key={id}
@@ -507,7 +611,7 @@ export function CurvesApp({ spawn = spawnCurvesWorker }: CurvesAppProps) {
                 variant={id === step ? 'secondary' : 'ghost'}
                 aria-label={label}
                 aria-pressed={id === step}
-                className="pointer-coarse:min-h-11 pointer-coarse:min-w-11"
+                className="w-11 min-w-0 shrink px-0 pointer-coarse:min-w-0"
                 onClick={() => goTo(id as EditorId)}
               >
                 <Icon aria-hidden />
@@ -523,6 +627,8 @@ export function CurvesApp({ spawn = spawnCurvesWorker }: CurvesAppProps) {
             units={units}
             editable={!viewOnly}
             part={part}
+            held={held}
+            contour={contour}
             cut={cut}
             at={cutAt}
             chosen={chosen}
@@ -647,6 +753,7 @@ export function CurvesApp({ spawn = spawnCurvesWorker }: CurvesAppProps) {
                   opened={openedNumbers}
                   compare={compare}
                   ghost={ghost}
+                  side={side}
                   onCompare={setCompare}
                   onPick={tapped}
                   onFinPick={finTapped}
@@ -672,6 +779,27 @@ export function CurvesApp({ spawn = spawnCurvesWorker }: CurvesAppProps) {
                   <p className="text-xs text-muted-foreground">
                     The drawing is the board cut across at the orange line. Pull a point to raise or
                     lower the deck. The thickness in the middle is set in Rocker and foil.
+                  </p>
+                </>
+              ) : step === 'bottom' ? (
+                <>
+                  <BottomPanel
+                    store={store}
+                    view={view}
+                    contour={contour}
+                    chosen={chosen}
+                    units={units}
+                    at={cutAt}
+                    limits={limits}
+                    onContour={toContour}
+                    onCut={setCutAt}
+                    onFine={setFine}
+                    onLimits={changeLimits}
+                  />
+                  <p className="text-xs text-muted-foreground">
+                    The drawing is the underside cut across at the orange line, its heights drawn
+                    ten times too big. The blue band on the small outline is the concave or vee you
+                    are on: pull its two handles to move its ends, or one of them off the tail.
                   </p>
                 </>
               ) : step === 'rails' ? (

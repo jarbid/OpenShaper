@@ -346,7 +346,7 @@ export function panelOn(
 
 /** Where a panel is off the exact heights, or its join is off the ring's slope, by more than the budget. */
 interface Asked {
-  /** The most it is off the exact heights between its knots, square to itself, cm. */
+  /** The most it is off the exact heights, square to itself, cm. */
   readonly miss: number;
   /** The spans that ask to be halved, along the board and across it. */
   readonly along: Set<number>;
@@ -364,38 +364,42 @@ function askedBy(ring: NurbsSurface, p: PanelOnRing, height: HeightAt): Asked {
   const grid = new Float64Array(9 * U.length * W.length);
   surfaceEvalGridInto(p.surface, U, W, 1, grid, SCRATCH);
   const h = new Float64Array(3);
-  const missAt = (i: number, j: number): number => {
-    const o = 9 * (i * W.length + j);
-    const d = grid.subarray(o, o + 9);
-    const nx = d[4]! * d[8]! - d[5]! * d[7]!;
-    const ny = d[5]! * d[6]! - d[3]! * d[8]!;
-    const nz = d[3]! * d[7]! - d[4]! * d[6]!;
-    height(d[0]!, d[1]!, h);
-    return (Math.abs(d[2]! - h[0]!) * Math.abs(nz)) / Math.hypot(nx, ny, nz);
+  const n = W.length;
+  /** How far the panel is off, square to itself and with its sign, inside its edge. The edge is the ring's own. */
+  const off = new Float64Array(U.length * n);
+  let miss = 0;
+  for (let i = 1; i < U.length - 1; i++)
+    for (let j = 1; j < n; j++) {
+      const o = 9 * (i * n + j);
+      const d = grid.subarray(o, o + 9);
+      const nx = d[4]! * d[8]! - d[5]! * d[7]!;
+      const ny = d[5]! * d[6]! - d[3]! * d[8]!;
+      const nz = d[3]! * d[7]! - d[4]! * d[6]!;
+      height(d[0]!, d[1]!, h);
+      const by = ((d[2]! - h[0]!) * Math.abs(nz)) / Math.hypot(nx, ny, nz);
+      off[i * n + j] = by;
+      miss = Math.max(miss, Math.abs(by));
+    }
+  /** Past the stringer it is the mirror. */
+  const offAt = (i: number, j: number): number => off[i * n + (j < n ? j : 2 * n - 2 - j)]!;
+  /** The most it changes from place (i, j) to the next one either way: along the board, or across it. */
+  const turn = (i: number, j: number, di: 0 | 1): number =>
+    Math.max(...[-1, 1].map((k) => Math.abs(offAt(i, j) - offAt(i + di * k, j + (1 - di) * k))));
+  /** The span that place i is the middle of, or the wider of the two that meet there. */
+  const spanOf = (t: Float64Array, i: number): number => {
+    if (i % 2 === 1) return (i - 1) / 2;
+    return i + 2 < t.length && t[i + 2]! - t[i]! > t[i]! - t[i - 2]! ? i / 2 : i / 2 - 1;
   };
   const along = new Set<number>();
   const across = new Set<number>();
-  let miss = 0;
-  const over = (i: number, j: number): boolean => {
-    const m = missAt(i, j);
-    miss = Math.max(miss, m);
-    return m > CURVES_BUDGET.panel;
-  };
-  // half way along a span, on the knots across: only knots along can help; and the other way round
-  for (let i = 1; i < U.length; i += 2)
-    for (let j = 2; j < W.length; j += 2) if (over(i, j)) along.add((i - 1) / 2);
-  for (let i = 2; i < U.length - 1; i += 2)
-    for (let j = 1; j < W.length; j += 2) if (over(i, j)) across.add((j - 1) / 2);
-  // off only in the middle of a cell: both
-  const middles: [number, number][] = [];
-  for (let i = 1; i < U.length; i += 2)
-    for (let j = 1; j < W.length; j += 2)
-      if (over(i, j) && !along.has((i - 1) / 2) && !across.has((j - 1) / 2))
-        middles.push([(i - 1) / 2, (j - 1) / 2]);
-  for (const [i, j] of middles) {
-    along.add(i);
-    across.add(j);
-  }
+  // it goes through the exact heights at the stations both ways, so where the spans of one direction are too wide it
+  // goes up and down in that direction, and in the other it hardly changes
+  for (let i = 1; i < U.length - 1; i++)
+    for (let j = 1; j < n; j++) {
+      if (Math.abs(offAt(i, j)) <= CURVES_BUDGET.panel) continue;
+      if (turn(i, j, 1) >= turn(i, j, 0)) along.add(spanOf(U, i));
+      else across.add(spanOf(W, j));
+    }
   const spanAt = (k: readonly number[], t: number): number => {
     let i = 0;
     while (i + 2 < k.length && t >= k[i + 1]!) i++;
@@ -412,7 +416,7 @@ function askedBy(ring: NurbsSurface, p: PanelOnRing, height: HeightAt): Asked {
 export interface ChosenPanel {
   readonly panel: PanelOnRing;
   readonly knots: PanelKnots;
-  /** The most it is off the exact heights between its knots, cm. */
+  /** The most it is off the exact heights, cm. */
   readonly miss: number;
 }
 
