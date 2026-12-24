@@ -163,6 +163,13 @@ it('tells a tail that was changed by hand from a usual one, and one that is none
   // corners between a square's and a squash's
   expect(readTail(setCorner(board, 1, 2), reader)).toEqual({ id: 'squash', usual: false });
   expect(readTail(setCorner(board, 1, 0.6), reader)).toEqual({ id: 'square', usual: true });
+  // a tail once chosen holds the rail at its foot: a corner pulled out is seen, and the choice puts it back
+  const chosen = setTail(board, 'squash', reader);
+  const pulled = moveOutlinePoint(chosen, 1, [0, tip(chosen).out + 3]);
+  expect(readTail(pulled, reader)).toEqual({ id: 'squash', usual: false });
+  expect(tip(setTail(pulled, 'squash', reader)).out).toBeCloseTo(tip(chosen).out, 2);
+  // one that was only drawn does not (core-design.md 5, "The tail": known failure modes)
+  expect(readTail(moveOutlinePoint(board, 1, [0, 10]), reader).usual).toBe(true);
   // a deeper cut is a deep swallow, and then a fish
   const swallow = setTail(board, 'swallow', reader);
   const cut = (at: number) => readTail(moveOutlinePoint(swallow, 0, [at, 0]), reader);

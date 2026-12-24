@@ -2,7 +2,9 @@
 /**
  * The usual tails of a board of curves (docs/design/core-design.md 5, "The tail"). A tail is what is cut into the end of the
  * rail. The rail up to a foot from the end is the board's own, and so is its width there; from that place on it carries on
- * the way it bends. So a choice depends on nothing it replaces, and one choice after another is the same as the last alone.
+ * the way it bends. A chosen tail has a point at that place, so what is behind it has no say in the next choice, and one
+ * choice after another is the same as the last alone. A board that was never given a usual tail may have no point there, and
+ * its first choice reads the rail as the tail there was had bent it.
  */
 import type { CurvesBoard, OutlinePoint } from '@openshaper/board2/core';
 import type { TailPresetId } from '../tail-choices';
