@@ -11,13 +11,14 @@ an STL file, for printers and mesh programs. The code is in `packages/board2/src
 - **Nothing is fitted.** The finished board already is a handful of B-spline surfaces: a deck, a bottom and the faces of
   the rail. The file holds these surfaces as they are, number for number, in mm.
 - **They already share their edges.** The deck's and the bottom's border _is_ the rail's edge, with a few knots put in
-  (`core/panel.ts`). So where two faces meet they are apart by rounding only: at most 0.000000000003 mm over 28 boards.
+  (`core/panel.ts`). So where two faces meet they are apart by rounding only: at most 0.00000000002 mm over 49 boards.
   The file states 0.00001 mm. `solidOf` adds what a solid needs to say: which edge belongs to which two faces, and which
   side is out.
 - **A hard edge is an edge of the solid already**, the one between the rail and the bottom or the deck. Where the board is
-  hard, the two faces meet there at an angle (up to 72° on the starting boards); where the edge has faded out they meet
-  smoothly, within 0.05° (up to 0.1° within 1 cm of a corner of the deck or the bottom). So the rail is not cut into
-  pieces where an edge fades: it is smooth along the board there, and there is nothing to cut at.
+  hard, the two faces meet there at an angle (up to 73° on the starting boards); where the edge has faded out they meet
+  smoothly, within 0.05° (up to 0.1° within 1 cm of a corner of the deck or the bottom, and 0.2° beside a nose of 2 mm).
+  So the rail is not cut into pieces where an edge fades: it is smooth along the board there, and there is nothing to cut
+  at.
 - The writer is `writeStep` of `packages/geom` (AP214, one closed `MANIFOLD_SOLID_BREP`). It measures the solid first and
   refuses one that is open or inside out.
 
@@ -34,7 +35,7 @@ an STL file, for printers and mesh programs. The code is in `packages/board2/src
   itself, OpenCascade cut the boxes out of three boards of five wrongly.
 - In the header the board's name, the date it was given and "OpenShaper"; no person.
 
-A file is 0.4 to 0.9 MB, and takes 0.2 to 0.6 s with its check.
+The file of a starting board, with its fin boxes, is 0.5 to 1.1 MB. It takes 0.4 to 0.7 s, its check included.
 
 ### Where a name is looked for
 
@@ -52,14 +53,16 @@ of its own. A program that keeps parts apart shows the file as an assembly of th
 
 ### What was checked
 
-- `solid.test.ts`, on the six starting boards and eight more (round tail, pin, swallow, wings, hard edges that fade, go all
-  round or lie on the deck, hollows and a vee that run off the tail): closed, turned outward, no hole through it, its
-  volume that of `measureClean`, and its faces the board's own.
-- `step.occt.test.ts` (`pnpm test:occt`), the eight: OpenCascade finds valid solids, as many faces, edges and corners as
+- `solid.test.ts`, on the six starting boards and nine more (round tail, pin, a nose of 2 mm, swallow, wings, hard edges
+  that fade, go all round or lie on the deck, hollows and a vee that run off the tail): closed, turned outward, no hole
+  through it, its volume that of `measureClean`, and its faces the board's own.
+- `step.occt.test.ts` (`pnpm test:occt`), the nine: OpenCascade finds valid solids, as many faces, edges and corners as
   were written, the bodies' names, the volume, and no gap to close.
-- By hand, with the full OpenCascade 7.9 on all fourteen: the volumes agree within 0.002 cm³, the largest tolerance is
-  0.0000001 mm, its smallest; with the switch on, every face's name comes back. Three fin boxes were cut out of each
-  board: always one valid solid, less just what the boxes have inside the board.
+- By hand, with the full OpenCascade 7.9 on all fifteen: the volumes agree within 0.004 cm³, the largest tolerance is
+  0.0000001 mm, its smallest; with the switch on, every face's name comes back. On 34 boards with corners as small as the
+  engine takes them it finds one valid solid too, with every face and that tolerance.
+- By hand too, the fin boxes cut out of the board in OpenCascade: the starting boards with their own, and 26 more pairs of
+  a board and a set-up. Always one valid solid, less just what the boxes have inside the board.
 
 ### Limits
 
@@ -68,26 +71,35 @@ of its own. A program that keeps parts apart shows the file as an assembly of th
   tail, and the same on the bottom, the two directions of the surface lie on one line, and it wants a normal from them.
   The rail alone it refuses too (`C0Geometry`): its two halves, over and under the widest line, meet smoothly but at
   different speeds. Neither shows in the shape, and only other surfaces would change it, not the way the file is written.
-  A cut and a section work. The older engine's solid cannot be offset or shelled there either.
+  Its simpler way does give a solid 3 mm smaller, and calls it valid, but only by allowing gaps of 6 mm at the corners of
+  the tail and the nose. A cut and a section work. The older engine's solid cannot be offset or shelled there either.
 - **Not opened yet in Fusion 360, Rhino, SolidWorks or a CAM program.** The list under "What CI cannot prove" is the one to
   go through; number 4, offset and shell, is the one to watch.
-- No face has a side shrunk to a point, and none is a sliver: the smallest is a corner fillet of 39 mm², on the Fish. The
-  shortest edges are 0.4 mm, pieces of such a fillet's border. A program that joins what is nearer than that needs a finer
-  setting.
+- No face has a side shrunk to a point, and none is a sliver. On the starting boards the smallest is a corner fillet of
+  39 mm², on the Fish, and the shortest edge is 0.5 mm, a piece of such a fillet's border. With corners as small as the
+  engine takes it is 12 mm² and 0.14 mm. A program that joins what is nearer than that needs a finer setting.
 - A deck's corner that falls on the joint of two rail faces, within 0.00001 mm, would make an edge too short to write, and
   the file is refused. It takes a rare chance: about one board in 100,000.
 - The fin boxes' walls and floors are written as B-splines too. A program that looks for "holes" may not see them as such.
 
 ### The STL file
 
-- `stlOf` writes the triangles the screen is drawn with, made finer (`STL_DETAIL` in `clean/budget.ts`): binary, mm, 6 to
-  9 MB, 0.1 to 0.4 s. The fin boxes are not in it.
-- It is within 0.05 mm of the surface, as the lines on paper are. `stl.test.ts` measures it.
-- It is one closed skin, turned outward. Where triangles meet, their corners are the same bit for bit, the stringer's
-  zeros too (the mirror makes some of them -0).
-- By hand: trimesh finds all fourteen files watertight and turned one way, and manifold3d, which is strict about that,
-  takes them as they are. From 11 million points of the surface the nearest triangle of the file is 0.045 mm away at most.
-  No printer's program has opened one yet.
+- `stlOf` writes it: binary, mm, 4 to 9 MB for a starting board, 0.2 to 0.5 s. The fin boxes are not in it.
+- **It is within 0.05 mm of the board**, as the lines on paper are. How near the triangles are is all that spaces them
+  (`STL_DETAIL` in `clean/budget.ts`): they are small where the board bends and long where it is straight. The screen's
+  own triangles go by how far the outline turns. In a corner of 2 mm that puts points closer together than the file's
+  numbers can tell apart, and the file came out open.
+- **It is one closed skin**, turned outward. All its numbers have the same step, 0.00024 mm, so that corners in one place
+  are the same bit for bit, on the stringer too. Where a rail ends in a point some triangles are smaller than that. They
+  are lines then, and are left out.
+- `stl.test.ts` checks both on the fifteen boards: closed, and the surface near the planes of the triangles (one in
+  seven).
+- By hand, every triangle, on 238 boards at the engine's limits: corners as small as it takes, hard edges that come in
+  within 1 cm, contours that come in within 5 cm. All closed; 0.054 mm at most, for hollows 15 mm deep, and 0.05 mm for
+  all others.
+- By hand, other programs: trimesh finds the fifteen files watertight and turned one way, and manifold3d, which is strict
+  about that, takes them as they are; so they do the 34 with the smallest corners. From 10 million points of the surface
+  the nearest triangle of the file is 0.047 mm away at most. No printer's program has opened one yet.
 
 ## The older engine
 
