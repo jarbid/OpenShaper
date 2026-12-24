@@ -6,7 +6,7 @@
 import type { MeasuredNumbers, ShapeNumbers } from '@openshaper/board2/clean';
 import { cn, Select } from '@openshaper/ui';
 import { X } from 'lucide-react';
-import { useEffect, useId, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import {
   cmToUnitNumber,
   fmtLen,
@@ -17,6 +17,8 @@ import {
   type LengthUnit,
 } from '../lengths';
 import { isTextEntry } from '../shortcut-keys';
+import { pickFile } from './file-access';
+import { FROM_FILE, type Compare } from './use-ghost';
 
 /** What is known of a board: the measured part comes once it is let go of. */
 export type Numbers = ShapeNumbers & Partial<MeasuredNumbers>;
@@ -29,11 +31,11 @@ export interface BoardNumbersProps {
   /** A hand is on the board: what is measured is that of the board as it was. */
   editing: boolean;
   units: LengthUnit;
-  /** The board to compare with: its name or "", the names to choose from, and its numbers. */
-  compare: string;
+  /** The board to compare with: the choice, the names to choose from, what it is called and its numbers. */
+  compare: Compare;
   choices: readonly string[];
+  otherName: string;
   other: Numbers | null;
-  onCompare: (name: string) => void;
 }
 
 /** "6' 2" × 19 1/4" × 2 7/16"", and in metric the unit once. */
@@ -152,6 +154,9 @@ function changeText(row: Row, value: number, was: number | undefined, units: Len
   return `${value > was ? '+' : '−'}${by}`;
 }
 
+/** The option that asks for a file: never the choice itself. */
+const PICK = 'pick';
+
 /** The numbers of the board as it was opened, kept from when it was the one on screen. */
 export function useOpenedNumbers<Board extends object>(
   opened: Board,
@@ -170,10 +175,17 @@ export function BoardNumbers({
   units,
   compare,
   choices,
+  otherName,
   other,
-  onCompare,
 }: BoardNumbersProps) {
   const [open, setOpen] = useState(false);
+  const input = useRef<HTMLInputElement>(null);
+  const { choice, file, said } = compare;
+  const fromFile = () => {
+    const picked = pickFile();
+    if (!picked) return input.current?.click();
+    compare.open(picked.then((got) => got?.file));
+  };
   const id = useId();
   useEffect(() => {
     if (!open) return;
@@ -222,7 +234,7 @@ export function BoardNumbers({
           aria-label="Board numbers"
           className={cn(
             'pointer-events-auto relative min-h-0 max-w-full overflow-y-auto rounded-md border border-border bg-card px-2.5 py-1.5 text-xs text-card-foreground shadow-sm',
-            compare ? 'w-96' : 'w-72',
+            choice ? 'w-96' : 'w-72',
           )}
         >
           <button
@@ -236,18 +248,39 @@ export function BoardNumbers({
           <label className="flex items-center gap-2 pr-8 text-muted-foreground pointer-coarse:pr-11">
             Compare with
             <Select
-              value={compare}
-              onChange={(e) => onCompare(e.target.value)}
+              value={choice}
+              onChange={(e) =>
+                e.target.value === PICK ? fromFile() : compare.choose(e.target.value)
+              }
               className="min-w-0 flex-1 bg-card text-xs text-card-foreground [&>option]:bg-card [&>option]:text-card-foreground"
             >
               <option value="">Nothing</option>
               {choices.map((name) => (
                 <option key={name}>{name}</option>
               ))}
+              {file && <option value={FROM_FILE}>{file.name} (from a file)</option>}
+              <option value={PICK}>A board from a file…</option>
             </Select>
           </label>
+          <input
+            ref={input}
+            type="file"
+            accept=".json,.brd,.s3d,.s3dx,.srf"
+            className="hidden"
+            data-testid="compare-file"
+            onChange={(e) => {
+              const got = e.target.files?.[0];
+              e.target.value = '';
+              if (got) compare.open(got);
+            }}
+          />
+          {said && (
+            <p role="status" data-testid="compare-said" className="pt-1">
+              {said}
+            </p>
+          )}
           <table className="w-full border-collapse tabular-nums">
-            {compare && (
+            {choice && (
               <thead>
                 <tr className="text-muted-foreground">
                   <td />
@@ -256,7 +289,7 @@ export function BoardNumbers({
                   </th>
                   {/* the colour of its line on the drawing */}
                   <th scope="col" className="pl-2 pt-1 text-right font-normal text-[#c4a7ff]">
-                    {compare}
+                    {otherName}
                   </th>
                 </tr>
               </thead>
@@ -265,7 +298,7 @@ export function BoardNumbers({
               <tbody key={g.title}>
                 <tr>
                   <th
-                    colSpan={compare ? 3 : 2}
+                    colSpan={choice ? 3 : 2}
                     className="pb-0.5 pt-1.5 text-left text-sm font-medium"
                   >
                     {g.title}
@@ -288,7 +321,7 @@ export function BoardNumbers({
                           stale={editing}
                           units={units}
                         />
-                        {compare && (
+                        {choice && (
                           <Cell
                             row={row}
                             numbers={other}
