@@ -12,17 +12,20 @@ export function stlOf(surface: DrawnSurface): Uint8Array {
   // the file's own numbers. Adding 0 turns the -0 that the mirror leaves on the stringer into 0: there are programs
   // that take two corners for one only where all their bits are the same
   const mm = positions.map((cm) => 10 * cm + 0);
-  const count = indices.length / 3;
+  const same = (a: number, b: number): boolean => [0, 1, 2].every((q) => mm[a + q] === mm[b + q]);
+  // where a rail ends in a point its lines come closer together than the file's numbers can tell. A triangle with two
+  // corners in one place is a line there, along which its neighbours meet without it
+  const triangles = Array.from({ length: indices.length / 3 }, (_, t) =>
+    [0, 1, 2].map((k) => 3 * indices[3 * t + k]!),
+  ).filter(([a, b, c]) => !same(a!, b!) && !same(b!, c!) && !same(c!, a!));
+  const count = triangles.length;
   const out = new DataView(new ArrayBuffer(OPENING + 4 + TRIANGLE * count));
   // not "solid", with which an STL file of plain text begins
   const opening = new TextEncoder().encode('OpenShaper: a board as one closed skin, in mm');
   new Uint8Array(out.buffer).set(opening);
   out.setUint32(OPENING, count, true);
-  for (let t = 0; t < count; t++) {
-    const [a, b, c] = [0, 1, 2].map((k) => {
-      const i = 3 * indices[3 * t + k]!;
-      return mm.subarray(i, i + 3);
-    });
+  triangles.forEach((at, t) => {
+    const [a, b, c] = at.map((i) => mm.subarray(i, i + 3));
     const [ux, uy, uz] = [b![0]! - a![0]!, b![1]! - a![1]!, b![2]! - a![2]!];
     const [vx, vy, vz] = [c![0]! - a![0]!, c![1]! - a![1]!, c![2]! - a![2]!];
     const n = [uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx];
@@ -30,6 +33,6 @@ export function stlOf(surface: DrawnSurface): Uint8Array {
     const long = Math.hypot(...n) || 1;
     const numbers = [...n.map((q) => q / long), ...a!, ...b!, ...c!];
     numbers.forEach((q, k) => out.setFloat32(OPENING + 4 + TRIANGLE * t + 4 * k, q, true));
-  }
+  });
   return new Uint8Array(out.buffer);
 }

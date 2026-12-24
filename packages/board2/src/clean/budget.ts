@@ -220,18 +220,11 @@ export const DRAG_DISPLAY: Detail = {
 };
 
 /**
- * The same surface as a file of triangles for a printer (stl.ts): it is no further than 0.05 mm from any of them, as
- * it is from the lines for paper. `stl.test.ts` measures that; how far apart the rail's rows are decides it.
+ * The same surface as a file of triangles for a printer (stl.ts): how far its straight lines along the board, and those
+ * across it, may lie from the surface, cm. The two together keep the triangles about as near as the lines for paper
+ * are, within 0.05 mm; `stl.test.ts` measures it.
  */
-export const STL_DETAIL: Detail = {
-  step: 1,
-  turn: 0.1,
-  sag: 0.0025,
-  acrossHalf: 36,
-  bandRows: 28,
-  tuckRows: 20,
-  curvature: false,
-};
+export const STL_DETAIL = { near: DRAWING.chord / 2, curvature: false } as const;
 
 /**
  * How far the body of a fin's pocket stands out of the bottom in a STEP file, cm. A CAD program cuts it out of the board

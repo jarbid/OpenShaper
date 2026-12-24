@@ -19,6 +19,18 @@ export const withEdge = (board: CurvesBoard, edge: HardEdge): CurvesBoard => ({
 /** Hard from the tail to 16 % of the board, gone at 24 %. */
 export const fading: HardEdge = { seam: 'bottom', hard: 1, places: [0, 0, 0.16, 0.24] };
 
+const pin = (nose: number): CurvesBoard => ({
+  ...shortboard,
+  outline: {
+    points: [
+      { at: 0, out: 0, corner: 0.6 },
+      ...shortboard.outline.points.slice(2, -1),
+      { at: 1, out: 0, corner: nose },
+    ],
+    parts: ['rail'],
+  },
+});
+
 const offTheTail = (depth: number, fade: number, end: number) => ({
   depth: [
     [0, depth],
@@ -31,16 +43,9 @@ export const BOARDS: readonly (readonly [string, CurvesBoard])[] = [
   ...STARTERS.map(({ name, board }) => [name, board] as const),
   ['a squash with no hard edge', shortboard],
   ['a round tail', roundTail],
-  [
-    'a pin',
-    {
-      ...shortboard,
-      outline: {
-        points: [{ at: 0, out: 0, corner: 0.6 }, ...shortboard.outline.points.slice(2)],
-        parts: ['rail'],
-      },
-    },
-  ],
+  ['a pin', pin(0.8)],
+  // about as small as the engine takes one
+  ['a pin with a nose of 2.1 mm', pin(0.21)],
   ['a swallow with a hard edge round its notch', withEdge(swallow, fading)],
   ['wings with a hard edge that fades past them', withEdge(winger, fading)],
   ['hard all round', withEdge(shortboard, { ...fading, places: [0, 0, 1, 1] })],
