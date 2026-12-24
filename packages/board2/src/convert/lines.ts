@@ -1,0 +1,98 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+/** The lines beside the centre of the deck and the bottom, so that the new panel meets the old one across the board. */
+import { makeCurve, prepareInterpolation } from '@openshaper/geom';
+import { CONVERSION, CURVES } from '../clean/budget';
+import { curvesThrough, readerOf } from '../core/curve';
+import type { Reader } from '../core/curve';
+import type { PanelName } from '../core/heights';
+import type { CrossLine } from '../core/types';
+import { pointsFor, usedUp } from './along';
+import type { Along, Miss } from './along';
+
+/** A panel at one place along the board, for its lines. */
+export interface Panel {
+  /** The new centre line, and how many cm the panel moves for each 1 that a line says. */
+  readonly centre: number;
+  readonly scale: number;
+  /** What is on the panel besides its lines, at the share g of the line width: cm, and its slope in g. */
+  readonly besides?: (g: number) => readonly [cm: number, slope: number];
+}
+
+const { lines, meets } = CONVERSION;
+/** The curves across a panel that its three lines give (core-design.md, 2.1, rule 5). */
+const across = curvesThrough([0, ...lines], ['level', 'free'], CURVES.reach);
+const curveOf = (points: Float64Array): Reader =>
+  readerOf(makeCurve({ dim: 1, basis: across.basis, points }));
+/** What each line adds across the board for a value of 1. */
+const shapes = lines.map((_, k) =>
+  curveOf(across.solve([0, ...lines.map((_, j) => (j === k ? 1 : 0))])),
+);
+/** The one of these curves that is level at the stringer and goes through a value at each of the places it meets the old one. */
+const through = prepareInterpolation(across.basis, [
+  { t: 0, order: 0 },
+  { t: 0, order: 1 },
+  ...meets.map((t) => ({ t, order: 0 as const })),
+]);
+
+/** In how many places from the stringer to its edge a panel is compared. */
+const COMPARED = 10;
+
+export function linesFor(
+  along: Along,
+  which: PanelName,
+  width: ArrayLike<number>,
+  panel: readonly Panel[],
+): CrossLine[] {
+  const { sections, length, at: places, share } = along;
+  const d = new Float64Array(3);
+  // the half width stands for the line width here: near a tip the two part, and the panel's shape goes with its own width
+  const read = sections.map(({ half, height }, i): number[] => {
+    const { centre, scale, besides } = panel[i]!;
+    const says = meets.map(
+      (g) => (height(which, g * half) - centre - (besides?.(g)[0] ?? 0)) / scale,
+    );
+    const curve = curveOf(through.solve([0, 0, ...says]));
+    return lines.map((g) => (curve(g, d), d[0]!));
+  });
+  // nearer to an end than two points can be to each other, a panel is narrower than any curve can follow
+  const inside = Math.min(CONVERSION.room / length, 0.5);
+  const first = places.findIndex((t) => t >= inside);
+  const last = places.length - 1 - first;
+  const held = read.map((_, i) => read[Math.min(last, Math.max(first, i))]!);
+  const wanted = lines.map((_, k) => held.map((r) => r[k]!));
+
+  const seen = sections.slice(first, last + 1).flatMap(({ half, edge, height }, n) => {
+    const i = first + n;
+    const { centre, scale, besides } = panel[i]!;
+    const W = width[i]!;
+    /** `out` from the stringer, and from there straight on to the outline or not at all. */
+    const spot = (out: number, on: number, counts: number, area: number) => {
+      const [more, slope] = besides?.(out / W) ?? [0, 0];
+      return {
+        i,
+        says: (height(which, out + on) - centre - more - (slope * on) / W) / scale,
+        adds: shapes.map((shape) => (shape(out / W, d), d[0]! + (d[1]! * on) / W)),
+        counts: counts * scale,
+        area: area * share[i]!,
+      };
+    };
+    const e = edge[which];
+    return [
+      ...Array.from({ length: COMPARED }, (_, k) =>
+        spot(((k + 1) / COMPARED) * e, 0, 1, (k + 1 < COMPARED ? 1 : 0.5) * (e / COMPARED)),
+      ),
+      // where the rail turns: half of what this is off is what the middle of the rail is off
+      spot(e, half - e, 0.5, half - e),
+    ];
+  });
+  const area = seen.map((p) => p.area);
+  const miss: Miss = (now) =>
+    usedUp(
+      seen.map(({ i, adds, says, counts }) => {
+        const by = adds.reduce((sum, a, k) => sum + a * now[k]![i]!, 0);
+        return Math.abs((by - says) * counts);
+      }),
+      area,
+    );
+  return pointsFor(along, wanted, miss, 1).map((points, k) => ({ share: lines[k]!, points }));
+}

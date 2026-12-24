@@ -286,6 +286,41 @@ export const CURVES_LIMITS = {
   contour: { fade: 5, wide: 0.25, keel: 0.05 },
 } as const;
 
+/**
+ * How an old board is converted (docs/design/old-boards.md). What the converted board must keep to is
+ * {@link CONVERSION_BUDGET}; these choose its points so that it does.
+ */
+export const CONVERSION = {
+  /** How near the outline, the rocker and the deck's centre line are kept to the old board's, cm. */
+  kept: 0.08,
+  /** How far off the deck, the bottom and the rail may be: anywhere, and over 95% of them, cm. */
+  surface: { most: 0.2, typical: 0.07 },
+  /** The least room between two points of a curve, cm, and the most points on one. */
+  room: 2,
+  most: 14,
+  /** The places along the board it is read at. */
+  places: 200,
+  /** An end of the outline within this of square to the stringer crosses it squarely, radians (2 degrees). */
+  square: 0.035,
+  /**
+   * The shares of the line width that the lines beside the centre are at, as on the starting boards, and the shares of
+   * the half width where the new deck and bottom meet the old ones: a little further out, so that the rail starts right.
+   */
+  lines: [0.5, 0.75, 0.9],
+  meets: [0.55, 0.8, 0.95],
+  /**
+   * An outline that turns by more than `turn` at one point, radians, has a corner there. One without a radius of its own
+   * gets the usual one, or less where that cuts more than `cut` off it, cm, but not under the `least` that can be built.
+   */
+  corner: { turn: 0.17, cut: 0.15, least: 0.2 },
+  /** How far inside its ends a kernel board is read, cm: its sections there are false ones. */
+  inside: 0.02,
+  /** How wide a stored vee's keel and a stored concave are as contours, in the older editor's own numbers for them. */
+  records: { keel: 1.5, wide: 1.4 },
+  /** The triangles' index, how far apart two boards are measured and the old one's own triangles, cm; how many places each is measured from. */
+  measure: { cell: 0.7, reach: 5, places: 9000, face: 0.5 },
+} as const;
+
 /** How the new engine's surface is laid out (core-design.md, 3.1). Construction constants, not tolerances. */
 export const CURVES_LAYOUT = {
   /** The longest span along the outline before any is halved, cm. */
