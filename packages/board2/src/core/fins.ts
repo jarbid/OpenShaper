@@ -1,0 +1,314 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+/**
+ * The fins as they stand on a board: each pair as two, with the height of the bottom under it read off the board's own
+ * bottom surface, its blade as a thin closed body, the pockets of its box, and what to say of a fin that does not fit. It
+ * reads a board that is only drafted too, so the fins follow a drag.
+ *
+ * The blade stands on the straight line between the two ends of its base, square to it, leant out by its cant; the row at
+ * its root is then taken down or up onto the bottom, so it sits on a vee or a concave as it is.
+ */
+import { createScratch, DEFAULT_TOLERANCES, surfaceEvalInto } from '@openshaper/geom';
+import type { NurbsSurface } from '@openshaper/geom';
+import type { Pocket } from '../clean/pocket';
+import type { CurvesDraft } from './build';
+import { bladeAt, FOIL, THICK } from './fin-blades';
+import { boxOutline, planFins, type BoxPlan, type FinPlan } from './fin-plan';
+import { readOutline } from './outline-reader';
+import type { Fin } from './types';
+
+type Vec3 = readonly [number, number, number];
+
+export interface FinBody {
+  /** Board cm, three numbers a vertex. */
+  readonly positions: Float32Array;
+  /** A closed body, its triangles turned outward. */
+  readonly indices: Uint32Array;
+}
+
+export interface StandingFin extends FinPlan {
+  readonly body: FinBody;
+  readonly pockets: readonly Pocket[];
+}
+
+export interface FinWarning {
+  /** Which record of the set. */
+  readonly fin: number;
+  readonly text: string;
+}
+
+export interface Standing {
+  readonly fins: readonly StandingFin[];
+  readonly warnings: readonly FinWarning[];
+}
+
+const { fit, newtonMaxIter } = DEFAULT_TOLERANCES;
+/** The looks over half a bottom that start the search for a place on it. */
+const LOOKS = [32, 12] as const;
+/** As near as this to the place last found, cm, the search starts there. */
+const NEAR = 3;
+
+/** A place in plan on the bottom: its height and the surface's two slopes there, and whether the bottom reaches it. */
+interface Under {
+  readonly z: number;
+  /** The unit normal, turned into the board. */
+  readonly up: Vec3;
+  readonly on: boolean;
+}
+
+const looked = new WeakMap<NurbsSurface, Float64Array>();
+
+/** Reads the half of the bottom at y >= 0 (w up to a half), found by where a place is in plan. */
+function underBoard({ parts }: CurvesDraft): (x: number, y: number) => Under {
+  const S = parts.bottom.surface;
+  const [u0, u1] = S.u.domain;
+  const [w0, w1] = [S.v.domain[0], (S.v.domain[0] + S.v.domain[1]) / 2];
+  const sc = createScratch({ maxDegree: 3, maxDerivs: 1 });
+  const d = new Float64Array(9);
+  const read = (u: number, w: number): void => surfaceEvalInto(S, u, w, 1, d, 0, sc);
+  const [nu, nw] = LOOKS;
+  const uOf = (i: number): number => u0 + ((u1 - u0) * i) / nu;
+  const wOf = (j: number): number => w0 + ((w1 - w0) * j) / nw;
+  let looks = looked.get(S);
+  if (!looks) {
+    looked.set(S, (looks = new Float64Array(2 * (nu + 1) * (nw + 1))));
+    for (let i = 0; i <= nu; i++)
+      for (let j = 0; j <= nw; j++) {
+        read(uOf(i), wOf(j));
+        looks.set([d[0]!, d[1]!], 2 * (i * (nw + 1) + j));
+      }
+  }
+  const held = (v: number, a: number, b: number): number => Math.min(b, Math.max(a, v));
+  // one place asked for is mostly beside the last: the search starts there, and over the looks only when far off
+  let last: { x: number; y: number; u: number; w: number } | undefined;
+  return (x, y) => {
+    let [best, u, w] = [Infinity, u0, w0];
+    if (last && Math.hypot(x - last.x, y - last.y) <= NEAR) [u, w] = [last.u, last.w];
+    else
+      for (let i = 0; i <= nu; i++)
+        for (let j = 0; j <= nw; j++) {
+          const o = 2 * (i * (nw + 1) + j);
+          const off = (looks[o]! - x) ** 2 + (looks[o + 1]! - y) ** 2;
+          if (off < best) [best, u, w] = [off, uOf(i), wOf(j)];
+        }
+    let off = Infinity;
+    for (let n = 0; n < newtonMaxIter; n++) {
+      read(u, w);
+      const [ex, ey] = [x - d[0]!, y - d[1]!];
+      off = Math.hypot(ex, ey);
+      if (off <= fit) break;
+      const det = d[3]! * d[7]! - d[6]! * d[4]!;
+      if (det === 0) break;
+      const [a, b] = [
+        held(u + (ex * d[7]! - d[6]! * ey) / det, u0, u1),
+        held(w + (d[3]! * ey - ex * d[4]!) / det, w0, w1),
+      ];
+      // held at the surface's edge, and no nearer for another step
+      if (a === u && b === w) break;
+      [u, w] = [a, b];
+    }
+    read(u, w);
+    const n: Vec3 = [
+      d[4]! * d[8]! - d[5]! * d[7]!,
+      d[5]! * d[6]! - d[3]! * d[8]!,
+      d[3]! * d[7]! - d[4]! * d[6]!,
+    ];
+    last = off <= fit ? { x, y, u, w } : undefined;
+    const size = (n[2] < 0 ? -1 : 1) * Math.hypot(...n);
+    return { z: d[2]!, up: [n[0] / size, n[1] / size, n[2] / size], on: off <= fit };
+  };
+}
+
+const dot = (a: Vec3, b: Vec3): number => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+/** `v` made square to the unit vector `to`, and of length 1. */
+function squareTo(v: Vec3, to: Vec3): Vec3 {
+  const k = dot(v, to);
+  const s: Vec3 = [v[0] - k * to[0], v[1] - k * to[1], v[2] - k * to[2]];
+  const size = Math.hypot(...s);
+  return [s[0] / size, s[1] / size, s[2] / size];
+}
+const unit = (v: Vec3): Vec3 => squareTo(v, [0, 0, 0]);
+
+/** Rows from the base to the tip and places from the front of the blade to its back. */
+const ROWS = 14;
+const CHORD = 12;
+/** A foil round in front and thin behind: the thickest, a share of 1, a third of the way back. */
+const across = (c: number): number => (Math.sqrt(c) * (1 - c)) / (Math.sqrt(1 / 3) * (2 / 3));
+
+/** The body of the fin on the left (or centre) side; the right one is its mirror. */
+function bodyOf(f: Fin, plan: FinPlan, under: (x: number, y: number) => Under): FinBody {
+  const [[bx, by], [fx, fy]] = [plan.back, plan.front];
+  const back: Vec3 = [bx, by, under(bx, by).z];
+  const front: Vec3 = [fx, fy, under(fx, fy).z];
+  const chord: Vec3 = [fx - bx, fy - by, front[2] - back[2]];
+  const along = unit(chord);
+  // square to the base in plan, away from the stringer
+  const [ox, oy] = [(by - fy) / f.base, (fx - bx) / f.base];
+  const cant = (f.where === 'centre' ? 0 : f.cant) * (Math.PI / 180);
+  const down = squareTo([ox * Math.sin(cant), oy * Math.sin(cant), -Math.cos(cant)], along);
+  const out = squareTo([ox, oy, 0], along);
+  const sweep = Math.tan((f.sweep * Math.PI) / 180);
+  const blade = bladeAt(f.blade);
+  const [inner, outer] = FOIL[f.foil];
+
+  const positions: number[] = [];
+  const add = (p: Vec3): number => positions.push(...p) / 3 - 1;
+  const rows: { readonly left: number[]; readonly right: number[] }[] = [];
+  for (let j = 0; j < ROWS; j++) {
+    const at = blade(j / ROWS);
+    const root = j === 0;
+    const place = (c: number, side: number): number => {
+      // along the base in its own measure, leant back by the sweep
+      const u = at.front + (at.back - at.front) * c;
+      const s = u - (sweep * at.v * f.depth) / f.base;
+      const thick = THICK * f.base * (1 - at.v * at.v) * across(c) * side;
+      const p: Vec3 = [0, 1, 2].map(
+        (k) => back[k]! + s * chord[k]! + at.v * f.depth * down[k]! + thick * out[k]!,
+      ) as unknown as Vec3;
+      // a centre fin's one face is a hair over the stringer, where the bottom is the same
+      return add(root ? [p[0], p[1], under(p[0], Math.abs(p[1])).z] : p);
+    };
+    const left: number[] = [];
+    const right: number[] = [];
+    for (let k = 0; k <= CHORD; k++) {
+      // closer together at the front, where the foil is round
+      const c = (k / CHORD) ** 1.5;
+      left.push(place(c, outer));
+      // the two faces share the front and back edges
+      right.push(k === 0 || k === CHORD ? left[k]! : place(c, inner));
+    }
+    rows.push({ left, right });
+  }
+  const top = blade(1);
+  const lean = top.front - (sweep * f.depth) / f.base;
+  const tip = add(
+    [0, 1, 2].map((k) => back[k]! + lean * chord[k]! + f.depth * down[k]!) as unknown as Vec3,
+  );
+
+  const indices: number[] = [];
+  const quad = (a: number, b: number, c: number, d: number): void => {
+    if (a !== b && b !== c) indices.push(a, b, c);
+    if (c !== d && d !== a) indices.push(a, c, d);
+  };
+  for (let k = 0; k < CHORD; k++) {
+    for (let j = 0; j + 1 < ROWS; j++) {
+      const [a, b] = [rows[j]!, rows[j + 1]!];
+      quad(a.left[k]!, b.left[k]!, b.left[k + 1]!, a.left[k + 1]!);
+      quad(a.right[k]!, a.right[k + 1]!, b.right[k + 1]!, b.right[k]!);
+    }
+    const [foot, last] = [rows[0]!, rows[ROWS - 1]!];
+    quad(foot.left[k]!, foot.left[k + 1]!, foot.right[k + 1]!, foot.right[k]!);
+    indices.push(last.left[k]!, tip, last.left[k + 1]!);
+    indices.push(last.right[k + 1]!, tip, last.right[k]!);
+  }
+  return { positions: Float32Array.from(positions), indices: Uint32Array.from(indices) };
+}
+
+/** The same body on the other side of the stringer, its triangles turned outward again. */
+function mirrored({ positions, indices }: FinBody): FinBody {
+  const turned = indices.slice();
+  for (let t = 0; t < turned.length; t += 3)
+    [turned[t + 1], turned[t + 2]] = [turned[t + 2]!, turned[t + 1]!];
+  return { positions: positions.map((v, i) => (i % 3 === 1 ? -v : v)), indices: turned };
+}
+
+const boxName = (fin: string): string => `${fin[0]!.toUpperCase()}${fin.slice(1)} box`;
+
+/** A box of the plan cut square into the bottom. */
+function pocketOf(name: string, box: BoxPlan, plan: FinPlan, under: Under): Pocket {
+  const [[bx, by], [fx, fy]] = [plan.back, plan.front];
+  return {
+    name,
+    at: [box.x, box.y, under.z],
+    along: squareTo([fx - bx, fy - by, 0], under.up),
+    inward: under.up,
+    shape: box.shape,
+    length: box.length,
+    width: box.width,
+    depth: box.depth,
+  };
+}
+
+/** The fins of the board of a draft, standing on it. */
+export function standFins(c: CurvesDraft): Standing {
+  const { board } = c;
+  const set = board.fins;
+  if (!set || set.fins.length === 0) return { fins: [], warnings: [] };
+  const { length, outline } = board;
+  const read = readOutline(outline, length);
+  const plans = planFins(set, length, (share) => read.outAt(share));
+  const under = underBoard(c);
+  // a swallow's notch: in from the tail tips to where the stringer ends
+  const notch = outline.points[0]!.at * length;
+  const tip = outline.points[1]!.out;
+
+  const warnings = new Map<number, FinWarning>();
+  /** Why a place in plan, on the left side, is not on the bottom. */
+  const where = (x: number, y: number): string => {
+    // nearer an end than the rail
+    const room = read.outAt(x / length) - y;
+    if (Math.min(x - c.start, c.length - x) < room && x >= notch) return 'the end of the board';
+    if (x < c.start || x > c.length) return 'the end of the board';
+    // nearer the wall of the notch than the rail
+    const wall = x < notch ? tip * (1 - x / notch) : -Infinity;
+    return y - wall < room ? 'the notch of the tail' : 'the rail';
+  };
+  const [top, foot] = [new Float64Array(3), new Float64Array(3)];
+  /** The foam straight up, cm (docs/design/core-design.md, 8). */
+  const foam = (x: number, y: number): number => {
+    c.shape.heights.deck(x, y, top);
+    c.shape.heights.bottom(x, y, foot);
+    return top[0]! - foot[0]!;
+  };
+  // the right fin of a pair is the left one in a mirror
+  const bodies = new Map<number, FinBody>();
+  const fins = plans.map((plan): StandingFin => {
+    const f = set.fins[plan.fin]!;
+    // both sides of a pair stand on a bottom that is the same on both
+    const mirror = plan.side === -1;
+    const left: FinPlan = mirror
+      ? {
+          ...plan,
+          back: [plan.back[0], -plan.back[1]],
+          front: [plan.front[0], -plan.front[1]],
+          boxes: plan.boxes.map((b) => ({ ...b, y: -b.y })),
+        }
+      : plan;
+    const one = f.where === 'centre';
+    const who = one ? 'centre fin' : plan.name.replace(/ (left|right)/, '') + 's';
+    // one thing to say of a fin: its box goes where its base goes
+    const warn = (text: string): void => {
+      if (!warnings.has(plan.fin))
+        warnings.set(plan.fin, {
+          fin: plan.fin,
+          text: `The ${who}: ${one ? 'its' : 'their'} ${text}.`,
+        });
+    };
+    const check = (what: string, x: number, y: number): void => {
+      if (under(x, Math.abs(y)).on) return;
+      const hangs =
+        what === 'base' ? (one ? 'base hangs' : 'bases hang') : one ? 'box hangs' : 'boxes hang';
+      warn(`${hangs} over ${where(x, Math.abs(y))}`);
+    };
+    if (!mirror) {
+      const [[bx, by], [fx, fy]] = [left.back, left.front];
+      for (const s of [0, 0.5, 1]) check('base', bx + s * (fx - bx), by + s * (fy - by));
+      for (const box of left.boxes)
+        for (const [x, y] of boxOutline(box, left)) {
+          check('box', x, y);
+          if (!(foam(x, Math.abs(y)) > box.depth))
+            warn(`${one ? 'box is' : 'boxes are'} deeper than the board is thick there`);
+        }
+    }
+    let body = bodies.get(plan.fin);
+    if (!body) bodies.set(plan.fin, (body = bodyOf(f, left, under)));
+    const name = boxName(plan.name);
+    const pockets = left.boxes.map((box, k) => {
+      const label = left.boxes.length > 1 ? `${name}, ${k === 0 ? 'front' : 'back'}` : name;
+      const p = pocketOf(label, box, left, under(box.x, Math.max(0, box.y)));
+      const over = ([x, y, z]: Vec3): Vec3 => [x, -y, z];
+      return mirror ? { ...p, at: over(p.at), along: over(p.along), inward: over(p.inward) } : p;
+    });
+    return { ...plan, body: mirror ? mirrored(body) : body, pockets };
+  });
+  return { fins, warnings: [...warnings.values()] };
+}

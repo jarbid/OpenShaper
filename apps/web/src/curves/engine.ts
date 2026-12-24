@@ -17,6 +17,7 @@ export {
   TOO_BIG,
   writeBoardFile,
 } from '@openshaper/board2/core/board-file';
+export { planFins } from '@openshaper/board2/core/fin-plan';
 export { STARTERS } from '@openshaper/board2/starters';
 
 /** The value of a stored curve at a place along the board, 0 to 1. */

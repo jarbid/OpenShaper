@@ -24,6 +24,14 @@ export interface SheetBoard {
   }[];
   /** Ticks every so far from the tail. */
   readonly marks: readonly { readonly x: number; readonly label: string }[];
+  /** Each fin in plan, both of a pair; `side` is -1 for the right one, 0 for a centre fin. */
+  readonly fins: readonly {
+    readonly side: -1 | 0 | 1;
+    /** The base on the bottom, `[x, y, x, y]`, back end then front. */
+    readonly base: readonly number[];
+    /** The mouth of each box, `[x, y, …]`, round once. */
+    readonly boxes: readonly (readonly number[])[];
+  }[];
   /** Cuts across: half of each, `[y, z, …]`, with the height of the bottom on the stringer there. */
   readonly cuts: readonly {
     readonly label: string;

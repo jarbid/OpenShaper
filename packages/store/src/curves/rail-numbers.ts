@@ -98,7 +98,7 @@ export const RAIL_CHOICES: readonly RailChoice[] = SHARED.map((c) =>
 /**
  * Where the usual hard edge begins to fade, cm from the tail, and over how much: from the front fins of a thruster, whose
  * backs are 11 in from the tail on a 6'0 and a tenth of an inch more for each inch of length, a base 4.7 in long
- * (section 5). It is to follow the fins once this engine has them.
+ * (section 5). An edge on a board with a pair of fins follows its own instead (`followFins`).
  */
 const INCH = 2.54;
 export const usualEdgeEnd = (length: number): number => INCH * (15.7 + 0.1 * (length / INCH - 72));

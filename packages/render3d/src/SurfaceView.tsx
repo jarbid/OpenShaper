@@ -18,6 +18,7 @@ import {
 } from 'react';
 import { CurvatureSurface } from './CurvatureSurface';
 import { isExactAnalysis } from './analysis-modes';
+import { FinBodies, type FinShape } from './FinBodies';
 import {
   BACKGROUND,
   Lights,
@@ -66,6 +67,9 @@ export interface SurfaceViewProps {
   onPatchPick?: (pick: PatchPick | null) => void;
   /** Where on the board the person is at work, over every look. */
   mark?: SurfaceMark | null;
+  /** The fins on the board, over every look, and a tap on one of them. */
+  fins?: readonly FinShape[] | null;
+  onFinPick?: (fin: number) => void;
   ref?: Ref<SurfaceViewHandle>;
 }
 
@@ -148,6 +152,8 @@ function Surface({
   patchSelection,
   onPatchPick,
   mark,
+  fins,
+  onFinPick,
 }: Omit<SurfaceViewProps, 'surface' | 'box' | 'lighting' | 'ref'> & { surface: BoardSurface }) {
   const geometry = useMemo(() => surfaceGeometry(surface.mesh, surface.patch), [surface]);
   useEffect(() => () => geometry.dispose(), [geometry]);
@@ -180,6 +186,7 @@ function Surface({
     <group position={[-x, -y, -z]}>
       {body}
       {mark && <Mark mark={mark} />}
+      {fins && <FinBodies fins={fins} onPick={onFinPick} ignoreCorner={CUBE_CORNER} />}
     </group>
   );
 }

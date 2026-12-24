@@ -64,6 +64,8 @@ import { DeckPanel } from './DeckPanel';
 import { ExportMenu } from './ExportMenu';
 import { spawnCurvesWorker, type SpawnCurvesWorker } from './drawer';
 import { FileMenu } from './FileMenu';
+import { FinsPanel } from './FinsPanel';
+import { FinsView } from './FinsView';
 import { OutlinePanel } from './OutlinePanel';
 import { OutlineView } from './OutlineView';
 import { nudgeStep } from './panel-parts';
@@ -102,6 +104,7 @@ const Board = memo(function Board({
   ghost,
   onCompare,
   onPick,
+  onFinPick,
 }: {
   store: CurvesStore;
   view: CurvesView;
@@ -112,8 +115,9 @@ const Board = memo(function Board({
   compare: string;
   ghost: Ghost | null;
   onCompare: (name: string) => void;
-  /** A part of the board was tapped. */
+  /** A part of the board was tapped, or a fin. */
   onPick: (pick: PatchPick | null) => void;
+  onFinPick: (fin: number) => void;
 }) {
   const scene = useRef<SurfaceViewHandle>(null);
   // the menu offers no other
@@ -141,6 +145,8 @@ const Board = memo(function Board({
           analysis={analysis}
           onPatchPick={onPick}
           mark={mark}
+          fins={view.fins?.bodies ?? null}
+          onFinPick={onFinPick}
         />
       </Suspense>
       {!view.surface && (
@@ -182,7 +188,7 @@ const HERE = STEPS.filter((s) => s.id !== 'tail').map((s) =>
   s.id === 'outline' ? { ...s, label: 'Outline and tail' } : s,
 );
 /** The steps that have an editor on this engine. */
-type EditorId = Extract<StepId, 'outline' | 'rocker' | 'deck' | 'rails'>;
+type EditorId = Extract<StepId, 'outline' | 'rocker' | 'deck' | 'rails' | 'fins'>;
 interface Editor {
   readonly title: string;
   readonly hint: string;
@@ -214,6 +220,11 @@ const EDITORS: Readonly<Record<EditorId, Editor>> = {
     hint: 'Slide the orange line to where you want to look, then drag a point.',
     way: NOSE_UP,
     part: 'rail',
+  },
+  fins: {
+    title: 'Fins',
+    hint: 'Drag a fin along the board, or in and out.',
+    way: TAIL_LEFT,
   },
 };
 const isEditor = (id: StepId): id is EditorId => id in EDITORS;
@@ -403,6 +414,13 @@ export function CurvesApp({ spawn = spawnCurvesWorker }: CurvesAppProps) {
     },
     [store, goTo],
   );
+  const finTapped = useCallback(
+    (i: number) => {
+      goTo('fins');
+      choose({ curve: 'fin', i, side: 1 });
+    },
+    [goTo, choose],
+  );
   const refusal = useStore(store, (s) => s.refusal);
   const canUndo = useStore(store, (s) => s.past.length > 0);
   const canRedo = useStore(store, (s) => s.future.length > 0);
@@ -510,6 +528,14 @@ export function CurvesApp({ spawn = spawnCurvesWorker }: CurvesAppProps) {
             chosen={chosen}
             ghost={ghost?.cut}
             onCut={setCutAt}
+            onChoose={choose}
+          />
+        ) : step === 'fins' ? (
+          <FinsView
+            store={store}
+            units={units}
+            editable={!viewOnly}
+            chosen={chosen}
             onChoose={choose}
           />
         ) : step === 'outline' ? (
@@ -623,6 +649,7 @@ export function CurvesApp({ spawn = spawnCurvesWorker }: CurvesAppProps) {
                   ghost={ghost}
                   onCompare={setCompare}
                   onPick={tapped}
+                  onFinPick={finTapped}
                 />
               </PanelBody>
             </Panel>
@@ -662,6 +689,20 @@ export function CurvesApp({ spawn = spawnCurvesWorker }: CurvesAppProps) {
                     begins on the deck, the outer one for its widest point, the lower one for the
                     tuck. The heavy line on the small outline is the hard edge: pull its two handles
                     to fade it sooner or later.
+                  </p>
+                </>
+              ) : step === 'fins' ? (
+                <>
+                  <FinsPanel
+                    store={store}
+                    view={view}
+                    chosen={chosen}
+                    units={units}
+                    onChoose={choose}
+                  />
+                  <p className="text-xs text-muted-foreground">
+                    The drawing is the tail from above: each fin’s base in blue with its box in
+                    white, to scale.
                   </p>
                 </>
               ) : step === 'outline' ? (

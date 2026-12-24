@@ -1,0 +1,126 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+/**
+ * The tail half of the board from above with its fins: each fin's base and its box, true to scale, as pure functions like
+ * those of `outline-view.ts`.
+ */
+import type { CurvesBoard, FinPlan } from '@openshaper/board2/core';
+import {
+  worldToScreen,
+  type Bounds,
+  type ScreenPoint,
+  type Viewport,
+} from '@openshaper/render2d/viewport';
+import { fmtLen, type LengthUnit } from '../lengths';
+import type { BoardPoint, FinPoint } from './board-points';
+import { outlineOf, planFins } from './engine';
+import { drawNote, drawPaper, INK, trace } from './paper';
+
+export function finsBounds(board: CurvesBoard): Bounds {
+  const out = Math.max(...board.outline.points.map((p) => p.out));
+  return { minX: 0, maxX: board.length / 2, minY: -out, maxY: out };
+}
+
+export const finPlans = (board: CurvesBoard): readonly FinPlan[] => {
+  if (!board.fins) return [];
+  const read = outlineOf(board);
+  return planFins(board.fins, board.length, (at) => read.outAt(at));
+};
+
+/** How far `p` is from the line between `a` and `b`, px. */
+function offLine(p: ScreenPoint, a: ScreenPoint, b: ScreenPoint): number {
+  const [dx, dy] = [b.x - a.x, b.y - a.y];
+  const t = Math.min(1, Math.max(0, ((p.x - a.x) * dx + (p.y - a.y) * dy) / (dx * dx + dy * dy)));
+  return Math.hypot(a.x + t * dx - p.x, a.y + t * dy - p.y);
+}
+
+const onScreen = (vp: Viewport, [x, y]: readonly [number, number]): ScreenPoint =>
+  worldToScreen(vp, { x, y });
+
+/** The fin whose base is within `reach` px of `at`; the nearest. */
+export function finAt(
+  board: CurvesBoard,
+  vp: Viewport,
+  at: ScreenPoint,
+  reach: number,
+): FinPoint | null {
+  let found: FinPoint | null = null;
+  let least = reach;
+  for (const { fin, side, back, front } of finPlans(board)) {
+    const off = offLine(at, onScreen(vp, back), onScreen(vp, front));
+    if (off <= least) [found, least] = [{ curve: 'fin', i: fin, side: side === -1 ? -1 : 1 }, off];
+  }
+  return found;
+}
+
+export interface FinsScene {
+  readonly board: CurvesBoard;
+  readonly vp: Viewport;
+  readonly width: number;
+  readonly height: number;
+  readonly chosen: BoardPoint | null;
+  readonly units: LengthUnit;
+}
+
+/** The spacing of the places the outline is drawn through, px. */
+const EVERY = 3;
+/** A base is drawn about as thick as a blade, cm. */
+const BLADE = 0.7;
+
+export function drawFinsView(ctx: CanvasRenderingContext2D, s: FinsScene): void {
+  const { board, vp, width, height, chosen, units } = s;
+  drawPaper(ctx, vp, width, height);
+  const line = outlineOf(board).line(EVERY / vp.scale);
+  const side = line.map((p) => worldToScreen(vp, p));
+  const mirror = line.map(({ x, y }) => worldToScreen(vp, { x, y: -y }));
+  ctx.beginPath();
+  trace(ctx, [...side, ...mirror.reverse()]);
+  ctx.closePath();
+  ctx.fillStyle = INK.fill;
+  ctx.fill();
+  ctx.lineWidth = 2;
+  ctx.strokeStyle = INK.second;
+  ctx.stroke();
+
+  const i = chosen?.curve === 'fin' ? chosen.i : null;
+  let note: { readonly text: string; readonly at: ScreenPoint } | null = null;
+  for (const plan of finPlans(board)) {
+    const on = plan.fin === i;
+    const [back, front] = [onScreen(vp, plan.back), onScreen(vp, plan.front)];
+    ctx.beginPath();
+    trace(ctx, [back, front]);
+    ctx.lineCap = 'round';
+    ctx.lineWidth = Math.max(3, BLADE * vp.scale);
+    ctx.strokeStyle = on ? INK.chosen : INK.line;
+    ctx.stroke();
+    ctx.lineCap = 'butt';
+
+    // the boxes over the bases, so that both are seen
+    const turn = Math.atan2(front.y - back.y, front.x - back.x);
+    ctx.lineWidth = 1;
+    ctx.strokeStyle = '#FFFFFF';
+    for (const box of plan.boxes) {
+      const c = onScreen(vp, [box.x, box.y]);
+      const [w, h] = [box.length * vp.scale, box.width * vp.scale];
+      ctx.beginPath();
+      if (box.shape === 'plug') ctx.arc(c.x, c.y, w / 2, 0, 2 * Math.PI);
+      else {
+        const [cos, sin] = [Math.cos(turn), Math.sin(turn)];
+        const corner = (a: number, b: number): ScreenPoint => ({
+          x: c.x + (a * w * cos - b * h * sin) / 2,
+          y: c.y + (a * w * sin + b * h * cos) / 2,
+        });
+        trace(ctx, [corner(-1, -1), corner(1, -1), corner(1, 1), corner(-1, 1), corner(-1, -1)]);
+      }
+      ctx.stroke();
+    }
+
+    const held = chosen?.curve === 'fin' && on && (plan.side === chosen.side || plan.side === 0);
+    if (held) {
+      const f = board.fins!.fins[plan.fin]!;
+      const from = `${fmtLen(f.at * board.length, units)} from the tail`;
+      const rail = f.where === 'pair' ? `, ${fmtLen(f.inset, units)} from the rail` : '';
+      note = { text: from + rail, at: { x: back.x, y: back.y - 14 } };
+    }
+  }
+  if (note) drawNote(ctx, note.text, note.at, width);
+}
