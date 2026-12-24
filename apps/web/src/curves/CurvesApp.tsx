@@ -415,7 +415,15 @@ export function CurvesApp({ spawn = spawnCurvesWorker }: CurvesAppProps) {
   const unpick = useCallback(() => setPick(null), []);
   const isDesktop = useIsDesktop();
   const curvature = BY_CURVATURE.has(settings.analysis);
-  const view = useCurvesSurface(store, curvature, part && cutAt, limits, spawn);
+  const [along, setAlong] = useState(false);
+  const view = useCurvesSurface(
+    store,
+    curvature,
+    part && cutAt,
+    limits,
+    spawn,
+    along && step === 'outline',
+  );
   const { cut } = view;
   const compare = useCompare();
   const asOpened = useSyncExternalStore(desk.subscribe, () => desk.view().opened);
@@ -660,6 +668,7 @@ export function CurvesApp({ spawn = spawnCurvesWorker }: CurvesAppProps) {
                 comb={comb}
                 ghost={ghost?.board}
                 picture={viewOnly ? undefined : picture}
+                along={view.along}
                 onChoose={choose}
                 onAdd={addSpot}
               />
@@ -859,6 +868,8 @@ export function CurvesApp({ spawn = spawnCurvesWorker }: CurvesAppProps) {
                     onAdd={addSpot}
                     onRemove={remove}
                     onComb={setComb}
+                    along={along}
+                    onAlong={setAlong}
                     picture={<PicturePanel view="outline" pictures={pictures} />}
                     pictureFine={<PictureFine view="outline" pictures={pictures} units={units} />}
                   />
