@@ -234,6 +234,12 @@ export const STL_DETAIL: Detail = {
 };
 
 /**
+ * How far the body of a fin's pocket stands out of the bottom in a STEP file, cm. A CAD program cuts it out of the board
+ * cleanly only where its mouth is clear of the bottom: one that just touches it is a hard case for them.
+ */
+export const POCKET_OUT = 0.5;
+
+/**
  * How many points a section drawn to be edited has for each cell it goes through, on the rail and on the deck or the
  * bottom (section.ts). The cells are a drag's; the points between are the surface's own.
  */

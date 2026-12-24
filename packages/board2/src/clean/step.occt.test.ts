@@ -12,6 +12,7 @@ import {
 import type { ShapeHandle } from '@openshaper/geom/testing/occt';
 import { beforeAll, expect, it } from 'vitest';
 import { STARTERS } from '../starters';
+import { POCKET_OUT } from './budget';
 import { measureClean } from './measure';
 import type { Pocket } from './pocket';
 import { pocketSolid } from './pocket-solid';
@@ -65,10 +66,11 @@ it.each(BOARDS.slice(STARTERS.length))('%s', (_, board) => {
   expect(parts.map((part) => part.name)).toEqual([name, slot.name, plug.name]);
   // cm and mm: its own triangles are within `DEFLECTION` of the surface, so their volume is within that times the area
   const { volume, surfaceArea } = measureClean(surface);
+  const high = 2 + POCKET_OUT;
   const sizes = [
     [volume, surfaceArea],
-    [17 * 1.3 * 2, 2 * (17 * 1.3 + 17 * 2 + 1.3 * 2)],
-    [Math.PI * 1.5 ** 2 * 2, 2 * Math.PI * 1.5 * (1.5 + 2)],
+    [17 * 1.3 * high, 2 * (17 * 1.3 + 17 * high + 1.3 * high)],
+    [Math.PI * 1.5 ** 2 * high, 2 * Math.PI * 1.5 * (1.5 + high)],
   ] as const;
   sizes.forEach(([cm3, cm2], i) => {
     const mesh = kernel.tessellate(parts[i]!.shapeHandle as ShapeHandle, {

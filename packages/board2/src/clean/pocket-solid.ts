@@ -1,5 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-/** The body that fills a fin's pocket: a flat mouth and a flat floor, and straight walls between them. */
+/**
+ * The body that fills a fin's pocket: a flat mouth and a flat floor, and straight walls between them. Its floor is where
+ * the pocket's is, and its mouth a little out of the bottom, so that the body can be cut out of the board.
+ */
 import {
   circle,
   circle2,
@@ -11,6 +14,7 @@ import {
   planeSurface,
 } from '@openshaper/geom';
 import type { Brep, BrepCoedge, ClampedCurve, Point2, Point3 } from '@openshaper/geom';
+import { POCKET_OUT } from './budget';
 import type { Pocket } from './pocket';
 
 export function pocketSolid(pocket: Pocket): Brep {
@@ -30,7 +34,7 @@ export function pocketSolid(pocket: Pocket): Brep {
     return { x: at[0] + v.x, y: at[1] + v.y, z: at[2] + v.z };
   };
 
-  // its outline, turning from along to over, in pieces: on the flat of the mouth, and in space at a depth
+  // its outline, turning from along to over, in pieces: on a flat of its own, and in space at a depth
   const [l, w] = [length / 2, width / 2];
   const corners: readonly Point2[] = [
     { x: -l, y: -w },
@@ -45,7 +49,7 @@ export function pocketSolid(pocket: Pocket): Brep {
     plug
       ? [circle(place(0, 0, z), vector(1, 0, 0), vector(0, 1, 0), l)]
       : sides.map(([a, b]) => line(place(a.x, a.y, z), place(b.x, b.y, z)));
-  const [mouth, floor] = [outlineAt(0), outlineAt(depth)];
+  const [mouth, floor] = [outlineAt(-POCKET_OUT), outlineAt(depth)];
 
   // each piece has two vertices, where it starts, and three edges: along the mouth, along the floor and from one to
   // the other where it starts
@@ -80,7 +84,7 @@ export function pocketSolid(pocket: Pocket): Brep {
   ] as const;
   const faces = [
     {
-      surface: plane(0),
+      surface: plane(-POCKET_OUT),
       sameSense: false,
       coedges: flat.map((piece, i) => use(3 * i, false, piece)).reverse(),
       label: 'Mouth',
@@ -92,7 +96,7 @@ export function pocketSolid(pocket: Pocket): Brep {
       label: 'Floor',
     },
     ...mouth.map((piece, i) => ({
-      surface: extrude(piece, vector(0, 0, depth)),
+      surface: extrude(piece, vector(0, 0, POCKET_OUT + depth)),
       sameSense: true,
       coedges: [
         use(3 * i, true, line2(here, next)),
