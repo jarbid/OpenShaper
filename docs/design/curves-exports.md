@@ -1,7 +1,8 @@
-# Paper templates and the drawing for a cutter, from the new engine
+# The files the new engine gives
 
-The new engine's screen (`/app?engine=curves`) has an **Export** menu. Two entries are here: full-size paper templates
-(PDF) and a drawing for a cutter (DXF).
+The new engine's screen (`/app?engine=curves`) has an **Export** menu: full-size paper templates (PDF), a drawing for a
+cutter (DXF), the board as a solid for CAD and CNC (STEP) and as a mesh for a 3D printer (STL). This note is about the
+menu and the first two; the solid and the mesh have their own (`step-export.md`, "The new engine").
 
 ## Where the lines come from
 
@@ -55,4 +56,4 @@ the older editor (it shares `pdf-core`, `paper`, `dxf-text` and `brand`).
 
 ## Not yet
 
-Fins on the outline; STEP and STL entries.
+Fins on the outline. Fin boxes in the STEP file: `stepOf` takes them (`pockets`), and the menu has none to give yet.

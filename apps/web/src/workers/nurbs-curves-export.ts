@@ -5,7 +5,14 @@
  *
  * It carries the engine, so only its worker imports it, and the menu where there is no worker.
  */
-import { drawBoard, heightAt, measuredNumbers, shapeNumbers } from '@openshaper/board2/clean';
+import {
+  drawBoard,
+  heightAt,
+  measuredNumbers,
+  shapeNumbers,
+  stepOf,
+  stlOf,
+} from '@openshaper/board2/clean';
 import { buildCurves } from '@openshaper/board2/core';
 import type { CurvesBoard, CurvesSurface } from '@openshaper/board2/core';
 import {
@@ -17,7 +24,7 @@ import {
 } from '@openshaper/export/sheets';
 import { fmtLen, fmtVol, lengthUnitByKey, type LengthUnitKey } from '../lengths';
 
-export type ExportKind = 'pdf' | 'dxf';
+export type ExportKind = 'pdf' | 'dxf' | 'step' | 'stl';
 
 export interface ExportJob {
   readonly kind: ExportKind;
@@ -118,6 +125,12 @@ const WRITERS: Readonly<Record<ExportKind, (c: CurvesSurface, job: ExportJob) =>
       : tiledTemplates(sheetOf(c, job), job.paper),
   }),
   dxf: (c, job) => ({ ends: '.dxf', mime: 'application/dxf', data: templatesDxf(sheetOf(c, job)) }),
+  step: (c, { name }) => ({
+    ends: '.step',
+    mime: 'model/step',
+    data: stepOf(c, { name, date: new Date().toISOString().slice(0, 19) }),
+  }),
+  stl: (c) => ({ ends: '.stl', mime: 'model/stl', data: stlOf(c) }),
 };
 
 const stemOf = (name: string): string =>

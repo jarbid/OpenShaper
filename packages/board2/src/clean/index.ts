@@ -26,3 +26,5 @@ export { CLEAN_BUDGET, DRAG_DISPLAY } from './budget';
 export type { Detail } from './budget';
 export { drawBoard, heightAt } from './drawing';
 export type { BoardDrawing, DrawnCut } from './drawing';
+export { stepOf } from './step';
+export { stlOf } from './stl';

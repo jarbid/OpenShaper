@@ -16,6 +16,8 @@ import type { ExportJob, ExportKind, ExportResult } from '../workers/nurbs-curve
 const ENTRIES: readonly { kind: ExportKind; label: string; dialog?: boolean }[] = [
   { kind: 'pdf', label: 'Full-size paper templates (PDF)…', dialog: true },
   { kind: 'dxf', label: 'Drawing for a cutter (DXF)' },
+  { kind: 'step', label: 'Solid for CAD and CNC (STEP)' },
+  { kind: 'stl', label: 'Mesh for a 3D printer (STL)' },
 ];
 
 async function make(job: ExportJob): Promise<ExportResult> {
