@@ -207,7 +207,7 @@ No pick list yet. The outline is points the shaper drags, and the new core (C1) 
 **The owner's answers (2026-12-23).**
 
 - **New boards: "Fins and shape now".** Each board opens on the usual choices for everything straight away. The new engine's preview cannot show hard edges or bottom shapes yet, so it refuses these boards until it can; the owner accepted that.
-- **The Fish starter board: "Make it a real fish".** About 5'8 by 21 in, done when the boards are rebuilt for the new engine. Until then it is the shortboard with a fish tail that it was: its width is 0.25 of its length, and real fish are 0.28 to 0.33.
+- **The Fish starter board: "Make it a real fish".** 5'8 by 21 in on the new engine. In the old editor it is still the shortboard with a fish tail that it was: its width is 0.25 of its length, and real fish are 0.28 to 0.33.
 
 | New board          | Tail    | Fins      | Rocker, both ends | Deck   | Rails            | Bottom               |
 | ------------------ | ------- | --------- | ----------------- | ------ | ---------------- | -------------------- |
@@ -220,7 +220,15 @@ No pick list yet. The outline is points the shaper drags, and the new core (C1) 
 - **From the sources:** squash and three fins on a shortboard, the hard tail on every one (the owner chose it for the longboard too), medium decks on shortboards and flat on longer boards, a single going to a double on shortboards, a vee behind on longer ones, two keels and low rocker on a fish.
 - **Ours, where the sources give more than one (O):** 50/50 rather than 60/40 on the longer boards; 2 + 1 rather than a single fin; medium rocker rather than low on the longer boards; a flat front with a vee tail for the fish, as Greenlight describes retro ones, rather than a single concave.
 - **The board the editor shows on a first visit** is still the plain Shortboard, with no fins. It is a classic board file, opened before anybody has asked for a new board, and the preview of the new engine can draw it.
-- The outline, the thickness from nose to tail and the character of the rocker are still BoardCAD's. They change when the boards are rebuilt.
+- The outline, the thickness from nose to tail and the character of the rocker are BoardCAD's in the old editor. **On the new engine all five are drawn new** from the numbers in this note (how: `core-design.md` 5):
+
+| New engine         | Length | Width  | Thickness | Litres | Width 12 in from the nose and the tail | Rocker, nose and tail |
+| ------------------ | ------ | ------ | --------- | ------ | -------------------------------------- | --------------------- |
+| Shortboard         | 6'0    | 19¼ in | 2⅜ in     | 30     | .67 and .76                            | Medium                |
+| Swallow shortboard | 6'0    | 19¼ in | 2⅜ in     | 30     | .67 and .76                            | Medium                |
+| Fish               | 5'8    | 21 in  | 2½ in     | 33     | .74 and .81                            | Low                   |
+| Funboard           | 7'6    | 21½ in | 2¾ in     | 52     | .74 and .69                            | Medium                |
+| Longboard          | 9'0    | 22½ in | 3 in      | 74     | .77 and .67                            | Medium                |
 
 ![The five starter boards with these choices, from above, from the side and cut across the middle](feature-presets/boards.svg)
 

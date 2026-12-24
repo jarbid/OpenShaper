@@ -24,10 +24,7 @@ const arg = (name, fallback) => {
 };
 const SLOW = Number(arg('--slow', '1'));
 const MOVES = Number(arg('--moves', '60'));
-const BOARDS = arg(
-  '--boards',
-  'shortboard,funboard,longboard,swallow-shortboard,fish-shortboard',
-).split(',');
+const BOARDS = arg('--boards', 'shortboard,funboard,longboard,swallow-shortboard,fish').split(',');
 const JSON_OUT = arg('--json', null);
 
 /** The gallery's boards as stored curves, without concaves and with a hard tail. */

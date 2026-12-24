@@ -13,11 +13,12 @@ Status: current, 2026-12-23. It lists the work left and the order, which replace
 
 **Editing**
 
+- **Fewest points.** A curve the app makes, from a preset, a new board or an old file, has the fewest points that keep it within its tolerance: 0.5 mm for the app's own shapes (owner). They stand as wide apart as that allows, so each can be taken hold of. The shaper may add more.
 - Handles are points on the curve (owner). The surface's controls are solved from them exactly, by interpolation, not by a fit.
 - The side view edits the rocker and the centre (stringer) curves only. The dome or flatness of the deck, and the base shape of the bottom, are edited in the cross-section (owner, second answer the same day; it replaces "sections are a live view"). What is stored stays curves along the board.
 - Every feature opens on common presets, simple to pick; power users go deeper and edit at a fine level. Presets and defaults come from research into real surfboard design (owner; now a rule in `.claude/CLAUDE.md`). Built on the current boards: `feature-presets.md`.
 - A new board opens on the usual fins and shape for its kind straight away (owner, "Fins and shape now"), although the new engine's preview refuses it until hard edges and bottom features are built.
-- The Fish starter board becomes a real fish, about 5'8 by 21 in, when the boards are rebuilt for the new engine (owner).
+- The Fish starter board is a real fish, 5'8 by 21 in (owner). Built.
 - The 3D board follows a drag, drawn more coarsely, and sharpens on release (owner). It is the same surface at a coarser mesh, never a second one.
 
 **Old boards**

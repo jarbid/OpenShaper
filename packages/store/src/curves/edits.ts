@@ -91,6 +91,23 @@ const RISE_FOUND = 1e-4;
 const TRIES = 8;
 
 /**
+ * The number at which `off`, how much a height is short of the one asked for, is nothing. From `start` the first guess
+ * goes `step` further for every cm it is off; each after that along the line through the two before it.
+ */
+function findRise(off: (value: number) => number, start: number, step: number): number {
+  let [a, short] = [start, off(start)];
+  let value = start + step * short;
+  for (let k = 0; k < TRIES && Math.abs(short) > RISE_FOUND; k++) {
+    const now = off(value);
+    if (now === short) break;
+    const next = value - (now * (value - a)) / (now - short);
+    [a, short, value] = [value, now, next];
+  }
+  // the last place looked at, which is within the limit
+  return a;
+}
+
+/**
  * The board with point `i` of the rocker `rise` cm over the board's lowest point, where it stands along the board. The
  * lowest point may move with it, so its height is put right until the two are that far apart.
  */
@@ -103,13 +120,9 @@ export function setPointRise(
   const was = board.rocker[i];
   if (!was || !Number.isFinite(rise)) return board;
   const { length } = board;
-  let height = was[1];
-  for (let k = 0; k < TRIES; k++) {
-    const low = r.lowest(withPoint(board.rocker, i, [was[0], height]), length)[1];
-    const off = Math.max(0, rise) - (height - low);
-    if (Math.abs(off) <= RISE_FOUND) break;
-    height += off;
-  }
+  const off = (height: number): number =>
+    Math.max(0, rise) - height + r.lowest(withPoint(board.rocker, i, [was[0], height]), length)[1];
+  const height = findRise(off, was[1], 1);
   return moveRockerPoint(board, i, [was[0], height], r.read);
 }
 
@@ -117,7 +130,7 @@ export function setPointRise(
  * The board with an end `rise` cm over its lowest point, held to the dial's range, and the deck carried along: each
  * point between the lowest place and that end goes up by a share of its height, which grows from none at the lowest
  * place to all of it at the end. So the middle of the board, its lowest place and the other end stay, and the end keeps
- * its own curve. The curve through the moved points gives a little beside the lowest place (0.7 mm at most on the
+ * its own curve. The curve through the moved points gives a little beside the lowest place (under 0.05 mm on the
  * starting boards' usual rockers), so the amount is put right until the height is the one asked for. The board itself where the end is flat: there is no curve to scale.
  */
 export function setEndRocker(
@@ -144,12 +157,9 @@ export function setEndRocker(
   };
   const lifted = (points: CurvePoints, amount: number): CurvePoints =>
     points.map(([at, value]) => [at, value + amount * lift(at)] as const);
-  let amount = (to - was) / was;
-  for (let i = 0; i < TRIES; i++) {
-    const off = to - rockerRise({ ...board, rocker: lifted(rocker, amount) }, end, r);
-    if (Math.abs(off) <= RISE_FOUND) break;
-    amount += off / was;
-  }
+  const off = (amount: number): number =>
+    to - rockerRise({ ...board, rocker: lifted(rocker, amount) }, end, r);
+  const amount = findRise(off, 0, 1 / was);
   const next = { ...board, rocker: lifted(rocker, amount) };
   // the deck stands over the new curve as it stood over the old one, at its own points too
   const bottom = r.read(next.rocker, length);

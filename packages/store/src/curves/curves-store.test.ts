@@ -10,10 +10,12 @@ import {
   middleThickness,
   moveDeckPoint,
   moveRockerPoint,
+  nearestRocker,
   placeForPoint,
   removePoint,
   ROCKER_CHOICES,
   rockerRise,
+  SAME_HEIGHT,
   setEndRocker,
   setPointRise,
   setThickness,
@@ -45,7 +47,7 @@ const apart = (a: readonly number[], b: readonly number[]): number =>
   Math.max(...a.map((v, i) => Math.abs(v - b[i]!)));
 
 describe('a rocker point', () => {
-  it.each([0, 3, 6])(
+  it.each([0, 2, 5])(
     'point %i moved up bends the board and keeps its thickness everywhere',
     (i) => {
       const [at, z] = board.rocker[i]!;
@@ -74,16 +76,16 @@ describe('a rocker point', () => {
     const far = moveRockerPoint(board, 2, [0.99, 1], read);
     expect(far.rocker[2]![0]).toBeCloseTo(rocker[3]![0] - APART / length, 12);
     expect(moveRockerPoint(board, 0, [0.3, 5], read).rocker[0]).toEqual([0, 5]);
-    expect(moveRockerPoint(board, 6, [0.3, 5], read).rocker[6]).toEqual([1, 5]);
+    expect(moveRockerPoint(board, 5, [0.3, 5], read).rocker[5]).toEqual([1, 5]);
   });
 
-  it.each([0, 2, 3, 6])(
+  it.each([0, 2, 3, 5])(
     'point %i typed at a height over the lowest point is at that height',
     (i) => {
       for (const rise of [1, 9]) {
         const next = setPointRise(board, i, rise, reader);
         const low = reader.lowest(next.rocker, next.length)[1];
-        expect(next.rocker[i]![1] - low).toBeCloseTo(rise, 2);
+        expect(next.rocker[i]![1] - low).toBeCloseTo(rise, 3);
         expect(apart(thickness(next), thickness(board))).toBeLessThan(1e-9);
       }
     },
@@ -101,7 +103,16 @@ it('a deck point moves the deck and nothing else', () => {
   expect({ ...next, deck: board.deck }).toEqual(board);
 });
 
-describe.each(STARTERS)('the rocker dials on the $name', ({ board }) => {
+describe.each(STARTERS)('the rocker dials on the $name', ({ name, board }) => {
+  it('open on the usual rocker of its kind', () => {
+    for (const end of ['nose', 'tail'] as const) {
+      const rise = rockerRise(board, end, reader);
+      const id = nearestRocker(end, rise, board.length);
+      expect(id).toBe(name === 'Fish' ? 'low' : 'medium');
+      expect(Math.abs(rise - usualRocker(end, id, board.length))).toBeLessThan(SAME_HEIGHT);
+    }
+  });
+
   const [, base] = reader.lowest(board.rocker, board.length);
   const curve = (b: typeof board) => PLACES.map(read(b.rocker, b.length));
 
@@ -114,11 +125,11 @@ describe.each(STARTERS)('the rocker dials on the $name', ({ board }) => {
         expect(rockerRise(next, end, reader)).toBeCloseTo(rise, 3);
         expect(apart(thickness(next), thickness(board))).toBeLessThan(1e-9);
         const now = reader.lowest(next.rocker, next.length);
-        // the curve gives a little beside the lowest place: 0.7 mm at most, the Longboard's nose at its lowest
-        expect(Math.abs(now[1] - base)).toBeLessThan(0.1);
+        // the lowest place keeps its height, and the other end its own
+        expect(Math.abs(now[1] - base)).toBeLessThan(0.005);
         const other = end === 'nose' ? 'tail' : 'nose';
         const moved = rockerRise(next, other, reader) - rockerRise(board, other, reader);
-        expect(Math.abs(moved)).toBeLessThan(0.1);
+        expect(Math.abs(moved)).toBeLessThan(0.005);
         // no hump: from the lowest place the rocker only rises, both ways
         const z = curve(next);
         PLACES.forEach((at, k) => {
@@ -183,7 +194,7 @@ describe('adding and deleting', () => {
   it('halfway to the next point, before the last from the last, or in the widest gap', () => {
     const at = board.rocker.map((p) => p[0]);
     expect(placeForPoint(board, 1)).toBeCloseTo((at[1]! + at[2]!) / 2, 12);
-    expect(placeForPoint(board, 6)).toBeCloseTo((at[5]! + at[6]!) / 2, 12);
+    expect(placeForPoint(board, 5)).toBeCloseTo((at[4]! + at[5]!) / 2, 12);
     const widest = Math.max(...at.slice(1).map((v, k) => v - at[k]!));
     const place = placeForPoint(board, null);
     const after = at.findIndex((v) => v > place);

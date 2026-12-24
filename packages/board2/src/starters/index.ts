@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 /**
- * The boards a design starts from, stored as curves. They were made once, from today's five starting boards without
- * their bottom contours (`study/test-support/starters.ts` says how), and are the boards from then on: nothing is
- * converted when one is opened. `study/starters.test.ts` holds them to the owner's 3 mm at most and 1 mm typical.
+ * The boards a design starts from, stored as curves. They are drawn from the sizes in `study/test-support/starters.ts`,
+ * which lie within what real boards of each kind measure (docs/design/feature-presets.md); `study/starters.test.ts` holds
+ * them to that.
  */
 import type { CurvesBoard } from '../core/types';
 import data from './boards.json';

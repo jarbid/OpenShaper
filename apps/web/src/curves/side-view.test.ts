@@ -77,8 +77,8 @@ describe('the side view', () => {
   });
 
   it('reads the rocker over the lowest point of the board, and the thickness', () => {
-    expect(pointValue(board, { curve: 'rocker', i: 0 })).toBeCloseTo(6.45, 1);
-    expect(pointValue(board, { curve: 'deck', i: 2 })).toBeCloseTo(5.937, 3);
+    expect(pointValue(board, { curve: 'rocker', i: 0 })).toBeCloseTo(5.12, 2);
+    expect(pointValue(board, { curve: 'deck', i: 2 })).toBeCloseTo(6.08, 3);
     expect(thicknessAt(board, 0)).toBeCloseTo(board.deck[0]![1] - board.rocker[0]![1], 12);
   });
 });
