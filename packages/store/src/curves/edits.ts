@@ -178,7 +178,12 @@ const roomAt = (points: CurvePoints, at: number, length: number): boolean =>
   points.every((p) => Math.abs(p[0] - at) * length >= APART);
 
 /** `points` with one more at `at`, on the curve, or as they are where one is that near already. */
-function withOneMore(points: CurvePoints, at: number, length: number, read: ReadCurve) {
+export function withOneMore(
+  points: CurvePoints,
+  at: number,
+  length: number,
+  read: ReadCurve,
+): CurvePoints {
   if (!roomAt(points, at, length)) return points;
   return [...points, [at, read(points, length)(at)] as const].sort((a, b) => a[0] - b[0]);
 }

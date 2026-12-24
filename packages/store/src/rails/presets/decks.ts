@@ -4,12 +4,13 @@
  * same share from nose to tail as real boards have it. Measured on 26 boards (`docs/design/feature-presets.md` 8).
  */
 import type { RailsBoard } from '@openshaper/board2';
+import { DECK_CHOICES, type DeckPresetId } from '../../deck-choices';
 import { deckShapeAt, domedSpline, flatSpline, wallFallMax, type DeckSide } from '../deck-shapes';
 import { splineToCurve, stationSplines } from '../project';
 import type { StationCurves } from '../types';
 import { lengthOf, unlessSame, type PresetList } from './preset';
 
-export type DeckPresetId = 'flat' | 'medium' | 'domed';
+export type { DeckPresetId };
 
 /** The deck's fall at the rail's wall, as a share of the thickness at the stringer. */
 const FALL: Readonly<Record<DeckPresetId, number>> = { flat: 0.22, medium: 0.38, domed: 0.5 };
@@ -40,23 +41,7 @@ function decksOf(doc: RailsBoard, side: DeckSide, share: number): readonly Stati
 
 export const DECK_PRESETS: PresetList<DeckPresetId> = {
   name: 'Deck',
-  choices: [
-    {
-      id: 'flat',
-      label: 'Flat',
-      note: 'Thick out to the rails: more volume and more stable. Usual on longboards and mid-lengths.',
-    },
-    {
-      id: 'medium',
-      label: 'Medium',
-      note: 'Falls gently to the rails. The usual shortboard deck.',
-    },
-    {
-      id: 'domed',
-      label: 'Domed',
-      note: 'High in the middle with thin rails, so the board tips onto its rail easily.',
-    },
-  ],
+  choices: DECK_CHOICES,
   apply: (doc, id) => {
     const plus = decksOf(doc, 'plus', FALL[id]);
     const minus = decksOf(doc, 'minus', FALL[id]);

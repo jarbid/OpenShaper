@@ -7,19 +7,14 @@
  */
 import type { RailsBoard } from '@openshaper/board2';
 import { finPresetConfig } from '@openshaper/kernel';
+import { RAIL_CHOICES, type RailPresetId } from '../../rail-choices';
 import { BUILT_IN_RAILS } from '../library';
 import type { RailKey, RailRecipe } from '../types';
 import { ZONE_MIN_GAP, railAt, sidesLinked } from '../zones';
 import { finsOf, tailOf } from './fins';
 import { lengthOf, unlessSame, type PresetList } from './preset';
 
-export type RailPresetId =
-  | '60-40-hard'
-  | '60-40-soft'
-  | '50-50-hard'
-  | '50-50-soft'
-  | 'down-hard'
-  | 'boxy-hard';
+export type { RailPresetId };
 
 const railOf = (id: string): RailRecipe => BUILT_IN_RAILS.find((r) => r.id === id)!.rail;
 
@@ -103,38 +98,7 @@ function read(doc: RailsBoard): RailPresetId | null {
 
 export const RAIL_PRESETS: PresetList<RailPresetId> = {
   name: 'Rails',
-  choices: [
-    {
-      id: '60-40-hard',
-      label: '60/40, hard tail',
-      note: 'The widest point sits a little low, with a hard edge from the fins back. The usual rail on most boards.',
-    },
-    {
-      id: '60-40-soft',
-      label: '60/40, soft',
-      note: 'The same rail with no edge anywhere. Smooth and forgiving.',
-    },
-    {
-      id: '50-50-hard',
-      label: '50/50, hard tail',
-      note: 'An even, rounded rail with a hard edge from the fins back. Mid-lengths and modern longboards.',
-    },
-    {
-      id: '50-50-soft',
-      label: '50/50, soft',
-      note: 'Fully rounded with no edge, and the bottom rolls well in. Traditional longboards.',
-    },
-    {
-      id: 'down-hard',
-      label: 'Down, hard tail',
-      note: 'The widest point is near the bottom, with a slight edge all along. Fast and lively, and less forgiving.',
-    },
-    {
-      id: 'boxy-hard',
-      label: 'Boxy, hard tail',
-      note: 'A full rail with a flat side. Floats well and is stable: fish and fun boards.',
-    },
-  ],
+  choices: RAIL_CHOICES,
   apply,
   read,
 };

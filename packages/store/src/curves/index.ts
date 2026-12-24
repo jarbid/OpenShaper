@@ -49,5 +49,31 @@ export {
 export { railBends, SOFT_BUMP } from './rail-bends';
 export { readTail, setTail, spoiltTails, type TailRead } from './tail-edits';
 export { TAIL_CHOICES, type TailPresetId } from '../tail-choices';
+export { DECK_FALL, readDeck, setDeck, type DeckRead } from './deck-edits';
+export { DECK_CHOICES, type DeckPresetId } from '../deck-choices';
+export {
+  edgeOr,
+  moveEdge,
+  readRails,
+  setEdgeHard,
+  setRails,
+  tailEdge,
+  type EdgeEnd,
+  type RailRead,
+} from './rail-edits';
+export { RAIL_CHOICES, RAIL_PLACES, USUAL_RAILS, type RailRow } from './rail-numbers';
+export { type RailPresetId } from '../rail-choices';
+export {
+  addPlace,
+  placesOf,
+  RAIL_NUMBERS,
+  RAIL_RANGE,
+  removePlace,
+  sectionValue,
+  setSectionValue,
+  type RailNumber,
+  type SectionCurve,
+  type SectionPart,
+} from './section-edits';
 export { SAME_HEIGHT, type BoardEnd } from '../rocker-numbers';
 export { nearestRocker, ROCKER_CHOICES, usualRocker, type RockerPresetId } from './rocker-list';

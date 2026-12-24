@@ -13,7 +13,19 @@ import { createStore, type StoreApi } from 'zustand/vanilla';
 import { createHistory, type HistoryFields } from '../history';
 import { END_WIDTH, WIDTH_CHOICES, type WidthPresetId } from './outline-numbers';
 import type { BoardEnd } from '../rocker-numbers';
+import { DECK_CHOICES, type DeckPresetId } from '../deck-choices';
+import type { RailPresetId } from '../rail-choices';
 import { TAIL_CHOICES, type TailPresetId } from '../tail-choices';
+import { setDeck } from './deck-edits';
+import { moveEdge, setEdgeHard, setRails, type EdgeEnd } from './rail-edits';
+import { RAIL_CHOICES } from './rail-numbers';
+import {
+  addPlace,
+  removePlace,
+  setSectionValue,
+  type SectionCurve,
+  type SectionPart,
+} from './section-edits';
 import { setTail } from './tail-edits';
 import { ROCKER_CHOICES, usualRocker, type RockerPresetId } from './rocker-list';
 import {
@@ -74,8 +86,18 @@ export interface CurvesState extends HistoryFields<CurvesHistoryEntry> {
   setWidth(width: number): void;
   setEndWidth(end: BoardEnd, share: number): void;
   chooseWidth(end: BoardEnd, id: WidthPresetId): void;
-  /** One of the usual tails. */
+  /** One of the usual tails, decks or rails. */
   chooseTail(id: TailPresetId): void;
+  chooseDeck(id: DeckPresetId): void;
+  chooseRails(id: RailPresetId): void;
+  /** What a line of the deck or the bottom, or a number of the rail, says at a place along the board, 0 to 1. */
+  setSection(curve: SectionCurve, at: number, value: number): void;
+  /** A place of its own there for all of a part's curves, so that it can be shaped by itself, or one less. */
+  addPlace(part: SectionPart, at: number): void;
+  removePlace(part: SectionPart, at: number): void;
+  /** How hard the edge under the tail is, 0 to 1, and where it begins to fade or is gone, cm from the tail. */
+  setEdgeHard(hard: number): void;
+  moveEdge(which: EdgeEnd, x: number): void;
   beginEdit(): void;
   endEdit(): void;
   undo(): void;
@@ -88,6 +110,11 @@ export type CurvesStore = StoreApi<CurvesState>;
 
 const NAMES: Readonly<Record<BoardEnd, string>> = { nose: 'Nose rocker', tail: 'Tail rocker' };
 const WIDTHS: Readonly<Record<BoardEnd, string>> = { nose: 'Nose width', tail: 'Tail width' };
+const PARTS: Readonly<Record<SectionPart, string>> = {
+  deck: 'Deck',
+  bottom: 'Bottom',
+  rail: 'Rails',
+};
 
 export function createCurvesStore(
   first: { readonly name: string; readonly board: CurvesBoard },
@@ -141,6 +168,22 @@ export function createCurvesStore(
         const { label } = TAIL_CHOICES.find((c) => c.id === id)!;
         edit((b) => setTail(b, id, reader), `Tail: ${label}`);
       },
+      chooseDeck: (id) => {
+        const { label } = DECK_CHOICES.find((c) => c.id === id)!;
+        edit((b) => setDeck(b, id), `Deck: ${label}`);
+      },
+      chooseRails: (id) => {
+        const { label } = RAIL_CHOICES.find((c) => c.id === id)!;
+        edit((b) => setRails(b, id), `Rails: ${label}`);
+      },
+      setSection: (curve, at, value) =>
+        edit((b) => setSectionValue(b, curve, at, value, reader), `${PARTS[curve.part]} shape`),
+      addPlace: (part, at) =>
+        edit((b) => addPlace(b, part, at, reader), `${PARTS[part]}: add a place`),
+      removePlace: (part, at) =>
+        edit((b) => removePlace(b, part, at), `${PARTS[part]}: delete a place`),
+      setEdgeHard: (hard) => edit((b) => setEdgeHard(b, hard), 'Hard edge'),
+      moveEdge: (which, x) => edit((b) => moveEdge(b, which, x), 'Hard edge length'),
       beginEdit: () => {
         if (!get().editing) origin = get().board;
         history.beginEdit();

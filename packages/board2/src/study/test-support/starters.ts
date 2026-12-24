@@ -73,7 +73,7 @@ export interface Sizes {
   readonly foil: Bow;
   /** How far the deck has fallen at a half, three quarters and nine tenths of the way out, shares of the thickness (13): the same from tail to nose. */
   readonly fall: readonly [number, number, number];
-  /** The rail at the tail, 30 and 65 parts in 100 along, and the nose: band, hardness, tuck, tuck shape, apex (7). */
+  /** The rail at the tail, the front fins (a fifth of the way), the middle and the nose: band, hardness, tuck, tuck shape, apex (7). */
   readonly rail: readonly (readonly [number, number, number, number, number])[];
   /** How far from the tail the hard edge starts to fade, and is gone (7). */
   readonly edge: readonly [number, number];
@@ -81,7 +81,7 @@ export interface Sizes {
 
 const round = (v: number, to: number): number => Number(v.toFixed(to));
 
-const RAIL_PLACES = [0, 0.3, 0.65, 1] as const;
+const RAIL_PLACES = [0, 0.2, 0.5, 1] as const;
 /** The powers an end's own bend comes with. */
 const KICK = { tail: 3.5, nose: 4.5 } as const;
 
@@ -313,14 +313,14 @@ const FLAT_DECK = [0.03, 0.14, 0.28] as const;
 const MEDIUM_DECK = [0.07, 0.22, 0.4] as const;
 
 const RAIL_6040 = [
-  [1.2, 0.55, 0.5, 0.6, 0.35],
-  [2.2, 0.5, 1.2, 0.45, 0.4],
+  [1.2, 0.55, 0.2, 0.6, 0.35],
+  [1.8, 0.52, 0.4, 0.55, 0.37],
   [2.2, 0.5, 1.2, 0.45, 0.4],
   [1.2, 0.5, 0.8, 0.45, 0.4],
 ] as const;
 const RAIL_5050 = [
-  [1.4, 0.55, 0.6, 0.6, 0.35],
-  [2.4, 0.5, 1.8, 0.45, 0.48],
+  [1.2, 0.55, 0.2, 0.6, 0.35],
+  [1.9, 0.52, 0.55, 0.55, 0.4],
   [2.4, 0.5, 2, 0.45, 0.5],
   [1.4, 0.5, 1.2, 0.45, 0.5],
 ] as const;
