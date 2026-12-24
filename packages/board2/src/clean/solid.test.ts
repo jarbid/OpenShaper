@@ -1,51 +1,16 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 /**
- * The board as one closed solid, over the starting boards and every kind of tail and hard edge: its faces are the
- * board's own, they share their edges to rounding, and it holds what the board holds.
+ * The board as one closed solid, over the starting boards and every kind of tail, hard edge and contour: its faces are
+ * the board's own, they share their edges to rounding, and it holds what the board holds.
  */
 import { brepEdgeContinuity, checkBrep, curveLength, curvePoint } from '@openshaper/geom';
 import type { Brep } from '@openshaper/geom';
 import { describe, expect, it } from 'vitest';
-import { buildCurves } from '../core/build';
-import type { CurvesSurface } from '../core/build';
-import { roundTail, shortboard, swallow, winger } from '../core/test-support/boards';
-import type { CurvesBoard, HardEdge } from '../core/types';
-import { STARTERS } from '../starters';
+import { shortboard, swallow } from '../core/test-support/boards';
 import { CLEAN_BUDGET } from './budget';
 import { measureClean } from './measure';
 import { solidOf } from './solid';
-
-const built = (board: CurvesBoard): CurvesSurface => {
-  const r = buildCurves(board);
-  if (!r.ok) throw new Error(r.message);
-  return r.value;
-};
-
-const withEdge = (board: CurvesBoard, edge: HardEdge): CurvesBoard => ({ ...board, edges: [edge] });
-/** Hard from the tail to 16 % of the board, gone at 24 %. */
-const fading: HardEdge = { seam: 'bottom', hard: 1, places: [0, 0, 0.16, 0.24] };
-
-const pin: CurvesBoard = {
-  ...shortboard,
-  outline: {
-    points: [{ at: 0, out: 0, corner: 0.6 }, ...shortboard.outline.points.slice(2)],
-    parts: ['rail'],
-  },
-};
-
-const BOARDS: readonly (readonly [string, CurvesBoard])[] = [
-  ...STARTERS.map(({ name, board }) => [name, board] as const),
-  ['a squash with no hard edge', shortboard],
-  ['a round tail', roundTail],
-  ['a pin', pin],
-  ['a swallow with a hard edge round its notch', withEdge(swallow, fading)],
-  ['wings with a hard edge that fades past them', withEdge(winger, fading)],
-  ['hard all round', withEdge(shortboard, { ...fading, places: [0, 0, 1, 1] })],
-  [
-    'an edge on the deck',
-    withEdge(shortboard, { seam: 'deck', hard: 0.6, places: [0, 0.03, 0.1, 0.3] }),
-  ],
-];
+import { BOARDS, built, fading, withEdge } from './test-support/boards';
 
 /** The angle between the two faces along the whole edge of a panel, degrees, by the distance from the tail. */
 const anglesOf = (solid: Brep, panel: string): { x: number; degrees: number }[] =>
