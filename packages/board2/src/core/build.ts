@@ -9,7 +9,7 @@
  * steps ({@link draftCurves}), which leaves the checks out as well: they are for the board that is let go of.
  */
 import type { ClampedBasis, NurbsSurface } from '@openshaper/geom';
-import { CURVES_LAYOUT } from '../clean/budget';
+import { CURVES, CURVES_LAYOUT } from '../clean/budget';
 import { checkParts, controlsOf, facesOf } from '../clean/finish';
 import type {
   BoardSurface,
@@ -155,6 +155,7 @@ export function shapeOf(
       heights,
       rail: (_, x) => ({
         ...rail(x),
+        share: CURVES.room.share,
         hard: { deck: hardAt(edges.deck, x), bottom: hardAt(edges.bottom, x) },
       }),
     }),

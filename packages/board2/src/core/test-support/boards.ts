@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 /** Stored boards typed by hand, for the new engine's tests. */
+import { CURVES } from '../../clean/budget';
 import { planOf, planPoint } from '../outline';
 import type { Plan } from '../outline';
 import { sectionsOf } from '../section';
@@ -250,7 +251,7 @@ export function plate(): {
   const section = sectionsOf({
     place: roomy(plan),
     heights,
-    rail: () => ({ ...rail, hard: { deck: 0, bottom: 0 } }),
+    rail: () => ({ ...rail, share: CURVES.room.share, hard: { deck: 0, bottom: 0 } }),
   });
   return { plan, heights, section };
 }

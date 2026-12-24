@@ -67,16 +67,21 @@ export interface RailPlace extends Readonly<PlanPoint> {
 /** The rail's five numbers at one place, as they are asked for: before the room takes from the two widths. */
 export type RailNumbers = Readonly<Record<keyof RailCurves, number>>;
 
+/** What the rail is asked to be at one place. */
+export interface RailAsked extends RailNumbers {
+  /** The share of the room that its width on the deck side may take. */
+  readonly share: number;
+  /** How hard its join with each panel is, 0 to 1. */
+  readonly hard: Readonly<Record<PanelName, number>>;
+}
+
 /** What the sections of a board are made from. */
 export interface SectionSource {
   /** The outline at the share s of its length. */
   readonly place: (s: number) => RailPlace;
   readonly heights: Readonly<Record<PanelName, HeightAt>>;
-  /** The rail there, x cm from the tail, and how hard its join with each panel is, 0 to 1. */
-  readonly rail: (
-    s: number,
-    x: number,
-  ) => RailNumbers & { readonly hard: Readonly<Record<PanelName, number>> };
+  /** The rail there, x cm from the tail. */
+  readonly rail: (s: number, x: number) => RailAsked;
 }
 
 /** The rail's five stored curves, read at x. */
@@ -180,7 +185,7 @@ export function sectionsOf(src: SectionSource): (s: number) => RailSection {
     const p = src.place(s);
     const { x, room } = p;
     const rail = src.rail(s, x);
-    const deck = side(p, 'deck', narrowed(rail.band, room));
+    const deck = side(p, 'deck', narrowed(rail.band, room, rail.share));
     const bottom = side(p, 'bottom', narrowed(rail.tuck, room));
     if (!(deck.edge > bottom.edge && deck.corner > bottom.corner))
       throw new Refused(
