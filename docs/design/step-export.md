@@ -1,5 +1,92 @@
 # STEP export
 
+## The new engine
+
+The new engine's Export menu (`docs/design/curves-exports.md`) gives the board as a STEP file, for CAD and CAM, and as
+an STL file, for printers and mesh programs. The code is in `packages/board2/src/clean/`: `solid.ts`, `pocket-solid.ts`,
+`step.ts` and `stl.ts`. Everything from "The older engine" on is about the editor that ships.
+
+### How the STEP file is made
+
+- **Nothing is fitted.** The finished board already is a handful of B-spline surfaces: a deck, a bottom and the faces of
+  the rail. The file holds these surfaces as they are, number for number, in mm.
+- **They already share their edges.** The deck's and the bottom's border _is_ the rail's edge, with a few knots put in
+  (`core/panel.ts`). So where two faces meet they are apart by rounding only: at most 0.000000000003 mm over 28 boards.
+  The file states 0.00001 mm. `solidOf` adds what a solid needs to say: which edge belongs to which two faces, and which
+  side is out.
+- **A hard edge is an edge of the solid already**, the one between the rail and the bottom or the deck. Where the board is
+  hard, the two faces meet there at an angle (up to 72° on the starting boards); where the edge has faded out they meet
+  smoothly, within 0.05° (up to 0.1° within 1 cm of a corner of the deck or the bottom). So the rail is not cut into
+  pieces where an edge fades: it is smooth along the board there, and there is nothing to cut at.
+- The writer is `writeStep` of `packages/geom` (AP214, one closed `MANIFOLD_SOLID_BREP`). It measures the solid first and
+  refuses one that is open or inside out.
+
+### What is in it
+
+- **One solid for the board**, named after it.
+- **A name on every face**: Deck, Bottom, Rail left, Rail right, and where the board has them Nose fillet, Tail edge,
+  Corner fillet, Notch wall and Crotch fillet. Left and right are those of someone on the board who looks to the nose. Two
+  corners on a side are numbered from the nose. 4 faces on a mid length, 16 on a squash with wings.
+- **A plain body beside it for each fin box**: a slot with square ends, or a round plug. The board itself is whole. A body
+  stands 5 mm out of the bottom (`POCKET_OUT`), and its floor is where the box's is. With the mouth on the bottom itself,
+  OpenCascade cut the boxes out of three boards of five wrongly.
+- In the header the board's name, the date it was given and "OpenShaper"; no person.
+
+A file is 0.4 to 0.9 MB, and takes 0.2 to 0.6 s with its check.
+
+### Where a name is looked for
+
+There is no one place. OpenCascade gives a body the name of its product, and reads the names of faces only with a switch
+that is off by default ([its documentation][occ]). SimLab lets one choose between the body's name and the part's
+([options][simlab]). Rhino takes the name of the body, SolidWorks another one ([a forum][rhino-places]; also
+[another][rhino-meta] and [SolidWorks' help][sw], both excerpts). So the name stands on both, and each fin box is a part
+of its own. A program that keeps parts apart shows the file as an assembly of the board and its boxes.
+
+[occ]: https://occt3d.com/dev/content/get-manifoldsolidbrep-entity-names-stepcafcontrolreader/index.html
+[simlab]: https://help.altair.com/simlab/help/en_us/topics/userinterface/STEP_Import_Options.htm
+[rhino-places]: https://discourse.mcneel.com/t/named-parts-in-step-files/336
+[rhino-meta]: https://discourse.mcneel.com/t/step-import-metadata/126818
+[sw]: https://help.solidworks.com/2024/English/SolidWorks/Sldworks/t_reading_step_iges_acis_sw.htm
+
+### What was checked
+
+- `solid.test.ts`, on the six starting boards and eight more (round tail, pin, swallow, wings, hard edges that fade, go all
+  round or lie on the deck, hollows and a vee that run off the tail): closed, turned outward, no hole through it, its
+  volume that of `measureClean`, and its faces the board's own.
+- `step.occt.test.ts` (`pnpm test:occt`), the eight: OpenCascade finds valid solids, as many faces, edges and corners as
+  were written, the bodies' names, the volume, and no gap to close.
+- By hand, with the full OpenCascade 7.9 on all fourteen: the volumes agree within 0.002 cm³, the largest tolerance is
+  0.0000001 mm, its smallest; with the switch on, every face's name comes back. Three fin boxes were cut out of each
+  board: always one valid solid, less just what the boxes have inside the board.
+
+### Limits
+
+- **OpenCascade cannot offset or shell this solid**; FreeCAD is built on it. It gives up at once
+  (`BadNormalsOnGeometry`): at the four places where the deck's edge turns from the side of the board to its nose and
+  tail, and the same on the bottom, the two directions of the surface lie on one line, and it wants a normal from them.
+  The rail alone it refuses too (`C0Geometry`): its two halves, over and under the widest line, meet smoothly but at
+  different speeds. Neither shows in the shape, and only other surfaces would change it, not the way the file is written.
+  A cut and a section work. The older engine's solid cannot be offset or shelled there either.
+- **Not opened yet in Fusion 360, Rhino, SolidWorks or a CAM program.** The list under "What CI cannot prove" is the one to
+  go through; number 4, offset and shell, is the one to watch.
+- The shortest edges are 0.4 mm: pieces of a small corner fillet. A program that joins what is nearer than that needs a
+  finer setting.
+- A deck's corner that falls on the joint of two rail faces, within 0.00001 mm, would make an edge too short to write, and
+  the file is refused. It takes a rare chance: about one board in 100,000.
+- The fin boxes' walls and floors are written as B-splines too. A program that looks for "holes" may not see them as such.
+
+### The STL file
+
+- `stlOf` writes the triangles the screen is drawn with, made finer (`STL_DETAIL` in `clean/budget.ts`): binary, mm, 6 to
+  9 MB, 0.1 to 0.4 s. The fin boxes are not in it.
+- The surface is no more than 0.05 mm from any triangle, as it is from the lines on paper. `stl.test.ts` measures it.
+- It is one closed skin, turned outward. Where triangles meet, their corners are the same bit for bit, the stringer's
+  zeros too (the mirror makes some of them -0).
+- By hand: trimesh finds all fourteen files watertight and turned one way, and manifold3d, which is strict about that,
+  takes them as they are. No printer's program has opened one yet.
+
+## The older engine
+
 Status: **shipped**. `Export ▸ STEP (surfaces)` writes an ISO 10303-21 (Part 21)
 file describing the board as a solid bounded by true B-spline surfaces.
 Code: `packages/kernel/src/bspline-surface.ts`,
