@@ -44,6 +44,14 @@ const BOARDS = [
       ],
     }),
   ],
+  [
+    'a swallow with a hard tail, whose notch has its own edge',
+    built({
+      ...swallow,
+      edges: [{ seam: 'bottom', hard: 1, places: [0, 0, 0.16, 0.24] }],
+      notch: { reach: [1, 2], hardness: 0.41, line: 0, upright: 0.15 },
+    }),
+  ],
 ] as const;
 const surfacesOf = (c: CurvesDraft): NurbsSurface[] => [
   c.parts.ring.band,
@@ -178,11 +186,14 @@ describe('a step of a drag', () => {
     }),
   });
 
-  it.each([BOARDS[3], BOARDS[4], BOARDS[5]])(
+  const wider = (b: CurvesBoard, by: number): CurvesBoard =>
+    b.notch ? { ...b, notch: { ...b.notch, reach: [b.notch.reach[0] + by, b.notch.reach[1]] } } : b;
+
+  it.each([BOARDS[3], BOARDS[4], BOARDS[5], BOARDS[6]])(
     'takes over what it can of the step before, and is what is built without that to the last bit, on %s',
     (_, c) => {
       let last: CurvesDraft = c;
-      for (const edit of [...Object.values(edits), longer]) {
+      for (const edit of [...Object.values(edits), longer, wider]) {
         // as a worker gets it: a copy
         const board = structuredClone(edit(last.board, 0.05));
         const step = drawn(board, last);
@@ -252,6 +263,14 @@ describe('a step of a drag', () => {
     );
     const board = { ...c.board, outline: { ...c.board.outline, points } };
     expect(numbersOf(drawn(board, c))).toEqual(numbersOf(built(board)));
+  });
+
+  it('chooses them anew when a notch gets its own edge, and when it loses it', () => {
+    const without = BOARDS[1][1];
+    const board = { ...without.board, notch: BOARDS[6][1].board.notch! };
+    const step = drawn(board, without);
+    expect(numbersOf(step)).toEqual(numbersOf(built(board)));
+    expect(numbersOf(drawn(without.board, step))).toEqual(numbersOf(without));
   });
 
   it('says why it cannot be made, and the next one is made from the last that could', () => {

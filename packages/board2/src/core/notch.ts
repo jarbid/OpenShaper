@@ -11,7 +11,7 @@ import { ease } from './curve';
 import type { PanelName } from './heights';
 import { planPoint } from './outline';
 import type { Plan } from './outline';
-import { Refused } from './refuse';
+import { atLeast, Refused } from './refuse';
 import type { OutlineSamples } from './room';
 import type { RailAsked } from './section';
 import type { NotchEdge, OutlineCurve } from './types';
@@ -24,7 +24,7 @@ export function checkNotch(
 ): void {
   const tip = points.find((p, i) => i > 0 && p.corner !== undefined);
   const deepest = Math.max(...points.slice(0, points.indexOf(tip!)).map((p) => p.at));
-  if (parts[0] !== 'tail' || !((deepest - tip!.at) * length >= CURVES_LIMITS.cut))
+  if (parts[0] !== 'tail' || !atLeast((deepest - tip!.at) * length, CURVES_LIMITS.cut))
     throw new Refused(
       'notch',
       "This tail has no notch. Take the notch's edge off, or cut a swallow or a fish.",
@@ -37,7 +37,7 @@ export function checkNotch(
     ['upright edge', upright, RAIL_LIMITS.apex],
   ] as const)
     if (!(value >= low && value <= high))
-      throw new Refused('notch', `The notch's ${name} is ${value}. It can be ${low} to ${high}.`);
+      throw new Refused('notch', `The notch's ${name} must be between ${low} and ${high}.`);
 }
 
 /** A cut into the tail, by its places along the half outline, cm from the nose. */
@@ -118,6 +118,10 @@ export interface Notch {
   readonly tip: readonly [from: number, to: number];
   /** How hard its joins are. */
   readonly hard: Readonly<Record<PanelName, number>>;
+  /** The two widths of its slope that have room. */
+  readonly reach: NotchEdge['reach'];
+  /** How much the rail's own width and each of these two have to say at s, of 1 in all, in how far in the slope starts. */
+  readonly shares: (s: number) => Readonly<Record<'rail' | 'tips' | 'middle', number>>;
   /** What the rail is asked to be at the share s of the half outline, with the cut's edge taken into it. */
   readonly on: (s: number, rail: RailAsked) => RailAsked;
 }
@@ -131,21 +135,28 @@ export function notchOn(
   { length }: Pick<Plan, 'length'>,
 ): Notch {
   const [from, to] = cut.tip;
-  const [tips, middle] = fitted(edge.reach, fits);
+  const reach = fitted(edge.reach, fits);
   const hard = { deck: edge.line, bottom: 1 };
   const goes = Math.min(CURVES.notch.goes, cut.deepest - to);
+  // The hard lines come in round the tip. The rest waits for the cut: on the tip's small arc the edges of the deck and
+  // the bottom hardly move, and a width that shrank there would fold them.
+  const roundAt = (l: number): number => ease((l - from) / (to - from));
+  const alongAt = (l: number): number => ease((l - to) / goes);
+  const shares: Notch['shares'] = (s) => {
+    const [along, deep] = [alongAt(s * length), deepAt(cut, s * length)];
+    return { rail: 1 - along, tips: along * (1 - deep), middle: along * deep };
+  };
   return {
     tip: [from / length, to / length],
     hard,
+    reach,
+    shares,
     on(s, rail) {
       const l = s * length;
-      // The hard lines come in round the tip. The rest waits for the cut: on the tip's small arc the edges of the deck
-      // and the bottom hardly move, and a width that shrank there would fold them.
-      const round = ease((l - from) / (to - from));
-      const along = ease((l - to) / goes);
-      const deep = deepAt(cut, l);
+      const [round, along, deep] = [roundAt(l), alongAt(l), deepAt(cut, l)];
+      const width = shares(s);
       return {
-        band: mix(rail.band, mix(tips, middle, deep), along),
+        band: width.rail * rail.band + width.tips * reach[0] + width.middle * reach[1],
         hardness: mix(rail.hardness, edge.hardness, along),
         tuck: mix(rail.tuck, CURVES.notch.tuck, along),
         tuckShape: mix(rail.tuckShape, CURVES.edge.shape, along),

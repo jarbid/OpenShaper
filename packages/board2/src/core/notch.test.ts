@@ -86,7 +86,9 @@ describe('what the rail is asked to be on a cut', () => {
 
   it.each(Object.entries(TAILS))('is no more than has room, whatever is asked for: %s', (_, b) => {
     const { cut, room, at } = cutInto(b, { ...EDGE, reach: [50, 50] });
-    const [from, to] = [0.5 * (cut.tip[1] + cut.deepest), 0.5 * (cut.deepest + cut.end)];
+    // in the deeper half, and where the rail has no say any more: nearer to the tips it is narrowed as a rail is
+    const from = Math.max(0.5 * (cut.tip[1] + cut.deepest), cut.tip[1] + CURVES.notch.goes);
+    const to = 0.5 * (cut.deepest + cut.end);
     for (let i = 0; i <= 300; i++) {
       const l = from + ((to - from) * i) / 300;
       // between two samples of the outline the room bends a little
