@@ -305,7 +305,7 @@ export type { BrepMesh } from './brep/mesh';
 
 // STEP (§6.20)
 export { writeStep } from './step/write';
-export type { StepResult, StepStats, StepWriteOptions } from './step/write';
+export type { StepBody, StepResult, StepStats, StepWriteOptions } from './step/write';
 
 // Shared value types (§5)
 export type {
