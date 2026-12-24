@@ -220,6 +220,20 @@ export const DRAG_DISPLAY: Detail = {
 };
 
 /**
+ * The same surface as a file of triangles for a printer (stl.ts): it is no further than 0.05 mm from any of them, as
+ * it is from the lines for paper. `stl.test.ts` measures that; how far apart the rail's rows are decides it.
+ */
+export const STL_DETAIL: Detail = {
+  step: 1,
+  turn: 0.1,
+  sag: 0.0025,
+  acrossHalf: 36,
+  bandRows: 28,
+  tuckRows: 20,
+  curvature: false,
+};
+
+/**
  * How many points a section drawn to be edited has for each cell it goes through, on the rail and on the deck or the
  * bottom (section.ts). The cells are a drag's; the points between are the surface's own.
  */
