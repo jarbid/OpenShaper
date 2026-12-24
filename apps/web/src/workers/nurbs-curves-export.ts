@@ -13,7 +13,7 @@ import {
   stepOf,
   stlOf,
 } from '@openshaper/board2/clean';
-import { boxOutline, buildCurves, planFins } from '@openshaper/board2/core';
+import { boxOutline, buildCurves, planFins, standFins } from '@openshaper/board2/core';
 import { readOutline } from '@openshaper/board2/core/outline-reader';
 import type { CurvesBoard, CurvesSurface } from '@openshaper/board2/core';
 import {
@@ -140,7 +140,11 @@ const WRITERS: Readonly<Record<ExportKind, (c: CurvesSurface, job: ExportJob) =>
   step: (c, { name }) => ({
     ends: '.step',
     mime: 'model/step',
-    data: stepOf(c, { name, date: new Date().toISOString().slice(0, 19) }),
+    data: stepOf(c, {
+      name,
+      date: new Date().toISOString().slice(0, 19),
+      pockets: standFins(c).fins.flatMap((fin) => fin.pockets),
+    }),
   }),
   stl: (c) => ({ ends: '.stl', mime: 'model/stl', data: stlOf(c) }),
 };

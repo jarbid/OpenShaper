@@ -95,10 +95,17 @@ describe.each(names)('the files of the %s', (name) => {
   });
 });
 
-it('writes the board as a solid of its name, dated now, and as triangles', () => {
-  const step = made(job('Mini Simmons', { kind: 'step' }));
+it('writes the board as a solid of its name, dated now, with a body for each fin box, and as triangles', () => {
+  const plain = job('Mini Simmons', { kind: 'step' });
+  const step = made({ ...plain, board: setFins(plain.board, 'keel-twin') });
   expect(step.file).toBe('mini-simmons.step');
-  expect(step.text).toContain("MANIFOLD_SOLID_BREP('Mini Simmons',");
+  const solids = [...step.text.matchAll(/=MANIFOLD_SOLID_BREP\('([^']*)'/g)].map((m) => m[1]);
+  expect(solids).toEqual([
+    'Mini Simmons',
+    ...['left', 'right'].flatMap((side) =>
+      ['front', 'back'].map((end) => `Side ${side} fin box, ${end}`),
+    ),
+  ]);
   const date = /FILE_NAME\('[^']*','([^']*)'/.exec(step.text)![1]!;
   expect(date).toMatch(/^[\d-]{10}T[\d:]{8}$/);
   expect(Math.abs(Date.parse(`${date}Z`) - Date.now())).toBeLessThan(60_000);

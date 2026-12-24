@@ -28,7 +28,7 @@ the surface at its quarters and middle is that near.
 
 - Page 1: name, numbers, a 100 mm and a 4 in ruler, and a map of the pages.
 - Outline: the half from the stringer (the two sides never differ on this engine), the stringer line, a tick every
-  25 cm or 12 in from the tail, the half width at each place.
+  25 cm or 12 in from the tail, the half width at each place, and each fin's base and boxes.
 - Rocker and deck along the stringer over a level line, with rocker and thickness at each place.
 - Cross-sections: half of each, with its stringer and the height of the bottom there.
 - Sheets: A4 with mm and cm, US Letter with inches; either can be chosen. Each drawing is turned the way that takes
@@ -37,8 +37,8 @@ the surface at its quarters and middle is that near.
 
 ## The DXF
 
-R12, mm. Layers: `OUTLINE` (the whole outline, closed), `STRINGER`, `ROCKER` (bottom line), `DECK`, `SECTIONS` (half
-cuts, in a row), `LABELS` (their names; leave out when cutting).
+R12, mm. Layers: `OUTLINE` (the whole outline, closed), `FINS` (each fin's base, and its boxes), `STRINGER`, `ROCKER`
+(bottom line), `DECK`, `SECTIONS` (half cuts, in a row), `LABELS` (their names; leave out when cutting).
 
 ## How it runs
 
@@ -53,7 +53,3 @@ the older editor (it shares `pdf-core`, `paper`, `dxf-text` and `brand`).
   stored rocker and deck, each cut against one forty times finer: `clean/drawing.test.ts`, the six starting boards.
 - Rendered pages looked at; the rulers measure 100.0 mm and 101.6 mm at 254 dpi.
 - Not checked: a print on paper; the DXF opened in a CAD program.
-
-## Not yet
-
-Fins on the outline. Fin boxes in the STEP file: `stepOf` takes them (`pockets`), and the menu has none to give yet.

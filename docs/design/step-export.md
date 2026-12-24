@@ -27,9 +27,11 @@ an STL file, for printers and mesh programs. The code is in `packages/board2/src
 - **A name on every face**: Deck, Bottom, Rail left, Rail right, and where the board has them Nose fillet, Tail edge,
   Corner fillet, Notch wall and Crotch fillet. Left and right are those of someone on the board who looks to the nose. Two
   corners on a side are numbered from the nose. 4 faces on a mid length, 16 on a squash with wings.
-- **A plain body beside it for each fin box**: a slot with square ends, or a round plug. The board itself is whole. A body
-  stands 5 mm out of the bottom (`POCKET_OUT`), and its floor is where the box's is. With the mouth on the bottom itself,
-  OpenCascade cut the boxes out of three boards of five wrongly.
+- **A plain body beside it for each fin box**, or two where a box is cut as two: slots with square ends, or round plugs.
+  They are the fins' own (`standFins`, `core/fins.ts`), named after them: "Side left fin box, front". No maker publishes
+  the sizes, so check them with a box in the hand before you cut (`feature-presets.md`, 5). The board itself is whole. A
+  body stands 5 mm out of the bottom (`POCKET_OUT`), and its floor is where the box's is. With the mouth on the bottom
+  itself, OpenCascade cut the boxes out of three boards of five wrongly.
 - In the header the board's name, the date it was given and "OpenShaper"; no person.
 
 A file is 0.4 to 0.9 MB, and takes 0.2 to 0.6 s with its check.
