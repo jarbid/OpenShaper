@@ -14,7 +14,7 @@ import {
 import { DRAWING } from './budget';
 import type { BoardSurface } from './finish';
 import { traceClean } from './section';
-import { placesOn } from './steps';
+import { placesOn } from './places';
 
 const INCH = 2.54;
 /** The places a shaper usually reads, in from the tail and from the nose, inches. */

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { bezierCurve, clampedBasis, makeCurve } from '@openshaper/geom';
 import { expect, it } from 'vitest';
-import { placesOn } from './steps';
+import { placesOn } from './places';
 
 const NEAR = 0.001;
 /** y = x³ from 0 to 1, which bends by 6x: the most at its end. */

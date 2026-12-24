@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 /**
- * The clean surface as triangles, for the 3D view: points, exact normals and curvature read off the
- * surfaces themselves, never averaged from the triangles.
+ * The clean surface as triangles, for the 3D view and for a printer (stl.ts): points, exact normals and curvature read
+ * off the surfaces themselves, never averaged from the triangles.
  *
  * **No cracks.** The rail ring is sampled once along each half of the outline, and a panel's edge is the
  * ring's own row of points: a panel's edge parameter is the ring's s ({@link footOf}), so the two agree to
@@ -19,7 +19,7 @@ import type { NurbsCurve, NurbsSurface } from '@openshaper/geom';
 import { DISPLAY, GUARD } from './budget';
 import type { Detail, STL_DETAIL } from './budget';
 import type { CleanFaceKind, DrawnSurface, PanelOnRing } from './finish';
-import { placesOn } from './steps';
+import { placesOn } from './places';
 
 /** The parts' ids: the 3D view's Patches table reads them. A tuck's is its rail blend's plus `tuck`. */
 export const CLEAN_FACE = { deck: 0, bottom: 1, rail: 2, tail: 3, corner: 4, tuck: 3 } as const;
@@ -296,6 +296,7 @@ function placesNear(c: DrawnSurface, near: number): Places {
     ...c.stretches.map((q) => q.s0),
     ...[ring.band, ...panels].flatMap((S) => Array.from(S.u.knots)),
   ]);
+  // the lines across are looked at twice between every two knots
   const quarters = spans
     .slice(1)
     .flatMap((b, k) => [(3 * spans[k]! + b) / 4, (spans[k]! + 3 * b) / 4]);
