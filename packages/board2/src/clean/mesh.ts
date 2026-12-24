@@ -266,36 +266,42 @@ const onTail = (F: PanelOnRing, s: readonly number[]): number[] =>
 /** The numbers in order, each once. */
 const inOrder = (all: readonly number[]): number[] => [...new Set(all)].sort((a, b) => a - b);
 
+/** `kept`, and of `more` those that lie further than `apart` from all that are there, in order. */
+function withRoom(kept: readonly number[], more: readonly number[], apart: number): number[] {
+  const out = [...kept];
+  for (const q of more) if (out.every((r) => Math.abs(r - q) > apart)) out.push(q);
+  return inOrder(out);
+}
+
 /** The places for the screen, which shows how far the outline turns; the rows are evenly spaced. */
 function placesToSee(c: DrawnSurface, detail: Detail): Places {
   const { deck, bottom } = c.parts;
   const s = columnsOf(c, [deck.sN, bottom.sN, deck.sT, bottom.sT], detail);
-  const w = [...onNose(deck, s), ...onTail(deck, s)];
   const step = 0.5 / detail.acrossHalf;
-  for (let k = 1; k < detail.acrossHalf; k++) {
-    const row = k * step;
-    if (w.every((r) => Math.abs(r - row) > DISPLAY.crowd * step)) w.push(row);
-  }
+  const even = Array.from({ length: detail.acrossHalf - 1 }, (_, k) => (k + 1) * step);
+  const w = withRoom([...onNose(deck, s), ...onTail(deck, s)], even, DISPLAY.crowd * step);
   const v = [
     ...Array.from({ length: detail.bandRows }, (_, k) => 1 + k / detail.bandRows),
     ...Array.from({ length: detail.tuckRows + 1 }, (_, k) => 2 + k / detail.tuckRows),
   ];
-  return { s, v, w: inOrder(w) };
+  return { s, v, w };
 }
 
 /**
  * The places for a file, whose triangles have to be near the surfaces and no more: the lines along the board and those
  * across it are each within `near` of them. How far the outline turns says nothing here, and in a corner of 2 mm it
- * would set points closer together than a file's numbers can tell apart.
+ * would set points closer together than a file's numbers can tell apart. Knots that all but meet would too, so of
+ * those one has a line. Only the panels' corners all have theirs: two of them may meet, and then two lines are one.
  */
-function placesNear(c: DrawnSurface, near: number): Places {
+function placesNear(c: DrawnSurface, { near, apart }: typeof STL_DETAIL): Places {
   const { ring, deck, bottom } = c.parts;
   const panels = [deck.surface, bottom.surface];
-  // the panels' corners are the first and the last of their knots
-  const spans = inOrder([
-    ...c.stretches.map((q) => q.s0),
-    ...[ring.band, ...panels].flatMap((S) => Array.from(S.u.knots)),
-  ]);
+  const all = [ring.band, ...panels];
+  const spans = withRoom(
+    all.flatMap((S) => S.u.domain),
+    [...c.stretches.map((q) => q.s0), ...all.flatMap((S) => Array.from(S.u.knots))],
+    apart.along,
+  );
   // the lines across are looked at twice between every two knots
   const quarters = spans
     .slice(1)
@@ -305,10 +311,8 @@ function placesNear(c: DrawnSurface, near: number): Places {
     return quarters.filter((s) => s > from && s < to).map((s) => isoCurve(S, 'u', s));
   };
   const v = placesOn(inOrder(Array.from(ring.band.v.knots)), across(ring.band), near);
-  const half = inOrder([0.5, ...panels.flatMap((S) => Array.from(S.v.knots))]).filter(
-    (w) => w <= 0.5,
-  );
-  const w = placesOn(half, panels.flatMap(across), near);
+  const half = panels.flatMap((S) => Array.from(S.v.knots)).filter((w) => w < 0.5);
+  const w = placesOn(withRoom([0, 0.5], half, apart.across), panels.flatMap(across), near);
   const along = [
     ...v.map((row) => isoCurve(ring.band, 'v', row)),
     ...panels.flatMap((S) => w.map((row) => isoCurve(S, 'v', row))),
@@ -332,7 +336,7 @@ export function halfNet(c: DrawnSurface, detail: AnyDetail = DISPLAY): HalfNet {
 function netsOf(c: DrawnSurface, detail: AnyDetail): HalfNet {
   const { ring, deck, bottom } = c.parts;
   const { curvature } = detail;
-  const { s, v, w: half } = 'near' in detail ? placesNear(c, detail.near) : placesToSee(c, detail);
+  const { s, v, w: half } = 'near' in detail ? placesNear(c, detail) : placesToSee(c, detail);
   const both = (w: readonly number[]): Float64Array =>
     Float64Array.from([
       ...w,

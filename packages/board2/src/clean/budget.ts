@@ -219,12 +219,20 @@ export const DRAG_DISPLAY: Detail = {
   curvature: false,
 };
 
-/**
- * The same surface as a file of triangles for a printer (stl.ts): how far its straight lines along the board, and those
- * across it, may lie from the surface, cm. The two together keep the triangles about as near as the lines for paper
- * are, within 0.05 mm; `stl.test.ts` measures it.
- */
-export const STL_DETAIL = { near: DRAWING.chord / 2, curvature: false } as const;
+/** The same surface as a file of triangles for a printer (stl.ts). */
+export const STL_DETAIL = {
+  /**
+   * How far its straight lines along the board, and those across it, may lie from the surface, cm. The two together
+   * keep the triangles about as near as the lines for paper are, within 0.05 mm; `stl.test.ts` measures it.
+   */
+  near: DRAWING.chord / 2,
+  /**
+   * Knots nearer together than this are one place: along the board as a share of half the outline, 0.02 mm on a short
+   * one, and across as a share of the width, which is a few steps of the file's numbers on a nose of 4 mm.
+   */
+  apart: { along: 1e-5, across: 5e-4 },
+  curvature: false,
+} as const;
 
 /**
  * The steps of that file's numbers, mm: the finest it can hold along a whole board, up to 4 m. Its format holds finer

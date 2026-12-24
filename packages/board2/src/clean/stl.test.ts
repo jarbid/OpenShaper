@@ -27,6 +27,23 @@ function read(file: Uint8Array): { corners: Float32Array; same: number[]; places
   return { corners, same, places: ids.size };
 }
 
+/** How many edges have not just one triangle each way, and Euler's number: 2 for one skin with no hole through it. */
+function skinOf({ same, places }: ReturnType<typeof read>): { bad: number; euler: number } {
+  const edges = new Map<number, number>();
+  for (let t = 0; t < same.length; t += 3)
+    for (let q = 0; q < 3; q++) {
+      const [a, b] = [same[t + q]!, same[t + ((q + 1) % 3)]!];
+      const k = a * places + b;
+      edges.set(k, (edges.get(k) ?? 0) + 1);
+    }
+  let bad = 0;
+  for (const [k, n] of edges) {
+    const back = (k % places) * places + Math.floor(k / places);
+    if (n !== 1 || edges.get(back) !== 1) bad++;
+  }
+  return { bad, euler: places - edges.size / 2 + same.length / 3 };
+}
+
 /** How far the surface is from the planes of the triangles at their middles and at their sides' middles, cm. */
 function furthest(c: CurvesSurface): number {
   const { ring, deck, bottom } = halfNet(c, STL_DETAIL);
@@ -71,24 +88,10 @@ function furthest(c: CurvesSurface): number {
 describe.each(BOARDS)('the STL file of %s', (_, board) => {
   const surface = built(board);
   const file = stlOf(surface);
-  const { corners, same, places } = read(file);
+  const { corners, ...skin } = read(file);
 
   it('is one closed skin: every edge has two triangles, running opposite ways', () => {
-    const edges = new Map<number, number>();
-    for (let t = 0; t < same.length; t += 3)
-      for (let q = 0; q < 3; q++) {
-        const [a, b] = [same[t + q]!, same[t + ((q + 1) % 3)]!];
-        const k = a * places + b;
-        edges.set(k, (edges.get(k) ?? 0) + 1);
-      }
-    let bad = 0;
-    for (const [k, n] of edges) {
-      const back = (k % places) * places + Math.floor(k / places);
-      if (n !== 1 || edges.get(back) !== 1) bad++;
-    }
-    expect(bad).toBe(0);
-    // and no holes through it
-    expect(places - edges.size / 2 + same.length / 3).toBe(2);
+    expect(skinOf({ corners, ...skin })).toEqual({ bad: 0, euler: 2 });
     // two corners are in one place or a step apart, so a program that joins corners by a hair finds no others to join
     expect(corners.every((q) => Number.isInteger(q / STL_STEP))).toBe(true);
   });
@@ -110,6 +113,21 @@ describe.each(BOARDS)('the STL file of %s', (_, board) => {
     expect(furthest(surface)).toBeLessThan(DRAWING.chord);
     expect(Math.abs(volume / 6000 - exact)).toBeLessThan(DRAWING.chord * surfaceArea);
   });
+});
+
+// on each of these two knots of the surface all but meet beside a small corner, and the skin once folded there; the
+// second is longer than the 4 m up to which the file has one step for all its numbers
+it.each([
+  ['Fish', 167.64, 0.34],
+  ['Fish', 427, 0.31],
+  ['Groveler', 300, 0.27],
+])('a %s of %s cm with corners of at most %s cm is one closed skin', (name, length, most) => {
+  const board = BOARDS.find(([n]) => n === name)![1];
+  const points = board.outline.points.map((p) =>
+    p.corner === undefined ? p : { ...p, corner: Math.min(p.corner, most) },
+  );
+  const surface = built({ ...board, length, outline: { ...board.outline, points } });
+  expect(skinOf(read(stlOf(surface)))).toEqual({ bad: 0, euler: 2 });
 });
 
 it('does not begin as a text file does', () => {
