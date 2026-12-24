@@ -65,6 +65,25 @@ These rules turn a file into a shape. Changing one would change every saved boar
    its ratio r    the same curvature at the widest line as without the edge, over its own there
    ```
 
+9. **The contours of the bottom** (concave, double concave, vee) are records too, each with a depth in cm, a curve along the board like any other, and the four places of rule 8. Each adds to rule 5's bottom
+
+   ```
+   depth(x) · h(x) · p(|y| / W(x)),   h as in rule 8 with `hard` = 1
+   ```
+
+   so where several lie over each other they add up. Across the board, with g the share of the line width:
+
+   ```
+   concave   p = bell(g / out)
+   double    p = bell(|g - c| / r),   c = (from + to) / 2,   r = (to - from) / 2
+   vee       p = (k round(g / k) - k/3) / (1 - k/3),   k its keel
+
+   bell(t)  = 1 - 6t² + 6t³ up to t = 1/2,  2(1 - t)³ up to 1,  0 from there on
+   round(t) = 1/3 + t² - t³/3 up to t = 1,  t from there on
+   ```
+
+   So a hollow is as deep as it says in its middle and comes to nothing at its edges, and a vee is 0 on the stringer and as high as it says at the line width, which is about the rail. The deck does not know of them: the thickness of rule 5 is the one between the two stored centre lines.
+
 ### 2.2 Is a short list of points enough? (M)
 
 Each curve of six gallery boards, rebuilt as one smooth curve through points, adding a point at the worst miss until it was within 1 mm:
@@ -354,3 +373,37 @@ If C1 misses the limits or C3 is too slow, it comes back to the owner with the n
 2. The Longboard starts with a hard tail edge.
 3. Deck and bottom shape are edited in the cross-section, the rocker and centre curves in the side view. Presets first, detail on demand.
 4. The number of lines was not picked. With the section as the place to edit, it is how many dots a section has: three, by the measurement in section 2, unless testing says otherwise (P).
+
+## 8. Concave and vee (formulation, 2026-12-24)
+
+**What a shaper gets.** A contour is a hollow, two hollows side by side, or a vee, cut into the bottom the board already has. It has a depth, a width, and four places along the board: where it begins, where it is fully there, where it starts to go, and where it is gone. With the first two at the tail it runs off the tail at its full depth; otherwise it fades out before the tail. The deck and the outline stay as they are. A hollow takes foam out of the middle, so the board gets thinner there; a vee takes it from under the rails.
+
+**Formulation.** Rule 9. A contour is one more term of the bottom's height, a closed form with its two slopes. Everything that reads the bottom reads that one function: the panel at its crossings, and the rail's section where it leaves the bottom, with the slope the bottom has there. So there is nothing to join. Under a vee the rail's lower edge rises with the bottom, and a hollow that runs off the tail shows in the tail's own edge, without a word about either in the rail's code.
+
+**Continuity.** Continuous curvature everywhere, along the board and across it, a hollow's edges, the ridge between two hollows and a vee's keel included. The third derivative jumps at a few lines (a bell's middle and edge, the keel's edge).
+
+| Place     | What holds                                                                                                                                                                                                                                                   |
+| --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Stringer  | The profiles are even and level there, so the two halves are one smooth surface. A single hollow lifts the finished centre line by its depth; two hollows and a vee leave it on the stored rocker                                                            |
+| Rail      | A hollow whose edge lies inside the rail's leaves the rail alone. A vee, or a hollow that is wider than the board is there, lifts the rail's lower edge and carries its slope into the lower quarter; the widest line moves up by the rail's own share of it |
+| Tail      | Run off, the term is at its full strength at the tail and past it, so the tail edge, a pin's end or a notch's walls are cut through it. Faded, it is gone before it with its slope and its curvature                                                         |
+| Nose      | The same, the other way round                                                                                                                                                                                                                                |
+| Hard edge | It stands on the bottom as it is. The angle is measured from the bottom's own slope there                                                                                                                                                                    |
+
+**Why this shape across.** Of 81 cross-sections measured on shapers' drawings, 37 are hollow. At a quarter and at half of the way out, their bottoms have come down by 0.50 and 0.76 of what they have at three quarters (0.40 and 0.72 with the drawing's own line width taken off) (M). The plain bell gives 0.31 and 0.80 at a width of 0.95; an arc from rail to rail gives 0.11 and 0.44. The twelve tails that rise to the rail do so by 0.21 and 0.63 of it; the vee with a keel of 0.3 gives 0.23 and 0.62 (M). So the bell and the 0.3 keel are what is drawn, and the bell has the continuity asked for in `bottom-features-authoring.md` (decision 7) with nothing to set.
+
+**Assumptions.**
+
+- Widths are shares of the line width W, the same one that the lines beside the centre use, and not of the bottom out to where the rail's tuck starts, as decision 2 of `bottom-features-authoring.md` had it. The two differ by the tuck, 1 to 5% of the width. W needs no answer from the rail first, is smooth past a wing and a notch, and leaves a contour alone when the rail is edited.
+- Depths are straight up, as every height is, and not square to the rocker.
+- The foam is measured straight up too.
+
+**Known failure modes.**
+
+- _Too thin._ The deck may come within a few millimetres of a deep hollow or of the rail over a vee, at the tail first. A finished board reports the least foam its contours leave, with the place: anywhere between the rails, and within 0.8 of the line width, since past that a board is thin because it ends there. The app warns from 12 mm down by the second and takes an edit back that leaves under 3 mm by the first. Both numbers can be changed (owner). The engine itself refuses only a deck that meets the bottom.
+- _Too sudden, too narrow._ A contour that comes in over a few centimetres, or is a few wide, asks for many knots. A fade is at least 5 long and a hollow at least a quarter of the line width. A fifth, 10 mm deep and run off the tail, already folds a corner of the Shortboard and is refused on the Mid length; a quarter does neither on any of the six (M). A narrower one is a channel, with faces of its own.
+- _At a pointed tail_ W stays at 15% of the board's mean while the outline closes in, so a hollow that runs off a pin is cut through its middle by both rails. That is what running it off there means.
+
+**Proof, before any screen (M).** The six starting boards, each with a concave 4 mm deep, a double 3 mm, a vee 5 mm and the three together, once run off the tail and once faded: 48 boards, all built at the first go. Nothing folds, and the join stays within the 0.05 degrees of any smooth one, mostly where it was. At 60,000 random places on each, the bottom is within 0.018 mm of the formula, and leans at most 0.6 degrees from it, in spots of a few millimetres beside a tail's corners. They ask for between none and 3,200 controls more, on boards of 4,500 to 9,300, the most for a double run off a round pin. Drawn with reflection stripes, the tails show no ripple. `core/contours.test.ts` keeps the closed forms (the hollow is one cubic B-spline, the vee a straight rise from its keel, the foam that a hollow takes out of a plank) and the limits on four tails, run off and faded.
+
+**Later (owner's decisions 7 and 5 of `bottom-features-authoring.md`).** A vee's crest as a designed line, and a contour on one side only. Channels are another thing, with faces of their own.

@@ -270,6 +270,11 @@ export const CURVES_LIMITS = {
   past: 1,
   /** A hard edge comes in and fades out over at least this, cm: shorter is a step in the rail. */
   fade: 1,
+  /**
+   * A contour of the bottom comes in and fades out over at least `fade`, cm. A hollow is at least `wide` across, and a
+   * vee's keel is rounded at least `keel` out, as shares of the line width.
+   */
+  contour: { fade: 5, wide: 0.25, keel: 0.05 },
 } as const;
 
 /** How the new engine's surface is laid out (core-design.md, 3.1). Construction constants, not tolerances. */
@@ -280,6 +285,11 @@ export const CURVES_LAYOUT = {
   halvings: 8,
   /** How many steps each quarter of the rail's section is compared in. */
   section: 8,
+  /**
+   * The foam over a contour of the bottom is read where it takes more than `cut`, cm. Past `inside`, a share of the line
+   * width, a board is thin because it ends there.
+   */
+  foam: { cut: 0.05, inside: 0.8 },
   /** Places to a span of the ring's knots at which its turning is read, to space the drawing's columns. */
   places: 8,
   /** Even rows across each half of the deck and the bottom, before any is added. */

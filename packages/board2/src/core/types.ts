@@ -60,19 +60,48 @@ export interface RailCurves {
   readonly apex: CurvePoints;
 }
 
+/**
+ * Where along the board something is there: it comes in over the first two places and fades out over the last two. The
+ * first two both 0: it is there from the tail itself, all the way round its end. The last two both 1: the same at the nose.
+ */
+export type Places = readonly [start: number, full: number, fade: number, end: number];
+
 /** A hard line where the rail meets the deck or the bottom, that comes in and fades out along the board (section 2.1, rule 8). */
 export interface HardEdge {
   readonly seam: 'deck' | 'bottom';
   /** How hard it is where it is at its hardest: 0 not at all, 1 fully. */
   readonly hard: number;
-  /**
-   * It comes in over the first two places and fades out over the last two. The first two both 0: it is hard from
-   * the tail itself, all the way round its end. The last two both 1: the same at the nose.
-   */
-  readonly places: readonly [start: number, full: number, fade: number, end: number];
+  readonly places: Places;
   /** Its last two places go along with the front fins, until a hand moves one of them. The editor keeps it, not the engine. */
   readonly follows?: 'fins';
 }
+
+/** What is cut into the bottom besides its own shape, or raised to the rails (section 2.1, rule 9). Several add up. */
+export type Contour = {
+  /** How deep it is where it is fully there, cm: a hollow in its middle, a vee at the rail. */
+  readonly depth: CurvePoints;
+  readonly places: Places;
+} & (
+  | {
+      /** One hollow across the stringer, */
+      readonly kind: 'concave';
+      /** as far out as this share of the line width. */
+      readonly out: number;
+    }
+  | {
+      /** Two hollows side by side, each */
+      readonly kind: 'double';
+      /** between these shares of it. */
+      readonly from: number;
+      readonly to: number;
+    }
+  | {
+      /** The bottom rises to both rails */
+      readonly kind: 'vee';
+      /** from a keel on the stringer that is rounded this far out. */
+      readonly keel: number;
+    }
+);
 
 /** A fin under the board, or a pair of them. Its angles are in degrees. */
 export interface Fin {
@@ -111,6 +140,7 @@ export interface CurvesBoard {
   readonly deck: CurvePoints;
   readonly deckLines: readonly CrossLine[];
   readonly bottomLines: readonly CrossLine[];
+  readonly contours?: readonly Contour[];
   readonly rail: RailCurves;
   readonly edges: readonly HardEdge[];
   /** Without it the board has no fins and no boxes. The surface does not know of them. */
