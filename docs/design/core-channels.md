@@ -82,3 +82,45 @@ With `x1 = end · length` where the set starts, `x0 = start · length` its other
 4. **The floor** is `z = B(x, y) + depth(x) · h(x) · p(t)`, where B is the bottom without channels, contours included, and h is rule 8's strength with `hard` = 1.
 
 The rail, the deck and the panel in front of the set read B and never the floor. So the rail above a channel is the rail the board has without it.
+
+## 4. How the surface is made
+
+Today the skin is one ring (the rail) and two panels (deck, bottom), and the bottom meets the ring along one seam, the foot of the tuck. A channel has to cross that seam, the tuck, and the hard edge. The idea is to **cut both along the channel's own lines, and to give every piece four sides**:
+
+- the bottom behind the front of the set becomes **strips**, each between two neighbouring straight lines;
+- the ring over a channel becomes a **shorter rectangle**: the same rail, from the deck's edge down to where the channel's floor comes out through it. That curve is the channel's **mouth**.
+
+```
+seen from below, one half, tail at the left
+
+  rail   ───────────────┬───────────────────────────
+  outer band            │
+  lip  ─────────────────┤
+  channel  ▒▒▒▒▒▒▒▒▒▒▒▒▒│      the bottom as today
+  lip  ─────────────────┤      (one face, both halves)
+  flat                  │
+  lip  ─────────────────┤
+  channel  ▒▒▒▒▒▒▒▒▒▒▒▒▒│
+  lip  ─────────────────┤
+  centre strip          │
+  ── stringer ──────────┴───────────────────────────
+  mouths               cut
+```
+
+1. **The bottom without channels** is built as today, `panelOn` in `core/panel.ts`. It is cut along one of its own cross lines (a line of constant u) that lies wholly in front of where the set starts. Knot insertion splits it there exactly, `splitSurface` in `packages/geom`. The front part stays; the back part is replaced.
+2. **The strips.** Between two neighbouring lines, from the cut to the end of the board, runs one strip. In plan it is ruled by straight lanes: with F(τ) its piece of the cut and E(τ) its piece of the board's edge,
+
+   ```
+   P(σ, τ) = (1 - σ) F(τ) + σ E(τ)
+   ```
+
+   F and E are cubic splines, so the plan is a spline as it stands, with nothing solved. Its height is a cubic spline in both directions through the exact heights of 3.1 at the Greville crossings, as the panels' is. A line between two strips is **one curve, worked out once** from the exact heights along it, and both strips have it as their edge, number for number.
+3. **Across the front cut** the strips have the cut's own curve as their edge, each its piece of it, and their second row lies in the front part's tangent plane. The channel's depth is zero there with its slope and curvature, so the lips begin as nothing.
+4. **At a flat's end** the strip ends on the ring's foot and its second row lies in the smooth ring's tangent plane, as the bottom does today. The ring there keeps its hard edge.
+5. **At a channel's end** the strip ends on the mouth, and nothing is asked of its slope: that corner is meant to be sharp.
+6. **The rail over a channel.** At each station s of the ring between the channel's two lines, the floor is carried straight on under the rail until it meets the rail's surface. Going up the section from its foot, that is one crossing, found as the root of "floor less rail" (6 says when there is only one). The piece of the ring from the deck's edge to the mouth is laid out again as a rectangle: its columns are the ring's own at the two lines, its top row is the ring's own, its bottom row is the mouth, and between them the rows share out the length along the section evenly. It is interpolated through the finished ring at its Greville crossings, so it is the same surface with other coordinates, and never a new one.
+7. **The outer band** is the strip between the outermost line and the rail. Its fourth corner is today's corner of the panel where the line leaves behind it, and a new one on the ring's foot where the line leaves through the rail in front of it.
+
+A wall's foot, where a wedge or a flat floor turns, is a straight line like a lip, so walls and floors are strips of their own, and their mouths too.
+
+**Why the plan cannot fold.** Along a lane the plan's Jacobian is a straight line in σ, because P is a straight line in σ. So it has one sign everywhere if it has that sign at both ends: every lane must cross the cut and the board's edge from the same side. Both are known before anything is built.
