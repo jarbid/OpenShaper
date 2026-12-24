@@ -179,6 +179,28 @@ export const DRAWING = {
   samePlace: 1,
 } as const;
 
+/** The flats of the rails (bands.ts). */
+export const BANDS = {
+  /**
+   * How far the section a flat is laid against may lie from the surface, cm: 1 micrometre. A flat is laid on the
+   * outermost of the section's points, so it cuts into the surface by at most this.
+   */
+  chord: 1e-4,
+  /**
+   * The outer part of a half section, as a share of the half width: the bottom a mark is measured up from is the lowest
+   * point there, where a straight edge laid on the rail's side of the bottom rests.
+   */
+  railPart: 0.45,
+  /** A flat that takes less than this at its deepest is not worth a plane, cm: 0.5 mm. */
+  nothing: 0.05,
+  /** A mark by hand that takes more than this off the finished board is said to cut into it, cm: 0.1 mm. */
+  damage: 0.01,
+  /** The angles the flats of least foam are chosen among: from, to, and apart by, degrees. */
+  angles: { least: 3, most: 87, step: 0.5 },
+  /** Two such flats differ by at least this, degrees: nearer ones are one stroke of the plane. */
+  apart: 4,
+} as const;
+
 /** How finely the surface is sampled to be drawn (mesh.ts). The surface itself does not depend on it. */
 export const DISPLAY = {
   /** Largest step along the board's edge, cm. */

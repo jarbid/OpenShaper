@@ -1,7 +1,7 @@
-# Paper templates and the drawing for a cutter, from the new engine
+# Paper templates, rail bands and the drawing for a cutter, from the new engine
 
-The new engine's screen (`/app?engine=curves`) has an **Export** menu. Two entries are here: full-size paper templates
-(PDF) and a drawing for a cutter (DXF).
+The new engine's screen (`/app?engine=curves`) has an **Export** menu. Its entries: full-size paper templates
+(PDF), rail bands (PDF) and a drawing for a cutter (DXF).
 
 ## Where the lines come from
 
@@ -38,6 +38,14 @@ the surface at its quarters and middle is that near.
 
 R12, mm. Layers: `OUTLINE` (the whole outline, closed), `STRINGER`, `ROCKER` (bottom line), `DECK`, `SECTIONS` (half
 cuts, in a row), `LABELS` (their names; leave out when cutting).
+
+## Rail bands
+
+How the flats are laid is in `rail-bands.md`, "On the new engine". `workers/nurbs-curves-bands.ts` turns a plan into
+numbers and words; the dialog's picture (`RailBandsDialog.tsx`) and the PDF (`sheets/bands-pdf.ts`) are both made from
+it. Landscape. First a plan, not to scale, with the lines the deck marks make, and a table of every mark; then each
+place's cross-section at full size with its flats and two rulers. A section is never scaled: what the sheet cannot hold
+of it runs off toward the stringer. The choices are kept while the screen is open, not after.
 
 ## How it runs
 

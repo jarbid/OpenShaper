@@ -42,6 +42,7 @@ const SHARED = [
   'apps/web/src/use-numeric-field.ts',
   'apps/web/src/useMediaQuery.ts',
   'apps/web/src/workers/nurbs-curvature.ts',
+  'apps/web/src/workers/nurbs-curves-bands.ts',
   'apps/web/src/workers/nurbs-curves-export-worker.ts',
   'apps/web/src/workers/nurbs-curves-export.ts',
   'apps/web/src/workers/nurbs-curves-worker.ts',

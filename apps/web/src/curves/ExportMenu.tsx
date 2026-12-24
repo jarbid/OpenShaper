@@ -10,11 +10,13 @@ import type { SheetPaper } from '@openshaper/export/sheets';
 import { Modal } from '../components/modal';
 import { localizeLengths, type LengthUnit } from '../lengths';
 import { MenuButton, MenuItemRow } from '../menu-button';
+import { FIRST_CHOICE, RailBandsDialog } from './RailBandsDialog';
 import type { ExportJob, ExportKind, ExportResult } from '../workers/nurbs-curves-export';
 
 /** The entries of the menu; one with a `dialog` has something to choose first. */
 const ENTRIES: readonly { kind: ExportKind; label: string; dialog?: boolean }[] = [
   { kind: 'pdf', label: 'Full-size paper templates (PDF)…', dialog: true },
+  { kind: 'bands', label: 'Rail bands (PDF)…', dialog: true },
   { kind: 'dxf', label: 'Drawing for a cutter (DXF)' },
 ];
 
@@ -47,7 +49,8 @@ function save({ file, mime, data }: Extract<ExportResult, { ok: true }>): void {
 }
 
 export function ExportMenu({ store, units }: { store: CurvesStore; units: LengthUnit }) {
-  const [asking, setAsking] = useState(false);
+  const [asking, setAsking] = useState<ExportKind | null>(null);
+  const [bandsChoice, setBandsChoice] = useState(FIRST_CHOICE);
   const [busy, setBusy] = useState(false);
   const [refused, setRefused] = useState<string | null>(null);
 
@@ -81,7 +84,7 @@ export function ExportMenu({ store, units }: { store: CurvesStore; units: Length
           <MenuItemRow
             role="menuitem"
             key={kind}
-            onSelect={() => (dialog ? setAsking(true) : void run(kind))}
+            onSelect={() => (dialog ? setAsking(kind) : void run(kind))}
             blocked={busy ? { short: 'busy', reason: 'A file is being made.' } : undefined}
           >
             {label}
@@ -93,13 +96,28 @@ export function ExportMenu({ store, units }: { store: CurvesStore; units: Length
           The file could not be made. {localizeLengths(refused, units)}
         </p>
       )}
-      {asking && (
+      {asking === 'pdf' && (
         <TemplatesDialog
           units={units}
-          onClose={() => setAsking(false)}
+          onClose={() => setAsking(null)}
           onMake={(choices) => {
-            setAsking(false);
+            setAsking(null);
             void run('pdf', choices);
+          }}
+        />
+      )}
+      {asking === 'bands' && (
+        <RailBandsDialog
+          board={store.getState().board}
+          name={store.getState().name}
+          units={units}
+          paper={usualPaper(units)}
+          choice={bandsChoice}
+          onChoice={setBandsChoice}
+          onClose={() => setAsking(null)}
+          onMake={(choices) => {
+            setAsking(null);
+            void run('bands', choices);
           }}
         />
       )}

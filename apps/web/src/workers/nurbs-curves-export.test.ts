@@ -6,7 +6,7 @@ import { rockerRise } from '@openshaper/store/curves';
 import { describe, expect, it } from 'vitest';
 import { READER } from '../curves/engine';
 import { fmtLen, lengthUnitByKey } from '../lengths';
-import { makeExport, sheetOf, type ExportJob } from './nurbs-curves-export';
+import { lookAtBands, makeExport, sheetOf, type ExportJob } from './nurbs-curves-export';
 
 const job = (name: string, more: Partial<ExportJob> = {}): ExportJob => ({
   kind: 'pdf',
@@ -118,6 +118,20 @@ it('draws the 100 mm ruler 100 mm long', () => {
   const pt = (cm: number) => Math.round((cm * 72_000) / 2.54) / 1000;
   // the ruler's line, 2.4 cm up in the head of the first page
   expect(text).toContain(`0 ${pt(2.4)} m\n${pt(10)} ${pt(2.4)} l`);
+});
+
+it('writes the rail bands with the marks of the picture in them', () => {
+  const asked = {
+    ...job('Shortboard', { kind: 'bands' }),
+    bands: { bands: 3, by: 'least' as const, tuck: 30, ends: 30 },
+  };
+  const look = lookAtBands({ ...asked, kind: 'bands-look' });
+  if (!look.ok || !look.widest) throw new Error('no picture');
+  expect(look.widest.flats.map((f) => f.band)).toEqual([1, 2, 3, 0]);
+  const { file, text: pdf } = made(asked);
+  expect(file).toBe('shortboard-rail-bands.pdf');
+  for (const mark of look.widest.flats[0]!.marks) expect(pdf).toContain(`(${mark})`);
+  expect(pdf).toContain('NOT TO SCALE');
 });
 
 it('says why a board that cannot be built gives no file', () => {

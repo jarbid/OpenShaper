@@ -5,20 +5,28 @@
  *
  * It carries the engine, so only its worker imports it, and the menu where there is no worker.
  */
-import { drawBoard, heightAt, measuredNumbers, shapeNumbers } from '@openshaper/board2/clean';
+import {
+  drawBoard,
+  heightAt,
+  measuredNumbers,
+  shapeNumbers,
+  type BandsAsk,
+} from '@openshaper/board2/clean';
 import { boxOutline, buildCurves, planFins } from '@openshaper/board2/core';
 import { readOutline } from '@openshaper/board2/core/outline-reader';
 import type { CurvesBoard, CurvesSurface } from '@openshaper/board2/core';
 import {
+  bandsPdf,
   plotterTemplates,
   templatesDxf,
   tiledTemplates,
   type SheetBoard,
   type SheetPaper,
 } from '@openshaper/export/sheets';
+import { bandsOf, type BandsLook } from './nurbs-curves-bands';
 import { fmtLen, fmtVol, lengthUnitByKey, type LengthUnitKey } from '../lengths';
 
-export type ExportKind = 'pdf' | 'dxf';
+export type ExportKind = 'pdf' | 'dxf' | 'bands';
 
 export interface ExportJob {
   readonly kind: ExportKind;
@@ -31,6 +39,8 @@ export interface ExportJob {
   readonly onePage: boolean;
   /** Cuts so far apart, cm; without it, at the places a shaper usually reads. */
   readonly every?: number;
+  /** For rail bands: how they are to be set out. */
+  readonly bands?: BandsAsk;
 }
 
 export type ExportResult =
@@ -130,6 +140,11 @@ const WRITERS: Readonly<Record<ExportKind, (c: CurvesSurface, job: ExportJob) =>
       : tiledTemplates(sheetOf(c, job), job.paper),
   }),
   dxf: (c, job) => ({ ends: '.dxf', mime: 'application/dxf', data: templatesDxf(sheetOf(c, job)) }),
+  bands: (c, job) => ({
+    ends: '-rail-bands.pdf',
+    mime: 'application/pdf',
+    data: bandsPdf(bandsOf(c, job.name, job.units, job.bands!).set, job.paper),
+  }),
 };
 
 const stemOf = (name: string): string =>
@@ -138,12 +153,42 @@ const stemOf = (name: string): string =>
     .replace(/[^\p{L}\p{N}]+/gu, '-')
     .replace(/^-|-$/g, '') || 'board';
 
+/** The last board built: the dialog asks for one board again and again. */
+let last: { key: string; built: ReturnType<typeof buildCurves> } | null = null;
+function build(board: CurvesBoard): ReturnType<typeof buildCurves> {
+  const key = JSON.stringify(board);
+  if (last?.key !== key) last = { key, built: buildCurves(board) };
+  return last.built;
+}
+
 export function makeExport(job: ExportJob): ExportResult {
   try {
-    const built = buildCurves(job.board);
+    const built = build(job.board);
     if (!built.ok) return { ok: false, message: built.message };
     const { ends, mime, data } = WRITERS[job.kind](built.value, job);
     return { ok: true, file: stemOf(job.name) + ends, mime, data };
+  } catch (e) {
+    return { ok: false, message: e instanceof Error ? e.message : String(e) };
+  }
+}
+
+/** What the rail bands dialog shows before anything is made. */
+export interface LookJob {
+  readonly kind: 'bands-look';
+  readonly board: CurvesBoard;
+  readonly name: string;
+  readonly units: LengthUnitKey;
+  readonly bands: BandsAsk;
+}
+export type LookResult =
+  | ({ readonly ok: true } & Pick<BandsLook, 'widest'>)
+  | { readonly ok: false; readonly message: string };
+
+export function lookAtBands({ board, name, units, bands }: LookJob): LookResult {
+  try {
+    const built = build(board);
+    if (!built.ok) return { ok: false, message: built.message };
+    return { ok: true, widest: bandsOf(built.value, name, units, bands).widest };
   } catch (e) {
     return { ok: false, message: e instanceof Error ? e.message : String(e) };
   }

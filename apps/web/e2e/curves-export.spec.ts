@@ -38,7 +38,7 @@ test('gives the paper templates, on sheets and on one page, and the drawing for 
 
   const dialog = page.getByRole('dialog', { name: 'Paper templates' });
   for (const paper of ['a4', 'plotter']) {
-    await choose(page, /PDF/);
+    await choose(page, /templates/);
     await dialog.getByLabel('Paper').selectOption(paper);
     const pdf = await download(page, () =>
       dialog.getByRole('button', { name: 'Make the PDF' }).click(),
@@ -59,7 +59,7 @@ test('keeps the keys to itself while the dialog asks', async ({ page }) => {
     'aria-current',
     'step',
   );
-  await choose(page, /PDF/);
+  await choose(page, /templates/);
   await page.keyboard.press('1');
   await page.keyboard.press('Escape');
   await expect(page.getByRole('dialog')).toHaveCount(0);

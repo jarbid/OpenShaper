@@ -128,8 +128,8 @@ export function heightAt(line: readonly number[], x: number): number {
   return za + t * (zb - za);
 }
 
-/** The places to cut: the usual ones, or one every `every` cm from the tail. */
-function placesOf(length: number, widest: number, every: number | undefined) {
+/** The places to cut, tail to nose: the usual ones, or one every `every` cm from the tail. */
+export function placesOf(length: number, widest: number, every: number | undefined) {
   const asked =
     every === undefined
       ? [
