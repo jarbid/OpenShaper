@@ -62,8 +62,9 @@ The old engine goes only after the new one does everything the app does today.
 4. **Exports and readers.** Done: the numbers and the comparison with another board, saving and opening, fins, PDF and DXF. Left: STL, and exact STEP with fin boxes.
 5. **Notch edge** with its deck fillet or chamfer. **Channels** with their exits. **Asymmetric boards** and a rail for each side.
 6. **Conversion of old boards** with the report.
-7. **Remove the old engine**, then the user docs.
-8. **New tools:** wings and bat tail; drawn tail cut; a hard edge line placed anywhere; rail copy and paste, a curve for each rail number, 3D blend handles; level lines and other views; Shape3D cut layers.
+7. **Remove the old engine**, then the user docs. What has to be there first, and what is taken out: `switch-over.md`.
+8. **The hollow wood templates**: a complete overhaul (owner, 2026-12-24), in a session and a branch of their own once the editor has settled. Not part of step 7.
+9. **New tools:** wings and bat tail; drawn tail cut; a hard edge line placed anywhere; rail copy and paste, a curve for each rail number, 3D blend handles; level lines and other views; Shape3D cut layers.
 
 ## 3. Still open
 

@@ -22,6 +22,8 @@ export const INK = {
   /** Another board, laid under this one to compare with. */
   ghost: 'rgba(196,167,255,0.75)',
   fill: 'rgba(34,211,238,0.08)',
+  /** What a concave takes out of the board, or a vee. */
+  hollow: 'rgba(34,211,238,0.5)',
 } as const;
 
 /** The grid's lines are at least this far apart, px. */
@@ -124,15 +126,16 @@ export function drawHandle(
   ctx.stroke();
 }
 
-/** What the chosen point says, over or under it and inside a drawing `width` wide at either end of the board. */
+/** What a point says, over or under it and inside a drawing `width` wide at either end of the board. */
 export function drawNote(
   ctx: CanvasRenderingContext2D,
   text: string,
   { x, y }: ScreenPoint,
   width: number,
+  colour: string = INK.chosen,
 ): void {
   ctx.font = '12px system-ui, sans-serif';
   const w = ctx.measureText(text).width;
-  ctx.fillStyle = INK.chosen;
+  ctx.fillStyle = colour;
   ctx.fillText(text, Math.min(width - w - 8, Math.max(8, x - w / 2)), y);
 }

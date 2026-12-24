@@ -14,7 +14,6 @@ import {
   cutPoints,
   drawCut,
   halfWidthAt,
-  TALL,
   type CutPart,
 } from './section-view';
 import { thicknessAt } from './side-view';
@@ -23,8 +22,7 @@ import type { CutView } from './use-curves-surface';
 const LABELS: Readonly<Record<CutPart, string>> = {
   deck: 'The board cut across, seen from the tail',
   rail: 'The right rail where the board is cut across, seen from the tail',
-  bottom:
-    'The underside where the board is cut across, seen from the tail, its heights drawn larger',
+  bottom: 'The board cut across, seen from the tail',
 };
 const NO_POINTS: readonly CutPoint[] = [];
 /** The small outline is at most this share of the pane's width. */
@@ -32,7 +30,7 @@ const PLAN = 0.35;
 const NOTHING = (): void => undefined;
 
 /** What the drawing is of, in a line under it. */
-function sizeOf(cut: CutView | null, part: CutPart, units: LengthUnit): string {
+function sizeOf(cut: CutView | null, units: LengthUnit): string {
   if (!cut) return 'Cutting the board…';
   if (cut.line.length === 0) return 'The tail is in several pieces here. Slide the cut a little.';
   const [from, wide, thick] = [
@@ -40,8 +38,7 @@ function sizeOf(cut: CutView | null, part: CutPart, units: LengthUnit): string {
     2 * halfWidthAt(cut),
     thicknessAt(cut.board, cut.at),
   ].map((cm) => fmtLen(cm, units));
-  const size = `${from} from the tail: ${wide} wide, ${thick} thick`;
-  return part === 'bottom' ? `${size}. Heights are drawn ${TALL} times too big.` : size;
+  return `${from} from the tail: ${wide} wide, ${thick} thick`;
 }
 
 export const SectionView = memo(function SectionView({
@@ -120,7 +117,7 @@ export const SectionView = memo(function SectionView({
           data-testid="cut-size"
           className="pointer-events-none absolute bottom-2 left-3 text-xs text-muted-foreground"
         >
-          {sizeOf(cut, part, units)}
+          {sizeOf(cut, units)}
         </p>
       </div>
     </div>

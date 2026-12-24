@@ -468,9 +468,7 @@ it('puts a usual bottom on, and shapes each concave and vee by its own depth, ta
   const depth = (i: number) => Number(card(i).getByLabelText<HTMLInputElement>('Depth').value);
   expect([on('single-double'), usual(), depth(0), depth(1)]).toEqual([true, true, 3, 3]);
   await waitFor(() => expect(numbers()).toBe('Volume30.2LThinnest foam15.9 mm'));
-  expect(cutSize()).toBe(
-    '901.7 mm from the tail: 489.0 mm wide, 61.9 mm thick. Heights are drawn 10 times too big.',
-  );
+  expect(cutSize()).toBe('901.7 mm from the tail: 489.0 mm wide, 61.9 mm thick');
   fireEvent.click(screen.getByTestId('curves-bottom-flat'));
   expect([on('flat'), usual(), screen.queryByTestId('curves-contour-0')]).toEqual([
     true,
@@ -532,13 +530,12 @@ it('puts a usual bottom on, and shapes each concave and vee by its own depth, ta
 it('shapes the bottom itself under Fine tune, adds a vee to it and deletes it', async () => {
   await openCut('Bottom');
   // nothing to take hold of on the drawing before
-  pullCut('bottom', 1, 0, 3)();
+  pullCut('bottom', 1, 0, 0.3)();
   expect(undoOff()).toBe(true);
   fireEvent.click(screen.getByTestId('curves-bottom-flat'));
   fireEvent.click(screen.getByRole('button', { name: 'Fit' }));
   fineTune();
-  pullCut('bottom', 1, 0, 3)();
-  // the drawing is ten times too tall: 3 cm on it are 3 mm
+  pullCut('bottom', 1, 0, 0.3)();
   expect(field('Three quarters out')).toBeCloseTo(3, 1);
   expect(screen.getByTestId('curves-bottom-note').textContent).toContain('A bottom of your own');
   fireEvent.keyDown(window, { key: 'ArrowUp' });
