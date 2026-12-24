@@ -21,6 +21,7 @@ export type {
   Fin,
   FinSet,
   HardEdge,
+  NotchEdge,
   OutlineCurve,
   OutlinePart,
   OutlinePoint,

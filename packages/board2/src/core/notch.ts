@@ -14,19 +14,7 @@ import type { Plan } from './outline';
 import { Refused } from './refuse';
 import type { OutlineSamples } from './room';
 import type { RailAsked } from './section';
-import type { OutlineCurve } from './types';
-
-/** The edge of a cut into the tail. The deck runs down into it, and the bottom keeps a crisp corner. */
-export interface NotchEdge {
-  /** How far in from the cut the slope starts, cm, square to the cut: beside the tips, and where the cut is deepest. */
-  readonly reach: readonly [tips: number, middle: number];
-  /** How full the slope is, as the rail's hardness: 0.41 is a quarter round, less is nearer to straight. */
-  readonly hardness: number;
-  /** How hard the line is that it starts with: 0 the deck rolls over, 1 a bevel. */
-  readonly line: number;
-  /** The upright edge left under it, as a share of the way from the bottom up to the deck. */
-  readonly upright: number;
-}
+import type { NotchEdge, OutlineCurve } from './types';
 
 /** Throws {@link Refused} where the tail is not cut inward, or a number is out of its range: the rail's own ranges. */
 export function checkNotch(

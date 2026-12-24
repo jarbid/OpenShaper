@@ -8,6 +8,7 @@ import { DEFAULT_TOLERANCES, makeCompatible, makeCurve } from '@openshaper/geom'
 import { CURVES, CURVES_LIMITS } from '../clean/budget';
 import { RAIL_LIMITS } from '../defaults';
 import { alongBoard, rangeOf } from './curve';
+import { checkNotch } from './notch';
 import { placeOf, Refused } from './refuse';
 import type {
   Contour,
@@ -257,6 +258,7 @@ export function checkBoard(board: CurvesBoard): void {
   checkRail(board.rail, length);
   checkContours(board.contours ?? [], length);
   checkEdges(board.edges, length);
+  if (board.notch) checkNotch(board.notch, board.outline, length);
   if (board.fins) checkFins(board.fins, length);
   checkStringer(board);
 }
