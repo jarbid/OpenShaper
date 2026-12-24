@@ -1,0 +1,70 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+import { readFile } from 'node:fs/promises';
+import { expect, test, type Page } from '@playwright/test';
+import { editorReady } from './helpers';
+import { trackErrors } from './workspace-helpers';
+
+/** The Export menu of the new engine's screen, with its worker: every entry gives a file. */
+async function open(page: Page) {
+  await page.goto('/app?engine=curves');
+  await editorReady(page);
+  await expect(page.getByTestId('curves-3d')).toHaveAttribute('data-drawn', 'true', {
+    timeout: 60_000,
+  });
+}
+
+async function download(page: Page, ask: () => Promise<void>) {
+  const coming = page.waitForEvent('download');
+  await ask();
+  const file = await coming;
+  return { name: file.suggestedFilename(), bytes: await readFile((await file.path())!) };
+}
+
+const choose = async (page: Page, entry: RegExp) => {
+  await page.getByTestId('curves-export').click();
+  await page.getByRole('menuitem', { name: entry }).click();
+};
+
+test('gives the paper templates, on sheets and on one page, and the drawing for a cutter', async ({
+  page,
+}) => {
+  const errors = trackErrors(page);
+  await open(page);
+
+  const dxf = await download(page, () => choose(page, /DXF/));
+  expect(dxf.name).toBe('shortboard.dxf');
+  expect(dxf.bytes.toString('latin1', 0, 4)).toBe('999\n');
+  expect(dxf.bytes.toString('latin1')).toContain('\nOUTLINE\n');
+
+  const dialog = page.getByRole('dialog', { name: 'Paper templates' });
+  for (const paper of ['a4', 'plotter']) {
+    await choose(page, /PDF/);
+    await dialog.getByLabel('Paper').selectOption(paper);
+    const pdf = await download(page, () =>
+      dialog.getByRole('button', { name: 'Make the PDF' }).click(),
+    );
+    expect(pdf.name).toBe('shortboard-templates.pdf');
+    expect(pdf.bytes.toString('latin1', 0, 5)).toBe('%PDF-');
+    expect(pdf.bytes.length).toBeGreaterThan(10_000);
+  }
+  await expect(page.getByTestId('curves-export')).toHaveText('Export');
+  expect(errors).toEqual([]);
+});
+
+test('keeps the keys to itself while the dialog asks', async ({ page }) => {
+  await open(page);
+  // a digit chooses a design step, as long as no dialog is asking
+  await page.keyboard.press('3');
+  await expect(page.getByRole('button', { name: 'Rocker and foil' })).toHaveAttribute(
+    'aria-current',
+    'step',
+  );
+  await choose(page, /PDF/);
+  await page.keyboard.press('1');
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Rocker and foil' })).toHaveAttribute(
+    'aria-current',
+    'step',
+  );
+});

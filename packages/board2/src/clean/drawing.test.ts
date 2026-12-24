@@ -1,0 +1,167 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+import { curveDomain, curvePoint, isoCurve, type NurbsCurve } from '@openshaper/geom';
+import { describe, expect, it } from 'vitest';
+import { buildCurves } from '../core/build';
+import { alongBoard, readerOf } from '../core/curve';
+import { STARTERS } from '../starters';
+import { CURVES_BUDGET, DRAWING } from './budget';
+import { drawBoard, heightAt } from './drawing';
+import { measureClean } from './measure';
+import { traceClean } from './section';
+
+const boards = STARTERS.map(({ name, board }) => {
+  const built = buildCurves(board);
+  if (!built.ok) throw new Error(`${name}: ${built.message}`);
+  return { name, board, c: built.value, drawing: drawBoard(built.value) };
+});
+
+/** How far (p, q) is from a polyline `[a, b, …]`. */
+function off(line: readonly number[], p: number, q: number): number {
+  let least = Infinity;
+  for (let i = 0; i + 2 < line.length; i += 2) {
+    const [a, b, da, db] = [
+      line[i]!,
+      line[i + 1]!,
+      line[i + 2]! - line[i]!,
+      line[i + 3]! - line[i + 1]!,
+    ];
+    const t = Math.min(1, Math.max(0, ((p - a) * da + (q - b) * db) / (da * da + db * db || 1)));
+    least = Math.min(least, Math.hypot(p - a - t * da, q - b - t * db));
+  }
+  return least;
+}
+
+/** The most a curve's own points, many of them, are off a polyline in the plane of x and coordinate `other`. */
+function worst(curve: NurbsCurve, line: readonly number[], other: 'y' | 'z'): number {
+  const [a, b] = curveDomain(curve);
+  let most = 0;
+  for (let i = 0; i <= 4000; i++) {
+    const p = curvePoint(curve, a + ((b - a) * i) / 4000) as { x: number; y: number; z: number };
+    most = Math.max(most, off(line, p.x, p[other]));
+  }
+  return most;
+}
+
+describe.each(boards)('the drawing of the $name', ({ board, c, drawing }) => {
+  const { outline, deck, bottom, widest, cuts } = drawing;
+
+  it('keeps to the surface between its points', () => {
+    expect(worst(isoCurve(c.parts.ring.band, 'v', 2), outline, 'y')).toBeLessThanOrEqual(
+      DRAWING.chord,
+    );
+    expect(worst(isoCurve(c.parts.deck.surface, 'v', 0.5), deck, 'z')).toBeLessThanOrEqual(
+      DRAWING.chord,
+    );
+    expect(worst(isoCurve(c.parts.bottom.surface, 'v', 0.5), bottom, 'z')).toBeLessThanOrEqual(
+      DRAWING.chord,
+    );
+  });
+
+  it('encloses the measured plan area', () => {
+    // down the outline, and back along the stringer
+    let twice = 0;
+    let round = 0;
+    for (let i = 0; i < outline.length; i += 2) {
+      const j = (i + 2) % outline.length;
+      twice += outline[i]! * outline[j + 1]! - outline[j]! * outline[i + 1]!;
+      round += Math.hypot(outline[j]! - outline[i]!, outline[j + 1]! - outline[i + 1]!);
+    }
+    // a line within `chord` of another leaves out no more area than that times its length
+    expect(Math.abs(Math.abs(twice) - measureClean(c).planArea)).toBeLessThan(
+      2 * DRAWING.chord * round,
+    );
+  });
+
+  it("runs along the stored board's deck and rocker on the stringer", () => {
+    for (const [line, points] of [
+      [deck, board.deck],
+      [bottom, board.rocker],
+    ] as const) {
+      const read = readerOf(alongBoard(points, board.length));
+      const z = new Float64Array(3);
+      for (let i = 1; i < 10; i++) {
+        const x = (i * board.length) / 10;
+        read(x, z);
+        expect(Math.abs(heightAt(line, x) - z[0]!)).toBeLessThan(
+          DRAWING.chord + CURVES_BUDGET.panel,
+        );
+      }
+    }
+  });
+
+  it('cuts the board where a shaper reads it, on the surface', () => {
+    expect(drawing.missed).toEqual([]);
+    expect(cuts.map((q) => q.name).join()).toContain('Tail 12 in');
+    expect(cuts.some((q) => q.name.includes('Widest'))).toBe(true);
+    for (const cut of cuts) {
+      const fine = traceClean(c, cut.x, DRAWING.chord / 40);
+      for (const [from, to] of [
+        [fine, cut.line],
+        [cut.line, fine],
+      ] as const)
+        for (let i = 0; i < from.length; i += 2)
+          expect(off(to, from[i]!, from[i + 1]!)).toBeLessThan(DRAWING.chord + DRAWING.chord / 40);
+      // a cut reaches as far out as the outline says
+      const wide = Math.max(...cut.line.filter((_, i) => i % 2 === 0));
+      let at = 0;
+      for (let i = 0; i + 2 < outline.length; i += 2)
+        if ((outline[i]! - cut.x) * (outline[i + 2]! - cut.x) <= 0 && outline[i + 1]! > at) {
+          const t = (cut.x - outline[i]!) / (outline[i + 2]! - outline[i]! || 1);
+          at = outline[i + 1]! + t * (outline[i + 3]! - outline[i + 1]!);
+        }
+      expect(Math.abs(wide - at)).toBeLessThan(2 * DRAWING.chord + CURVES_BUDGET.ring);
+    }
+    expect(
+      Math.max(...cuts.map((q) => Math.max(...q.line.filter((_, i) => i % 2 === 0)))),
+    ).toBeLessThanOrEqual(widest.y + DRAWING.chord);
+  });
+});
+
+it('has a concave in the stringer’s line and in the cuts', () => {
+  const depth = 0.4;
+  const { board } = boards[0]!;
+  const built = buildCurves({
+    ...board,
+    contours: [
+      {
+        ...{ kind: 'concave', out: 0.95, places: [0, 0, 0.55, 0.8] },
+        depth: [
+          [0, depth],
+          [1, depth],
+        ],
+      },
+    ],
+  });
+  if (!built.ok) throw new Error(built.message);
+  const { bottom, cuts } = drawBoard(built.value);
+  const read = readerOf(alongBoard(board.rocker, board.length));
+  const z = new Float64Array(3);
+  const at = cuts.filter((q) => q.x > 10 && q.x < 0.55 * board.length);
+  expect(at.length).toBeGreaterThan(2);
+  for (const { x, base, line } of at) {
+    read(x, z);
+    for (const height of [heightAt(bottom, x), base, line[1]!])
+      expect(Math.abs(height - z[0]! - depth)).toBeLessThan(DRAWING.chord + CURVES_BUDGET.panel);
+  }
+});
+
+it('cuts evenly where a distance is chosen', () => {
+  const { c } = boards[0]!;
+  const { cuts } = drawBoard(c, 30);
+  expect(cuts.map((q) => q.x)).toEqual([30, 60, 90, 120, 150]);
+});
+
+it('cuts one tip of the tail behind a notch, all round and on the surface', () => {
+  const { c } = boards.find((b) => b.name === 'Fish')!;
+  const tips = drawBoard(c, 5).cuts.filter((q) => q.tip);
+  expect(tips.map((q) => q.x)).toEqual([5, 10]);
+  for (const { x, line } of tips) {
+    const n = line.length;
+    expect(Math.hypot(line[n - 2]! - line[0]!, line[n - 1]! - line[1]!)).toBeLessThan(
+      DRAWING.chord,
+    );
+    const fine = traceClean(c, x, DRAWING.chord / 40);
+    for (let i = 0; i < fine.length; i += 2)
+      expect(off(line, fine[i]!, fine[i + 1]!)).toBeLessThan(DRAWING.chord + DRAWING.chord / 40);
+  }
+});

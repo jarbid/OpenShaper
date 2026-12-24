@@ -171,6 +171,14 @@ export const GUARD = {
   cornerScan: 1e-3,
 } as const;
 
+/** The lines read off the surface for paper and for a cutter (drawing.ts). */
+export const DRAWING = {
+  /** How far the straight line between two points may lie from the line on the surface, cm: 0.05 mm. */
+  chord: 0.005,
+  /** Places for a cross-section nearer to each other than this are one, cm. */
+  samePlace: 1,
+} as const;
+
 /** How finely the surface is sampled to be drawn (mesh.ts). The surface itself does not depend on it. */
 export const DISPLAY = {
   /** Largest step along the board's edge, cm. */

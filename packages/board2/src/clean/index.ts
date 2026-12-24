@@ -22,3 +22,5 @@ export { cutClean, probeClean, sectionClean } from './section';
 export type { CleanCut, SectionMark } from './section';
 export { CLEAN_BUDGET, DRAG_DISPLAY } from './budget';
 export type { Detail } from './budget';
+export { drawBoard, heightAt } from './drawing';
+export type { BoardDrawing, DrawnCut } from './drawing';

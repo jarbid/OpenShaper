@@ -241,6 +241,9 @@ const NURBS_VIEWER_MODULES = [
   'apps/web/src/workers/nurbs-curves.ts',
   'apps/web/src/workers/nurbs-curves-worker.ts',
   'apps/web/src/curves/engine.ts',
+  // the files of its Export menu, made in a worker of their own
+  'apps/web/src/workers/nurbs-curves-export.ts',
+  'apps/web/src/workers/nurbs-curves-export-worker.ts',
 ];
 
 const appConfigs = [

@@ -50,6 +50,7 @@ import {
 } from './board-points';
 import { createDesk } from './board-desk';
 import { DeckPanel } from './DeckPanel';
+import { ExportMenu } from './ExportMenu';
 import { spawnCurvesWorker, type SpawnCurvesWorker } from './drawer';
 import { FileMenu } from './FileMenu';
 import { OutlinePanel } from './OutlinePanel';
@@ -548,6 +549,7 @@ export function CurvesApp({ spawn = spawnCurvesWorker }: CurvesAppProps) {
             ? 'Boards are kept in this browser.'
             : 'Kept in this browser. Save to a file to keep it safe.'}
         </p>
+        <ExportMenu store={store} units={units} />
         <UnitSelect value={unitKey} onChange={changeUnits} />
         <a
           href="/app"
