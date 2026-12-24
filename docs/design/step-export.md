@@ -69,8 +69,9 @@ of its own. A program that keeps parts apart shows the file as an assembly of th
   A cut and a section work. The older engine's solid cannot be offset or shelled there either.
 - **Not opened yet in Fusion 360, Rhino, SolidWorks or a CAM program.** The list under "What CI cannot prove" is the one to
   go through; number 4, offset and shell, is the one to watch.
-- The shortest edges are 0.4 mm: pieces of a small corner fillet. A program that joins what is nearer than that needs a
-  finer setting.
+- No face has a side shrunk to a point, and none is a sliver: the smallest is a corner fillet of 39 mm², on the Fish. The
+  shortest edges are 0.4 mm, pieces of such a fillet's border. A program that joins what is nearer than that needs a finer
+  setting.
 - A deck's corner that falls on the joint of two rail faces, within 0.00001 mm, would make an edge too short to write, and
   the file is refused. It takes a rare chance: about one board in 100,000.
 - The fin boxes' walls and floors are written as B-splines too. A program that looks for "holes" may not see them as such.
@@ -79,11 +80,12 @@ of its own. A program that keeps parts apart shows the file as an assembly of th
 
 - `stlOf` writes the triangles the screen is drawn with, made finer (`STL_DETAIL` in `clean/budget.ts`): binary, mm, 6 to
   9 MB, 0.1 to 0.4 s. The fin boxes are not in it.
-- The surface is no more than 0.05 mm from any triangle, as it is from the lines on paper. `stl.test.ts` measures it.
+- It is within 0.05 mm of the surface, as the lines on paper are. `stl.test.ts` measures it.
 - It is one closed skin, turned outward. Where triangles meet, their corners are the same bit for bit, the stringer's
   zeros too (the mirror makes some of them -0).
 - By hand: trimesh finds all fourteen files watertight and turned one way, and manifold3d, which is strict about that,
-  takes them as they are. No printer's program has opened one yet.
+  takes them as they are. From 11 million points of the surface the nearest triangle of the file is 0.045 mm away at most.
+  No printer's program has opened one yet.
 
 ## The older engine
 
