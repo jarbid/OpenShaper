@@ -7,9 +7,9 @@
  * own parameters, until the surface there is on the plane: every point of the section is a point of the
  * surface, and the sampling only decides how many there are.
  */
-import { createScratch, surfaceEvalInto } from '@openshaper/geom';
+import { createScratch, gaussLegendre, surfaceEvalInto } from '@openshaper/geom';
 import type { NurbsSurface } from '@openshaper/geom';
-import { CUT, DISPLAY, DRAG_DISPLAY, GUARD } from './budget';
+import { ALONG, CUT, DISPLAY, DRAG_DISPLAY, GUARD } from './budget';
 import type { Detail } from './budget';
 import { halfNet, panelTriangles, trianglesOf } from './mesh';
 import type { Net } from './mesh';
@@ -367,5 +367,62 @@ export function probeClean(c: BoardSurface, x: number, samples: number): number[
   const rocker = c.rocker(Math.min(c.length, Math.max(0, x)));
   const out = [...bottom, ...deck];
   for (let i = 1; i < out.length; i += 2) out[i] = out[i]! - rocker;
+  return out;
+}
+
+/**
+ * The area of the whole cross section at x, cm²: how much foam there is per cm of length there. It is `2 ∮ y dz` round
+ * the half section on the surface itself (the stringer, at y = 0, adds nothing). Between two crossings the surface is
+ * walked along one fixed direction across the plane, so that y and z have exact derivatives, and is added up at Gauss
+ * points.
+ */
+export function areaClean(c: DrawnSurface, x: number): number {
+  const { X, path, nets } = walk(c, x, DRAG_DISPLAY);
+  const sc = createScratch({ maxDegree: 3, maxDerivs: 1 });
+  const d = new Float64Array(12);
+  const { nodes, weights } = gaussLegendre(ALONG.gauss);
+  let sum = 0;
+  path.slice(1).forEach(({ at: next }, i) => {
+    const { at, k } = path[i]!;
+    const [a, b] = [on(c, at, k), on(c, next, k)];
+    const [du, dv] = [b[0] - a[0], b[1] - a[1]];
+    const { surface } = nets[k]!;
+    surfaceEvalInto(surface, a[0] + du / 2, a[1] + dv / 2, 1, d, 0, sc);
+    // the direction in which x changes fastest, from the middle of the stretch
+    const [pu, pv] = [d[3]!, d[6]!];
+    for (let q = 0; q < nodes.length; q++) {
+      const t = (1 + nodes[q]!) / 2;
+      let [u, v] = [a[0] + t * du, a[1] + t * dv];
+      for (let r = 0; r < ROUNDS; r++) {
+        surfaceEvalInto(surface, u, v, 1, d, 0, sc);
+        const off = d[0]! - X;
+        const steep = d[3]! * pu + d[6]! * pv;
+        if (Math.abs(off) < GUARD.onPlane || steep === 0) break;
+        u -= (off * pu) / steep;
+        v -= (off * pv) / steep;
+      }
+      const steep = d[3]! * pu + d[6]! * pv;
+      const slide = steep === 0 ? 0 : -(d[3]! * du + d[6]! * dv) / steep;
+      const rise = d[5]! * (du + slide * pu) + d[8]! * (dv + slide * pv);
+      sum += (weights[q]! / 2) * d[1]! * rise;
+    }
+  });
+  return 2 * Math.abs(sum);
+}
+
+/**
+ * The volume along the board: `[x0, area0, x1, area1, …]` from the tail to the nose, the places closer together at the
+ * ends, where the sections change fastest. A place where the board cannot be cut in one piece is left out.
+ */
+export function volumeAlong(c: DrawnSurface): number[] {
+  const out: number[] = [];
+  for (let i = 0; i <= ALONG.places; i++) {
+    const x = c.start + ((c.length - c.start) * (1 - Math.cos((Math.PI * i) / ALONG.places))) / 2;
+    try {
+      out.push(x, areaClean(c, x));
+    } catch {
+      // more than one piece
+    }
+  }
   return out;
 }

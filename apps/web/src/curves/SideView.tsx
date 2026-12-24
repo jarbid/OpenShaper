@@ -5,6 +5,7 @@ import type { CurvesStore } from '@openshaper/store/curves';
 import { memo, useCallback } from 'react';
 import type { LengthUnit } from '../lengths';
 import type { BoardPoint } from './board-points';
+import type { Underlay } from './paper';
 import { CurveCanvas, type CurveCanvasProps } from './CurveCanvas';
 import {
   drawSideView,
@@ -22,6 +23,7 @@ export const SideView = memo(function SideView({
   chosen,
   comb,
   ghost,
+  picture,
   onChoose,
   onAdd,
 }: {
@@ -32,6 +34,7 @@ export const SideView = memo(function SideView({
   /** The curve whose curvature is shown, or null. */
   comb: SideCurve | null;
   ghost?: CurvesBoard | undefined;
+  picture?: Underlay | undefined;
   onChoose: (point: BoardPoint | null) => void;
   /** One more point on `curve`, at a place along the board, 0 to 1. */
   onAdd: (curve: SideCurve, at: number) => void;
@@ -48,8 +51,9 @@ export const SideView = memo(function SideView({
         editable,
         comb,
         ghost,
+        picture,
       }),
-    [store, chosen, units, editable, comb, ghost],
+    [store, chosen, units, editable, comb, ghost, picture],
   );
   return (
     <CurveCanvas

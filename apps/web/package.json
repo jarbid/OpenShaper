@@ -17,8 +17,10 @@
     "e2e:offline": "playwright test -c playwright.offline.config.ts"
   },
   "dependencies": {
+    "@fontsource-variable/bricolage-grotesque": "^5.3.2",
     "@fontsource-variable/instrument-sans": "^5.3.0",
     "@openshaper/board2": "workspace:*",
+    "@fontsource/jetbrains-mono": "^5.3.1",
     "@openshaper/export": "workspace:*",
     "@openshaper/geom": "workspace:*",
     "@openshaper/io": "workspace:*",
@@ -31,6 +33,7 @@
     "@react-three/drei": "^10.7.9",
     "@react-three/fiber": "^9.8.1",
     "lucide-react": "^1.51.0",
+    "mp4-muxer": "^5.2.2",
     "posthog-js": "^1.433.4",
     "react": "^19.3.0",
     "react-dom": "^19.3.0",

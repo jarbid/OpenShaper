@@ -63,3 +63,42 @@ test('the change is said against the board as it was opened, also after undo ove
   await expect(line).toContainText('× 70.0 mm');
   await expect(volume).toContainText('(+');
 });
+
+test('a board from a file lies beside this one, and is not opened', async ({ page }) => {
+  // the plain way of picking and saving files, which a test can drive
+  await page.addInitScript(() =>
+    Object.assign(window, { showSaveFilePicker: undefined, showOpenFilePicker: undefined }),
+  );
+  await page.goto('/app?engine=curves');
+  const line = page.getByTestId('board-line');
+  await expect(line).toContainText('30.2L', { timeout: 60_000 });
+  const [download] = await Promise.all([
+    page.waitForEvent('download'),
+    page.keyboard.press('ControlOrMeta+s'),
+  ]);
+  const saved = await download.path();
+
+  await page.getByRole('button', { name: 'File' }).click();
+  await page.getByRole('menuitem', { name: 'Longboard' }).click();
+  await expect(line).toContainText('75.6L');
+  await line.click();
+  const card = page.getByRole('dialog', { name: 'Board numbers' });
+  const compare = async (
+    file: Parameters<ReturnType<typeof page.getByTestId>['setInputFiles']>[0],
+  ) => {
+    const [chooser] = await Promise.all([
+      page.waitForEvent('filechooser'),
+      card.getByLabel('Compare with').selectOption({ label: 'A board from a file…' }),
+    ]);
+    await chooser.setFiles(file);
+  };
+  await compare(saved);
+  await expect(card.getByRole('row', { name: /^Volume \d/ })).toContainText('30.2L', {
+    timeout: 60_000,
+  });
+  await expect(line).toContainText('75.6L');
+
+  await compare({ name: 'older.brd', mimeType: 'text/plain', buffer: Buffer.from('x') });
+  await expect(card.getByTestId('compare-said')).toContainText('“older.brd” was not opened.');
+  await expect(card.getByRole('row', { name: /^Volume \d/ })).toContainText('30.2L');
+});

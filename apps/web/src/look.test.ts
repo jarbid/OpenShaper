@@ -66,13 +66,17 @@ describe('the groups', () => {
           'Deviation from ghost',
         ],
       ],
-      ['realistic', 'Realistic', ['Glassed gloss', 'Raw foam', 'Matte']],
+      [
+        'realistic',
+        'Realistic',
+        ['Gloss polish', 'Sanded PU', 'Raw foam', 'Timber (HWS)', 'Clay', 'Matcap'],
+      ],
     ]);
   });
 
-  it('offer no “Deviation from classic”, no “No analysis” and no Clay', () => {
+  it('offer no “Deviation from classic” and no “No analysis”', () => {
     const labels = LOOKS.map((l) => l.label);
-    for (const gone of ['Deviation from classic', 'No analysis', 'Clay']) {
+    for (const gone of ['Deviation from classic', 'No analysis']) {
       expect(labels).not.toContain(gone);
     }
     expect(LOOKS.map((l) => l.analysis)).not.toContain('nurbs-deviation');

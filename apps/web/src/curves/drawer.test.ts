@@ -15,6 +15,7 @@ const DRAWN: CurvesDrawn = {
   measured: null,
   foam: null,
   cut: null,
+  along: null,
   solveMs: 0,
   meshMs: 0,
 };

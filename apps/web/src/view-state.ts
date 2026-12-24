@@ -175,6 +175,7 @@ const sanitizeView3D = (v: unknown): View3DSettings | undefined => {
       o.deviationBand <= DEVIATION_BAND.max
         ? o.deviationBand
         : d.deviationBand,
+    showFins: bool(o.showFins, d.showFins),
   };
 };
 

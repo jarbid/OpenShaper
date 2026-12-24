@@ -14,13 +14,17 @@ export const BOARD_COLOR = '#E8EEF5';
 export const LIGHTING_3D: { value: LightingPreset; label: string }[] = [
   { value: 'studio', label: 'Studio' },
   { value: 'shaping-bay', label: 'Shaping bay' },
-  { value: 'neutral', label: 'Neutral' },
+  { value: 'neutral', label: 'Studio soft' },
+  { value: 'outdoor', label: 'Sunset' },
 ];
 
 export const MATERIAL_3D: { value: MaterialPreset; label: string }[] = [
-  { value: 'gloss', label: 'Glassed gloss' },
+  { value: 'gloss', label: 'Gloss polish' },
+  { value: 'matte', label: 'Sanded PU' },
   { value: 'foam', label: 'Raw foam' },
-  { value: 'matte', label: 'Matte' },
+  { value: 'timber', label: 'Timber (HWS)' },
+  { value: 'clay', label: 'Clay' },
+  { value: 'matcap', label: 'Matcap' },
 ];
 
 /**

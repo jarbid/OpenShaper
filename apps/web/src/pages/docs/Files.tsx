@@ -165,6 +165,11 @@ export default function DocsFiles() {
           what the link opens, and a link cannot be updated or revoked once you have sent it. If you
           need someone to see a later version, send a new link.
         </p>
+        <p>
+          <strong>Share video</strong> — in the top bar, or File → Share video… — makes a 12-second
+          video of the board rolling, with its size on it. It is made in your browser; nothing is
+          uploaded.
+        </p>
         <Terms>
           <Term name="What travels">
             The outline, rocker and every cross-section; the interpolation type and the fin setup;

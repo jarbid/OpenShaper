@@ -12,7 +12,7 @@ import {
   type CrossSection,
 } from '@openshaper/kernel';
 import { describe, expect, it } from 'vitest';
-import { activeGuideKey, apexGuideLine, guideLines } from './guide-lines';
+import { activeGuideKey, apexGuideLine, guideLines, stationExtent } from './guide-lines';
 
 const FACE = 1.5; // draft density — fewer stations, faster tests
 
@@ -145,5 +145,42 @@ describe('apexGuideLine', () => {
 
   it('draws nothing for a board with no real cross-sections', () => {
     expect(apexGuideLine(makeBoard([]), FACE)).toBeNull();
+  });
+});
+
+describe('stationExtent', () => {
+  it('measures the ring box: width across Y, depth across Z, x at the station', () => {
+    const ring = {
+      key: 's40',
+      paths: [
+        [
+          [40, -10, 0],
+          [40, 10, 0],
+          [40, 8, 4],
+          [40, -8, 4],
+          [40, -10, 0],
+        ] as [number, number, number][],
+      ],
+    };
+    const e = stationExtent(ring)!;
+    expect(e.x).toBeCloseTo(40, 12);
+    expect(e.width).toBeCloseTo(20, 12);
+    expect(e.depth).toBeCloseTo(4, 12);
+    expect(e.yMid).toBeCloseTo(0, 12);
+    expect(e.zMid).toBeCloseTo(2, 12);
+  });
+
+  it('spans both lobes of a notched tail', () => {
+    const lobe = (y0: number): [number, number, number][] => [
+      [5, y0, 0],
+      [5, y0 + 4, 0],
+      [5, y0 + 4, 2],
+    ];
+    const e = stationExtent({ key: 's5', paths: [lobe(-9), lobe(5)] })!;
+    expect(e.width).toBeCloseTo(18, 12); // -9 … 9, not one lobe's 4
+  });
+
+  it('is null for a ring with no points', () => {
+    expect(stationExtent({ key: 's1', paths: [] })).toBeNull();
   });
 });

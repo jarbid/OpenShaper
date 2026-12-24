@@ -242,6 +242,9 @@ test.describe('the editors of the new engine', () => {
     const board = async () => (await stored(page)).databases['bs.session/session'];
     await expect.poll(board, { timeout: 15_000 }).toHaveLength(1);
     await page.waitForTimeout(1500);
+    // and once more as its page goes, so it is read from a page of the site that has no editor
+    await page.goto('/robots.txt');
+    await page.waitForTimeout(500);
     const was = await stored(page);
     await page.goto('/app?engine=curves');
     await drawn(page);
