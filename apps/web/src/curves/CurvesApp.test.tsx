@@ -270,7 +270,8 @@ it('says why a board cannot be built, takes it back on letting go, and leaves no
 
 it('opens another starting board, which can be undone', async () => {
   await open();
-  fireEvent.change(screen.getByLabelText('Board'), { target: { value: 'Longboard' } });
+  fireEvent.click(screen.getByRole('button', { name: 'File' }));
+  fireEvent.click(screen.getByRole('menuitem', { name: 'Longboard' }));
   await waitFor(() => expect(numbers()).toContain('73.8L'));
   fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
   await waitFor(() => expect(numbers()).toContain('29.3L'));
@@ -544,11 +545,15 @@ it('goes to the step that shapes a part of the board that is tapped in 3D, cut w
   expect(undoOff()).toBe(true);
 });
 
-it('stores nothing', async () => {
+it('keeps the board under names of its own, and leaves the older editor’s records', async () => {
+  const older = { 'bs.recent': '[{"name":"Mine"}]', 'bs.lengthUnit': 'mm' };
+  for (const [key, value] of Object.entries(older)) localStorage.setItem(key, value);
   await open();
   drag('rocker', 0, 2)();
   await waitFor(() => expect(field('Tail height')).toBeCloseTo(83.1, 0));
-  expect(Object.keys(localStorage)).toEqual([]);
+  for (const [key, value] of Object.entries(older)) expect(localStorage.getItem(key)).toBe(value);
+  const own = Object.keys(localStorage).filter((key) => !(key in older));
+  expect(own.sort()).toEqual(['bs.curves.desk', 'bs.curves.recent']);
 });
 
 it('is for looking at on a phone', async () => {

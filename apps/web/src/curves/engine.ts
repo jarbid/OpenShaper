@@ -9,6 +9,13 @@ import { readOutline, type OutlineReader } from '@openshaper/board2/core/outline
 import type { CurvePoints, CurvesBoard, OutlineCurve } from '@openshaper/board2/core';
 import type { CurveReader, ReadCurve } from '@openshaper/store/curves';
 
+export {
+  BOARD_FILE_LIMITS,
+  OLDER_EDITOR,
+  readBoardFile,
+  TOO_BIG,
+  writeBoardFile,
+} from '@openshaper/board2/core/board-file';
 export { STARTERS } from '@openshaper/board2/starters';
 
 /** The value of a stored curve at a place along the board, 0 to 1. */
