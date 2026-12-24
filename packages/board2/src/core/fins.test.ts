@@ -188,6 +188,7 @@ describe('standFins', () => {
   });
 
   it('has no fins where the board has none', () => {
-    expect(standFins(drawn(shortboard))).toEqual({ fins: [], warnings: [] });
+    const { fins: _fins, ...bare } = shortboard;
+    expect(standFins(drawn(bare))).toEqual({ fins: [], warnings: [] });
   });
 });

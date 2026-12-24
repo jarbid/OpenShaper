@@ -29,6 +29,16 @@ describe('Fine tune', () => {
     expect(isOpen()).toBe(false);
   });
 
+  it('says whether it is open, at first and whenever that changes', () => {
+    const said: boolean[] = [];
+    const onOpen = (open: boolean) => said.push(open);
+    const { rerender } = render(<FineTune onOpen={onOpen}>numbers</FineTune>);
+    rerender(<FineTune onOpen={onOpen}>others</FineTune>);
+    fireEvent.click(toggle());
+    fireEvent.click(toggle());
+    expect(said).toEqual([false, true, false]);
+  });
+
   it('opens for what is chosen on the board, without that being remembered', () => {
     const { rerender, unmount } = render(<FineTune reveal={null}>numbers</FineTune>);
     rerender(<FineTune reveal="corner 1">numbers</FineTune>);

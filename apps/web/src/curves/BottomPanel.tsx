@@ -24,7 +24,7 @@ import { FineTune } from '../components/fine-tune';
 import type { EditGroup } from '../components/num-field';
 import { PickList } from '../components/pick-list';
 import { SpecRow } from '../components/spec-row';
-import { fmtVol, NO_VALUE, type LengthUnit } from '../lengths';
+import { fmtLen, fmtVol, NO_VALUE, type LengthUnit } from '../lengths';
 import type { BoardPoint } from './board-points';
 import { BOTTOM_PICTURES } from './bottom-pictures';
 import { CutPlace } from './CutPlace';
@@ -196,6 +196,9 @@ export function BottomPanel({
         data-testid="curves-numbers"
       >
         <SpecRow label="Volume" value={view.volume === null ? NO_VALUE : fmtVol(view.volume)} />
+        {view.foam?.inside && (
+          <SpecRow label="Thinnest foam" value={fmtLen(view.foam.inside.left, units)} />
+        )}
       </div>
       <FineTune reveal={of === null ? null : `bottom ${of}`} onOpen={onFine}>
         <div className="flex flex-col gap-3">
@@ -268,6 +271,10 @@ export function BottomPanel({
           </section>
           <section aria-label="Thin foam" className="flex flex-col gap-2">
             <h4 className="text-sm font-medium">Thin foam</h4>
+            <p className="text-xs text-muted-foreground">
+              What is left between the deck and a concave or vee. The warning leaves out the rails,
+              where every board is thin.
+            </p>
             <Length
               name="Warn under"
               value={limits.warn}

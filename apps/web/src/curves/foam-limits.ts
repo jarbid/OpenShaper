@@ -49,5 +49,7 @@ export function tooThin(
   if (!foam || foam.all.left >= stop || foam.all.left >= (before?.all.left ?? Infinity))
     return null;
   const { left, x } = foam.all;
-  return `It would leave ${left.toFixed(2)} cm of foam ${x.toFixed(1)} cm from the tail, and the least is ${stop} cm.`;
+  // down, so that it never reads as the limit itself
+  const least = (Math.floor(100 * left) / 100).toFixed(2);
+  return `Too thin: ${least} cm of foam would be left ${x.toFixed(1)} cm from the tail, and the least is ${stop} cm.`;
 }

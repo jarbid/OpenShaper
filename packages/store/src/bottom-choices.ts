@@ -32,7 +32,7 @@ export const BOTTOM_CHOICES: readonly BottomChoice[] = [
   {
     id: 'single-double-vee',
     label: 'Single to double, vee tail',
-    note: 'The same, with a short vee behind the fins to help it roll from rail to rail.',
+    note: 'A single concave that splits in two, with a short vee behind the fins to help it roll from rail to rail.',
   },
   {
     id: 'single-vee',

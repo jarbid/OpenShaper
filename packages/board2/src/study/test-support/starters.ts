@@ -65,7 +65,10 @@ export interface Sizes {
   readonly name: string;
   readonly length: number;
   readonly width: number;
+  /** In the middle, as a calliper reads it on the finished board. */
   readonly thickness: number;
+  /** How much of a concave is under the middle, cm: the deck is drawn that much higher. */
+  readonly hollow?: number;
   readonly outline: Rail;
   /** The lowest place and the ends over it, cm (9, 13). */
   readonly rocker: Bow;
@@ -276,9 +279,9 @@ function outlineOf({ outline: r, length, width }: Sizes): OutlineCurve {
 }
 
 export function draw(s: Sizes): CurvesBoard {
-  const { length, thickness } = s;
+  const { length, thickness, hollow = 0 } = s;
   const [low, gone] = [bowOf(s.rocker), bowOf(s.foil)];
-  const thick = (at: number): number => thickness * (1 - gone(at));
+  const thick = (at: number): number => (thickness + hollow) * (1 - gone(at));
   const [rocker, deck] = pointsOf([low, (at) => low(at) + thick(at)], s.rocker.middle);
   /** A line that says the same from tail to nose. */
   const line = (share: number, value: number): CrossLine => ({
@@ -312,6 +315,9 @@ export function draw(s: Sizes): CurvesBoard {
 const FLAT_DECK = [0.03, 0.14, 0.28] as const;
 const MEDIUM_DECK = [0.07, 0.22, 0.4] as const;
 
+/** The usual single concave (6), cm. */
+const SINGLE = 0.3;
+
 const RAIL_6040 = [
   [1.2, 0.55, 0.2, 0.6, 0.35],
   [1.8, 0.52, 0.4, 0.55, 0.37],
@@ -341,6 +347,7 @@ export const DRAWN: readonly Sizes[] = [
     length: 71 * INCH,
     width: 19.25 * INCH,
     thickness: 2.4375 * INCH,
+    hollow: SINGLE,
     outline: {
       widest: 0.503,
       bend: 3,
@@ -360,6 +367,7 @@ export const DRAWN: readonly Sizes[] = [
     length: 84 * INCH,
     width: 21.25 * INCH,
     thickness: 2.6875 * INCH,
+    hollow: SINGLE,
     outline: {
       widest: 0.52,
       bend: 2,
@@ -400,6 +408,7 @@ export const DRAWN: readonly Sizes[] = [
     length: 108 * INCH,
     width: 22.5 * INCH,
     thickness: 3 * INCH,
+    hollow: SINGLE,
     outline: {
       widest: 0.514,
       bend: 1.75,
@@ -447,6 +456,7 @@ export const DRAWN: readonly Sizes[] = [
     length: 68 * INCH,
     width: 20.5 * INCH,
     thickness: 2.5 * INCH,
+    hollow: SINGLE,
     outline: {
       widest: 0.522,
       bend: 2,

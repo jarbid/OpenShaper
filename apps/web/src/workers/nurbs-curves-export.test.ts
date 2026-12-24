@@ -2,7 +2,7 @@
 import { writeFileSync } from 'node:fs';
 import { buildCurves } from '@openshaper/board2/core';
 import { STARTERS } from '@openshaper/board2/starters';
-import { rockerRise, setFins } from '@openshaper/store/curves';
+import { rockerRise } from '@openshaper/store/curves';
 import { describe, expect, it } from 'vitest';
 import { READER } from '../curves/engine';
 import { fmtLen, lengthUnitByKey } from '../lengths';
@@ -48,8 +48,9 @@ function polylines(dxf: string) {
 }
 
 it('draws each fin’s base and box: both sides in the DXF on a layer of their own, the left half on paper', () => {
-  const plain = job('Shortboard', { kind: 'dxf' });
-  const fitted = { ...plain, board: setFins(plain.board, 'thruster') };
+  const fitted = job('Shortboard', { kind: 'dxf' });
+  const { fins: _fins, ...bare } = fitted.board;
+  const plain = { ...fitted, board: bare };
   const found = polylines(made(fitted).text).filter((p) => p.layer === 'FINS');
   // three fins in FCS II: each a base line and two closed slots
   expect(found.map((p) => p.closed)).toEqual(Array(3).fill([false, true, true]).flat());
@@ -96,8 +97,7 @@ describe.each(names)('the files of the %s', (name) => {
 });
 
 it('writes the board as a solid of its name, dated now, with a body for each fin box, and as triangles', () => {
-  const plain = job('Mini Simmons', { kind: 'step' });
-  const step = made({ ...plain, board: setFins(plain.board, 'keel-twin') });
+  const step = made(job('Mini Simmons', { kind: 'step' }));
   expect(step.file).toBe('mini-simmons.step');
   const solids = [...step.text.matchAll(/=MANIFOLD_SOLID_BREP\('([^']*)'/g)].map((m) => m[1]);
   expect(solids).toEqual([

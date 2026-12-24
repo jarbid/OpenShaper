@@ -3,6 +3,7 @@ import { curveDomain, curvePoint, isoCurve, type NurbsCurve } from '@openshaper/
 import { describe, expect, it } from 'vitest';
 import { buildCurves } from '../core/build';
 import { alongBoard, readerOf } from '../core/curve';
+import { liftOf } from '../core/heights';
 import { STARTERS } from '../starters';
 import { CURVES_BUDGET, DRAWING } from './budget';
 import { drawBoard, heightAt } from './drawing';
@@ -72,17 +73,18 @@ describe.each(boards)('the drawing of the $name', ({ board, c, drawing }) => {
     );
   });
 
-  it("runs along the stored board's deck and rocker on the stringer", () => {
-    for (const [line, points] of [
-      [deck, board.deck],
-      [bottom, board.rocker],
+  it("runs along the stored board's deck and its rocker, hollows and all, on the stringer", () => {
+    const lift = liftOf(board);
+    for (const [line, points, over] of [
+      [deck, board.deck, () => 0],
+      [bottom, board.rocker, lift],
     ] as const) {
       const read = readerOf(alongBoard(points, board.length));
       const z = new Float64Array(3);
       for (let i = 1; i < 10; i++) {
         const x = (i * board.length) / 10;
         read(x, z);
-        expect(Math.abs(heightAt(line, x) - z[0]!)).toBeLessThan(
+        expect(Math.abs(heightAt(line, x) - z[0]! - over(i / 10))).toBeLessThan(
           DRAWING.chord + CURVES_BUDGET.panel,
         );
       }

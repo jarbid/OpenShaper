@@ -7,7 +7,7 @@ import type { ReactNode } from 'react';
 export function PaneHeader({ title, children }: { title: string; children?: ReactNode }) {
   return (
     <PanelHeader className="flex min-h-14 items-center justify-between gap-3 px-2">
-      <PanelTitle>{title}</PanelTitle>
+      <PanelTitle className="shrink-0">{title}</PanelTitle>
       {children}
     </PanelHeader>
   );

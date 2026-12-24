@@ -27,9 +27,11 @@ it('says the place where a hollow leaves little, and not that a rail is thin', (
 });
 
 it('stops an edit that leaves too little, and none of a board that was as thin already', () => {
-  const stopped = 'It would leave 0.20 cm of foam 20.0 cm from the tail, and the least is 0.3 cm.';
+  const stopped =
+    'Too thin: 0.20 cm of foam would be left 20.0 cm from the tail, and the least is 0.3 cm.';
   expect(tooThin(foam(0.2, null), null, USUAL_FOAM)).toBe(stopped);
   expect(tooThin(foam(0.2, null), foam(1.4, 2), USUAL_FOAM)).toBe(stopped);
+  expect(tooThin(foam(0.299, null), null, USUAL_FOAM)).toContain('0.29 cm of foam');
   expect(tooThin(foam(0.3, null), null, USUAL_FOAM)).toBeNull();
   // made no thinner, or thicker
   expect(tooThin(foam(0.2, null), foam(0.2, null), USUAL_FOAM)).toBeNull();

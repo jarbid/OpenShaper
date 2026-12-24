@@ -43,6 +43,13 @@ const NAMES: Readonly<Record<ContourKind, string>> = {
 export const contourName = (c: Contour): string =>
   isUnderNose(c) ? 'Nose concave' : NAMES[c.kind];
 
+/** The one that is there at a place along the board, 0 to 1: of several the last, which is laid over the others. -1: none. */
+export const contourAt = (board: CurvesBoard, at: number): number =>
+  contoursIn(board).reduce(
+    (on, { places }, i) => (at >= places[0] && at <= places[3] ? i : on),
+    -1,
+  );
+
 /** It is there at its full depth to the very tail. */
 export const runsOff = ({ places }: Contour): boolean => places[1] === 0;
 
