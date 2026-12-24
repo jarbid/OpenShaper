@@ -17,7 +17,7 @@ import type { CurvesDraft, CurvesSurface } from './build';
 import type { CurvesKnots } from './knots';
 import { ACROSS } from './section';
 import { box, plank, roundTail, shortboard, swallow, winger } from './test-support/boards';
-import { centreLines } from './test-support/read';
+import { centreLines, skinOf } from './test-support/read';
 import type { CurvePoints, CurvesBoard } from './types';
 
 function built(board: CurvesBoard, held?: CurvesKnots): CurvesSurface {
@@ -79,25 +79,7 @@ describe('a stored board’s surface', () => {
   )(
     'is one closed skin on %s: every edge has two triangles, running opposite ways',
     (_, c, detail) => {
-      const m = meshClean(c, { detail });
-      const ids = new Map<string, number>();
-      const id = Array.from({ length: m.vertexCount }, (_, i) => {
-        const key = [0, 1, 2].map((q) => m.positions[3 * i + q]! || 0).join(',');
-        if (!ids.has(key)) ids.set(key, ids.size);
-        return ids.get(key)!;
-      });
-      const edges = new Map<number, number>();
-      for (let t = 0; t < m.indices.length; t += 3) {
-        const v = [0, 1, 2].map((q) => id[m.indices[t + q]!]!);
-        for (let q = 0; q < 3; q++) {
-          const [a, b] = [v[q]!, v[(q + 1) % 3]!];
-          const k = Math.min(a, b) * ids.size + Math.max(a, b);
-          edges.set(k, (edges.get(k) ?? 0) + (a < b ? 1 : -1));
-        }
-      }
-      expect([...edges.values()].every((n) => n === 0)).toBe(true);
-      // no holes through it
-      expect(ids.size - edges.size + m.indices.length / 3).toBe(2);
+      expect(skinOf(c, detail)).toEqual({ open: 0, euler: 2 });
     },
   );
 
