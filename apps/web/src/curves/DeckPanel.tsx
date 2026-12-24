@@ -12,7 +12,7 @@ import { CutPlace } from './CutPlace';
 import { READER } from './engine';
 import { Length, useEditGroup } from './panel-parts';
 import { DECK_PICTURES } from './section-pictures';
-import { thicknessAt } from './side-view';
+import { deckOverRocker, thicknessAt } from './side-view';
 import type { CurvesView } from './use-curves-surface';
 
 /** The share of the way out to the rail as it is said. */
@@ -43,7 +43,7 @@ export function DeckPanel({
   const edit = useEditGroup(store);
   const { chooseDeck, setSection } = store.getState();
   const { id, usual } = readDeck(board, READER);
-  const thick = thicknessAt(board, at);
+  const thick = deckOverRocker(board, at);
   const of = chosen?.curve === 'cut' && chosen.of.part === 'deck' ? chosen.of.line : null;
   return (
     <>
@@ -68,7 +68,8 @@ export function DeckPanel({
         <div className="flex flex-col gap-2">
           <CutPlace store={store} units={units} part="deck" at={at} onCut={onCut} />
           <h4 className="text-xs text-muted-foreground">
-            How far the deck has fallen there, from {fmtLen(thick, units)} thick in the middle:
+            How far the deck has fallen there, from {fmtLen(thicknessAt(board, at), units)} thick in
+            the middle:
           </h4>
           {board.deckLines.map(({ share }, line) => (
             <Length

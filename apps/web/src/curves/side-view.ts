@@ -12,7 +12,7 @@ import {
   type Viewport,
 } from '@openshaper/render2d/viewport';
 import { fmtLen, type LengthUnit } from '../lengths';
-import { bendCurve, lowestOf, readCurve } from './engine';
+import { bendCurve, lowestOf, readCurve, READER } from './engine';
 import {
   INK,
   TOOTH,
@@ -103,10 +103,14 @@ export function lineAt(
   return off(curve) <= reach ? { curve, at: share } : null;
 }
 
-/** How thick the board is along the stringer at a place, cm. */
-export function thicknessAt({ rocker, deck, length }: CurvesBoard, at: number): number {
+/** How high the deck is over the rocker at a place, cm: what the deck's fall towards the rails is a share of. */
+export function deckOverRocker({ rocker, deck, length }: CurvesBoard, at: number): number {
   return readCurve(deck, length)(at) - readCurve(rocker, length)(at);
 }
+
+/** How thick the board is along the stringer at a place, cm, as a calliper reads it: less by the hollow of a concave. */
+export const thicknessAt = (board: CurvesBoard, at: number): number =>
+  deckOverRocker(board, at) - READER.lift(board)(at);
 
 /** What a chosen point says of the board, cm: the rocker there over the board's lowest point, or its thickness there. */
 export function pointValue(board: CurvesBoard, { curve, i }: SidePoint): number {

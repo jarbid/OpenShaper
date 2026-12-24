@@ -1,16 +1,24 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import type { CurvesBoard } from '@openshaper/board2/core';
 import { fitToBounds, worldToScreen } from '@openshaper/render2d/viewport';
-import { createCurvesStore, placesOf, sectionValue, setTail } from '@openshaper/store/curves';
+import {
+  createCurvesStore,
+  placesOf,
+  sectionValue,
+  setBottom,
+  setContourDepth,
+  setTail,
+} from '@openshaper/store/curves';
 import { describe, expect, it } from 'vitest';
 import { lengthUnitByKey } from '../lengths';
 import { createDraw } from '../workers/nurbs-curves';
-import { movePoint, placeOf, samePoint, type CutPoint } from './board-points';
+import { movePoint, placeOf, samePoint, stepOn, type CutPoint } from './board-points';
 import { READER, STARTERS } from './engine';
 import { parseApex } from './RailsPanel';
 import {
   apexText,
   cutBounds,
+  cutFrame,
   cutPointAt,
   cutPoints,
   drawCut,
@@ -18,10 +26,12 @@ import {
   holdCut,
   pointNote,
   slideCut,
+  TALL,
   tapeOf,
   type CutPart,
 } from './section-view';
-import { thicknessAt } from './side-view';
+import { deckOverRocker } from './side-view';
+import { INK } from './paper';
 import type { CutView } from './use-curves-surface';
 
 const PARTS: readonly CutPart[] = ['deck', 'rail'];
@@ -140,14 +150,115 @@ it('slides the cut along the board and not off it, and onto a place the part has
   expect(slideCut(board, 'deck', fins! + 0.6 / length)).toBe(fins! + 0.6 / length);
 });
 
+describe('the underside', () => {
+  const flat = starter('Shortboard');
+  const hollow = setBottom(flat, 'single');
+  /** How high the bottom is over the rocker, `y` cm out; null where the rail has begun. */
+  const heightAt = ({ board, at, line, rail }: CutView, y: number): number | null => {
+    const foot = READER.read(board.rocker, board.length)(at);
+    for (let i = 1; i <= rail!.bottomEdge; i++) {
+      const [a, b] = [line[2 * i - 2]!, line[2 * i]!];
+      if (b < y) continue;
+      const share = (y - a) / (b - a);
+      return line[2 * i - 1]! + share * (line[2 * i + 1]! - line[2 * i - 1]!) - foot;
+    }
+    return null;
+  };
+
+  it.each([0.12, 0.5, 0.9])('is taken hold of on its own shape, at %s', (at) => {
+    for (const board of [flat, hollow]) {
+      const cut = cutOf(board, at);
+      const points = cutPoints(cut, 'bottom');
+      expect(points).toHaveLength(3);
+      for (const point of points) {
+        // the hollow is cut into it: its points are on the flat
+        expect(placeOf(board, point)).toEqual({ x: point.beside, y: 0 });
+        const store = createCurvesStore({ name: '', board }, READER);
+        movePoint(store.getState(), point, 0, 3);
+        const next = store.getState().board;
+        expect(sectionValue(next, point.of, at, READER)).toBeCloseTo(3 / TALL, 9);
+        const [was, is] = [cut, cutOf(next, at)].map((c) => heightAt(c, point.beside));
+        // near an end the rail reaches in past the last line
+        if (was === null || is === null)
+          expect([at, point.of]).toEqual([0.9, { part: 'bottom', line: 2 }]);
+        else expect(is! - was!).toBeCloseTo(0.3, 2);
+        expect(stepOn(point, 0.05)).toBe(0.05 * TALL);
+      }
+    }
+    expect(stepOn(cutPoints(cutOf(flat, at), 'deck')[0]!, 0.05)).toBe(0.05);
+  });
+
+  it('has nothing to take hold of over the opening of a notch', () => {
+    const board = starter('Fish');
+    const cut = cutOf(board, 2 / board.length);
+    const points = cutPoints(cut, 'bottom');
+    for (const { beside } of points) expect(beside).toBeGreaterThan(cut.line[0]!);
+    expect(points.length).toBeLessThan(3);
+  });
+
+  it('is seen at one size wherever it is cut, and further when it is deeper', () => {
+    const [one, two] = [0.1, 0.6].map((at) => cutOf(hollow, at));
+    expect(cutBounds(one!, 'bottom')).toEqual(cutBounds(two!, 'bottom'));
+    expect(cutFrame(one!, 'bottom')).toBe(cutFrame(two!, 'bottom'));
+    const deeper = (cm: number): CutView => cutOf(setContourDepth(hollow, 0, cm, READER), 0.3);
+    // by steps, not under a hand that makes it a little deeper
+    expect(cutFrame(deeper(0.4), 'bottom')).toBe(cutFrame(one!, 'bottom'));
+    const most = cutBounds(deeper(1.4), 'bottom');
+    expect(most.maxY).toBeGreaterThan(1.4 * TALL);
+    expect(cutFrame(deeper(1.4), 'bottom')).toBeGreaterThan(cutFrame(one!, 'bottom'));
+  });
+
+  it('is drawn with its own shape behind the contours, both at one scale', () => {
+    const drawn: { colour: string; path: { x: number; y: number }[] }[] = [];
+    let path: { x: number; y: number }[] = [];
+    let colour = '';
+    const ctx = new Proxy({} as CanvasRenderingContext2D, {
+      get: (_, name) =>
+        ({
+          beginPath: () => (path = []),
+          moveTo: (x: number, y: number) => path.push({ x, y }),
+          lineTo: (x: number, y: number) => path.push({ x, y }),
+          stroke: () => drawn.push({ colour, path }),
+        })[String(name)] ?? (() => undefined),
+      set: (_, name, value) => {
+        if (name === 'strokeStyle') colour = String(value);
+        return true;
+      },
+    });
+    const lines = (board: CurvesBoard, of: string) => {
+      drawn.length = 0;
+      const cut = cutOf(board, 0.4);
+      const vp = fitToBounds(cutBounds(cut, 'bottom'), 900, 250, 36);
+      const scene = { width: 900, height: 250, chosen: null, units: lengthUnitByKey('mm') };
+      drawCut(ctx, { ...scene, cut, part: 'bottom', points: [], vp, editable: true });
+      const floor = worldToScreen(vp, { x: 0, y: 0 }).y;
+      return drawn
+        .filter((d) => d.colour === of)
+        .map((d) => d.path.map((p) => (floor - p.y) / vp.scale / TALL));
+    };
+    const own = lines(hollow, INK.base);
+    expect(own).toHaveLength(2);
+    for (const line of own) for (const cm of line) expect(Math.abs(cm)).toBeLessThan(0.002);
+    const [cut] = lines(hollow, INK.line);
+    expect(cut![0]).toBeCloseTo(0.3, 2);
+    expect(cut!.at(-1)).toBeCloseTo(0, 2);
+    // without contours there is nothing behind it
+    expect(lines(flat, INK.base).flat()).toEqual([]);
+  });
+});
+
 it('says where a point is as a shaper would', () => {
   const board = starter('Shortboard');
   const cut = cutOf(board, 0.5);
   const mm = lengthUnitByKey('mm');
   const [deck, rail] = PARTS.map((part) => cutPoints(cut, part).map((p) => pointNote(cut, p, mm)));
   const fall = sectionValue(board, { part: 'deck', line: 2 }, 0.5, READER);
-  expect(deck![2]).toBe(`${(10 * fall * thicknessAt(board, 0.5)).toFixed(1)} mm under the middle`);
+  expect(deck![2]).toBe(
+    `${(10 * fall * deckOverRocker(board, 0.5)).toFixed(1)} mm under the middle`,
+  );
   expect(rail).toEqual(['Rail on the deck 22.0 mm', 'Widest point 60/40', 'Tuck 12.0 mm']);
+  const [first] = cutPoints(cut, 'bottom');
+  expect(pointNote(cut, first!, mm)).toBe('0.0 mm under the middle');
 });
 
 it('reads and writes a widest point as 60/40', () => {

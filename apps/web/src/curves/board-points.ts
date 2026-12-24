@@ -68,6 +68,10 @@ export function placeOf(
   return { x: at * board.length, y };
 }
 
+/** How far on a point's drawing a step of so many cm is: heights under the board are drawn larger. */
+export const stepOn = (point: BoardPoint, cm: number): number =>
+  point.curve === 'cut' && point.of.part === 'bottom' ? cm * point.per : cm;
+
 export function movePoint(s: CurvesState, point: BoardPoint, x: number, y: number): void {
   if (point.curve === 'cut') {
     const { of, at, way, from, per } = point;
