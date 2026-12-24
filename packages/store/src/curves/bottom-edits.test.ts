@@ -6,6 +6,7 @@ import {
   addContour,
   BOTTOM_CHOICES,
   contourDepth,
+  contourAt,
   contourName,
   contoursIn,
   createCurvesStore,
@@ -54,6 +55,14 @@ describe('a usual bottom', () => {
     expect(readBottom(belly, reader)).toEqual({ id: null, usual: false });
     expect(setBottom(belly, 'flat')).toEqual(board);
     expect(setBottom(belly, 'vee').bottomLines).toEqual(board.bottomLines);
+  });
+
+  it('has the last of its contours that is at a place, or none', () => {
+    const both = setBottom(board, 'single-double');
+    const [one, two] = contoursIn(both).map((c) => c.places);
+    expect(contourAt(both, two![3] - 0.01)).toBe(1);
+    expect(contourAt(both, (two![3] + one![3]) / 2)).toBe(0);
+    expect([contourAt(both, 1), contourAt(board, 0.5)]).toEqual([-1, -1]);
   });
 
   it('is still itself at other numbers, and says so', () => {

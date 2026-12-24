@@ -22,6 +22,7 @@ import type {
   FinBody,
   FinWarning,
   RailThere,
+  Thinnest,
 } from '@openshaper/board2/core';
 import type { PatchSeams } from '@openshaper/render3d/patches';
 import { curvatureOf, type MeshCurvature } from './nurbs-curvature';
@@ -91,6 +92,8 @@ export interface CurvesDrawn {
   readonly shape: ShapeNumbers | null;
   /** The rest of them, where the volume is. */
   readonly measured: MeasuredNumbers | null;
+  /** The least foam over its concaves and vees, of a board that was checked; null too where it has none. */
+  readonly foam: Thinnest | null;
   /** Null where none was asked for, or the board cannot be built. */
   readonly cut: CurvesCut | null;
   readonly solveMs: number;
@@ -99,7 +102,7 @@ export interface CurvesDrawn {
 
 const PATCHES = patchTable(CLEAN_FACE);
 /** An answer with nothing drawn or measured: the page keeps what it has. */
-const NONE = { mesh: null, fins: null, volume: null, shape: null, measured: null };
+const NONE = { mesh: null, fins: null, volume: null, shape: null, measured: null, foam: null };
 
 function finsOn(c: CurvesDraft): CurvesFins {
   const { fins, warnings } = standFins(c);
@@ -169,10 +172,12 @@ export function createDraw(): (step: CurvesStep) => CurvesDrawn {
       ? measuredNumbers(built.value, done ? undefined : DRAG_DISPLAY)
       : null;
     const volume = measured?.volume ?? null;
+    const foam = built?.ok ? built.value.report.foam : null;
     const line = cut(c);
     const fins = finsOn(c);
     const meshMs = performance.now() - t1;
-    return { mesh, fins, refused: null, volume, shape, measured, cut: line, solveMs, meshMs };
+    const refused = null;
+    return { mesh, fins, refused, volume, shape, measured, foam, cut: line, solveMs, meshMs };
   };
 }
 

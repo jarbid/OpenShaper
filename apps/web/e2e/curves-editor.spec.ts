@@ -199,6 +199,42 @@ test.describe('the editors of the new engine', () => {
     expect(errors).toEqual([]);
   });
 
+  test('cuts a usual concave into the bottom, and moves its end by its handle', async ({
+    page,
+  }) => {
+    const errors = trackErrors(page);
+    await page.addInitScript(() => localStorage.setItem('bs.consent', 'rejected'));
+    await page.goto('/app?engine=curves');
+    await drawn(page);
+    const board = page.getByTestId('curves-3d');
+    const deck = await board.screenshot();
+    await page.getByRole('button', { name: 'Bottom', exact: true }).click();
+    // the board turns over
+    await expect.poll(async () => (await board.screenshot()).equals(deck)).toBe(false);
+    await page.getByTestId('curves-bottom-single').click();
+    await expect(numbers(page)).toContainText(/Thinnest foam\d\d\.\d mm/);
+    await expect(page.getByTestId('cut-size')).toContainText('59.0 mm thick. Heights are drawn 10');
+
+    const card = page.getByTestId('curves-contour-0');
+    const handle = page.getByTestId('contour-tail');
+    const out = card.getByRole('button', { name: 'Fades out' });
+    await expect(out).toHaveAttribute('aria-pressed', 'false');
+    // pulled in from the tail it fades out there
+    const plan = (await page.getByTestId('cut-plan').boundingBox())!;
+    const end = (await handle.boundingBox())!;
+    const [x, y] = [end.x + end.width / 2, end.y + end.height / 2];
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await page.mouse.move(x, y - (20 / 180.34) * (plan.height - 28), { steps: 8 });
+    await page.mouse.up();
+    await expect(handle).toHaveAttribute('aria-valuenow', /^(19|2[01])/);
+    await expect(out).toHaveAttribute('aria-pressed', 'true');
+    await page.keyboard.press('ControlOrMeta+z');
+    await expect(out).toHaveAttribute('aria-pressed', 'false');
+    await expect(page.getByTestId('curves-refusal')).toHaveText('');
+    expect(errors).toEqual([]);
+  });
+
   test('leaves the board of the normal editor as it was', async ({ page }) => {
     await page.goto('/app');
     await editorReady(page);

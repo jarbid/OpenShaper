@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cubeDirection, otherSide } from './view-directions';
+import { cubeDirection, otherSide, toSee, type Direction } from './view-directions';
 
 describe('the view cube', () => {
   it('looks from a face, an edge and a corner by where on it was clicked', () => {
@@ -31,5 +31,18 @@ describe('the view cube', () => {
     expect(otherSide(from).map((c) => c * 13)).toEqual(
       [-3, -4, 12].map((c) => expect.closeTo(c, 9)),
     );
+  });
+
+  it('turns the board over for a side only where that side is behind it', () => {
+    const [above, below]: Direction[] = [
+      [-3, -4, 12],
+      [-3, -4, -12],
+    ];
+    expect(toSee('bottom', above!)).toEqual(otherSide(above!));
+    expect(toSee('deck', below!)).toEqual(otherSide(below!));
+    expect([toSee('deck', above!), toSee('bottom', below!)]).toEqual([null, null]);
+    // from the rail, a little over the water line or under it
+    for (const z of [2, -2])
+      for (const side of ['deck', 'bottom'] as const) expect(toSee(side, [-3, -8, z])).toBeNull();
   });
 });

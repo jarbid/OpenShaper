@@ -31,7 +31,7 @@ import { PatchSurface } from './PatchSurface';
 import type { PatchPick, PatchSelection, RailZones } from './patches';
 import type { BoardSurface, SurfaceAnalysis } from './surface';
 import { surfaceGeometry } from './surface-geometry';
-import { otherSide, type Direction } from './view-directions';
+import { otherSide, toSee, type BoardSide, type Direction } from './view-directions';
 import {
   defaultCameraPosition,
   orthographicZoomForBox,
@@ -40,10 +40,14 @@ import {
 } from './view-framing';
 import { CUBE_MARGIN, ViewCube } from './ViewCube';
 
+export type { BoardSide } from './view-directions';
+
 /** What the app can ask of the view. */
 export interface SurfaceViewHandle {
   /** See the bottom from where the deck is seen, and back. */
   turnOver(): void;
+  /** See the deck or the bottom: turned over only where the other one is seen. */
+  show(side: BoardSide): void;
 }
 
 /** A strip laid on the board to mark a place on it: triangles in board coordinates, cm. */
@@ -95,13 +99,16 @@ function Camera({ box, handle }: { box: BoxSize; handle: Ref<SurfaceViewHandle> 
     orbit.update();
     invalidate();
   };
+  const lookFromOther = (other: (now: Direction) => Direction | null): void => {
+    const target = controls.current?.target;
+    if (!target) return;
+    const { x, y, z } = camera.position.clone().sub(target);
+    const to = other([x, y, z]);
+    if (to) lookFrom(to);
+  };
   useImperativeHandle(handle, () => ({
-    turnOver() {
-      const target = controls.current?.target;
-      if (!target) return;
-      const { x, y, z } = camera.position.clone().sub(target);
-      lookFrom(otherSide([x, y, z]));
-    },
+    turnOver: () => lookFromOther(otherSide),
+    show: (side) => lookFromOther((now) => toSee(side, now)),
   }));
 
   // The board fills the view until someone zooms: the zoom that is there is then theirs, and stays through every
