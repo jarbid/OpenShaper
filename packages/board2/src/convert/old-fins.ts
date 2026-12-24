@@ -16,7 +16,7 @@ export interface OldFin {
   readonly toe: number;
   readonly cant: number;
   readonly foil: Fin['foil'];
-  readonly profile: 'thruster' | 'single' | 'noserider' | 'keel';
+  readonly profile?: 'thruster' | 'single' | 'noserider' | 'keel';
 }
 
 export interface OldFinSet {
@@ -24,7 +24,7 @@ export interface OldFinSet {
   readonly fins: readonly OldFin[];
 }
 
-const BLADE: Readonly<Record<OldFin['profile'], Fin['blade']>> = {
+const BLADE: Readonly<Record<NonNullable<OldFin['profile']>, Fin['blade']>> = {
   thruster: 'side',
   single: 'single',
   noserider: 'noserider',
@@ -47,7 +47,7 @@ export function finsFrom(
       base: f.base,
       depth: f.depth,
       sweep: f.sweep,
-      blade: BLADE[f.profile],
+      blade: BLADE[f.profile ?? 'thruster'],
       foil: f.foil,
     }) as const;
   const fins: Fin[] = [
@@ -60,7 +60,7 @@ export function finsFrom(
       return {
         where: 'pair',
         at: x / length,
-        inset: half(x) - out,
+        inset: Math.max(0, half(x) - out),
         toe: f.toe,
         cant: f.cant,
         ...blade(f),

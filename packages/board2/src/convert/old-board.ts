@@ -16,11 +16,11 @@ export interface OldSection {
   /** How far out from the stringer the deck and the bottom go: there the rail starts. */
   readonly edge: Readonly<Record<PanelName, number>>;
   /**
-   * The height `y` cm out from the stringer, without the records of the bottom. Past its edge a panel runs straight on: what
-   * is beyond it is the rail.
+   * The height `y` cm out from the stringer, with the records of the bottom on it. Past its edge a panel runs straight on:
+   * what is beyond it is the rail.
    */
   height(which: PanelName, y: number): number;
-  /** The rail's five numbers there. */
+  /** The rail's five numbers there, the widest line's height counted between the heights of the two panels at the outline. */
   readonly rail: Readonly<Record<keyof RailCurves, number>>;
   /** The height its two ends aim at on the outline: a panel's own there, or one nearer the widest line where its edge is hard. */
   readonly corner: Readonly<Record<PanelName, number>>;

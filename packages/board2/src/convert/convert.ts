@@ -1,28 +1,35 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-/** An old board as the new stored board (docs/design/old-boards.md). */
+/** An old board as the new stored board, and how far that moved it (docs/design/old-boards.md). */
 import { CONVERSION_BUDGET } from '../clean/budget';
-import { alongBoard } from '../core/curve';
-import { contoursOf, liftOf } from '../core/heights';
+import { CLEAN_FACE, measureClean, meshClean } from '../clean';
+import { buildCurves } from '../core/build';
+import { alongBoard, readerOf } from '../core/curve';
+import { contoursOf, heightsOf, liftOf } from '../core/heights';
+import type { PanelName } from '../core/heights';
 import { lineWidthOf } from '../core/line-width';
 import { planOf } from '../core/outline';
+import { Refused } from '../core/refuse';
+import { narrowed } from '../core/room';
 import type { CurvesBoard } from '../core/types';
 import { pointsFor, readAlong, readAt } from './along';
+import type { Along } from './along';
+import { apart, leftHalf, volumeOf } from './apart';
 import { contoursIn } from './bottom';
 import { edgesOf } from './edges';
 import { linesFor } from './lines';
 import type { OldBoard } from './old-board';
 import { outlineOf } from './plan';
 import { railCurvesOf } from './rail';
+import type { ConversionReport, Part } from './report';
 
-export function boardFrom(old: OldBoard): CurvesBoard {
-  const along = readAlong(old);
+function boardFrom(old: OldBoard, along: Along): CurvesBoard {
   const { length, sections, at } = along;
   const outline = outlineOf(old);
   const read = lineWidthOf(planOf(outline, length).rails);
   const w = new Float64Array(2);
   const width = Array.from(at, (t) => (read(t * length, w), w[0]!));
-  const drawn = contoursIn(along, width);
-  const lift = liftOf({ contours: drawn, length });
+  const contours = [...contoursIn(along, width, old.contours), ...old.contours];
+  const lift = liftOf({ contours, length });
   // the rocker is the line that a hollow is cut above
   const low = sections.map((s, i) => s.height('bottom', 0) - lift(at[i]!));
   const top = sections.map((s) => s.height('deck', 0));
@@ -30,9 +37,8 @@ export function boardFrom(old: OldBoard): CurvesBoard {
     Math.max(...[low, top].flatMap((v, k) => v.map((z, i) => Math.abs(z - now[k]![i]!)))),
   );
   const [lowNow, topNow] = [rocker, deck].map((points) => readAt(at, alongBoard(points!, 1)));
-  const cut = contoursOf(drawn, length);
+  const cut = contoursOf(contours, length);
   const c = new Float64Array(3);
-  const contours = [...drawn, ...old.contours];
   const { edges, sections: beside } = edgesOf(old, along);
   return {
     model: 'curves',
@@ -61,5 +67,106 @@ export function boardFrom(old: OldBoard): CurvesBoard {
     rail: railCurvesOf({ ...along, sections: beside }, edges),
     edges,
     ...(old.fins && { fins: old.fins }),
+  };
+}
+
+/** Places across the bottom at which its shape is compared. */
+const ACROSS = 20;
+
+/**
+ * The most the bottom's own shape is off, as far out as neither of the two has its rail, and how thick they are, over their
+ * hollows.
+ */
+function shapesOf(
+  { at, sections, length }: Along,
+  board: CurvesBoard,
+): Pick<ConversionReport, 'bottom' | 'thickness'> {
+  const width = lineWidthOf(planOf(board.outline, length).rails);
+  const heights = heightsOf(board, width);
+  const tuck = readerOf(alongBoard(board.rail.tuck, length));
+  const d = new Float64Array(3);
+  const now = (which: PanelName, x: number, y: number): number => (heights[which](x, y, d), d[0]!);
+  let [bottom, before, after] = [{ cm: 0, x: 0 }, 0, 0];
+  sections.forEach(({ edge, height }, i) => {
+    const x = at[i]! * length;
+    // how far each place of the bottom is over the stringer, on the one and on the other
+    const [was, is] = [height('bottom', 0), now('bottom', x, 0)];
+    before = Math.max(before, height('deck', 0) - was);
+    after = Math.max(after, now('deck', x, 0) - is);
+    const wide = (width(x, d), d[0]!);
+    const rail = narrowed((tuck(x, d), d[0]!), wide);
+    const out = Math.min(edge.bottom, wide - rail);
+    for (let k = 1; k <= ACROSS; k++) {
+      const y = (k / ACROSS) * out;
+      const cm = Math.abs(now('bottom', x, y) - is - (height('bottom', y) - was));
+      if (cm > bottom.cm) bottom = { cm, x };
+    }
+  });
+  return { bottom, thickness: { before, after } };
+}
+
+/** All the points of a board's curves; those of the lines and of the rail are one for each of their places. */
+const pointsOf = ({
+  outline,
+  rocker,
+  deckLines,
+  bottomLines,
+  rail,
+  contours,
+}: CurvesBoard): number =>
+  outline.points.length +
+  rocker.length +
+  deckLines[0]!.points.length +
+  bottomLines[0]!.points.length +
+  rail.band.length +
+  (contours ?? []).reduce((sum, c) => sum + c.depth.length, 0);
+
+export type Converted =
+  | { readonly ok: true; readonly board: CurvesBoard; readonly report: ConversionReport }
+  | { readonly ok: false; readonly message: string };
+
+export function convert(old: OldBoard): Converted {
+  const along = readAlong(old);
+  let board: CurvesBoard;
+  try {
+    board = boardFrom(old, along);
+  } catch (e) {
+    if (e instanceof Refused) return { ok: false, message: e.message };
+    throw e;
+  }
+  const built = buildCurves(board);
+  if (!built.ok) {
+    if (built.code !== 'fins') return { ok: false, message: built.message };
+    // a fin that no board can have is no reason to keep a board shut
+    const { fins: _, ...bare } = old;
+    return convert({ ...bare, leftOut: [...old.leftOut, 'the fins'] });
+  }
+  const mesh = meshClean(built.value, {});
+  const part = (p: number): Part =>
+    mesh.face[p] === CLEAN_FACE.deck
+      ? 'deck'
+      : mesh.face[p] === CLEAN_FACE.bottom
+        ? 'bottom'
+        : 'rail';
+  const was = old.surface();
+  const { most, typical } = apart(leftHalf(mesh, part), was);
+  const { bottom, thickness } = shapesOf(along, board);
+  const { maxDeviation, typicalDeviation } = CONVERSION_BUDGET;
+  return {
+    ok: true,
+    board,
+    report: {
+      most,
+      typical,
+      bottom,
+      thickness,
+      litres: { before: volumeOf(was) / 1000, after: measureClean(built.value).volume / 1000 },
+      leftOut: old.leftOut,
+      flagged: [
+        ...(most.cm > maxDeviation || typical > typicalDeviation ? ['board' as const] : []),
+        ...(bottom.cm > CONVERSION_BUDGET.bottom ? ['bottom' as const] : []),
+      ],
+      points: pointsOf(board),
+    },
   };
 }

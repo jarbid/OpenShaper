@@ -16,7 +16,8 @@ function hardOf(s: OldSection, seam: PanelName): number {
   const smooth = quartersOf(s)(seam, s.rail);
   const angleTo = (z: number): number => Math.atan((z - smooth.edge) / smooth.width);
   const own = angleTo(smooth.corner);
-  return Math.min(1, (angleTo(s.corner[seam]) - own) / (angleTo(hardened(smooth, 1).corner) - own));
+  const hard = (angleTo(s.corner[seam]) - own) / (angleTo(hardened(smooth, 1).corner) - own);
+  return Math.min(1, Math.max(0, hard));
 }
 
 /** Where a tail edge that follows the fins fades and ends, as the editor has it, or null where there is no pair of them. */
@@ -32,11 +33,12 @@ export function edgesOf(
   old: OldBoard,
   { at, sections, length }: Along,
 ): { readonly edges: readonly HardEdge[]; readonly sections: readonly OldSection[] } {
+  const inside = sections.flatMap((s, i) => (at[i]! > 0 && at[i]! < 1 ? [{ s, t: at[i]! }] : []));
   const edges: HardEdge[] = old.edges.map(({ seam, places }) => {
     const [, full, fades] = places;
-    const hard = sections.flatMap((s, i) =>
-      at[i]! > 0 && at[i]! < 1 && at[i]! >= full && at[i]! <= fades ? [hardOf(s, seam)] : [],
-    );
+    const off = (t: number): number => Math.max(full - t, t - fades, 0);
+    const least = Math.min(...inside.map(({ t }) => off(t)));
+    const hard = inside.flatMap(({ s, t }) => (off(t) === least ? [hardOf(s, seam)] : []));
     const middle = (Math.min(...hard) + Math.max(...hard)) / 2;
     return { seam, hard: Number(middle.toFixed(2)), places };
   });

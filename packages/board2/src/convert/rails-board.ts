@@ -3,23 +3,25 @@
  * A board of the older editor, read for the conversion (old-board.ts): its curves, rail keys and records as they are stored,
  * and the surface the older engine makes of them.
  */
-import { CONVERSION } from '../clean/budget';
+import { CURVES_LIMITS } from '../clean/budget';
 import { sectionOf } from '../clean/source';
 import type { PanelName } from '../core/heights';
 import { narrowed } from '../core/room';
-import type { Contour, Places } from '../core/types';
+import type { Places } from '../core/types';
+import { RAIL_LIMITS } from '../defaults';
 import { TRIM } from '../params';
 import type { RailKey, RailsBoard } from '../trim/board';
 import { railsAlong } from '../trim/keys';
 import { buildRails, meshRails } from '../trim/native';
 import { FACE } from '../trim/solid';
-import type { BottomFeature } from '../types';
 import { leftHalf } from './apart';
-import type { Part } from './apart';
 import { comesIn, cornersOf, isSquare, piecesOf, setsOut } from './chain-pieces';
 import type { OldBoard } from './old-board';
 import { finsFrom } from './old-fins';
 import type { OldFinSet } from './old-fins';
+import { contourOf, isRecord, reliefOf } from './records';
+import type { Relief } from './records';
+import type { Part } from './report';
 
 /** The left side of a board without its channels, mirrored: what is converted, and what it is measured against. */
 function leftOf(board: RailsBoard): RailsBoard {
@@ -31,60 +33,30 @@ function leftOf(board: RailsBoard): RailsBoard {
     corners: { nose: corners.nose, tail: corners.tail, plus: corners.plus },
     rails: { plus: rails.plus },
     stations: stations.map(({ id, x, plus }) => ({ id, x, plus })),
-    features: features.filter((f) => f.enabled && f.kind !== 'channels'),
+    features: features.filter(isRecord),
   };
-}
-
-/**
- * A record of the bottom as a contour. The older shapes across are other formulas, nearly the new ones at these widths. The
- * depth is the deepest of its keys', from the first that has it to the last.
- */
-function contourOf(f: BottomFeature, length: number): Contour[] {
-  if (f.kind === 'channels') return [];
-  const keys = f.depth.keys;
-  const deepest = Math.max(...keys.map((k) => k.value));
-  if (!(deepest > 0)) return [];
-  const full = keys.filter((k) => k.value === deepest);
-  const [start, from, to, end] = [keys[0]!, full[0]!, full.at(-1)!, keys.at(-1)!];
-  const places: Places = [start.s / length, from.s / length, to.s / length, end.s / length];
-  const common = {
-    depth: [
-      [0, deepest],
-      [1, deepest],
-    ],
-    places,
-  } as const;
-  const { keel, wide } = CONVERSION.records;
-  if (f.kind === 'vee') return [{ kind: 'vee', keel: keel * f.stringerRadius, ...common }];
-  if (f.layout === 'single') return [{ kind: 'concave', out: wide * f.width, ...common }];
-  const middle = Math.max(f.centre, wide * f.width);
-  return [
-    { kind: 'double', from: middle - wide * f.width, to: middle + wide * f.width, ...common },
-  ];
 }
 
 /** The rail's hard edges: from the first to the last of the keys that lie together and have an angle. */
 function edgesOf(keys: readonly RailKey[], length: number): OldBoard['edges'][number][] {
+  const { fade } = CURVES_LIMITS;
   return (['bottom', 'deck'] as const).flatMap((seam) => {
-    const angle = (k: RailKey): number => k.rail[`${seam}Edge`];
     const runs: [first: number, last: number][] = [];
     keys.forEach((k, i) => {
-      if (!(angle(k) > 0)) return;
+      if (!(k.rail[`${seam}Edge`] > 0)) return;
       const run = runs.at(-1);
       if (run?.[1] === i - 1) run[1] = i;
       else runs.push([i, i]);
     });
     return runs.map(([first, last]) => {
-      const at = (i: number, end: 0 | 1): number => (keys[i] ? keys[i].x / length : end);
-      return {
-        seam,
-        places: [
-          first === 0 ? 0 : at(first - 1, 0),
-          first === 0 ? 0 : at(first, 0),
-          last === keys.length - 1 ? 1 : at(last, 1),
-          last === keys.length - 1 ? 1 : at(last + 1, 1),
-        ],
-      };
+      const [full, fades] = [keys[first]!.x, keys[last]!.x];
+      const [before, after] = [keys[first - 1], keys[last + 1]];
+      const comes = before && full > fade ? [Math.min(before.x, full - fade), full] : [0, 0];
+      const goes =
+        after && fades + fade < length
+          ? [fades, Math.max(after.x, fades + fade)]
+          : [length, length];
+      return { seam, places: [...comes, ...goes].map((x) => x / length) as unknown as Places };
     });
   });
 }
@@ -113,6 +85,8 @@ export function readRails(board: RailsBoard): OldBoard {
     ? finsFrom(board.fins as unknown as OldFinSet, length, section.width)
     : { leftOut: [] };
   const d = new Float64Array(3);
+  const records = features.filter(isRecord);
+  const lifted = reliefOf(records);
   return {
     length,
     pieces,
@@ -135,31 +109,39 @@ export function readRails(board: RailsBoard): OldBoard {
         deck: half - narrowed(rail.band, half),
         bottom: half - narrowed(rail.tuck, half),
       };
-      const on = (which: PanelName): ((y: number) => number) => {
+      const on = (which: PanelName, more: Relief): ((y: number) => number) => {
         section.panel(which, x, edge[which], d);
         const [z, slope] = [d[0]!, d[2]!];
+        const [cm, steeper] = more(edge[which]);
         return (y) =>
-          y <= edge[which] ? section.height(which, x, y) : z + slope * (y - edge[which]);
+          y <= edge[which]
+            ? section.height(which, x, y) + more(y)[0]
+            : z + cm + (slope + steeper) * (y - edge[which]);
       };
-      const heights = { deck: on('deck'), bottom: on('bottom') };
-      const [low, top] = [heights.bottom(half), heights.deck(half)];
-      const widest = low + rail.apex * (top - low);
+      const none: Relief = () => [0, 0];
+      const [deck, bare] = [on('deck', none), on('bottom', none)];
+      const bottom = on('bottom', lifted(x, half));
+      // the records lift the bottom but not the widest line, as far as a rail can have it so low
+      const [top, low, was] = [deck(half), bottom(half), bare(half)];
+      const [least, most] = RAIL_LIMITS.apex;
+      const apex = (was + rail.apex * (top - was) - low) / (top - low);
+      const held = top > low ? Math.min(most, Math.max(least, apex)) : rail.apex;
+      const widest = low + held * (top - low);
       // an edge raises the corner by its angle over the rail's width, but not past the widest line
       const by = (angle: number, which: PanelName): number =>
         Math.tan((angle * Math.PI) / 180) * (half - edge[which]);
-      const corner = {
-        deck: Math.max(top - by(along.deckEdge(x), 'deck'), widest),
-        bottom: Math.min(low + by(along.bottomEdge(x), 'bottom'), widest),
-      };
       return {
         half,
         edge,
-        rail,
-        corner,
-        height: (which, y) => heights[which](y),
+        height: (which, y) => (which === 'deck' ? deck : bottom)(y),
+        rail: { ...rail, apex: held },
+        corner: {
+          deck: Math.max(top - by(along.deckEdge(x), 'deck'), widest),
+          bottom: Math.min(low + by(along.bottomEdge(x), 'bottom'), widest),
+        },
       };
     },
-    contours: features.flatMap((f) => contourOf(f, length)),
+    contours: records.flatMap((f) => contourOf(f, length)),
     edges: edgesOf(rails.plus, length),
     ...(fins.set && { fins: fins.set }),
     leftOut: [...leftOutOf(board), ...fins.leftOut],

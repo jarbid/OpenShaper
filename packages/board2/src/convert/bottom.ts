@@ -19,7 +19,7 @@ const { kept, spare, keels, outs, double, runs, levels, comes, most } = CONVERSI
 const COMPARED = 10;
 const [INNER, OUTER] = [3, 8] as const;
 
-type Shape =
+export type Shape =
   | { readonly kind: 'vee'; readonly keel: number }
   | { readonly kind: 'concave'; readonly out: number }
   | { readonly kind: 'double'; readonly from: number; readonly to: number };
@@ -126,7 +126,7 @@ function comesIn(
 }
 
 /** One contour as deep as `depth` says along the board, from the fewest points. */
-function contourOn(
+export function contourOn(
   shape: Shape,
   depth: readonly Depth[],
   at: readonly number[],
@@ -183,10 +183,14 @@ function contourOn(
   return best!.contour;
 }
 
-/** The contours drawn into the sections of an old board. `width`: the new board's line width at the places of `along`. */
+/**
+ * The contours drawn into the sections of an old board, besides those it has as `records`. `width`: the new board's line width
+ * at the places of `along`.
+ */
 export function contoursIn(
   { sections, share, at: all, length }: Along,
   width: ArrayLike<number>,
+  records: readonly Contour[],
 ): Contour[] {
   // in a tip there is no bottom to speak of
   const inside = Array.from(all, (_, i) => i).filter(
@@ -195,13 +199,19 @@ export function contoursIn(
       Math.min(all[i]!, 1 - all[i]!) * length >= CONVERSION.room,
   );
   const at = inside.map((i) => all[i]!);
+  const known = contoursOf(records, length);
+  const d = new Float64Array(3);
   const bottom = inside.map((i): Rise => {
     const { edge, height } = sections[i]!;
     const out = Array.from({ length: COMPARED }, (_, k) => ((k + 1) / COMPARED) * edge.bottom);
-    const middle = height('bottom', 0);
+    const drawn = (y: number): number => (
+      known(all[i]! * length, y / width[i]!, d),
+      height('bottom', y) - d[0]!
+    );
+    const middle = drawn(0);
     return {
       g: out.map((y) => y / width[i]!),
-      cm: out.map((y) => height('bottom', y) - middle),
+      cm: out.map((y) => drawn(y) - middle),
       area: share[i]! * edge.bottom,
     };
   });

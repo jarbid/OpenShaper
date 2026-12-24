@@ -5,8 +5,7 @@
  */
 import { CONVERSION } from '../clean/budget';
 import { triangleIndex } from './distance';
-
-export type Part = 'deck' | 'bottom' | 'rail';
+import type { ConversionReport, Part } from './report';
 
 /** The left half of a board's surface: triangles, which part each point is on, and the area each stands for. */
 export interface Half {
@@ -68,11 +67,8 @@ export function volumeOf({ positions: p, indices }: Half): number {
   return Math.abs(2 * sum);
 }
 
-/** How far one is from the other, cm: the most, where that is, and what 95% of the area is within. */
-export interface Apart {
-  readonly most: { readonly cm: number; readonly x: number; readonly part: Part };
-  readonly typical: number;
-}
+/** How far one is from the other. */
+type Apart = Pick<ConversionReport, 'most' | 'typical'>;
 
 function from(a: Half, b: Half): Apart {
   const { cell, reach, places } = CONVERSION.measure;
