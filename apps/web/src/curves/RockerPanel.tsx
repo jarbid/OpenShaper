@@ -15,32 +15,16 @@ import {
   type CurvesStore,
 } from '@openshaper/store/curves';
 import { Button, cn } from '@openshaper/ui';
-import { useMemo } from 'react';
 import { useStore } from 'zustand';
 import { FineTune } from '../components/fine-tune';
-import { NumField, type EditGroup } from '../components/num-field';
 import { PickList } from '../components/pick-list';
-import {
-  cmToUnitNumber,
-  fineLengthStep,
-  fmtLen,
-  fmtVol,
-  NO_VALUE,
-  parseLen,
-  unitDecimals,
-  unitSuffix,
-  type LengthUnit,
-} from '../lengths';
-import { NUDGE } from '../shortcut-keys';
+import { fmtLen, fmtVol, NO_VALUE, type LengthUnit } from '../lengths';
 import { SpecRow } from '../components/spec-row';
 import { READER } from './engine';
+import { CombSwitch, Length, useEditGroup } from './panel-parts';
 import { ROCKER_PICTURES } from './rocker-pictures';
 import { isInner, pointValue, rockerIndex, type SideCurve, type SidePoint } from './side-view';
 import type { CurvesView } from './use-curves-surface';
-
-/** One arrow key's step, cm: the display unit's fine step, or `NUDGE.shiftFactor` of them. */
-export const nudgeStep = (units: LengthUnit, big: boolean): number =>
-  (fineLengthStep(units) * (big ? NUDGE.shiftFactor : 1)) / cmToUnitNumber(1, units);
 
 const TITLES: Readonly<Record<BoardEnd, string>> = { nose: 'Nose rocker', tail: 'Tail rocker' };
 
@@ -66,36 +50,6 @@ function RockerList({ store, end }: { store: CurvesStore; end: BoardEnd }) {
   );
 }
 
-/** A length with its name before it, to type or to step with the arrow keys. */
-function Length({
-  name,
-  value,
-  units,
-  edit,
-  onSet,
-}: {
-  name: string;
-  value: number;
-  units: LengthUnit;
-  edit: EditGroup;
-  onSet: (cm: number) => void;
-}) {
-  return (
-    <div className="flex items-center justify-between gap-2 text-sm">
-      <span>{name}</span>
-      <NumField
-        label={name}
-        shown={cmToUnitNumber(value, units).toFixed(unitDecimals(units))}
-        parse={(t) => parseLen(t, units)}
-        suffix={unitSuffix(units)}
-        edit={edit}
-        onCommit={onSet}
-        onStep={(dir, big) => onSet(value + dir * nudgeStep(units, big))}
-      />
-    </div>
-  );
-}
-
 export function RockerPanel({
   store,
   view,
@@ -117,13 +71,7 @@ export function RockerPanel({
 }) {
   const board = useStore(store, (s) => s.board);
   const editing = useStore(store, (s) => s.editing);
-  const edit = useMemo<EditGroup>(
-    () => ({
-      begin: () => store.getState().beginEdit(),
-      end: () => store.getState().editing && store.getState().endEdit(),
-    }),
-    [store],
-  );
+  const edit = useEditGroup(store);
   const { length } = board;
   const { setRocker, setThickness, setPointRise, moveDeck, moveRocker } = store.getState();
   const point = chosen && board[chosen.curve][chosen.i];
@@ -206,22 +154,11 @@ export function RockerPanel({
           >
             Add a point
           </Button>
-          <label className="flex items-center gap-2 text-sm pointer-coarse:min-h-11">
-            <input
-              type="checkbox"
-              checked={comb}
-              onChange={(e) => onComb(e.target.checked)}
-              className="accent-[var(--primary)]"
-            />
-            Show how the curve bends
-          </label>
-          {comb && (
-            <p className="text-xs text-muted-foreground">
-              Longer teeth, tighter bend. On a smooth curve their ends make a smooth line; a bump or
-              a dip in it is a bump or a flat in the board. Choose a point on the deck to see the
-              deck’s.
-            </p>
-          )}
+          <CombSwitch
+            on={comb}
+            onChange={onComb}
+            more="Choose a point on the deck to see the deck’s."
+          />
         </div>
       </FineTune>
     </>

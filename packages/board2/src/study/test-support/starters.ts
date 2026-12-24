@@ -182,11 +182,16 @@ function outlineOf({ outline: { parts, points }, length, width }: Sizes): Outlin
       const [x, y] = rail(t);
       return { at: round(x / length, 4), out: round(y, 2) };
     });
+  // the widest place has a point of its own: it is the one a shaper takes hold of first
+  const middle = dense.reduce((a, p, i) => (p[1] > dense[a]![1] ? i : a), 0);
   const best = through(
-    fewest((places) => {
-      const now = EVEN.map(curve(through(places).map((p) => [p.at * length, p.out])));
-      return Math.max(...all.map((p) => distanceTo(now, p)));
-    }),
+    fewest(
+      (places) => {
+        const now = EVEN.map(curve(through(places).map((p) => [p.at * length, p.out])));
+        return Math.max(...all.map((p) => distanceTo(now, p)));
+      },
+      round(share[middle]!, 4),
+    ),
   );
   return { parts, points: [...stored.slice(0, from), ...best, ...stored.slice(to + 1)] };
 }
@@ -250,10 +255,10 @@ const RAIL_5050 = [
 
 const SHORT_NOSE: readonly P[] = [
   [0.5, 1],
-  [0.7, 0.9],
-  [0.8333, 0.67],
-  [0.94, 0.33],
-  [1, 0.02, 0.6],
+  [0.7, 0.895],
+  [0.8333, 0.66],
+  [0.94, 0.322],
+  [1, 0.019, 0.6],
   [1, 0],
 ];
 const short = {
@@ -273,7 +278,7 @@ export const DRAWN: readonly Sizes[] = [
     ...short,
     outline: plan(
       ['tail', 'rail', 'nose'],
-      [[0, 0], [0, 0.32, 3], [0.07, 0.57], [0.1667, 0.76], [0.32, 0.93], ...SHORT_NOSE],
+      [[0, 0], [0, 0.292, 3], [0.07, 0.533], [0.1667, 0.73], [0.32, 0.919], ...SHORT_NOSE],
     ),
   },
   {
@@ -285,16 +290,16 @@ export const DRAWN: readonly Sizes[] = [
       ['rail'],
       [
         [0, 0],
-        [0.01, 0.21],
-        [0.04, 0.41],
-        [0.1, 0.61],
-        [0.2, 0.81],
-        [0.34, 0.95],
+        [0.01, 0.195],
+        [0.04, 0.383],
+        [0.1, 0.58],
+        [0.2, 0.787],
+        [0.34, 0.942],
         [0.52, 1],
-        [0.7, 0.95],
-        [0.85, 0.775],
-        [0.94, 0.53],
-        [0.985, 0.27],
+        [0.7, 0.946],
+        [0.85, 0.764],
+        [0.94, 0.518],
+        [0.985, 0.263],
         [1, 0],
       ],
     ),
@@ -313,16 +318,16 @@ export const DRAWN: readonly Sizes[] = [
       ['tail', 'rail'],
       [
         [0, 0],
-        [0, 0.32, 3],
-        [0.045, 0.5],
-        [0.111, 0.67],
-        [0.22, 0.84],
-        [0.36, 0.96],
+        [0, 0.312, 3],
+        [0.045, 0.49],
+        [0.111, 0.66],
+        [0.22, 0.833],
+        [0.36, 0.958],
         [0.53, 1],
-        [0.72, 0.96],
-        [0.87, 0.805],
-        [0.95, 0.56],
-        [0.987, 0.3],
+        [0.72, 0.946],
+        [0.87, 0.772],
+        [0.95, 0.526],
+        [0.987, 0.279],
         [1, 0],
       ],
     ),
@@ -337,7 +342,14 @@ export const DRAWN: readonly Sizes[] = [
     ...short,
     outline: plan(
       ['tail', 'rail', 'nose'],
-      [[0.02, 0, 0.2], [0, 0.28, 0.6], [0.07, 0.56], [0.1667, 0.76], [0.32, 0.93], ...SHORT_NOSE],
+      [
+        [0.02, 0, 0.2],
+        [0, 0.256, 0.6],
+        [0.07, 0.524],
+        [0.1667, 0.73],
+        [0.32, 0.919],
+        ...SHORT_NOSE,
+      ],
     ),
   },
   {
@@ -349,17 +361,17 @@ export const DRAWN: readonly Sizes[] = [
       ['tail', 'rail', 'nose'],
       [
         [0.055, 0, 0.2],
-        [0.034, 0.17],
-        [0.013, 0.33],
-        [0, 0.5, 0.6],
-        [0.07, 0.65],
-        [0.1765, 0.81],
-        [0.33, 0.95],
+        [0.034, 0.166],
+        [0.013, 0.321],
+        [0, 0.485, 0.6],
+        [0.07, 0.636],
+        [0.1765, 0.8],
+        [0.33, 0.947],
         [0.51, 1],
-        [0.69, 0.93],
-        [0.8235, 0.74],
-        [0.935, 0.42],
-        [1, 0.02, 0.6],
+        [0.69, 0.926],
+        [0.8235, 0.73],
+        [0.935, 0.41],
+        [1, 0.019, 0.6],
         [1, 0],
       ],
     ),

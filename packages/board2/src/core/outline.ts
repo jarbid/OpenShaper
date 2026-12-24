@@ -322,6 +322,35 @@ function checkPiece(P: Piece, length: number, squareTips: readonly [boolean, boo
   }
 }
 
+/** A smooth piece of the outline as it is stored, its corners not rounded. */
+export interface OutlinePiece {
+  readonly part: OutlinePart;
+  /** Nose to tail, over the length of the chords between its points: each point is one of its knots, or an end. */
+  readonly curve: ClampedCurve<2>;
+  /** The stored points it runs from and to: the first is the one nearer the nose, and has the higher number. */
+  readonly from: number;
+  readonly to: number;
+}
+
+/** The pieces of an outline between its corners, nose to tail. */
+export function piecesOf({ points, parts }: OutlineCurve, length: number): OutlinePiece[] {
+  const last = points.length - 1;
+  const cuts = [last];
+  for (let i = last - 1; i > 0; i--) if (points[i]!.corner !== undefined) cuts.push(i);
+  cuts.push(0);
+  return [...parts].reverse().map((part, k) => {
+    const [from, to] = [cuts[k]!, cuts[k + 1]!];
+    const through = points.slice(to, from + 1).reverse();
+    const square = (i: number): boolean =>
+      (i === 0 || i === last) && points[i]!.corner === undefined;
+    const curve = planThrough(
+      through.map((p) => [p.at * length, p.out] as const),
+      [square(from), square(to)],
+    );
+    return { part, curve, from, to };
+  });
+}
+
 /** The outline of a board of this length. Its points are taken to be in order and on the stringer at both ends (validate.ts). */
 export function planOf(outline: OutlineCurve, length: number): Plan {
   // stored tail to nose, travelled nose to tail
@@ -329,17 +358,8 @@ export function planOf(outline: OutlineCurve, length: number): Plan {
   const last = points.length - 1;
   const cuts = [0];
   for (let i = 1; i < last; i++) if (points[i]!.corner !== undefined) cuts.push(i);
-  cuts.push(last);
   const [nose, tail] = [points[0]!.corner, points[last]!.corner];
-  const pieces = [...outline.parts].reverse().map((part, i, all) =>
-    pieceOf(
-      part,
-      planThrough(
-        points.slice(cuts[i]!, cuts[i + 1]! + 1).map((p) => [p.at * length, p.out] as const),
-        [i === 0 && nose === undefined, i === all.length - 1 && tail === undefined],
-      ),
-    ),
-  );
+  const pieces = piecesOf(outline, length).map(({ part, curve }) => pieceOf(part, curve));
   const [head, end] = [pieces[0]!, pieces[pieces.length - 1]!];
   const noseCircle = nose === undefined ? null : roundTip(head, 'nose', nose);
   const circles = pieces

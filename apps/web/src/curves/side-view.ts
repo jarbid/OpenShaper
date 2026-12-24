@@ -13,7 +13,7 @@ import {
 } from '@openshaper/render2d/viewport';
 import { fmtLen, type LengthUnit } from '../lengths';
 import { bendCurve, lowestOf, readCurve } from './engine';
-import { drawPaper, INK } from './paper';
+import { drawComb, drawHandle, drawNote, drawPaper, INK, TOOTH, trace, type Tooth } from './paper';
 
 /** The curves the side view edits (docs/design/engine-requirements.md): along the stringer, and nothing across the board. */
 export type SideCurve = 'rocker' | 'deck';
@@ -23,9 +23,6 @@ export interface SidePoint {
   readonly curve: SideCurve;
   readonly i: number;
 }
-
-export const samePoint = (a: SidePoint | null, b: SidePoint | null): boolean =>
-  a?.curve === b?.curve && a?.i === b?.i;
 
 /** The rocker's point a chosen point stands on: itself, or the one under a deck point; null where there is none. */
 export function rockerIndex(board: CurvesBoard, { curve, i }: SidePoint): number | null {
@@ -114,7 +111,7 @@ export interface SideScene {
   readonly vp: Viewport;
   readonly width: number;
   readonly height: number;
-  readonly chosen: SidePoint | null;
+  readonly chosen: { readonly curve: string; readonly i: number } | null;
   readonly units: LengthUnit;
   /** The points are drawn: the board can be edited here. */
   readonly editable: boolean;
@@ -122,8 +119,6 @@ export interface SideScene {
   readonly comb: SideCurve | null;
 }
 
-/** The spacing of a comb's teeth, px. */
-const TOOTH = 7;
 /** A comb's tooth is this much of the board's length squared times the curvature: in proportion on any board, at any zoom. */
 const COMB = 0.03;
 
@@ -132,11 +127,7 @@ const COMB = 0.03;
  * the bend. A fair curve's teeth end on a smooth line; a bump, a flat or a kink stands out. A curve that bends the
  * other way has its teeth on the other side.
  */
-export function combTeeth(
-  board: CurvesBoard,
-  curve: SideCurve,
-  vp: Viewport,
-): readonly (readonly [ScreenPoint, ScreenPoint])[] {
+export function combTeeth(board: CurvesBoard, curve: SideCurve, vp: Viewport): readonly Tooth[] {
   const { length } = board;
   const [read, bend] = [readCurve(board[curve], length), bendCurve(board[curve], length)];
   const n = Math.max(2, Math.ceil((length * vp.scale) / TOOTH));
@@ -163,33 +154,20 @@ export function drawSideView(ctx: CanvasRenderingContext2D, s: SideScene): void 
       worldToScreen(vp, { x: (k / steps) * length, y: read(k / steps) }),
     );
   };
-  const trace = (points: readonly ScreenPoint[]): void =>
-    points.forEach((p, k) => (k === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y)));
   const [rocker, deck] = [line('rocker'), line('deck')];
   ctx.beginPath();
-  trace([...rocker, ...[...deck].reverse()]);
+  trace(ctx, [...rocker, ...[...deck].reverse()]);
   ctx.closePath();
   ctx.fillStyle = INK.fill;
   ctx.fill();
-  if (comb) {
-    const teeth = combTeeth(board, comb, vp);
-    ctx.beginPath();
-    for (const [a, b] of teeth) {
-      ctx.moveTo(a.x, a.y);
-      ctx.lineTo(b.x, b.y);
-    }
-    trace(teeth.map((t) => t[1]));
-    ctx.strokeStyle = INK.comb;
-    ctx.lineWidth = 1;
-    ctx.stroke();
-  }
+  if (comb) drawComb(ctx, combTeeth(board, comb, vp));
   ctx.lineWidth = 2;
   for (const [points, colour] of [
     [deck, INK.second],
     [rocker, INK.line],
   ] as const) {
     ctx.beginPath();
-    trace(points);
+    trace(ctx, points);
     ctx.strokeStyle = colour;
     ctx.stroke();
   }
@@ -200,23 +178,12 @@ export function drawSideView(ctx: CanvasRenderingContext2D, s: SideScene): void 
   for (const curve of ['deck', 'rocker'] as const)
     board[curve].forEach(([share, y], i) => {
       const p = worldToScreen(vp, { x: share * length, y });
-      const on = samePoint(chosen, { curve, i });
+      const on = chosen?.curve === curve && chosen.i === i;
       if (curve === 'deck' && !on && hidden(p, places)) return;
-      ctx.beginPath();
-      ctx.arc(p.x, p.y, on ? 6 : 4.5, 0, 2 * Math.PI);
-      ctx.fillStyle = on ? INK.chosen : curve === 'rocker' ? INK.line : INK.second;
-      ctx.fill();
-      ctx.lineWidth = 1.5;
-      ctx.strokeStyle = INK.paper;
-      ctx.stroke();
+      drawHandle(ctx, p, on ? INK.chosen : curve === 'rocker' ? INK.line : INK.second, on);
       if (!on) return;
-      ctx.font = '12px system-ui, sans-serif';
       const value = fmtLen(pointValue(board, { curve, i }), units);
-      const text = `${curve === 'rocker' ? 'Rocker' : 'Thickness'} ${value}`;
-      const w = ctx.measureText(text).width;
-      // beside the point, and inside the drawing at either end of the board
-      const x = Math.min(width - w - 8, Math.max(8, p.x - w / 2));
-      ctx.fillStyle = INK.chosen;
-      ctx.fillText(text, x, curve === 'rocker' ? p.y + 22 : p.y - 13);
+      if (curve === 'rocker') drawNote(ctx, `Rocker ${value}`, { x: p.x, y: p.y + 22 }, width);
+      else drawNote(ctx, `Thickness ${value}`, { x: p.x, y: p.y - 13 }, width);
     });
 }

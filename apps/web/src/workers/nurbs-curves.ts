@@ -17,6 +17,8 @@ export interface CurvesStep {
   readonly board: CurvesBoard;
   /** The board is let go of. */
   readonly done: boolean;
+  /** Still dragged, and the hand has stopped: built afresh and checked, so that what would be refused is said in time. */
+  readonly check?: boolean;
   /** The look on screen paints by curvature, which is then worked out in a drag too. A board let go of always has it. */
   readonly curvature?: boolean;
 }
@@ -45,9 +47,9 @@ export interface CurvesDrawn {
 const PATCHES = patchTable(CLEAN_FACE);
 let last: CurvesDraft | undefined;
 
-export function draw({ board, done, curvature = false }: CurvesStep): CurvesDrawn {
+export function draw({ board, done, check = false, curvature = false }: CurvesStep): CurvesDrawn {
   const t0 = performance.now();
-  const built = done ? buildCurves(board) : null;
+  const built = done || check ? buildCurves(board) : null;
   const r = built ?? draftCurves(board, last);
   const t1 = performance.now();
   const solveMs = t1 - t0;

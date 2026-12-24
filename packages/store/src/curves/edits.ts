@@ -3,7 +3,9 @@
  * Edits of the board of curves (`CurvesBoard`), as pure functions: a board in, a board out, the same object where
  * nothing changes. What a curve is between its points is the engine's to say, so whoever edits hands its reader in.
  */
-import type { CurvePoint, CurvePoints, CurvesBoard } from '@openshaper/board2/core';
+import type { CurvePoint, CurvePoints, CurvesBoard, OutlineCurve } from '@openshaper/board2/core';
+import type { OutlineReader } from '@openshaper/board2/core/outline-reader';
+import { findValue, FOUND } from './find';
 import { ROCKER_LEAST, ROCKER_SHARE, THICKNESS_RANGE, type BoardEnd } from '../rocker-numbers';
 
 /** The curve through `points` on a board of this length: its value at a place along the board, 0 to 1. */
@@ -14,6 +16,8 @@ export interface CurveReader {
   readonly read: ReadCurve;
   /** The lowest place of a curve and its height there. */
   readonly lowest: (points: CurvePoints, length: number) => CurvePoint;
+  /** The outline of a board of this length. */
+  readonly outline: (outline: OutlineCurve, length: number) => OutlineReader;
 }
 
 /** The least room a dragged point leaves its neighbours, cm. The engine needs far less; a finger does not. */
@@ -78,33 +82,14 @@ export function moveDeckPoint(board: CurvesBoard, i: number, height: number): Cu
   return { ...board, deck: withPoint(board.deck, i, [was[0], height]) };
 }
 
-const hold = (v: number, { min, max }: { readonly min: number; readonly max: number }): number =>
-  Math.min(max, Math.max(min, v));
+export const hold = (
+  v: number,
+  { min, max }: { readonly min: number; readonly max: number },
+): number => Math.min(max, Math.max(min, v));
 
 /** The height of an end of the board over its lowest point, cm. */
 export function rockerRise({ rocker, length }: CurvesBoard, end: BoardEnd, r: CurveReader): number {
   return rocker.at(end === 'nose' ? -1 : 0)![1] - r.lowest(rocker, length)[1];
-}
-
-/** A height over the lowest point is found to a thousandth of a millimetre (cm). */
-const RISE_FOUND = 1e-4;
-const TRIES = 8;
-
-/**
- * The number at which `off`, how much a height is short of the one asked for, is nothing. From `start` the first guess
- * goes `step` further for every cm it is off; each after that along the line through the two before it.
- */
-function findRise(off: (value: number) => number, start: number, step: number): number {
-  let [a, short] = [start, off(start)];
-  let value = start + step * short;
-  for (let k = 0; k < TRIES && Math.abs(short) > RISE_FOUND; k++) {
-    const now = off(value);
-    if (now === short) break;
-    const next = value - (now * (value - a)) / (now - short);
-    [a, short, value] = [value, now, next];
-  }
-  // the last place looked at, which is within the limit
-  return a;
 }
 
 /**
@@ -122,7 +107,7 @@ export function setPointRise(
   const { length } = board;
   const off = (height: number): number =>
     Math.max(0, rise) - height + r.lowest(withPoint(board.rocker, i, [was[0], height]), length)[1];
-  const height = findRise(off, was[1], 1);
+  const height = findValue(off, was[1], 1);
   return moveRockerPoint(board, i, [was[0], height], r.read);
 }
 
@@ -147,7 +132,7 @@ export function setEndRocker(
     min: Math.min(was, share.min * length),
     max: Math.max(was, share.max * length),
   });
-  if (Math.abs(to - was) <= RISE_FOUND) return board;
+  if (Math.abs(to - was) <= FOUND) return board;
   const [low, base] = r.lowest(rocker, length);
   const run = (end === 'nose' ? 1 : 0) - low;
   const old = r.read(rocker, length);
@@ -159,7 +144,7 @@ export function setEndRocker(
     points.map(([at, value]) => [at, value + amount * lift(at)] as const);
   const off = (amount: number): number =>
     to - rockerRise({ ...board, rocker: lifted(rocker, amount) }, end, r);
-  const amount = findRise(off, 0, 1 / was);
+  const amount = findValue(off, 0, 1 / was);
   const next = { ...board, rocker: lifted(rocker, amount) };
   // the deck stands over the new curve as it stood over the old one, at its own points too
   const bottom = r.read(next.rocker, length);

@@ -12,6 +12,7 @@
     "./clean": "./src/clean/index.ts",
     "./core": "./src/core/index.ts",
     "./core/curve": "./src/core/curve.ts",
+    "./core/outline-reader": "./src/core/outline-reader.ts",
     "./starters": "./src/starters/index.ts",
     "./defaults": "./src/defaults.ts",
     "./testing": "./src/testing/index.ts"

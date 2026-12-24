@@ -35,6 +35,9 @@ const NOTHING: CurvesView = {
   times: null,
 };
 
+/** A hand that has not moved for so long, ms, has stopped: there is time to check the board it holds. */
+const STILL = 250;
+
 type Centre = readonly [number, number, number];
 
 /** What the 3D view turns the board about and places it by, for as long as it is edited: it holds still but for the edit. */
@@ -91,15 +94,24 @@ export function useCurvesSurface(
     let drawer: CurvesDrawer | null = null;
     let { name, board, editing } = store.getState();
     let centre = centreOf(board);
-    const send = (): void => drawer?.draw({ board, done: !editing, curvature: wanted.current });
+    let pause: ReturnType<typeof setTimeout> | undefined;
+    const send = (check = false): void => {
+      clearTimeout(pause);
+      drawer?.draw({ board, done: !editing, curvature: wanted.current, ...(check && { check }) });
+      // a step of a drag is not checked: a board that would go back on letting go is told of while it is held
+      if (editing && !check) pause = setTimeout(() => send(true), STILL);
+    };
     try {
       drawer = createCurvesDrawer(
         spawn,
         ({ step, since, mesh, refused, volume }) => {
           const surface = mesh && surfaceFrom(mesh, centre);
           if (!step.done) {
-            show({ refused, ...(surface && { surface }) });
-            if (surface) requestAnimationFrame(() => ages.push(performance.now() - since));
+            // the answer to a check may come when the hand has moved on
+            if (step.check && (step.board !== board || !editing)) return;
+            show({ refused, ...(surface && { surface }), ...(volume !== null && { volume }) });
+            if (surface && !step.check)
+              requestAnimationFrame(() => ages.push(performance.now() - since));
             return;
           }
           const times = timesOf(ages);
@@ -129,6 +141,7 @@ export function useCurvesSurface(
     send();
     return () => {
       stop();
+      clearTimeout(pause);
       drawer?.close();
     };
   }, [store, spawn]);

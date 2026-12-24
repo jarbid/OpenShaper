@@ -5,7 +5,8 @@
  * the worker (`../workers/nurbs-curves.ts`). This and what imports it are loaded only with the new screen.
  */
 import { alongBoard, rangeOf, readerOf } from '@openshaper/board2/core/curve';
-import type { CurvePoints } from '@openshaper/board2/core';
+import { readOutline, type OutlineReader } from '@openshaper/board2/core/outline-reader';
+import type { CurvePoints, CurvesBoard, OutlineCurve } from '@openshaper/board2/core';
 import type { CurveReader, ReadCurve } from '@openshaper/store/curves';
 
 export { STARTERS } from '@openshaper/board2/starters';
@@ -20,6 +21,19 @@ export const readCurve: ReadCurve = (points, length) => {
   };
 };
 
+/** An outline is read by its drawing, its panel and a pointer over it: once each is enough. */
+const outlines = new WeakMap<
+  OutlineCurve,
+  { readonly length: number; readonly read: OutlineReader }
+>();
+const outline = (o: OutlineCurve, length: number): OutlineReader => {
+  let known = outlines.get(o);
+  if (known?.length !== length) outlines.set(o, (known = { length, read: readOutline(o, length) }));
+  return known.read;
+};
+export const outlineOf = (board: CurvesBoard): OutlineReader =>
+  outline(board.outline, board.length);
+
 /** What the store's edits ask of the engine. */
 export const READER: CurveReader = {
   read: readCurve,
@@ -27,6 +41,7 @@ export const READER: CurveReader = {
     const { least } = rangeOf(alongBoard(points, length));
     return [least[0] / length, least[1]];
   },
+  outline,
 };
 
 /** The lowest height of a stored curve, wherever along the board it is. */

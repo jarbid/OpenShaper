@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 /**
- * The first editor of the new engine (`/app?engine=curves`, docs/design/core-design.md, 5): the side view, where the
- * rocker and the deck's centre line are drawn, under the board in 3D. Its document is the board of curves itself; it
+ * The new engine's screen (`/app?engine=curves`, docs/design/core-design.md, 5): a step's drawing, the outline from above
+ * or the rocker and the deck's centre line from the side, under the board in 3D. Its document is the board of curves itself; it
  * starts from one of the five starting boards and is not saved anywhere, and the person's own board is never read.
  *
  * The layout is the workspace's: the steps, the board over its drawing, and one panel. The steps that have no editor on
@@ -10,6 +10,7 @@
 import type { ExactAnalysisMode, SurfaceAnalysis } from '@openshaper/render3d/looks';
 import { surfaceStatus } from '@openshaper/render3d/looks';
 import type { SurfaceViewHandle } from '@openshaper/render3d/surface-view';
+import type { OutlineSpot } from '@openshaper/board2/core/outline-reader';
 import { createCurvesStore, type CurvesStore } from '@openshaper/store/curves';
 import { Button, cn, Panel, PanelBody, Select } from '@openshaper/ui';
 import { FlipHorizontal2, Redo2, Undo2 } from 'lucide-react';
@@ -34,12 +35,23 @@ import { readRaw, writeRaw } from '../persisted';
 import { EDIT_SHORTCUTS, isTextEntry, matches } from '../shortcut-keys';
 import { useIsDesktop, useViewOnlyLayout } from '../useMediaQuery';
 import { SplitPane } from '../workspace/SplitPane';
-import { STEPS } from '../workspace/step-list';
+import { STEPS, type StepId } from '../workspace/step-list';
+import {
+  canRemove,
+  countOf,
+  movePoint,
+  placeOf,
+  removePoint,
+  type BoardPoint,
+} from './board-points';
 import { spawnCurvesWorker, type SpawnCurvesWorker } from './drawer';
 import { READER, STARTERS } from './engine';
+import { OutlinePanel } from './OutlinePanel';
+import { OutlineView } from './OutlineView';
+import { nudgeStep } from './panel-parts';
 import { PaneHeader, ToolPanel } from './parts';
-import { nudgeStep, RockerPanel } from './RockerPanel';
-import { isInner, rockerIndex, sideBounds, type SideCurve, type SidePoint } from './side-view';
+import { RockerPanel } from './RockerPanel';
+import { sideBounds, type SideCurve } from './side-view';
 import { SideView } from './SideView';
 import { timeThisComputer, type DragTimes } from './timed-drag';
 import { useCurvesSurface, type CurvesView } from './use-curves-surface';
@@ -117,28 +129,38 @@ const Board = memo(function Board({
   );
 });
 
-/** The steps of a board, in the order it is shaped: the one that has an editor here, and the ones to come. */
-function Steps() {
+/** The steps that have an editor on this engine. */
+type EditorId = Extract<StepId, 'outline' | 'rocker'>;
+const EDITORS: Readonly<Record<EditorId, { readonly title: string; readonly hint: string }>> = {
+  outline: { title: 'Outline', hint: 'Drag a point, or double-click the blue line to add one.' },
+  rocker: { title: 'Rocker and foil', hint: 'Drag a point, or double-click a line to add one.' },
+};
+const isEditor = (id: StepId): id is EditorId => id in EDITORS;
+
+/** The steps of a board, in the order it is shaped: the ones that have an editor here, and the ones to come. */
+function Steps({ step, onStep }: { step: EditorId; onStep: (id: EditorId) => void }) {
   return (
     <nav
       aria-label="Design steps"
       className="flex w-[168px] shrink-0 flex-col gap-0.5 overflow-y-auto rounded-lg border border-border bg-card p-1.5"
     >
       {STEPS.map(({ id, label, icon: Icon }) => {
-        const here = id === 'rocker';
+        const here = id === step;
+        const ready = isEditor(id);
         return (
           <Button
             key={id}
             size="sm"
             variant={here ? 'secondary' : 'ghost'}
             aria-current={here ? 'step' : undefined}
-            disabled={!here}
+            disabled={!ready}
+            onClick={() => ready && onStep(id)}
             className="h-11 w-full shrink-0 justify-start px-2 text-sm"
           >
             <Icon aria-hidden />
             <span className="flex min-w-0 flex-col items-start leading-tight">
               <span className="max-w-full truncate">{label}</span>
-              {!here && (
+              {!ready && (
                 <span className="text-[11px] font-normal text-muted-foreground">Not yet</span>
               )}
             </span>
@@ -194,8 +216,8 @@ function Speed({
       </Button>
       <p className="text-muted-foreground">
         From a move of your hand to the new shape. Under about 30 ms feels live. The heaviest drag
-        is the outline’s, which has no editor here yet. The button runs one for you without showing
-        it, so its times leave out drawing on the screen, which your own drags count.
+        is the outline’s. The button runs one for you without showing it, so its times leave out
+        drawing on the screen, which your own drags count.
       </p>
     </section>
   );
@@ -224,14 +246,15 @@ export function CurvesApp({ spawn = spawnCurvesWorker }: CurvesAppProps) {
   });
   const [unitKey, setUnitKey] = useState(() => readRaw('bs.lengthUnit') ?? DEFAULT_LENGTH_UNIT.key);
   const units = lengthUnitByKey(unitKey);
+  const [step, setStep] = useState<EditorId>('outline');
   const [comb, setComb] = useState(false);
   // a point is known by its number, so it is chosen only while the curves have as many as when it was
-  const [pick, setPick] = useState<{ point: SidePoint; of: number } | null>(null);
-  const count = useStore(store, (s) => s.board.rocker.length);
-  const chosen = pick?.of === count ? pick.point : null;
+  const [pick, setPick] = useState<{ point: BoardPoint; of: number } | null>(null);
+  const count = useStore(store, (s) => pick && countOf(s.board, pick.point));
+  const chosen = pick && pick.of === count ? pick.point : null;
   const choose = useCallback(
-    (point: SidePoint | null) =>
-      setPick(point && { point, of: store.getState().board.rocker.length }),
+    (point: BoardPoint | null) =>
+      setPick(point && { point, of: countOf(store.getState().board, point) }),
     [store],
   );
   const add = useCallback(
@@ -243,12 +266,24 @@ export function CurvesApp({ spawn = spawnCurvesWorker }: CurvesAppProps) {
     },
     [store, choose],
   );
+  const addSpot = useCallback(
+    (spot: OutlineSpot) => {
+      const before = store.getState().board;
+      store.getState().addOutlinePoint(spot);
+      if (store.getState().board !== before) choose({ curve: 'outline', i: spot.after + 1 });
+    },
+    [store, choose],
+  );
   const remove = useCallback(() => {
-    const { board, removePoint, editing } = store.getState();
-    if (!chosen || editing || !isInner(board, chosen)) return;
-    removePoint(rockerIndex(board, chosen)!);
+    const s = store.getState();
+    if (!chosen || s.editing || !canRemove(s.board, chosen)) return;
+    removePoint(s, chosen);
     setPick(null);
   }, [store, chosen]);
+  const goTo = useCallback((id: EditorId) => {
+    setStep(id);
+    setPick(null);
+  }, []);
   const viewOnly = useViewOnlyLayout();
   const isDesktop = useIsDesktop();
   const view = useCurvesSurface(store, BY_CURVATURE.has(settings.analysis), spawn);
@@ -279,19 +314,22 @@ export function CurvesApp({ spawn = spawnCurvesWorker }: CurvesAppProps) {
     const onKey = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement | null;
       const inField = target !== null && ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName);
-      const { board, undo, redo, editing, beginEdit, moveRocker, moveDeck } = store.getState();
-      const step = ARROWS[e.key];
-      const point = chosen && board[chosen.curve][chosen.i];
-      if (step && point && !inField && !e.ctrlKey && !e.metaKey && !e.altKey) {
+      const { board, undo, redo, editing, beginEdit } = store.getState();
+      const arrow = ARROWS[e.key];
+      if (arrow && chosen && !inField && !e.ctrlKey && !e.metaKey && !e.altKey) {
         e.preventDefault();
         if (editing && !nudging) return;
         if (!nudging) beginEdit();
         nudging = true;
         const by = nudgeStep(units, e.shiftKey);
-        const height = point[1] + step[1] * by;
-        if (chosen.curve === 'rocker')
-          moveRocker(chosen.i, [point[0] + (step[0] * by) / board.length, height]);
-        else moveDeck(chosen.i, height);
+        const { x, y } = placeOf(board, chosen);
+        movePoint(store.getState(), chosen, x + arrow[0] * by, y + arrow[1] * by);
+        return;
+      }
+      const to = STEPS.find((s) => s.key === e.key)?.id;
+      if (to && isEditor(to) && !inField && !editing && !e.ctrlKey && !e.metaKey && !e.altKey) {
+        e.preventDefault();
+        goTo(to);
         return;
       }
       const acts: Partial<Record<string, () => void>> = {
@@ -317,7 +355,7 @@ export function CurvesApp({ spawn = spawnCurvesWorker }: CurvesAppProps) {
       window.removeEventListener('keyup', onKeyUp);
       window.removeEventListener('blur', stop);
     };
-  }, [store, viewOnly, chosen, units, remove]);
+  }, [store, viewOnly, chosen, units, remove, goTo]);
 
   const said = view.refused
     ? `This cannot be built. ${localizeLengths(view.refused, units)} Let go here and the board goes back to how it was.`
@@ -327,23 +365,50 @@ export function CurvesApp({ spawn = spawnCurvesWorker }: CurvesAppProps) {
 
   const drawing = (
     <Panel className="flex h-full min-h-0 flex-col">
-      <PaneHeader title="Rocker and foil">
+      <PaneHeader title={EDITORS[step].title}>
         <span className="truncate text-xs text-muted-foreground">
-          {viewOnly
-            ? 'Tail on the left'
-            : 'Drag a point, or double-click a line to add one. Tail on the left.'}
+          {viewOnly ? 'Tail on the left' : `${EDITORS[step].hint} Tail on the left.`}
         </span>
+        {!isDesktop && (
+          <div role="group" aria-label="Design steps" className="flex shrink-0 gap-1">
+            {STEPS.filter((s) => isEditor(s.id)).map(({ id, label, icon: Icon }) => (
+              <Button
+                key={id}
+                size="sm"
+                variant={id === step ? 'secondary' : 'ghost'}
+                aria-label={label}
+                aria-pressed={id === step}
+                className="pointer-coarse:min-h-11 pointer-coarse:min-w-11"
+                onClick={() => goTo(id as EditorId)}
+              >
+                <Icon aria-hidden />
+              </Button>
+            ))}
+          </div>
+        )}
       </PaneHeader>
       <PanelBody className="relative min-h-0 flex-1 p-0">
-        <SideView
-          store={store}
-          units={units}
-          editable={!viewOnly}
-          chosen={chosen}
-          comb={comb ? (chosen?.curve ?? 'rocker') : null}
-          onChoose={choose}
-          onAdd={add}
-        />
+        {step === 'outline' ? (
+          <OutlineView
+            store={store}
+            units={units}
+            editable={!viewOnly}
+            chosen={chosen}
+            comb={comb}
+            onChoose={choose}
+            onAdd={addSpot}
+          />
+        ) : (
+          <SideView
+            store={store}
+            units={units}
+            editable={!viewOnly}
+            chosen={chosen}
+            comb={comb ? (chosen?.curve === 'deck' ? 'deck' : 'rocker') : null}
+            onChoose={choose}
+            onAdd={add}
+          />
+        )}
         <p
           role="status"
           data-testid="curves-refusal"
@@ -408,7 +473,7 @@ export function CurvesApp({ spawn = spawnCurvesWorker }: CurvesAppProps) {
         </a>
       </header>
       <main className="flex min-h-0 flex-1 gap-3 p-3">
-        {isDesktop && <Steps />}
+        {isDesktop && <Steps step={step} onStep={goTo} />}
         <SplitPane
           className="min-h-0 min-w-0 flex-1"
           top={
@@ -431,22 +496,43 @@ export function CurvesApp({ spawn = spawnCurvesWorker }: CurvesAppProps) {
         />
         {!viewOnly && (
           <aside aria-label="Board panels" className="flex min-h-0 w-72 shrink-0 flex-col">
-            <ToolPanel title="Rocker and foil">
-              <RockerPanel
-                store={store}
-                view={view}
-                chosen={chosen}
-                comb={comb}
-                units={units}
-                onAdd={add}
-                onRemove={remove}
-                onComb={setComb}
-              />
-              <p className="text-xs text-muted-foreground">
-                On the drawing, the blue line is the rocker: pull a point and the board bends, as
-                thick as it was. The white line is the deck: pull a point for a thicker or thinner
-                board there. Zoom in to reach its points where the board is thin.
-              </p>
+            <ToolPanel title={EDITORS[step].title}>
+              {step === 'outline' ? (
+                <>
+                  <OutlinePanel
+                    store={store}
+                    view={view}
+                    chosen={chosen}
+                    comb={comb}
+                    units={units}
+                    onAdd={addSpot}
+                    onRemove={remove}
+                    onComb={setComb}
+                  />
+                  <p className="text-xs text-muted-foreground">
+                    On the drawing, pull a point of the blue side: the other side does the same. The
+                    rails, the deck and the bottom follow.
+                  </p>
+                </>
+              ) : (
+                <>
+                  <RockerPanel
+                    store={store}
+                    view={view}
+                    chosen={chosen?.curve === 'outline' ? null : chosen}
+                    comb={comb}
+                    units={units}
+                    onAdd={add}
+                    onRemove={remove}
+                    onComb={setComb}
+                  />
+                  <p className="text-xs text-muted-foreground">
+                    On the drawing, the blue line is the rocker: pull a point and the board bends,
+                    as thick as it was. The white line is the deck: pull a point for a thicker or
+                    thinner board there. Zoom in to reach its points where the board is thin.
+                  </p>
+                </>
+              )}
               <Speed store={store} last={view.times} spawn={spawn} />
             </ToolPanel>
           </aside>

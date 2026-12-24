@@ -1,12 +1,14 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-/** The first editor of the new engine, on the engine itself with no worker between; the 3D view is a stand-in. */
+/** The new engine's screen and its editors, on the engine itself with no worker between; the 3D view is a stand-in. */
 import type { SurfaceViewProps } from '@openshaper/render3d/surface-view';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { draw } from '../workers/nurbs-curves';
+import { STEPS } from '../workspace/step-list';
 import { CurvesApp } from './CurvesApp';
 import type { SpawnCurvesWorker } from './drawer';
 import { readCurve, STARTERS } from './engine';
+import { outlineBounds } from './outline-view';
 import { sideBounds } from './side-view';
 import { fitToBounds, worldToScreen } from '@openshaper/render2d/viewport';
 
@@ -69,10 +71,139 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
+const goTo = (step: string) => fireEvent.click(screen.getByRole('button', { name: step }));
+
+/** The screen at the step of the rocker. */
 async function open() {
-  render(<CurvesApp spawn={spawn} />);
-  await waitFor(() => expect(numbers()).toContain('29.6L'));
+  await openOutline();
+  goTo('Rocker and foil');
 }
+/** The screen as it opens: at the outline. */
+async function openOutline() {
+  render(<CurvesApp spawn={spawn} />);
+  await waitFor(() => expect(numbers()).toContain('29.3L'));
+}
+
+const above = fitToBounds(outlineBounds(board), 600, 200, 36);
+const pullOut = (i: number, out: number) => {
+  const canvas = screen.getByTestId('outline-view');
+  const p = board.outline.points[i]!;
+  const to = (more: number) => {
+    const { x, y } = worldToScreen(above, { x: p.at * board.length, y: p.out + more });
+    return { ...pointer, clientX: x, clientY: y };
+  };
+  fireEvent.pointerDown(canvas, to(0));
+  fireEvent.pointerMove(canvas, to(out / 2));
+  fireEvent.pointerMove(canvas, to(out));
+  return () => fireEvent.pointerUp(canvas, to(out));
+};
+/** Half the width of the board on the screen. */
+const half = (): number => {
+  const p = seen.at(-1)!.surface!.mesh.positions;
+  let most = 0;
+  for (let i = 1; i < p.length; i += 3) most = Math.max(most, Math.abs(p[i]!));
+  return most;
+};
+/** The point of the outline that is at the widest place. */
+const widest = board.outline.points.reduce((a, p, i, all) => (p.out > all[a]!.out ? i : a), 0);
+
+it('opens at the outline, and widens the 3D board as its widest point is dragged, in one step', async () => {
+  await openOutline();
+  const was = half();
+  expect(field('Width')).toBe(489);
+  const release = pullOut(widest, 2);
+  await waitFor(() => expect(half()).toBeCloseTo(was + 2, 1));
+  release();
+  expect(field('Width')).toBeCloseTo(529, -1);
+  expect(field('Width here')).toBeCloseTo(529, -1);
+  fireEvent.keyDown(window, { key: 'z', ctrlKey: true });
+  await waitFor(() => expect(half()).toBeCloseTo(was, 6));
+  expect(field('Width')).toBe(489);
+  expect(undoOff()).toBe(true);
+});
+
+it('puts a usual nose and tail on the board, and says when it is not at one', async () => {
+  await openOutline();
+  const note = (end: string) => screen.getByTestId(`curves-${end}-width-note`).textContent;
+  const on = (end: string, id: string) =>
+    screen.getByTestId(`curves-${end}-width-${id}`).getAttribute('aria-pressed');
+  expect([on('nose', 'narrow'), on('tail', 'medium')]).toEqual(['true', 'true']);
+  expect(note('nose') + note('tail')!).not.toContain('Not at');
+  for (const end of ['nose', 'tail']) {
+    fireEvent.click(screen.getByTestId(`curves-${end}-width-wide`));
+    expect(on(end, 'wide')).toBe('true');
+    expect(field('Width')).toBe(489);
+  }
+  expect(note('nose') + note('tail')!).not.toContain('Not at');
+  fireEvent.click(screen.getByRole('button', { name: 'Fine tune' }));
+  type('Width at the nose', '340');
+  expect(field('Width at the nose')).toBe(340);
+  expect(note('nose')).toContain('Not at the usual numbers');
+});
+
+it('takes a typed length and width, each without the other', async () => {
+  await openOutline();
+  type('Length', '1900');
+  expect([field('Length'), field('Width')]).toEqual([1900, 489]);
+  for (const end of ['nose', 'tail'])
+    expect(screen.getByTestId(`curves-${end}-width-note`).textContent).not.toContain('Not at');
+  type('Width', '520');
+  expect([field('Length'), field('Width')]).toEqual([1900, 520]);
+  await waitFor(() => expect(half()).toBeCloseTo(26, 1));
+});
+
+it('takes the numbers of a point of the outline, moves it with the arrow keys, adds one and deletes it', async () => {
+  await openOutline();
+  pullOut(3, 0)();
+  type('Width here', '390');
+  type('From the tail', '400');
+  expect([field('Width here'), field('From the tail')]).toEqual([390, 400]);
+  expect(screen.queryByLabelText('Corner radius')).toBeNull();
+  fireEvent.keyDown(window, { key: 'ArrowUp' });
+  fireEvent.keyUp(window, { key: 'ArrowUp' });
+  expect(field('Width here')).toBeGreaterThan(390);
+  fireEvent.click(screen.getByRole('button', { name: 'Add a point' }));
+  expect(field('From the tail')).toBeGreaterThan(400);
+  fireEvent.keyDown(window, { key: 'Delete' });
+  expect(screen.queryByRole('region', { name: 'Chosen point' })).toBeNull();
+  // the corner of the squash has a radius to type, and is not to be deleted
+  pullOut(1, 0)();
+  type('Corner radius', '15');
+  expect(field('Corner radius')).toBe(15);
+  expect(screen.getByRole('button', { name: 'Delete this point' }).hasAttribute('disabled')).toBe(
+    true,
+  );
+});
+
+it('says that a held outline cannot be built once the hand rests, and that it can when it is pulled back', async () => {
+  await openOutline();
+  const canvas = screen.getByTestId('outline-view');
+  const refusal = () => screen.getByTestId('curves-refusal').textContent;
+  const release = pullOut(widest, -24);
+  await waitFor(() => expect(refusal()).toContain('cannot be built'));
+  const back = worldToScreen(above, {
+    x: board.outline.points[widest]!.at * board.length,
+    y: board.outline.points[widest]!.out,
+  });
+  fireEvent.pointerMove(canvas, { ...pointer, clientX: back.x, clientY: back.y });
+  await waitFor(() => expect(refusal()).toBe(''));
+  release();
+  await waitFor(() => expect(numbers()).toContain('29.3L'));
+  expect(refusal()).toBe('');
+  expect(field('Width')).toBe(489);
+});
+
+it('goes from step to step by its button and its key, and the chosen point stays behind', async () => {
+  await openOutline();
+  pullOut(3, 0)();
+  expect(screen.queryByRole('region', { name: 'Chosen point' })).not.toBeNull();
+  fireEvent.keyDown(window, { key: STEPS.find((s) => s.id === 'rocker')!.key });
+  expect(screen.queryByTestId('side-view')).not.toBeNull();
+  expect(screen.queryByRole('region', { name: 'Chosen point' })).toBeNull();
+  goTo('Outline');
+  expect(screen.queryByTestId('outline-view')).not.toBeNull();
+  expect(undoOff()).toBe(true);
+});
 
 it('lifts the nose of the 3D board as its rocker point is dragged, holds the board still, and undoes it in one step', async () => {
   await open();
@@ -108,9 +239,9 @@ it('says why a board cannot be built, takes it back on letting go, and leaves no
 it('opens another starting board, which can be undone', async () => {
   await open();
   fireEvent.change(screen.getByLabelText('Board'), { target: { value: 'Longboard' } });
-  await waitFor(() => expect(numbers()).toContain('73.9L'));
+  await waitFor(() => expect(numbers()).toContain('73.1L'));
   fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
-  await waitFor(() => expect(numbers()).toContain('29.6L'));
+  await waitFor(() => expect(numbers()).toContain('29.3L'));
 });
 
 it('puts a usual rocker on the board, and says when the board is not at one', async () => {
@@ -132,7 +263,7 @@ it('puts a usual rocker on the board, and says when the board is not at one', as
 it('takes typed numbers: the thickness, an end, and the chosen point', async () => {
   await open();
   type('Thickness', '65');
-  await waitFor(() => expect(numbers()).not.toContain('29.6L'));
+  await waitFor(() => expect(numbers()).not.toContain('29.3L'));
   expect(field('Thickness')).toBe(65);
   drag('rocker', 1, 0)();
   type('Tail height', '50');
@@ -194,6 +325,8 @@ it('is for looking at on a phone', async () => {
   render(<CurvesApp spawn={spawn} />);
   await waitFor(() => expect(seen.at(-1)?.surface).toBeTruthy());
   const was = top();
+  pullOut(widest, 2)();
+  goTo('Rocker and foil');
   drag('rocker', 0, 2)();
   expect(top()).toBe(was);
   expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull();

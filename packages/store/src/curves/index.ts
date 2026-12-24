@@ -25,6 +25,27 @@ export {
   type ReadCurve,
 } from './edits';
 export {
+  addOutlinePoint,
+  boardWidth,
+  canRemoveOutlinePoint,
+  endWidth,
+  moveOutlinePoint,
+  placeForOutlinePoint,
+  removeOutlinePoint,
+  setCorner,
+  setEndWidth,
+  setLength,
+  setWidth,
+} from './outline-edits';
+export {
+  END_WIDTH,
+  FROM_END,
+  nearestWidth,
+  SAME_WIDTH,
+  WIDTH_CHOICES,
+  type WidthPresetId,
+} from './outline-numbers';
+export {
   nearestRocker,
   ROCKER_CHOICES,
   SAME_HEIGHT,

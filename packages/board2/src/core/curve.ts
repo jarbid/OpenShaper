@@ -74,6 +74,16 @@ export function curveThrough(
   return makeCurve({ dim: 1, basis: c.basis, points: c.solve(values) });
 }
 
+/** How far along the chords between `points` each of them is. */
+export function chordsTo(points: readonly (readonly [x: number, y: number])[]): number[] {
+  const at = [0];
+  for (let i = 1; i < points.length; i++) {
+    const [a, b] = [points[i - 1]!, points[i]!];
+    at.push(at[i - 1]! + Math.hypot(b[0] - a[0], b[1] - a[1]));
+  }
+  return at;
+}
+
 /**
  * The plan curve through `points`, x and y each over the length of the chords between them. A `square` end
  * lies on the stringer and crosses it at a right angle: x is level there and y straight, so that the curve
@@ -83,11 +93,7 @@ export function planThrough(
   points: readonly (readonly [x: number, y: number])[],
   square: readonly [boolean, boolean],
 ): ClampedCurve<2> {
-  const at = [0];
-  for (let i = 1; i < points.length; i++) {
-    const [a, b] = [points[i - 1]!, points[i]!];
-    at.push(at[i - 1]! + Math.hypot(b[0] - a[0], b[1] - a[1]));
-  }
+  const at = chordsTo(points);
   const X = curvesThrough(at, [square[0] ? 'level' : 'free', square[1] ? 'level' : 'free']);
   const Y = curvesThrough(at, [square[0] ? 'straight' : 'free', square[1] ? 'straight' : 'free']);
   const x = X.solve(points.map((p) => p[0]));

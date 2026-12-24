@@ -190,7 +190,15 @@ Places are to the back of the fin, from the tail tips. `k` is the board's length
 
 ## 10. For the new core: outline and thickness
 
-No pick list yet. The outline is points the shaper drags, and the new core (C1) is what will store it. These are the numbers to build its presets from.
+**The lists: Nose width and Tail width,** each Narrow, Medium or Wide (`packages/store/src/curves/outline-numbers.ts`, on the new engine's screen). A choice sets the width 12 in from that end as a share of the board's width. The board keeps its length, its greatest width and its other points' places along it.
+
+| Choice | Share of the width, 12 in from the end | Where it comes from                                                                                            |
+| ------ | -------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| Narrow | .66                                    | Ours (O), from the table below: the least to the middle of what shortboards, single fins and mini-mals measure |
+| Medium | .73                                    | Ours (O): near the middle of shortboards and fish                                                              |
+| Wide   | .80                                    | Ours (O): the upper part of shortboards, fish and mini-mal noses                                               |
+
+The three shares are our own steps through the measured range, not a standard anybody publishes. The exact width is under Fine tune.
 
 | Outline (share of the board's width: least, middle, most) | 12 in from the nose | 12 in from the tail | Width over length |
 | --------------------------------------------------------- | ------------------- | ------------------- | ----------------- |
@@ -224,11 +232,11 @@ No pick list yet. The outline is points the shaper drags, and the new core (C1) 
 
 | New engine         | Length | Width  | Thickness | Litres | Width 12 in from the nose and the tail | Rocker, nose and tail |
 | ------------------ | ------ | ------ | --------- | ------ | -------------------------------------- | --------------------- |
-| Shortboard         | 6'0    | 19¼ in | 2⅜ in     | 30     | .67 and .76                            | Medium                |
-| Swallow shortboard | 6'0    | 19¼ in | 2⅜ in     | 30     | .67 and .76                            | Medium                |
-| Fish               | 5'8    | 21 in  | 2½ in     | 33     | .74 and .81                            | Low                   |
-| Funboard           | 7'6    | 21½ in | 2¾ in     | 52     | .74 and .69                            | Medium                |
-| Longboard          | 9'0    | 22½ in | 3 in      | 74     | .77 and .67                            | Medium                |
+| Shortboard         | 6'0    | 19¼ in | 2⅜ in     | 29     | .66 and .73                            | Medium                |
+| Swallow shortboard | 6'0    | 19¼ in | 2⅜ in     | 29     | .66 and .73                            | Medium                |
+| Fish               | 5'8    | 21 in  | 2½ in     | 33     | .73 and .80                            | Low                   |
+| Funboard           | 7'6    | 21½ in | 2¾ in     | 51     | .73 and .66                            | Medium                |
+| Longboard          | 9'0    | 22½ in | 3 in      | 73     | .73 and .66                            | Medium                |
 
 ![The five starter boards with these choices, from above, from the side and cut across the middle](feature-presets/boards.svg)
 

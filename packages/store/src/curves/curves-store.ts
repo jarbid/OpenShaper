@@ -8,8 +8,10 @@
  * is already there changes nothing.
  */
 import type { CurvePoint, CurvesBoard } from '@openshaper/board2/core';
+import type { OutlineSpot } from '@openshaper/board2/core/outline-reader';
 import { createStore, type StoreApi } from 'zustand/vanilla';
 import { createHistory, type HistoryFields } from '../history';
+import { END_WIDTH, WIDTH_CHOICES, type WidthPresetId } from './outline-numbers';
 import { ROCKER_CHOICES, usualRocker, type BoardEnd, type RockerPresetId } from '../rocker-numbers';
 import {
   addPoint,
@@ -21,6 +23,15 @@ import {
   setThickness,
   type CurveReader,
 } from './edits';
+import {
+  addOutlinePoint,
+  moveOutlinePoint,
+  removeOutlinePoint,
+  setCorner,
+  setEndWidth,
+  setLength,
+  setWidth,
+} from './outline-edits';
 
 export interface CurvesHistoryEntry {
   readonly board: CurvesBoard;
@@ -49,6 +60,17 @@ export interface CurvesState extends HistoryFields<CurvesHistoryEntry> {
   /** One more point on the rocker and the deck at a place along the board, 0 to 1, or one less. */
   addPoint(at: number): void;
   removePoint(i: number): void;
+  /** The same for the outline: a point's place along the board, 0 to 1, and how far out it is, cm. */
+  moveOutline(i: number, to: CurvePoint): void;
+  addOutlinePoint(spot: OutlineSpot): void;
+  removeOutlinePoint(i: number): void;
+  /** The radius of a corner, cm. */
+  setCorner(i: number, radius: number): void;
+  setLength(length: number): void;
+  /** The greatest width, cm, and the width a foot from an end as a share of it. */
+  setWidth(width: number): void;
+  setEndWidth(end: BoardEnd, share: number): void;
+  chooseWidth(end: BoardEnd, id: WidthPresetId): void;
   beginEdit(): void;
   endEdit(): void;
   undo(): void;
@@ -60,6 +82,7 @@ export interface CurvesState extends HistoryFields<CurvesHistoryEntry> {
 export type CurvesStore = StoreApi<CurvesState>;
 
 const NAMES: Readonly<Record<BoardEnd, string>> = { nose: 'Nose rocker', tail: 'Tail rocker' };
+const WIDTHS: Readonly<Record<BoardEnd, string>> = { nose: 'Nose width', tail: 'Tail width' };
 
 export function createCurvesStore(
   first: { readonly name: string; readonly board: CurvesBoard },
@@ -98,6 +121,17 @@ export function createCurvesStore(
       },
       addPoint: (at) => edit((b) => addPoint(b, at, reader), 'Add point'),
       removePoint: (i) => edit((b) => removePoint(b, i), 'Delete point'),
+      moveOutline: (i, to) => edit((b) => moveOutlinePoint(b, i, to), 'Move outline point'),
+      addOutlinePoint: (spot) => edit((b) => addOutlinePoint(b, spot), 'Add outline point'),
+      removeOutlinePoint: (i) => edit((b) => removeOutlinePoint(b, i), 'Delete outline point'),
+      setCorner: (i, radius) => edit((b) => setCorner(b, i, radius), 'Corner radius'),
+      setLength: (length) => edit((b) => setLength(b, length, reader), 'Length'),
+      setWidth: (width) => edit((b) => setWidth(b, width, reader), 'Width'),
+      setEndWidth: (end, share) => edit((b) => setEndWidth(b, end, share, reader), WIDTHS[end]),
+      chooseWidth: (end, id) => {
+        const { label } = WIDTH_CHOICES[end].find((c) => c.id === id)!;
+        edit((b) => setEndWidth(b, end, END_WIDTH[id], reader), `${WIDTHS[end]}: ${label}`);
+      },
       beginEdit: () => {
         if (!get().editing) origin = get().board;
         history.beginEdit();

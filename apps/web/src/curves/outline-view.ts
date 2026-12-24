@@ -1,0 +1,139 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+/**
+ * The outline of a board of curves seen from above, as pure functions: what is where, what a pointer is on, and the
+ * drawing. The line is the engine's own (`engine.ts`). One side is drawn to be edited, the other is its mirror.
+ */
+import type { CurvesBoard } from '@openshaper/board2/core';
+import type { OutlineSpot } from '@openshaper/board2/core/outline-reader';
+import {
+  screenToWorld,
+  worldToScreen,
+  type Bounds,
+  type ScreenPoint,
+  type Viewport,
+} from '@openshaper/render2d/viewport';
+import { FROM_END } from '@openshaper/store/curves';
+import { fmtLen, type LengthUnit } from '../lengths';
+import { placeOf, type BoardPoint } from './board-points';
+import { outlineOf } from './engine';
+import { drawComb, drawHandle, drawNote, drawPaper, INK, TOOTH, trace, type Tooth } from './paper';
+
+export function outlineBounds(board: CurvesBoard): Bounds {
+  const out = Math.max(...board.outline.points.map((p) => p.out));
+  return { minX: 0, maxX: board.length, minY: -out, maxY: out };
+}
+
+/** The point under `at`, within `reach` px; the nearer of two. */
+export function outlinePointAt(
+  board: CurvesBoard,
+  vp: Viewport,
+  at: ScreenPoint,
+  reach: number,
+): BoardPoint | null {
+  let found: BoardPoint | null = null;
+  let least = reach;
+  board.outline.points.forEach((_, i) => {
+    const p = worldToScreen(vp, placeOf(board, { curve: 'outline', i }));
+    const off = Math.hypot(p.x - at.x, p.y - at.y);
+    if (off <= least) [found, least] = [{ curve: 'outline', i }, off];
+  });
+  return found;
+}
+
+/** The place on the outline under `at`, or null within `reach` px of none. */
+export function outlineSpotAt(
+  board: CurvesBoard,
+  vp: Viewport,
+  at: ScreenPoint,
+  reach: number,
+): OutlineSpot | null {
+  const { x, y } = screenToWorld(vp, at);
+  const { spot, off } = outlineOf(board).nearest(x, y);
+  return off * vp.scale <= reach ? spot : null;
+}
+
+export interface OutlineScene {
+  readonly board: CurvesBoard;
+  readonly vp: Viewport;
+  readonly width: number;
+  readonly height: number;
+  readonly chosen: BoardPoint | null;
+  readonly units: LengthUnit;
+  /** The points are drawn: the board can be edited here. */
+  readonly editable: boolean;
+  /** The curvature is drawn as a comb beside the line. */
+  readonly comb: boolean;
+}
+
+/** The spacing of the places the line is drawn through, px. */
+const EVERY = 3;
+/** A comb's tooth is this much of the board's length squared times the curvature: in proportion on any board, at any zoom. */
+const COMB = 0.012;
+
+/** The curvature comb of each smooth piece of the rail, on the outside of its bend (`combTeeth` of `side-view.ts`). */
+export function outlineTeeth(board: CurvesBoard, vp: Viewport): readonly (readonly Tooth[])[] {
+  const size = COMB * board.length * board.length;
+  return outlineOf(board)
+    .bends(TOOTH / vp.scale)
+    .map((piece) =>
+      piece.map(({ x, y, nx, ny, k }) => {
+        const tooth = size * k;
+        return [
+          worldToScreen(vp, { x, y }),
+          worldToScreen(vp, { x: x + tooth * nx, y: y + tooth * ny }),
+        ] as const;
+      }),
+    );
+}
+
+export function drawOutlineView(ctx: CanvasRenderingContext2D, s: OutlineScene): void {
+  const { board, vp, width, height, chosen, units, editable, comb } = s;
+  const { length } = board;
+  drawPaper(ctx, vp, width, height);
+  const read = outlineOf(board);
+  const line = read.line(EVERY / vp.scale);
+  const side = line.map((p) => worldToScreen(vp, p));
+  const mirror = line.map(({ x, y }) => worldToScreen(vp, { x, y: -y }));
+  ctx.beginPath();
+  trace(ctx, [...side, ...mirror.reverse()]);
+  ctx.closePath();
+  ctx.fillStyle = INK.fill;
+  ctx.fill();
+
+  // where shapers measure: a foot from each end, and the widest place
+  ctx.beginPath();
+  for (const at of [FROM_END / length, read.widest[0], 1 - FROM_END / length]) {
+    const y = read.outAt(at);
+    trace(ctx, [
+      worldToScreen(vp, { x: at * length, y }),
+      worldToScreen(vp, { x: at * length, y: -y }),
+    ]);
+  }
+  ctx.setLineDash([4, 4]);
+  ctx.lineWidth = 1;
+  ctx.strokeStyle = INK.axis;
+  ctx.stroke();
+  ctx.setLineDash([]);
+
+  if (comb) for (const piece of outlineTeeth(board, vp)) drawComb(ctx, piece);
+  ctx.lineWidth = 2;
+  for (const [points, colour] of [
+    [mirror, INK.second],
+    [side, INK.line],
+  ] as const) {
+    ctx.beginPath();
+    trace(ctx, points);
+    ctx.strokeStyle = colour;
+    ctx.stroke();
+  }
+  if (!editable) return;
+
+  board.outline.points.forEach(({ out }, i) => {
+    const point: BoardPoint = { curve: 'outline', i };
+    const on = chosen?.curve === 'outline' && chosen.i === i;
+    const p = worldToScreen(vp, placeOf(board, point));
+    drawHandle(ctx, p, on ? INK.chosen : INK.line, on);
+    if (on && out > 0)
+      drawNote(ctx, `Width ${fmtLen(2 * out, units)}`, { x: p.x, y: p.y - 13 }, width);
+  });
+}

@@ -4,7 +4,7 @@ import { editorReady } from './helpers';
 import { trackErrors } from './workspace-helpers';
 
 /**
- * The first editor of the new engine (`?engine=curves`, docs/design/core-design.md, 5) in a browser, with its worker
+ * The editors of the new engine (`?engine=curves`, docs/design/core-design.md, 5) in a browser, with its worker
  * and WebGL: the board follows a drag, a drag is one step, a board that cannot be built is taken back, and the board
  * the person has in the normal editor is not touched.
  */
@@ -21,11 +21,21 @@ async function place(page: Page, x: number, z: number): Promise<[number, number]
   return [b.x + b.width / 2 + (x - length / 2) * scale, b.y + b.height / 2 - (z - top / 2) * scale];
 }
 
-async function pull(page: Page, x: number, from: number, to: number) {
-  await page.mouse.move(...(await place(page, x, from)));
-  await page.mouse.down();
-  await page.mouse.move(...(await place(page, x, to)), { steps: 12 });
+/** Where the Shortboard is in the outline view, x and out in cm: fitted in the same way. */
+async function outlinePlace(page: Page, x: number, y: number): Promise<[number, number]> {
+  const b = (await page.getByTestId('outline-view').boundingBox())!;
+  const [length, width] = [182.88, 48.9];
+  const scale = Math.min((b.width - 72) / length, (b.height - 72) / width);
+  return [b.x + b.width / 2 + (x - length / 2) * scale, b.y + b.height / 2 - y * scale];
 }
+
+async function pull(page: Page, x: number, from: number, to: number, where = place) {
+  await page.mouse.move(...(await where(page, x, from)));
+  await page.mouse.down();
+  await page.mouse.move(...(await where(page, x, to)), { steps: 12 });
+}
+
+const goToRocker = (page: Page) => page.getByRole('button', { name: 'Rocker and foil' }).click();
 
 /** All that this browser keeps for the app: the settings, and every record of its databases, the open board's included. */
 const stored = (page: Page) =>
@@ -47,8 +57,48 @@ const stored = (page: Page) =>
     return { settings: Object.entries(localStorage).sort(), databases };
   });
 
-test.describe('the first editor of the new engine', () => {
+test.describe('the editors of the new engine', () => {
   test.setTimeout(120_000);
+
+  test('draws the outline: a drag, a usual tail, a point more, and what cannot be built', async ({
+    page,
+  }) => {
+    const errors = trackErrors(page);
+    await page.goto('/app?engine=curves');
+    await drawn(page);
+    const board = page.getByTestId('curves-3d');
+    const before = await board.screenshot();
+    const [widest, out] = [0.5069 * 182.88, 24.45];
+
+    await pull(page, widest, out, out + 2, outlinePlace);
+    // 3D follows before the hand lets go
+    await expect.poll(async () => (await board.screenshot()).equals(before)).toBe(false);
+    await page.mouse.up();
+    await expect(field(page, 'Width')).toHaveValue(/^5[23]\d\.\d$/);
+    await page.keyboard.press('ControlOrMeta+z');
+    await expect(field(page, 'Width')).toHaveValue('489.0');
+
+    await page.getByTestId('curves-tail-width-wide').click();
+    await expect(page.getByTestId('curves-tail-width-wide')).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    await expect(field(page, 'Width')).toHaveValue('489.0');
+    await page.keyboard.press('ControlOrMeta+z');
+
+    // two clicks on the line between two of its points
+    await page.mouse.dblclick(...(await outlinePlace(page, 0.35 * 182.88, 23.1)));
+    await expect(field(page, 'From the tail')).toHaveValue(/^6[34]\d\.\d$/);
+    await page.keyboard.press('Delete');
+    await expect(page.getByRole('region', { name: 'Chosen point' })).toHaveCount(0);
+
+    await pull(page, widest, out, 1, outlinePlace);
+    await expect(page.getByTestId('curves-refusal')).toContainText('cannot be built');
+    await page.mouse.up();
+    await expect(page.getByTestId('curves-refusal')).toContainText('was taken back');
+    await expect(field(page, 'Width')).toHaveValue('489.0');
+    expect(errors).toEqual([]);
+  });
 
   test('bends the board in 3D, undoes it, and takes back what cannot be built', async ({
     page,
@@ -56,7 +106,8 @@ test.describe('the first editor of the new engine', () => {
     const errors = trackErrors(page);
     await page.goto('/app?engine=curves');
     await drawn(page);
-    await expect(numbers(page)).toContainText('29.6L');
+    await expect(numbers(page)).toContainText('29.3L');
+    await goToRocker(page);
     const board = page.getByTestId('curves-3d');
     const before = await board.screenshot();
 
@@ -87,6 +138,7 @@ test.describe('the first editor of the new engine', () => {
     const was = await stored(page);
     await page.goto('/app?engine=curves');
     await drawn(page);
+    await goToRocker(page);
     await pull(page, 182.88, 11.4, 15.4);
     await page.mouse.up();
     await page.waitForTimeout(2500);
@@ -99,6 +151,7 @@ test.describe('the first editor of the new engine', () => {
     const errors = trackErrors(page);
     await page.goto('/app?engine=curves');
     await drawn(page);
+    await goToRocker(page);
     const board = page.getByTestId('curves-3d');
     const before = await board.screenshot();
     await page.getByTestId('curves-nose-rocker-low').click();

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { alongBoard, rangeOf, readerOf } from '@openshaper/board2/core/curve';
 import { buildCurves } from '@openshaper/board2/core';
+import { readOutline } from '@openshaper/board2/core/outline-reader';
 import { STARTERS } from '@openshaper/board2/starters';
 import { describe, expect, it } from 'vitest';
 import {
@@ -35,6 +36,7 @@ const reader: CurveReader = {
     const { least } = rangeOf(alongBoard(points, length));
     return [least[0] / length, least[1]];
   },
+  outline: readOutline,
 };
 const first = STARTERS[0]!;
 const { board } = first;

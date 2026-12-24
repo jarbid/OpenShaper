@@ -1,0 +1,225 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+/**
+ * A drawing of the board to take hold of: drag a point; double-click a line for one more; drag beside them to move the
+ * drawing; the wheel zooms. What is drawn and what is under the pointer is the view's to say (`SideView`, `OutlineView`).
+ * It follows the store by itself and paints once a frame, so a drag renders nothing in React.
+ */
+import type { CurvesBoard } from '@openshaper/board2/core';
+import {
+  fitToBounds,
+  pan,
+  reframeForSize,
+  screenToWorld,
+  zoomAt,
+} from '@openshaper/render2d/viewport';
+import type { Bounds, ScreenPoint, Viewport } from '@openshaper/render2d/viewport';
+import type { CurvesStore } from '@openshaper/store/curves';
+import { Button } from '@openshaper/ui';
+import { useEffect, useRef, type MouseEvent, type PointerEvent } from 'react';
+import { useElementSize } from '../use-element-size';
+import { movePoint, placeOf, type BoardPoint } from './board-points';
+
+/** How near a pointer must be to a point to take it, px. */
+const REACH = { mouse: 12, touch: 24 } as const;
+const PADDING = 36;
+const ZOOM = 1.25;
+
+interface Gesture {
+  readonly id: number;
+  /** The point dragged, or null: the drawing is. */
+  readonly point: BoardPoint | null;
+  /** From the pointer to the point, so that a point does not jump to the finger. */
+  readonly off: ScreenPoint;
+  at: ScreenPoint;
+}
+
+export interface CurveCanvasProps {
+  store: CurvesStore;
+  label: string;
+  testId: string;
+  editable: boolean;
+  /** What the drawing shows when it is fitted. */
+  bounds: (board: CurvesBoard) => Bounds;
+  /** Paints it; a new function is a new painting. */
+  draw: (ctx: CanvasRenderingContext2D, vp: Viewport, width: number, height: number) => void;
+  /** The point within `reach` px of a place on the screen. */
+  pointAt: (board: CurvesBoard, vp: Viewport, at: ScreenPoint, reach: number) => BoardPoint | null;
+  /** A place that is on no point was clicked twice. */
+  onAdd: (board: CurvesBoard, vp: Viewport, at: ScreenPoint, reach: number) => void;
+  onChoose: (point: BoardPoint | null) => void;
+}
+
+export function CurveCanvas({
+  store,
+  label,
+  testId,
+  editable,
+  bounds,
+  draw,
+  pointAt,
+  onAdd,
+  onChoose,
+}: CurveCanvasProps) {
+  const box = useRef<HTMLDivElement>(null);
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const { width, height } = useElementSize(box, { width: 600, height: 200 });
+  const view = useRef<{
+    vp: Viewport;
+    width: number;
+    height: number;
+    length: number;
+    fitted: boolean;
+  } | null>(null);
+  const gesture = useRef<Gesture | null>(null);
+  const queued = useRef(0);
+
+  const fit = (): Viewport => fitToBounds(bounds(store.getState().board), width, height, PADDING);
+  const viewport = (): Viewport => {
+    const v = view.current;
+    const { length } = store.getState().board;
+    // seen whole, it stays so in another frame and at another length
+    if (!v || (v.fitted && (v.width !== width || v.height !== height || v.length !== length)))
+      view.current = { vp: fit(), width, height, length, fitted: true };
+    else if (v.width !== width || v.height !== height)
+      view.current = {
+        ...v,
+        vp: reframeForSize(v.vp, v.width, v.height, width, height),
+        width,
+        height,
+      };
+    return view.current!.vp;
+  };
+  const paint = useRef(() => {});
+  paint.current = () => {
+    const el = canvas.current;
+    const ctx = el?.getContext('2d');
+    if (!el || !ctx) return;
+    const dpr = window.devicePixelRatio || 1;
+    const [w, h] = [Math.round(width * dpr), Math.round(height * dpr)];
+    if (el.width !== w) el.width = w;
+    if (el.height !== h) el.height = h;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    draw(ctx, viewport(), width, height);
+  };
+  const repaint = useRef(() => {
+    cancelAnimationFrame(queued.current);
+    queued.current = requestAnimationFrame(() => paint.current());
+  }).current;
+  useEffect(repaint, [repaint, width, height, draw]);
+  useEffect(() => {
+    let { name } = store.getState();
+    const stop = store.subscribe((s) => {
+      // another board: seen whole, whatever was zoomed to on the last
+      if (s.name !== name) view.current = null;
+      name = s.name;
+      repaint();
+    });
+    return () => {
+      stop();
+      cancelAnimationFrame(queued.current);
+    };
+  }, [store, repaint]);
+
+  const show = (vp: Viewport, fitted = false): void => {
+    view.current = { vp, width, height, length: store.getState().board.length, fitted };
+    repaint();
+  };
+  const place = (e: { clientX: number; clientY: number }): ScreenPoint => {
+    const r = canvas.current!.getBoundingClientRect();
+    return { x: e.clientX - r.left, y: e.clientY - r.top };
+  };
+  const zoom = (by: number, about: ScreenPoint = { x: width / 2, y: height / 2 }): void =>
+    show(zoomAt(viewport(), about, by));
+
+  // React's own wheel listener is passive: the page would scroll too
+  const wheel = useRef((_: WheelEvent) => {});
+  wheel.current = (e) => {
+    e.preventDefault();
+    zoom(Math.exp(-e.deltaY * 0.0015), place(e));
+  };
+  useEffect(() => {
+    const el = canvas.current;
+    const on = (e: WheelEvent) => wheel.current(e);
+    el?.addEventListener('wheel', on, { passive: false });
+    return () => el?.removeEventListener('wheel', on);
+  }, []);
+
+  const down = (e: PointerEvent<HTMLCanvasElement>) => {
+    if (e.button !== 0 || !e.isPrimary || gesture.current) return;
+    const at = place(e);
+    const { board, beginEdit } = store.getState();
+    const reach = e.pointerType === 'mouse' ? REACH.mouse : REACH.touch;
+    const point = editable ? pointAt(board, viewport(), at, reach) : null;
+    onChoose(point);
+    let off = { x: 0, y: 0 };
+    if (point) {
+      const p = placeOf(board, point);
+      const w = screenToWorld(viewport(), at);
+      off = { x: p.x - w.x, y: p.y - w.y };
+      beginEdit();
+    }
+    e.currentTarget.setPointerCapture(e.pointerId);
+    gesture.current = { id: e.pointerId, point, off, at };
+  };
+  const move = (e: PointerEvent<HTMLCanvasElement>) => {
+    const g = gesture.current;
+    const at = place(e);
+    if (!g || g.id !== e.pointerId) {
+      if (editable && e.pointerType === 'mouse')
+        e.currentTarget.style.cursor = pointAt(store.getState().board, viewport(), at, REACH.mouse)
+          ? 'pointer'
+          : 'grab';
+      return;
+    }
+    if (!g.point) {
+      show(pan(viewport(), at.x - g.at.x, at.y - g.at.y));
+      g.at = at;
+      return;
+    }
+    if (at.x === g.at.x && at.y === g.at.y) return;
+    g.at = at;
+    const w = screenToWorld(viewport(), at);
+    movePoint(store.getState(), g.point, w.x + g.off.x, w.y + g.off.y);
+  };
+  const add = (e: MouseEvent<HTMLCanvasElement>) => {
+    const { board } = store.getState();
+    const at = place(e);
+    if (!editable || pointAt(board, viewport(), at, REACH.mouse)) return;
+    onAdd(board, viewport(), at, REACH.mouse);
+  };
+  const end = (e: PointerEvent<HTMLCanvasElement>) => {
+    const g = gesture.current;
+    if (g?.id !== e.pointerId) return;
+    gesture.current = null;
+    if (g.point) store.getState().endEdit();
+  };
+
+  return (
+    <div ref={box} className="relative h-full min-h-0 w-full overflow-hidden">
+      <canvas
+        ref={canvas}
+        role="img"
+        aria-label={label}
+        data-testid={testId}
+        className="absolute inset-0 size-full touch-none"
+        onDoubleClick={add}
+        onPointerDown={down}
+        onPointerMove={move}
+        onPointerUp={end}
+        onPointerCancel={end}
+        onLostPointerCapture={end}
+      />
+      <div className="absolute right-2 top-2 flex gap-1">
+        <Button size="sm" variant="secondary" aria-label="Zoom out" onClick={() => zoom(1 / ZOOM)}>
+          −
+        </Button>
+        <Button size="sm" variant="secondary" aria-label="Zoom in" onClick={() => zoom(ZOOM)}>
+          +
+        </Button>
+        <Button size="sm" variant="secondary" onClick={() => show(fit(), true)}>
+          Fit
+        </Button>
+      </div>
+    </div>
+  );
+}

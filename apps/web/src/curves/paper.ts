@@ -1,6 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 /** What the drawings of the new screen are drawn on: the paper, its grid and its two axes, and the colours. */
-import { screenToWorld, worldToScreen, type Viewport } from '@openshaper/render2d/viewport';
+import {
+  screenToWorld,
+  worldToScreen,
+  type ScreenPoint,
+  type Viewport,
+} from '@openshaper/render2d/viewport';
 
 export const INK = {
   paper: '#0A1424',
@@ -66,4 +71,55 @@ export function drawPaper(
   lines(INK.grid, between(from.x, to.x), between(from.y, to.y));
   // the tail, and the ground or the stringer
   lines(INK.axis, [0], [0]);
+}
+
+/** A line through places on the screen, added to the path. */
+export function trace(ctx: CanvasRenderingContext2D, points: readonly ScreenPoint[]): void {
+  points.forEach((p, k) => (k === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y)));
+}
+
+/** A tooth of a curvature comb: from the curve to as far out as it bends there. */
+export type Tooth = readonly [ScreenPoint, ScreenPoint];
+/** The spacing of a comb's teeth, px. */
+export const TOOTH = 7;
+
+export function drawComb(ctx: CanvasRenderingContext2D, teeth: readonly Tooth[]): void {
+  ctx.beginPath();
+  for (const tooth of teeth) trace(ctx, tooth);
+  trace(
+    ctx,
+    teeth.map((t) => t[1]),
+  );
+  ctx.strokeStyle = INK.comb;
+  ctx.lineWidth = 1;
+  ctx.stroke();
+}
+
+/** A point to take hold of. */
+export function drawHandle(
+  ctx: CanvasRenderingContext2D,
+  { x, y }: ScreenPoint,
+  colour: string,
+  chosen: boolean,
+): void {
+  ctx.beginPath();
+  ctx.arc(x, y, chosen ? 6 : 4.5, 0, 2 * Math.PI);
+  ctx.fillStyle = colour;
+  ctx.fill();
+  ctx.lineWidth = 1.5;
+  ctx.strokeStyle = INK.paper;
+  ctx.stroke();
+}
+
+/** What the chosen point says, over or under it and inside a drawing `width` wide at either end of the board. */
+export function drawNote(
+  ctx: CanvasRenderingContext2D,
+  text: string,
+  { x, y }: ScreenPoint,
+  width: number,
+): void {
+  ctx.font = '12px system-ui, sans-serif';
+  const w = ctx.measureText(text).width;
+  ctx.fillStyle = INK.chosen;
+  ctx.fillText(text, Math.min(width - w - 8, Math.max(8, x - w / 2)), y);
 }
