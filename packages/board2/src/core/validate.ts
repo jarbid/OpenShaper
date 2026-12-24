@@ -10,12 +10,14 @@ import { RAIL_LIMITS } from '../defaults';
 import { alongBoard, rangeOf } from './curve';
 import { placeOf, Refused } from './refuse';
 import type {
+  Contour,
   CrossLine,
   CurvePoints,
   CurvesBoard,
   FinSet,
   HardEdge,
   OutlineCurve,
+  Places,
   RailCurves,
 } from './types';
 
@@ -118,33 +120,71 @@ function checkRail(rail: RailCurves, length: number): void {
   }
 }
 
+/** What is wrong with something that comes in and goes along the board, and where: a share of its length. */
+type Wrong = (message: string, at?: number) => Refused;
+
+/** Its four places: in order, and at least `least` cm to come in and to fade. */
+function checkPlaces(places: Places, length: number, least: number, wrong: Wrong): void {
+  const [start, full, fade, end] = places;
+  if (!places.every(Number.isFinite)) throw wrong('has a number that is missing.');
+  if (!(0 <= start && start <= full && full <= fade && fade <= end && end <= 1))
+    throw wrong(
+      'has its places out of order. From tail to nose: where it starts, is full, fades and ends.',
+    );
+  if (full > 0 && !atLeast((full - start) * length, least))
+    throw wrong(
+      `comes in too suddenly ${placeOf(start * length)}. Give it at least ${mm(least)}.`,
+      start,
+    );
+  if (fade < 1 && !atLeast((end - fade) * length, least))
+    throw wrong(
+      `fades out too suddenly ${placeOf(fade * length)}. Give it at least ${mm(least)}.`,
+      fade,
+    );
+}
+
+const CONTOUR: Record<Contour['kind'], string> = {
+  concave: 'concave',
+  double: 'double concave',
+  vee: 'vee',
+};
+
+/** The contours of the bottom: each a depth, wide enough, with room to come in and fade. They may lie over each other. */
+function checkContours(contours: readonly Contour[], length: number): void {
+  const { fade, wide, keel } = CURVES_LIMITS.contour;
+  for (const c of contours) {
+    const wrong: Wrong = (message, at) =>
+      new Refused('contours', `The ${CONTOUR[c.kind]} ${message}`, at && at * length);
+    checkCurve(`${CONTOUR[c.kind]}'s depth`, c.depth, length);
+    if (!c.depth.every(([, depth]) => depth >= 0)) throw wrong('has a depth under 0.');
+    checkPlaces(c.places, length, fade, wrong);
+    const [inner, outer, least] =
+      c.kind === 'vee'
+        ? [0, c.keel, keel]
+        : c.kind === 'concave'
+          ? [0, c.out, wide]
+          : [c.from, c.to, wide];
+    if (!(inner >= 0 && atLeast(outer - inner, least) && atLeast(CURVES.reach, outer)))
+      throw wrong(
+        c.kind === 'vee'
+          ? `has a keel that is not between ${keel} and ${CURVES.reach} of the width.`
+          : `is too narrow or too wide. A hollow is at least ${wide} of the width, from the stringer out.`,
+      );
+  }
+}
+
 /** The hard edges: each with its places in order and room to come in and fade, and none over another. */
 function checkEdges(edges: readonly HardEdge[], length: number): void {
-  const wrong = (e: HardEdge, message: string, at?: number): Refused =>
-    new Refused('edges', `The hard edge at the ${e.seam} ${message}`, at && at * length);
+  const wrongWith =
+    (e: HardEdge): Wrong =>
+    (message, at) =>
+      new Refused('edges', `The hard edge at the ${e.seam} ${message}`, at && at * length);
   for (const e of edges) {
-    const [start, full, fade, end] = e.places;
-    if (![e.hard, ...e.places].every(Number.isFinite))
-      throw wrong(e, 'has a number that is missing.');
+    const wrong = wrongWith(e);
+    if (!Number.isFinite(e.hard)) throw wrong('has a number that is missing.');
     if (!(e.hard >= 0 && e.hard <= 1))
-      throw wrong(e, `cannot be ${e.hard} hard: 0 is smooth and 1 is fully hard.`);
-    if (!(0 <= start && start <= full && full <= fade && fade <= end && end <= 1))
-      throw wrong(
-        e,
-        'has its places out of order. From tail to nose: where it starts, is full, fades and ends.',
-      );
-    if (full > 0 && !atLeast((full - start) * length, CURVES_LIMITS.fade))
-      throw wrong(
-        e,
-        `comes in too suddenly ${placeOf(start * length)}. Give it at least ${mm(CURVES_LIMITS.fade)}.`,
-        start,
-      );
-    if (fade < 1 && !atLeast((end - fade) * length, CURVES_LIMITS.fade))
-      throw wrong(
-        e,
-        `fades out too suddenly ${placeOf(fade * length)}. Give it at least ${mm(CURVES_LIMITS.fade)}.`,
-        fade,
-      );
+      throw wrong(`cannot be ${e.hard} hard: 0 is smooth and 1 is fully hard.`);
+    checkPlaces(e.places, length, CURVES_LIMITS.fade, wrong);
   }
   for (const seam of ['deck', 'bottom'] as const) {
     const along = edges
@@ -152,8 +192,7 @@ function checkEdges(edges: readonly HardEdge[], length: number): void {
       .sort((a, b) => a.places[0] - b.places[0] || a.places[3] - b.places[3]);
     along.slice(1).forEach((e, i) => {
       if (!atLeast((e.places[0] - along[i]!.places[3]) * length, 0))
-        throw wrong(
-          e,
+        throw wrongWith(e)(
           `lies over another one ${placeOf(e.places[0] * length)}. Move them apart, or make them one.`,
           e.places[0],
         );
@@ -215,6 +254,7 @@ export function checkBoard(board: CurvesBoard): void {
   checkLines('deck', board.deckLines, length);
   checkLines('bottom', board.bottomLines, length);
   checkRail(board.rail, length);
+  checkContours(board.contours ?? [], length);
   checkEdges(board.edges, length);
   if (board.fins) checkFins(board.fins, length);
   checkStringer(board);

@@ -13,6 +13,8 @@ export type CurvesRefusal =
   | 'rail'
   /** A hard edge: its places are out of order or too close together, or it lies over another. */
   | 'edges'
+  /** A contour of the bottom: its places are out of order or too close together, or it is too narrow. */
+  | 'contours'
   /** A fin with no size, or off the board. */
   | 'fins'
   /** The deck and the bottom: they meet, or a line is asked for past its reach. */

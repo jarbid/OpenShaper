@@ -108,6 +108,23 @@ export const EDIT_SHORTCUTS: readonly Shortcut[] = [
   },
 ];
 
+export const SAVE_SHORTCUT: Shortcut = {
+  id: 'save',
+  keys: '⌘S',
+  label: 'Save the board',
+  group: 'File',
+  match: { keys: ['s'], mod: true },
+};
+
+/** Live on the new engine's screen only. */
+export const OPEN_SHORTCUT: Shortcut = {
+  id: 'open',
+  keys: '⌘O',
+  label: 'Open a board file',
+  group: 'File',
+  match: { keys: ['o'], mod: true },
+};
+
 /**
  * Whether a keyboard event matches this shortcut's chord. `workspace` says which layout is on
  * screen: a chord scoped to the other one never matches.

@@ -8,6 +8,7 @@
  * surface, and the sampling only decides how many there are.
  */
 import { createScratch, surfaceEvalInto } from '@openshaper/geom';
+import type { NurbsSurface } from '@openshaper/geom';
 import { CUT, DISPLAY, DRAG_DISPLAY, GUARD } from './budget';
 import type { Detail } from './budget';
 import { halfNet, panelTriangles, trianglesOf } from './mesh';
@@ -218,6 +219,31 @@ function walk(c: DrawnSurface, x: number, detail: Detail) {
 export const sectionClean = (c: BoardSurface, x: number): number[] =>
   walk(c, x, DISPLAY).path.flatMap(({ at }) => [at.y, at.z]);
 
+/** A crossing's place on the surface of net `net`: a shared vertex is the ring's, and the panel has its own. */
+const on = (c: DrawnSurface, { k, uv }: Crossing, net: NetId): Place =>
+  k === net ? uv : footOf(net === 1 ? c.parts.deck : c.parts.bottom, uv[0]);
+
+/** Moves (u, v) onto the plane at `X` and leaves the point there, with its tangents, in `d`. */
+function onPlane(
+  surface: NurbsSurface,
+  u: number,
+  v: number,
+  X: number,
+  d: Float64Array,
+  sc: ReturnType<typeof createScratch>,
+): Place {
+  for (let r = 0; r < ROUNDS; r++) {
+    surfaceEvalInto(surface, u, v, 1, d, 0, sc);
+    const off = d[0]! - X;
+    const [xu, xv] = [d[3]!, d[6]!];
+    if (Math.abs(off) < GUARD.onPlane) break;
+    const steep = xu * xu + xv * xv;
+    u = Math.min(1, Math.max(0, u - (off * xu) / steep));
+    v -= (off * xv) / steep;
+  }
+  return [u, v];
+}
+
 /**
  * The same with its marks, of a board that may be a step of a drag. The plane is run through a drag's coarse cells, which
  * the drag has made already, and the points between two crossings are found on the surface by themselves: each starts on
@@ -229,33 +255,77 @@ export function cutClean(c: DrawnSurface, x: number): CleanCut {
   const d = new Float64Array(12);
   const line: number[] = [];
   const marks: SectionMark[] = [];
-  const on = ({ k, uv }: Crossing, net: NetId): Place =>
-    k === net ? uv : footOf(net === 1 ? c.parts.deck : c.parts.bottom, uv[0]);
   path.forEach(({ at, k }, i) => {
     if (at.k === 0 && Number.isInteger(at.uv[1]))
       marks.push({ row: at.uv[1], i: line.length / 2, s: at.uv[0] });
     line.push(at.y, at.z);
     const next = path[i + 1]?.at;
     if (!next) return;
-    const [a, b] = [on(at, k), on(next, k)];
+    const [a, b] = [on(c, at, k), on(c, next, k)];
     const { surface } = nets[k]!;
     const count = k === 0 ? CUT.rail : CUT.panel;
     for (let j = 1; j < count; j++) {
-      let u = a[0] + ((b[0] - a[0]) * j) / count;
-      let v = a[1] + ((b[1] - a[1]) * j) / count;
-      for (let r = 0; r < ROUNDS; r++) {
-        surfaceEvalInto(surface, u, v, 1, d, 0, sc);
-        const off = d[0]! - X;
-        const [xu, xv] = [d[3]!, d[6]!];
-        if (Math.abs(off) < GUARD.onPlane) break;
-        const steep = xu * xu + xv * xv;
-        u = Math.min(1, Math.max(0, u - (off * xu) / steep));
-        v -= (off * xv) / steep;
-      }
+      const u = a[0] + ((b[0] - a[0]) * j) / count;
+      const v = a[1] + ((b[1] - a[1]) * j) / count;
+      onPlane(surface, u, v, X, d, sc);
       line.push(d[1]!, d[2]!);
     }
   });
   return { line, marks };
+}
+
+/** A stretch between two crossings is halved at most this many times. */
+const HALVINGS = 30;
+
+/** How far (p, q) lies from the straight line from a to b. */
+function offChord(
+  [ay, az]: readonly [number, number],
+  [by, bz]: readonly [number, number],
+  p: number,
+  q: number,
+): number {
+  const [dy, dz] = [by - ay, bz - az];
+  const long = dy * dy + dz * dz;
+  const t = long > 0 ? Math.min(1, Math.max(0, ((p - ay) * dy + (q - az) * dz) / long)) : 0;
+  return Math.hypot(p - ay - t * dy, q - az - t * dz);
+}
+
+/**
+ * The section at x for paper and for a cutter: as {@link sectionClean}, with as many points of the surface between
+ * its crossings as it takes for the straight lines between them to stay within `chord` cm of it. A stretch is
+ * halved until the surface at its quarters and its middle is that near.
+ */
+export function traceClean(c: BoardSurface, x: number, chord: number): number[] {
+  const { X, path, nets } = walk(c, x, DISPLAY);
+  const sc = createScratch({ maxDegree: 3, maxDerivs: 1 });
+  const d = new Float64Array(12);
+  const first = path[0]!.at;
+  const line: number[] = [first.y, first.z];
+  path.slice(1).forEach(({ at: next }, i) => {
+    const { at, k } = path[i]!;
+    const [a, b] = [on(c, at, k), on(c, next, k)];
+    const { surface } = nets[k]!;
+    const point = (t: number): [number, number] => {
+      onPlane(surface, a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, X, d, sc);
+      return [d[1]!, d[2]!];
+    };
+    const halve = (
+      t0: number,
+      p0: [number, number],
+      t1: number,
+      p1: [number, number],
+      left: number,
+    ): void => {
+      const tm = (t0 + t1) / 2;
+      const [q1, pm, q3] = [point((t0 + tm) / 2), point(tm), point((tm + t1) / 2)];
+      if (left > 0 && [q1, pm, q3].some(([y, z]) => offChord(p0, p1, y, z) > chord)) {
+        halve(t0, p0, tm, pm, left - 1);
+        halve(tm, pm, t1, p1, left - 1);
+      } else line.push(...p1);
+    };
+    halve(0, [at.y, at.z], 1, [next.y, next.z], HALVINGS);
+  });
+  return line;
 }
 
 /** `count` points of a polyline `[a, b, ...]` at even lengths from its start to its end (`count >= 2`). */

@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { buildCurves } from './build';
 import type { CurvesRefusal } from './refuse';
 import { plank, shortboard, swallow } from './test-support/boards';
-import type { CurvePoints, CurvesBoard, Fin, HardEdge, OutlinePoint } from './types';
+import type { Contour, CurvePoints, CurvesBoard, Fin, HardEdge, OutlinePoint } from './types';
 import { checkBoard } from './validate';
 
 const L = shortboard.length;
@@ -43,6 +43,14 @@ const edges = (...all: readonly HardEdge['places'][]): CurvesBoard => ({
     hard: 1,
     places: places.map((x) => x / L) as unknown as HardEdge['places'],
   })),
+});
+
+/** A concave with something of its own. */
+const contour = (o: object): CurvesBoard => ({
+  ...shortboard,
+  contours: [
+    { kind: 'concave', out: 0.9, depth: flat(0.4), places: [0, 0, 0.5, 0.8], ...o } as Contour,
+  ],
 });
 
 const SIDE: Fin = {
@@ -146,6 +154,40 @@ const BROKEN: [string, CurvesBoard, CurvesRefusal, string, number?][] = [
     'rail',
     'tuck runs under 0.05',
   ],
+  [
+    'a hollow under 0 deep',
+    contour({ depth: flat(-0.1) }),
+    'contours',
+    'concave has a depth under 0',
+  ],
+  ['a hollow whose depth is no curve', contour({ depth: [[0, 1]] }), 'points', "concave's depth"],
+  [
+    'a hollow that fades within 3 cm',
+    contour({ places: [0, 0, 0.5, 0.5 + 3 / L] }),
+    'contours',
+    'concave fades out too suddenly',
+    0.5 * L,
+  ],
+  [
+    'a hollow with its places out of order',
+    contour({ places: [0.3, 0.2, 0.5, 0.8] }),
+    'contours',
+    'concave has its places out of order',
+  ],
+  ['a hollow too narrow', contour({ out: 0.2 }), 'contours', 'concave is too narrow or too wide'],
+  [
+    'two hollows over the stringer',
+    contour({ kind: 'double', from: -0.1, to: 0.6 }),
+    'contours',
+    'double concave is too narrow or too wide',
+  ],
+  ['a hollow wider than the lines reach', contour({ out: 1.5 }), 'contours', 'too wide'],
+  [
+    'a vee with a keel like a knife',
+    contour({ kind: 'vee', keel: 0.01 }),
+    'contours',
+    'vee has a keel that is not between',
+  ],
   ['an edge with no number', edges([0, 0, NaN, 45]), 'edges', 'a number that is missing'],
   [
     'an edge harder than hard',
@@ -215,12 +257,16 @@ describe('a board that breaks a rule is refused, with the reason and the place',
   });
 });
 
-it('good boards pass, with and without hard edges and fins', () => {
+it('good boards pass, with and without contours, hard edges and fins', () => {
   for (const board of [
     shortboard,
     swallow,
     plank(),
     edges([0, 0, 30, 45], [45, 60, 60, 80]),
+    contour({}),
+    contour({ places: [0, 0, 1, 1], out: 1.4 }),
+    contour({ kind: 'double', from: 0, to: 0.25 }),
+    contour({ kind: 'vee', keel: 0.05 }),
     fins({}),
   ])
     expect(buildCurves(board).ok).toBe(true);

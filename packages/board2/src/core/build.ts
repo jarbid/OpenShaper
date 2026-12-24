@@ -22,6 +22,8 @@ import type {
 import { alongBoard, breaksOf, readerOf } from './curve';
 import { edgeRuns, hardAt, ringWithEdges } from './edges';
 import type { EdgedRing, EdgeRuns } from './edges';
+import { foamOf } from './foam';
+import type { Thinnest } from './foam';
 import { heightsOf } from './heights';
 import type { HeightAt, PanelName } from './heights';
 import type { CurvesKnots } from './knots';
@@ -31,7 +33,7 @@ import type { LineWidth } from './line-width';
 import { planOf, planPoint, stretchesOf } from './outline';
 import type { Plan } from './outline';
 import { choosePanel, panelOn } from './panel';
-import { placeOf, Refused } from './refuse';
+import { Refused } from './refuse';
 import type { CurvesRefusal } from './refuse';
 import { chooseRing, ringOn } from './ring';
 import type { SectionAt } from './ring';
@@ -43,6 +45,8 @@ import type { CurvesBoard } from './types';
 import { checkBoard } from './validate';
 
 export interface CurvesReport extends BuildReport {
+  /** The least foam that the contours of the bottom leave. `null` where they take none. */
+  readonly foam: Thinnest | null;
   /**
    * The most each surface is off the exact shape between its knots, cm; of the hard edges also the most their angle
    * is off, degrees. `null` where the knots were given: then it is not measured.
@@ -187,7 +191,7 @@ function chosen(shape: Shape, stage: Stage): Built {
 const CURVES_OF: Record<'rail' | PanelName, (b: CurvesBoard) => readonly unknown[]> = {
   // the deck falls by shares of the thickness
   deck: (b) => [b.rocker, b.deck, b.deckLines],
-  bottom: (b) => [b.rocker, b.bottomLines],
+  bottom: (b) => [b.rocker, b.bottomLines, b.contours],
   rail: (b) => [b.rail],
 };
 
@@ -238,25 +242,6 @@ function solved(
     knots: { ...knots, edges: edges.knots },
     miss: null,
   };
-}
-
-/** Refuses a board whose deck and bottom meet away from the stringer: read at the deck's own controls. */
-function checkThickness({ surface }: PanelOnRing, heights: Shape['heights']): void {
-  const [nu, nw] = [surface.u.count, surface.v.count];
-  const [top, foot] = [new Float64Array(3), new Float64Array(3)];
-  for (let i = 0; i < nu; i++)
-    for (let j = 0; j <= (nw - 1) / 2; j++) {
-      const o = 4 * (i * nw + j);
-      const [x, y] = [surface.cw[o]!, surface.cw[o + 1]!];
-      heights.deck(x, y, top);
-      heights.bottom(x, y, foot);
-      if (!(top[0]! > foot[0]!))
-        throw new Refused(
-          'heights',
-          `The deck meets the bottom ${placeOf(x)}, ${y.toFixed(1)} cm out from the stringer. Make the deck flatter there, or the board thicker.`,
-          x,
-        );
-    }
 }
 
 /** Places round the ring that follow all its turning: between two of its knots it is one cubic. */
@@ -347,7 +332,7 @@ export function buildCurves(board: CurvesBoard, held?: CurvesKnots): CurvesResul
   return attempt(() => {
     const { draft, miss } = drafted(board, held, undefined, stage);
     const { parts, shape, faces } = draft;
-    stage('checks', () => checkThickness(parts.deck, shape.heights));
+    const foam = stage('checks', () => foamOf(draft));
     const checked = checkParts(parts, shape.plan.length, stage);
     if (!checked.ok) throw new Refused('folded', checked.message);
     const { seam, cornerFlips } = checked;
@@ -359,7 +344,7 @@ export function buildCurves(board: CurvesBoard, held?: CurvesKnots): CurvesResul
         rocker(x, z);
         return z[0]!;
       },
-      report: { seam, cornerFlips, controls: controlsOf(faces), miss, ms },
+      report: { seam, cornerFlips, controls: controlsOf(faces), foam, miss, ms },
     };
   });
 }

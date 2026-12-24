@@ -26,6 +26,11 @@ describe('findNurbsCodeLeaks', () => {
     }
   });
 
+  it("lets the new engine's exporter carry the code", () => {
+    for (const file of ['nurbs-curves-export-x.js', 'nurbs-curves-export-worker-x.js'])
+      expect(findNurbsCodeLeaks([{ file, text: NURBS_CODE_MARKERS[0] }])).toEqual([]);
+  });
+
   it('ignores files that are not scripts', () => {
     expect(findNurbsCodeLeaks([{ file: 'app.css', text: NURBS_CODE_MARKERS[0] }])).toEqual([]);
     expect(() => assertNoNurbsCodeOutsideWorker([worker, core])).not.toThrow();

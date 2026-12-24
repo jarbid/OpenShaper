@@ -21,7 +21,7 @@ import {
 } from '@openshaper/geom';
 import type { ClampedBasis, NurbsSurface } from '@openshaper/geom';
 import { CLEAN_BUDGET, CURVES_BUDGET, CURVES_LAYOUT } from '../clean/budget';
-import { breaksOf, ease } from './curve';
+import { breaksOf } from './curve';
 import type { PanelName } from './heights';
 import { addedOf, halve, placeAt, sameKnot, shareAt, spansOf } from './knots';
 import type { EdgeKnots, Posts, Span } from './knots';
@@ -31,16 +31,15 @@ import { placeOf, Refused } from './refuse';
 import { alongOutline, BETWEEN } from './ring';
 import type { SectionAt } from './ring';
 import type { OutlineSamples } from './room';
+import { amountAt, runOf } from './run';
+import type { Run } from './run';
 import { ACROSS } from './section';
 import type { RailSection } from './section';
 import type { HardEdge } from './types';
 
-/** An edge along a board of a given length, cm. */
-export interface EdgeRun {
+/** An edge along a board of a given length. */
+export interface EdgeRun extends Run {
   readonly hard: number;
-  /** Where it comes in, from nothing to full, and where it goes again. `null`: it is hard to the tail, or to the nose. */
-  readonly rise: readonly [from: number, to: number] | null;
-  readonly fall: readonly [from: number, to: number] | null;
 }
 
 /** The edges of each join that are hard at all. */
@@ -50,22 +49,14 @@ export function edgeRuns(edges: readonly HardEdge[], length: number): EdgeRuns {
   const on = (seam: PanelName): EdgeRun[] =>
     edges
       .filter((e) => e.seam === seam && e.hard > 0)
-      .map(({ hard, places: [start, full, fade, end] }) => ({
-        hard,
-        rise: full > 0 ? [start * length, full * length] : null,
-        fall: fade < 1 ? [fade * length, end * length] : null,
-      }));
+      .map(({ hard, places }) => ({ hard, ...runOf(places, length) }));
   return { deck: on('deck'), bottom: on('bottom') };
 }
 
 /** How hard a join is at x (section 2.1, rule 8). Its edges do not overlap. */
 export function hardAt(runs: readonly EdgeRun[], x: number): number {
   let most = 0;
-  for (const { hard, rise, fall } of runs) {
-    const come = rise ? ease((x - rise[0]) / (rise[1] - rise[0])) : 1;
-    const gone = fall ? ease((x - fall[0]) / (fall[1] - fall[0])) : 0;
-    most = Math.max(most, hard * come * (1 - gone));
-  }
+  for (const run of runs) most = Math.max(most, run.hard * amountAt(run, x)[0]);
   return most;
 }
 

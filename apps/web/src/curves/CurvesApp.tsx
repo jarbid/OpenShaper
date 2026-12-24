@@ -2,8 +2,8 @@
 /**
  * The new engine's screen (`/app?engine=curves`, docs/design/core-design.md, 5): a step's drawing, the outline from above,
  * the rocker and the deck's centre line from the side, or the board cut across for its deck and its rails, under the board
- * in 3D. Its document is the board of curves itself; it starts from one of the starting boards and is not saved anywhere,
- * and the person's own board is never read.
+ * in 3D. Its document is the board of curves itself, saved as a file of its own and kept in the browser (`board-desk.ts`).
+ * The older editor's board is never read.
  *
  * The layout is the workspace's: the steps, the board over its drawing, and one panel. The steps that have no editor on
  * this engine yet are listed and off.
@@ -13,8 +13,8 @@ import type { PatchName, PatchPick } from '@openshaper/render3d/patches';
 import { surfaceStatus } from '@openshaper/render3d/looks';
 import type { SurfaceViewHandle } from '@openshaper/render3d/surface-view';
 import type { OutlineSpot } from '@openshaper/board2/core/outline-reader';
-import { createCurvesStore, type CurvesStore } from '@openshaper/store/curves';
-import { Button, cn, Panel, PanelBody, Select } from '@openshaper/ui';
+import type { CurvesStore } from '@openshaper/store/curves';
+import { Button, cn, Panel, PanelBody } from '@openshaper/ui';
 import { FlipHorizontal2, Redo2, Undo2 } from 'lucide-react';
 import { lazy, memo, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useStore } from 'zustand';
@@ -48,9 +48,11 @@ import {
   samePoint,
   type BoardPoint,
 } from './board-points';
+import { createDesk } from './board-desk';
 import { DeckPanel } from './DeckPanel';
+import { ExportMenu } from './ExportMenu';
 import { spawnCurvesWorker, type SpawnCurvesWorker } from './drawer';
-import { READER, STARTERS } from './engine';
+import { FileMenu } from './FileMenu';
 import { OutlinePanel } from './OutlinePanel';
 import { OutlineView } from './OutlineView';
 import { nudgeStep } from './panel-parts';
@@ -291,7 +293,8 @@ export interface CurvesAppProps {
 }
 
 export function CurvesApp({ spawn = spawnCurvesWorker }: CurvesAppProps) {
-  const [store] = useState(() => createCurvesStore(STARTERS[0]!, READER));
+  const [desk] = useState(createDesk);
+  const { store } = desk;
   const [settings, setSettings] = useState<LookSettings>({
     analysis: 'patches',
     material: 'gloss',
@@ -364,7 +367,6 @@ export function CurvesApp({ spawn = spawnCurvesWorker }: CurvesAppProps) {
     },
     [store, goTo],
   );
-  const name = useStore(store, (s) => s.name);
   const refusal = useStore(store, (s) => s.refusal);
   const canUndo = useStore(store, (s) => s.past.length > 0);
   const canRedo = useStore(store, (s) => s.future.length > 0);
@@ -373,12 +375,7 @@ export function CurvesApp({ spawn = spawnCurvesWorker }: CurvesAppProps) {
     setUnitKey(key);
     writeRaw('bs.lengthUnit', key);
   }, []);
-  const open = (to: string) => {
-    const starter = STARTERS.find((s) => s.name === to);
-    if (!starter) return;
-    setPick(null);
-    store.getState().open(starter.name, starter.board);
-  };
+  const opened = useCallback(() => setPick(null), []);
 
   useEffect(() => {
     if (viewOnly) return;
@@ -523,11 +520,7 @@ export function CurvesApp({ spawn = spawnCurvesWorker }: CurvesAppProps) {
         >
           <Brandmark className="h-6 w-6" />
         </a>
-        <Select aria-label="Board" value={name} onChange={(e) => open(e.target.value)}>
-          {STARTERS.map((s) => (
-            <option key={s.name}>{s.name}</option>
-          ))}
-        </Select>
+        <FileMenu desk={desk} units={units} canSave={!viewOnly} onOpen={opened} />
         {!viewOnly && (
           <>
             <Button
@@ -551,9 +544,12 @@ export function CurvesApp({ spawn = spawnCurvesWorker }: CurvesAppProps) {
           </>
         )}
         <p className="order-last min-w-0 basis-full px-1.5 text-xs text-muted-foreground sm:order-none sm:flex-1 sm:basis-0">
-          <strong className="font-semibold text-foreground">New engine, first try.</strong> Nothing
-          here is saved, and your own board is not touched.
+          <strong className="font-semibold text-foreground">New engine, first try.</strong>{' '}
+          {viewOnly
+            ? 'Boards are kept in this browser.'
+            : 'Kept in this browser. Save to a file to keep it safe.'}
         </p>
+        <ExportMenu store={store} units={units} />
         <UnitSelect value={unitKey} onChange={changeUnits} />
         <a
           href="/app"

@@ -1,0 +1,8 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+/**
+ * `@openshaper/export/sheets`: paper templates and a drawing for a cutter from a board's lines as plain numbers. It
+ * reaches nothing of the older editor.
+ */
+export type { SheetBoard } from './board';
+export { templatesDxf } from './dxf';
+export { plotterTemplates, tiledTemplates, type SheetPaper } from './pdf';

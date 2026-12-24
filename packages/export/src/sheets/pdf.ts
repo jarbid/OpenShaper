@@ -1,0 +1,374 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+/**
+ * A board's templates at full size as a PDF (docs/design/curves-exports.md): tiled over sheets a home printer takes,
+ * or as one long page for a plotter. One cm of board is one cm of paper; nothing is scaled to fit.
+ */
+import { BRAND_LINE } from '../brand';
+import { PAPER_SIZES, POINTS_PER_CM, type PaperSize } from '../paper';
+import { buildPdf, esc, n, type PageDoc } from '../pdf-core';
+import type { SheetBoard } from './board';
+
+export type SheetPaper = 'a4' | 'letter';
+
+/** The page's white border, and what two neighbouring pages share, cm. */
+const PAGE_MARGIN = 1;
+const PAGE_OVERLAP = 1;
+
+/** A line: the one to cut along, the stringer, or one that only helps. */
+type Style = 'cut' | 'stringer' | 'help';
+const STYLES: Readonly<Record<Style, string>> = {
+  cut: '0 G 0.7 w [] 0 d',
+  stringer: '0 G 0.4 w [12 3 2 3] 0 d',
+  help: '0.55 G 0.4 w [3 2] 0 d',
+};
+
+/** A piece of a drawing, in cm from its bottom left corner. */
+interface Piece {
+  readonly width: number;
+  readonly height: number;
+  /** PDF operators, in points from the same corner. */
+  readonly ops: readonly string[];
+}
+
+/** Draws in cm; (x0, y0) is where the drawing's own origin lies on the piece. */
+function pen(x0 = 0, y0 = 0) {
+  const ops: string[] = [];
+  const px = (x: number): string => n((x + x0) * POINTS_PER_CM);
+  const py = (y: number): string => n((y + y0) * POINTS_PER_CM);
+  return {
+    ops,
+    line(points: readonly number[], style: Style): void {
+      ops.push(STYLES[style], `${px(points[0]!)} ${py(points[1]!)} m`);
+      for (let i = 2; i < points.length; i += 2)
+        ops.push(`${px(points[i]!)} ${py(points[i + 1]!)} l`);
+      ops.push('S');
+    },
+    text(x: number, y: number, words: string, size = 8): void {
+      ops.push(`0 g BT /F1 ${size} Tf ${px(x)} ${py(y)} Td (${esc(words)}) Tj ET`);
+    },
+  };
+}
+
+/** A ruler to hold a tape to: `length` cm from (x, y), a tick every `step` cm, with the words for it under it. */
+function ruler(
+  p: ReturnType<typeof pen>,
+  x: number,
+  y: number,
+  length: number,
+  step: number,
+  words: string,
+) {
+  p.line([x, y, x + length, y], 'cut');
+  const ticks = Math.round(length / step);
+  for (let i = 0; i <= ticks; i++) {
+    const at = x + (length * i) / ticks;
+    p.line([at, y, at, y + (i === 0 || i === ticks ? 0.6 : 0.3)], 'cut');
+  }
+  p.text(x, y - 0.45, words);
+}
+
+const INCH = 2.54;
+
+/** The name, the numbers and the two rulers: what is read before anything is cut. */
+function head(board: SheetBoard): Piece {
+  const height = 5.5 + 0.55 * board.facts.length;
+  const p = pen();
+  p.text(0, height - 0.8, board.name, 18);
+  board.facts.forEach((fact, i) => p.text(0, height - 1.7 - 0.55 * i, fact, 11));
+  p.text(
+    0,
+    3.6,
+    'Print at 100% ("actual size"), never "fit to page". Then check both rulers with a tape.',
+    9,
+  );
+  ruler(p, 0, 2.4, 10, 1, '100 mm');
+  ruler(p, 0, 0.6, 4 * INCH, INCH, '4 in');
+  p.text(11, 0.1, BRAND_LINE, 7);
+  return { width: 18, height, ops: p.ops };
+}
+
+const most = (points: readonly number[], at: 0 | 1): number => {
+  let m = -Infinity;
+  for (let i = at; i < points.length; i += 2) m = Math.max(m, points[i]!);
+  return m;
+};
+const least = (points: readonly number[], at: 0 | 1): number => {
+  let m = Infinity;
+  for (let i = at; i < points.length; i += 2) m = Math.min(m, points[i]!);
+  return m;
+};
+
+/** Stations nearer to each other than this along the board take turns at two heights, cm. */
+const CROWDED = 4;
+
+function stations(board: SheetBoard): (SheetBoard['stations'][number] & { row: number })[] {
+  let last = { x: -CROWDED, row: 1 };
+  return board.stations.map((s) => {
+    last = { x: s.x, row: s.x - last.x < CROWDED ? 1 - last.row : 0 };
+    return { ...s, row: last.row };
+  });
+}
+
+function outlinePiece(board: SheetBoard): Piece {
+  const { outline } = board;
+  const length = most(outline, 0);
+  const [x0, y0] = [1, 1.8];
+  const p = pen(x0, y0);
+  p.line(outline, 'cut');
+  p.line([-0.5, 0, length + 0.5, 0], 'stringer');
+  p.text(length / 2, -0.4, 'Stringer');
+  for (const { x, label } of board.marks) {
+    p.line([x, 0, x, -0.8], 'cut');
+    p.text(x + 0.1, -1.1, label, 7);
+  }
+  for (const s of stations(board)) {
+    p.line([s.x, 0, s.x, s.half], 'help');
+    s.outline.forEach((words, i) => p.text(s.x + 0.15, 1.9 + 1.2 * s.row - 0.45 * i, words, 7));
+  }
+  const top = most(outline, 1);
+  p.text(length * 0.22, top * 0.55, `${board.name} - outline, half, from the stringer`, 14);
+  board.facts.forEach((fact, i) => p.text(length * 0.22, top * 0.55 - 0.7 - 0.55 * i, fact, 10));
+  // Fins, once the board says where they are, are drawn here.
+  return { width: length + 2 * x0, height: top + y0 + 0.8, ops: p.ops };
+}
+
+function rockerPiece(board: SheetBoard): Piece {
+  const { deck, bottom } = board;
+  const length = most(deck, 0);
+  const level = least(bottom, 1);
+  const tall = most(deck, 1) - level;
+  const [x0, under] = [1, 3.4];
+  const p = pen(x0, under - level);
+  p.line(bottom, 'cut');
+  p.line(deck, 'cut');
+  p.line([-0.5, level, length + 0.5, level], 'stringer');
+  for (const { x, label } of board.marks) {
+    p.line([x, level, x, level - 0.5], 'cut');
+    p.text(x + 0.1, level - 0.5, label, 7);
+  }
+  for (const s of stations(board).filter((q) => q.side.length > 0)) {
+    p.line([s.x, level, s.x, s.top], 'help');
+    s.side.forEach((words, i) => p.text(s.x + 0.15, level - 1 - 1.4 * s.row - 0.4 * i, words, 7));
+  }
+  // between the nose and the tail, which stand higher than the middle
+  p.text(length * 0.3, level + tall - 1, `${board.name} - rocker and deck along the stringer`, 12);
+  p.text(
+    length * 0.3,
+    level + tall - 1.55,
+    'The dash-dot line is level, under the lowest point of the bottom.',
+    8,
+  );
+  return { width: length + 2 * x0, height: tall + under + 0.2, ops: p.ops };
+}
+
+function cutPiece({ label, base, line }: SheetBoard['cuts'][number]): Piece {
+  const [low, high] = [Math.min(base, least(line, 1)), most(line, 1)];
+  const wide = most(line, 0);
+  // little beside it: a half board is nearly as wide as a sheet
+  const x0 = 0.3;
+  const p = pen(x0, 0.7 - low);
+  p.line(line, 'cut');
+  p.line([0, low - 0.4, 0, high + 0.4], 'stringer');
+  p.line([0, base, wide, base], 'help');
+  p.text(0.2, high + 0.6, label, 9);
+  return { width: Math.max(wide + 2 * x0, 16), height: high - low + 1.9, ops: p.ops };
+}
+
+/**
+ * Pieces one under the other. `rows` keeps each piece on one row of pages where it fits there: the rows start
+ * `step` apart from the top and are `live` high. A piece moved down to the next row starts under the strip the two
+ * rows share, so that it is not printed twice.
+ */
+function stack(pieces: readonly Piece[], rows?: { step: number; live: number }, gap = 0.6): Piece {
+  const tops: number[] = [];
+  let down = 0;
+  for (const { height } of pieces) {
+    if (rows && height <= rows.step) {
+      const row = Math.floor(down / rows.step);
+      if (down + height > row * rows.step + rows.live) down = (row + 1) * rows.step + PAGE_OVERLAP;
+    }
+    tops.push(down);
+    down += height + gap;
+  }
+  const height = down - gap;
+  return {
+    width: Math.max(...pieces.map((q) => q.width)),
+    height,
+    ops: pieces.flatMap((q, i) => [
+      `q 1 0 0 1 0 ${n((height - tops[i]! - q.height) * POINTS_PER_CM)} cm`,
+      ...q.ops,
+      'Q',
+    ]),
+  };
+}
+
+/** A part of the set tiled over sheets one way round. */
+interface Tiled {
+  readonly title: string;
+  readonly piece: Piece;
+  readonly sheet: { readonly width: number; readonly height: number };
+  readonly cols: number;
+  readonly rows: number;
+}
+
+const across = (length: number, live: number): number =>
+  length <= live ? 1 : Math.ceil((length - PAGE_OVERLAP) / (live - PAGE_OVERLAP));
+
+/** The way round that takes the fewer sheets. */
+function tile(
+  title: string,
+  make: (rows: { step: number; live: number }) => Piece,
+  paper: PaperSize,
+): Tiled {
+  const [short, long] = [paper.wPt / POINTS_PER_CM, paper.hPt / POINTS_PER_CM];
+  const ways = [
+    { width: long, height: short },
+    { width: short, height: long },
+  ].map((sheet) => {
+    const [w, h] = [sheet.width - 2 * PAGE_MARGIN, sheet.height - 2 * PAGE_MARGIN];
+    const piece = make({ step: h - PAGE_OVERLAP, live: h });
+    return { title, piece, sheet, cols: across(piece.width, w), rows: across(piece.height, h) };
+  });
+  const [a, b] = ways as [Tiled, Tiled];
+  return b.cols * b.rows < a.cols * a.rows ? b : a;
+}
+
+/** A little map of a part's sheets, each with its page number; (x, y) is its bottom left corner, points. */
+function map(
+  part: Tiled,
+  first: number,
+  here: number,
+  x: number,
+  y: number,
+  cell: number,
+): string[] {
+  const [w, h] = [2 * cell, cell];
+  const ops: string[] = [];
+  for (let r = 0; r < part.rows; r++)
+    for (let c = 0; c < part.cols; c++) {
+      const page = first + r * part.cols + c;
+      const [left, bottom] = [x + c * w, y + (part.rows - 1 - r) * h];
+      ops.push(
+        `${page === here ? '0.75 g' : '1 g'} 0.3 w 0 G [] 0 d ${n(left)} ${n(bottom)} ${n(w)} ${n(h)} re B`,
+        `0 g BT /F1 ${n(0.75 * cell)} Tf ${n(left + 0.2 * w)} ${n(bottom + 0.22 * h)} Td (${page}) Tj ET`,
+      );
+    }
+  return ops;
+}
+
+/** The pages of one part, the top row first; `first` is the page number of its first. */
+function pagesOf(part: Tiled, first: number, total: number, name: string): PageDoc[] {
+  const { sheet, piece, cols, rows } = part;
+  const pt = (cm: number): number => cm * POINTS_PER_CM;
+  const [m, lap] = [pt(PAGE_MARGIN), pt(PAGE_OVERLAP)];
+  const [width, height] = [pt(sheet.width), pt(sheet.height)];
+  const [w, h] = [width - 2 * m, height - 2 * m];
+  const pages: PageDoc[] = [];
+  for (let r = 0; r < rows; r++)
+    for (let c = 0; c < cols; c++) {
+      const page = first + r * cols + c;
+      // the drawing's top row starts at the top of its sheet
+      const [dx, dy] = [m - c * (w - lap), m + h - pt(piece.height) + r * (h - lap)];
+      const ops = [
+        `q ${n(m)} ${n(m)} ${n(w)} ${n(h)} re W n 1 0 0 1 ${n(dx)} ${n(dy)} cm`,
+        ...piece.ops,
+        'Q',
+        `0.6 G 0.3 w [] 0 d ${n(m)} ${n(m)} ${n(w)} ${n(h)} re S`,
+      ];
+      // where a neighbour overlaps: a dashed line, and two crosses that land on each other when the sheets are laid right
+      const join = (
+        x0: number,
+        y0: number,
+        x1: number,
+        y1: number,
+        cx: number,
+        cy: number,
+        upright: boolean,
+      ) => {
+        ops.push(`0.6 G 0.3 w [2 2] 0 d ${n(x0)} ${n(y0)} m ${n(x1)} ${n(y1)} l S`);
+        for (const f of upright ? [0.25, 0.75] : [0.6, 0.9]) {
+          const [x, y] = upright ? [cx, m + f * h] : [m + f * w, cy];
+          ops.push(
+            `0 G 0.4 w [] 0 d ${n(x - 7)} ${n(y)} m ${n(x + 7)} ${n(y)} l ${n(x)} ${n(y - 7)} m ${n(x)} ${n(y + 7)} l S`,
+          );
+        }
+      };
+      if (c > 0) join(m + lap, m, m + lap, m + h, m + lap / 2, 0, true);
+      if (c < cols - 1) join(m + w - lap, m, m + w - lap, m + h, m + w - lap / 2, 0, true);
+      if (r > 0) join(m, m + h - lap, m + w, m + h - lap, 0, m + h - lap / 2, false);
+      if (r < rows - 1) join(m, m + lap, m + w, m + lap, 0, m + lap / 2, false);
+      // under the frame and clear of the sheet's edge, where a home printer does not print
+      const cell = Math.min(7, 16 / rows);
+      ops.push(
+        `0 g BT /F1 7 Tf ${n(m)} ${n(m - 11)} Td (${esc(
+          `${name} - ${part.title} - page ${page} of ${total} - row ${r + 1} of ${rows}, column ${c + 1} of ${cols} - print at 100%`,
+        )}) Tj ET`,
+        ...map(part, first, page, width - m - 2 * cell * cols, m - 2 - cell * rows, cell),
+      );
+      pages.push({ width, height, content: ops.join('\n') + '\n' });
+    }
+  return pages;
+}
+
+/** The first sheet: the head, and where every other page goes. */
+function cover(
+  board: SheetBoard,
+  parts: readonly Tiled[],
+  paper: PaperSize,
+  total: number,
+): PageDoc {
+  const top = head(board);
+  const m = PAGE_MARGIN * POINTS_PER_CM;
+  let y = paper.hPt - m - top.height * POINTS_PER_CM;
+  const ops = [`q 1 0 0 1 ${n(m)} ${n(y)} cm`, ...top.ops, 'Q'];
+  const words = (text: string, down: number) => {
+    y -= down;
+    ops.push(`0 g BT /F1 9 Tf ${n(m)} ${n(y)} Td (${esc(text)}) Tj ET`);
+  };
+  words(
+    `${total} pages. Lay each set out as its map shows, overlapping the sheets until the crosses meet.`,
+    28,
+  );
+  let first = 2;
+  for (const part of parts) {
+    words(part.title, 22);
+    y -= 6 + 12 * part.rows;
+    ops.push(...map(part, first, 0, m, y, 12));
+    first += part.cols * part.rows;
+  }
+  return { width: paper.wPt, height: paper.hPt, content: ops.join('\n') + '\n' };
+}
+
+/** The drawings of a set, in the order they are printed. */
+function partsOf(board: SheetBoard): [string, (rows?: { step: number; live: number }) => Piece][] {
+  const parts: ReturnType<typeof partsOf> = [
+    ['Outline', () => outlinePiece(board)],
+    ['Rocker and deck', () => rockerPiece(board)],
+  ];
+  if (board.cuts.length > 0)
+    parts.push(['Cross-sections', (rows) => stack(board.cuts.map(cutPiece), rows)]);
+  return parts;
+}
+
+/** The templates tiled over sheets of `paper`, the first page telling how they go together. */
+export function tiledTemplates(board: SheetBoard, paper: SheetPaper): Uint8Array {
+  const size = PAPER_SIZES.find((p) => p.id === paper)!;
+  const parts = partsOf(board).map(([title, make]) => tile(title, make, size));
+  const total = 1 + parts.reduce((sum, q) => sum + q.cols * q.rows, 0);
+  const pages = [cover(board, parts, size, total)];
+  for (const part of parts) pages.push(...pagesOf(part, pages.length + 1, total, board.name));
+  return buildPdf(pages);
+}
+
+/** The same on one page as long as it needs to be. */
+export function plotterTemplates(board: SheetBoard): Uint8Array {
+  const all = stack([head(board), ...partsOf(board).map(([, make]) => make())], undefined, 2);
+  const m = PAGE_MARGIN * POINTS_PER_CM;
+  return buildPdf([
+    {
+      width: all.width * POINTS_PER_CM + 2 * m,
+      height: all.height * POINTS_PER_CM + 2 * m,
+      content: [`q 1 0 0 1 ${n(m)} ${n(m)} cm`, ...all.ops, 'Q', ''].join('\n'),
+    },
+  ]);
+}

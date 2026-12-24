@@ -150,6 +150,7 @@ export function alongBoard(points: CurvePoints, length: number): ClampedCurve<1>
 /** From 0 up to t = 0 to 1 from t = 1 on, with continuous curvature. */
 export const ease = (t: number): number =>
   t <= 0 ? 0 : t >= 1 ? 1 : t * t * t * (10 - 15 * t + 6 * t * t);
+export const easeSlope = (t: number): number => (t <= 0 || t >= 1 ? 0 : 30 * (t * (1 - t)) ** 2);
 
 /** The distinct knots of a basis: where its pieces meet. */
 export const breaksOf = (b: ClampedBasis): number[] => [...new Set(b.knots)];

@@ -213,7 +213,10 @@ test.describe('the editors of the new engine', () => {
     await pull(page, 180.34, 14, 18);
     await page.mouse.up();
     await page.waitForTimeout(2500);
-    expect(await stored(page)).toEqual(was);
+    // the new screen keeps its own boards, under names of its own
+    const now = await stored(page);
+    const older = now.settings.filter(([key]) => !key.startsWith('bs.curves.'));
+    expect({ ...now, settings: older }).toEqual(was);
   });
 
   test('puts a usual rocker on, adds a point and moves it by its number and the keyboard', async ({

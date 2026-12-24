@@ -1,0 +1,109 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+import { writeFileSync } from 'node:fs';
+import { buildCurves } from '@openshaper/board2/core';
+import { STARTERS } from '@openshaper/board2/starters';
+import { rockerRise } from '@openshaper/store/curves';
+import { describe, expect, it } from 'vitest';
+import { READER } from '../curves/engine';
+import { fmtLen, lengthUnitByKey } from '../lengths';
+import { makeExport, sheetOf, type ExportJob } from './nurbs-curves-export';
+
+const job = (name: string, more: Partial<ExportJob> = {}): ExportJob => ({
+  kind: 'pdf',
+  board: STARTERS.find((s) => s.name === name)!.board,
+  name,
+  units: 'mm',
+  paper: 'a4',
+  onePage: false,
+  ...more,
+});
+
+const made = (j: ExportJob): { file: string; text: string } => {
+  const out = makeExport(j);
+  if (!out.ok) throw new Error(out.message);
+  if (process.env.SHEETS_OUT)
+    writeFileSync(
+      `${process.env.SHEETS_OUT}/${j.onePage ? 'one-' : `${j.paper}-`}${out.file}`,
+      out.data,
+    );
+  return {
+    file: out.file,
+    text: typeof out.data === 'string' ? out.data : new TextDecoder('latin1').decode(out.data),
+  };
+};
+
+/** The polylines of a DXF: layer, whether closed, and the points in mm. */
+function polylines(dxf: string) {
+  const lines = dxf.split('\n');
+  const out: { layer: string; closed: boolean; points: [number, number][] }[] = [];
+  for (let i = 0; i + 1 < lines.length; i += 2) {
+    const [code, value] = [lines[i]!, lines[i + 1]!];
+    if (code !== '0') continue;
+    if (value === 'POLYLINE')
+      out.push({ layer: lines[i + 3]!, closed: lines[i + 7] === '1', points: [] });
+    if (value === 'VERTEX')
+      out[out.length - 1]!.points.push([Number(lines[i + 5]), Number(lines[i + 7])]);
+  }
+  return out;
+}
+
+const names = STARTERS.map((s) => s.name);
+
+describe.each(names)('the files of the %s', (name) => {
+  const { board } = STARTERS.find((s) => s.name === name)!;
+
+  it('writes a DXF in mm with the whole outline closed, and a line for every cut', () => {
+    const { text } = made(job(name, { kind: 'dxf' }));
+    const found = polylines(text);
+    const outline = found.find((p) => p.layer === 'OUTLINE')!;
+    expect(outline.closed).toBe(true);
+    const x = outline.points.map((p) => p[0]);
+    const y = outline.points.map((p) => p[1]);
+    expect(Math.max(...x)).toBeCloseTo(10 * board.length, 0);
+    expect(Math.max(...y)).toBeCloseTo(-Math.min(...y), 3);
+    expect(found.filter((p) => p.layer === 'ROCKER')).toHaveLength(1);
+    expect(found.filter((p) => p.layer === 'DECK')).toHaveLength(1);
+    expect(found.filter((p) => p.layer === 'SECTIONS').length).toBeGreaterThan(5);
+  });
+
+  it('writes templates on sheets and on one page', () => {
+    for (const more of [{}, { paper: 'letter', units: 'in' }, { onePage: true }] as const) {
+      const { text, file } = made(job(name, more));
+      expect(file).toMatch(/-templates\.pdf$/);
+      expect(text.startsWith('%PDF-')).toBe(true);
+      expect(text).toContain('(100 mm)');
+      expect(text).not.toContain('NaN');
+    }
+  });
+});
+
+it("prints the ends' rocker as the Rocker panel has it", () => {
+  for (const { name, board } of STARTERS) {
+    const [tail, nose] = (['tail', 'nose'] as const).map((end) =>
+      fmtLen(rockerRise(board, end, READER), lengthUnitByKey('mm')),
+    );
+    expect(made(job(name)).text).toContain(`Rocker: nose ${nose}, tail ${tail} `);
+  }
+});
+
+it('gives no rocker or thickness for a place behind a notch', () => {
+  const built = buildCurves(STARTERS.find((s) => s.name === 'Fish')!.board);
+  if (!built.ok) throw new Error(built.message);
+  const { stations, cuts } = sheetOf(built.value, job('Fish', { every: 5 }));
+  expect(stations.slice(0, 3).map((s) => s.side.length)).toEqual([0, 0, 3]);
+  expect(cuts[0]!.label).toContain('one tip');
+});
+
+it('draws the 100 mm ruler 100 mm long', () => {
+  const { text } = made(job(names[0]!));
+  const pt = (cm: number) => Math.round((cm * 72_000) / 2.54) / 1000;
+  // the ruler's line, 2.4 cm up in the head of the first page
+  expect(text).toContain(`0 ${pt(2.4)} m\n${pt(10)} ${pt(2.4)} l`);
+});
+
+it('says why a board that cannot be built gives no file', () => {
+  const board = { ...STARTERS[0]!.board, length: -1 };
+  const out = makeExport(job(names[0]!, { board }));
+  expect(out.ok).toBe(false);
+  expect(!out.ok && out.message.length).toBeGreaterThan(10);
+});

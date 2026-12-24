@@ -171,6 +171,14 @@ export const GUARD = {
   cornerScan: 1e-3,
 } as const;
 
+/** The lines read off the surface for paper and for a cutter (drawing.ts). */
+export const DRAWING = {
+  /** How far the straight line between two points may lie from the line on the surface, cm: 0.05 mm. */
+  chord: 0.005,
+  /** Places for a cross-section nearer to each other than this are one, cm. */
+  samePlace: 1,
+} as const;
+
 /** How finely the surface is sampled to be drawn (mesh.ts). The surface itself does not depend on it. */
 export const DISPLAY = {
   /** Largest step along the board's edge, cm. */
@@ -270,6 +278,11 @@ export const CURVES_LIMITS = {
   past: 1,
   /** A hard edge comes in and fades out over at least this, cm: shorter is a step in the rail. */
   fade: 1,
+  /**
+   * A contour of the bottom comes in and fades out over at least `fade`, cm. A hollow is at least `wide` across, and a
+   * vee's keel is rounded at least `keel` out, as shares of the line width.
+   */
+  contour: { fade: 5, wide: 0.25, keel: 0.05 },
 } as const;
 
 /** How the new engine's surface is laid out (core-design.md, 3.1). Construction constants, not tolerances. */
@@ -280,6 +293,11 @@ export const CURVES_LAYOUT = {
   halvings: 8,
   /** How many steps each quarter of the rail's section is compared in. */
   section: 8,
+  /**
+   * The foam over a contour of the bottom is read where it takes more than `cut`, cm. Past `inside`, a share of the line
+   * width, a board is thin because it ends there.
+   */
+  foam: { cut: 0.05, inside: 0.8 },
   /** Places to a span of the ring's knots at which its turning is read, to space the drawing's columns. */
   places: 8,
   /** Even rows across each half of the deck and the bottom, before any is added. */
