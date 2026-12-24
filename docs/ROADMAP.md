@@ -11,6 +11,12 @@
    (Shortboard/Funboard/Longboard); and fin support — a parametric `FinConfig`
    resolved against the live board shape, with glass-on / FCS-II / FCS-X2 / Futures
    box-and-plug footprints wired through 2D, 3D, export, and persistence.
+
+   > **The hollow wood templates need a complete overhaul** (owner, 2026-12-24), in a
+   > session and a branch of their own once the new editor has settled. Until then nothing
+   > new is built on `packages/export/src/construction/`, and it is not ported to the new
+   > engine. See `docs/design/switch-over.md`.
+
 6. **Interop + polish** (done): Shape3d `.s3dx` and encrypted `.brd` import behind
    structured import warnings (modal on data loss, notice on repair); concave-tail
    outlines through kernel, volume/area, tessellation, and every exporter;
@@ -55,7 +61,8 @@
 
 - **AI shaping assistant** — nothing in-tree yet (see the `claude-api` skill).
 - **More construction templates** — HWS is still the only one under
-  `packages/export/src/construction/`.
+  `packages/export/src/construction/`, and comes first: it needs a complete overhaul
+  (phase 5).
 - **Native save** — not wired. `src-tauri` pulls in no fs/dialog plugin, so both web
   and desktop still save via browser download.
 - **Blank library + fit overlay** — check a design against real blanks before cutting.
