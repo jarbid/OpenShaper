@@ -48,6 +48,8 @@ export function PickList<Id extends string>({
   changed,
   none,
   off = null,
+  unfit = [],
+  unfitNote = '',
   onChoose,
 }: {
   /** What is being chosen: the group's accessible name. */
@@ -65,6 +67,9 @@ export function PickList<Id extends string>({
   none: string;
   /** Why nothing can be chosen, or null. */
   off?: string | null;
+  /** The choices this board cannot be, and what to say of them. */
+  unfit?: readonly Id[];
+  unfitNote?: string;
   onChoose: (id: Id) => void;
 }) {
   const chosen = choices.find((c) => c.id === value);
@@ -78,7 +83,7 @@ export function PickList<Id extends string>({
             aria-pressed={c.id === value}
             title={c.note}
             data-testid={`${testId}-${c.id}`}
-            disabled={off !== null}
+            disabled={off !== null || unfit.includes(c.id)}
             onClick={() => onChoose(c.id)}
             className={cn(
               'flex min-w-0 flex-col items-center gap-0.5 rounded-md border px-1 py-1.5 text-xs leading-tight transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:pointer-events-none disabled:opacity-50 pointer-coarse:min-h-11',
@@ -97,6 +102,7 @@ export function PickList<Id extends string>({
         {chosen && changed
           ? ` Not at the usual numbers for this board: choose ${chosen.label} again for them.`
           : ''}
+        {off === null && unfit.length ? ` ${unfitNote}` : ''}
       </p>
     </div>
   );

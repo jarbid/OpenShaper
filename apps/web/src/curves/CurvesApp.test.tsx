@@ -129,6 +129,11 @@ it('puts a usual nose and tail on the board, and says when it is not at one', as
     screen.getByTestId(`curves-${end}-width-${id}`).getAttribute('aria-pressed');
   expect([on('nose', 'narrow'), on('tail', 'medium')]).toEqual(['true', 'true']);
   expect(note('nose') + note('tail')!).not.toContain('Not at');
+  // a pointed nose has no clean line that wide
+  const off = (end: string) =>
+    screen.getByTestId(`curves-${end}-width-extraWide`).hasAttribute('disabled');
+  expect([off('nose'), off('tail')]).toEqual([true, false]);
+  expect(note('nose')).toContain('A greyed width');
   for (const end of ['nose', 'tail']) {
     fireEvent.click(screen.getByTestId(`curves-${end}-width-wide`));
     expect(on(end, 'wide')).toBe('true');
@@ -154,7 +159,7 @@ it('takes a typed length and width, each without the other', async () => {
 
 it('takes the numbers of a point of the outline, moves it with the arrow keys, adds one and deletes it', async () => {
   await openOutline();
-  pullOut(3, 0)();
+  pullOut(2, 0)();
   type('Width here', '390');
   type('From the tail', '400');
   expect([field('Width here'), field('From the tail')]).toEqual([390, 400]);
@@ -179,11 +184,12 @@ it('says that a held outline cannot be built once the hand rests, and that it ca
   await openOutline();
   const canvas = screen.getByTestId('outline-view');
   const refusal = () => screen.getByTestId('curves-refusal').textContent;
-  const release = pullOut(widest, -24);
+  // the rail behind the widest place, all but on the stringer
+  const release = pullOut(2, -24);
   await waitFor(() => expect(refusal()).toContain('cannot be built'));
   const back = worldToScreen(above, {
-    x: board.outline.points[widest]!.at * board.length,
-    y: board.outline.points[widest]!.out,
+    x: board.outline.points[2]!.at * board.length,
+    y: board.outline.points[2]!.out,
   });
   fireEvent.pointerMove(canvas, { ...pointer, clientX: back.x, clientY: back.y });
   await waitFor(() => expect(refusal()).toBe(''));
@@ -213,12 +219,12 @@ it('lifts the nose of the 3D board as its rocker point is dragged, holds the boa
   await waitFor(() => expect(top()).toBeCloseTo(was + 3, 0));
   release();
   // the point chosen by the drag has opened Fine tune
-  await waitFor(() => expect(field('Nose height')).toBeCloseTo(144, -1));
-  expect(field('Thickness')).toBe(61);
+  await waitFor(() => expect(field('Nose height')).toBeCloseTo(170, -1));
+  expect(field('Thickness')).toBe(62);
   expect(seen.at(-1)!.surface!.centre).toEqual(centre);
   fireEvent.keyDown(window, { key: 'z', ctrlKey: true });
   await waitFor(() => expect(top()).toBeCloseTo(was, 6));
-  expect(field('Nose height')).toBe(114);
+  expect(field('Nose height')).toBe(140);
   expect(undoOff()).toBe(true);
 });
 
@@ -232,14 +238,14 @@ it('says why a board cannot be built, takes it back on letting go, and leaves no
   await waitFor(() =>
     expect(screen.getByTestId('curves-refusal').textContent).toMatch(/taken back.*deck meets/),
   );
-  expect(field('Thickness')).toBe(61);
+  expect(field('Thickness')).toBe(62);
   expect(undoOff()).toBe(true);
 });
 
 it('opens another starting board, which can be undone', async () => {
   await open();
   fireEvent.change(screen.getByLabelText('Board'), { target: { value: 'Longboard' } });
-  await waitFor(() => expect(numbers()).toContain('73.1L'));
+  await waitFor(() => expect(numbers()).toContain('73.8L'));
   fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
   await waitFor(() => expect(numbers()).toContain('29.3L'));
 });
@@ -247,7 +253,7 @@ it('opens another starting board, which can be undone', async () => {
 it('puts a usual rocker on the board, and says when the board is not at one', async () => {
   await open();
   const nose = () => screen.getByTestId('curves-nose-rocker-note').textContent;
-  expect(screen.getByTestId('curves-nose-rocker-medium').getAttribute('aria-pressed')).toBe('true');
+  expect(screen.getByTestId('curves-nose-rocker-high').getAttribute('aria-pressed')).toBe('true');
   expect(nose()).not.toContain('Not at');
   const was = top();
   fireEvent.click(screen.getByTestId('curves-nose-rocker-low'));
@@ -312,7 +318,7 @@ it('adds a point where the line is double-clicked, and none beside it', async ()
 it('stores nothing', async () => {
   await open();
   drag('rocker', 0, 2)();
-  await waitFor(() => expect(field('Tail height')).toBeCloseTo(71.2, 0));
+  await waitFor(() => expect(field('Tail height')).toBeCloseTo(83.1, 0));
   expect(Object.keys(localStorage)).toEqual([]);
 });
 

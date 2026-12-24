@@ -64,4 +64,12 @@ describe('a pick list', () => {
     expect(onChoose).not.toHaveBeenCalled();
     expect(note()).toBe('There is no tail.');
   });
+
+  it('greys a choice this board cannot be, and says why', () => {
+    const onChoose = show({ unfit: ['pin'], unfitNote: 'Too wide for a pin.' });
+    expect([button('Squash').disabled, button('Pin').disabled]).toEqual([false, true]);
+    fireEvent.click(button('Pin'));
+    expect(onChoose).not.toHaveBeenCalled();
+    expect(note()).toBe('Wide and rounded. Too wide for a pin.');
+  });
 });

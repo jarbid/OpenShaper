@@ -10,7 +10,7 @@ Status: researched, and built on the boards the app has now. What waits for the 
 - **The numbers are one step further in**, in the same dials as before, and they edit the same data.
 - Lengths that depend on the board (fins, contours, rockers) are worked out from its length, so a preset fits a 5'6 and a 9'6.
 
-Looking for one kind of board? Section 12 has the same findings by style: shortboard, fish, mid-length, longboard, gun. Section 13 has the measurements in detail.
+Looking for one kind of board? Section 12 has the same findings by style: shortboard, fish, mid-length, longboard, gun. Section 13 has the measurements in detail, and section 14 the new engine's own starting boards.
 
 The drawings in this note are ours (`feature-presets/`). The app's own engine drew them on 2026-12-23 from the numbers of the pick lists as they were then.
 
@@ -177,6 +177,8 @@ Places are to the back of the fin, from the tail tips. `k` is the board's length
 | Nose | 3½ in | 4½ in  | 5½ in | About the same in inches on every length (S, M), so it is a height                                    |
 | Tail | 2.1 % | 2.8 %  | 3.5 % | Grows with the board, so it is a share of the length: 1½, 2 and 2½ in on a 6'0; 2¼, 3 and 3¾ on a 9'0 |
 
+**On the new engine the tail has a fourth, Flat:** 1¼ % of the length, 0.8 in on a 5'6 (O), for the mini Simmons, whose tails are measured at 0 to 1 in (section 14).
+
 | Board      | Nose, from the sources (in)                                                                         | Tail, from the sources (in)                |
 | ---------- | --------------------------------------------------------------------------------------------------- | ------------------------------------------ |
 | Shortboard | 5 (Greenlight); 4.9 (blanks); 4½ to 5¾ ([48722](https://swaylocks.com/t/rocker-measurements/48722)) | 2½; 2; 1½ to 3                             |
@@ -190,15 +192,16 @@ Places are to the back of the fin, from the tail tips. `k` is the board's length
 
 ## 10. For the new core: outline and thickness
 
-**The lists: Nose width and Tail width,** each Narrow, Medium or Wide (`packages/store/src/curves/outline-numbers.ts`, on the new engine's screen). A choice sets the width 12 in from that end as a share of the board's width. The board keeps its length, its greatest width and its other points' places along it.
+**The lists: Nose width and Tail width,** each Narrow, Medium, Wide or Extra wide (`packages/store/src/curves/outline-numbers.ts`, on the new engine's screen). A choice sets the width 12 in from that end as a share of the board's width. The board keeps its length, its greatest width and its other points' places along it.
 
-| Choice | Share of the width, 12 in from the end | Where it comes from                                                                                            |
-| ------ | -------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
-| Narrow | .66                                    | Ours (O), from the table below: the least to the middle of what shortboards, single fins and mini-mals measure |
-| Medium | .73                                    | Ours (O): near the middle of shortboards and fish                                                              |
-| Wide   | .80                                    | Ours (O): the upper part of shortboards, fish and mini-mal noses                                               |
+| Choice     | Share of the width, 12 in from the end | Where it comes from                                                                                            |
+| ---------- | -------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| Narrow     | .66                                    | Ours (O), from the table below: the least to the middle of what shortboards, single fins and mini-mals measure |
+| Medium     | .73                                    | Ours (O): near the middle of shortboards and fish                                                              |
+| Wide       | .80                                    | Ours (O): the upper part of shortboards, fish and mini-mal noses                                               |
+| Extra wide | .87                                    | Ours (O): the middle of what mini Simmons measure at both ends (section 14)                                    |
 
-The three shares are our own steps through the measured range, not a standard anybody publishes. The exact width is under Fine tune.
+The shares are our own steps through the measured range, not a standard anybody publishes. The exact width is under Fine tune. **A width that would put a hollow or a lump in the board's outline is greyed out:** a pointed shortboard nose has no clean line at Extra wide, and a mini Simmons none with a narrow tail.
 
 | Outline (share of the board's width: least, middle, most) | 12 in from the nose | 12 in from the tail | Width over length |
 | --------------------------------------------------------- | ------------------- | ------------------- | ----------------- |
@@ -215,7 +218,7 @@ The three shares are our own steps through the measured range, not a standard an
 **The owner's answers (2026-12-23).**
 
 - **New boards: "Fins and shape now".** Each board opens on the usual choices for everything straight away. The new engine's preview cannot show hard edges or bottom shapes yet, so it refuses these boards until it can; the owner accepted that.
-- **The Fish starter board: "Make it a real fish".** 5'8 by 21 in on the new engine. In the old editor it is still the shortboard with a fish tail that it was: its width is 0.25 of its length, and real fish are 0.28 to 0.33.
+- **The Fish starter board: "Make it a real fish".** On the new engine it is a retro one (section 14). In the old editor it is still the shortboard with a fish tail that it was: its width is 0.25 of its length, and real fish are 0.28 to 0.33.
 
 | New board          | Tail    | Fins      | Rocker, both ends | Deck   | Rails            | Bottom               |
 | ------------------ | ------- | --------- | ----------------- | ------ | ---------------- | -------------------- |
@@ -228,15 +231,7 @@ The three shares are our own steps through the measured range, not a standard an
 - **From the sources:** squash and three fins on a shortboard, the hard tail on every one (the owner chose it for the longboard too), medium decks on shortboards and flat on longer boards, a single going to a double on shortboards, a vee behind on longer ones, two keels and low rocker on a fish.
 - **Ours, where the sources give more than one (O):** 50/50 rather than 60/40 on the longer boards; 2 + 1 rather than a single fin; medium rocker rather than low on the longer boards; a flat front with a vee tail for the fish, as Greenlight describes retro ones, rather than a single concave.
 - **The board the editor shows on a first visit** is still the plain Shortboard, with no fins. It is a classic board file, opened before anybody has asked for a new board, and the preview of the new engine can draw it.
-- The outline, the thickness from nose to tail and the character of the rocker are BoardCAD's in the old editor. **On the new engine all five are drawn new** from the numbers in this note (how: `core-design.md` 5):
-
-| New engine         | Length | Width  | Thickness | Litres | Width 12 in from the nose and the tail | Rocker, nose and tail |
-| ------------------ | ------ | ------ | --------- | ------ | -------------------------------------- | --------------------- |
-| Shortboard         | 6'0    | 19¼ in | 2⅜ in     | 29     | .66 and .73                            | Medium                |
-| Swallow shortboard | 6'0    | 19¼ in | 2⅜ in     | 29     | .66 and .73                            | Medium                |
-| Fish               | 5'8    | 21 in  | 2½ in     | 33     | .73 and .80                            | Low                   |
-| Funboard           | 7'6    | 21½ in | 2¾ in     | 51     | .73 and .66                            | Medium                |
-| Longboard          | 9'0    | 22½ in | 3 in      | 73     | .73 and .66                            | Medium                |
+- The outline, the thickness from nose to tail and the character of the rocker are BoardCAD's in the old editor. **The new engine starts from six other boards, drawn new** in today's styles: section 14.
 
 ![The five starter boards with these choices, from above, from the side and cut across the middle](feature-presets/boards.svg)
 
@@ -315,3 +310,27 @@ Tail and nose are 12 in from the ends. The tail has no flat bottom to measure: i
 | Fish, 3             | 62 68 69 %                                      | 88 89 90 | 88 89 90            | 65 67 72 | 29 30 37 %                          | 6 7 12   | 43 45 46 %            | 14 15 16 |
 | Longboard, 7 to 9'2 | 59 63 68 %                                      | 78 84 89 | 78 83 88            | 59 63 65 | 34 40 47 %                          | 10 15 20 | 48 50 55 %            | 15 23 27 |
 | Gun, 1              | 64 %                                            | 86       | 84                  | 64       | 49 %                                | 17       | 56 %                  | 24       |
+
+## 14. The new engine's six starting boards
+
+The owner's choice (2026-12-24): a shortboard, a mid length, a mini Simmons, a longboard, a fish and a groveler, in modern styles, and the fish a classic retro one. They take the place of the five the new engine had. The old editor keeps its own.
+
+| Board        | Length | Width  | Thickness  | Litres | Nose and tail width    | Nose and tail rocker | Tail                                | Widest        | Outline points |
+| ------------ | ------ | ------ | ---------- | ------ | ---------------------- | -------------------- | ----------------------------------- | ------------- | -------------- |
+| Shortboard   | 5'11   | 19¼ in | 2 7/16 in  | 29.3   | Narrow, Medium         | High, High           | Squash, 5¾ in                       | In the middle | 8              |
+| Mid length   | 7'0    | 21¼ in | 2 11/16 in | 45     | Medium, Narrow         | Medium, Medium       | Round                               | 1¾ in ahead   | 12             |
+| Mini Simmons | 5'6    | 22 in  | 2¾ in      | 41     | Extra wide, Extra wide | Low, Flat            | Square block, 13½ in, round corners | 2 in behind   | 12             |
+| Longboard    | 9'0    | 22½ in | 3 in       | 73.8   | Wide, Narrow           | Medium, Medium       | Squash, 7 in                        | 1½ in ahead   | 11             |
+| Fish         | 5'6    | 21 in  | 2⅝ in      | 34.1   | Wide, Wide             | Low, Low             | Tips 11 in apart, cut 5½ in deep    | 3 in ahead    | 10             |
+| Groveler     | 5'8    | 20½ in | 2½ in      | 32.7   | Medium, Wide           | Low, Medium          | Squash, 7¾ in                       | 1½ in ahead   | 9              |
+
+Bottoms are flat until the new engine has concaves and vees. The sizes are held to the ranges below by `packages/board2/src/study/starters.test.ts`.
+
+**Where each comes from.** Shares are of the greatest width, 12 in from an end; all are single boards or ranges that shapers and makers give (S), and the pick between them is ours (O).
+
+- **Shortboard.** Makers sell a 5'11 of 18⅞ to 19⅛ by 2 7/16 at 28.2 and 28.3 litres ([excerpt](https://pyzelsurfboards.com/pages/board-model/highline)). Noses are 11 to 13 in and tails 14 to 15½. "For a performance shortboard" 5 to 6 in of nose rocker and 2¼ to 2¾ of tail; 5¼ and 2¼ for another shaper ([48722](https://swaylocks.com/t/rocker-measurements/48722)).
+- **Mid length.** One shaper's run is 20.9 by 2⅝ in at 43½ to 44 litres for a 7'0 and 46 to 46½ for a 7'2. Rockers of 3¾ to 4⅜ and 1¾ to 2½ in, "a moderate 4 and 2" for a 7'0 ([50932](https://swaylocks.com/t/mid-length-query/50932)); 15 to 16 in noses, 21 in middles and tails over 15 on the older funboard ([50918](https://swaylocks.com/t/50918)).
+- **Mini Simmons.** 5'4 by 22½ with 19 and 20 in ends and a block of 17, or 13½, widest 3 to 4 in behind the middle ([50805](https://swaylocks.com/t/50805)); 5'7 by 23 by 2⅞, 19 in at both ends ([46195](https://swaylocks.com/t/46195)); 6'4 by 23, 20 in at both ends, block 15½, nose 3¼ and tail 0 ([46352](https://swaylocks.com/t/46352)); 5'5 by 23 by 2¾, nose 3 and tail ½ ([47161](https://swaylocks.com/t/47161)); 6'3 by 22, nose 3½ and tail about 1 ([51535](https://swaylocks.com/t/51535)). So .82 to .91 at the nose and .83 to .89 at the tail. No source gives litres.
+- **Longboard.** Sections 9 and 12; and on the forum a 9'1 by 22¼ by 3 with 18 and 14 in ends, and another shaper's board with rockers of 4½ and 3¼ ([43181](https://swaylocks.com/t/43181)).
+- **Fish, retro.** Tips 10 to 11 in apart, widest 2 to 3 in ahead of the middle, a nose an inch wider than the tail, and one board of 16¾, 21 and 15½ in by 2⅝ ([38902](https://swaylocks.com/t/template-help/38902)). The cut half as deep as the tips are apart ([33282](https://swaylocks.com/t/depth-of-crack-swallow-tail-formula/33282)), and the tips .6 of the width apart for one shaper and .62 for another ([84284](https://swaylocks.com/t/fish-sizing-and-rocker-plan/84284), [80218](https://swaylocks.com/t/wide-fish-board-dimension-critique/80218)). Rockers of 3¼ to 3¾ and 1⅜ to 1⅝. Our tips are .53, between the first and the last.
+- **Groveler.** 5'7 by 20 by 2 7/16 at 30½ litres and 6'4 by 23 by 3¼ at 56 ([one maker](https://proctorsurf.com/board-models/big-guy-shortboards/grovelchief/)); 6'2 by 21 1/16 with 13⅜ and 15⅞ in ends ([51402](https://swaylocks.com/t/51402)); 5'4 by 20¾ with 15½ and 17¼ ([38197](https://swaylocks.com/t/38197)). Nose rockers of 3¼ to 4¼ (48722), tails of 1 to 2.4 ([excerpt](https://finfinder.ai/finsights/tail-rocker-fin-choice-relationship)).

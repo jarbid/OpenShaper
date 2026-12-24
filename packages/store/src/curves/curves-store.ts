@@ -12,7 +12,8 @@ import type { OutlineSpot } from '@openshaper/board2/core/outline-reader';
 import { createStore, type StoreApi } from 'zustand/vanilla';
 import { createHistory, type HistoryFields } from '../history';
 import { END_WIDTH, WIDTH_CHOICES, type WidthPresetId } from './outline-numbers';
-import { ROCKER_CHOICES, usualRocker, type BoardEnd, type RockerPresetId } from '../rocker-numbers';
+import type { BoardEnd } from '../rocker-numbers';
+import { ROCKER_CHOICES, usualRocker, type RockerPresetId } from './rocker-list';
 import {
   addPoint,
   moveDeckPoint,

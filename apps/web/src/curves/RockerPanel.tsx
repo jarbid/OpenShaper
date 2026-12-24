@@ -40,7 +40,7 @@ function RockerList({ store, end }: { store: CurvesStore; end: BoardEnd }) {
         testId={`curves-${end}-rocker`}
         choices={ROCKER_CHOICES[end]}
         pictures={ROCKER_PICTURES[end]}
-        columns={3}
+        columns={end === 'tail' ? 4 : 3}
         value={id}
         changed={Math.abs(rise - usualRocker(end, id, board.length)) > SAME_HEIGHT}
         none=""

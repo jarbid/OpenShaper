@@ -16,7 +16,7 @@ const field = (page: Page, name: string) => page.getByLabel(name, { exact: true 
 /** Where the Shortboard is in the side view, x and height in cm: it opens fitted, with a margin of 36 px. */
 async function place(page: Page, x: number, z: number): Promise<[number, number]> {
   const b = (await page.getByTestId('side-view').boundingBox())!;
-  const [length, top] = [182.88, 12.74];
+  const [length, top] = [180.34, 15.36];
   const scale = Math.min((b.width - 72) / length, (b.height - 72) / top);
   return [b.x + b.width / 2 + (x - length / 2) * scale, b.y + b.height / 2 - (z - top / 2) * scale];
 }
@@ -24,7 +24,7 @@ async function place(page: Page, x: number, z: number): Promise<[number, number]
 /** Where the Shortboard is in the outline view, x and out in cm: fitted in the same way. */
 async function outlinePlace(page: Page, x: number, y: number): Promise<[number, number]> {
   const b = (await page.getByTestId('outline-view').boundingBox())!;
-  const [length, width] = [182.88, 48.9];
+  const [length, width] = [180.34, 48.9];
   const scale = Math.min((b.width - 72) / length, (b.height - 72) / width);
   return [b.x + b.width / 2 + (x - length / 2) * scale, b.y + b.height / 2 - y * scale];
 }
@@ -68,7 +68,7 @@ test.describe('the editors of the new engine', () => {
     await drawn(page);
     const board = page.getByTestId('curves-3d');
     const before = await board.screenshot();
-    const [widest, out] = [0.5069 * 182.88, 24.45];
+    const [widest, out] = [0.503 * 180.34, 24.45];
 
     await pull(page, widest, out, out + 2, outlinePlace);
     // 3D follows before the hand lets go
@@ -87,12 +87,12 @@ test.describe('the editors of the new engine', () => {
     await page.keyboard.press('ControlOrMeta+z');
 
     // two clicks on the line between two of its points
-    await page.mouse.dblclick(...(await outlinePlace(page, 0.35 * 182.88, 23.1)));
-    await expect(field(page, 'From the tail')).toHaveValue(/^6[34]\d\.\d$/);
+    await page.mouse.dblclick(...(await outlinePlace(page, 0.35 * 180.34, 23.28)));
+    await expect(field(page, 'From the tail')).toHaveValue(/^6[23]\d\.\d$/);
     await page.keyboard.press('Delete');
     await expect(page.getByRole('region', { name: 'Chosen point' })).toHaveCount(0);
 
-    await pull(page, widest, out, 1, outlinePlace);
+    await pull(page, 0.1891 * 180.34, 18.72, 1, outlinePlace);
     await expect(page.getByTestId('curves-refusal')).toContainText('cannot be built');
     await page.mouse.up();
     await expect(page.getByTestId('curves-refusal')).toContainText('was taken back');
@@ -111,20 +111,20 @@ test.describe('the editors of the new engine', () => {
     const board = page.getByTestId('curves-3d');
     const before = await board.screenshot();
 
-    await pull(page, 182.88, 11.4, 15.4);
+    await pull(page, 180.34, 14, 18);
     // 3D follows before the hand lets go
     await expect.poll(async () => (await board.screenshot()).equals(before)).toBe(false);
     await page.mouse.up();
-    await expect(field(page, 'Nose height')).toHaveValue(/^15\d\.\d$/);
-    await expect(field(page, 'Thickness')).toHaveValue('61.0');
+    await expect(field(page, 'Nose height')).toHaveValue(/^1[78]\d\.\d$/);
+    await expect(field(page, 'Thickness')).toHaveValue('62.0');
     await page.keyboard.press('ControlOrMeta+z');
-    await expect(field(page, 'Nose height')).toHaveValue('114.0');
+    await expect(field(page, 'Nose height')).toHaveValue('140.0');
 
-    await pull(page, 0.47 * 182.88, 6.08, -2);
+    await pull(page, 0.47 * 180.34, 6.18, -2);
     await expect(page.getByTestId('curves-refusal')).toContainText('cannot be built');
     await page.mouse.up();
     await expect(page.getByTestId('curves-refusal')).toContainText('was taken back');
-    await expect(field(page, 'Thickness')).toHaveValue('61.0');
+    await expect(field(page, 'Thickness')).toHaveValue('62.0');
     expect(errors).toEqual([]);
   });
 
@@ -139,7 +139,7 @@ test.describe('the editors of the new engine', () => {
     await page.goto('/app?engine=curves');
     await drawn(page);
     await goToRocker(page);
-    await pull(page, 182.88, 11.4, 15.4);
+    await pull(page, 180.34, 14, 18);
     await page.mouse.up();
     await page.waitForTimeout(2500);
     expect(await stored(page)).toEqual(was);
@@ -157,13 +157,13 @@ test.describe('the editors of the new engine', () => {
     await page.getByTestId('curves-nose-rocker-low').click();
     await expect.poll(async () => (await board.screenshot()).equals(before)).toBe(false);
     // two clicks on the rocker's own line, between two of its points; a pixel is 2 mm of the board
-    await page.mouse.dblclick(...(await place(page, 0.4 * 182.88, 0.13)));
-    await expect(field(page, 'From the tail')).toHaveValue(/^7[23]\d\.\d$/);
+    await page.mouse.dblclick(...(await place(page, 0.4 * 180.34, 0.15)));
+    await expect(field(page, 'From the tail')).toHaveValue(/^7[12]\d\.\d$/);
     await field(page, 'Rocker here').fill('12');
     await field(page, 'Rocker here').press('Enter');
     await expect(field(page, 'Rocker here')).toHaveValue('12.0');
     await page.keyboard.press('Shift+ArrowUp');
-    await expect(field(page, 'Rocker here')).toHaveValue(/^1[78]\.\d$/);
+    await expect(field(page, 'Rocker here')).toHaveValue(/^19\.\d$/);
     await page.keyboard.press('Delete');
     await expect(page.getByRole('region', { name: 'Chosen point' })).toHaveCount(0);
     expect(errors).toEqual([]);

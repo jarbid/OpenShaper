@@ -17,12 +17,15 @@ import {
   placeForOutlinePoint,
   removeOutlinePoint,
   SAME_WIDTH,
+  SOFT_BUMP,
   setCorner,
   setEndWidth,
   setLength,
   setWidth,
+  spoiltWidths,
   WIDTH_CHOICES,
   type CurveReader,
+  type WidthPresetId,
 } from './index';
 
 const reader: CurveReader = {
@@ -70,10 +73,10 @@ const bump = (b: CurvesBoard): number => {
 
 describe('an outline point', () => {
   it('goes where it is pulled, and takes nothing else of the board with it', () => {
-    const next = moveOutlinePoint(board, 4, [0.45, 25]);
-    expect(next.outline.points[4]).toEqual({ at: 0.45, out: 25 });
+    const next = moveOutlinePoint(board, 3, [0.45, 25]);
+    expect(next.outline.points[3]).toEqual({ at: 0.45, out: 25 });
     expect({ ...next, outline: board.outline }).toEqual(board);
-    expect(moveOutlinePoint(next, 4, [0.45, 25])).toBe(next);
+    expect(moveOutlinePoint(next, 3, [0.45, 25])).toBe(next);
     expect(moveOutlinePoint(board, 99, [0.5, 1])).toBe(board);
     expect(moveOutlinePoint(board, 4, [NaN, 1])).toBe(board);
   });
@@ -104,7 +107,7 @@ describe('an outline point', () => {
       at: 0,
       out: 10,
     });
-    const round = STARTERS.find((s) => s.name === 'Funboard')!.board;
+    const round = STARTERS.find((s) => s.name === 'Mid length')!.board;
     expect(moveOutlinePoint(round, 0, [0.05, 3])).toBe(round);
     // a squash's corner may go, for its middle is there too
     expect(moveOutlinePoint(board, 1, [0.01, 7]).outline.points[1]!.at).toBe(0.01);
@@ -150,15 +153,31 @@ describe.each(STARTERS)('one more point on the outline of the $name', ({ board }
   });
 });
 
+/** What each board opens on, nose then tail, and the usual widths it has no clean outline for. */
+type Widths = readonly WidthPresetId[];
+const OPENS: Readonly<Record<string, { on: Widths; not: readonly [nose: Widths, tail: Widths] }>> =
+  {
+    Shortboard: { on: ['narrow', 'medium'], not: [['extraWide'], []] },
+    'Mid length': { on: ['medium', 'narrow'], not: [[], []] },
+    'Mini Simmons': {
+      on: ['extraWide', 'extraWide'],
+      not: [['narrow'], ['narrow', 'medium', 'wide']],
+    },
+    Longboard: { on: ['wide', 'narrow'], not: [[], ['extraWide']] },
+    Fish: { on: ['wide', 'wide'], not: [['narrow'], []] },
+    Groveler: { on: ['medium', 'wide'], not: [['extraWide'], []] },
+  };
+
 describe.each(STARTERS)('the sizes of the $name', ({ name, board }) => {
   it('open on the usual widths of its kind', () => {
     for (const end of ['nose', 'tail'] as const) {
       const share = endWidth(board, end, reader);
       expect(Math.abs(share - END_WIDTH[nearestWidth(share)])).toBeLessThan(SAME_WIDTH);
     }
-    expect(nearestWidth(endWidth(board, 'tail', reader))).toBe(
-      name === 'Fish' ? 'wide' : name.endsWith('hortboard') ? 'medium' : 'narrow',
-    );
+    const { on, not } = OPENS[name]!;
+    const ends = ['nose', 'tail'] as const;
+    expect(ends.map((end) => nearestWidth(endWidth(board, end, reader)))).toEqual(on);
+    expect(ends.map((end) => spoiltWidths(board, end, reader))).toEqual(not);
   });
 
   it('take a width and a length exactly, each without the other', () => {
@@ -186,30 +205,32 @@ describe.each(STARTERS)('the sizes of the $name', ({ name, board }) => {
     }
   });
 
-  it('take every usual nose and tail: as wide as asked, no bump, no hollow, and they build', () => {
-    for (const { id: nose } of WIDTH_CHOICES.nose)
+  it('take every nose they are offered, and every tail then: as wide as asked, no bump, no hollow, and they build', () => {
+    for (const { id: nose } of WIDTH_CHOICES.nose) {
+      if (spoiltWidths(board, 'nose', reader).includes(nose)) continue;
+      const nosed = setEndWidth(board, 'nose', END_WIDTH[nose], reader);
+      const not = spoiltWidths(nosed, 'tail', reader);
       for (const { id: tail } of WIDTH_CHOICES.tail) {
-        const next = setEndWidth(
-          setEndWidth(board, 'nose', END_WIDTH[nose], reader),
-          'tail',
-          END_WIDTH[tail],
-          reader,
-        );
+        if (not.includes(tail)) continue;
+        const next = setEndWidth(nosed, 'tail', END_WIDTH[tail], reader);
         expect(Math.abs(endWidth(next, 'nose', reader) - END_WIDTH[nose])).toBeLessThan(SAME_WIDTH);
         expect(endWidth(next, 'tail', reader)).toBeCloseTo(END_WIDTH[tail], 3);
         expect(boardWidth(next, reader)).toBeCloseTo(boardWidth(board, reader), 3);
         expect(next.outline.points.map((p) => p.at)).toEqual(board.outline.points.map((p) => p.at));
         // the outline bends by 0.003 where it is straightest and 0.02 near a pointed nose: 0.0005 is a flat nobody sees.
-        // The fish has a soft shoulder with a narrow end, of its nose or its tail (core-design.md, 5)
-        const soft = name === 'Fish' && (nose === 'narrow' || tail === 'narrow');
-        expect(bump(next)).toBeLessThan(soft ? 2e-3 : 5e-4);
+        // Three kinds have a soft shoulder (core-design.md, 5)
+        const soft =
+          (name === 'Mini Simmons' && tail === 'wide') ||
+          (name === 'Longboard' && nose === 'extraWide') ||
+          (name === 'Groveler' && tail === 'narrow');
+        expect(bump(next)).toBeLessThan(soft ? SOFT_BUMP : 5e-4);
         const rail = readOutline(next.outline, next.length).bends(1).flat();
-        // no hollow; that fish is all but straight ahead of its tips, at worst a circle of 50 m the wrong way
-        expect(Math.min(...rail.map((p) => p.k))).toBeGreaterThan(soft ? -2e-4 : 0);
+        expect(Math.min(...rail.map((p) => p.k))).toBeGreaterThan(0);
         const built = buildCurves(next);
         expect(built.ok, built.ok ? '' : built.message).toBe(true);
         expect(setEndWidth(next, 'tail', END_WIDTH[tail], reader)).toBe(next);
       }
+    }
   });
 
   it('come back to where they were after another choice', () => {
@@ -225,6 +246,21 @@ describe.each(STARTERS)('the sizes of the $name', ({ name, board }) => {
       expect(apart(outs(back), outs(board))).toBeLessThan(0.05);
     }
   });
+});
+
+it('an outline no board can have, as a hand may leave one, is still asked about and edited', () => {
+  for (const { board } of STARTERS.filter((s) => ['Shortboard', 'Fish'].includes(s.name)))
+    for (const [i, p] of board.outline.points.entries())
+      for (const out of [0, 80]) {
+        const odd = moveOutlinePoint(board, i, [p.at, out]);
+        for (const end of ['nose', 'tail'] as const) {
+          expect(spoiltWidths(odd, end, reader).length).toBeLessThanOrEqual(
+            WIDTH_CHOICES[end].length,
+          );
+          for (const next of [setLength(odd, 230, reader), setWidth(odd, 50, reader)])
+            for (const q of next.outline.points) expect(Math.abs(q.out)).toBeLessThan(2000);
+        }
+      }
 });
 
 it('the radius of a corner is set where there is a corner', () => {

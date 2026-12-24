@@ -29,14 +29,44 @@ interface Bow {
   readonly tailKick?: number;
 }
 
+type P = readonly [at: number, out: number, corner?: number];
+
+/** One end of the rail. Widths are shares of the greatest. */
+interface RailEnd {
+  /** The width a foot from the end of the board (10). */
+  readonly foot: number;
+  /** The width at the very end: 0 closes the board without a corner. */
+  readonly end: number;
+  /** From 0, as full as an egg, to 1, straight on to its end. */
+  readonly pointed: number;
+  /** How round the tip of a pointed end is, a share of the half width. */
+  readonly tip?: number;
+}
+
+/**
+ * The rail, from the end of the tail to the end of the nose. Beside its widest place it is a parabola, the same on both
+ * sides; the width a foot from an end says how much of the way in comes near that end, as a higher power of the distance.
+ */
+interface Rail {
+  /** The widest place, from the tail (10). */
+  readonly widest: number;
+  /** How much it bends there: the second derivative of the half width as shares of itself and of the length. */
+  readonly bend: number;
+  readonly tail: RailEnd;
+  readonly nose: RailEnd;
+  /** The tail's own edge, from the middle to the corner the rail starts at; the last one's width is the rail's `end`. */
+  readonly block?: readonly P[];
+  /** How round a cut nose's corner is, cm. */
+  readonly cut?: number;
+}
+
 /** What a board is drawn from; lengths in cm. */
 export interface Sizes {
   readonly name: string;
   readonly length: number;
   readonly width: number;
   readonly thickness: number;
-  /** The rail as shares of the half width, from the tail's end or corner to the nose, and the tail's own edge. */
-  readonly outline: OutlineCurve;
+  readonly outline: Rail;
   /** The lowest place and the ends over it, cm (9, 13). */
   readonly rocker: Bow;
   /** The thickest place, and how much of the thickness is gone at the ends (10, 13). */
@@ -127,6 +157,38 @@ function pointsOf(curves: readonly ((at: number) => number)[], fixed?: number): 
   return curves.map((f) => pointsAt(f, places));
 }
 
+/** The value from `low` to `high` that `f`, which grows, is 0 at. */
+function solve(f: (v: number) => number, low: number, high: number): number {
+  for (let i = 0; i < 50; i++) {
+    const v = (low + high) / 2;
+    if (f(v) < 0) low = v;
+    else high = v;
+  }
+  return (low + high) / 2;
+}
+
+/** The half width, a share of the greatest, from the widest place (0) to the end (1) of a part that is `part` of a board. */
+function halfOf(e: RailEnd, bend: number, part: number, length: number): (s: number) => number {
+  const { end, pointed: a, tip = 0 } = e;
+  const far = Math.hypot(1, tip);
+  // how far along a width between the two is: its square closes round, itself runs straight on, and a tip rounds that
+  const along = (w: number): number =>
+    (1 - a) * w * w + (a * (Math.hypot(w, tip) - tip)) / (far - tip);
+  const slope = 2 * (1 - a) + a / (far * (far - tip));
+  const own = 1 - (bend * part * part * slope) / (2 * (1 - end));
+  const out = (s: number, power: number): number => {
+    const want = Math.max(0, 1 - (1 - own) * s * s - own * s ** power);
+    return end + (1 - end) * solve((w) => along(w) - want, 0, 1);
+  };
+  const foot = 1 - FOOT / length / part;
+  if (own < 0 || out(foot, 2) > e.foot || out(foot, POWER) < e.foot)
+    throw new Error('No smooth rail has this width a foot from its end.');
+  const power = solve((p) => out(foot, p) - e.foot, 2, POWER);
+  return (s) => out(s, power);
+}
+/** The most a power of the distance may be: over it the rail runs straight and then turns in at once. */
+const POWER = 12;
+
 /** Steps a rail is looked at in. */
 const DENSE = 2000;
 
@@ -143,12 +205,18 @@ function distanceTo(line: readonly XY[], [x, y]: XY): number {
   return least;
 }
 
-/** The outline in cm, its rail through the fewest points; the tail's own edge and the nose are as they were typed. */
-function outlineOf({ outline: { parts, points }, length, width }: Sizes): OutlineCurve {
-  const corners = points.flatMap((p, i) => (p.corner ? [i] : []));
-  const from = parts[0] === 'rail' ? 0 : corners.find((i) => i > 0)!;
-  const to = parts.at(-1) === 'rail' ? points.length - 1 : corners.at(-1)!;
-  const square = [from === 0, to === points.length - 1] as const;
+/** The outline in cm, its rail through the fewest points; the tail's own edge is as it was typed. */
+function outlineOf({ outline: r, length, width }: Sizes): OutlineCurve {
+  const half = width / 2;
+  const point = ([at, out, corner]: P): OutlinePoint => ({
+    at,
+    out: round(out * half, 2),
+    ...(corner && { corner }),
+  });
+  const block = (r.block ?? [[0, 0]]).map(point);
+  const cut: OutlinePoint[] = [point([1, r.nose.end, r.cut])];
+  if (r.cut) cut.push(point([1, 0]));
+  const square = [!r.block, !r.cut] as const;
   const sc = createScratch({ maxDegree: 3, maxDerivs: 0 });
   const d = new Float64Array(2);
   const curve = (through: readonly XY[]) => {
@@ -158,9 +226,15 @@ function outlineOf({ outline: { parts, points }, length, width }: Sizes): Outlin
       [d[0]!, d[1]!]
     );
   };
-  const stored = points.map((p) => ({ ...p, out: round((p.out * width) / 2, 2) }));
-  const drawn = curve(stored.slice(from, to + 1).map((p) => [p.at * length, p.out]));
-  const dense = Array.from({ length: DENSE + 1 }, (_, i) => drawn(i / DENSE));
+  const toTail = halfOf(r.tail, r.bend, r.widest, length);
+  const toNose = halfOf(r.nose, r.bend, 1 - r.widest, length);
+  // closer together towards the ends, where a round one turns
+  const dense = Array.from({ length: DENSE + 1 }, (_, i): XY => {
+    const s = Math.sin((Math.PI / 2) * ((2 * i) / DENSE - 1));
+    return s < 0
+      ? [(1 + s) * r.widest * length, half * toTail(-s)]
+      : [(r.widest + s * (1 - r.widest)) * length, half * toNose(s)];
+  });
   // a place is half by the way along the rail and half by how far it has turned: a round nose is short, and turns most
   const way = [0];
   const turn = [0];
@@ -177,8 +251,8 @@ function outlineOf({ outline: { parts, points }, length, width }: Sizes): Outlin
   const all = EVEN.map(rail);
   const through = (places: readonly number[]): OutlinePoint[] =>
     places.map((t, i) => {
-      if (i === 0) return stored[from]!;
-      if (i === places.length - 1) return stored[to]!;
+      if (i === 0) return block.at(-1)!;
+      if (i === places.length - 1) return cut[0]!;
       const [x, y] = rail(t);
       return { at: round(x / length, 4), out: round(y, 2) };
     });
@@ -193,7 +267,12 @@ function outlineOf({ outline: { parts, points }, length, width }: Sizes): Outlin
       round(share[middle]!, 4),
     ),
   );
-  return { parts, points: [...stored.slice(0, from), ...best, ...stored.slice(to + 1)] };
+  const parts: OutlineCurve['parts'] = [
+    ...(r.block ? (['tail'] as const) : []),
+    'rail',
+    ...(r.cut ? (['nose'] as const) : []),
+  ];
+  return { parts, points: [...block.slice(0, -1), ...best, ...cut.slice(1)] };
 }
 
 export function draw(s: Sizes): CurvesBoard {
@@ -232,14 +311,6 @@ export function draw(s: Sizes): CurvesBoard {
   };
 }
 
-type P = readonly [at: number, out: number, corner?: number];
-const plan = (parts: OutlineCurve['parts'], points: readonly P[]): OutlineCurve => ({
-  parts,
-  points: points.map(
-    ([at, out, corner]): OutlinePoint => (corner ? { at, out, corner } : { at, out }),
-  ),
-});
-
 const RAIL_6040 = [
   [1.2, 0.55, 0.5, 0.6, 0.35],
   [2.2, 0.5, 1.2, 0.45, 0.4],
@@ -253,132 +324,140 @@ const RAIL_5050 = [
   [1.4, 0.5, 1.2, 0.45, 0.5],
 ] as const;
 
-const SHORT_NOSE: readonly P[] = [
-  [0.5, 1],
-  [0.7, 0.895],
-  [0.8333, 0.66],
-  [0.94, 0.322],
-  [1, 0.019, 0.6],
-  [1, 0],
+/** A tail cut straight across, `out` of the greatest width at its end. */
+const squash = (out: number, corner: number): readonly P[] => [
+  [0, 0],
+  [0, out, corner],
 ];
-const short = {
-  length: 6 * FOOT,
-  width: 19.25 * INCH,
-  thickness: 6.1,
-  rocker: { middle: 0.47, tail: 5.12, nose: 11.4 },
-  foil: { middle: 0.5, tail: 0.7, nose: 0.78 },
-  fall: [0.07, 0.22, 0.4],
-  rail: RAIL_6040,
-  edge: [40, 55],
-} as const;
+/** The usual widths a foot from an end, and rockers: the pick lists' own (9, 10), cm or shares. */
+const [NARROW, MEDIUM, WIDE, EXTRA_WIDE] = [0.66, 0.73, 0.8, 0.87] as const;
+const NOSE_ROCKER = { low: 8.9, medium: 11.4, high: 14 } as const;
+const TAIL_ROCKER = { flat: 0.0125, low: 0.021, medium: 0.028, high: 0.035 } as const;
 
 export const DRAWN: readonly Sizes[] = [
   {
     name: 'Shortboard',
-    ...short,
-    outline: plan(
-      ['tail', 'rail', 'nose'],
-      [[0, 0], [0, 0.292, 3], [0.07, 0.533], [0.1667, 0.73], [0.32, 0.919], ...SHORT_NOSE],
-    ),
+    length: 71 * INCH,
+    width: 19.25 * INCH,
+    thickness: 2.4375 * INCH,
+    outline: {
+      widest: 0.503,
+      bend: 3,
+      tail: { foot: MEDIUM, end: 0.3, pointed: 1 },
+      nose: { foot: NARROW, end: 0.019, pointed: 0.8 },
+      block: squash(0.3, 3),
+      cut: 0.6,
+    },
+    rocker: { middle: 0.47, tail: TAIL_ROCKER.high * 71 * INCH, nose: NOSE_ROCKER.high },
+    foil: { middle: 0.5, tail: 0.7, nose: 0.78 },
+    fall: [0.07, 0.22, 0.4],
+    rail: RAIL_6040,
+    edge: [40, 55],
   },
   {
-    name: 'Funboard',
-    length: 7.5 * FOOT,
-    width: 21.5 * INCH,
-    thickness: 7,
-    outline: plan(
-      ['rail'],
-      [
-        [0, 0],
-        [0.01, 0.195],
-        [0.04, 0.383],
-        [0.1, 0.58],
-        [0.2, 0.787],
-        [0.34, 0.942],
-        [0.52, 1],
-        [0.7, 0.946],
-        [0.85, 0.764],
-        [0.94, 0.518],
-        [0.985, 0.263],
-        [1, 0],
-      ],
-    ),
-    rocker: { middle: 0.47, tail: 6.4, nose: 11.4, tailKick: 0.2 },
+    name: 'Mid length',
+    length: 84 * INCH,
+    width: 21.25 * INCH,
+    thickness: 2.6875 * INCH,
+    outline: {
+      widest: 0.52,
+      bend: 2,
+      tail: { foot: NARROW, end: 0, pointed: 0.4, tip: 0.25 },
+      nose: { foot: MEDIUM, end: 0, pointed: 0.3, tip: 0.15 },
+    },
+    rocker: {
+      middle: 0.47,
+      tail: TAIL_ROCKER.medium * 84 * INCH,
+      nose: NOSE_ROCKER.medium,
+      tailKick: 0.2,
+    },
     foil: { middle: 0.5, tail: 0.68, nose: 0.76 },
-    fall: [0.04, 0.14, 0.28],
+    fall: [0.05, 0.17, 0.32],
     rail: RAIL_5050,
-    edge: [41.7, 56.7],
+    edge: [41, 56],
+  },
+  {
+    name: 'Mini Simmons',
+    length: 66 * INCH,
+    width: 22 * INCH,
+    thickness: 2.75 * INCH,
+    outline: {
+      widest: 0.47,
+      bend: 1.5,
+      tail: { foot: EXTRA_WIDE, end: 0.61, pointed: 1 },
+      nose: { foot: EXTRA_WIDE, end: 0, pointed: 0 },
+      block: squash(0.61, 5),
+    },
+    rocker: { middle: 0.4, tail: TAIL_ROCKER.flat * 66 * INCH, nose: NOSE_ROCKER.low },
+    foil: { middle: 0.5, tail: 0.66, nose: 0.78 },
+    fall: [0.03, 0.14, 0.28],
+    rail: RAIL_5050,
+    edge: [30, 45],
   },
   {
     name: 'Longboard',
-    length: 9 * FOOT,
+    length: 108 * INCH,
     width: 22.5 * INCH,
-    thickness: 7.7,
-    outline: plan(
-      ['tail', 'rail'],
-      [
-        [0, 0],
-        [0, 0.312, 3],
-        [0.045, 0.49],
-        [0.111, 0.66],
-        [0.22, 0.833],
-        [0.36, 0.958],
-        [0.53, 1],
-        [0.72, 0.946],
-        [0.87, 0.772],
-        [0.95, 0.526],
-        [0.987, 0.279],
-        [1, 0],
-      ],
-    ),
-    rocker: { middle: 0.5, tail: 7.68, nose: 11.4, tailKick: 0.35 },
+    thickness: 3 * INCH,
+    outline: {
+      widest: 0.514,
+      bend: 1.75,
+      tail: { foot: NARROW, end: 0.31, pointed: 1 },
+      nose: { foot: WIDE, end: 0, pointed: 0 },
+      block: squash(0.31, 3),
+    },
+    rocker: {
+      middle: 0.5,
+      tail: TAIL_ROCKER.medium * 108 * INCH,
+      nose: NOSE_ROCKER.medium,
+      tailKick: 0.35,
+    },
     foil: { middle: 0.5, tail: 0.68, nose: 0.76 },
     fall: [0.03, 0.14, 0.28],
     rail: RAIL_5050,
     edge: [45.8, 60.8],
   },
   {
-    name: 'Swallow shortboard',
-    ...short,
-    outline: plan(
-      ['tail', 'rail', 'nose'],
-      [
-        [0.02, 0, 0.2],
-        [0, 0.256, 0.6],
-        [0.07, 0.524],
-        [0.1667, 0.73],
-        [0.32, 0.919],
-        ...SHORT_NOSE,
-      ],
-    ),
-  },
-  {
+    // a retro one: tips over half the width apart, the crack half as deep as that, and each cheek one curve
     name: 'Fish',
-    length: 172.72,
+    length: 66 * INCH,
     width: 21 * INCH,
-    thickness: 6.4,
-    outline: plan(
-      ['tail', 'rail', 'nose'],
-      [
-        [0.055, 0, 0.2],
-        [0.034, 0.166],
-        [0.013, 0.321],
-        [0, 0.485, 0.6],
-        [0.07, 0.636],
-        [0.1765, 0.8],
-        [0.33, 0.947],
-        [0.51, 1],
-        [0.69, 0.926],
-        [0.8235, 0.73],
-        [0.935, 0.41],
-        [1, 0.019, 0.6],
-        [1, 0],
+    thickness: 2.625 * INCH,
+    outline: {
+      widest: 0.545,
+      bend: 2.4,
+      tail: { foot: WIDE, end: 0.53, pointed: 1 },
+      nose: { foot: WIDE, end: 0.019, pointed: 0.3 },
+      block: [
+        [0.0845, 0, 0.2],
+        [0.0327, 0.265],
+        [0, 0.53, 0.6],
       ],
-    ),
-    rocker: { middle: 0.48, tail: 3.63, nose: 8.9 },
-    foil: { middle: 0.5, tail: 0.74, nose: 0.8 },
-    fall: [0.06, 0.2, 0.37],
+      cut: 0.6,
+    },
+    rocker: { middle: 0.48, tail: TAIL_ROCKER.low * 66 * INCH, nose: NOSE_ROCKER.low },
+    foil: { middle: 0.5, tail: 0.72, nose: 0.78 },
+    fall: [0.05, 0.18, 0.35],
     rail: RAIL_6040,
     edge: [37.2, 52.2],
+  },
+  {
+    name: 'Groveler',
+    length: 68 * INCH,
+    width: 20.5 * INCH,
+    thickness: 2.5 * INCH,
+    outline: {
+      widest: 0.522,
+      bend: 2.75,
+      tail: { foot: WIDE, end: 0.38, pointed: 1 },
+      nose: { foot: MEDIUM, end: 0.019, pointed: 0.75 },
+      block: squash(0.38, 3),
+      cut: 0.6,
+    },
+    rocker: { middle: 0.47, tail: TAIL_ROCKER.medium * 68 * INCH, nose: NOSE_ROCKER.low },
+    foil: { middle: 0.5, tail: 0.68, nose: 0.76 },
+    fall: [0.05, 0.18, 0.35],
+    rail: RAIL_6040,
+    edge: [39, 54],
   },
 ];

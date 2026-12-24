@@ -25,10 +25,10 @@ const boards = process.env.WRITE_STARTERS ? drawn : STARTERS;
 
 type Range = readonly [least: number, most: number];
 interface Real {
-  /** Width over length, thickness over width (12), litres (12). */
+  /** Width over length, thickness over width, litres where a maker gives them (12). */
   readonly wide: Range;
   readonly thick: Range;
-  readonly litres: Range;
+  readonly litres?: Range;
   /** The width 12 in from the ends, of the most (10). */
   readonly nose: Range;
   readonly tail: Range;
@@ -36,33 +36,39 @@ interface Real {
   readonly noseRocker: Range;
   readonly tailRocker: Range;
 }
-const SHORT: Real = {
-  wide: [0.25, 0.34],
-  thick: [0.12, 0.14],
-  litres: [26, 49],
-  nose: [0.64, 0.85],
-  tail: [0.66, 0.86],
-  noseRocker: [4.4, 5.75],
-  tailRocker: [1.5, 3],
-};
 const REAL: Readonly<Record<string, Real>> = {
-  Shortboard: SHORT,
-  'Swallow shortboard': SHORT,
-  Funboard: {
+  Shortboard: {
+    wide: [0.25, 0.29],
+    thick: [0.12, 0.14],
+    litres: [26, 33],
+    nose: [0.6, 0.72],
+    tail: [0.7, 0.81],
+    noseRocker: [4.5, 5.75],
+    tailRocker: [1.5, 3],
+  },
+  'Mid length': {
     wide: [0.23, 0.27],
-    thick: [0.12, 0.17],
-    litres: [45, 89],
-    nose: [0.6, 0.79],
-    tail: [0.64, 0.75],
-    noseRocker: [4.1, 7.7],
-    tailRocker: [2.1, 3.2],
+    thick: [0.12, 0.14],
+    litres: [37, 61],
+    nose: [0.6, 0.8],
+    tail: [0.63, 0.82],
+    noseRocker: [3.1, 4.6],
+    tailRocker: [1.75, 2.5],
+  },
+  'Mini Simmons': {
+    wide: [0.29, 0.36],
+    thick: [0.11, 0.15],
+    nose: [0.82, 0.91],
+    tail: [0.82, 0.89],
+    noseRocker: [3, 3.51],
+    tailRocker: [0, 1],
   },
   Longboard: {
     wide: [0.19, 0.21],
     thick: [0.13, 0.15],
     litres: [73, 108],
-    nose: [0.6, 0.79],
-    tail: [0.64, 0.75],
+    nose: [0.66, 0.86],
+    tail: [0.62, 0.75],
     noseRocker: [3.5, 5.3],
     tailRocker: [2.5, 4.1],
   },
@@ -74,6 +80,15 @@ const REAL: Readonly<Record<string, Real>> = {
     tail: [0.72, 0.88],
     noseRocker: [3.25, 4.8],
     tailRocker: [1.375, 2.1],
+  },
+  Groveler: {
+    wide: [0.285, 0.35],
+    thick: [0.108, 0.141],
+    litres: [25, 45],
+    nose: [0.63, 0.8],
+    tail: [0.75, 0.84],
+    noseRocker: [3.25, 4.5],
+    tailRocker: [1, 2.4],
   },
 };
 
@@ -160,7 +175,8 @@ describe.each(boards.map((b) => [b.name, b.board] as const))('the %s', (name, bo
   it('is built as it is, and holds what a real one does', () => {
     const r = buildCurves(board);
     if (!r.ok) throw new Error(r.message);
-    within(measureClean(r.value).volume / 1000, real.litres);
+    const litres = measureClean(r.value).volume / 1000;
+    if (real.litres) within(litres, real.litres);
   });
 
   it('bends one way along the outline and has no bump in any curve', () => {

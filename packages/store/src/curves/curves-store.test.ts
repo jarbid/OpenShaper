@@ -21,6 +21,7 @@ import {
   setPointRise,
   setThickness,
   usualRocker,
+  type RockerPresetId,
   type CurveReader,
   type ReadCurve,
 } from './index';
@@ -105,12 +106,22 @@ it('a deck point moves the deck and nothing else', () => {
   expect({ ...next, deck: board.deck }).toEqual(board);
 });
 
+/** What each board opens on, nose then tail. */
+const ROCKERS: Readonly<Record<string, readonly [nose: RockerPresetId, tail: RockerPresetId]>> = {
+  Shortboard: ['high', 'high'],
+  'Mid length': ['medium', 'medium'],
+  'Mini Simmons': ['low', 'flat'],
+  Longboard: ['medium', 'medium'],
+  Fish: ['low', 'low'],
+  Groveler: ['low', 'medium'],
+};
+
 describe.each(STARTERS)('the rocker dials on the $name', ({ name, board }) => {
   it('open on the usual rocker of its kind', () => {
-    for (const end of ['nose', 'tail'] as const) {
+    for (const [k, end] of (['nose', 'tail'] as const).entries()) {
       const rise = rockerRise(board, end, reader);
       const id = nearestRocker(end, rise, board.length);
-      expect(id).toBe(name === 'Fish' ? 'low' : 'medium');
+      expect(id).toBe(ROCKERS[name]![k]);
       expect(Math.abs(rise - usualRocker(end, id, board.length))).toBeLessThan(SAME_HEIGHT);
     }
   });

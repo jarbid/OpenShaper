@@ -8,7 +8,17 @@ import type {
   OutlinePoint,
 } from '@openshaper/board2/core';
 import type { OutlineSpot } from '@openshaper/board2/core/outline-reader';
-import { END_WIDTH_RANGE, FROM_END, LENGTH_RANGE, WIDTH_RANGE } from './outline-numbers';
+import {
+  END_WIDTH,
+  END_WIDTH_RANGE,
+  FROM_END,
+  LENGTH_RANGE,
+  SAME_WIDTH,
+  SOFT_BUMP,
+  WIDTH_CHOICES,
+  WIDTH_RANGE,
+  type WidthPresetId,
+} from './outline-numbers';
 import type { BoardEnd } from '../rocker-numbers';
 import { APART, hold, type CurveReader } from './edits';
 import { findValue, FOUND } from './find';
@@ -114,7 +124,7 @@ export function setLength(board: CurvesBoard, length: number, r: CurveReader): C
   let next = atWidth({ ...board, length: to }, boardWidth(board, r), r);
   // the second end moves the widest place a little, and with it the first: once more puts that right
   for (const end of ['nose', 'tail', 'nose', 'tail'] as const)
-    next = setEndWidth(next, end, endWidth(board, end, r), r);
+    next = withEnd(next, end, endWidth(board, end, r), r);
   return next;
 }
 
@@ -137,6 +147,21 @@ export function setEndWidth(
   share: number,
   r: CurveReader,
 ): CurvesBoard {
+  let next = withEnd(board, end, share, r);
+  if (next === board) return board;
+  // the line between the points gives a little at the other end too: that one is as wide as it was
+  const other = end === 'nose' ? 'tail' : 'nose';
+  const was = endWidth(board, other, r);
+  const now = endWidth(next, end, r);
+  for (let i = 0; i < 2; i++) next = withEnd(withEnd(next, other, was, r), end, now, r);
+  return next;
+}
+
+/** The most an end grows or shrinks by, as a power: twenty times. */
+const MOST_GROWN = 3;
+
+/** One end that wide, and nothing said of the other; the board itself where it cannot be. */
+function withEnd(board: CurvesBoard, end: BoardEnd, share: number, r: CurveReader): CurvesBoard {
   const was = endWidth(board, end, r);
   if (!Number.isFinite(share) || !(was > 0)) return board;
   const to = within(share, was, END_WIDTH_RANGE);
@@ -152,7 +177,9 @@ export function setEndWidth(
   };
   const near = way(end === 'nose' ? 1 - FROM_END / board.length : FROM_END / board.length);
   const off = (power: number): number => to - endWidth(grown(power), end, r);
-  return grown(findValue(off, 0, 1 / (was * near * near)));
+  const next = grown(findValue(off, 0, 1 / (was * near * near), MOST_GROWN));
+  // an outline that crosses the stringer, say, has no such board: it stays as it is
+  return Math.abs(endWidth(next, end, r) - to) < SAME_WIDTH ? next : board;
 }
 
 /** The board with one more point on the outline. The board itself where one is that near already. */
@@ -205,4 +232,40 @@ export function placeForOutlinePoint(
       ? points.slice(1).reduce((best, _, n) => (gap(n) > gap(best) ? n : best), 0)
       : Math.min(i, points.length - 2);
   return r.outline(outline, length).between(k, 0.5);
+}
+
+/** The steps a rail is looked along in for a lump, cm. */
+const LOOK = 1;
+
+/** The most the rail's bend goes back up on its way to its straightest place and back down again after it, and its least. */
+export function railBends(board: CurvesBoard, r: CurveReader): { bump: number; least: number } {
+  const bends = r
+    .outline(board.outline, board.length)
+    .bends(LOOK)
+    .flat()
+    .map((p) => p.k);
+  const least = Math.min(...bends);
+  const rises = (run: readonly number[]): number => {
+    let [low, most] = [Infinity, 0];
+    for (const k of run) [low, most] = [Math.min(low, k), Math.max(most, k - low)];
+    return most;
+  };
+  const i = bends.indexOf(least);
+  return { bump: Math.max(rises(bends.slice(0, i + 1)), rises(bends.slice(i).reverse())), least };
+}
+
+/** The usual widths of an end that would put a hollow or a lump in this outline: no board of its kind has them. */
+export function spoiltWidths(
+  board: CurvesBoard,
+  end: BoardEnd,
+  r: CurveReader,
+): readonly WidthPresetId[] {
+  return WIDTH_CHOICES[end]
+    .map(({ id }) => id)
+    .filter((id) => {
+      const next = setEndWidth(board, end, END_WIDTH[id], r);
+      if (Math.abs(endWidth(next, end, r) - END_WIDTH[id]) > SAME_WIDTH) return true;
+      const { bump, least } = railBends(next, r);
+      return !(least > 0 && bump <= SOFT_BUMP);
+    });
 }

@@ -12,11 +12,13 @@ import {
   nearestWidth,
   placeForOutlinePoint,
   SAME_WIDTH,
+  spoiltWidths,
   WIDTH_CHOICES,
   type BoardEnd,
   type CurvesStore,
 } from '@openshaper/store/curves';
 import { Button, cn } from '@openshaper/ui';
+import { useMemo, useState } from 'react';
 import { useStore } from 'zustand';
 import { FineTune } from '../components/fine-tune';
 import { PickList } from '../components/pick-list';
@@ -33,6 +35,11 @@ const ENDS = ['nose', 'tail'] as const;
 
 function WidthList({ store, end }: { store: CurvesStore; end: BoardEnd }) {
   const board = useStore(store, (s) => s.board);
+  const editing = useStore(store, (s) => s.editing);
+  // trying every width takes too long for each move of a drag, so what is offered waits for the hand to let go
+  const [settled, setSettled] = useState(board);
+  if (!editing && settled !== board) setSettled(board);
+  const spoilt = useMemo(() => spoiltWidths(settled, end, READER), [settled, end]);
   const share = endWidth(board, end, READER);
   const id = nearestWidth(share);
   return (
@@ -43,10 +50,12 @@ function WidthList({ store, end }: { store: CurvesStore; end: BoardEnd }) {
         testId={`curves-${end}-width`}
         choices={WIDTH_CHOICES[end]}
         pictures={WIDTH_PICTURES[end]}
-        columns={3}
+        columns={4}
         value={id}
         changed={Math.abs(share - END_WIDTH[id]) > SAME_WIDTH}
         none=""
+        unfit={spoilt.filter((s) => s !== id)}
+        unfitNote="A greyed width would make this outline uneven."
         onChoose={(to) => store.getState().chooseWidth(end, to)}
       />
     </section>

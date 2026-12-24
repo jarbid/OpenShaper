@@ -6,7 +6,7 @@
  */
 import type { BoardEnd } from '../rocker-numbers';
 
-export type WidthPresetId = 'narrow' | 'medium' | 'wide';
+export type WidthPresetId = 'narrow' | 'medium' | 'wide' | 'extraWide';
 
 /** How far from an end its width is measured, cm: a foot, as every shaper has it. */
 export const FROM_END = 30.48;
@@ -16,6 +16,7 @@ export const END_WIDTH: Readonly<Record<WidthPresetId, number>> = {
   narrow: 0.66,
   medium: 0.73,
   wide: 0.8,
+  extraWide: 0.87,
 };
 
 export interface WidthChoice {
@@ -39,6 +40,11 @@ export const WIDTH_CHOICES: Readonly<Record<BoardEnd, readonly WidthChoice[]>> =
       label: 'Wide',
       note: 'Paddles in early and is steady to stand on: fish and noseriders.',
     },
+    {
+      id: 'extraWide',
+      label: 'Extra wide',
+      note: 'Almost as wide as the middle, for the most glide on a short board: mini Simmons.',
+    },
   ],
   tail: [
     {
@@ -48,17 +54,28 @@ export const WIDTH_CHOICES: Readonly<Record<BoardEnd, readonly WidthChoice[]>> =
     },
     { id: 'medium', label: 'Medium', note: 'A balance of drive and hold.' },
     { id: 'wide', label: 'Wide', note: 'Lifts and keeps its speed in small, soft waves.' },
+    {
+      id: 'extraWide',
+      label: 'Extra wide',
+      note: 'Planes at once and runs straight and fast; it needs keels or side fins to turn: mini Simmons.',
+    },
   ],
 };
 
 /** A width this near a choice's is that choice: half a hundredth of the greatest width, about 2 mm. */
 export const SAME_WIDTH = 0.005;
 
-/** The choice nearest to `share` of the greatest width: every outline is one of the three at each end. */
+/** The choice nearest to `share` of the greatest width: every outline is one of them at each end. */
 export const nearestWidth = (share: number): WidthPresetId => {
   const far = (id: WidthPresetId): number => Math.abs(END_WIDTH[id] - share);
   return (Object.keys(END_WIDTH) as WidthPresetId[]).reduce((a, b) => (far(b) < far(a) ? b : a));
 };
+
+/**
+ * The most a rail's bend may go up and back down again between an end and its straightest place, 1/cm, for a usual width
+ * to be offered: a soft shoulder. More is a lump that shows.
+ */
+export const SOFT_BUMP = 2e-3;
 
 /** What the panel's numbers may be set to, cm: from a child's board to a tow-in gun or a tandem. */
 export const LENGTH_RANGE = { min: 120, max: 370 } as const;

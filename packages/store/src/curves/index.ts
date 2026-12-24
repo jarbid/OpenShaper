@@ -31,25 +31,22 @@ export {
   endWidth,
   moveOutlinePoint,
   placeForOutlinePoint,
+  railBends,
   removeOutlinePoint,
   setCorner,
   setEndWidth,
   setLength,
   setWidth,
+  spoiltWidths,
 } from './outline-edits';
 export {
   END_WIDTH,
   FROM_END,
   nearestWidth,
   SAME_WIDTH,
+  SOFT_BUMP,
   WIDTH_CHOICES,
   type WidthPresetId,
 } from './outline-numbers';
-export {
-  nearestRocker,
-  ROCKER_CHOICES,
-  SAME_HEIGHT,
-  usualRocker,
-  type BoardEnd,
-  type RockerPresetId,
-} from '../rocker-numbers';
+export { SAME_HEIGHT, type BoardEnd } from '../rocker-numbers';
+export { nearestRocker, ROCKER_CHOICES, usualRocker, type RockerPresetId } from './rocker-list';
