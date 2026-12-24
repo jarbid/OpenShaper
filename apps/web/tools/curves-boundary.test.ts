@@ -31,6 +31,7 @@ const SHARED = [
   'apps/web/src/components/picture.ts',
   'apps/web/src/components/spec-row.tsx',
   'apps/web/src/components/unit-select.tsx',
+  'apps/web/src/idb.ts',
   'apps/web/src/lengths.ts',
   'apps/web/src/look-settings.ts',
   'apps/web/src/look.ts',

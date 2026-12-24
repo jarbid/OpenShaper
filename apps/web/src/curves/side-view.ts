@@ -23,6 +23,7 @@ import {
   drawPaper,
   trace,
   type Tooth,
+  type Underlay,
 } from './paper';
 
 /** The curves the side view edits (docs/design/engine-requirements.md): along the stringer, and nothing across the board. */
@@ -133,6 +134,8 @@ export interface SideScene {
   readonly comb: SideCurve | null;
   /** Another board to compare with, its tail where this one's is. */
   readonly ghost?: CurvesBoard | undefined;
+  /** A picture to trace over, under everything. */
+  readonly picture?: Underlay | undefined;
 }
 
 /** A comb's tooth is this much of the board's length squared times the curvature: in proportion on any board, at any zoom. */
@@ -159,9 +162,9 @@ export function combTeeth(board: CurvesBoard, curve: SideCurve, vp: Viewport): r
 }
 
 export function drawSideView(ctx: CanvasRenderingContext2D, s: SideScene): void {
-  const { board, vp, width, height, chosen, units, editable, comb, ghost } = s;
+  const { board, vp, width, height, chosen, units, editable, comb, ghost, picture } = s;
   const { length } = board;
-  drawPaper(ctx, vp, width, height);
+  drawPaper(ctx, vp, width, height, picture);
 
   const line = (of: CurvesBoard, curve: SideCurve): ScreenPoint[] => {
     const read = readCurve(of[curve], of.length);
