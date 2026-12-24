@@ -10,6 +10,8 @@ const DRAWN: CurvesDrawn = {
   mesh: null,
   refused: null,
   volume: null,
+  shape: null,
+  measured: null,
   cut: null,
   solveMs: 0,
   meshMs: 0,

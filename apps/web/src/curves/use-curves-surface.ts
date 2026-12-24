@@ -9,6 +9,7 @@ import type { BoardSurface } from '@openshaper/render3d/looks';
 import type { CurvesStore } from '@openshaper/store/curves';
 import { useEffect, useRef, useState } from 'react';
 import type { CurvesCut, CurvesMesh } from '../workers/nurbs-curves';
+import type { Numbers } from './BoardNumbers';
 import { createCurvesDrawer, type CurvesDrawer, type SpawnCurvesWorker } from './drawer';
 import { timesOf, type DragTimes } from './timed-drag';
 
@@ -25,6 +26,9 @@ export interface CurvesView {
   /** Of the last board let go of: cm³, and its greatest width in cm. */
   readonly volume: number | null;
   readonly width: number | null;
+  /** The numbers of the board on screen, and the last board let go of that they are of. */
+  readonly numbers: Numbers | null;
+  readonly numbersOf: CurvesBoard | null;
   /** Why the board under the hand cannot be drawn. */
   readonly refused: string | null;
   /** The engine itself did not start. */
@@ -38,6 +42,8 @@ const NOTHING: CurvesView = {
   cut: null,
   volume: null,
   width: null,
+  numbers: null,
+  numbersOf: null,
   refused: null,
   failed: null,
   times: null,
@@ -122,14 +128,21 @@ export function useCurvesSurface(
     try {
       drawer = createCurvesDrawer(
         spawn,
-        ({ step, since, mesh, refused, volume, cut }) => {
+        ({ step, since, mesh, refused, volume, shape, measured, cut }) => {
+          // the answer to a check may come when the hand has moved on
+          if (!step.done && step.check && (step.board !== board || !editing)) return;
+          // a drag's numbers lay over the last that were measured. A board that was only cut again is the one they are of
+          if (shape || (step.done && refused === null))
+            setView((v) => ({
+              ...v,
+              numbers: shape ? { ...v.numbers, ...shape, ...measured } : v.numbers,
+              numbersOf: step.done ? step.board : null,
+            }));
           const surface = mesh && surfaceFrom(mesh, centre);
           // the answer may come when the drawing that shows it is gone
           const seen = cut &&
             wanted.current.cutAt !== null && { cut: { ...cut, board: step.board } };
           if (!step.done) {
-            // the answer to a check may come when the hand has moved on
-            if (step.check && (step.board !== board || !editing)) return;
             show({
               refused,
               ...seen,
@@ -161,7 +174,9 @@ export function useCurvesSurface(
         editing = s.editing;
         return;
       }
-      if (s.name !== name) centre = centreOf(s.board);
+      if (s.name !== name) {
+        centre = centreOf(s.board);
+      }
       ({ name, board, editing } = s);
       send();
     });

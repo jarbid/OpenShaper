@@ -23,7 +23,7 @@ import {
 import { fmtLen, type LengthUnit } from '../lengths';
 import { placeOf, samePoint, type BoardPoint, type CutPoint } from './board-points';
 import { readCurve, READER } from './engine';
-import { drawHandle, drawNote, drawPaper, INK, trace } from './paper';
+import { INK, drawGhost, drawHandle, drawNote, drawPaper, trace } from './paper';
 import { thicknessAt } from './side-view';
 import type { CutView } from './use-curves-surface';
 
@@ -168,19 +168,26 @@ export interface CutScene {
   readonly units: LengthUnit;
   /** The points are drawn: the board can be edited here. */
   readonly editable: boolean;
+  /** Another board cut as far from its tail, to compare with. */
+  readonly ghost?: CutView | null | undefined;
 }
 
 export function drawCut(ctx: CanvasRenderingContext2D, s: CutScene): void {
-  const { cut, part, points, vp, width, height, chosen, units, editable } = s;
-  const { board, line, rail } = cut;
+  const { cut, part, points, vp, width, height, chosen, units, editable, ghost } = s;
+  const { board, rail } = cut;
   drawPaper(ctx, vp, width, height);
-  if (line.length === 0) return;
-  const foot = footOf(cut);
-  const at = (sign: 1 | -1): ScreenPoint[] =>
-    Array.from({ length: line.length / 2 }, (_, i) =>
-      worldToScreen(vp, { x: sign * line[2 * i]!, y: line[2 * i + 1]! - foot }),
-    );
-  const [side, mirror] = [at(1), at(-1)];
+  // both halves of a cut, each board's bottom in the middle at the same height
+  const halves = (of: CutView): [ScreenPoint[], ScreenPoint[]] => {
+    const foot = footOf(of);
+    const at = (sign: 1 | -1): ScreenPoint[] =>
+      Array.from({ length: of.line.length / 2 }, (_, i) =>
+        worldToScreen(vp, { x: sign * of.line[2 * i]!, y: of.line[2 * i + 1]! - foot }),
+      );
+    return [at(1), at(-1)];
+  };
+  if (ghost) for (const half of halves(ghost)) drawGhost(ctx, half);
+  if (cut.line.length === 0) return;
+  const [side, mirror] = halves(cut);
   ctx.beginPath();
   if (isTip(cut)) {
     trace(ctx, side);

@@ -17,6 +17,8 @@ export const INK = {
   second: '#C7D2E0',
   chosen: '#F97316',
   comb: 'rgba(253,186,116,0.7)',
+  /** Another board, laid under this one to compare with. */
+  ghost: 'rgba(196,167,255,0.75)',
   fill: 'rgba(34,211,238,0.08)',
 } as const;
 
@@ -76,6 +78,15 @@ export function drawPaper(
 /** A line through places on the screen, added to the path. */
 export function trace(ctx: CanvasRenderingContext2D, points: readonly ScreenPoint[]): void {
   points.forEach((p, k) => (k === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y)));
+}
+
+/** Another board's line: thin and quiet, under the drawing of this one. */
+export function drawGhost(ctx: CanvasRenderingContext2D, points: readonly ScreenPoint[]): void {
+  ctx.beginPath();
+  trace(ctx, points);
+  ctx.strokeStyle = INK.ghost;
+  ctx.lineWidth = 1.25;
+  ctx.stroke();
 }
 
 /** A tooth of a curvature comb: from the curve to as far out as it bends there. */

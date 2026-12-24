@@ -34,6 +34,8 @@ interface Doc {
 
 export interface DeskView {
   readonly name: string;
+  /** The board on the desk as it was opened. */
+  readonly opened: CurvesBoard;
   readonly changed: boolean;
   /** Something the shaper should know, in full sentences. */
   readonly notice: string | null;
@@ -82,6 +84,7 @@ const NOT_KEPT = 'This browser would not keep the board. Save it to a file to ke
 export function createDesk(): Desk {
   const docs = new Map<string, Doc>();
   const docOf = new WeakMap<CurvesBoard, Doc>();
+  const openedAs = new WeakMap<Doc, CurvesBoard>();
   let notice: string | null = null;
   /** That the browser will not keep the board is said once. */
   let warned = false;
@@ -107,6 +110,7 @@ export function createDesk(): Desk {
   }
   docs.set(current.id, current);
   docOf.set(first.board, current);
+  openedAs.set(current, first.board);
   const store = createCurvesStore(first, READER);
   /** The board the engine may yet refuse, with nothing to go back to. */
   const restored = read?.ok ? first.board : null;
@@ -126,6 +130,7 @@ export function createDesk(): Desk {
   const emit = (): void => {
     view = {
       name: current.name,
+      opened: openedAs.get(current)!,
       changed: textNow() !== current.saved,
       notice,
       recent: readRecent().filter((k) => k.id !== current.id),
@@ -154,6 +159,7 @@ export function createDesk(): Desk {
     current = fresh.doc;
     docs.set(current.id, current);
     docOf.set(fresh.board, current);
+    openedAs.set(current, fresh.board);
     last = fresh.board;
     inBrowser = JSON.stringify(entry(writeBoardFile(current.name, fresh.board)));
     store.setState({ name: current.name, board: fresh.board, refusal: null });
@@ -186,6 +192,7 @@ export function createDesk(): Desk {
     notice = null;
     docs.set(doc.id, doc);
     docOf.set(board, doc);
+    openedAs.set(doc, board);
     put(doc.name, board);
   };
 
