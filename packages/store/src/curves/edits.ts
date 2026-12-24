@@ -16,6 +16,8 @@ export interface CurveReader {
   readonly read: ReadCurve;
   /** The lowest place of a curve and its height there. */
   readonly lowest: (points: CurvePoints, length: number) => CurvePoint;
+  /** How far a board's contours lift its bottom off the rocker on the stringer, cm, at a place along it, 0 to 1. */
+  readonly lift: (board: CurvesBoard) => (at: number) => number;
   /** The outline of a board of this length. */
   readonly outline: (outline: OutlineCurve, length: number) => OutlineReader;
 }
@@ -151,9 +153,10 @@ export function setEndRocker(
   return { ...next, deck: deck.map(([at, z]) => [at, bottom(at) + z - old(at)] as const) };
 }
 
-/** How thick the board is at its middle, cm: the number the specs give. */
-export function middleThickness({ rocker, deck, length }: CurvesBoard, r: CurveReader): number {
-  return r.read(deck, length)(0.5) - r.read(rocker, length)(0.5);
+/** How thick the board is at its middle, cm: what a calliper reads there, less by the hollow of a concave. */
+export function middleThickness(board: CurvesBoard, r: CurveReader): number {
+  const { rocker, deck, length } = board;
+  return r.read(deck, length)(0.5) - r.read(rocker, length)(0.5) - r.lift(board)(0.5);
 }
 
 /** The board `thickness` cm thick at its middle, held to the dial's range, and every other place by the same share. */
@@ -167,9 +170,12 @@ export function setThickness(board: CurvesBoard, thickness: number, r: CurveRead
   });
   if (to === was) return board;
   const bottom = r.read(rocker, length);
+  // the deck stands over the rocker by the hollow more
+  const hollow = r.lift(board)(0.5);
+  const share = (to + hollow) / (was + hollow);
   return {
     ...board,
-    deck: deck.map(([at, z]) => [at, bottom(at) + ((z - bottom(at)) * to) / was] as const),
+    deck: deck.map(([at, z]) => [at, bottom(at) + (z - bottom(at)) * share] as const),
   };
 }
 

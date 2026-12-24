@@ -3,10 +3,11 @@ import { basisFunction, clampedBasis, createScratch, surfaceEvalInto } from '@op
 import { describe, expect, it } from 'vitest';
 import { CLEAN_BUDGET, CURVES_BUDGET } from '../clean/budget';
 import { measureClean } from '../clean/measure';
+import { cutClean } from '../clean/section';
 import { buildCurves, draftCurves } from './build';
 import type { CurvesDraft, CurvesSurface } from './build';
 import { alongBoard, readerOf } from './curve';
-import { contoursOf } from './heights';
+import { contoursOf, liftOf } from './heights';
 import { lineWidthAt, railAt } from './reading';
 import { plank, roundTail, shortboard, swallow, winger } from './test-support/boards';
 import type { Contour, CurvePoints, CurvesBoard, Places } from './types';
@@ -121,6 +122,34 @@ describe('a contour by itself', () => {
           each.reduce((t, one) => t + one(40, g)[k], 0),
           14,
         );
+  });
+});
+
+describe('the lift of the bottom on the stringer', () => {
+  it('is that of the hollows that are deep there', () => {
+    const contours = [concave(0.4, [0.1, 0.2, 0.6, 0.8]), double(0.3), vee(0.5)];
+    const lift = liftOf({ length: 100, contours });
+    for (const [at, cm] of [
+      [0, 0],
+      [0.15, 0.2],
+      [0.4, 0.4],
+      [0.7, 0.2],
+      [0.9, 0],
+    ] as const)
+      expect(lift(at)).toBeCloseTo(cm, 14);
+    expect(liftOf({ length: 100 })(0.5)).toBe(0);
+  });
+
+  it('is where the surface is', () => {
+    const c = built({ ...shortboard, contours: [concave(0.4, [0.1, 0.2, 0.55, 0.8]), vee(0.5)] });
+    const { length, rocker } = c.board;
+    const [lift, foot] = [liftOf(c.board), readerOf(alongBoard(rocker, length))];
+    const z = new Float64Array(3);
+    for (const at of [0.05, 0.15, 0.4, 0.7, 0.9]) {
+      foot(at * length, z);
+      const middle = cutClean(c, at * length).line[1]!;
+      expect(Math.abs(middle - z[0]! - lift(at))).toBeLessThan(CURVES_BUDGET.panel);
+    }
   });
 });
 

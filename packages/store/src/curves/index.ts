@@ -77,3 +77,25 @@ export {
 } from './section-edits';
 export { SAME_HEIGHT, type BoardEnd } from '../rocker-numbers';
 export { nearestRocker, ROCKER_CHOICES, usualRocker, type RockerPresetId } from './rocker-list';
+export { BOTTOM_CHOICES, type BottomPresetId } from '../bottom-choices';
+export { USUAL_BOTTOMS, type ContourKind } from './bottom-numbers';
+export {
+  addContour,
+  CONTOUR_PLACES,
+  contourDepth,
+  contourName,
+  contoursIn,
+  moveContour,
+  moveContourEnd,
+  readBottom,
+  removeContour,
+  runsOff,
+  setBottom,
+  setContourDepth,
+  setContourSize,
+  setRunsOff,
+  type BottomRead,
+  type ContourEnd,
+  type ContourPlace,
+  type ContourSize,
+} from './bottom-edits';
