@@ -81,24 +81,48 @@ function greatest(f: (t: number) => number, a: number, b: number): number {
   let lo = Math.max(a, best - h);
   let hi = Math.min(b, best + h);
   const ratio = (Math.sqrt(5) - 1) / 2;
-  for (let i = 0; i < STEPS; i++) {
-    const l = hi - ratio * (hi - lo);
-    const r = lo + ratio * (hi - lo);
-    if (f(l) < f(r)) lo = l;
-    else hi = r;
-  }
+  let l = hi - ratio * (hi - lo);
+  let r = lo + ratio * (hi - lo);
+  let [atL, atR] = [f(l), f(r)];
+  for (let i = 0; i < STEPS; i++)
+    if (atL < atR) {
+      [lo, l, atL] = [l, r, atR];
+      r = lo + ratio * (hi - lo);
+      atR = f(r);
+    } else {
+      [hi, r, atR] = [r, l, atL];
+      l = hi - ratio * (hi - lo);
+      atL = f(l);
+    }
   return (lo + hi) / 2;
 }
 
-/** The u between `a` and `b` at which the line is at `x`; its ends lie on two sides of it. */
-function placeAt(at: (u: number) => Point, x: number, a: number, b: number): number {
-  const past = at(a)[0] > x;
+/**
+ * The u between `from` and `to` at which the line is at `x`; its ends lie on two sides of it. Each guess is where the
+ * chord between the two sides is at x, until none lies between them any more: along the stringer, where a panel runs
+ * evenly, that is the first. A side that stays twice counts half (the Illinois rule), so that both close in.
+ */
+function placeAt(at: (u: number) => Point, x: number, from: number, to: number): number {
+  let [a, b] = [from, to];
+  let [p, q] = [at(a)[0] - x, at(b)[0] - x];
+  let stayed = 0;
+  let m = a;
   for (let i = 0; i < STEPS; i++) {
-    const m = (a + b) / 2;
-    if (at(m)[0] > x === past) a = m;
-    else b = m;
+    m = a + (p / (p - q)) * (b - a);
+    if (!(m > a && m < b)) break;
+    const off = at(m)[0] - x;
+    if (off === 0) break;
+    if (off > 0 === p > 0) {
+      [a, p] = [m, off];
+      if (stayed === 1) q /= 2;
+      stayed = 1;
+    } else {
+      [b, q] = [m, off];
+      if (stayed === -1) p /= 2;
+      stayed = -1;
+    }
   }
-  return (a + b) / 2;
+  return Math.min(to, Math.max(from, m));
 }
 
 /** A panel's line on the stringer, its height read at x. */
