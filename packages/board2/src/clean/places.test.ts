@@ -34,3 +34,19 @@ it('goes by the curve that bends most, where that one runs', () => {
     2,
   ]);
 });
+
+it('leaves out a cut that crowds the place before it, whichever way it goes, and stays as near', () => {
+  const step = 0.0365;
+  const cuts = [0, 0.3, 0.3 + step / 9, 0.3 + step / 4, 0.7, 1];
+  expect(placesOn(cuts, [cubic], NEAR)).toEqual(expect.arrayContaining(cuts));
+  for (const [way, kept, left] of [
+    [cuts, 0.3, 0.3 + step / 4],
+    [[...cuts].reverse(), 0.3 + step / 4, 0.3],
+  ] as const) {
+    const places = placesOn(way, [cubic], NEAR, 0.5);
+    expect(places).toEqual(expect.arrayContaining([0, kept, 0.7, 1]));
+    expect(places).not.toContain(left);
+    expect(places).not.toContain(0.3 + step / 9);
+    expect(furthest([...places].sort((a, b) => a - b))).toBeLessThan(NEAR);
+  }
+});

@@ -226,11 +226,10 @@ export const STL_DETAIL = {
    * keep the triangles about as near as the lines for paper are, within 0.05 mm; `stl.test.ts` measures it.
    */
   near: DRAWING.chord / 2,
-  /**
-   * Knots nearer together than this are one place: along the board as a share of half the outline, 0.02 mm on a short
-   * one, and across as a share of the width, which is a few steps of the file's numbers on a nose of 4 mm.
-   */
-  apart: { along: 1e-5, across: 5e-4 },
+  /** A line across the board nearer to the last than this share of the step that is right there is left out. */
+  crowd: 0.5,
+  /** Two lines along it are at least this share of the width apart: a few of the file's steps on a nose of 4 mm. */
+  apart: 5e-4,
   curvature: false,
 } as const;
 

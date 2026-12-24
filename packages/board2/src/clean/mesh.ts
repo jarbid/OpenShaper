@@ -290,18 +290,20 @@ function placesToSee(c: DrawnSurface, detail: Detail): Places {
 /**
  * The places for a file, whose triangles have to be near the surfaces and no more: the lines along the board and those
  * across it are each within `near` of them. How far the outline turns says nothing here, and in a corner of 2 mm it
- * would set points closer together than a file's numbers can tell apart. Knots that all but meet would too, so of
- * those one has a line. Only the panels' corners all have theirs: two of them may meet, and then two lines are one.
+ * would set points closer together than a file's numbers can tell apart.
+ *
+ * Lines at knots that all but meet would do so too, and most of all beside a panel's corner. The outline does not turn
+ * there, so a line across the panel close by runs along its end edge and past the corner, nearer to it than a file can
+ * tell. So where lines crowd only the one nearest to the tip stays, be it a corner's or a knot's.
  */
-function placesNear(c: DrawnSurface, { near, apart }: typeof STL_DETAIL): Places {
+function placesNear(c: DrawnSurface, { near, crowd, apart }: typeof STL_DETAIL): Places {
   const { ring, deck, bottom } = c.parts;
   const panels = [deck.surface, bottom.surface];
   const all = [ring.band, ...panels];
-  const spans = withRoom(
-    all.flatMap((S) => S.u.domain),
-    [...c.stretches.map((q) => q.s0), ...all.flatMap((S) => Array.from(S.u.knots))],
-    apart.along,
-  );
+  const spans = inOrder([
+    ...c.stretches.map((q) => q.s0),
+    ...all.flatMap((S) => Array.from(S.u.knots)),
+  ]);
   // the lines across are looked at twice between every two knots
   const quarters = spans
     .slice(1)
@@ -312,12 +314,15 @@ function placesNear(c: DrawnSurface, { near, apart }: typeof STL_DETAIL): Places
   };
   const v = placesOn(inOrder(Array.from(ring.band.v.knots)), across(ring.band), near);
   const half = panels.flatMap((S) => Array.from(S.v.knots)).filter((w) => w < 0.5);
-  const w = placesOn(withRoom([0, 0.5], half, apart.across), panels.flatMap(across), near);
+  const w = placesOn(withRoom([0, 0.5], half, apart), panels.flatMap(across), near);
   const along = [
     ...v.map((row) => isoCurve(ring.band, 'v', row)),
     ...panels.flatMap((S) => w.map((row) => isoCurve(S, 'v', row))),
   ];
-  return { s: placesOn(spans, along, near), v, w };
+  const middle = Math.floor(spans.length / 2);
+  const fromTip = (cuts: readonly number[]): number[] => placesOn(cuts, along, near, crowd);
+  const s = [...fromTip(spans.slice(0, middle + 1)), ...fromTip(spans.slice(middle).reverse())];
+  return { s: inOrder(s), v, w };
 }
 
 type AnyDetail = Detail | typeof STL_DETAIL;

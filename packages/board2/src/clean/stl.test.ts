@@ -115,16 +115,19 @@ describe.each(BOARDS)('the STL file of %s', (_, board) => {
   });
 });
 
-// on each of these two knots of the surface all but meet beside a small corner, and the skin once folded there; the
-// second is longer than the 4 m up to which the file has one step for all its numbers
+// on each of these two lines across the board would all but meet beside a small corner, and the skin once folded there;
+// the second is longer than the 4 m up to which the file has one step for all its numbers
 it.each([
-  ['Fish', 167.64, 0.34],
-  ['Fish', 427, 0.31],
-  ['Groveler', 300, 0.27],
-])('a %s of %s cm with corners of at most %s cm is one closed skin', (name, length, most) => {
+  ['Fish', 167.64, 'every corner', 0.34],
+  ['Fish', 427, 'every corner', 0.31],
+  ['Groveler', 300, 'every corner', 0.27],
+  ['a pin', 200, 'the tail', 0.3],
+])('%s of %s cm, %s of at most %s cm, is one closed skin', (name, length, where, most) => {
   const board = BOARDS.find(([n]) => n === name)![1];
   const points = board.outline.points.map((p) =>
-    p.corner === undefined ? p : { ...p, corner: Math.min(p.corner, most) },
+    p.corner === undefined || (where === 'the tail' && p.at > 0)
+      ? p
+      : { ...p, corner: Math.min(p.corner, most) },
   );
   const surface = built({ ...board, length, outline: { ...board.outline, points } });
   expect(skinOf(read(stlOf(surface)))).toEqual({ bad: 0, euler: 2 });
