@@ -15,15 +15,15 @@ export interface OldSection {
   readonly half: number;
   /** How far out from the stringer the deck and the bottom go: there the rail starts. */
   readonly edge: Readonly<Record<PanelName, number>>;
-  /** The height `y` cm out from the stringer. Past its edge a panel runs straight on: what is beyond it is the rail. */
+  /**
+   * The height `y` cm out from the stringer, without the records of the bottom. Past its edge a panel runs straight on: what
+   * is beyond it is the rail.
+   */
   height(which: PanelName, y: number): number;
   /** The rail's five numbers there. */
   readonly rail: Readonly<Record<keyof RailCurves, number>>;
-}
-
-/** A hard edge as the old board has it: the rail starts at this angle to the panel, degrees. */
-export interface OldEdge extends Pick<HardEdge, 'seam' | 'places'> {
-  readonly angle: number;
+  /** The height its two ends aim at on the outline: a panel's own there, or one nearer the widest line where its edge is hard. */
+  readonly corner: Readonly<Record<PanelName, number>>;
 }
 
 export interface OldBoard {
@@ -33,9 +33,9 @@ export interface OldBoard {
   /** The radii of its corners: at the tail, between one piece and the next, at the nose. Null: it crosses the stringer squarely. */
   readonly corners: readonly (number | null)[];
   at(x: number): OldSection;
-  /** What it has as records: the shapes cut into its bottom, which `at` leaves out, its edges and its fins. */
+  /** What it has as records: the shapes cut into its bottom, its edges and its fins. */
   readonly contours: readonly Contour[];
-  readonly edges: readonly OldEdge[];
+  readonly edges: readonly Pick<HardEdge, 'seam' | 'places'>[];
   readonly fins?: FinSet;
   /** What of it the new engine has no place for, in a shaper's words: "2 channels". */
   readonly leftOut: readonly string[];

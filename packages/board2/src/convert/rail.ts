@@ -1,94 +1,90 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-/** The old rail as the new board's five curves, and its hard edges. */
+/** The old rail as the new board's five curves. */
+import { CONVERSION } from '../clean/budget';
 import { rangeOf } from '../core/curve';
+import { edgeRuns, hardAt } from '../core/edges';
 import type { PanelName } from '../core/heights';
 import { narrowed } from '../core/room';
-import type { RailCurves } from '../core/types';
+import { hardened } from '../core/section';
+import type { Quarter } from '../core/section';
+import type { HardEdge, RailCurves } from '../core/types';
 import { RAIL_LIMITS } from '../defaults';
 import { pointsFor, usedUp } from './along';
 import type { Along, Miss } from './along';
-import type { OldSection } from './old-board';
+import type { OldSection, XY } from './old-board';
 
 type Numbers = OldSection['rail'];
 const NAMES = ['band', 'hardness', 'tuck', 'tuckShape', 'apex'] as const;
+const SIDES = ['deck', 'bottom'] as const;
 
-/**
- * One side of a rail's section: a conic from its panel's edge to the widest line. Its corner is where the panel, carried
- * straight on, meets the outline. `width` and `height` are its two sides there, and `shape` its weight.
- */
-interface Side {
-  readonly width: number;
-  readonly height: number;
-  readonly shape: number;
-}
-
-/** How steep the ways out of the corner are that two sides are compared on: 1 goes through the middle of the first one. */
-const WAYS = [4, 2, 1, 0.5, 0.25] as const;
-
-/** How far `now` is from `was`, square to it, on each of the ways out of their corner. `slope`: the panel's. */
-function apartOn(was: Side, now: Side, slope: number, corner: number): number[] {
-  return WAYS.map((q) => {
-    const over = (s: Side, p: number): number => p * p + 2 * s.shape * p + 1;
-    // where the old one is on this way, in along the panel and up the outline, and which way it runs there
-    const [a, b] = [(was.width * q * q) / over(was, q), was.height / over(was, q)];
-    const [da, db] = [-was.width * (was.shape * q * q + q), was.height * (q + was.shape)];
-    // and where the new one is on it
-    const p = Math.sqrt(((a / b) * now.height) / now.width);
-    const [a2, b2] = [(now.width * p * p) / over(now, p), now.height / over(now, p)];
-    const [dx, dz] = [da, slope * da + db];
-    const [ox, oz] = [a2 - a, corner + slope * (a2 - a) + b2 - b];
-    return Math.abs(ox * dz - oz * dx) / Math.hypot(dx, dz);
-  });
-}
-
-/** How far other numbers move the rail's section on either side of its widest line, square to it. */
-function movedBy(s: OldSection, rail: Numbers): { off: (now: Numbers) => number[]; size: number } {
-  const line = (which: PanelName) => {
+/** The quarters the new engine draws a section's rail from, for other numbers of it and with no hard edge. */
+export function quartersOf(s: OldSection): (which: PanelName, n: Numbers) => Quarter {
+  const panel = (which: PanelName) => {
     const corner = s.height(which, s.half);
-    const width = narrowed(which === 'deck' ? rail.band : rail.tuck, s.half);
-    return { corner, slope: (s.height(which, s.half - width) - corner) / width };
+    return { corner, slope: (s.height(which, s.edge[which]) - corner) / (s.half - s.edge[which]) };
   };
-  const [deck, bottom] = [line('deck'), line('bottom')];
-  const between = deck.corner - bottom.corner;
-  const sides = (n: Numbers): readonly [Side, Side] => [
-    {
-      width: narrowed(n.band, s.half),
-      height: (n.apex - 1) * between,
-      shape: n.hardness / (1 - n.hardness),
-    },
-    {
-      width: narrowed(n.tuck, s.half),
-      height: n.apex * between,
-      shape: n.tuckShape / (1 - n.tuckShape),
-    },
-  ];
-  const [upper, lower] = sides(rail);
-  return {
-    off: (now) => {
-      const [u, l] = sides(now);
-      return [...apartOn(upper, u, deck.slope, 0), ...apartOn(lower, l, bottom.slope, 0)];
-    },
-    size: upper.width + lower.width + between,
+  const panels = { deck: panel('deck'), bottom: panel('bottom') };
+  return (which, n) => {
+    const [upper, low] = [which === 'deck', panels.bottom.corner];
+    const { corner, slope } = panels[which];
+    const width = narrowed(upper ? n.band : n.tuck, s.half);
+    return {
+      width,
+      edge: corner + slope * width,
+      corner,
+      widest: low + n.apex * (panels.deck.corner - low),
+      rho: upper ? n.hardness : n.tuckShape,
+    };
   };
 }
 
-export function railCurvesOf(
-  along: Along,
-  least: { readonly tuck: (i: number) => number },
-): RailCurves {
-  const wanted = NAMES.map((name) =>
-    along.sections.map((s, i) =>
-      Math.max(s.rail[name], RAIL_LIMITS[name][0], name === 'tuck' ? least.tuck(i) : 0),
-    ),
-  );
-  const there = along.sections.flatMap((s, i) => {
-    if (!(s.half > 0)) return [];
-    const rail = Object.fromEntries(NAMES.map((n, k) => [n, wanted[k]![i]!])) as unknown as Numbers;
-    return [{ i, ...movedBy(s, rail) }];
+/** Where on a quarter two sections are compared, from near the widest line to near the panel's edge. */
+const WAYS = [0.25, 0.5, 1, 2, 4] as const;
+
+/** Such a place of a quarter: how far in from the outline it is, and its height. */
+function placeOn({ width, edge, corner, widest, rho }: Quarter, q: number): XY {
+  const middle = (2 * rho * q) / (1 - rho);
+  const all = q * q + middle + 1;
+  return [(q * q * width) / all, (q * q * edge + middle * corner + widest) / all];
+}
+
+/** How far a place is from a quarter, square to it: to first order, from the equation of its conic. */
+function farFrom({ width, edge, corner, widest, rho }: Quarter, [x, z]: XY): number {
+  const w = (2 * rho) / (1 - rho);
+  // the place as shares of the two ways out of the corner
+  const [in_, up] = [edge - corner, widest - corner];
+  const a = x / width;
+  const b = (z - corner - a * in_) / up;
+  const c = 1 - a - b;
+  const byZ = (-2 * c - w * w * a) / up;
+  const byX = (-2 * c - w * w * b - byZ * in_) / width;
+  return Math.abs(c * c - w * w * a * b) / Math.hypot(byX, byZ);
+}
+
+export function railCurvesOf(along: Along, edges: readonly HardEdge[]): RailCurves {
+  const wanted = NAMES.map((name) => {
+    // a rail so thin that its curve would run under what one can be is kept just clear of that
+    const least = name === 'band' || name === 'tuck' ? CONVERSION.edge.thin : RAIL_LIMITS[name][0];
+    return along.sections.map((s) => Math.max(s.rail[name], least));
   });
-  const area = there.flatMap(({ i, size }) =>
-    Array<number>(2 * WAYS.length).fill(size * along.share[i]!),
-  );
+  const runs = edgeRuns(edges, 1);
+  const there = along.sections.flatMap((s, i) => {
+    const between = s.height('deck', s.half) - s.height('bottom', s.half);
+    if (!(s.half > 0 && between > 0)) return [];
+    const quarter = quartersOf(s);
+    return SIDES.map((which) => {
+      const was = { ...quarter(which, s.rail), corner: s.corner[which] };
+      return {
+        i,
+        which,
+        quarter,
+        hard: hardAt(runs[which], along.at[i]!),
+        places: WAYS.map((q) => placeOn(was, q)),
+        area: (was.width + between / 2) * along.share[i]!,
+      };
+    });
+  });
+  const area = there.flatMap((p) => p.places.map(() => p.area));
   const miss: Miss = (now, curves) => {
     // a number that leaves its range between two points is no rail
     const inside = curves.every((c, k) => {
@@ -98,15 +94,17 @@ export function railCurvesOf(
     });
     if (!inside) return Infinity;
     const [band, hardness, tuck, tuckShape, apex] = now;
-    const off = there.flatMap(({ i, off }) =>
-      off({
+    const off = there.flatMap(({ i, which, quarter, hard, places }) => {
+      const smooth = quarter(which, {
         band: band![i]!,
         hardness: hardness![i]!,
         tuck: tuck![i]!,
         tuckShape: tuckShape![i]!,
         apex: apex![i]!,
-      }),
-    );
+      });
+      const is = hard > 0 ? hardened(smooth, hard) : smooth;
+      return places.map((p) => farFrom(is, p));
+    });
     return usedUp(off, area);
   };
   const [band, hardness, tuck, tuckShape, apex] = pointsFor(along, wanted, miss, 1);

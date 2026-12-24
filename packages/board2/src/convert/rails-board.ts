@@ -17,7 +17,7 @@ import type { BottomFeature } from '../types';
 import { leftHalf } from './apart';
 import type { Part } from './apart';
 import { comesIn, cornersOf, isSquare, piecesOf, setsOut } from './chain-pieces';
-import type { OldBoard, OldEdge } from './old-board';
+import type { OldBoard } from './old-board';
 import { finsFrom } from './old-fins';
 import type { OldFinSet } from './old-fins';
 
@@ -64,7 +64,7 @@ function contourOf(f: BottomFeature, length: number): Contour[] {
 }
 
 /** The rail's hard edges: from the first to the last of the keys that lie together and have an angle. */
-function edgesOf(keys: readonly RailKey[], length: number): OldEdge[] {
+function edgesOf(keys: readonly RailKey[], length: number): OldBoard['edges'][number][] {
   return (['bottom', 'deck'] as const).flatMap((seam) => {
     const angle = (k: RailKey): number => k.rail[`${seam}Edge`];
     const runs: [first: number, last: number][] = [];
@@ -74,11 +74,10 @@ function edgesOf(keys: readonly RailKey[], length: number): OldEdge[] {
       if (run?.[1] === i - 1) run[1] = i;
       else runs.push([i, i]);
     });
-    return runs.map(([first, last]): OldEdge => {
+    return runs.map(([first, last]) => {
       const at = (i: number, end: 0 | 1): number => (keys[i] ? keys[i].x / length : end);
       return {
         seam,
-        angle: Math.max(...keys.slice(first, last + 1).map(angle)),
         places: [
           first === 0 ? 0 : at(first - 1, 0),
           first === 0 ? 0 : at(first, 0),
@@ -143,7 +142,22 @@ export function readRails(board: RailsBoard): OldBoard {
           y <= edge[which] ? section.height(which, x, y) : z + slope * (y - edge[which]);
       };
       const heights = { deck: on('deck'), bottom: on('bottom') };
-      return { half, edge, rail, height: (which, y) => heights[which](y) };
+      const [low, top] = [heights.bottom(half), heights.deck(half)];
+      const widest = low + rail.apex * (top - low);
+      // an edge raises the corner by its angle over the rail's width, but not past the widest line
+      const by = (angle: number, which: PanelName): number =>
+        Math.tan((angle * Math.PI) / 180) * (half - edge[which]);
+      const corner = {
+        deck: Math.max(top - by(along.deckEdge(x), 'deck'), widest),
+        bottom: Math.min(low + by(along.bottomEdge(x), 'bottom'), widest),
+      };
+      return {
+        half,
+        edge,
+        rail,
+        corner,
+        height: (which, y) => heights[which](y),
+      };
     },
     contours: features.flatMap((f) => contourOf(f, length)),
     edges: edgesOf(rails.plus, length),

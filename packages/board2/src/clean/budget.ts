@@ -58,6 +58,8 @@ export const CONVERSION_BUDGET = {
   maxDeviation: 0.3,
   /** Typical deviation (the 95th percentile of the samples), cm (1 mm). */
   typicalDeviation: 0.1,
+  /** Largest deviation of the bottom's own shape, its vee and hollows, from rail to rail, cm (0.5 mm). */
+  bottom: 0.05,
 } as const;
 
 /**
@@ -315,6 +317,32 @@ export const CONVERSION = {
   corner: { turn: 0.17, cut: 0.15, least: 0.2 },
   /** How far inside its ends a kernel board is read, cm: its sections there are false ones. */
   inside: 0.02,
+  /**
+   * The vees and hollows that were drawn into an old bottom (convert/bottom.ts). A shape is taken for one if it is `kept` deep
+   * somewhere, cm, and the bottom beside it is then that near, with `spare` to choose its depth in where it is not.
+   */
+  bottom: {
+    kept: 0.05,
+    spare: 0.015,
+    /** The widths they may have, as shares of the line width: a vee's keel, a concave, a double. */
+    keels: [0.05, 0.15, 0.3, 0.6, 0.9],
+    outs: [0.8, 0.95, 1.1, 1.25, 1.4],
+    /** A double is there if with it the bottom is off by less than `earned` of what it is off without. */
+    double: { from: 0.05, to: [0.75, 0.85, 0.95, 1.05], earned: 2 / 3 },
+    /** A shape still this deep at the first or last place runs off that end, as a share of its deepest. */
+    runs: 0.1,
+    /** Otherwise it is all there where it first is one of these shares of its deepest, and comes in over at least `comes` cm. */
+    levels: [0.4, 0.6, 0.8, 0.9, 1],
+    comes: 10,
+    /** The most points on its depth. */
+    most: 8,
+  },
+  /**
+   * A tuck up to `thin` at the tail, cm, is a hard edge. It fades from where the tuck gets wider than that to where it is a
+   * `usual` one. It follows the fins if it fades within `near` of where the editor has such an edge fade: from their front
+   * over this many cm.
+   */
+  edge: { thin: 0.1, usual: 0.2, fade: 15, near: 1 },
   /** How wide a stored vee's keel and a stored concave are as contours, in the older editor's own numbers for them. */
   records: { keel: 1.5, wide: 1.4 },
   /** The triangles' index, how far apart two boards are measured and the old one's own triangles, cm; how many places each is measured from. */

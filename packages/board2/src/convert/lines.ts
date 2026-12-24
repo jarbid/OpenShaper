@@ -5,7 +5,7 @@ import { CONVERSION, CURVES } from '../clean/budget';
 import { curvesThrough, readerOf } from '../core/curve';
 import type { Reader } from '../core/curve';
 import type { PanelName } from '../core/heights';
-import type { CrossLine } from '../core/types';
+import type { CrossLine, CurvePoints } from '../core/types';
 import { pointsFor, usedUp } from './along';
 import type { Along, Miss } from './along';
 
@@ -37,11 +37,16 @@ const through = prepareInterpolation(across.basis, [
 /** In how many places from the stringer to its edge a panel is compared. */
 const COMPARED = 10;
 
+/**
+ * `kept`: how near the whole panel has to be, cm, where its lines can do that at all. Without it, and where they cannot, it
+ * is as near as any part of the surface.
+ */
 export function linesFor(
   along: Along,
   which: PanelName,
   width: ArrayLike<number>,
   panel: readonly Panel[],
+  kept = Infinity,
 ): CrossLine[] {
   const { sections, length, at: places, share } = along;
   const d = new Float64Array(3);
@@ -74,6 +79,7 @@ export function linesFor(
         adds: shapes.map((shape) => (shape(out / W, d), d[0]! + (d[1]! * on) / W)),
         counts: counts * scale,
         area: area * share[i]!,
+        within: on === 0 ? kept : Infinity,
       };
     };
     const e = edge[which];
@@ -86,13 +92,27 @@ export function linesFor(
     ];
   });
   const area = seen.map((p) => p.area);
-  const miss: Miss = (now) =>
-    usedUp(
-      seen.map(({ i, adds, says, counts }) => {
+  const missWith =
+    (strict: boolean): Miss =>
+    (now) => {
+      const off = seen.map(({ i, adds, says, counts }) => {
         const by = adds.reduce((sum, a, k) => sum + a * now[k]![i]!, 0);
         return Math.abs((by - says) * counts);
-      }),
-      area,
-    );
-  return pointsFor(along, wanted, miss, 1).map((points, k) => ({ share: lines[k]!, points }));
+      });
+      const near = strict ? Math.max(...off.map((o, k) => o / seen[k]!.within)) : 0;
+      return Math.max(usedUp(off, area), near);
+    };
+  const exact = wanted.map((w) => Float64Array.from(w));
+  const miss = missWith(missWith(true)(exact, []) <= 1);
+  const flat = exact.map((w) => w.map(() => 0));
+  const points =
+    miss(flat, []) <= 1
+      ? lines.map(
+          (): CurvePoints => [
+            [0, 0],
+            [1, 0],
+          ],
+        )
+      : pointsFor(along, wanted, miss, 1);
+  return points.map((p, k) => ({ share: lines[k]!, points: p }));
 }

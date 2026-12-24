@@ -14,7 +14,7 @@ import type { BezierBoard, Vec2 } from '@openshaper/kernel';
 import { CONVERSION } from '../clean/budget';
 import { leftHalf } from '../convert/apart';
 import { comesIn, isSquare, piecesOf, setsOut } from '../convert/chain-pieces';
-import type { OldBoard, XY } from '../convert/old-board';
+import type { OldBoard, OldSection, XY } from '../convert/old-board';
 import { finsFrom } from '../convert/old-fins';
 import { TRIM } from '../params';
 import type { Chain } from '../types';
@@ -104,11 +104,13 @@ export function readKernel(board: BezierBoard): OldBoard {
         bottom: panelCurve(lower, 1, bottom.width),
       };
       const out = ring[widest]!.x;
+      const height: OldSection['height'] = (which, y) => section.rocker + heights[which](y);
       return {
         half: out,
         edge: { deck: out - deck.width, bottom: out - bottom.width },
         rail: recipe,
-        height: (which, y) => section.rocker + heights[which](y),
+        corner: { deck: height('deck', out), bottom: height('bottom', out) },
+        height,
       };
     },
     contours: [],

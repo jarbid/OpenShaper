@@ -34,7 +34,7 @@ export function readAlong(old: OldBoard): Along {
 const round = (v: number): number => Number(v.toFixed(3));
 
 /** `values` at the places `at`, read at `p`, straight between two of them. */
-function valueAt(at: Float64Array, values: ArrayLike<number>, p: number): number {
+export function valueAt(at: ArrayLike<number>, values: ArrayLike<number>, p: number): number {
   let i = 1;
   while (i < at.length - 1 && at[i]! < p) i++;
   const f = (p - at[i - 1]!) / (at[i]! - at[i - 1]!);
@@ -42,10 +42,10 @@ function valueAt(at: Float64Array, values: ArrayLike<number>, p: number): number
 }
 
 /** A curve at each of the places it was chosen from. */
-export function readAt({ at }: Pick<Along, 'at'>, curve: ClampedCurve<1>): Float64Array {
+export function readAt(at: ArrayLike<number>, curve: ClampedCurve<1>): Float64Array {
   const read = readerOf(curve);
   const d = new Float64Array(3);
-  return at.map((t) => (read(t, d), d[0]!));
+  return Float64Array.from(at, (t) => (read(t, d), d[0]!));
 }
 
 /** Curves that share their places: their values at the places of `along`, and themselves. Says how far off they are, cm. */
@@ -70,7 +70,7 @@ export function pointsFor(
         }),
       );
       return miss(
-        curves.map((c) => readAt(along, c)),
+        curves.map((c) => readAt(along.at, c)),
         curves,
       );
     },
