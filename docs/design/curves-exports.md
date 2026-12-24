@@ -1,7 +1,7 @@
-# Paper templates, rail bands and the drawing for a cutter, from the new engine
+# Paper templates, rail bands, the spec sheet and the drawing for a cutter, from the new engine
 
 The new engine's screen (`/app?engine=curves`) has an **Export** menu. Its entries: full-size paper templates
-(PDF), rail bands (PDF) and a drawing for a cutter (DXF).
+(PDF), rail bands (PDF), a spec sheet (PDF) and a drawing for a cutter (DXF).
 
 ## Where the lines come from
 
@@ -46,6 +46,16 @@ numbers and words; the dialog's picture (`RailBandsDialog.tsx`) and the PDF (`sh
 it. Landscape. First a plan, not to scale, with the lines the deck marks make, and a table of every mark; then each
 place's cross-section at full size with its flats and two rulers. A section is never scaled: what the sheet cannot hold
 of it runs off toward the stringer. The choices are kept while the screen is open, not after.
+
+## Spec sheet
+
+One portrait page: the outline with the fins' places, the side, three cuts across (a foot from each end and the
+middle), all to one scale each and marked not to scale; the card's numbers; width, thickness and rocker at the usual
+places; the bottom and the fins in words. The numbers and their words are those of the card over the 3D view
+(`curves/number-rows.ts`, `numbersAt` in `clean/numbers.ts`).
+
+No name is kept in the board file, so no file changes and none goes out with a board that is passed on: the shaper's
+name is kept in this browser (`bs.curves.shaper`), and whom the board is for and the note are asked each time.
 
 ## How it runs
 

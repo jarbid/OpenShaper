@@ -14,8 +14,7 @@ import type { CurvesSurface } from '@openshaper/board2/core';
 import type { SheetBandPlace, SheetBands, SheetFlat } from '@openshaper/export/sheets';
 import { fmtLen, lengthUnitByKey, type LengthUnitKey } from '../lengths';
 
-// spelled out: the sheets' font has no degree sign
-const degrees = (angle: number): string => `${Number(angle.toFixed(2))} deg`;
+const degrees = (angle: number): string => `${Number(angle.toFixed(2))}°`;
 
 function placeOf(place: BandPlace, ask: BandsAsk, len: (cm: number) => string): SheetBandPlace {
   const { x, name, side, top, bottom, line, flats, tuck } = place;

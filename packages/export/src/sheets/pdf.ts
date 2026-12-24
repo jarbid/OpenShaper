@@ -315,18 +315,19 @@ export function tiledTemplates(board: SheetBoard, paper: SheetPaper): Uint8Array
   const total = 1 + parts.reduce((sum, q) => sum + q.cols * q.rows, 0);
   const pages = [cover(board, parts, size, total)];
   for (const part of parts) pages.push(...pagesOf(part, pages.length + 1, total, board.name));
-  return buildPdf(pages);
+  return buildPdf(pages, 'WinAnsiEncoding');
 }
 
 /** The same on one page as long as it needs to be. */
 export function plotterTemplates(board: SheetBoard): Uint8Array {
   const all = stack([head(board), ...partsOf(board).map(([, make]) => make())], undefined, 2);
   const m = PAGE_MARGIN * POINTS_PER_CM;
-  return buildPdf([
+  const page = [
     {
       width: all.width * POINTS_PER_CM + 2 * m,
       height: all.height * POINTS_PER_CM + 2 * m,
       content: [`q 1 0 0 1 ${n(m)} ${n(m)} cm`, ...all.ops, 'Q', ''].join('\n'),
     },
-  ]);
+  ];
+  return buildPdf(page, 'WinAnsiEncoding');
 }

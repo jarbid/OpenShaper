@@ -18,15 +18,17 @@ import type { CurvesBoard, CurvesSurface } from '@openshaper/board2/core';
 import {
   bandsPdf,
   plotterTemplates,
+  specPdf,
   templatesDxf,
   tiledTemplates,
   type SheetBoard,
   type SheetPaper,
 } from '@openshaper/export/sheets';
 import { bandsOf, type BandsLook } from './nurbs-curves-bands';
+import { specOf, type SpecWords } from './nurbs-curves-spec';
 import { fmtLen, fmtVol, lengthUnitByKey, type LengthUnitKey } from '../lengths';
 
-export type ExportKind = 'pdf' | 'dxf' | 'bands';
+export type ExportKind = 'pdf' | 'dxf' | 'bands' | 'spec';
 
 export interface ExportJob {
   readonly kind: ExportKind;
@@ -41,6 +43,8 @@ export interface ExportJob {
   readonly every?: number;
   /** For rail bands: how they are to be set out. */
   readonly bands?: BandsAsk;
+  /** For the spec sheet: what the shaper says of it. */
+  readonly spec?: SpecWords;
 }
 
 export type ExportResult =
@@ -144,6 +148,14 @@ const WRITERS: Readonly<Record<ExportKind, (c: CurvesSurface, job: ExportJob) =>
     ends: '-rail-bands.pdf',
     mime: 'application/pdf',
     data: bandsPdf(bandsOf(c, job.name, job.units, job.bands!).set, job.paper),
+  }),
+  spec: (c, job) => ({
+    ends: '-spec.pdf',
+    mime: 'application/pdf',
+    data: specPdf(
+      specOf(c, job.board, job.name, job.units, job.spec!, finsOf(job.board)),
+      job.paper,
+    ),
   }),
 };
 

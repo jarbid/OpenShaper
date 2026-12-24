@@ -20,8 +20,8 @@ test('shows the flats on the widest section, takes marks by hand and gives the P
   const dialog = page.getByRole('dialog', { name: 'Rail bands' });
   const picture = dialog.getByTestId('rail-bands-picture');
   await expect(picture).toBeVisible({ timeout: 60_000 });
-  await expect(dialog).toContainText(/Band 3: .* deg, along band 2/);
-  await expect(dialog).toContainText(/Tuck: 30 deg/);
+  await expect(dialog).toContainText(/Band 3: .*°, along band 2/);
+  await expect(dialog).toContainText(/Tuck: 30°/);
 
   await dialog.getByRole('button', { name: 'Fine tune' }).click();
   await dialog.getByLabel('Bands on the deck side').selectOption('4');

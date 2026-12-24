@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { writeFileSync } from 'node:fs';
+import { shapeNumbers } from '@openshaper/board2/clean';
 import { buildCurves } from '@openshaper/board2/core';
 import { STARTERS } from '@openshaper/board2/starters';
 import { rockerRise } from '@openshaper/store/curves';
@@ -132,6 +133,35 @@ it('writes the rail bands with the marks of the picture in them', () => {
   expect(file).toBe('shortboard-rail-bands.pdf');
   for (const mark of look.widest.flats[0]!.marks) expect(pdf).toContain(`(${mark})`);
   expect(pdf).toContain('NOT TO SCALE');
+});
+
+it('writes the spec sheet on one page with the numbers of the card', () => {
+  const words = { shaper: 'José', customer: '', note: '', date: '2026-01-02' };
+  const { file, text } = made(job('Shortboard', { kind: 'spec', units: 'in', spec: words }));
+  expect(file).toBe('shortboard-spec.pdf');
+  expect(text).toContain('/Count 1 ');
+  expect(text).toContain('(Shaped by José)');
+  const built = buildCurves(job('Shortboard').board);
+  if (!built.ok) throw new Error(built.message);
+  const card = shapeNumbers(built.value);
+  const inches = lengthUnitByKey('in');
+  // a foot in from the nose the table says what the card says
+  const escaped = (s: string) => s.replace(/[\\()]/g, '\\$&');
+  expect(text.split(`(${escaped(fmtLen(card.noseWidth, inches))})`).length).toBeGreaterThan(2);
+});
+
+it('does not call a bellied bottom flat', () => {
+  const flat = job('Longboard', {
+    kind: 'spec',
+    spec: { shaper: '', customer: '', note: '', date: '' },
+  });
+  const bottomLines = flat.board.bottomLines.map((line) => ({
+    ...line,
+    points: line.points.map(([x]) => [x, -0.2] as const),
+  }));
+  const { text } = made({ ...flat, board: { ...flat.board, contours: [], bottomLines } });
+  expect(text).toContain('a shape of its own');
+  expect(text).not.toContain('Flat: no concave');
 });
 
 it('says why a board that cannot be built gives no file', () => {

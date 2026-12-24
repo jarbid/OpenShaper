@@ -68,3 +68,21 @@ test('keeps the keys to itself while the dialog asks', async ({ page }) => {
     'step',
   );
 });
+
+test('gives the spec sheet, and remembers only the shaper', async ({ page }) => {
+  const errors = trackErrors(page);
+  await open(page);
+  const dialog = page.getByRole('dialog', { name: 'Spec sheet' });
+  await choose(page, /Spec sheet/);
+  await dialog.getByLabel('Shaped by').fill('A. Shaper');
+  await dialog.getByLabel('For').fill('Somebody');
+  const pdf = await download(page, () =>
+    dialog.getByRole('button', { name: 'Make the PDF' }).click(),
+  );
+  expect(pdf.name).toBe('shortboard-spec.pdf');
+  expect(pdf.bytes.toString('latin1')).toContain('(For Somebody)');
+  await choose(page, /Spec sheet/);
+  await expect(dialog.getByLabel('Shaped by')).toHaveValue('A. Shaper');
+  await expect(dialog.getByLabel('For')).toHaveValue('');
+  expect(errors).toEqual([]);
+});

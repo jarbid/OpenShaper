@@ -11,12 +11,14 @@ import { Modal } from '../components/modal';
 import { localizeLengths, type LengthUnit } from '../lengths';
 import { MenuButton, MenuItemRow } from '../menu-button';
 import { FIRST_CHOICE, RailBandsDialog } from './RailBandsDialog';
+import { SpecDialog } from './SpecDialog';
 import type { ExportJob, ExportKind, ExportResult } from '../workers/nurbs-curves-export';
 
 /** The entries of the menu; one with a `dialog` has something to choose first. */
 const ENTRIES: readonly { kind: ExportKind; label: string; dialog?: boolean }[] = [
   { kind: 'pdf', label: 'Full-size paper templates (PDF)…', dialog: true },
   { kind: 'bands', label: 'Rail bands (PDF)…', dialog: true },
+  { kind: 'spec', label: 'Spec sheet (PDF)…', dialog: true },
   { kind: 'dxf', label: 'Drawing for a cutter (DXF)' },
 ];
 
@@ -103,6 +105,16 @@ export function ExportMenu({ store, units }: { store: CurvesStore; units: Length
           onMake={(choices) => {
             setAsking(null);
             void run('pdf', choices);
+          }}
+        />
+      )}
+      {asking === 'spec' && (
+        <SpecDialog
+          paper={usualPaper(units)}
+          onClose={() => setAsking(null)}
+          onMake={(choices) => {
+            setAsking(null);
+            void run('spec', choices);
           }}
         />
       )}

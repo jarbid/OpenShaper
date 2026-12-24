@@ -261,5 +261,5 @@ export function bandsPdf(set: SheetBands, paper: SheetPaper): Uint8Array {
       content: `q 1 0 0 1 ${m} ${m} cm\n${[...p.ops, ...foot.ops].join('\n')}\nQ\n`,
     };
   });
-  return buildPdf(pages);
+  return buildPdf(pages, 'WinAnsiEncoding');
 }
