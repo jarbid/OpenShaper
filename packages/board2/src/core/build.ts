@@ -185,7 +185,8 @@ function chosen(shape: Shape, stage: Stage): Built {
 
 /** The stored curves that the rail and each panel are made from, besides the outline. */
 const CURVES_OF: Record<'rail' | PanelName, (b: CurvesBoard) => readonly unknown[]> = {
-  deck: (b) => [b.deck, b.deckLines],
+  // the deck falls by shares of the thickness
+  deck: (b) => [b.rocker, b.deck, b.deckLines],
   bottom: (b) => [b.rocker, b.bottomLines],
   rail: (b) => [b.rail],
 };
@@ -252,7 +253,7 @@ function checkThickness({ surface }: PanelOnRing, heights: Shape['heights']): vo
       if (!(top[0]! > foot[0]!))
         throw new Refused(
           'heights',
-          `The deck meets the bottom ${placeOf(x)}, ${y.toFixed(1)} cm out from the stringer. Make the board thicker there.`,
+          `The deck meets the bottom ${placeOf(x)}, ${y.toFixed(1)} cm out from the stringer. Make the deck flatter there, or the board thicker.`,
           x,
         );
     }

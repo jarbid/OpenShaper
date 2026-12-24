@@ -170,7 +170,7 @@ export function sectionsOf(src: SectionSource): (s: number) => RailSection {
     if (!(deck.edge > bottom.edge && deck.corner > bottom.corner))
       throw new Refused(
         'heights',
-        `The deck and the bottom meet at the rail ${placeOf(x)}. Make the board thicker there, or the rail narrower.`,
+        `The deck and the bottom meet at the rail ${placeOf(x)}. Make the deck flatter there, or the board thicker.`,
         x,
       );
     const widest = bottom.corner + at('apex', x) * (deck.corner - bottom.corner);

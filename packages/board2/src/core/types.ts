@@ -39,7 +39,10 @@ export interface OutlineCurve {
 export interface CrossLine {
   /** How far out it runs, as a share of the line width (section 2.1, rule 4). */
   readonly share: number;
-  /** How far it lies below the deck's centre line, or above the bottom's. */
+  /**
+   * On the deck, how far it lies below the centre line, as a share of the board's thickness on the stringer there: 0.2 is
+   * a fifth of the way down. On the bottom, how far it lies above the centre line, cm.
+   */
   readonly points: CurvePoints;
 }
 

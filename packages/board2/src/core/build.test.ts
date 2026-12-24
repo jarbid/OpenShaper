@@ -133,7 +133,8 @@ const line = (lines: CurvesBoard['deckLines'], k: number, by: number): CurvesBoa
 const edits: Record<string, (b: CurvesBoard, by: number) => CurvesBoard> = {
   'the deck': (b, by) => ({ ...b, deck: nudge(b.deck, 2, by) }),
   'the rocker at the tail': (b, by) => ({ ...b, rocker: nudge(b.rocker, 0, by) }),
-  'a deck line': (b, by) => ({ ...b, deckLines: line(b.deckLines, 1, by) }),
+  // a share of the thickness, which is 6 cm at most
+  'a deck line': (b, by) => ({ ...b, deckLines: line(b.deckLines, 1, by / 6) }),
   'the outline': (b, by) => ({
     ...b,
     outline: {
@@ -215,7 +216,8 @@ describe('a step of a drag', () => {
   it.each([
     ['the deck', edits['the deck']!, ['bottom']],
     ['a deck line', edits['a deck line']!, ['bottom']],
-    ['the rocker', edits['the rocker at the tail']!, ['deck']],
+    // the deck falls by a share of the thickness, so it is made again too
+    ['the rocker', edits['the rocker at the tail']!, []],
     ['the rail’s width', edits['the rail’s width']!, ['bottom']],
     ['the tuck’s shape', edits['the tuck’s shape']!, ['deck']],
     ['a hard edge', longer, ['deck', 'bottom', 'ring']],

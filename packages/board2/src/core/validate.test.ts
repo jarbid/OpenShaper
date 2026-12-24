@@ -172,13 +172,13 @@ const BROKEN: [string, CurvesBoard, CurvesRefusal, string, number?][] = [
   ],
   [
     'a deck that falls through the bottom at the rail',
-    { ...shortboard, deckLines: drops([0.5, 0.6], [0.75, 3], [0.9, 7]) },
+    { ...shortboard, deckLines: drops([0.5, 0.1], [0.75, 0.5], [0.9, 1.2]) },
     'heights',
     'meet at the rail',
   ],
   [
     'a deck that falls through it beside the stringer',
-    { ...shortboard, deckLines: drops([0.5, 6.5], [0.75, 2], [0.9, 1.5]) },
+    { ...shortboard, deckLines: drops([0.5, 1.1], [0.75, 0.35], [0.9, 0.25]) },
     'heights',
     'cm out from the stringer',
   ],

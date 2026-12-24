@@ -71,7 +71,7 @@ export interface Sizes {
   readonly rocker: Bow;
   /** The thickest place, and how much of the thickness is gone at the ends (10, 13). */
   readonly foil: Bow;
-  /** How far the deck has fallen at a half, three quarters and nine tenths of the way out, shares of the thickness (13). */
+  /** How far the deck has fallen at a half, three quarters and nine tenths of the way out, shares of the thickness (13): the same from tail to nose. */
   readonly fall: readonly [number, number, number];
   /** The rail at the tail, 30 and 65 parts in 100 along, and the nose: band, hardness, tuck, tuck shape, apex (7). */
   readonly rail: readonly (readonly [number, number, number, number, number])[];
@@ -280,15 +280,12 @@ export function draw(s: Sizes): CurvesBoard {
   const [low, gone] = [bowOf(s.rocker), bowOf(s.foil)];
   const thick = (at: number): number => thickness * (1 - gone(at));
   const [rocker, deck] = pointsOf([low, (at) => low(at) + thick(at)], s.rocker.middle);
-  const line = (share: number, fall: number): CrossLine => ({
-    share,
-    points: pointsOf([(at) => fall * thick(at)])[0]!,
-  });
-  const flat = (share: number): CrossLine => ({
+  /** A line that says the same from tail to nose. */
+  const line = (share: number, value: number): CrossLine => ({
     share,
     points: [
-      [0, 0],
-      [1, 0],
+      [0, value],
+      [1, value],
     ],
   });
   const rail = (k: number): CurvePoints => RAIL_PLACES.map((p, i) => [p, s.rail[i]![k]!] as const);
@@ -299,7 +296,7 @@ export function draw(s: Sizes): CurvesBoard {
     rocker: rocker!,
     deck: deck!,
     deckLines: [line(0.5, s.fall[0]), line(0.75, s.fall[1]), line(0.9, s.fall[2])],
-    bottomLines: [flat(0.5), flat(0.75), flat(0.9)],
+    bottomLines: [line(0.5, 0), line(0.75, 0), line(0.9, 0)],
     rail: { band: rail(0), hardness: rail(1), tuck: rail(2), tuckShape: rail(3), apex: rail(4) },
     edges: [
       {
@@ -310,6 +307,10 @@ export function draw(s: Sizes): CurvesBoard {
     ],
   };
 }
+
+/** The usual decks (13): the middles of the longboards and of the shortboards measured, as the pick list has them. */
+const FLAT_DECK = [0.03, 0.14, 0.28] as const;
+const MEDIUM_DECK = [0.07, 0.22, 0.4] as const;
 
 const RAIL_6040 = [
   [1.2, 0.55, 0.5, 0.6, 0.35],
@@ -350,7 +351,7 @@ export const DRAWN: readonly Sizes[] = [
     },
     rocker: { middle: 0.47, tail: TAIL_ROCKER.high * 71 * INCH, nose: NOSE_ROCKER.high },
     foil: { middle: 0.5, tail: 0.7, nose: 0.78 },
-    fall: [0.07, 0.22, 0.4],
+    fall: MEDIUM_DECK,
     rail: RAIL_6040,
     edge: [40, 55],
   },
@@ -372,7 +373,7 @@ export const DRAWN: readonly Sizes[] = [
       tailKick: 0.2,
     },
     foil: { middle: 0.5, tail: 0.68, nose: 0.76 },
-    fall: [0.05, 0.17, 0.32],
+    fall: FLAT_DECK,
     rail: RAIL_5050,
     edge: [41, 56],
   },
@@ -390,7 +391,7 @@ export const DRAWN: readonly Sizes[] = [
     },
     rocker: { middle: 0.4, tail: TAIL_ROCKER.flat * 66 * INCH, nose: NOSE_ROCKER.low },
     foil: { middle: 0.5, tail: 0.66, nose: 0.78 },
-    fall: [0.03, 0.14, 0.28],
+    fall: FLAT_DECK,
     rail: RAIL_5050,
     edge: [30, 45],
   },
@@ -413,7 +414,7 @@ export const DRAWN: readonly Sizes[] = [
       tailKick: 0.35,
     },
     foil: { middle: 0.5, tail: 0.68, nose: 0.76 },
-    fall: [0.03, 0.14, 0.28],
+    fall: FLAT_DECK,
     rail: RAIL_5050,
     edge: [45.8, 60.8],
   },
@@ -437,7 +438,7 @@ export const DRAWN: readonly Sizes[] = [
     },
     rocker: { middle: 0.48, tail: TAIL_ROCKER.low * 66 * INCH, nose: NOSE_ROCKER.low },
     foil: { middle: 0.5, tail: 0.72, nose: 0.78 },
-    fall: [0.05, 0.18, 0.35],
+    fall: MEDIUM_DECK,
     rail: RAIL_6040,
     edge: [37.2, 52.2],
   },
@@ -456,7 +457,7 @@ export const DRAWN: readonly Sizes[] = [
     },
     rocker: { middle: 0.47, tail: TAIL_ROCKER.medium * 68 * INCH, nose: NOSE_ROCKER.low },
     foil: { middle: 0.5, tail: 0.68, nose: 0.76 },
-    fall: [0.05, 0.18, 0.35],
+    fall: MEDIUM_DECK,
     rail: RAIL_6040,
     edge: [39, 54],
   },

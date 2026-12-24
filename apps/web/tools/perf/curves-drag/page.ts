@@ -23,7 +23,7 @@ const EDITS: Record<string, (b: CurvesBoard, t: number) => CurvesBoard> = {
   'a line beside the centre': (b, t) => ({
     ...b,
     deckLines: b.deckLines.map((q, i) =>
-      i === 1 ? { ...q, points: moved(q.points, middle(q.points), 0.8 * t) } : q,
+      i === 1 ? { ...q, points: moved(q.points, middle(q.points), 0.13 * t) } : q,
     ),
   }),
   'the rail’s width': (b, t) => ({

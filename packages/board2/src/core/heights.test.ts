@@ -21,12 +21,14 @@ const formula: LineWidth = (x, out) => {
 };
 
 describe('the deck and the bottom', () => {
-  // z = D(x) - k(x) g^2 and z = R(x) + m(x) (g^2 + g^3), with g the share of the line width: both are cubic in g and level at 0
+  // z = D(x) - T(x) k(x) g^2 with T = D - R the thickness, and z = R(x) + m(x) (g^2 + g^3), with g the share of the line
+  // width: both are cubic in g and level at 0
   const D = (x: number): number => 6 + 0.01 * x - 1e-4 * x * x + 1e-6 * x ** 3;
   const D1 = (x: number): number => 0.01 - 2e-4 * x + 3e-6 * x * x;
-  const k = (x: number): number => 2 - 1e-4 * (x - 90) ** 2;
-  const k1 = (x: number): number => -2e-4 * (x - 90);
+  const k = (x: number): number => 0.4 - 2e-5 * (x - 90) ** 2;
+  const k1 = (x: number): number => -4e-5 * (x - 90);
   const R = (x: number): number => 0.5 - 0.01 * x + 6e-5 * x * x;
+  const R1 = (x: number): number => -0.01 + 1.2e-4 * x;
   const m = (x: number): number => 0.4 + 0.002 * x;
   const board: CurvesBoard = {
     ...shortboard,
@@ -51,9 +53,11 @@ describe('the deck and the bottom', () => {
       formula(x, w);
       const g = y / w[0]!;
       at.deck(x, y, out);
-      expect(Math.abs(out[0]! - (D(x) - k(x) * g * g))).toBeLessThan(1e-12);
-      const across = (-2 * k(x) * g) / w[0]!;
-      expect(Math.abs(out[1]! - (D1(x) - k1(x) * g * g - across * g * w[1]!))).toBeLessThan(1e-13);
+      const [T, T1] = [D(x) - R(x), D1(x) - R1(x)];
+      expect(Math.abs(out[0]! - (D(x) - T * k(x) * g * g))).toBeLessThan(1e-12);
+      const across = (-2 * T * k(x) * g) / w[0]!;
+      const fall1 = T1 * k(x) + T * k1(x);
+      expect(Math.abs(out[1]! - (D1(x) - fall1 * g * g - across * g * w[1]!))).toBeLessThan(1e-13);
       expect(Math.abs(out[2]! - across)).toBeLessThan(1e-13);
       at.bottom(x, y, out);
       expect(Math.abs(out[0]! - (R(x) + m(x) * (g ** 2 + g ** 3)))).toBeLessThan(1e-12);

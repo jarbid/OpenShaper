@@ -46,7 +46,7 @@ const ascending = (s: ReadonlySet<number>): number[] => [...s].sort((a, b) => a 
 
 /**
  * Points of `f` whose curve is within `kept` of it, at least `apart` cm from each other. With `range`, a curve
- * that leaves it between two points gets one there as well.
+ * that leaves it between two points gets one there as well. `size`: what one of `f` is on the board there, cm.
  */
 function pointsOf(
   f: (x: number) => number,
@@ -54,6 +54,7 @@ function pointsOf(
   kept: number,
   apart: number,
   range: readonly [number, number] = [-Infinity, Infinity],
+  size: (x: number) => number = () => 1,
 ): CurvePoints {
   const X = Array.from(
     { length: ALONG + 1 },
@@ -71,7 +72,7 @@ function pointsOf(
     X.forEach((x, i) => {
       read(x, d);
       const past = Math.max(range[0] - d[0]!, d[0]! - range[1], 0);
-      const e = Math.max(Math.abs(d[0]! - Y[i]!) - kept, past);
+      const e = Math.max(size(x) * Math.abs(d[0]! - Y[i]!) - kept, past);
       if (e > worst && at.every((j) => Math.abs(X[j]! - x) > apart)) [worst, next] = [e, i];
     });
     if (next < 0) return points;
@@ -191,12 +192,13 @@ export function curvesFrom(board: RailsBoard, kept = CURVE_KEPT): CurvesBoard {
     const [z, h] = [section.height(which, x, edge), 0.02 * edge];
     return z + ((z - section.height(which, x, edge - h)) / h) * (y - edge);
   };
-  /** How far the line at this share lies from the centre line, down for the deck and up for the bottom. */
+  const thick = (x: number): number => section.deck(x) - section.rocker(x);
+  /** How far the line at this share lies from the centre line: down for the deck, as a share of the thickness, and up for the bottom. */
   const lineOf = (which: 'deck' | 'bottom', share: number) => {
     const read = (x: number): number => {
       lineWidth(x, w);
       const rise = heightAt(which, x, share * w[0]!) - section.height(which, x, 0);
-      return which === 'deck' ? -rise : rise;
+      return which === 'deck' ? -rise / thick(x) : rise;
     };
     const step = 0.5;
     const ends = [TIP, length - TIP].map((x) => read(x)) as [number, number];
@@ -212,7 +214,17 @@ export function curvesFrom(board: RailsBoard, kept = CURVE_KEPT): CurvesBoard {
           : read(x);
   };
   const lines = (which: 'deck' | 'bottom') =>
-    SHARES.map((share) => ({ share, points: pointsOf(lineOf(which, share), length, kept, 3) }));
+    SHARES.map((share) => ({
+      share,
+      points: pointsOf(
+        lineOf(which, share),
+        length,
+        kept,
+        3,
+        undefined,
+        which === 'deck' ? thick : undefined,
+      ),
+    }));
   const rail = (name: keyof RailCurves, near: number): CurvePoints =>
     pointsOf(laws[name], length, near, 4, RAIL_LIMITS[name]);
   return {

@@ -164,7 +164,15 @@ Places are to the back of the fin, from the tail tips. `k` is the board's length
 | Domed  | 50 %  | The most domed ones; the starter boards as BoardCAD drew them are 44 to 53 %                       |
 
 - **A flatter deck is a bigger board:** Medium to Flat adds 1.7 litres to the Shortboard and 3.9 to the Longboard. The docs page says so.
-- **Real decks are flatter in the middle than our dome.** They fall about as the cube of the distance from the stringer (M: a power of 2.7 on shortboards, 3.5 on longboards) where ours falls as the square. At half and three-quarters of the way out, real shortboards have fallen 7 and 22 % of the thickness, longboards 3 and 14 %. The new core has lines across the deck that can hold the true shape, and its presets should use these numbers.
+- **Real decks are flatter in the middle than our dome.** They fall about as the cube of the distance from the stringer (M: a power of 2.7 on shortboards, 3.5 on longboards) where ours falls as the square. At half and three-quarters of the way out, real shortboards have fallen 7 and 22 % of the thickness, longboards 3 and 14 %. The new engine has lines along the deck that hold the true shape, and its presets are these numbers (below).
+
+**On the new engine** a deck is how far it has fallen at three places on its way out to the rail, as shares of the thickness, the same from nose to tail (section 13):
+
+| Preset | Half way out | Three quarters | Nine tenths | From (M)                                        |
+| ------ | ------------ | -------------- | ----------- | ----------------------------------------------- |
+| Flat   | 3 %          | 14 %           | 28 %        | The middle of the longboards; mid-lengths agree |
+| Medium | 7 %          | 22 %           | 40 %        | The middle of the shortboards                   |
+| Domed  | 10 %         | 30 %           | 47 %        | The most domed of the fish and twins            |
 
 **Not built yet:** step decks (about ¼ in of step, one thread), S-decks and concave decks.
 
@@ -320,13 +328,13 @@ The owner's choice (2026-12-24): a shortboard, a mid length, a mini Simmons, a l
 | Board        | Length | Width  | Thickness  | Litres | Nose and tail width    | Nose and tail rocker | Tail                             | Widest        | Outline points |
 | ------------ | ------ | ------ | ---------- | ------ | ---------------------- | -------------------- | -------------------------------- | ------------- | -------------- |
 | Shortboard   | 5'11   | 19¼ in | 2 7/16 in  | 29.3   | Narrow, Medium         | High, High           | Squash, 5¾ in                    | In the middle | 8              |
-| Mid length   | 7'0    | 21¼ in | 2 11/16 in | 45     | Medium, Narrow         | Medium, Medium       | Rounded pin                      | 1¾ in ahead   | 12             |
+| Mid length   | 7'0    | 21¼ in | 2 11/16 in | 46     | Medium, Narrow         | Medium, Medium       | Rounded pin                      | 1¾ in ahead   | 12             |
 | Mini Simmons | 5'6    | 22 in  | 2¾ in      | 41     | Extra wide, Extra wide | Low, Flat            | Squash, 13 in                    | 2 in behind   | 11             |
 | Longboard    | 9'0    | 22½ in | 3 in       | 73.8   | Wide, Narrow           | Medium, Medium       | Squash, 7 in                     | 1½ in ahead   | 11             |
-| Fish         | 5'6    | 21 in  | 2⅝ in      | 34.1   | Wide, Wide             | Low, Low             | Tips 11 in apart, cut 5½ in deep | 3 in ahead    | 10             |
-| Groveler     | 5'8    | 20½ in | 2½ in      | 32.8   | Medium, Wide           | Low, Medium          | Squash, 8½ in                    | 1½ in ahead   | 8              |
+| Fish         | 5'6    | 21 in  | 2⅝ in      | 33.2   | Wide, Wide             | Low, Low             | Tips 11 in apart, cut 5½ in deep | 3 in ahead    | 10             |
+| Groveler     | 5'8    | 20½ in | 2½ in      | 32     | Medium, Wide           | Low, Medium          | Squash, 8½ in                    | 1½ in ahead   | 8              |
 
-Bottoms are flat until the new engine has concaves and vees. The sizes are held to the ranges below by `packages/board2/src/study/starters.test.ts`.
+Their decks are the usual ones of section 8: Medium on the Shortboard, the Fish and the Groveler, Flat on the other three. Their rails are those of section 7 with a hard tail: 50/50 on the Mid length, the Mini Simmons and the Longboard, 60/40 on the other three. Bottoms are flat until the new engine has concaves and vees. The sizes are held to the ranges below by `packages/board2/src/study/starters.test.ts`.
 
 **Where each comes from.** Shares are of the greatest width, 12 in from an end; all are single boards or ranges that shapers and makers give (S), and the pick between them is ours (O).
 
