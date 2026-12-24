@@ -31,7 +31,6 @@ export {
   endWidth,
   moveOutlinePoint,
   placeForOutlinePoint,
-  railBends,
   removeOutlinePoint,
   setCorner,
   setEndWidth,
@@ -44,9 +43,11 @@ export {
   FROM_END,
   nearestWidth,
   SAME_WIDTH,
-  SOFT_BUMP,
   WIDTH_CHOICES,
   type WidthPresetId,
 } from './outline-numbers';
+export { railBends, SOFT_BUMP } from './rail-bends';
+export { readTail, setTail, spoiltTails, type TailRead } from './tail-edits';
+export { TAIL_CHOICES, type TailPresetId } from '../tail-choices';
 export { SAME_HEIGHT, type BoardEnd } from '../rocker-numbers';
 export { nearestRocker, ROCKER_CHOICES, usualRocker, type RockerPresetId } from './rocker-list';

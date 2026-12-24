@@ -28,3 +28,29 @@ export function findValue(
   // the last place looked at, which is within the limit
   return a;
 }
+
+/** The least two results asked for together are found to, cm; and how far a guess is moved to see which way they go. */
+const PAIR_FOUND = 1e-6;
+const NUDGE = 1e-4;
+const PAIR_TRIES = 30;
+
+/**
+ * The two numbers at which both of `off` are nothing, by Newton's method from `start`, whose numbers are about 1 in size.
+ * Null where it finds none.
+ */
+export function findPair(
+  off: (a: number, b: number) => readonly [number, number],
+  [a, b]: readonly [number, number],
+): readonly [number, number] | null {
+  for (let k = 0; k < PAIR_TRIES; k++) {
+    const [u, v] = off(a, b);
+    if (Math.hypot(u, v) < PAIR_FOUND) return [a, b];
+    const [ua, va] = off(a + NUDGE, b).map((w, i) => (w - [u, v][i]!) / NUDGE) as [number, number];
+    const [ub, vb] = off(a, b + NUDGE).map((w, i) => (w - [u, v][i]!) / NUDGE) as [number, number];
+    const det = ua * vb - ub * va;
+    a -= (u * vb - ub * v) / det;
+    b -= (ua * v - u * va) / det;
+    if (!Number.isFinite(a) || !Number.isFinite(b)) return null;
+  }
+  return null;
+}

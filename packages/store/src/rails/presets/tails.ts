@@ -4,6 +4,7 @@
  * The numbers are those of `docs/design/feature-presets.md` 4.
  */
 import type { RailsBoard } from '@openshaper/board2';
+import { TAIL_CHOICES, type TailPresetId } from '../../tail-choices';
 import { halfWidthFn } from '../measure';
 import {
   TAIL_ZONE_SHARE,
@@ -16,15 +17,7 @@ import {
 } from '../tail-shapes';
 import { lengthOf, unlessSame, widthOf, type PresetList } from './preset';
 
-export type TailPresetId =
-  | 'squash'
-  | 'square'
-  | 'round'
-  | 'rounded-pin'
-  | 'pin'
-  | 'diamond'
-  | 'swallow'
-  | 'fish';
+export type { TailPresetId };
 
 /** The radius (cm) of a squash's corners: real ones are rounded by 1 to 1½ in. */
 const SQUASH_RADIUS = 3;
@@ -97,48 +90,7 @@ function read(doc: RailsBoard): TailPresetId | null {
 
 export const TAIL_PRESETS: PresetList<TailPresetId> = {
   name: 'Tail',
-  choices: [
-    {
-      id: 'squash',
-      label: 'Squash',
-      note: 'Straight across, with rounded corners. The usual shortboard tail: loose, with plenty of drive.',
-    },
-    {
-      id: 'square',
-      label: 'Square',
-      note: 'Straight across, with sharp corners. Holds a rail a little longer than a squash.',
-    },
-    {
-      id: 'round',
-      label: 'Round',
-      note: 'One smooth curve with no corners. Turns smoothly and holds well.',
-    },
-    {
-      id: 'rounded-pin',
-      label: 'Rounded pin',
-      note: 'Narrower than a round tail and still smooth at the end. More hold, for bigger waves.',
-    },
-    {
-      id: 'pin',
-      label: 'Pin',
-      note: 'The two sides run in to a point. The most hold: guns and step-ups.',
-    },
-    {
-      id: 'diamond',
-      label: 'Diamond',
-      note: 'A square tail with its corners cut off, leaving a point in the middle.',
-    },
-    {
-      id: 'swallow',
-      label: 'Swallow',
-      note: 'A shallow V cut between two tips. Lively in small waves, and it still holds.',
-    },
-    {
-      id: 'fish',
-      label: 'Fish',
-      note: 'Wide tips and a deep notch with a rounded wall. Fast in small waves, usually with keels.',
-    },
-  ],
+  choices: TAIL_CHOICES,
   apply,
   read,
 };

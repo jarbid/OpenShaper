@@ -14,7 +14,6 @@ import {
   FROM_END,
   LENGTH_RANGE,
   SAME_WIDTH,
-  SOFT_BUMP,
   WIDTH_CHOICES,
   WIDTH_RANGE,
   type WidthPresetId,
@@ -22,6 +21,8 @@ import {
 import type { BoardEnd } from '../rocker-numbers';
 import { APART, hold, type CurveReader } from './edits';
 import { findValue, FOUND } from './find';
+import { evenRail } from './rail-bends';
+import { keepCut } from './tail-edits';
 
 const withPoints = (board: CurvesBoard, points: readonly OutlinePoint[]): CurvesBoard => ({
   ...board,
@@ -110,7 +111,7 @@ const within = (v: number, was: number, { min, max }: { min: number; max: number
 export function setWidth(board: CurvesBoard, width: number, r: CurveReader): CurvesBoard {
   const was = boardWidth(board, r);
   if (!Number.isFinite(width) || !(was > 0)) return board;
-  return atWidth(board, within(width, was, WIDTH_RANGE), r);
+  return keepCut(board, atWidth(board, within(width, was, WIDTH_RANGE), r));
 }
 
 /**
@@ -125,7 +126,7 @@ export function setLength(board: CurvesBoard, length: number, r: CurveReader): C
   // the second end moves the widest place a little, and with it the first: once more puts that right
   for (const end of ['nose', 'tail', 'nose', 'tail'] as const)
     next = withEnd(next, end, endWidth(board, end, r), r);
-  return next;
+  return keepCut(board, next);
 }
 
 /** The width a foot from an end, as a share of the greatest. */
@@ -154,7 +155,7 @@ export function setEndWidth(
   const was = endWidth(board, other, r);
   const now = endWidth(next, end, r);
   for (let i = 0; i < 2; i++) next = withEnd(withEnd(next, other, was, r), end, now, r);
-  return next;
+  return keepCut(board, next);
 }
 
 /** The most an end grows or shrinks by, as a power: twenty times. */
@@ -234,26 +235,6 @@ export function placeForOutlinePoint(
   return r.outline(outline, length).between(k, 0.5);
 }
 
-/** The steps a rail is looked along in for a lump, cm. */
-const LOOK = 1;
-
-/** The most the rail's bend goes back up on its way to its straightest place and back down again after it, and its least. */
-export function railBends(board: CurvesBoard, r: CurveReader): { bump: number; least: number } {
-  const bends = r
-    .outline(board.outline, board.length)
-    .bends(LOOK)
-    .flat()
-    .map((p) => p.k);
-  const least = Math.min(...bends);
-  const rises = (run: readonly number[]): number => {
-    let [low, most] = [Infinity, 0];
-    for (const k of run) [low, most] = [Math.min(low, k), Math.max(most, k - low)];
-    return most;
-  };
-  const i = bends.indexOf(least);
-  return { bump: Math.max(rises(bends.slice(0, i + 1)), rises(bends.slice(i).reverse())), least };
-}
-
 /** The usual widths of an end that would put a hollow or a lump in this outline: no board of its kind has them. */
 export function spoiltWidths(
   board: CurvesBoard,
@@ -265,7 +246,6 @@ export function spoiltWidths(
     .filter((id) => {
       const next = setEndWidth(board, end, END_WIDTH[id], r);
       if (Math.abs(endWidth(next, end, r) - END_WIDTH[id]) > SAME_WIDTH) return true;
-      const { bump, least } = railBends(next, r);
-      return !(least > 0 && bump <= SOFT_BUMP);
+      return !evenRail(next, r);
     });
 }

@@ -13,6 +13,8 @@ import { createStore, type StoreApi } from 'zustand/vanilla';
 import { createHistory, type HistoryFields } from '../history';
 import { END_WIDTH, WIDTH_CHOICES, type WidthPresetId } from './outline-numbers';
 import type { BoardEnd } from '../rocker-numbers';
+import { TAIL_CHOICES, type TailPresetId } from '../tail-choices';
+import { setTail } from './tail-edits';
 import { ROCKER_CHOICES, usualRocker, type RockerPresetId } from './rocker-list';
 import {
   addPoint,
@@ -72,6 +74,8 @@ export interface CurvesState extends HistoryFields<CurvesHistoryEntry> {
   setWidth(width: number): void;
   setEndWidth(end: BoardEnd, share: number): void;
   chooseWidth(end: BoardEnd, id: WidthPresetId): void;
+  /** One of the usual tails. */
+  chooseTail(id: TailPresetId): void;
   beginEdit(): void;
   endEdit(): void;
   undo(): void;
@@ -132,6 +136,10 @@ export function createCurvesStore(
       chooseWidth: (end, id) => {
         const { label } = WIDTH_CHOICES[end].find((c) => c.id === id)!;
         edit((b) => setEndWidth(b, end, END_WIDTH[id], reader), `${WIDTHS[end]}: ${label}`);
+      },
+      chooseTail: (id) => {
+        const { label } = TAIL_CHOICES.find((c) => c.id === id)!;
+        edit((b) => setTail(b, id, reader), `Tail: ${label}`);
       },
       beginEdit: () => {
         if (!get().editing) origin = get().board;

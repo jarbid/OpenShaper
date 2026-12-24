@@ -1,0 +1,308 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+/**
+ * The usual tails of a board of curves (docs/design/core-design.md 5, "The tail"). A tail is what is cut into the end of the
+ * rail. The rail up to a foot from the end is the board's own, and so is its width there; from that place on it carries on
+ * the way it bends. So a choice depends on nothing it replaces, and one choice after another is the same as the last alone.
+ */
+import type { CurvesBoard, OutlinePoint } from '@openshaper/board2/core';
+import type { TailPresetId } from '../tail-choices';
+import { TAIL_CHOICES } from '../tail-choices';
+import type { CurveReader } from './edits';
+import { findPair, FOUND } from './find';
+import { FROM_END } from './outline-numbers';
+import { evenRail } from './rail-bends';
+import {
+  CROTCH_RADIUS,
+  DIAMOND_POINT,
+  FISH_CHEEK,
+  PIN_BLUNT,
+  ROUNDED_PIN,
+  SAME_BLOCK,
+  SAME_CUT,
+  SQUARE_BELOW,
+  SQUASH_RADIUS,
+  STRAIGHT,
+  SWALLOW_DEPTH,
+  TIP_RADIUS,
+} from './tail-numbers';
+
+/** A stored point this near the place a foot from the end, cm, gives way to one at it. */
+const CLEAR = 12;
+/** The longest way from there to the next stored point, cm. On a longer one the tail's own points had a say in the rail. */
+const REACH = 40;
+
+/** The rail a foot from the end, seen walking to the tail: how far out it is, its heading in (radians) and its bend, 1/cm. */
+interface Foot {
+  readonly out: number;
+  readonly heading: number;
+  readonly bend: number;
+  /** The stored points ahead of it, which a tail leaves alone. */
+  readonly ahead: readonly OutlinePoint[];
+}
+
+/** Null where the board has no rail there. */
+function footOf({ outline, length }: CurvesBoard, r: CurveReader): Foot | null {
+  const at = FROM_END / length;
+  const now = r.outline(outline, length);
+  const out = now.outAt(at);
+  const ahead = outline.points.filter((p) => (p.at - at) * length > CLEAR);
+  if (!(out > 0) || ahead.length < 2) return null;
+  const [next] = ahead as [OutlinePoint];
+  if ((next.at - at) * length > REACH) {
+    const between = (at + next.at) / 2;
+    ahead.unshift({ at: between, out: now.outAt(between) });
+  }
+  // the line through the kept points alone, so that the tail there is now has no say. A corner is what leaves its end free
+  const alone = { points: [{ at, out, corner: TIP_RADIUS }, ...ahead], parts: railOn(outline) };
+  const end = r.outline(alone, length).bends(1).at(-1)!.at(-1)!;
+  return { out, heading: Math.atan2(-end.nx, end.ny), bend: end.k, ahead };
+}
+
+const railOn = ({ parts }: CurvesBoard['outline']) => parts.slice(parts.indexOf('rail'));
+
+/**
+ * How far out the rail is `along` cm on from the foot, turning as it does there: a circle's chord runs at its mean heading.
+ * Not a number where it has turned square before that.
+ */
+function carriedOn({ out, heading, bend }: Foot, along: number): number {
+  const end = Math.asin(Math.sin(heading) + bend * along);
+  return out - along * Math.tan((heading + end) / 2);
+}
+
+/** Steps a closing rail is walked in. */
+const STEPS = 100;
+
+/** A rail that closes on the stringer: its bend is the foot's, and `a s + b sⁿ` more after s cm of its length S. */
+interface Closing {
+  readonly S: number;
+  readonly a: number;
+  readonly b: number;
+  readonly n: number;
+}
+
+const headingAt = (f: Foot, { a, b, n }: Closing, s: number): number =>
+  f.heading + f.bend * s + (a * s * s) / 2 + (b * s ** (n + 1)) / (n + 1);
+
+/** How far along and in from the foot it is after `s` cm. */
+function walk(f: Foot, c: Closing, s: number): readonly [along: number, inward: number] {
+  let [x, y] = [0, 0];
+  const step = s / STEPS;
+  for (let i = 0; i < STEPS; i++) {
+    const h = headingAt(f, c, (i + 0.5) * step);
+    x += Math.cos(h) * step;
+    y += Math.sin(h) * step;
+  }
+  return [x, y];
+}
+
+/** The closing that `of` makes of two numbers and that ends on the stringer at the end of the board. */
+function closingBy(f: Foot, of: (v: number, S: number) => Closing, v: number): Closing | null {
+  const chord = Math.hypot(FROM_END, f.out);
+  const found = findPair(
+    (value, share) => {
+      const c = of(value, share * chord);
+      const [x, y] = walk(f, c, c.S);
+      return [x - FROM_END, y - f.out];
+    },
+    [v, 1.05],
+  );
+  return found && of(found[0], found[1] * chord);
+}
+
+/** The bend grows evenly to a point. */
+const pinned = (f: Foot): Closing | null => {
+  const chord = Math.hypot(FROM_END, f.out);
+  return closingBy(f, (v, S) => ({ S, a: v / chord ** 2, b: 0, n: 1 }), 1);
+};
+
+/** The bend grows by `a` and by a power of the way that brings the rail square to the stringer. */
+const rounded = (f: Foot, a: number): Closing | null =>
+  closingBy(
+    f,
+    (n, S) => ({
+      S,
+      a,
+      n,
+      b: ((Math.PI / 2 - f.heading - f.bend * S - (a * S * S) / 2) * (n + 1)) / S ** (n + 1),
+    }),
+    4,
+  );
+
+/** The tail's stored points from the stringer to the foot, and whether its first piece is a cut edge. */
+interface Tail {
+  readonly points: readonly OutlinePoint[];
+  readonly cut: boolean;
+}
+
+/**
+ * Where between the foot (0) and the tip (1) a closing rail has its points: closer together where it turns. They are the
+ * fewest that leave no wave in its bend on any starting board at any usual width.
+ */
+const PLACES = {
+  pin: [0.25, 0.5, 0.75],
+  round: [0.3, 0.6, 0.83, 0.95],
+} as const;
+
+function closed(f: Foot, id: 'round' | 'rounded-pin' | 'pin', length: number): Tail | null {
+  const pin = pinned(f);
+  if (!pin) return null;
+  const blunt = headingAt(f, pin, pin.S);
+  // a point as blunt as that is no pin
+  if (id !== 'round' && blunt > PIN_BLUNT) return null;
+  const c = id === 'pin' ? pin : rounded(f, id === 'round' ? 0 : ROUNDED_PIN * pin.a);
+  if (!c) return null;
+  const tip: OutlinePoint = { at: 0, out: 0, ...(id === 'pin' && { corner: TIP_RADIUS }) };
+  const points = PLACES[id === 'pin' ? 'pin' : 'round'].map((t): OutlinePoint => {
+    const [along, inward] = walk(f, c, t * c.S);
+    return { at: (FROM_END - along) / length, out: f.out - inward };
+  });
+  return { cut: false, points: [tip, ...points.reverse()] };
+}
+
+const CLOSED: readonly TailPresetId[] = ['round', 'rounded-pin', 'pin'];
+
+function tailOn(f: Foot, id: TailPresetId, length: number): Tail | null {
+  const out = carriedOn(f, FROM_END);
+  const middle = { at: 0, out: 0 };
+  // a rail that is on the stringer by then leaves nothing to cut
+  if (!(out > TIP_RADIUS) && !CLOSED.includes(id)) return null;
+  const cut = (...points: OutlinePoint[]): Tail => ({ cut: true, points });
+  switch (id) {
+    case 'squash':
+      return cut(middle, { at: 0, out, corner: SQUASH_RADIUS });
+    case 'square':
+      return cut(middle, { at: 0, out, corner: TIP_RADIUS });
+    case 'diamond': {
+      const past = DIAMOND_POINT * length;
+      const corner = { out: carriedOn(f, FROM_END - past), corner: TIP_RADIUS };
+      return cut({ ...middle, corner: TIP_RADIUS }, { at: DIAMOND_POINT, ...corner });
+    }
+    case 'swallow':
+      return cut(
+        { at: SWALLOW_DEPTH, out: 0, corner: CROTCH_RADIUS },
+        { at: 0, out, corner: TIP_RADIUS },
+      );
+    case 'fish': {
+      // cut half as deep as the tips are apart
+      const deep = out / length;
+      return cut(
+        { at: deep, out: 0, corner: CROTCH_RADIUS },
+        { at: FISH_CHEEK * deep, out: out / 2 },
+        { at: 0, out, corner: TIP_RADIUS },
+      );
+    }
+    default:
+      return closed(f, id, length);
+  }
+}
+
+/** The board with a usual tail, or null where its rail cannot have one. */
+function withTail(board: CurvesBoard, id: TailPresetId, r: CurveReader): CurvesBoard | null {
+  const { length, outline } = board;
+  const foot = footOf(board, r);
+  const tail = foot && tailOn(foot, id, length);
+  if (!foot || !tail) return null;
+  const parts = railOn(outline);
+  return {
+    ...board,
+    outline: {
+      parts: tail.cut ? ['tail', ...parts] : parts,
+      points: [...tail.points, { at: FROM_END / length, out: foot.out }, ...foot.ahead],
+    },
+  };
+}
+
+/** What the tail is, as the list names it, by its corners and its cut alone; null where it is none of them. */
+function kindOf(board: CurvesBoard, r: CurveReader): TailPresetId | null {
+  const { length, outline } = board;
+  const { points, parts } = outline;
+  const first = points[0]!;
+  if (parts[0] === 'rail') {
+    if (first.corner !== undefined) return 'pin';
+    // round, or nearer to a pin: by the width halfway to the foot
+    const half = (b: CurvesBoard): number =>
+      r.outline(b.outline, length).outAt(FROM_END / 2 / length);
+    const far = (id: TailPresetId): number => {
+      const usual = withTail(board, id, r);
+      return usual ? Math.abs(half(usual) - half(board)) : Infinity;
+    };
+    return far('rounded-pin') < far('round') ? 'rounded-pin' : 'round';
+  }
+  const tip = points[tipOf(points)];
+  if (parts[0] !== 'tail' || parts[1] !== 'rail' || !tip) return null;
+  const deep = (first.at - tip.at) * length;
+  if (Math.abs(deep) < STRAIGHT) return tip.corner! < SQUARE_BELOW ? 'square' : 'squash';
+  if (deep < 0) return 'diamond';
+  return deep < (SWALLOW_DEPTH * length + tip.out) / 2 ? 'swallow' : 'fish';
+}
+
+const tipOf = (points: readonly OutlinePoint[]): number =>
+  points.findIndex((p, i) => i > 0 && p.corner !== undefined);
+/** The stored points of a tail's cut edge, from the stringer to the corner the rail starts at. */
+const cutOf = ({ outline: { points, parts } }: CurvesBoard): readonly OutlinePoint[] =>
+  parts[0] === 'rail' ? points.slice(0, 1) : points.slice(0, 1 + tipOf(points));
+
+/** Whether two boards of one length have the same tail: its cut to `cut` cm, and how far out its rail is to `rail` cm. */
+function sameTail(a: CurvesBoard, b: CurvesBoard, r: CurveReader, cut: number, rail: number) {
+  const [p, q] = [cutOf(a), cutOf(b)];
+  const near = (u: OutlinePoint, v: OutlinePoint): boolean =>
+    Math.abs(u.at - v.at) * a.length <= cut + Math.abs(u.out - v.out) &&
+    Math.abs(u.out - v.out) <= rail &&
+    Math.abs((u.corner ?? 0) - (v.corner ?? 0)) <= cut;
+  if (p.length !== q.length || !p.every((u, i) => near(u, q[i]!))) return false;
+  const [m, n] = [a, b].map((x) => r.outline(x.outline, x.length));
+  return [0.2, 0.4, 0.6, 0.8].every((s) => {
+    const at = (s * FROM_END) / a.length;
+    return Math.abs(m!.outAt(at) - n!.outAt(at)) <= rail;
+  });
+}
+
+export interface TailRead {
+  /** What the tail is, or null where it is none of the usual ones. */
+  readonly id: TailPresetId | null;
+  /** It is about as wide as that one would be drawn here, and its cut and corners are that one's. */
+  readonly usual: boolean;
+}
+
+export function readTail(board: CurvesBoard, r: CurveReader): TailRead {
+  const id = kindOf(board, r);
+  const drawn = id && withTail(board, id, r);
+  return { id, usual: !!drawn && sameTail(board, drawn, r, SAME_CUT, SAME_BLOCK) };
+}
+
+/** The board with a usual tail. The board itself where it has just that already, or its rail cannot have it. */
+export function setTail(board: CurvesBoard, id: TailPresetId, r: CurveReader): CurvesBoard {
+  const next = withTail(board, id, r);
+  if (!next) return board;
+  return kindOf(board, r) === id && sameTail(board, next, r, FOUND, FOUND) ? board : next;
+}
+
+/**
+ * `next`, which is `was` in another size, with a fish's cut grown as one with the width between its tips: it stays half as
+ * deep. Every other tail only stretches along with the board. A size typed and typed back is the board it was.
+ */
+export function keepCut(was: CurvesBoard, next: CurvesBoard): CurvesBoard {
+  const { points, parts } = was.outline;
+  const i = tipOf(points);
+  if (next === was || parts[0] !== 'tail' || i < 0) return next;
+  if (points[i]!.at !== 0 || !(points[i]!.out > 0)) return next;
+  if (Math.abs(points[0]!.at * was.length - points[i]!.out) > SAME_CUT) return next;
+  const by = next.outline.points[i]!.out / points[i]!.out;
+  const cut = points.slice(0, i).map((p) => ({
+    ...p,
+    at: (p.at * was.length * by) / next.length,
+    out: p.out * by,
+  }));
+  return {
+    ...next,
+    outline: { ...next.outline, points: [...cut, ...next.outline.points.slice(i)] },
+  };
+}
+
+/** The usual tails this board's rail cannot have, or only with a hollow or a lump in it. */
+export function spoiltTails(board: CurvesBoard, r: CurveReader): readonly TailPresetId[] {
+  return TAIL_CHOICES.map(({ id }) => id).filter((id) => {
+    const next = withTail(board, id, r);
+    return !next || !evenRail(next, r);
+  });
+}

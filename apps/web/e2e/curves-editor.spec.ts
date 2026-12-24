@@ -100,6 +100,24 @@ test.describe('the editors of the new engine', () => {
     expect(errors).toEqual([]);
   });
 
+  test('puts each usual tail on the board, and the first one back', async ({ page }) => {
+    const errors = trackErrors(page);
+    await page.goto('/app?engine=curves');
+    await drawn(page);
+    const tail = (id: string) => page.getByTestId(`curves-tail-${id}`);
+    await expect(tail('squash')).toHaveAttribute('aria-pressed', 'true');
+    for (const id of ['square', 'round', 'rounded-pin', 'pin', 'diamond', 'swallow', 'fish']) {
+      await tail(id).click();
+      await expect(tail(id)).toHaveAttribute('aria-pressed', 'true');
+      await expect(page.getByTestId('curves-refusal')).toHaveText('');
+    }
+    // the notch takes foam off, and the squash puts it back
+    await expect(numbers(page)).not.toContainText('29.3');
+    await tail('squash').click();
+    await expect(numbers(page)).toContainText('29.3');
+    expect(errors).toEqual([]);
+  });
+
   test('bends the board in 3D, undoes it, and takes back what cannot be built', async ({
     page,
   }) => {

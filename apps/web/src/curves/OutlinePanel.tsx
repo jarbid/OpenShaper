@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 /**
- * The panel of the outline: the usual widths of the nose and the tail, the length and the width first, and under Fine tune
+ * The panel of the outline: the usual widths of the nose and the tail and the usual tails, the length and the width first, and under Fine tune
  * the widths a foot from each end, the exact numbers of the chosen point, one more point or one less, and the curvature.
  */
+import type { CurvesBoard } from '@openshaper/board2/core';
 import type { OutlineSpot } from '@openshaper/board2/core/outline-reader';
 import {
   boardWidth,
@@ -11,8 +12,11 @@ import {
   endWidth,
   nearestWidth,
   placeForOutlinePoint,
+  readTail,
   SAME_WIDTH,
+  spoiltTails,
   spoiltWidths,
+  TAIL_CHOICES,
   WIDTH_CHOICES,
   type BoardEnd,
   type CurvesStore,
@@ -26,19 +30,49 @@ import { SpecRow } from '../components/spec-row';
 import { fmtLen, fmtVol, NO_VALUE, type LengthUnit } from '../lengths';
 import type { BoardPoint } from './board-points';
 import { outlineOf, READER } from './engine';
-import { WIDTH_PICTURES } from './outline-pictures';
+import { TAIL_PICTURES, WIDTH_PICTURES } from './outline-pictures';
 import { CombSwitch, Length, useEditGroup } from './panel-parts';
 import type { CurvesView } from './use-curves-surface';
 
 const TITLES: Readonly<Record<BoardEnd, string>> = { nose: 'Nose width', tail: 'Tail width' };
 const ENDS = ['nose', 'tail'] as const;
 
-function WidthList({ store, end }: { store: CurvesStore; end: BoardEnd }) {
+/** The board when no hand is on it: trying every choice takes too long for each move of a drag, so what is offered waits. */
+function useSettled(store: CurvesStore): CurvesBoard {
   const board = useStore(store, (s) => s.board);
   const editing = useStore(store, (s) => s.editing);
-  // trying every width takes too long for each move of a drag, so what is offered waits for the hand to let go
   const [settled, setSettled] = useState(board);
   if (!editing && settled !== board) setSettled(board);
+  return settled;
+}
+
+function TailList({ store }: { store: CurvesStore }) {
+  const board = useSettled(store);
+  const { id, usual } = useMemo(() => readTail(board, READER), [board]);
+  const spoilt = useMemo(() => spoiltTails(board, READER), [board]);
+  return (
+    <section className="flex flex-col gap-1.5">
+      <h3 className="text-sm font-medium">Tail</h3>
+      <PickList
+        label="Tail"
+        testId="curves-tail"
+        choices={TAIL_CHOICES}
+        pictures={TAIL_PICTURES}
+        columns={4}
+        value={id}
+        changed={!usual}
+        none="A tail of your own."
+        unfit={spoilt.filter((s) => s !== id)}
+        unfitNote="A greyed tail needs a narrower tail width."
+        onChoose={(to) => store.getState().chooseTail(to)}
+      />
+    </section>
+  );
+}
+
+function WidthList({ store, end }: { store: CurvesStore; end: BoardEnd }) {
+  const board = useStore(store, (s) => s.board);
+  const settled = useSettled(store);
   const spoilt = useMemo(() => spoiltWidths(settled, end, READER), [settled, end]);
   const share = endWidth(board, end, READER);
   const id = nearestWidth(share);
@@ -101,6 +135,7 @@ export function OutlinePanel({
       {ENDS.map((end) => (
         <WidthList key={end} store={store} end={end} />
       ))}
+      <TailList store={store} />
       <Length name="Length" value={length} units={units} edit={edit} onSet={setLength} />
       <Length name="Width" value={width} units={units} edit={edit} onSet={setWidth} />
       <div

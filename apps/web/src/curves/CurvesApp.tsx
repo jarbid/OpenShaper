@@ -129,10 +129,17 @@ const Board = memo(function Board({
   );
 });
 
+/** The steps here: the older editor's, but that the tail is part of the outline. */
+const HERE = STEPS.filter((s) => s.id !== 'tail').map((s) =>
+  s.id === 'outline' ? { ...s, label: 'Outline and tail' } : s,
+);
 /** The steps that have an editor on this engine. */
 type EditorId = Extract<StepId, 'outline' | 'rocker'>;
 const EDITORS: Readonly<Record<EditorId, { readonly title: string; readonly hint: string }>> = {
-  outline: { title: 'Outline', hint: 'Drag a point, or double-click the blue line to add one.' },
+  outline: {
+    title: 'Outline and tail',
+    hint: 'Drag a point, or double-click the blue line to add one.',
+  },
   rocker: { title: 'Rocker and foil', hint: 'Drag a point, or double-click a line to add one.' },
 };
 const isEditor = (id: StepId): id is EditorId => id in EDITORS;
@@ -144,7 +151,7 @@ function Steps({ step, onStep }: { step: EditorId; onStep: (id: EditorId) => voi
       aria-label="Design steps"
       className="flex w-[168px] shrink-0 flex-col gap-0.5 overflow-y-auto rounded-lg border border-border bg-card p-1.5"
     >
-      {STEPS.map(({ id, label, icon: Icon }) => {
+      {HERE.map(({ id, label, icon: Icon }) => {
         const here = id === step;
         const ready = isEditor(id);
         return (
@@ -326,7 +333,8 @@ export function CurvesApp({ spawn = spawnCurvesWorker }: CurvesAppProps) {
         movePoint(store.getState(), chosen, x + arrow[0] * by, y + arrow[1] * by);
         return;
       }
-      const to = STEPS.find((s) => s.key === e.key)?.id;
+      const key = STEPS.find((s) => s.key === e.key)?.id;
+      const to = key === 'tail' ? 'outline' : key;
       if (to && isEditor(to) && !inField && !editing && !e.ctrlKey && !e.metaKey && !e.altKey) {
         e.preventDefault();
         goTo(to);
@@ -371,7 +379,7 @@ export function CurvesApp({ spawn = spawnCurvesWorker }: CurvesAppProps) {
         </span>
         {!isDesktop && (
           <div role="group" aria-label="Design steps" className="flex shrink-0 gap-1">
-            {STEPS.filter((s) => isEditor(s.id)).map(({ id, label, icon: Icon }) => (
+            {HERE.filter((s) => isEditor(s.id)).map(({ id, label, icon: Icon }) => (
               <Button
                 key={id}
                 size="sm"

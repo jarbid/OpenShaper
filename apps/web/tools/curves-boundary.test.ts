@@ -72,6 +72,7 @@ const SHARED = [
   'packages/render3d/src/view-framing.ts',
   'packages/store/src/history.ts',
   'packages/store/src/rocker-numbers.ts',
+  'packages/store/src/tail-choices.ts',
 ];
 
 const found = reached(ROOT, ENTRIES);

@@ -199,6 +199,27 @@ it('says that a held outline cannot be built once the hand rests, and that it ca
   expect(field('Width')).toBe(489);
 });
 
+it('puts a usual tail on in one step, greys the pins a wide tail cannot have, and says when it is no longer usual', async () => {
+  await openOutline();
+  const tail = (id: string) => screen.getByTestId(`curves-tail-${id}`);
+  const text = () => screen.getByTestId('curves-tail-note').textContent!;
+  expect(tail('squash').getAttribute('aria-pressed')).toBe('true');
+  expect(text()).not.toContain('Not at');
+  expect(tail('pin').hasAttribute('disabled')).toBe(false);
+  fireEvent.click(tail('pin'));
+  expect(tail('pin').getAttribute('aria-pressed')).toBe('true');
+  await waitFor(() => expect(numbers()).toContain('L'));
+  expect(screen.getByTestId('curves-refusal').textContent).toBe('');
+  fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
+  expect(tail('squash').getAttribute('aria-pressed')).toBe('true');
+  fireEvent.click(screen.getByTestId('curves-tail-width-wide'));
+  expect(tail('pin').hasAttribute('disabled')).toBe(true);
+  expect(text()).toContain('A greyed tail needs a narrower tail width.');
+  pullOut(1, 0)();
+  type('Corner radius', '20');
+  expect(text()).toContain('Not at the usual numbers');
+});
+
 it('goes from step to step by its button and its key, and the chosen point stays behind', async () => {
   await openOutline();
   pullOut(3, 0)();
@@ -206,7 +227,7 @@ it('goes from step to step by its button and its key, and the chosen point stays
   fireEvent.keyDown(window, { key: STEPS.find((s) => s.id === 'rocker')!.key });
   expect(screen.queryByTestId('side-view')).not.toBeNull();
   expect(screen.queryByRole('region', { name: 'Chosen point' })).toBeNull();
-  goTo('Outline');
+  goTo('Outline and tail');
   expect(screen.queryByTestId('outline-view')).not.toBeNull();
   expect(undoOff()).toBe(true);
 });

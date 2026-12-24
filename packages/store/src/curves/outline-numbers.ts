@@ -71,12 +71,6 @@ export const nearestWidth = (share: number): WidthPresetId => {
   return (Object.keys(END_WIDTH) as WidthPresetId[]).reduce((a, b) => (far(b) < far(a) ? b : a));
 };
 
-/**
- * The most a rail's bend may go up and back down again between an end and its straightest place, 1/cm, for a usual width
- * to be offered: a soft shoulder. More is a lump that shows.
- */
-export const SOFT_BUMP = 2e-3;
-
 /** What the panel's numbers may be set to, cm: from a child's board to a tow-in gun or a tandem. */
 export const LENGTH_RANGE = { min: 120, max: 370 } as const;
 export const WIDTH_RANGE = { min: 30, max: 80 } as const;
