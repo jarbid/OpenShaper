@@ -91,6 +91,23 @@ describe.each(boards)('the drawing of the $name', ({ board, c, drawing }) => {
     }
   });
 
+  it("gives a blank the rocker as it is drawn, whatever is planed into it, up to the deck's ends", () => {
+    const { rocker } = drawing;
+    const read = readerOf(alongBoard(board.rocker, board.length));
+    const z = new Float64Array(3);
+    const [from, to] = [deck[0]!, deck[deck.length - 2]!];
+    // without its ends' uprights
+    const along = rocker.slice(2, -2);
+    expect([along[0], along[along.length - 2]]).toEqual([from, to]);
+    for (let i = 0; i <= 4000; i++) {
+      const x = from + ((to - from) * i) / 4000;
+      read(x, z);
+      expect(off(along, x, z[0]!)).toBeLessThanOrEqual(DRAWING.chord);
+    }
+    expect(rocker.slice(0, 2)).toEqual(deck.slice(0, 2));
+    expect(rocker.slice(-2)).toEqual(deck.slice(-2));
+  });
+
   it('cuts the board where a shaper reads it, on the surface', () => {
     expect(drawing.missed).toEqual([]);
     expect(cuts.map((q) => q.name).join()).toContain('Tail 12 in');

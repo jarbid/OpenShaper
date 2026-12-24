@@ -106,11 +106,29 @@ it("prints the ends' rocker as the Rocker panel has it", () => {
   }
 });
 
-it('gives no rocker or thickness for a place behind a notch', () => {
+it('has the rocker to cut on paper, and the finished bottom beside it only where a concave is planed in', () => {
+  for (const { name, board } of STARTERS) {
+    const concave = board.contours!.some((c) => c.kind === 'concave');
+    expect(made(job(name)).text.includes('the finished bottom')).toBe(concave);
+    const layers = polylines(made(job(name, { kind: 'dxf' })).text).map((p) => p.layer);
+    expect(layers.includes('BOTTOM')).toBe(concave);
+  }
+  // what the templates say of a place, the spec sheet says too
+  const words = { shaper: '', customer: '', note: '', date: '' };
+  const spec = made(job('Shortboard', { kind: 'spec', spec: words })).text;
+  const built = buildCurves(job('Shortboard').board);
+  if (!built.ok) throw new Error(built.message);
+  const { stations } = sheetOf(built.value, job('Shortboard'));
+  expect(stations.length).toBeGreaterThan(5);
+  for (const { side } of stations)
+    for (const said of side.slice(1)) expect(spec).toContain(`(${said.replace(/^\w+ /, '')})`);
+});
+
+it('gives no rocker or thickness for a place behind a notch, and no thickness in its rounded end', () => {
   const built = buildCurves(STARTERS.find((s) => s.name === 'Fish')!.board);
   if (!built.ok) throw new Error(built.message);
   const { stations, cuts } = sheetOf(built.value, job('Fish', { every: 5 }));
-  expect(stations.slice(0, 3).map((s) => s.side.length)).toEqual([0, 0, 3]);
+  expect(stations.slice(0, 4).map((s) => s.side.length)).toEqual([0, 0, 2, 3]);
   expect(cuts[0]!.label).toContain('one tip');
 });
 

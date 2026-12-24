@@ -91,14 +91,15 @@ function outlinePiece(board: SheetBoard): Piece {
 }
 
 function rockerPiece(board: SheetBoard): Piece {
-  const { deck, bottom } = board;
+  const { deck, rocker, bottom } = board;
   const length = most(deck, 0);
-  const level = least(bottom, 1);
+  const level = least(rocker, 1);
   const tall = most(deck, 1) - level;
   const [x0, under] = [1, 3.4];
   const p = pen(x0, under - level);
-  p.line(bottom, 'cut');
+  p.line(rocker, 'cut');
   p.line(deck, 'cut');
+  if (bottom) p.line(bottom, 'help');
   p.line([-0.5, level, length + 0.5, level], 'stringer');
   for (const { x, label } of board.marks) {
     p.line([x, level, x, level - 0.5], 'cut');
@@ -113,9 +114,16 @@ function rockerPiece(board: SheetBoard): Piece {
   p.text(
     length * 0.3,
     level + tall - 1.55,
-    'The dash-dot line is level, under the lowest point of the bottom.',
+    'The dash-dot line is level, under the lowest point of the rocker.',
     8,
   );
+  if (bottom)
+    p.text(
+      length * 0.3,
+      level + tall - 2,
+      'Cut the rocker first. Dashed: the finished bottom, once the concave is planed in; thicknesses are to there.',
+      8,
+    );
   return { width: length + 2 * x0, height: tall + under + 0.2, ops: p.ops };
 }
 

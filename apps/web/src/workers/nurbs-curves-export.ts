@@ -9,6 +9,7 @@ import {
   drawBoard,
   heightAt,
   measuredNumbers,
+  numbersAt,
   shapeNumbers,
   type BandsAsk,
 } from '@openshaper/board2/clean';
@@ -70,12 +71,19 @@ function finsOf({ fins, outline, length }: CurvesBoard): SheetBoard['fins'] {
 export function sheetOf(c: CurvesSurface, { board, name, units, every }: ExportJob): SheetBoard {
   const unit = lengthUnitByKey(units);
   const len = (cm: number): string => fmtLen(cm, unit);
-  const { outline, deck, bottom, cuts, missed } = drawBoard(c, every);
+  const { outline, deck, bottom, rocker, cuts, missed } = drawBoard(c, every);
+  const read = numbersAt(
+    c,
+    cuts.map((cut) => cut.x),
+  );
+  // of all a bottom has, only a concave is planed out of the stringer
+  const planed = board.contours?.some(
+    ({ kind, depth }) => kind === 'concave' && depth.some(([, deep]) => deep > 0),
+  );
   // the headline numbers are the screen's own, so that paper and screen say the same
   const sizes = shapeNumbers(c);
   const measured = measuredNumbers(c);
   const length = outline[outline.length - 2]!;
-  const level = Math.min(...bottom.filter((_, i) => i % 2 === 1));
   const inches = unit.key === 'in' || unit.key === 'ftin';
   const [step, said] = inches ? [12 * 2.54, 12] : [25, 25];
   return {
@@ -92,22 +100,24 @@ export function sheetOf(c: CurvesSurface, { board, name, units, every }: ExportJ
     ],
     outline,
     deck,
-    bottom,
-    stations: cuts.map((cut) => {
+    rocker,
+    ...(planed && { bottom }),
+    stations: cuts.map((cut, i) => {
       const at = cut.name || len(cut.x);
+      const { thickness, rocker: rise } = read[i]!;
       const wide = halfWidth(cut.line);
       return {
         x: cut.x,
         half: wide,
         top: heightAt(deck, cut.x),
         outline: [at, `${len(wide)} half`],
-        // behind a notch there is no board on the stringer
+        // behind a notch there is no board on the stringer, and just ahead of it only its rounded end
         side: cut.tip
           ? []
           : [
               at,
-              `rocker ${len(heightAt(bottom, cut.x) - level)}`,
-              `thick ${len(heightAt(deck, cut.x) - heightAt(bottom, cut.x))}`,
+              `rocker ${len(rise)}`,
+              ...(thickness === undefined ? [] : [`thick ${len(thickness)}`]),
             ],
       };
     }),
