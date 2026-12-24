@@ -4,7 +4,7 @@ import { planOf, planPoint } from '../outline';
 import type { Plan } from '../outline';
 import { sectionsOf } from '../section';
 import type { RailSection, SectionSource } from '../section';
-import type { CurvePoints, CurvesBoard, HardEdge, OutlineCurve, RailCurves } from '../types';
+import type { CurvePoints, CurvesBoard, HardEdge, OutlineCurve } from '../types';
 
 const all = (value: number): CurvePoints => [
   [0, value],
@@ -206,24 +206,6 @@ export const plank = (o: Partial<Plank> = {}): CurvesBoard => {
   };
 };
 
-/** The same rail at every place. */
-export const oneRail = (
-  rail: Readonly<Record<keyof RailCurves, number>>,
-): SectionSource['rail'] => {
-  const is =
-    (value: number) =>
-    (_: number, out: Float64Array): void => {
-      out.set([value, 0, 0]);
-    };
-  return {
-    band: is(rail.band),
-    hardness: is(rail.hardness),
-    tuck: is(rail.tuck),
-    tuckShape: is(rail.tuckShape),
-    apex: is(rail.apex),
-  };
-};
-
 /** The places of an outline whose rail has all the room it wants. */
 export const roomy =
   (plan: Plan): SectionSource['place'] =>
@@ -232,9 +214,6 @@ export const roomy =
     plan.at(s * plan.length, p);
     return { ...p, room: Infinity };
   };
-
-/** No hard edge anywhere. */
-export const noEdges: SectionSource['hard'] = { deck: () => 0, bottom: () => 0 };
 
 /**
  * A nearly round plate 60 across. Its deck and bottom are formulas and its rail is one all round, with all the
@@ -267,7 +246,11 @@ export function plate(): {
       out.set([0.0004 * (x - 30) ** 2, 0.0008 * (x - 30), 0]);
     },
   };
-  const rail = oneRail({ band: 4, hardness: 0.6, tuck: 2, tuckShape: 0.5, apex: 0.4 });
-  const section = sectionsOf({ place: roomy(plan), heights, rail, hard: noEdges });
+  const rail = { band: 4, hardness: 0.6, tuck: 2, tuckShape: 0.5, apex: 0.4 };
+  const section = sectionsOf({
+    place: roomy(plan),
+    heights,
+    rail: () => ({ ...rail, hard: { deck: 0, bottom: 0 } }),
+  });
   return { plan, heights, section };
 }

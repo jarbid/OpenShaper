@@ -15,7 +15,6 @@ import { clampedBasis } from '@openshaper/geom';
 import type { ClampedBasis } from '@openshaper/geom';
 import { CURVES } from '../clean/budget';
 import { alongBoard, readerOf } from './curve';
-import type { Reader } from './curve';
 import type { HeightAt, PanelName } from './heights';
 import type { PlanPoint } from './outline';
 import { placeOf, Refused } from './refuse';
@@ -65,26 +64,45 @@ export interface RailPlace extends Readonly<PlanPoint> {
   readonly room: number;
 }
 
+/** The rail's five numbers at one place, as they are asked for: before the room takes from the two widths. */
+export type RailNumbers = Readonly<Record<keyof RailCurves, number>>;
+
 /** What the sections of a board are made from. */
 export interface SectionSource {
   /** The outline at the share s of its length. */
   readonly place: (s: number) => RailPlace;
   readonly heights: Readonly<Record<PanelName, HeightAt>>;
-  readonly rail: Readonly<Record<keyof RailCurves, Reader>>;
-  /** How hard the rail's join with each panel is at x, 0 to 1 (edges.ts). */
-  readonly hard: Readonly<Record<PanelName, (x: number) => number>>;
+  /** The rail there, x cm from the tail, and how hard its join with each panel is, 0 to 1. */
+  readonly rail: (
+    s: number,
+    x: number,
+  ) => RailNumbers & { readonly hard: Readonly<Record<PanelName, number>> };
 }
 
 /** The rail's five stored curves, read at x. */
-export function railOf(rail: RailCurves, length: number): SectionSource['rail'] {
-  const read = (name: keyof RailCurves): Reader => readerOf(alongBoard(rail[name], length));
-  return {
+export function railOf(rail: RailCurves, length: number): (x: number) => RailNumbers {
+  const d = new Float64Array(3);
+  const read = (name: keyof RailCurves): ((x: number) => number) => {
+    const curve = readerOf(alongBoard(rail[name], length));
+    return (x) => {
+      curve(x, d);
+      return d[0]!;
+    };
+  };
+  const at = {
     band: read('band'),
     hardness: read('hardness'),
     tuck: read('tuck'),
     tuckShape: read('tuckShape'),
     apex: read('apex'),
   };
+  return (x) => ({
+    band: at.band(x),
+    hardness: at.hardness(x),
+    tuck: at.tuck(x),
+    tuckShape: at.tuckShape(x),
+    apex: at.apex(x),
+  });
 }
 
 /** What a quarter of the section is drawn from: distances in from the outline, and heights. */
@@ -152,10 +170,6 @@ function hardened(q: Quarter, h: number): Quarter {
 /** The section at the share s of the half outline, from the nose. */
 export function sectionsOf(src: SectionSource): (s: number) => RailSection {
   const d = new Float64Array(3);
-  const at = (name: keyof RailCurves, x: number): number => {
-    src.rail[name](x, d);
-    return d[0]!;
-  };
   /** A panel's side of the section, `width` in from the outline: its edge, and its slope carried on to the outline. */
   const side = (p: RailPlace, which: PanelName, width: number) => {
     src.heights[which](p.x - width * p.ty, p.y + width * p.tx, d);
@@ -165,22 +179,22 @@ export function sectionsOf(src: SectionSource): (s: number) => RailSection {
   return (s) => {
     const p = src.place(s);
     const { x, room } = p;
-    const deck = side(p, 'deck', narrowed(at('band', x), room));
-    const bottom = side(p, 'bottom', narrowed(at('tuck', x), room));
+    const rail = src.rail(s, x);
+    const deck = side(p, 'deck', narrowed(rail.band, room));
+    const bottom = side(p, 'bottom', narrowed(rail.tuck, room));
     if (!(deck.edge > bottom.edge && deck.corner > bottom.corner))
       throw new Refused(
         'heights',
         `The deck and the bottom meet at the rail ${placeOf(x)}. Make the deck flatter there, or the board thicker.`,
         x,
       );
-    const widest = bottom.corner + at('apex', x) * (deck.corner - bottom.corner);
-    const upper: Quarter = { ...deck, widest, rho: at('hardness', x) };
-    const lower: Quarter = { ...bottom, widest, rho: at('tuckShape', x) };
+    const widest = bottom.corner + rail.apex * (deck.corner - bottom.corner);
+    const upper: Quarter = { ...deck, widest, rho: rail.hardness };
+    const lower: Quarter = { ...bottom, widest, rho: rail.tuckShape };
     // both get the mean of what each would have by itself, and keep it with a hard edge
     const curvature = 0.5 * (ownOf(upper) + ownOf(lower));
     const controls = new Float64Array(2 * ACROSS.count);
     const change = new Float64Array(2 * ACROSS.count);
-    const hard = { deck: src.hard.deck(x), bottom: src.hard.bottom(x) };
     for (const [which, q] of [
       ['deck', upper],
       ['bottom', lower],
@@ -188,8 +202,8 @@ export function sectionsOf(src: SectionSource): (s: number) => RailSection {
       const row = (i: number): number => 2 * (which === 'deck' ? i : 2 * WIDEST - i);
       const smooth = controlsOf(q, curvature);
       smooth.forEach((c, i) => controls.set(c, row(i)));
-      if (hard[which] === 0) continue;
-      const edged = controlsOf(hardened(q, hard[which]), curvature);
+      if (rail.hard[which] === 0) continue;
+      const edged = controlsOf(hardened(q, rail.hard[which]), curvature);
       // the first and the last are the panel's edge and the widest line: they stay
       for (let i = 1; i < WIDEST; i++)
         change.set([edged[i]![0] - smooth[i]![0], edged[i]![1] - smooth[i]![1]], row(i));
@@ -200,7 +214,7 @@ export function sectionsOf(src: SectionSource): (s: number) => RailSection {
       nx: -p.ty,
       ny: p.tx,
       controls,
-      change: hard.deck === 0 && hard.bottom === 0 ? null : change,
+      change: rail.hard.deck === 0 && rail.hard.bottom === 0 ? null : change,
     };
   };
 }

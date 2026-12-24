@@ -148,15 +148,15 @@ export function shapeOf(
   const places = once(place, before?.places);
   const heights = stage('outline', () => heightsOf(board, width));
   const edges = edgeRuns(board.edges, board.length);
+  const rail = railOf(board.rail, board.length);
   const section = once(
     sectionsOf({
       place: places.at,
       heights,
-      rail: railOf(board.rail, board.length),
-      hard: {
-        deck: (x) => hardAt(edges.deck, x),
-        bottom: (x) => hardAt(edges.bottom, x),
-      },
+      rail: (_, x) => ({
+        ...rail(x),
+        hard: { deck: hardAt(edges.deck, x), bottom: hardAt(edges.bottom, x) },
+      }),
     }),
   ).at;
   return { plan, samples, width, place, places: places.all, section, heights, edges };
