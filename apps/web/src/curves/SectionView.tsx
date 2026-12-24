@@ -46,6 +46,7 @@ export const SectionView = memo(function SectionView({
   cut,
   at,
   chosen,
+  ghost,
   onCut,
   onChoose,
 }: {
@@ -58,15 +59,17 @@ export const SectionView = memo(function SectionView({
   /** Where the board is to be cut, 0 to 1. */
   at: number;
   chosen: BoardPoint | null;
+  ghost?: CutView | null | undefined;
   onCut: (at: number) => void;
   onChoose: (point: BoardPoint | null) => void;
 }) {
   const points = useMemo(() => (cut ? cutPoints(cut, part) : []), [cut, part]);
   const draw = useCallback<CurveCanvasProps['draw']>(
     (ctx, vp, width, height) => {
-      if (cut) drawCut(ctx, { cut, part, points, vp, width, height, chosen, units, editable });
+      if (cut)
+        drawCut(ctx, { cut, part, points, vp, width, height, chosen, units, editable, ghost });
     },
-    [cut, part, points, chosen, units, editable],
+    [cut, part, points, chosen, units, editable, ghost],
   );
   const pane = useRef<HTMLDivElement>(null);
   const { width, height } = useElementSize(pane, { width: 600, height: 200 });

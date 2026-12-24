@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 /** The outline from above, through its points: what is done to one side is done to the other. */
+import type { CurvesBoard } from '@openshaper/board2/core';
 import type { OutlineSpot } from '@openshaper/board2/core/outline-reader';
 import type { CurvesStore } from '@openshaper/store/curves';
 import { memo, useCallback } from 'react';
@@ -14,6 +15,7 @@ export const OutlineView = memo(function OutlineView({
   editable,
   chosen,
   comb,
+  ghost,
   onChoose,
   onAdd,
 }: {
@@ -22,6 +24,7 @@ export const OutlineView = memo(function OutlineView({
   editable: boolean;
   chosen: BoardPoint | null;
   comb: boolean;
+  ghost?: CurvesBoard | undefined;
   onChoose: (point: BoardPoint | null) => void;
   onAdd: (spot: OutlineSpot) => void;
 }) {
@@ -36,8 +39,9 @@ export const OutlineView = memo(function OutlineView({
         units,
         editable,
         comb,
+        ghost,
       }),
-    [store, chosen, units, editable, comb],
+    [store, chosen, units, editable, comb, ghost],
   );
   return (
     <CurveCanvas

@@ -10,9 +10,11 @@ import {
   CLEAN_FACE,
   cutClean,
   DRAG_DISPLAY,
-  measureClean,
+  measuredNumbers,
   meshClean,
+  shapeNumbers,
 } from '@openshaper/board2/clean';
+import type { MeasuredNumbers, ShapeNumbers } from '@openshaper/board2/clean';
 import { buildCurves, draftCurves, lineWidthAt, railAt } from '@openshaper/board2/core';
 import type { CurvesBoard, CurvesDraft, RailThere } from '@openshaper/board2/core';
 import type { PatchSeams } from '@openshaper/render3d/patches';
@@ -71,6 +73,10 @@ export interface CurvesDrawn {
   readonly refused: string | null;
   /** cm³; null while the board is dragged. */
   readonly volume: number | null;
+  /** The board's quick numbers, of every step that is drawn. */
+  readonly shape: ShapeNumbers | null;
+  /** The rest of them, where the volume is. */
+  readonly measured: MeasuredNumbers | null;
   /** Null where none was asked for, or the board cannot be built. */
   readonly cut: CurvesCut | null;
   readonly solveMs: number;
@@ -78,6 +84,8 @@ export interface CurvesDrawn {
 }
 
 const PATCHES = patchTable(CLEAN_FACE);
+/** An answer with nothing measured: the page keeps what it has. */
+const NONE = { volume: null, shape: null, measured: null };
 
 function cutOf(c: CurvesDraft, at: number): CurvesCut {
   const x = at * c.board.length;
@@ -120,14 +128,13 @@ export function createDraw(): (step: CurvesStep) => CurvesDrawn {
     if (done && whole && last && JSON.stringify(last.board) === JSON.stringify(board)) {
       const line = cut(last);
       const meshMs = performance.now() - t0;
-      return { mesh: null, refused: null, volume: null, cut: line, solveMs: 0, meshMs };
+      return { mesh: null, refused: null, ...NONE, cut: line, solveMs: 0, meshMs };
     }
     const built = done || check ? buildCurves(board) : null;
     const r = built ?? draftCurves(board, last);
     const t1 = performance.now();
     const solveMs = t1 - t0;
-    if (!r.ok)
-      return { mesh: null, refused: r.message, volume: null, cut: null, solveMs, meshMs: 0 };
+    if (!r.ok) return { mesh: null, refused: r.message, ...NONE, cut: null, solveMs, meshMs: 0 };
     const c = (last = r.value);
     whole = done;
     const m = meshClean(c, {
@@ -137,10 +144,15 @@ export function createDraw(): (step: CurvesStep) => CurvesDrawn {
     const { positions, normals, indices, seams } = m;
     const patch = patchesOfFaces(m.face, PATCHES);
     const mesh = { positions, normals, indices, curvature: curvatureOf(m), patch, seams };
+    const shape = shapeNumbers(c);
     // the volume takes longer than a step of a drag has
-    const volume = built?.ok ? measureClean(built.value).volume : null;
+    const measured = built?.ok
+      ? measuredNumbers(built.value, done ? undefined : DRAG_DISPLAY)
+      : null;
+    const volume = measured?.volume ?? null;
     const line = cut(c);
-    return { mesh, refused: null, volume, cut: line, solveMs, meshMs: performance.now() - t1 };
+    const meshMs = performance.now() - t1;
+    return { mesh, refused: null, volume, shape, measured, cut: line, solveMs, meshMs };
   };
 }
 

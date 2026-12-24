@@ -16,7 +16,17 @@ import type { OutlineSpot } from '@openshaper/board2/core/outline-reader';
 import type { CurvesStore } from '@openshaper/store/curves';
 import { Button, cn, Panel, PanelBody } from '@openshaper/ui';
 import { FlipHorizontal2, Redo2, Undo2 } from 'lucide-react';
-import { lazy, memo, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  lazy,
+  memo,
+  Suspense,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from 'react';
 import { useStore } from 'zustand';
 import { AnalysisLegend } from '../AnalysisLegend';
 import { Brandmark } from '../components/brandmark';
@@ -38,6 +48,7 @@ import { EDIT_SHORTCUTS, isTextEntry, matches } from '../shortcut-keys';
 import { useIsDesktop, useViewOnlyLayout } from '../useMediaQuery';
 import { SplitPane } from '../workspace/SplitPane';
 import { STEPS, type StepId } from '../workspace/step-list';
+import { BoardNumbers, useOpenedNumbers, type Numbers } from './BoardNumbers';
 import {
   canRemove,
   countOf,
@@ -65,6 +76,7 @@ import { sideBounds, type SideCurve } from './side-view';
 import { SideView } from './SideView';
 import { timeThisComputer, type DragTimes } from './timed-drag';
 import { useCurvesSurface, type CurvesView } from './use-curves-surface';
+import { COMPARE_WITH, useGhost, type Ghost } from './use-ghost';
 
 const SurfaceView = lazy(() => import('@openshaper/render3d/surface-view'));
 
@@ -85,12 +97,21 @@ const Board = memo(function Board({
   view,
   settings,
   units,
+  opened,
+  compare,
+  ghost,
+  onCompare,
   onPick,
 }: {
   store: CurvesStore;
   view: CurvesView;
   settings: LookSettings;
   units: LengthUnit;
+  /** The numbers of the board as it was opened. */
+  opened: Numbers | null;
+  compare: string;
+  ghost: Ghost | null;
+  onCompare: (name: string) => void;
   /** A part of the board was tapped. */
   onPick: (pick: PatchPick | null) => void;
 }) {
@@ -106,6 +127,7 @@ const Board = memo(function Board({
     return { name, x: board.length, y, z: maxY };
   }, [store, name]);
   const mark = useMemo(() => view.cut && tapeOf(view.cut), [view.cut]);
+  const editing = useStore(store, (s) => s.editing);
   return (
     <div className="relative h-full" data-testid="curves-3d" data-drawn={view.surface !== null}>
       <Suspense fallback={null}>
@@ -136,6 +158,16 @@ const Board = memo(function Board({
       >
         <FlipHorizontal2 aria-hidden className="size-4" />
       </Button>
+      <BoardNumbers
+        numbers={view.numbers}
+        opened={opened}
+        editing={editing}
+        units={units}
+        compare={compare}
+        choices={COMPARE_WITH}
+        other={ghost?.numbers ?? null}
+        onCompare={onCompare}
+      />
       {analysis === 'patches' ? (
         <PatchKey zones={ONE_RAIL} />
       ) : (
@@ -315,6 +347,10 @@ export function CurvesApp({ spawn = spawnCurvesWorker }: CurvesAppProps) {
   const isDesktop = useIsDesktop();
   const view = useCurvesSurface(store, BY_CURVATURE.has(settings.analysis), part && cutAt, spawn);
   const { cut } = view;
+  const [compare, setCompare] = useState('');
+  const asOpened = useSyncExternalStore(desk.subscribe, () => desk.view().opened);
+  const openedNumbers = useOpenedNumbers(asOpened, view.numbers, view.numbersOf);
+  const ghost = useGhost(store, compare, asOpened, part && cutAt, spawn);
   const known = pick && pick.of === count ? pick.point : null;
   // a point of a cut goes where the cut goes
   const chosen = useMemo(
@@ -472,6 +508,7 @@ export function CurvesApp({ spawn = spawnCurvesWorker }: CurvesAppProps) {
             cut={cut}
             at={cutAt}
             chosen={chosen}
+            ghost={ghost?.cut}
             onCut={setCutAt}
             onChoose={choose}
           />
@@ -482,6 +519,7 @@ export function CurvesApp({ spawn = spawnCurvesWorker }: CurvesAppProps) {
             editable={!viewOnly}
             chosen={chosen}
             comb={comb}
+            ghost={ghost?.board}
             onChoose={choose}
             onAdd={addSpot}
           />
@@ -492,6 +530,7 @@ export function CurvesApp({ spawn = spawnCurvesWorker }: CurvesAppProps) {
             editable={!viewOnly}
             chosen={onSide(chosen)}
             comb={comb ? (chosen?.curve === 'deck' ? 'deck' : 'rocker') : null}
+            ghost={ghost?.board}
             onChoose={choose}
             onAdd={add}
           />
@@ -579,6 +618,10 @@ export function CurvesApp({ spawn = spawnCurvesWorker }: CurvesAppProps) {
                   view={view}
                   settings={settings}
                   units={units}
+                  opened={openedNumbers}
+                  compare={compare}
+                  ghost={ghost}
+                  onCompare={setCompare}
                   onPick={tapped}
                 />
               </PanelBody>

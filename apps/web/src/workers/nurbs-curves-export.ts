@@ -5,8 +5,7 @@
  *
  * It carries the engine, so only its worker imports it, and the menu where there is no worker.
  */
-import { drawBoard, heightAt, measureClean } from '@openshaper/board2/clean';
-import { alongBoard, rangeOf } from '@openshaper/board2/core/curve';
+import { drawBoard, heightAt, measuredNumbers, shapeNumbers } from '@openshaper/board2/clean';
 import { buildCurves } from '@openshaper/board2/core';
 import type { CurvesBoard, CurvesSurface } from '@openshaper/board2/core';
 import {
@@ -43,26 +42,22 @@ export type ExportResult =
   | { readonly ok: false; readonly message: string };
 
 /** The board's lines, and the words that go with them in the units on screen. */
-export function sheetOf(c: CurvesSurface, { board, name, units, every }: ExportJob): SheetBoard {
+export function sheetOf(c: CurvesSurface, { name, units, every }: ExportJob): SheetBoard {
   const unit = lengthUnitByKey(units);
   const len = (cm: number): string => fmtLen(cm, unit);
-  const { outline, deck, bottom, widest, cuts, missed } = drawBoard(c, every);
+  const { outline, deck, bottom, cuts, missed } = drawBoard(c, every);
+  // the headline numbers are the screen's own, so that paper and screen say the same
+  const sizes = shapeNumbers(c);
+  const measured = measuredNumbers(c);
   const length = outline[outline.length - 2]!;
   const level = Math.min(...bottom.filter((_, i) => i % 2 === 1));
-  // the ends' rocker as the Rocker panel says it: the rocker line at the very end over its lowest point. The drawn
-  // lines end on the widest line of the rail there, which is higher.
-  const lowest = rangeOf(alongBoard(board.rocker, board.length)).least[1];
-  const [tail, nose] = [c.rocker(0) - lowest, c.rocker(board.length) - lowest];
-  let thick = 0;
-  for (let i = 0; i < deck.length; i += 2)
-    thick = Math.max(thick, deck[i + 1]! - heightAt(bottom, deck[i]!));
   const inches = unit.key === 'in' || unit.key === 'ftin';
   const [step, said] = inches ? [12 * 2.54, 12] : [25, 25];
   return {
     name,
     facts: [
-      `Length ${len(length)}    Width ${len(2 * widest.y)}    Thickness ${len(thick)}    Volume ${fmtVol(measureClean(c).volume)}`,
-      `Rocker: nose ${len(nose)}, tail ${len(tail)}    Widest ${len(widest.x)} from the tail`,
+      `Length ${len(sizes.length)}    Width ${len(sizes.width)}    Thickness ${len(sizes.middleThickness)}    Volume ${fmtVol(measured.volume)}`,
+      `Rocker: nose ${len(measured.noseRocker)}, tail ${len(measured.tailRocker)}    Widest ${len(sizes.widestAt)} from the tail`,
       ...(missed.length
         ? [
             `Not drawn, the board is in pieces across there: ${missed.map((m) => len(m.x)).join(', ')}`,

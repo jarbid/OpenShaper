@@ -68,6 +68,7 @@ const LAYERS = {
     pkgs: ['io', 'units', 'render2d', 'render3d', 'export', 'ui', 'geom'],
     typeOnly: ['board2'],
     ui: true,
+    ignores: ['**/test-support/**'],
   },
   render2d: { pkgs: ['io', 'units', 'render3d', 'export', 'geom', 'board2'], ui: false },
   render3d: { pkgs: ['io', 'units', 'render2d', 'export', 'ui', 'geom', 'board2'], ui: false },

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 /** The side view: the rocker and the deck along the stringer, each through its points. */
+import type { CurvesBoard } from '@openshaper/board2/core';
 import type { CurvesStore } from '@openshaper/store/curves';
 import { memo, useCallback } from 'react';
 import type { LengthUnit } from '../lengths';
@@ -20,6 +21,7 @@ export const SideView = memo(function SideView({
   editable,
   chosen,
   comb,
+  ghost,
   onChoose,
   onAdd,
 }: {
@@ -29,6 +31,7 @@ export const SideView = memo(function SideView({
   chosen: SidePoint | null;
   /** The curve whose curvature is shown, or null. */
   comb: SideCurve | null;
+  ghost?: CurvesBoard | undefined;
   onChoose: (point: BoardPoint | null) => void;
   /** One more point on `curve`, at a place along the board, 0 to 1. */
   onAdd: (curve: SideCurve, at: number) => void;
@@ -44,8 +47,9 @@ export const SideView = memo(function SideView({
         units,
         editable,
         comb,
+        ghost,
       }),
-    [store, chosen, units, editable, comb],
+    [store, chosen, units, editable, comb, ghost],
   );
   return (
     <CurveCanvas

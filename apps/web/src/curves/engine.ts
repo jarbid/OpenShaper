@@ -5,6 +5,7 @@
  * the worker (`../workers/nurbs-curves.ts`). This and what imports it are loaded only with the new screen.
  */
 import { alongBoard, rangeOf, readerOf } from '@openshaper/board2/core/curve';
+import { liftOf } from '@openshaper/board2/core/heights';
 import { readOutline, type OutlineReader } from '@openshaper/board2/core/outline-reader';
 import type { CurvePoints, CurvesBoard, OutlineCurve } from '@openshaper/board2/core';
 import type { CurveReader, ReadCurve } from '@openshaper/store/curves';
@@ -48,6 +49,7 @@ export const READER: CurveReader = {
     const { least } = rangeOf(alongBoard(points, length));
     return [least[0] / length, least[1]];
   },
+  lift: liftOf,
   outline,
 };
 

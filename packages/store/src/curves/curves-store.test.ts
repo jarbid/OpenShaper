@@ -1,7 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-import { alongBoard, rangeOf, readerOf } from '@openshaper/board2/core/curve';
 import { buildCurves } from '@openshaper/board2/core';
-import { readOutline } from '@openshaper/board2/core/outline-reader';
 import { STARTERS } from '@openshaper/board2/starters';
 import { describe, expect, it } from 'vitest';
 import {
@@ -22,23 +20,10 @@ import {
   setThickness,
   usualRocker,
   type RockerPresetId,
-  type CurveReader,
-  type ReadCurve,
 } from './index';
+import { reader } from './test-support/reader';
 
-const read: ReadCurve = (points, length) => {
-  const at = readerOf(alongBoard(points, length));
-  const d = new Float64Array(3);
-  return (t) => (at(t * length, d), d[0]!);
-};
-const reader: CurveReader = {
-  read,
-  lowest: (points, length) => {
-    const { least } = rangeOf(alongBoard(points, length));
-    return [least[0] / length, least[1]];
-  },
-  outline: readOutline,
-};
+const { read } = reader;
 const first = STARTERS[0]!;
 const { board } = first;
 const PLACES = Array.from({ length: 201 }, (_, i) => i / 200);
