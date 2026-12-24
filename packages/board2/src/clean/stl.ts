@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 /** The board as a binary STL file in mm, for printers and mesh programs (docs/design/step-export.md). */
-import { STL_DETAIL } from './budget';
+import { STL_DETAIL, STL_STEP } from './budget';
 import type { DrawnSurface } from './finish';
 import { meshClean } from './mesh';
 
@@ -11,10 +11,10 @@ export function stlOf(surface: DrawnSurface): Uint8Array {
   const { positions, indices } = meshClean(surface, { detail: STL_DETAIL });
   // the file's own numbers. Adding 0 turns the -0 that the mirror leaves on the stringer into 0: there are programs
   // that take two corners for one only where all their bits are the same
-  const mm = positions.map((cm) => 10 * cm + 0);
+  const mm = positions.map((cm) => Math.round((10 * cm) / STL_STEP) * STL_STEP + 0);
   const same = (a: number, b: number): boolean => [0, 1, 2].every((q) => mm[a + q] === mm[b + q]);
-  // where a rail ends in a point its lines come closer together than the file's numbers can tell. A triangle with two
-  // corners in one place is a line there, along which its neighbours meet without it
+  // where a rail ends in a point its lines come closer together than these can tell. A triangle with two corners in one
+  // place is a line there, along which its neighbours meet without it
   const triangles = Array.from({ length: indices.length / 3 }, (_, t) =>
     [0, 1, 2].map((k) => 3 * indices[3 * t + k]!),
   ).filter(([a, b, c]) => !same(a!, b!) && !same(b!, c!) && !same(c!, a!));

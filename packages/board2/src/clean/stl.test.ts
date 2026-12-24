@@ -3,7 +3,7 @@
 import { createScratch, surfaceEvalInto } from '@openshaper/geom';
 import { describe, expect, it } from 'vitest';
 import type { CurvesSurface } from '../core/build';
-import { DRAWING, STL_DETAIL } from './budget';
+import { DRAWING, STL_DETAIL, STL_STEP } from './budget';
 import { measureClean } from './measure';
 import { halfNet, panelTriangles, trianglesOf } from './mesh';
 import { stlOf } from './stl';
@@ -89,6 +89,8 @@ describe.each(BOARDS)('the STL file of %s', (_, board) => {
     expect(bad).toBe(0);
     // and no holes through it
     expect(places - edges.size / 2 + same.length / 3).toBe(2);
+    // two corners are in one place or a step apart, so a program that joins corners by a hair finds no others to join
+    expect(corners.every((q) => Number.isInteger(q / STL_STEP))).toBe(true);
   });
 
   it('is the board in mm, turned outward, within the width of a hair', () => {

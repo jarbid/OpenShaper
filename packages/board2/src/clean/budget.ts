@@ -227,6 +227,12 @@ export const DRAG_DISPLAY: Detail = {
 export const STL_DETAIL = { near: DRAWING.chord / 2, curvature: false } as const;
 
 /**
+ * The steps of that file's numbers, mm: the finest it can hold along a whole board, up to 4 m. Its format holds finer
+ * ones near the stringer, where they would tell apart what is in one place.
+ */
+export const STL_STEP = 2 ** -12;
+
+/**
  * How far the body of a fin's pocket stands out of the bottom in a STEP file, cm. A CAD program cuts it out of the board
  * cleanly only where its mouth is clear of the bottom: one that just touches it is a hard case for them.
  */
