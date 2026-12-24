@@ -12,11 +12,11 @@ Status: a design, nothing is built. First version: the numbers marked "to measur
 
 ## 2. Which channels are only a hollow, and which need faces of their own
 
-| What the shaper wants                                                | How it is made                                         |
-| -------------------------------------------------------------------- | ------------------------------------------------------ |
+| What the shaper wants                                                  | How it is made                                           |
+| ---------------------------------------------------------------------- | -------------------------------------------------------- |
 | A soft hollow with no edge, a quarter of the line width across or more | A contour as today (rule 9): one more term of the bottom |
-| Anything with a lip, however soft it looks                           | Faces of its own, this note                            |
-| A soft groove narrower than that                                     | Refused as a contour today; here with a small lip angle  |
+| Anything with a lip, however soft it looks                             | Faces of its own, this note                              |
+| A soft groove narrower than that                                       | Refused as a contour today; here with a small lip angle  |
 
 A lip is a jump in slope. A smooth surface cannot have one, and a surface that is asked for it ripples beside it by about a third of the jump (`convert-channel-patch.md`, M). A narrow smooth hollow does not work either: one a tenth of the line width across, 5 mm deep and run off the tail, asks for 16,000 to 25,000 controls, folds corners on three of the six starting boards and is refused on a fourth (M). So a channel is never built as a narrow hollow.
 
@@ -156,19 +156,19 @@ Everything else is as `panelOn` does it: a square system through exact values, t
 
 ## 5. Continuity, and the special places
 
-| Place            | What holds                                                                                                                                                                                                                                                        |
-| ---------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Inside each face | Continuous curvature                                                                                                                                                                                                                                              |
-| The front cut    | One curve. Tangent planes within 0.05 degrees. The exact shape has continuous curvature across it, since the depth starts from zero with its slope and its curvature                                                                                              |
-| Lips             | A designed crease. Its angle square to the lip is that of `depth · h · p' / width`: 40 degrees for an arc 2.4 wide and 0.5 deep. It grows from nothing at the front with h. Along itself a lip is as smooth as the bottom under it                                |
-| Stringer         | The centre strip is even and level across it, as the bottom is today. No lip may lie on it                                                                                                                                                                        |
-| Tuck             | Over a flat it is the ring's own. Over a channel its lower part is gone, up to the mouth                                                                                                                                                                          |
-| Hard edge        | Ends where a lip leaves and starts again at the next. Between them the mouth is the edge: a true corner between the floor and the rail, as sharp as the two make it                                                                                               |
-| Widest line      | Stays where it is, upright. A deep channel's mouth passes above it: then it ends at the mouth and goes on past the channel. Half an inch does that on every tail (M, 7)                                                                                           |
-| Tail             | On a square or a squash the grooves leave straight back. On a round tail, a pin, a wing or the walls of a notch they leave at a slant, still straight: nothing bends toward the edge. On the stringer the centre strip ends on the foot round the tip, as today    |
-| A lip's end      | Four faces meet there: the flat, the channel, and the rail over each. The point lies on the ring's foot                                                                                                                                                           |
-| Nose             | Nothing happens there: a set runs off the tail or ends before it                                                                                                                                                                                                  |
-| Set that ends    | With `start` above 0 the set closes at the back as it does in front, with a second cut. Then there is no mouth, no slant and no outer band with a new corner: the simplest case                                                                                   |
+| Place            | What holds                                                                                                                                                                                                                                                      |
+| ---------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Inside each face | Continuous curvature                                                                                                                                                                                                                                            |
+| The front cut    | One curve. Tangent planes within 0.05 degrees. The exact shape has continuous curvature across it, since the depth starts from zero with its slope and its curvature                                                                                            |
+| Lips             | A designed crease. Its angle square to the lip is that of `depth · h · p' / width`: 40 degrees for an arc 2.4 wide and 0.5 deep. It grows from nothing at the front with h. Along itself a lip is as smooth as the bottom under it                              |
+| Stringer         | The centre strip is even and level across it, as the bottom is today. No lip may lie on it                                                                                                                                                                      |
+| Tuck             | Over a flat it is the ring's own. Over a channel its lower part is gone, up to the mouth                                                                                                                                                                        |
+| Hard edge        | Ends where a lip leaves and starts again at the next. Between them the mouth is the edge: a true corner between the floor and the rail, as sharp as the two make it                                                                                             |
+| Widest line      | Stays where it is, upright. A deep channel's mouth passes above it: then it ends at the mouth and goes on past the channel. Half an inch does that on every tail (M, 7)                                                                                         |
+| Tail             | On a square or a squash the grooves leave straight back. On a round tail, a pin, a wing or the walls of a notch they leave at a slant, still straight: nothing bends toward the edge. On the stringer the centre strip ends on the foot round the tip, as today |
+| A lip's end      | Four faces meet there: the flat, the channel, and the rail over each. The point lies on the ring's foot                                                                                                                                                         |
+| Nose             | Nothing happens there: a set runs off the tail or ends before it                                                                                                                                                                                                |
+| Set that ends    | With `start` above 0 the set closes at the back as it does in front, with a second cut. Then there is no mouth, no slant and no outer band with a new corner: the simplest case                                                                                 |
 
 ## 6. Assumptions
 
@@ -181,23 +181,24 @@ Everything else is as `panelOn` does it: a square system through exact values, t
    ```
 
    on the side of the channel that climbs toward the edge it leaves through: the inner side at the rail, the outer side at the wall of a notch. Straight out of a square tail θ is 90 degrees, and any wall does. On a soft rail α is 0, so nothing leaves at a slant: there the mouth would run out along the lip in a corner of no angle.
+
 4. One set of channels to a board, the same on both sides until two sides are built (`core-two-sides.md`).
 5. The bottom's formula is read out to the mouth, less than a tuck's width past the ring's foot. It is defined that far (rule 5: 1.4 of the line width).
 
 What assumption 3 allows, from the rails measured at the six starting boards' tails (M for α, the rest by the formula):
 
-| The channel leaves through         | α       | θ      | Steepest side allowed |
-| ---------------------------------- | ------- | ------ | --------------------- |
-| A square or squash tail's block    | 67 to 71 | 90    | any                   |
-| The rail in front of a squash's corner | 52 to 58 | about 15 | 53                |
-| The side of a round tail           | 64 to 71 | about 45 | 71                  |
-| The wall of a fish's notch         | 68 to 75 | about 45 | 74                  |
+| The channel leaves through             | α        | θ        | Steepest side allowed |
+| -------------------------------------- | -------- | -------- | --------------------- |
+| A square or squash tail's block        | 67 to 71 | 90       | any                   |
+| The rail in front of a squash's corner | 52 to 58 | about 15 | 53                    |
+| The side of a round tail               | 64 to 71 | about 45 | 71                    |
+| The wall of a fish's notch             | 68 to 75 | about 45 | 74                    |
 
-| Side of the channel, 2.4 wide          | 5 mm deep | Half an inch deep |
-| -------------------------------------- | --------- | ----------------- |
-| Arc, at its lip                        | 40        | 65                |
-| Wedge, the side toward the stringer    | 14        | 33                |
-| Wall of 0.2 of the width               | 46        | 69                |
+| Side of the channel, 2.4 wide       | 5 mm deep | Half an inch deep |
+| ----------------------------------- | --------- | ----------------- |
+| Arc, at its lip                     | 40        | 65                |
+| Wedge, the side toward the stringer | 15        | 33                |
+| Wall of 0.2 of the width            | 46        | 69                |
 
 (All angles in degrees.) So a set 5 mm deep passes everywhere with a wall of 0.2, which is the default (O). Half an inch passes everywhere as a wedge, and as an arc or a flat floor through the tail's block but not through the rail in front of a squash's corner.
 
@@ -209,3 +210,185 @@ What assumption 3 allows, from the rails measured at the six starting boards' ta
 - **Knots.** Every mouth asks for its own stations. The front of a set with a short fade asks for more.
 - **A fin over a lip.** The surface does not know of the fins. A fin box across a lip does not lie flat, and the app has to say so.
 - **What is drawn for paper and for a cutter** (`clean/drawing.ts`) reads the board cut across and its outline. The cut now has corners at the lips, and the lips belong on the paper too.
+
+## 8. What is refused, and in which words
+
+Nothing is moved, shrunk or left out to make a set fit. As everywhere, the last good board stays on screen with one sentence.
+
+| When                                                                | Words                                                                                                                                                                 |
+| ------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| The outer line lies outside the bottom where the set starts         | "The channels are wider than the bottom where they start. Bring their outer line in, or start them nearer the middle."                                                |
+| Lines out of order, or the first nearer the stringer than 3 mm      | "The channels' lines are out of order at the tail. The inner one lies between the stringer and the outer one."                                                        |
+| A channel narrower than 8 mm anywhere, or a flat narrower than 2 mm | "The channels are only 5 mm wide at the tail. They need at least 8 mm. Take fewer of them, or spread their lines."                                                    |
+| Comes in or closes over less than 5                                 | "The channels come in too suddenly 40.0 cm from the tail. Give them at least 50 mm."                                                                                  |
+| The deck's edge or the deck itself less than 3 mm over a floor      | "Only 2 mm of foam is left over a channel 1.4 cm from the tail. Make the channels shallower there, or the board thicker."                                             |
+| Assumption 3 broken, the edge being soft                            | "The rail is soft where a channel leaves the board, 6.0 cm from the tail. Make its bottom edge hard there."                                                           |
+| Assumption 3 broken, the edge being hard                            | "The side of a channel is as steep as the rail's edge where it leaves the board, 6.0 cm from the tail. Make the wall wider, the channels shallower, or turn them in." |
+| A line leaves the board and comes back in                           | "A channel leaves the board 12.0 cm from the tail and comes back in. Move its line in there."                                                                         |
+| `fade` and `end` at the nose                                        | "Channels can run off the tail, not the nose."                                                                                                                        |
+| Two sets                                                            | "A board has one set of channels. Change the one it has."                                                                                                             |
+
+The 3 mm, and the warning from 12 mm down inside 0.8 of the line width, are the owner's numbers for every contour (`core-design.md` 8). The 8, 3 and 2 mm are ours (O).
+
+## 9. What changes in the code
+
+| File                                   | Change                                                                                                                                                                                                                         |
+| -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `core/types.ts`, `core/board-file.ts`  | The record of 3 and its line in the table                                                                                                                                                                                      |
+| `core/validate.ts`                     | `checkContours`: the lines, the widths and the count of 8. `CURVES_LIMITS.channels` in `clean/budget.ts` holds the numbers                                                                                                     |
+| `core/channels.ts`, new                | Rule 10 of 3.1: the lines of a set as straight lines in plan, and the floor over one channel with its two slopes. A pure closed form, like `contoursOf`                                                                        |
+| `core/heights.ts`                      | `contoursOf` leaves the channels out, so `heights.bottom` stays the bottom the rail stands on                                                                                                                                  |
+| `core/strips.ts`, new                  | 4.2 and 4.3: the cut, the lines as shared curves, the strips, the outer band                                                                                                                                                   |
+| `core/mouth.ts`, new                   | 4.4: the root at a station, the piece of the rail over a channel, its knots                                                                                                                                                    |
+| `core/panel.ts`                        | `panelOn`'s two halves, "a plan between two sides" and "heights through the crossings with given edges", become functions of their own, used by the panel, the strips and the band. Its numbers must not change by a bit       |
+| `core/build.ts`                        | `chosen` and `solved` make the strips and the mouths after the ring and its hard edges. `CURVES_OF` splits the bottom in two: what the panel is made from, and the channels, so that dragging a channel leaves the panel alone |
+| `core/foam.ts`                         | Reads the floor, and the rail over the mouths                                                                                                                                                                                  |
+| `clean/finish.ts`                      | `RingAndPanels` gets the pieces: a list of faces and, for each shared edge, the two sides that meet on it. `facesOf`, `readSeams` and `checkParts` go through the lists                                                        |
+| `clean/faces.ts`                       | `ringFaces` cuts the ring at the lips' stations too, and leaves out what lies over a mouth                                                                                                                                     |
+| `clean/mesh.ts`                        | `netsOf` samples every shared edge once, and gives both faces the same points. Today it does that for one seam to a panel; a strip has four edges, and the cut has one long edge against many short ones                       |
+| `clean/section.ts`, `clean/drawing.ts` | A cut across walks from face to face, and marks the lips. The paper templates get the lips                                                                                                                                     |
+| `clean/measure.ts`, `clean/folds.ts`   | Go through the list of faces                                                                                                                                                                                                   |
+| `store/curves/channel-edits.ts`, new   | Put in a set, take it out, move one of the four points, the count, the depth                                                                                                                                                   |
+| `apps/web/src/curves/`                 | The pick list, the four points on the small outline beside the cut, the dots on the section                                                                                                                                    |
+
+**On screen.** Three steps, over the one record. First a list: _none, four, six, eight_. Then the set on the small outline: four points to pull, one slider for the depth, and where the set starts and is fully deep. Under Fine tune: the shape across, how wide a wall is, the flat between two channels, and the depth as a curve.
+
+## 10. Export
+
+Every face is a whole four-sided surface, nothing is trimmed, and together they are one closed skin. A STEP file gets them as they are.
+
+| Set              | Strips of the bottom | Pieces of rail over channels |
+| ---------------- | -------------------- | ---------------------------- |
+| Four, arcs       | 9                    | 4                            |
+| Four, wedges     | 13                   | 8                            |
+| Six, wedges      | 19                   | 12                           |
+| Six, flat floors | 25                   | 18                           |
+
+With n channels a side, each of k faces across (arc 1, wedge 2, flat floor 3), that is `1 + 2n(k + 1)` strips and `2nk` pieces over them. The rest of the rail is cut into as many pieces as there are flats and bands between.
+
+**Corners that lie on the middle of an edge.** The strips' corners lie along the one edge of the front part, and the lips' ends along the foot of the ring. A closed skin allows that: the long edge is listed as several short ones, and each of those is used by exactly two faces, once each way. `makeBrep` in `packages/geom` takes a face with any number of edges along a side, and a shell like this one was read by OpenCascade as one valid solid (8 faces, 18 edges, 12 corners; `convert-channel-exit.md`, M).
+
+The mesh for STL and for the screen is closed for the same reason: every shared edge is sampled once.
+
+## 11. What a step of a drag costs
+
+Estimated from `core-design.md` 3.4 (A). Four wedges, one half worked out, the other mirrored.
+
+| Work                       | From                                                                                                         | ms         |
+| -------------------------- | ------------------------------------------------------------------------------------------------------------ | ---------- |
+| The strips' heights        | About as many exact heights as today's bottom, which takes up to 3                                           | 1 to 3     |
+| The rail over the channels | 4 pieces a side, about 12 stations each, a section and a root each. The ring's 60 to 85 sections take 1 to 2 | 1 to 2     |
+| The triangles              | About 25 small faces beside three large ones, whose triangles take 2 to 4                                    | 1 to 2     |
+| **More on a step**         |                                                                                                              | **3 to 7** |
+
+- **Dragging a channel** leaves the ring, the deck and the front of the bottom as they were, so such a step is about 6 to 12 at the median: like a rail's or a line's today.
+- **Dragging the outline** does all of today's work and this on top. That drag misses the owner's mark today (33 to 39 at the 99th percentile, the mark is 30) and will miss it by more. The way to win it back is the waiting described in 3.4 there, not a coarser channel.
+
+## 12. The first test: can it be wrong?
+
+**The outer band's plan**, before any height is worked out. It is the one face whose shape is not ruled out from folding by the argument of 4.2, it is a sharp wedge on every board with a rail exit, and a face like it folded at 15 degrees in the older engine.
+
+- **What:** a script that takes the exact outlines of the six starting boards with the eight tails, sets of four, six and eight, lines parallel and turned in, and works out the band's plan alone, corner included.
+- **Pass mark:** the Jacobian of the plan has one sign at every place of a grid of 60 by 60 on every band, but for the one point at each corner of 180 degrees, down to the smallest angle that occurs. If it fails only below some angle, that angle is the least allowed and becomes a refusal in 8.
+- **If it fails at angles boards have:** the band needs another shape and the note comes back before any code.
+
+Then, still as throwaway code, **one mouth** on the Shortboard's tail, an arc and a wedge, 5 mm and half an inch: the piece within 0.001 of the exact rail at places between its stations, its sides' joins within 0.05 degrees, at no more than about 16 stations. Then the closed skin of one whole tail: every shared edge number for number, and the volume against the closed form of a plank with a groove cut off its end.
+
+## 13. What real boards have
+
+- "Wedge shaped grooves sanded into the last 24 inches of the tail, usually 5-10 millimetres deep", two to ten of them ([Swellnet](https://swellnet.com/news/design-outline/2015/04/23/channel-revival-modern-takes-classic-design), excerpt). `feature-presets.md` 6 has four to eight, up to half an inch deep, over the last two feet.
+- They end at the tail's edge, or each at a wing: "exiting the rail at a flyer" ([Swellnet](https://www.swellnet.com/news/design-outline/2016/08/22/tricky-history-channel-bottom), excerpt). A museum board of 1979 has three, straight, parallel to the stringer, from behind the wide point to the wings; the maker's earlier ones had six or eight, parallel to the rails ([surfresearch.com.au](https://surfresearch.com.au/00000064.html)).
+- Some shapers turn them in to run with the fins ([Swaylocks](https://forum.swaylocks.com/t/shaping-a-six-channel/21852), excerpt). The same thread guides the block along tape on the channel's **outer** edge.
+- "Clinker" channels step like the planks of a boat ([surfresearch.com.au](https://surfresearch.com.au/agc.html), excerpt): wedges with no flat between, `land` 0.
+- Edges run from "very soft" to "very sharp and steep" ([a reader](https://www.swellnet.com/comment/899748), excerpt).
+- Nobody gives a width or a spacing. Ours: 2.4 wide and 0.8 apart for four, 2 and 0.8 for six (O, from `feature-presets.md` 6).
+
+**The pick list (P).** Wedge, the steep wall on the rail's side (O: the sources say wedge, and only the tape points to a side), wall 0.2, 5 mm deep, starting at 0.35 of the length and fully deep from 0.2 back, off the tail at full depth; lines turned in so that the outermost leaves inside the tail's corners.
+
+## 14. What was weighed
+
+**What a channel does to the rail.**
+
+|                      | The floor cuts the rail (this note)                             | The rail is carried up by the floor                                                              |
+| -------------------- | --------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| From behind          | Crisp grooves in the lower rail, the rail above them as without | The whole edge of the tail steps up over each channel, the widest line by about 65% of the depth |
+| Lips                 | End at the board's edge                                         | Run on up the rail as creases, over the widest line to the deck                                  |
+| How it is worked out | One root at each station, and the piece laid out again          | Nothing new: the section stands on a higher bottom, as with a concave                            |
+| Deck and outline     | Untouched                                                       | The widest line and the deck's edge ride up and down                                             |
+| Can fail             | A soft edge, or a wall steeper than the rail's                  | Creases across the rail, so it is cut at every lip up to the deck                                |
+
+The first is what the owner asked for ("deep, sharp cuts out of the tail").
+
+**Where the grooves leave at a slant.**
+
+|                  | One section at each station of the ring (this note)     | The channel's own upright planes carried up the rail                                                     |
+| ---------------- | ------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| Sides of a piece | The ring's own columns, so flats are exact pieces of it | New curves across the ring: the flats, and a piece at each end of the set, have to be laid out again too |
+| Walls            | No steeper than the rail's edge (6)                     | Any, upright ones too                                                                                    |
+| Work             | One section for a station: about 12 a piece             | One for every crossing: about 12 times as many                                                           |
+| Soft edges       | No                                                      | No: the mouth leaves the foot along the lip                                                              |
+
+The first is recommended. What it refuses is half an inch deep, with steep inner walls, through the rail in front of a squash's corner. If shapers ask for that, the second can be added for those pieces alone.
+
+### 14.1 The older notes
+
+They worked on an engine whose bottom was solved together with its rail.
+
+| Finding                                                                                                               | Now                                                                                         |
+| --------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
+| A lip inside a smooth face ripples (`convert-channel-patch.md`)                                                       | Holds. It is why every lip is an edge                                                       |
+| A slanting lip folds the bottom's one plan at 15 degrees, 1.45 before it reaches the foot (`convert-channel-exit.md`) | Holds for a lip that is a line of the one panel. A strip of its own does not have that plan |
+| Straight on, and a crisp cut (its decisions 1, 3 and 9)                                                               | Hold: they are the owner's                                                                  |
+| Corners in the middle of an edge are allowed, and OpenCascade reads the solid                                         | Holds (10)                                                                                  |
+| OpenCascade's own volume of such a solid is not exact enough to compare with                                          | Holds: compare volumes by the mesh or by our own quadrature                                 |
+| A lip was off by twice the limit, because the line had been fitted                                                    | Gone. Lines and floors go through exact values                                              |
+| The ring needs windows that carry the groove, and skewed columns                                                      | Gone: the piece over a channel is the exact rail, shorter                                   |
+| The bottom's corner has to move in front of a rail exit                                                               | Only the outer band has a corner there (4.3)                                                |
+| Creases on the seam are not built                                                                                     | Built, as the hard edge                                                                     |
+| Its test boards' tucks of 0.05 and less                                                                               | Gone. A hard tail now has a tuck of about 0.2 and leaves the bottom at 49 to 75 degrees (M) |
+
+## 15. Questions for the owner
+
+The open points 2 and 4 to 8 of `convert-channel-exit.md` 9, as questions about boards. The first choice is the one recommended.
+
+1. **When the outermost channel does not fit through the tail, may it run out through the side of the board?** (its point 2)
+   - **Yes, it runs straight on and cuts the rail**, a long slanting notch in the lower rail in front of the tail's corner or round the side of a round tail. Why: it is what you asked for, "all the way to the outline", and round tails and pins cannot have it otherwise.
+   - No: the app turns the lines in until all of them leave through the tail.
+   - It fades out before it reaches the rail.
+
+   The pick list starts with the lines turned in, whichever you choose. _For the engine the point is settled: nothing has to be moved for it._
+
+2. **How sharp is the corner where a channel leaves the board?** (its point 4)
+   - **As cut: a crisp corner all round the groove's end.** Why: it is a cut, and sanding it over is a finish for the whole board later.
+   - As hard as the rail's own edge there, so a softer tail gets softer ends.
+   - A small radius that you set.
+
+   _Made unnecessary: the cut makes its own corner, whatever the rail's edge does beside it._
+
+3. **May a channel still be getting deeper where it leaves the tail?** (its point 5)
+   - **Yes, its depth is a curve right to the end of the board**, and the groove is as deep there as the curve says. Why: nothing in this design needs it level.
+   - No, it runs level over the last centimetres.
+
+   _Made unnecessary._
+
+4. **How much foam must be left above a channel where it cuts through the edge of the tail?** (its point 6)
+   - **3 mm, as everywhere, and the 12 mm warning only away from the rails, as for a concave.** Why: a tail is 14 to 18 mm thick at its edge, so a 12 mm warning there would show on every board with channels.
+   - The same, and the warning at the edge too.
+   - More than 3 mm at the edge, for example 6. It would refuse half an inch on most tails.
+
+   _Settled by your 12 and 3 mm, but for where the warning shows._
+
+5. **When a set cannot be cut, what should the app do?** (its point 7)
+   - **Keep the last good board and say in one sentence what to change**, as everywhere else. Why: a set that changes by itself is not the one you drew.
+   - Change the set to the nearest one that fits, and say so.
+
+   _Mostly made unnecessary: of the seven cases only the nose is left, and a steep wall or a soft edge at a slanting exit is new (8)._
+
+6. **Which board do you want to try first?** (its point 8, which was the order of our proofs)
+   - **A squash with four channels out of the tail.** Why: it is the usual board, and every wall works there.
+   - A round tail or a pin, where they leave through the side.
+   - A fish, where they leave through the notch.
+
+   _The order of the proofs needs no answer: 12 says what comes first._
+
+New, from this note: is the steep wall of a wedge on the rail's side (as here) or on the stringer's?
