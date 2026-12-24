@@ -30,10 +30,6 @@ import type { CutView } from './use-curves-surface';
 /** The part a drawing of a cut is there to shape. */
 export type CutPart = 'deck' | 'rail' | 'bottom';
 
-/** Heights under the board are drawn this many times too big: 3 mm of hollow would not show on half a metre of board. */
-export const TALL = 10;
-const tallOf = (part: CutPart): number => (part === 'bottom' ? TALL : 1);
-
 /** The cut stays this far from the board's ends, cm: at the end itself there is nothing to see. */
 const INSIDE = 1;
 
@@ -76,7 +72,7 @@ export function cutPoints(cut: CutView, part: CutPart): readonly CutPoint[] {
     const [lines, up, end] =
       part === 'deck'
         ? [board.deckLines, [thick, -thick] as const, rail.deckEnd]
-        : [board.bottomLines, [0, TALL] as const, 0];
+        : [board.bottomLines, [0, 1] as const, 0];
     const [inner, outer] = [line[2 * end]!, line[2 * rail.widest]!];
     return lines.flatMap(({ share }, k) => {
       const out = share * width;
@@ -145,28 +141,8 @@ export function pointNote({ board }: CutView, { of, at }: CutPoint, units: Lengt
 /** The rail is seen through a window as high as this share of the board's thickness, from so far in to so far out, cm. */
 const RAIL_WINDOW = { high: 0.85, in: 12, out: 1 } as const;
 
-/** How far over and under the rocker the underside is seen at the least, cm, and by what steps it is seen further. */
-const UNDER = { over: 1, under: 0.15, step: 0.5 } as const;
-
-/** The underside from rail to rail, as high as its contours can take it together: one size wherever the board is cut. */
-function underBounds(board: CurvesBoard): Bounds {
-  const { bottomLines, contours = [] } = board;
-  const own = bottomLines.flatMap((l) => l.points.map((p) => p[1]));
-  const cut = contours.reduce((sum, c) => sum + Math.max(...c.depth.map((p) => p[1])), 0);
-  const reach = (least: number, cm: number): number =>
-    TALL * Math.max(least, Math.ceil(cm / UNDER.step) * UNDER.step);
-  const half = boardWidth(board, READER) / 2;
-  return {
-    minX: -half,
-    maxX: half,
-    minY: -reach(UNDER.under, -Math.min(...own)),
-    maxY: reach(UNDER.over, cut + Math.max(...own)),
-  };
-}
-
 /** What a drawing shows when it is fitted: the whole board, or the rail there. Either is one size wherever the cut is. */
 export function cutBounds(cut: CutView, part: CutPart): Bounds {
-  if (part === 'bottom') return underBounds(cut.board);
   const { board, line, rail } = cut;
   const { length, rocker, deck } = board;
   const [low, high] = [readCurve(rocker, length), readCurve(deck, length)];
@@ -186,22 +162,29 @@ export function cutBounds(cut: CutView, part: CutPart): Bounds {
   return { minX: -half, maxX: half, minY: 0, maxY: thickest };
 }
 
-/** What the drawing is fitted for: the rail is somewhere else in every cut, and a deeper bottom takes more room. */
-export function cutFrame(cut: CutView, part: CutPart): number {
-  if (part === 'rail') return cut.at;
-  if (part === 'deck') return 0;
-  const { minY, maxY } = underBounds(cut.board);
-  return maxY - minY;
-}
+/** What the drawing is fitted for: the rail is somewhere else in every cut. */
+export const cutFrame = (cut: CutView, part: CutPart): number => (part === 'rail' ? cut.at : 0);
 
-/** The bottom's own shape at the cut, without its contours: as many points of its half as there are out to the rail. */
-function baseOf({ board, at, line, width, rail }: CutView): readonly (readonly [number, number])[] {
-  if (!rail || !board.contours) return [];
+/** Less than this between the bottom's own shape and its contours is none, cm. */
+const SEEN = 0.005;
+
+/** What the contours change at the cut: the bottom's own shape there, out to the rail, and where they are furthest from it. */
+export function hollowAt({ board, at, line, width, rail }: CutView): {
+  readonly own: readonly (readonly [out: number, up: number])[];
+  /** Its point of the cut, and how deep it is there, cm. */
+  readonly most: readonly [i: number, depth: number];
+} | null {
+  if (!rail || !board.contours) return null;
   const added = readContours(board);
-  return Array.from({ length: rail.bottomEdge + 1 }, (_, i) => {
-    const [y, z] = [line[2 * i]!, line[2 * i + 1]!];
-    return [y, z - added(at * board.length, y / width)] as const;
-  });
+  const depths = Array.from({ length: rail.bottomEdge + 1 }, (_, i) =>
+    added(at * board.length, line[2 * i]! / width),
+  );
+  const i = depths.reduce((best, d, k) => (Math.abs(d) > Math.abs(depths[best]!) ? k : best), 0);
+  if (Math.abs(depths[i]!) < SEEN) return null;
+  return {
+    own: depths.map((d, k) => [line[2 * k]!, line[2 * k + 1]! - d] as const),
+    most: [i, Math.abs(depths[i]!)],
+  };
 }
 
 export interface CutScene {
@@ -219,13 +202,18 @@ export interface CutScene {
   readonly ghost?: CutView | null | undefined;
 }
 
+/** Where the depth of a hollow is written: under both of its lines. */
+const under = (a: ScreenPoint, b: ScreenPoint): ScreenPoint => ({
+  x: a.x,
+  y: Math.max(a.y, b.y) + 20,
+});
+
 export function drawCut(ctx: CanvasRenderingContext2D, s: CutScene): void {
   const { cut, part, points, vp, width, height, chosen, units, editable, ghost } = s;
   const { board, rail } = cut;
   drawPaper(ctx, vp, width, height);
-  const up = tallOf(part);
   const on = (foot: number, sign: 1 | -1, y: number, z: number): ScreenPoint =>
-    worldToScreen(vp, { x: sign * y, y: up * (z - foot) });
+    worldToScreen(vp, { x: sign * y, y: z - foot });
   // both halves of a cut, each board's rocker at the same height
   const halves = (of: CutView): [ScreenPoint[], ScreenPoint[]] => {
     const foot = footOf(of);
@@ -253,14 +241,28 @@ export function drawCut(ctx: CanvasRenderingContext2D, s: CutScene): void {
     ctx.lineWidth = wide;
     ctx.stroke();
   };
-  if (part === 'bottom') {
-    const own = baseOf(cut);
-    for (const sign of [1, -1] as const)
-      stroke(
-        own.map(([y, z]) => on(footOf(cut), sign, y, z)),
-        INK.base,
-        1.25,
-      );
+  const hollow = part === 'bottom' ? hollowAt(cut) : null;
+  if (hollow) {
+    const { own, most } = hollow;
+    for (const [sign, half] of [
+      [1, side],
+      [-1, mirror],
+    ] as const) {
+      const flat = own.map(([y, z]) => on(footOf(cut), sign, y, z));
+      ctx.beginPath();
+      trace(ctx, [...flat, ...half.slice(0, own.length).reverse()]);
+      ctx.fillStyle = INK.hollow;
+      ctx.fill();
+      stroke(flat, INK.base, 1);
+    }
+    const [i, depth] = most;
+    drawNote(
+      ctx,
+      fmtLen(depth, units),
+      under(on(footOf(cut), 1, ...own[i]!), side[i]!),
+      width,
+      INK.line,
+    );
   }
   stroke(mirror, INK.second, 2);
   stroke(side, INK.second, 2);
@@ -271,7 +273,8 @@ export function drawCut(ctx: CanvasRenderingContext2D, s: CutScene): void {
       rail: [rail.bottomEdge, rail.deckEdge] as const,
       bottom: [0, rail.bottomEdge] as const,
     }[part];
-    stroke(side.slice(from, to + 1), INK.line, 3);
+    // thinner where it runs beside another line, a few mm off
+    stroke(side.slice(from, to + 1), INK.line, hollow ? 1.5 : 3);
   }
   if (!editable) return;
   for (const point of points) {

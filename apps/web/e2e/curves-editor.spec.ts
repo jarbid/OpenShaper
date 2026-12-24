@@ -213,7 +213,7 @@ test.describe('the editors of the new engine', () => {
     await expect.poll(async () => (await board.screenshot()).equals(deck)).toBe(false);
     await page.getByTestId('curves-bottom-single').click();
     await expect(numbers(page)).toContainText(/Thinnest foam\d\d\.\d mm/);
-    await expect(page.getByTestId('cut-size')).toContainText('61.9 mm thick. Heights are drawn 10');
+    await expect(page.getByTestId('cut-size')).toHaveText(/mm wide, 61\.9 mm thick$/);
 
     const card = page.getByTestId('curves-contour-0');
     const handle = page.getByTestId('contour-tail');

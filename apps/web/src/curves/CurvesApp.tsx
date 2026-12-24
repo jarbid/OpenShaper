@@ -59,7 +59,6 @@ import {
   placeOf,
   removePoint,
   samePoint,
-  stepOn,
   type BoardPoint,
 } from './board-points';
 import { createDesk } from './board-desk';
@@ -539,7 +538,7 @@ export function CurvesApp({ spawn = spawnCurvesWorker }: CurvesAppProps) {
         if (editing && !nudging) return;
         if (!nudging) beginEdit();
         nudging = true;
-        const by = stepOn(chosen, nudgeStep(units, e.shiftKey));
+        const by = nudgeStep(units, e.shiftKey);
         const { x, y } = placeOf(board, chosen);
         movePoint(store.getState(), chosen, x + arrow[0] * by, y + arrow[1] * by);
         return;
@@ -797,9 +796,10 @@ export function CurvesApp({ spawn = spawnCurvesWorker }: CurvesAppProps) {
                     onLimits={changeLimits}
                   />
                   <p className="text-xs text-muted-foreground">
-                    The drawing is the underside cut across at the orange line, its heights drawn
-                    ten times too big. The blue band on the small outline is the concave or vee you
-                    are on: pull its two handles to move its ends, or one of them off the tail.
+                    The drawing is the board cut across at the orange line, in its true shape. What
+                    the concaves and vees change is filled in, and measured where it is most. The
+                    blue band on the small outline is the one you are on: pull its two handles to
+                    move its ends, or one of them off the tail.
                   </p>
                 </>
               ) : step === 'rails' ? (
