@@ -111,6 +111,9 @@ export function RigExposure({ preset }: { preset: LightingPreset }) {
   useLayoutEffect(() => {
     gl.toneMappingExposure = STUDIO_RIGS[preset].exposure;
     invalidate();
+    return () => {
+      gl.toneMappingExposure = 1;
+    };
   }, [gl, invalidate, preset]);
   return null;
 }

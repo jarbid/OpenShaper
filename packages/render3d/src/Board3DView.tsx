@@ -16,12 +16,10 @@ import {
 } from 'react';
 import {
   ACESFilmicToneMapping,
-  CanvasTexture,
   BufferGeometry,
   DoubleSide,
   OrthographicCamera,
   Quaternion,
-  SRGBColorSpace,
   Vector3,
 } from 'three';
 import type { StoreApi } from 'zustand/vanilla';
@@ -73,7 +71,7 @@ import { BakedContactShadow, ShadowRefresh, contactShadowSize } from './ShadowTo
 import { StudioDirectLights, StudioEnvironment, RigExposure } from './StudioLights';
 import { SurfaceMaterial } from './SurfaceMaterial';
 import { STUDIO_RIGS, backdropCss, type LightingPreset } from './studio-presets';
-import { paintMatcap } from './matcap';
+import { useMatcap } from './use-matcap';
 import type { MaterialPreset, PhysicalPreset } from './surface-presets';
 import { useBoardOffset } from './use-board-offset';
 import { useSettled } from './use-settled';
@@ -629,14 +627,7 @@ function BoardMesh({
 
   const analysisMaterial = useScreenSpaceMaterial(screenSpace);
 
-  // The matcap sphere is painted once, lazily, the first time the finish is chosen.
-  const matcapTexture = useMemo(() => {
-    if (material !== 'matcap' || typeof document === 'undefined') return null;
-    const t = new CanvasTexture(paintMatcap());
-    t.colorSpace = SRGBColorSpace;
-    return t;
-  }, [material]);
-  useEffect(() => () => matcapTexture?.dispose(), [matcapTexture]);
+  const matcapTexture = useMatcap(material === 'matcap');
 
   // The surface on screen: the external one when there is one, else the classic hull.
   const skin = surfaceGeo ?? geometry;

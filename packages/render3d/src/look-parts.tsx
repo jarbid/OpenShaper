@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-/** What a look is made of: the room and its lights, the board's finish, and the looks painted straight from its normals. */
+/** The looks that are not a finish: the lights they are drawn under, and those painted straight from the normals. */
 import { useEffect, useMemo } from 'react';
 import { DoubleSide, ShaderMaterial } from 'three';
 
@@ -117,42 +117,6 @@ export function Lights({ preset, span }: { preset: LightingPreset; span: number 
   );
 }
 
-/** Standard material for a surface preset. */
-export function SurfaceMaterial({
-  preset,
-  color,
-  wireframe,
-}: {
-  preset: MaterialPreset;
-  color: string;
-  wireframe: boolean;
-}) {
-  if (preset === 'gloss') {
-    return (
-      <meshPhysicalMaterial
-        color={color}
-        roughness={0.15}
-        metalness={0.0}
-        clearcoat={1.0}
-        clearcoatRoughness={0.12}
-        side={DoubleSide}
-        wireframe={wireframe}
-      />
-    );
-  }
-  // foam = matte off-white-ish high roughness; matte = mid roughness.
-  return (
-    <meshStandardMaterial
-      color={color}
-      roughness={preset === 'foam' ? 0.95 : 0.7}
-      metalness={0.0}
-      side={DoubleSide}
-      wireframe={wireframe}
-    />
-  );
-}
-
-/** The material that paints a surface by `mode`, or null for none. */
 export function useScreenSpaceMaterial(mode: ScreenSpaceMode | null): ShaderMaterial | null {
   const material = useMemo(() => {
     if (!mode) return null;
