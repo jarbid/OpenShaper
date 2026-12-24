@@ -101,7 +101,7 @@ function station(): { at: number; of: number } {
     return { at: Number(found[1]), of: Number(found[2]) };
   }
   const [at, of] = screen
-    .getByText(/^\d+\/\d+$/)
+    .getByText(/^\d+\/\d+$/, { selector: 'span' })
     .textContent!.split('/')
     .map(Number);
   return { at: at!, of: of! };

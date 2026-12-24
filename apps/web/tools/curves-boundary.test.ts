@@ -61,6 +61,8 @@ const SHARED = [
   'packages/export/src/pdf-core.ts',
   'packages/render2d/src/viewport.ts',
   'packages/render3d/src/CurvatureSurface.tsx',
+  'packages/render3d/src/studio-presets.ts',
+  'packages/render3d/src/surface-presets.ts',
   'packages/render3d/src/FinBodies.tsx',
   'packages/render3d/src/PatchSurface.tsx',
   'packages/render3d/src/SurfaceView.tsx',

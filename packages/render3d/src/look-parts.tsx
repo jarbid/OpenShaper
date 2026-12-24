@@ -3,16 +3,17 @@
 import { useEffect, useMemo } from 'react';
 import { DoubleSide, ShaderMaterial } from 'three';
 
-/** Lighting rig. `shaping-bay` mimics a shaper's side-lit room (raking rail shadows). */
-export type LightingPreset = 'studio' | 'shaping-bay' | 'neutral';
-/** Surface material look. */
-export type MaterialPreset = 'foam' | 'gloss' | 'matte';
+import type { LightingPreset } from './studio-presets';
+import type { MaterialPreset } from './surface-presets';
+
+export type { LightingPreset, MaterialPreset };
 
 /** Background color per lighting preset (dark room makes side-lit rails pop). */
 export const BACKGROUND: Record<LightingPreset, string> = {
   studio: '#0A1424',
   'shaping-bay': '#06101A',
   neutral: '#14233A',
+  outdoor: '#0A1424',
 };
 
 // --- screen-space analysis shader (zebra / normal change / slope) ---------

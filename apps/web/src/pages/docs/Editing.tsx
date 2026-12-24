@@ -235,13 +235,13 @@ export default function DocsEditing() {
           <em>Shaping</em> holds Patches. <em>Surface</em> holds the analysis modes described under{' '}
           <a href="#analysis">Surface analysis in 3D</a>: Zebra, Mean curvature, Gaussian curvature,
           Rail radius, Normal change (approx.), Slope and Deviation from ghost, with the deviation
-          band beside the button while it is chosen. <em>Realistic</em> holds Glassed gloss, Raw
-          foam and Matte, and under them the <em>Light</em> (Studio, Shaping bay or Neutral) and the
-          Board colour. The light and the colour are settings of their own: they light the realistic
-          looks and Patches, choosing either leaves the look as it is, and a surface analysis is
-          painted in its own colours. A look that cannot be drawn stays in the list, disabled, with
-          the reason beside it: the three exact curvature modes on a concave tail, Deviation from
-          ghost with no ghost loaded.
+          band beside the button while it is chosen. <em>Realistic</em> holds Gloss polish, Sanded
+          PU, Raw foam, Timber (HWS), Clay and Matcap, and under them the <em>Light</em> (Studio,
+          Shaping bay, Studio soft or Sunset) and the Board colour. The light and the colour are
+          settings of their own: they light the realistic looks and Patches, choosing either leaves
+          the look as it is, and a surface analysis is painted in its own colours. A look that
+          cannot be drawn stays in the list, disabled, with the reason beside it: the three exact
+          curvature modes on a concave tail, Deviation from ghost with no ghost loaded.
         </p>
         <p>
           <strong>Show</strong> holds what is drawn over the look. The <em>Guides</em> are the{' '}
@@ -955,7 +955,9 @@ export default function DocsEditing() {
           <Term name="Sections">
             A red ring around the board at every cross-section, with the station you are currently
             editing drawn in cyan. Useful for judging whether your stations are spaced sensibly, and
-            for seeing which one a change belongs to.
+            for seeing which one a change belongs to. The active ring also shows through the hull as
+            a faint ghost, with a translucent cutting plane at the station. Turn on{' '}
+            <strong>Dims</strong> to label its width and thickness in your display unit.
           </Term>
           <Term name="Apex">
             A dashed green line down each rail through the rail apex: the widest point of every
@@ -967,6 +969,14 @@ export default function DocsEditing() {
             height, see <Link to="/docs/specs#overlays">Analysis overlays</Link>).
           </Term>
         </Terms>
+        <p>
+          The lighting menu offers Studio, Shaping bay (long tubes down the blank, so bumps and flat
+          spots show as kinks in the reflection), Studio soft and Sunset. All of them are built in
+          the browser, so the 3D view works offline. The material menu adds sanded, cedar/paulownia,
+          carbon-rail and clay finishes. <strong>Sight nose</strong>, <strong>Sight tail</strong>,{' '}
+          <strong>Station</strong> and <strong>3/4</strong> fly the camera to a shaper's-eye view;
+          the view cube eases the same way. The selected fin gets a cyan outline.
+        </p>
         <p>
           The lines are computed from the same surface the mesh is built from, so they sit on the
           board rather than floating near it. All three toggles are remembered between sessions,

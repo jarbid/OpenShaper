@@ -11,9 +11,19 @@ import {
   useState,
   useSyncExternalStore,
   type ComponentRef,
+  type MutableRefObject,
   type ReactNode,
 } from 'react';
-import { BufferGeometry, DoubleSide, OrthographicCamera, Quaternion, Vector3 } from 'three';
+import {
+  ACESFilmicToneMapping,
+  CanvasTexture,
+  BufferGeometry,
+  DoubleSide,
+  OrthographicCamera,
+  Quaternion,
+  SRGBColorSpace,
+  Vector3,
+} from 'three';
 import type { StoreApi } from 'zustand/vanilla';
 import {
   ANALYSIS_OFF,
@@ -57,17 +67,18 @@ import {
   type BoxSize,
   type DefaultView,
 } from './view-framing';
+import { CameraRig, type CameraCommand, type FlyTo } from './CameraRig';
 import { Fins3D } from './Fins3D';
+import { BakedContactShadow, ShadowRefresh, contactShadowSize } from './ShadowTools';
+import { StudioDirectLights, StudioEnvironment, RigExposure } from './StudioLights';
+import { SurfaceMaterial } from './SurfaceMaterial';
+import { STUDIO_RIGS, backdropCss, type LightingPreset } from './studio-presets';
+import { paintMatcap } from './matcap';
+import type { MaterialPreset, PhysicalPreset } from './surface-presets';
+import { useBoardOffset } from './use-board-offset';
+import { useSettled } from './use-settled';
 import { Guides3D } from './Guides3D';
-import {
-  BACKGROUND,
-  Lights,
-  SurfaceMaterial,
-  useScreenSpaceMaterial,
-  type LightingPreset,
-  type MaterialPreset,
-  type ScreenSpaceMode,
-} from './look-parts';
+import { useScreenSpaceMaterial, type ScreenSpaceMode } from './look-parts';
 import { PatchSurface } from './PatchSurface';
 import type { PatchPick, PatchSelection, RailZones } from './patches';
 import { RefPoints3D } from './RefPoints3D';
@@ -80,11 +91,15 @@ import {
 
 /** How the board surface is drawn. */
 export type Board3DMode = 'shaded' | 'wireframe' | 'shaded-wire' | 'normals';
+export type { LightingPreset, MaterialPreset };
 /** Orbit pose: camera position and look-at target, world cm. */
 export interface CameraPose {
   position: [number, number, number];
   target: [number, number, number];
 }
+
+export type { CameraCommand } from './CameraRig';
+export type { CameraPresetId } from './camera-presets';
 
 export interface Board3DViewProps {
   store: StoreApi<BoardState>;
@@ -161,6 +176,10 @@ export interface Board3DViewProps {
   showApex?: boolean;
   /** Board-length position of the active cross-section, drawn in cyan. */
   activeSectionX?: number | null;
+  /** Draw the fins (defaults to true). */
+  showFins?: boolean;
+  /** Fly the camera to a preset; a new `id` re-runs the same preset. */
+  cameraCommand?: CameraCommand | null;
   /** Draw the board's reference points on the hull (defaults to false). */
   showRefPoints?: boolean;
   /** Gap (cm) reference points are judged against, for their colour; omitted = plain. */
@@ -185,6 +204,7 @@ const BOARD_COLOR = '#E8EEF5';
 
 /** The Patches look's zones when the app gives none: one stable object, so it never re-triggers an effect. */
 const NO_ZONES: RailZones = { plus: [], minus: [] };
+const COARSE_POINTER = typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches;
 
 /** Gizmo placement, shared by the view cube and the flip button stacked above it. */
 const GIZMO_MARGIN = 56;
@@ -388,7 +408,13 @@ function ObjectCenteredNavigation({
  * through R3F context (and so still re-render it). Without this, every board edit
  * re-rendered the view cube's 20 hit areas through a fresh `snapToView`.
  */
-const BoardGizmo = memo(function BoardGizmo({ lineColor }: { lineColor: string }) {
+const BoardGizmo = memo(function BoardGizmo({
+  lineColor,
+  flyRef,
+}: {
+  lineColor: string;
+  flyRef: MutableRefObject<FlyTo | null>;
+}) {
   const { camera, controls, invalidate } = useThree();
   const fallbackTarget = useMemo(() => new Vector3(), []);
 
@@ -407,8 +433,15 @@ const BoardGizmo = memo(function BoardGizmo({ lineColor }: { lineColor: string }
     if (!direction?.lengthSq()) return null;
     direction.normalize();
 
+    const up = upForViewDirection(direction);
+    const fly = flyRef.current;
+    if (fly) {
+      // Eased flight (CameraRig); the final pose is the same as the old instant snap.
+      fly([direction.x, direction.y, direction.z], up);
+      return null;
+    }
     camera.position.copy(target).addScaledVector(direction, radius);
-    camera.up.set(...upForViewDirection(direction));
+    camera.up.set(...up);
     camera.lookAt(target);
     orbit?.update();
     invalidate();
@@ -518,6 +551,7 @@ function BoardMesh({
   patchSelection,
   onPatchPick,
   targetFaceSize,
+  lighting,
 }: {
   /** Null for a surface with no classic board behind it. */
   board: BezierBoard | null;
@@ -534,6 +568,7 @@ function BoardMesh({
   patchSelection: PatchSelection | null;
   onPatchPick: ((pick: PatchPick | null) => void) | undefined;
   targetFaceSize: number;
+  lighting: LightingPreset;
 }) {
   // Tessellation runs in a worker; while a new mesh computes we keep showing the
   // previous geometry so dragging control points stays smooth. A superseded board's
@@ -594,6 +629,23 @@ function BoardMesh({
 
   const analysisMaterial = useScreenSpaceMaterial(screenSpace);
 
+  // The matcap sphere is painted once, lazily, the first time the finish is chosen.
+  const matcapTexture = useMemo(() => {
+    if (material !== 'matcap' || typeof document === 'undefined') return null;
+    const t = new CanvasTexture(paintMatcap());
+    t.colorSpace = SRGBColorSpace;
+    return t;
+  }, [material]);
+  useEffect(() => () => matcapTexture?.dispose(), [matcapTexture]);
+
+  // The surface on screen: the external one when there is one, else the classic hull.
+  const skin = surfaceGeo ?? geometry;
+  // The baked contact shadow is rebuilt only once the hull has settled: it allocates
+  // two render targets, which a control-point drag must not do on every move.
+  const settledSkin = useSettled(skin, 250);
+
+  // A computed analysis that is ready brings its own mesh and stands in for the surface.
+  let instead: ReactNode = null;
   // The deviation map, on its own mesh: it needs no hull, and may be a step behind
   // the board during an edit (see `deviationStatus`). It is placed like the hull, so
   // it stays registered with the fins and guides (`deviationCenter`).
@@ -603,52 +655,46 @@ function BoardMesh({
     deviation &&
     'mesh' in deviation
   ) {
-    return (
+    instead = (
       <DeviationSurface
         mesh={deviation.mesh}
         band={status.band}
         center={deviationCenter(hull, deviation.mesh)}
       />
     );
-  }
-
-  // The external surface's deviation from the classic one: its own mesh, placed by the
-  // classic hull's centre like the ghost deviation.
-  if (
+  } else if (
+    // The external surface's deviation from the classic one: its own mesh, placed by the
+    // classic hull's centre like the ghost deviation.
     status.state === 'ready' &&
     status.mode === 'nurbs-deviation' &&
     surface &&
     surface.deviation
   ) {
-    return (
+    instead = (
       <DeviationSurface
         mesh={surface.deviation}
         band={status.band}
         center={surfaceCenter(hull, surface, surface.deviation)}
       />
     );
-  }
-
-  // The exact analysis of an external surface: its curvature came with it.
-  if (
+  } else if (
+    // The exact analysis of an external surface: its curvature came with it.
     surface &&
     status.state === 'ready' &&
     status.mode !== 'ghost-deviation' &&
     status.mode !== 'nurbs-deviation'
   ) {
     const [cx, cy, cz] = surfaceCenter(hull, surface, surface.curvature);
-    return (
+    instead = (
       <group position={[-cx, -cy, -cz]}>
         <CurvatureSurface mesh={surface.curvature} mode={status.mode} />
         <SurfaceMarks marks={surface.marks} />
       </group>
     );
-  }
-
-  // The exact analysis, once it is for this board. It is its own mesh, so it does
-  // not wait for the hull (`curvatureCenter` places it): what the legend reports as
-  // ready is what is drawn.
-  if (
+  } else if (
+    // The exact analysis, once it is for this board. It is its own mesh, so it does
+    // not wait for the hull (`curvatureCenter` places it): what the legend reports as
+    // ready is what is drawn.
     status.state === 'ready' &&
     status.mode !== 'ghost-deviation' &&
     status.mode !== 'nurbs-deviation' &&
@@ -658,64 +704,87 @@ function BoardMesh({
     curvature.board === board
   ) {
     const [cx, cy, cz] = curvatureCenter(hull, board, curvature.mesh);
-    return (
+    instead = (
       <group position={[-cx, -cy, -cz]}>
         <CurvatureSurface mesh={curvature.mesh} mode={status.mode} />
       </group>
     );
   }
 
-  // The surface on screen: the external one when there is one, else the classic hull.
-  const shown = surfaceGeo ?? geometry;
-  if (!shown) return null;
+  if (!skin) return instead;
 
-  let body: ReactNode;
-  if (analysis === 'patches' && surface?.patch && surfaceGeo) {
-    // Lit, coloured by part; not a wireframe or normals view.
-    body = (
-      <PatchSurface
-        geometry={surfaceGeo}
-        patch={surface.patch}
-        seams={surface.seams}
-        zones={railZones}
-        selection={patchSelection}
-        onPick={onPatchPick}
-        ignoreCorner={VIEWCUBE_HIT_EXTENT}
-      />
-    );
-  } else if (analysisMaterial) {
-    // Analysis overlay replaces the lit surface entirely.
-    body = <mesh geometry={shown} material={analysisMaterial} />;
-  } else if (mode === 'normals') {
-    // `normals` mode swaps in a debug material that colors faces by orientation —
-    // a flipped shell is then immediately obvious.
-    body = (
-      <mesh geometry={shown}>
-        <meshNormalMaterial side={DoubleSide} />
-      </mesh>
-    );
-  } else {
-    body = (
-      <>
-        <mesh geometry={shown} castShadow receiveShadow>
-          <SurfaceMaterial preset={material} color={color} wireframe={mode === 'wireframe'} />
+  // Every surface stays mounted and only `visible` changes. Unmounting the finish
+  // material when analysis was switched on and rebuilding it on the way back left the
+  // hull rendering flat white; a material that is never torn down cannot lose its state,
+  // and flipping back costs no shader recompile.
+  const patches = !instead && analysis === 'patches' && !!surface?.patch && !!surfaceGeo;
+  const plain = !instead && !patches && !analysisMaterial;
+  const normals = plain && mode === 'normals';
+  const finish = plain && mode !== 'normals';
+  const matcap = material === 'matcap';
+  const lit = finish && !matcap;
+  const [cx, cy, cz] = surfaceGeo ? surfaceCenter(hull, surface!, surface!.curvature) : [0, 0, 0];
+  if (settledSkin && !settledSkin.boundingBox) settledSkin.computeBoundingBox();
+  const floor = settledSkin?.boundingBox;
+  return (
+    <>
+      {instead}
+      <group position={[-cx, -cy, -cz]}>
+        {/* Lit, coloured by part; not a wireframe or normals view. */}
+        {patches && (
+          <PatchSurface
+            geometry={surfaceGeo!}
+            patch={surface!.patch!}
+            seams={surface!.seams}
+            zones={railZones}
+            selection={patchSelection}
+            onPick={onPatchPick}
+            ignoreCorner={VIEWCUBE_HIT_EXTENT}
+          />
+        )}
+        {/* Analysis overlay replaces the lit surface entirely. */}
+        {analysisMaterial && !instead && <mesh geometry={skin} material={analysisMaterial} />}
+        {/* `normals` colours faces by orientation: a flipped shell is then obvious. */}
+        <mesh geometry={skin} visible={normals}>
+          <meshNormalMaterial side={DoubleSide} />
+        </mesh>
+        {/* Matcap: shaded by view-space normal alone, so no rig and no reflections. */}
+        <mesh geometry={skin} visible={finish && matcap}>
+          <meshMatcapMaterial
+            matcap={matcapTexture ?? undefined}
+            color={color}
+            side={DoubleSide}
+            wireframe={mode === 'wireframe'}
+          />
+        </mesh>
+        <mesh geometry={skin} castShadow receiveShadow visible={lit}>
+          <SurfaceMaterial
+            preset={matcap ? 'gloss' : (material as PhysicalPreset)}
+            color={color}
+            wireframe={mode === 'wireframe'}
+          />
         </mesh>
         {/* Shaded + an overlaid wireframe: a second pass in a contrasting color. */}
-        {mode === 'shaded-wire' && (
-          <mesh geometry={shown}>
+        {finish && mode === 'shaded-wire' && (
+          <mesh geometry={skin}>
             <meshBasicMaterial color="#0A1424" wireframe transparent opacity={0.25} />
           </mesh>
         )}
-      </>
-    );
-  }
-  if (!surfaceGeo) return body;
-  const [cx, cy, cz] = surfaceCenter(hull, surface!, surface!.curvature);
-  return (
-    <group position={[-cx, -cy, -cz]}>
-      {body}
-      <SurfaceMarks marks={surface!.marks} />
-    </group>
+        {surface && !instead && <SurfaceMarks marks={surface.marks} />}
+      </group>
+      {floor && (
+        <BakedContactShadow
+          floorZ={floor.min.z - cz - 0.5}
+          size={contactShadowSize(floor.max.x - floor.min.x)}
+          height={floor.max.z - floor.min.z}
+          opacity={STUDIO_RIGS[lighting].contactOpacity}
+          visible={lit}
+          settled={settledSkin.uuid}
+        />
+      )}
+      {/* What casts a shadow changed: redraw the (otherwise static) shadow map once. */}
+      <ShadowRefresh on={[skin, lit]} />
+    </>
   );
 }
 
@@ -729,6 +798,28 @@ function useSettledBoard(store: StoreApi<BoardState>, board: BezierBoard | null)
   const settled = useRef(board);
   if (!editing) settled.current = board;
   return settled.current;
+}
+
+/**
+ * Hosts the camera rig with the hull's centre, so the `station` preset can target a
+ * board-cm station on the centred hull. Read from the same cached tessellation as the
+ * hull, so it never disagrees with it.
+ */
+function PresetRig({
+  board,
+  targetFaceSize,
+  surfaceCentre,
+  command,
+  flyRef,
+}: {
+  board: BezierBoard;
+  targetFaceSize: number;
+  surfaceCentre: readonly [number, number, number] | null;
+  command: CameraCommand | null;
+  flyRef: MutableRefObject<FlyTo | null>;
+}) {
+  const placed = useBoardOffset(board, targetFaceSize, surfaceCentre);
+  return <CameraRig command={command} centerX={placed ? -placed.offset[0] : 0} flyRef={flyRef} />;
 }
 
 /** Orbitable 3D view of the board, meshed from the kernel tessellation. */
@@ -755,6 +846,8 @@ export function Board3DView({
   showSections: sectionsProp = false,
   showApex: apexProp = false,
   activeSectionX = null,
+  showFins = true,
+  cameraCommand = null,
   showRefPoints = false,
   refTolerance,
   initialCamera,
@@ -765,6 +858,8 @@ export function Board3DView({
   const board = useSyncExternalStore(store.subscribe, () => store.getState().board);
   const refPoints = useSyncExternalStore(store.subscribe, () => store.getState().refPoints);
   const selectedRef = useSyncExternalStore(store.subscribe, () => store.getState().selectedRef);
+  const selectedFin = useSyncExternalStore(store.subscribe, () => store.getState().selectedFin);
+  const flyRef = useRef<FlyTo | null>(null);
   const span = board ? boardSpan(board) : box ? Math.max(box.x, box.y, box.z) : 200;
   const d = span * 1.1;
   // A board that opens in three quarters is fitted by its silhouette, not by its length (see
@@ -793,7 +888,7 @@ export function Board3DView({
     (showStringer ? 1 : 0) |
     (showSections ? 2 : 0) |
     (showApex ? 4 : 0) |
-    (board && !standalone && board.fins.setup !== 'none' ? 8 : 0) |
+    (board && !standalone && showFins && board.fins.setup !== 'none' ? 8 : 0) |
     (showRefPoints && refPoints.length > 0 ? 16 : 0);
   // Fins and guides sit on a live surface by its own centre (no hull to wait for), built for a board that
   // follows the drag at a lower priority, so a burst of edits does not build them for each one.
@@ -824,7 +919,17 @@ export function Board3DView({
   }, [onAnalysisStatus, status]);
 
   return (
-    <div className={className} style={{ width: '100%', height: '100%', position: 'relative' }}>
+    <div
+      className={className}
+      // The canvas is transparent: the cyclorama is plain CSS behind it, so it costs
+      // no GPU and a theme change needs no scene rebuild.
+      style={{
+        width: '100%',
+        height: '100%',
+        position: 'relative',
+        background: backdropCss(lighting),
+      }}
+    >
       <Canvas
         // Render only when something changed, not 60 times a second while idle.
         // R3F invalidates on every prop/state change in the scene and drei's
@@ -832,7 +937,18 @@ export function Board3DView({
         // (flip, object-centred orbit, view-cube snap, orthographic fit) call
         // invalidate() themselves.
         frameloop="demand"
-        dpr={[1, 2]}
+        // Phones and tablets fill-rate-limit before desktops do: cap their pixel ratio.
+        dpr={[1, COARSE_POINTER ? 1.5 : 2]}
+        // Soft shadow maps for the key light; the contact shadow is baked separately.
+        shadows="percentage"
+        gl={{ antialias: true, alpha: true, toneMapping: ACESFilmicToneMapping }}
+        onCreated={({ gl }) => {
+          // The board and key light do not move while the camera does: draw the shadow
+          // map when `ShadowRefresh` asks, not on every orbit frame. The first frame
+          // needs asking for too.
+          gl.shadowMap.autoUpdate = false;
+          gl.shadowMap.needsUpdate = true;
+        }}
         orthographic
         camera={{
           position: initialCamera?.position ?? defaultCameraPosition(d, defaultView),
@@ -843,8 +959,10 @@ export function Board3DView({
       >
         <OrthographicFit span={span} box={fitBox} />
         <RepaintWhenOverlaysChange overlays={overlays} />
-        <color attach="background" args={[BACKGROUND[lighting]]} />
-        <Lights preset={lighting} span={span} />
+        <RigExposure preset={lighting} />
+        <StudioEnvironment preset={lighting} />
+        <StudioDirectLights preset={lighting} span={span} />
+        <ShadowRefresh on={[lighting, span, showFins, selectedFin]} />
         {(board || surface) && !bare && (
           <BoardMesh
             board={board}
@@ -860,14 +978,16 @@ export function Board3DView({
             patchSelection={patchSelection}
             onPatchPick={onPatchPick}
             targetFaceSize={targetFaceSize}
+            lighting={lighting}
           />
         )}
-        {board && !standalone && board.fins.setup !== 'none' && (
+        {board && !standalone && showFins && board.fins.setup !== 'none' && (
           <Fins3D
             board={liveCentre && overlayBoard ? overlayBoard : board}
             targetFaceSize={targetFaceSize}
             color={finColor}
             surfaceCentre={liveCentre}
+            selectedIndex={selectedFin}
           />
         )}
         {board && !surfaceOnly && showRefPoints && refPoints.length > 0 && (
@@ -895,7 +1015,23 @@ export function Board3DView({
           onCameraChange={onCameraChange}
           flipViewSequence={flipViewSequence}
         />
-        <BoardGizmo lineColor={viewCubeLineColor} />
+        {board && !surfaceOnly ? (
+          <PresetRig
+            board={board}
+            targetFaceSize={targetFaceSize}
+            surfaceCentre={liveCentre}
+            command={cameraCommand}
+            flyRef={flyRef}
+          />
+        ) : (
+          // no classic hull to mesh: the surface says where the board's middle is
+          <CameraRig
+            command={cameraCommand}
+            centerX={surface ? ownSurfaceCenter(surface)[0] : 0}
+            flyRef={flyRef}
+          />
+        )}
+        <BoardGizmo lineColor={viewCubeLineColor} flyRef={flyRef} />
       </Canvas>
       <button
         type="button"
