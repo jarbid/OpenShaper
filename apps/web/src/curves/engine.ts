@@ -5,6 +5,7 @@
  * the worker (`../workers/nurbs-curves.ts`). This and what imports it are loaded only with the new screen.
  */
 import { alongBoard, rangeOf, readerOf } from '@openshaper/board2/core/curve';
+import { contoursOf, liftOf } from '@openshaper/board2/core/heights';
 import { readOutline, type OutlineReader } from '@openshaper/board2/core/outline-reader';
 import type { CurvePoints, CurvesBoard, OutlineCurve } from '@openshaper/board2/core';
 import type { CurveReader, ReadCurve } from '@openshaper/store/curves';
@@ -16,6 +17,7 @@ export {
   TOO_BIG,
   writeBoardFile,
 } from '@openshaper/board2/core/board-file';
+export { planFins } from '@openshaper/board2/core/fin-plan';
 export { STARTERS } from '@openshaper/board2/starters';
 
 /** The value of a stored curve at a place along the board, 0 to 1. */
@@ -41,6 +43,13 @@ const outline = (o: OutlineCurve, length: number): OutlineReader => {
 export const outlineOf = (board: CurvesBoard): OutlineReader =>
   outline(board.outline, board.length);
 
+/** What a board's contours add to its bottom, cm: `x` cm from the tail, at the share `g` of the line width from the stringer. */
+export function readContours(board: CurvesBoard): (x: number, g: number) => number {
+  const read = contoursOf(board.contours ?? [], board.length);
+  const out = new Float64Array(3);
+  return (x, g) => (read(x, g, out), out[0]!);
+}
+
 /** What the store's edits ask of the engine. */
 export const READER: CurveReader = {
   read: readCurve,
@@ -48,6 +57,7 @@ export const READER: CurveReader = {
     const { least } = rangeOf(alongBoard(points, length));
     return [least[0] / length, least[1]];
   },
+  lift: liftOf,
   outline,
 };
 

@@ -13,11 +13,38 @@ import { createStore, type StoreApi } from 'zustand/vanilla';
 import { createHistory, type HistoryFields } from '../history';
 import { END_WIDTH, WIDTH_CHOICES, type WidthPresetId } from './outline-numbers';
 import type { BoardEnd } from '../rocker-numbers';
+import { BOTTOM_CHOICES, type BottomPresetId } from '../bottom-choices';
 import { DECK_CHOICES, type DeckPresetId } from '../deck-choices';
 import type { RailPresetId } from '../rail-choices';
 import { TAIL_CHOICES, type TailPresetId } from '../tail-choices';
+import {
+  addContour,
+  contourName,
+  contoursIn,
+  moveContour,
+  moveContourEnd,
+  removeContour,
+  setBottom,
+  setContourDepth,
+  setContourSize,
+  setRunsOff,
+  type ContourEnd,
+  type ContourPlace,
+  type ContourSize,
+} from './bottom-edits';
+import type { ContourKind } from './bottom-numbers';
 import { setDeck } from './deck-edits';
-import { moveEdge, setEdgeHard, setRails, type EdgeEnd } from './rail-edits';
+import {
+  moveFin,
+  setFinBlade,
+  setFinNumber,
+  setFins,
+  setFinSystem,
+  type FinNumber,
+  type FinSystem,
+} from './fin-edits';
+import { FIN_CHOICES, type FinPresetId } from './fin-numbers';
+import { followFins, moveEdge, setEdgeHard, setRails, type EdgeEnd } from './rail-edits';
 import { RAIL_CHOICES } from './rail-numbers';
 import {
   addPlace,
@@ -60,6 +87,8 @@ export interface CurvesState extends HistoryFields<CurvesHistoryEntry> {
   readonly name: string;
   /** Why the last edit was taken back, until the next one. */
   readonly refusal: string | null;
+  /** The board as the last edit left it, or null where it came here by opening it, by undo or by redo. */
+  readonly edited: CurvesBoard | null;
   /** Another board in place of this one: a step like any other, so what was drawn is an undo away. */
   open(name: string, board: CurvesBoard): void;
   /** Move a point, the first being 0 at the tail. In a drag every call starts from the board the drag began with. */
@@ -86,24 +115,46 @@ export interface CurvesState extends HistoryFields<CurvesHistoryEntry> {
   setWidth(width: number): void;
   setEndWidth(end: BoardEnd, share: number): void;
   chooseWidth(end: BoardEnd, id: WidthPresetId): void;
-  /** One of the usual tails, decks or rails. */
+  /** One of the usual tails, decks, bottoms or rails. */
   chooseTail(id: TailPresetId): void;
   chooseDeck(id: DeckPresetId): void;
+  chooseBottom(id: BottomPresetId): void;
   chooseRails(id: RailPresetId): void;
   /** What a line of the deck or the bottom, or a number of the rail, says at a place along the board, 0 to 1. */
   setSection(curve: SectionCurve, at: number, value: number): void;
   /** A place of its own there for all of a part's curves, so that it can be shaped by itself, or one less. */
   addPlace(part: SectionPart, at: number): void;
   removePlace(part: SectionPart, at: number): void;
+  /** A contour of the bottom, by its number in the board's list: its depth where it is deepest, cm. */
+  setContourDepth(i: number, depth: number): void;
+  /** One of its four places, or an end of it with its fade, cm from the tail; and whether it runs off the tail. */
+  moveContour(i: number, which: ContourPlace, x: number): void;
+  moveContourEnd(i: number, which: ContourEnd, x: number): void;
+  setRunsOff(i: number, off: boolean): void;
+  /** How wide it is, as a share of the line width. */
+  setContourSize(i: number, size: ContourSize, value: number): void;
+  /** One more, the usual one of its kind, or one less. */
+  addContour(kind: ContourKind): void;
+  removeContour(i: number): void;
   /** How hard the edge under the tail is, 0 to 1, and where it begins to fade or is gone, cm from the tail. */
   setEdgeHard(hard: number): void;
   moveEdge(which: EdgeEnd, x: number): void;
+  /** One of the usual fin setups, and what holds the fins. */
+  chooseFins(id: FinPresetId): void;
+  chooseFinSystem(system: FinSystem): void;
+  /** One number, or the blade and foil, of fin `i`; of both sides of a pair. */
+  setFin(i: number, name: FinNumber, value: number): void;
+  setFinBlade(i: number, to: Parameters<typeof setFinBlade>[2]): void;
+  /** The back of fin `i`'s base, cm from the tail, and how far in from the rail it is. */
+  moveFin(i: number, x: number, inset: number): void;
   beginEdit(): void;
   endEdit(): void;
   undo(): void;
   redo(): void;
   /** The engine refuses `board`. */
   refuse(board: CurvesBoard, why: string): void;
+  /** The same for a board the engine can build and nobody could make: only what an edit just made is taken back. */
+  takeBack(board: CurvesBoard, why: string): void;
 }
 
 export type CurvesStore = StoreApi<CurvesState>;
@@ -123,21 +174,28 @@ export function createCurvesStore(
   return createStore<CurvesState>((set, get) => {
     const history = createHistory<CurvesState, CurvesHistoryEntry>(get, (patch) => set(patch), {
       snapshot: ({ board, name }, label) => ({ board, name, label }),
-      restore: (_, { board, name }) => ({ board, name, refusal: null }),
+      restore: (_, { board, name }) => ({ board, name, refusal: null, edited: null }),
     });
     let origin: CurvesBoard | null = null;
     const edit = (change: (from: CurvesBoard) => CurvesBoard, label: string): void => {
       const { board, editing } = get();
       const next = change((editing ? origin : null) ?? board);
-      if (next !== board) history.commit({ board: next, refusal: null }, label);
+      if (next !== board) history.commit({ board: next, refusal: null, edited: next }, label);
+    };
+    /** An edit of contour `i`, by the name a shaper gives it. */
+    const contour = (i: number, what: string, change: (b: CurvesBoard) => CurvesBoard): void => {
+      const c = contoursIn(get().board)[i];
+      if (c) edit(change, `${contourName(c)}: ${what}`);
     };
     return {
       ...first,
       refusal: null,
+      edited: null,
       past: [],
       future: [],
       editing: false,
-      open: (name, board) => history.commit({ name, board, refusal: null }, `Open ${name}`),
+      open: (name, board) =>
+        history.commit({ name, board, refusal: null, edited: null }, `Open ${name}`),
       moveRocker: (i, to) =>
         edit((b) => moveRockerPoint(b, i, to, reader.read), 'Move rocker point'),
       moveDeck: (i, height) => edit((b) => moveDeckPoint(b, i, height), 'Move deck point'),
@@ -157,7 +215,12 @@ export function createCurvesStore(
       addOutlinePoint: (spot) => edit((b) => addOutlinePoint(b, spot), 'Add outline point'),
       removeOutlinePoint: (i) => edit((b) => removeOutlinePoint(b, i), 'Delete outline point'),
       setCorner: (i, radius) => edit((b) => setCorner(b, i, radius), 'Corner radius'),
-      setLength: (length) => edit((b) => setLength(b, length, reader), 'Length'),
+      setLength: (length) =>
+        edit((b) => {
+          const next = setLength(b, length, reader);
+          // the fins keep their shares along the board, and an edge that follows them goes too
+          return next === b ? b : followFins(next);
+        }, 'Length'),
       setWidth: (width) => edit((b) => setWidth(b, width, reader), 'Width'),
       setEndWidth: (end, share) => edit((b) => setEndWidth(b, end, share, reader), WIDTHS[end]),
       chooseWidth: (end, id) => {
@@ -172,6 +235,10 @@ export function createCurvesStore(
         const { label } = DECK_CHOICES.find((c) => c.id === id)!;
         edit((b) => setDeck(b, id), `Deck: ${label}`);
       },
+      chooseBottom: (id) => {
+        const { label } = BOTTOM_CHOICES.find((c) => c.id === id)!;
+        edit((b) => setBottom(b, id), `Bottom: ${label}`);
+      },
       chooseRails: (id) => {
         const { label } = RAIL_CHOICES.find((c) => c.id === id)!;
         edit((b) => setRails(b, id), `Rails: ${label}`);
@@ -182,8 +249,26 @@ export function createCurvesStore(
         edit((b) => addPlace(b, part, at, reader), `${PARTS[part]}: add a place`),
       removePlace: (part, at) =>
         edit((b) => removePlace(b, part, at), `${PARTS[part]}: delete a place`),
+      setContourDepth: (i, depth) =>
+        contour(i, 'depth', (b) => setContourDepth(b, i, depth, reader)),
+      moveContour: (i, which, x) => contour(i, 'length', (b) => moveContour(b, i, which, x)),
+      moveContourEnd: (i, which, x) => contour(i, 'length', (b) => moveContourEnd(b, i, which, x)),
+      setRunsOff: (i, off) =>
+        contour(i, off ? 'runs off the tail' : 'fades out', (b) => setRunsOff(b, i, off)),
+      setContourSize: (i, size, value) =>
+        contour(i, 'width', (b) => setContourSize(b, i, size, value)),
+      addContour: (kind) => edit((b) => addContour(b, kind), 'Bottom: add a contour'),
+      removeContour: (i) => contour(i, 'delete', (b) => removeContour(b, i)),
       setEdgeHard: (hard) => edit((b) => setEdgeHard(b, hard), 'Hard edge'),
       moveEdge: (which, x) => edit((b) => moveEdge(b, which, x), 'Hard edge length'),
+      chooseFins: (id) => {
+        const { label } = FIN_CHOICES.find((c) => c.id === id)!;
+        edit((b) => setFins(b, id), `Fins: ${label}`);
+      },
+      chooseFinSystem: (system) => edit((b) => setFinSystem(b, system), 'Fin system'),
+      setFin: (i, name, value) => edit((b) => setFinNumber(b, i, name, value, reader), 'Fin'),
+      setFinBlade: (i, to) => edit((b) => setFinBlade(b, i, to, reader), 'Fin blade'),
+      moveFin: (i, x, inset) => edit((b) => moveFin(b, i, x, inset, reader), 'Move fin'),
       beginEdit: () => {
         if (!get().editing) origin = get().board;
         history.beginEdit();
@@ -208,6 +293,9 @@ export function createCurvesStore(
             future: [],
           }),
         });
+      },
+      takeBack: (board, why) => {
+        if (get().edited === board) get().refuse(board, why);
       },
     };
   });

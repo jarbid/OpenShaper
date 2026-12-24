@@ -5,7 +5,7 @@
  * the board or the drawing (`reveal`), which is something to edit in here; that is not remembered.
  */
 import { Disclosure } from '@openshaper/ui';
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { readStored, writeStored } from '../persisted';
 
 export const FINE_TUNE_KEY = 'bs.fineTune';
@@ -13,12 +13,15 @@ export const FINE_TUNE_KEY = 'bs.fineTune';
 export function FineTune({
   reveal = null,
   whileShut = null,
+  onOpen,
   children,
 }: {
   /** What is chosen on the board, by any name of its own, or null: when it changes to something, the section opens. */
   reveal?: string | number | null;
   /** What stands above it while it is shut: the one thing in it that is wanted now. Open, it is in there and not twice. */
   whileShut?: ReactNode;
+  /** Told whether it is open, at first and whenever that changes: for a drawing that shows more with it. */
+  onOpen?: (open: boolean) => void;
   children: ReactNode;
 }) {
   const [open, setOpen] = useState<boolean>(
@@ -29,6 +32,9 @@ export function FineTune({
     setRevealed(reveal);
     if (reveal !== null) setOpen(true);
   }
+  useEffect(() => {
+    onOpen?.(open);
+  }, [open, onOpen]);
   return (
     <>
       {open ? null : whileShut}

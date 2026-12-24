@@ -16,7 +16,17 @@ import { FROM_END } from '@openshaper/store/curves';
 import { fmtLen, type LengthUnit } from '../lengths';
 import { placeOf, type BoardPoint } from './board-points';
 import { outlineOf } from './engine';
-import { drawComb, drawHandle, drawNote, drawPaper, INK, TOOTH, trace, type Tooth } from './paper';
+import {
+  INK,
+  TOOTH,
+  drawComb,
+  drawGhost,
+  drawHandle,
+  drawNote,
+  drawPaper,
+  trace,
+  type Tooth,
+} from './paper';
 
 export function outlineBounds(board: CurvesBoard): Bounds {
   const out = Math.max(...board.outline.points.map((p) => p.out));
@@ -63,6 +73,8 @@ export interface OutlineScene {
   readonly editable: boolean;
   /** The curvature is drawn as a comb beside the line. */
   readonly comb: boolean;
+  /** Another board to compare with, its tail where this one's is. */
+  readonly ghost?: CurvesBoard | undefined;
 }
 
 /** The spacing of the places the line is drawn through, px. */
@@ -87,9 +99,17 @@ export function outlineTeeth(board: CurvesBoard, vp: Viewport): readonly (readon
 }
 
 export function drawOutlineView(ctx: CanvasRenderingContext2D, s: OutlineScene): void {
-  const { board, vp, width, height, chosen, units, editable, comb } = s;
+  const { board, vp, width, height, chosen, units, editable, comb, ghost } = s;
   const { length } = board;
   drawPaper(ctx, vp, width, height);
+  if (ghost) {
+    const other = outlineOf(ghost).line(EVERY / vp.scale);
+    for (const sign of [1, -1])
+      drawGhost(
+        ctx,
+        other.map(({ x, y }) => worldToScreen(vp, { x, y: sign * y })),
+      );
+  }
   const read = outlineOf(board);
   const line = read.line(EVERY / vp.scale);
   const side = line.map((p) => worldToScreen(vp, p));

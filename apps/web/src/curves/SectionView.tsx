@@ -4,11 +4,12 @@ import type { CurvesStore } from '@openshaper/store/curves';
 import { memo, useCallback, useMemo, useRef } from 'react';
 import { fmtLen, type LengthUnit } from '../lengths';
 import { useElementSize } from '../use-element-size';
-import { samePoint, type BoardPoint } from './board-points';
+import { samePoint, type BoardPoint, type CutPoint } from './board-points';
 import { CurveCanvas, type CurveCanvasProps } from './CurveCanvas';
 import { CutPlan } from './CutPlan';
 import {
   cutBounds,
+  cutFrame,
   cutPointAt,
   cutPoints,
   drawCut,
@@ -21,7 +22,9 @@ import type { CutView } from './use-curves-surface';
 const LABELS: Readonly<Record<CutPart, string>> = {
   deck: 'The board cut across, seen from the tail',
   rail: 'The right rail where the board is cut across, seen from the tail',
+  bottom: 'The board cut across, seen from the tail',
 };
+const NO_POINTS: readonly CutPoint[] = [];
 /** The small outline is at most this share of the pane's width. */
 const PLAN = 0.35;
 const NOTHING = (): void => undefined;
@@ -43,9 +46,12 @@ export const SectionView = memo(function SectionView({
   units,
   editable,
   part,
+  held = true,
+  contour,
   cut,
   at,
   chosen,
+  ghost,
   onCut,
   onChoose,
 }: {
@@ -53,20 +59,26 @@ export const SectionView = memo(function SectionView({
   units: LengthUnit;
   editable: boolean;
   part: CutPart;
+  /** The part's points are there to take hold of. */
+  held?: boolean;
+  /** The chosen contour of the bottom, by its number in the board's list. */
+  contour?: number;
   /** The last cut the engine made, or null before the first. */
   cut: CutView | null;
   /** Where the board is to be cut, 0 to 1. */
   at: number;
   chosen: BoardPoint | null;
+  ghost?: CutView | null | undefined;
   onCut: (at: number) => void;
   onChoose: (point: BoardPoint | null) => void;
 }) {
-  const points = useMemo(() => (cut ? cutPoints(cut, part) : []), [cut, part]);
+  const points = useMemo(() => (cut && held ? cutPoints(cut, part) : NO_POINTS), [cut, held, part]);
   const draw = useCallback<CurveCanvasProps['draw']>(
     (ctx, vp, width, height) => {
-      if (cut) drawCut(ctx, { cut, part, points, vp, width, height, chosen, units, editable });
+      if (cut)
+        drawCut(ctx, { cut, part, points, vp, width, height, chosen, units, editable, ghost });
     },
-    [cut, part, points, chosen, units, editable],
+    [cut, part, points, chosen, units, editable, ghost],
   );
   const pane = useRef<HTMLDivElement>(null);
   const { width, height } = useElementSize(pane, { width: 600, height: 200 });
@@ -77,6 +89,7 @@ export const SectionView = memo(function SectionView({
         units={units}
         editable={editable}
         part={part}
+        {...(contour !== undefined && { contour })}
         at={at}
         height={height}
         most={PLAN * width}
@@ -92,8 +105,7 @@ export const SectionView = memo(function SectionView({
             testId="section-view"
             editable={editable}
             bounds={() => cutBounds(cut, part)}
-            // the whole board stays where it is; the rail is somewhere else in every cut
-            frame={part === 'rail' ? cut.at : 0}
+            frame={cutFrame(cut, part)}
             draw={draw}
             pointAt={(...where) => cutPointAt(points, ...where)}
             pointNow={(held) => points.find((p) => samePoint(p, held)) ?? held}

@@ -15,9 +15,15 @@ export const INK = {
   line: '#22D3EE',
   /** The line beside it. */
   second: '#C7D2E0',
+  /** A shape that the drawn one is made on. */
+  base: 'rgba(199,210,224,0.55)',
   chosen: '#F97316',
   comb: 'rgba(253,186,116,0.7)',
+  /** Another board, laid under this one to compare with. */
+  ghost: 'rgba(196,167,255,0.75)',
   fill: 'rgba(34,211,238,0.08)',
+  /** What a concave takes out of the board, or a vee. */
+  hollow: 'rgba(34,211,238,0.5)',
 } as const;
 
 /** The grid's lines are at least this far apart, px. */
@@ -78,6 +84,15 @@ export function trace(ctx: CanvasRenderingContext2D, points: readonly ScreenPoin
   points.forEach((p, k) => (k === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y)));
 }
 
+/** Another board's line: thin and quiet, under the drawing of this one. */
+export function drawGhost(ctx: CanvasRenderingContext2D, points: readonly ScreenPoint[]): void {
+  ctx.beginPath();
+  trace(ctx, points);
+  ctx.strokeStyle = INK.ghost;
+  ctx.lineWidth = 1.25;
+  ctx.stroke();
+}
+
 /** A tooth of a curvature comb: from the curve to as far out as it bends there. */
 export type Tooth = readonly [ScreenPoint, ScreenPoint];
 /** The spacing of a comb's teeth, px. */
@@ -111,15 +126,16 @@ export function drawHandle(
   ctx.stroke();
 }
 
-/** What the chosen point says, over or under it and inside a drawing `width` wide at either end of the board. */
+/** What a point says, over or under it and inside a drawing `width` wide at either end of the board. */
 export function drawNote(
   ctx: CanvasRenderingContext2D,
   text: string,
   { x, y }: ScreenPoint,
   width: number,
+  colour: string = INK.chosen,
 ): void {
   ctx.font = '12px system-ui, sans-serif';
   const w = ctx.measureText(text).width;
-  ctx.fillStyle = INK.chosen;
+  ctx.fillStyle = colour;
   ctx.fillText(text, Math.min(width - w - 8, Math.max(8, x - w / 2)), y);
 }

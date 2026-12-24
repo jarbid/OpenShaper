@@ -263,7 +263,7 @@ export function cutClean(c: DrawnSurface, x: number): CleanCut {
     if (!next) return;
     const [a, b] = [on(c, at, k), on(c, next, k)];
     const { surface } = nets[k]!;
-    const count = k === 0 ? CUT.rail : CUT.panel;
+    const count = CUT[k];
     for (let j = 1; j < count; j++) {
       const u = a[0] + ((b[0] - a[0]) * j) / count;
       const v = a[1] + ((b[1] - a[1]) * j) / count;

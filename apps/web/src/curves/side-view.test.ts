@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
+import type { CurvesBoard } from '@openshaper/board2/core';
 import { fitToBounds, worldToScreen, zoomAt } from '@openshaper/render2d/viewport';
+import { setBottom } from '@openshaper/store/curves';
 import { describe, expect, it } from 'vitest';
 import { readCurve, STARTERS } from './engine';
 import { gridStep } from './paper';
@@ -11,6 +13,7 @@ import {
   pointValue,
   rockerIndex,
   sideBounds,
+  deckOverRocker,
   thicknessAt,
 } from './side-view';
 
@@ -78,8 +81,19 @@ describe('the side view', () => {
 
   it('reads the rocker over the lowest point of the board, and the thickness', () => {
     expect(pointValue(board, { curve: 'rocker', i: 0 })).toBeCloseTo(6.31, 2);
-    expect(pointValue(board, { curve: 'deck', i: 2 })).toBeCloseTo(6.18, 3);
+    expect(pointValue(board, { curve: 'deck', i: 2 })).toBeCloseTo(6.17, 3);
     expect(thicknessAt(board, 0)).toBeCloseTo(board.deck[0]![1] - board.rocker[0]![1], 12);
+  });
+
+  it('reads a thickness as a calliper does: less by the hollow of a concave, and none of a vee', () => {
+    const [flat, hollow, vee] = (['flat', 'single', 'vee'] as const).map((id) =>
+      setBottom(board, id),
+    ) as [CurvesBoard, CurvesBoard, CurvesBoard];
+    expect(thicknessAt(hollow, 0.5)).toBeCloseTo(thicknessAt(flat, 0.5) - 0.3, 9);
+    expect(deckOverRocker(hollow, 0.5)).toBe(deckOverRocker(flat, 0.5));
+    expect(thicknessAt(vee, 0.15)).toBe(thicknessAt(flat, 0.15));
+    const at = hollow.deck[2]![0];
+    expect(pointValue(hollow, { curve: 'deck', i: 2 })).toBeCloseTo(thicknessAt(hollow, at), 12);
   });
 });
 

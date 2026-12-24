@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-import { alongBoard, rangeOf, readerOf } from '@openshaper/board2/core/curve';
 import { buildCurves, type CurvesBoard } from '@openshaper/board2/core';
 import { readOutline } from '@openshaper/board2/core/outline-reader';
 import { STARTERS } from '@openshaper/board2/starters';
@@ -19,22 +18,10 @@ import {
   setWidth,
   spoiltTails,
   TAIL_CHOICES,
-  type CurveReader,
   type TailPresetId,
 } from './index';
+import { reader } from './test-support/reader';
 
-const reader: CurveReader = {
-  read: (points, length) => {
-    const at = readerOf(alongBoard(points, length));
-    const d = new Float64Array(3);
-    return (t) => (at(t * length, d), d[0]!);
-  },
-  lowest: (points, length) => {
-    const { least } = rangeOf(alongBoard(points, length));
-    return [least[0] / length, least[1]];
-  },
-  outline: readOutline,
-};
 const named = (name: string): CurvesBoard => STARTERS.find((s) => s.name === name)!.board;
 const board = named('Shortboard');
 const ids = TAIL_CHOICES.map((c) => c.id);

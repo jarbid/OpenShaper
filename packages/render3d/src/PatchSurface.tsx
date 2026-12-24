@@ -102,7 +102,8 @@ export function PatchSurface({
     const tap = (e: PointerEvent): void => {
       const { zones: z, onPick: report, patch: ids, ignoreCorner: corner } = latest.current;
       const mesh = meshRef.current;
-      if (!report || !mesh) return;
+      // something in front of the board took the tap (FinBodies)
+      if (!report || !mesh || e.defaultPrevented) return;
       const rect = element.getBoundingClientRect();
       const px = e.clientX - rect.left;
       const py = e.clientY - rect.top;

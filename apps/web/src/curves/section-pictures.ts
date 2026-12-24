@@ -12,7 +12,7 @@ import {
 } from '@openshaper/store/curves';
 import type { Picture } from '../components/picture';
 import { readCurve, READER, STARTERS } from './engine';
-import { thicknessAt } from './side-view';
+import { deckOverRocker } from './side-view';
 
 type Place = readonly [x: number, y: number];
 const path = (points: readonly Place[]): string =>
@@ -53,7 +53,7 @@ function rail(
 }
 
 const { board } = STARTERS[0]!;
-const [HALF, THICK] = [boardWidth(board, READER) / 2, thicknessAt(board, 0.5)];
+const [HALF, THICK] = [boardWidth(board, READER) / 2, deckOverRocker(board, 0.5)];
 const USUAL = USUAL_RAILS['60-40-hard'].rows[2];
 
 /** The board's middle, px, its half width and how thick it is drawn: taller than it is, or a dome would not show. */

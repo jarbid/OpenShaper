@@ -107,6 +107,16 @@ export function contoursOf(contours: readonly Contour[], length: number): Across
   };
 }
 
+/** How far they lift the bottom's centre line off the rocker, cm, at a place along the board, 0 to 1. */
+export function liftOf({
+  contours,
+  length,
+}: Pick<CurvesBoard, 'contours' | 'length'>): (at: number) => number {
+  const read = contoursOf(contours ?? [], length);
+  const out = new Float64Array(3);
+  return (at) => (read(at * length, 0, out), out[0]!);
+}
+
 /** The deck and the bottom of a board whose line width is `width`. */
 export function heightsOf(
   board: CurvesBoard,

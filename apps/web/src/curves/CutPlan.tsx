@@ -2,21 +2,25 @@
 /**
  * Where the board is cut: the board from above beside the drawing of the cut, in its true proportions and nose up, with
  * the cut across it to slide along. A dot marks each place where the part has a shape of its own. For the rails it shows
- * the hard edge too, heavy where it is hard, with a handle where it begins to fade and one where it is gone.
+ * the hard edge too, heavy where it is hard, with a handle where it begins to fade and one where it is gone. For the
+ * bottom it shows the contours, with a handle at either end of the chosen one.
  */
 import type { CurvesBoard } from '@openshaper/board2/core';
 import {
+  contourName,
+  contoursIn,
   edgeOr,
   placesOf,
   tailEdge,
+  type CurvesState,
   type CurvesStore,
-  type EdgeEnd,
 } from '@openshaper/store/curves';
 import { cn } from '@openshaper/ui';
-import { memo, useMemo, useRef, type KeyboardEvent, type PointerEvent } from 'react';
+import { memo, useId, useMemo, useRef, type KeyboardEvent, type PointerEvent } from 'react';
 import { useStore } from 'zustand';
 import { fmtLen, type LengthUnit } from '../lengths';
 import { NUDGE } from '../shortcut-keys';
+import { ContourBands, railLine } from './ContourBands';
 import { outlineOf } from './engine';
 import { nudgeStep, useEditGroup } from './panel-parts';
 import { INK } from './paper';
@@ -29,13 +33,61 @@ const EVERY = 2;
 /** How near a pointer must be to one of the edge's handles to take it, px. */
 const REACH = { mouse: 12, touch: 24 } as const;
 
-type Held = 'cut' | EdgeEnd;
-const NAMES: Readonly<Record<Held, string>> = {
-  cut: 'Where the board is cut',
-  fade: 'Where the hard edge begins to fade',
-  end: 'Where the hard edge is gone',
-};
-const EDGE_ENDS = ['fade', 'end'] as const;
+/** What is pulled along the board besides the cut. */
+interface Pull {
+  readonly id: 'edge-fade' | 'edge-end' | 'contour-tail' | 'contour-nose';
+  readonly name: string;
+  /** Where it is, 0 to 1. */
+  readonly at: number;
+  /** All of what it belongs to is there from here on. */
+  readonly full: boolean;
+  /** Puts it `x` cm from the tail. */
+  readonly put: (s: CurvesState, x: number) => void;
+}
+
+/** The two ends of the hard edge's fade, or of the chosen contour. */
+function pullsOf(board: CurvesBoard, part: CutPart, contour: number): readonly Pull[] {
+  if (part === 'rail' && (tailEdge(board)?.hard ?? 0) > 0) {
+    const [, , fade, end] = edgeOr(board).places;
+    return [
+      {
+        id: 'edge-fade',
+        name: 'Where the hard edge begins to fade',
+        at: fade,
+        full: true,
+        put: (s, x) => s.moveEdge('fade', x),
+      },
+      {
+        id: 'edge-end',
+        name: 'Where the hard edge is gone',
+        at: end,
+        full: false,
+        put: (s, x) => s.moveEdge('end', x),
+      },
+    ];
+  }
+  const c = part === 'bottom' ? contoursIn(board)[contour] : undefined;
+  if (!c) return [];
+  const name = contourName(c).toLowerCase();
+  const [start, full, , end] = c.places;
+  return [
+    {
+      id: 'contour-tail',
+      name: `Where the ${name} begins`,
+      at: start,
+      full: full === 0,
+      put: (s, x) => s.moveContourEnd(contour, 'tail', x),
+    },
+    {
+      id: 'contour-nose',
+      name: `Where the ${name} ends`,
+      at: end,
+      full: false,
+      put: (s, x) => s.moveContourEnd(contour, 'nose', x),
+    },
+  ];
+}
+
 /** Up is to the nose. */
 const WAYS: Readonly<Record<string, -1 | 1>> = {
   ArrowUp: 1,
@@ -45,7 +97,7 @@ const WAYS: Readonly<Record<string, -1 | 1>> = {
 };
 
 /** The board's scale on the paper, px a cm, and where a place of it is, `y` cm to the right of its middle. */
-interface Paper {
+export interface Paper {
   readonly scale: number;
   readonly at: (x: number, y: number) => readonly [number, number];
 }
@@ -70,11 +122,16 @@ function sidePath(board: CurvesBoard, { scale, at }: Paper, side: 1 | -1, to = 1
   return points.length ? `M${points.join('L')}` : '';
 }
 
+/** The two sides as one closed line: from the tail out to the nose, and back. */
+const silhouette = ([right, left]: readonly string[]): string =>
+  `${right}L${(left ?? '').slice(1).split('L').reverse().join('L')}Z`;
+
 export const CutPlan = memo(function CutPlan({
   store,
   units,
   editable,
   part,
+  contour = 0,
   at,
   height,
   most,
@@ -84,6 +141,8 @@ export const CutPlan = memo(function CutPlan({
   units: LengthUnit;
   editable: boolean;
   part: CutPart;
+  /** The chosen contour of the bottom, by its number in the board's list. */
+  contour?: number;
   /** Where the board is cut, 0 to 1. */
   at: number;
   /** How high it is, and how wide it may be, px: it is as wide as the board then is. */
@@ -93,9 +152,13 @@ export const CutPlan = memo(function CutPlan({
 }) {
   const board = useStore(store, (s) => s.board);
   const edit = useEditGroup(store);
-  const held = useRef<{ readonly id: number; readonly what: Held; readonly off: number } | null>(
-    null,
-  );
+  const held = useRef<{
+    readonly id: number;
+    /** What is pulled, or null: the cut is. */
+    readonly what: Pull['id'] | null;
+    readonly off: number;
+  } | null>(null);
+  const clip = useId();
   const { outline, length } = board;
   const read = outlineOf(board);
   const half = read.widest[1];
@@ -113,16 +176,19 @@ export const CutPlan = memo(function CutPlan({
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the paths follow the outline and its size alone
     [outline, length, height, scale],
   );
-  const hard = part === 'rail' && (tailEdge(board)?.hard ?? 0) > 0;
-  const [, , fade, end] = edgeOr(board).places;
-  const places: Readonly<Record<Held, number>> = { cut: at, fade, end };
+  const rail = useMemo(
+    () => (part === 'bottom' ? railLine(board, EVERY / scale) : []),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- so does the rail
+    [part, outline, length, scale],
+  );
+  const pulls = pullsOf(board, part, contour);
   const [middle, line] = paper.at(at * length, 0);
-  /** Where on the right rail an end of the edge is. */
-  const handle = (what: EdgeEnd) => paper.at(places[what] * length, read.outAt(places[what]));
+  /** Where on the right rail a handle is. */
+  const handle = (p: Pull) => paper.at(p.at * length, read.outAt(p.at));
 
-  const put = (what: Held, to: number): void => {
-    if (what === 'cut') onCut(slideCut(board, part, to));
-    else store.getState().moveEdge(what, to * length);
+  const put = (what: Pull['id'] | null, to: number): void => {
+    if (what === null) onCut(slideCut(board, part, to));
+    else pulls.find((p) => p.id === what)?.put(store.getState(), to * length);
   };
   const share = (e: PointerEvent<HTMLElement>): number =>
     0.5 +
@@ -132,19 +198,20 @@ export const CutPlan = memo(function CutPlan({
     const r = e.currentTarget.getBoundingClientRect();
     const to = share(e);
     const reach = e.pointerType === 'mouse' ? REACH.mouse : REACH.touch;
-    const [near] = EDGE_ENDS.map((what) => {
-      const [x, y] = handle(what);
-      return { what, off: Math.hypot(x - (e.clientX - r.left), y - (e.clientY - r.top)) };
-    })
-      .filter((h) => editable && hard && h.off <= reach)
+    const [near] = pulls
+      .map((p) => {
+        const [x, y] = handle(p);
+        return { p, off: Math.hypot(x - (e.clientX - r.left), y - (e.clientY - r.top)) };
+      })
+      .filter((h) => editable && h.off <= reach)
       .sort((a, b) => a.off - b.off);
     e.currentTarget.setPointerCapture(e.pointerId);
     // a handle does not jump to the finger; the cut does
     held.current = near
-      ? { id: e.pointerId, what: near.what, off: places[near.what] - to }
-      : { id: e.pointerId, what: 'cut', off: 0 };
+      ? { id: e.pointerId, what: near.p.id, off: near.p.at - to }
+      : { id: e.pointerId, what: null, off: 0 };
     if (near) edit.begin();
-    else put('cut', to);
+    else put(null, to);
   };
   const move = (e: PointerEvent<HTMLDivElement>) => {
     const h = held.current;
@@ -154,33 +221,41 @@ export const CutPlan = memo(function CutPlan({
     const h = held.current;
     if (h?.id !== e.pointerId) return;
     held.current = null;
-    if (h.what !== 'cut') edit.end();
+    if (h.what) edit.end();
   };
-  const key = (what: Held) => (e: KeyboardEvent) => {
+  const key = (pull: Pull | null) => (e: KeyboardEvent) => {
     const way = WAYS[e.key];
     if (!way) return;
     e.preventDefault();
     e.stopPropagation();
-    // the cut goes a centimetre at a time, ten with Shift; the edge by the step of every number
-    if (what === 'cut') {
+    // the cut goes a centimetre at a time, ten with Shift; what is pulled by the step of every number
+    if (!pull) {
       onCut(holdCut(board, at + (way * (e.shiftKey ? NUDGE.shiftFactor : 1)) / length));
       return;
     }
+    if (pull.id === 'contour-tail' && pull.full) {
+      // it ends at the tail: a key brings it in as far as it needs to fade
+      if (way > 0) store.getState().setRunsOff(contour, false);
+      return;
+    }
     edit.begin();
-    put(what, places[what] + (way * nudgeStep(units, e.shiftKey)) / length);
+    put(pull.id, pull.at + (way * nudgeStep(units, e.shiftKey)) / length);
   };
-  const slider = (what: Held) => ({
-    role: 'slider',
-    tabIndex: 0,
-    'aria-label': NAMES[what],
-    'aria-orientation': 'vertical' as const,
-    'aria-valuemin': 0,
-    'aria-valuemax': Math.round(length),
-    'aria-valuenow': Math.round(places[what] * length),
-    'aria-valuetext': `${fmtLen(places[what] * length, units)} from the tail`,
-    onKeyDown: key(what),
-    ...(what !== 'cut' && { onKeyUp: edit.end, onBlur: edit.end }),
-  });
+  const slider = (pull: Pull | null) => {
+    const x = (pull?.at ?? at) * length;
+    return {
+      role: 'slider',
+      tabIndex: 0,
+      'aria-label': pull?.name ?? 'Where the board is cut',
+      'aria-orientation': 'vertical' as const,
+      'aria-valuemin': 0,
+      'aria-valuemax': Math.round(length),
+      'aria-valuenow': Math.round(x),
+      'aria-valuetext': `${fmtLen(x, units)} from the tail`,
+      onKeyDown: key(pull),
+      ...(pull && { onKeyUp: edit.end, onBlur: edit.end }),
+    };
+  };
   const path = (d: string, wide: number, opacity = 1) => (
     <path d={d} strokeWidth={wide} strokeOpacity={opacity} />
   );
@@ -204,15 +279,29 @@ export const CutPlan = memo(function CutPlan({
         strokeLinejoin="round"
         className="absolute left-0 top-0"
       >
+        {part === 'bottom' && (
+          <>
+            <clipPath id={clip}>
+              {/* one side out to the nose and the other back: a notch in the tail is outside */}
+              <path d={silhouette(sides)} />
+            </clipPath>
+            <g clipPath={`url(#${clip})`}>
+              <ContourBands board={board} rail={rail} paper={paper} chosen={contour} id={clip} />
+            </g>
+          </>
+        )}
         <g className="text-muted-foreground" stroke="currentColor">
           {path(sides.join(''), 1.5)}
         </g>
-        {hard && (
+        {part === 'rail' && pulls.length > 0 && (
           <g className="text-primary" stroke="currentColor">
             {([1, -1] as const).map((side) => (
               <g key={side}>
-                {path(sidePath(board, paper, side, end), 2.5, 0.5)}
-                {path(sidePath(board, paper, side, fade), 4)}
+                {[...pulls].reverse().map((p) => (
+                  <g key={p.id}>
+                    {path(sidePath(board, paper, side, p.at), p.full ? 4 : 2.5, p.full ? 1 : 0.5)}
+                  </g>
+                ))}
               </g>
             ))}
           </g>
@@ -224,7 +313,7 @@ export const CutPlan = memo(function CutPlan({
         </g>
       </svg>
       <span
-        {...slider('cut')}
+        {...slider(null)}
         data-testid="cut-line"
         style={{ top: line, background: INK.chosen }}
         className="absolute inset-x-0 h-0.5 -translate-y-1/2 rounded outline-offset-2 focus-visible:outline-2 focus-visible:outline-ring"
@@ -235,20 +324,19 @@ export const CutPlan = memo(function CutPlan({
           className="absolute left-0.5 top-1/2 size-2.5 -translate-y-1/2 rounded-full"
         />
       </span>
-      {hard &&
-        editable &&
-        EDGE_ENDS.map((what) => {
-          const [left, top] = handle(what);
+      {editable &&
+        pulls.map((p) => {
+          const [left, top] = handle(p);
           return (
             <span
-              key={what}
-              {...slider(what)}
-              data-testid={`edge-${what}`}
-              title={NAMES[what]}
+              key={p.id}
+              {...slider(p)}
+              data-testid={p.id}
+              title={p.name}
               style={{ left, top }}
               className={cn(
                 'absolute size-3 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-primary outline-offset-2 focus-visible:outline-2 focus-visible:outline-ring',
-                what === 'fade' ? 'bg-primary' : 'bg-card',
+                p.full ? 'bg-primary' : 'bg-card',
               )}
             />
           );

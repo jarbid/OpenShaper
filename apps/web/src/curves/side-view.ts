@@ -12,8 +12,18 @@ import {
   type Viewport,
 } from '@openshaper/render2d/viewport';
 import { fmtLen, type LengthUnit } from '../lengths';
-import { bendCurve, lowestOf, readCurve } from './engine';
-import { drawComb, drawHandle, drawNote, drawPaper, INK, TOOTH, trace, type Tooth } from './paper';
+import { bendCurve, lowestOf, readCurve, READER } from './engine';
+import {
+  INK,
+  TOOTH,
+  drawComb,
+  drawGhost,
+  drawHandle,
+  drawNote,
+  drawPaper,
+  trace,
+  type Tooth,
+} from './paper';
 
 /** The curves the side view edits (docs/design/engine-requirements.md): along the stringer, and nothing across the board. */
 export type SideCurve = 'rocker' | 'deck';
@@ -93,10 +103,14 @@ export function lineAt(
   return off(curve) <= reach ? { curve, at: share } : null;
 }
 
-/** How thick the board is along the stringer at a place, cm. */
-export function thicknessAt({ rocker, deck, length }: CurvesBoard, at: number): number {
+/** How high the deck is over the rocker at a place, cm: what the deck's fall towards the rails is a share of. */
+export function deckOverRocker({ rocker, deck, length }: CurvesBoard, at: number): number {
   return readCurve(deck, length)(at) - readCurve(rocker, length)(at);
 }
+
+/** How thick the board is along the stringer at a place, cm, as a calliper reads it: less by the hollow of a concave. */
+export const thicknessAt = (board: CurvesBoard, at: number): number =>
+  deckOverRocker(board, at) - READER.lift(board)(at);
 
 /** What a chosen point says of the board, cm: the rocker there over the board's lowest point, or its thickness there. */
 export function pointValue(board: CurvesBoard, { curve, i }: SidePoint): number {
@@ -117,6 +131,8 @@ export interface SideScene {
   readonly editable: boolean;
   /** The curve whose curvature is drawn as a comb beside it, or null. */
   readonly comb: SideCurve | null;
+  /** Another board to compare with, its tail where this one's is. */
+  readonly ghost?: CurvesBoard | undefined;
 }
 
 /** A comb's tooth is this much of the board's length squared times the curvature: in proportion on any board, at any zoom. */
@@ -143,18 +159,19 @@ export function combTeeth(board: CurvesBoard, curve: SideCurve, vp: Viewport): r
 }
 
 export function drawSideView(ctx: CanvasRenderingContext2D, s: SideScene): void {
-  const { board, vp, width, height, chosen, units, editable, comb } = s;
+  const { board, vp, width, height, chosen, units, editable, comb, ghost } = s;
   const { length } = board;
   drawPaper(ctx, vp, width, height);
 
-  const steps = Math.max(2, Math.ceil((length * vp.scale) / EVERY));
-  const line = (curve: SideCurve): ScreenPoint[] => {
-    const read = readCurve(board[curve], length);
+  const line = (of: CurvesBoard, curve: SideCurve): ScreenPoint[] => {
+    const read = readCurve(of[curve], of.length);
+    const steps = Math.max(2, Math.ceil((of.length * vp.scale) / EVERY));
     return Array.from({ length: steps + 1 }, (_, k) =>
-      worldToScreen(vp, { x: (k / steps) * length, y: read(k / steps) }),
+      worldToScreen(vp, { x: (k / steps) * of.length, y: read(k / steps) }),
     );
   };
-  const [rocker, deck] = [line('rocker'), line('deck')];
+  if (ghost) for (const curve of ['rocker', 'deck'] as const) drawGhost(ctx, line(ghost, curve));
+  const [rocker, deck] = [line(board, 'rocker'), line(board, 'deck')];
   ctx.beginPath();
   trace(ctx, [...rocker, ...[...deck].reverse()]);
   ctx.closePath();

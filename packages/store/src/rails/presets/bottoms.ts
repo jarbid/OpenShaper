@@ -15,18 +15,10 @@ import {
   type ContourKind,
 } from '../contours';
 import { featureKindOf } from '../../sections/features';
+import { BOTTOM_CHOICES, type BottomPresetId as SharedId } from '../../bottom-choices';
 import { lengthOf, unlessSame, type PresetList } from './preset';
 
-export type BottomPresetId =
-  | 'flat'
-  | 'single'
-  | 'single-double'
-  | 'single-double-vee'
-  | 'single-vee'
-  | 'vee'
-  | 'nose-vee'
-  | 'four-channels'
-  | 'six-channels';
+export type BottomPresetId = SharedId | 'four-channels' | 'six-channels';
 
 /** One contour of a choice: its kind, where it runs (shares of the length from the tail), its depth (cm) and its sizes. */
 type Run = readonly [
@@ -118,37 +110,7 @@ function read(doc: RailsBoard): BottomPresetId | null {
 export const BOTTOM_PRESETS: PresetList<BottomPresetId> = {
   name: 'Bottom',
   choices: [
-    { id: 'flat', label: 'Flat', note: 'No contour. Simple, fast and predictable.' },
-    {
-      id: 'single',
-      label: 'Single concave',
-      note: 'One shallow hollow from the front third back to the tail. Lift and speed.',
-    },
-    {
-      id: 'single-double',
-      label: 'Single to double',
-      note: 'A single concave that splits in two under the fins. The usual shortboard bottom.',
-    },
-    {
-      id: 'single-double-vee',
-      label: 'Single to double, vee tail',
-      note: 'The same, with a short vee behind the fins to help it roll from rail to rail.',
-    },
-    {
-      id: 'single-vee',
-      label: 'Single with vee tail',
-      note: 'A hollow in front for speed, and a vee behind that makes a wider board easy to turn.',
-    },
-    {
-      id: 'vee',
-      label: 'Flat with vee tail',
-      note: 'Flat in front, with a vee under the fins. Smooth rail to rail: longboards, mid-lengths and retro fish.',
-    },
-    {
-      id: 'nose-vee',
-      label: 'Nose concave, vee tail',
-      note: 'A hollow under the nose holds it up for noseriding, and the vee helps the tail turn.',
-    },
+    ...BOTTOM_CHOICES,
     {
       id: 'four-channels',
       label: 'Four channels',

@@ -47,6 +47,25 @@ function polylines(dxf: string) {
   return out;
 }
 
+it('draws each fin’s base and box: both sides in the DXF on a layer of their own, the left half on paper', () => {
+  const fitted = job('Shortboard', { kind: 'dxf' });
+  const { fins: _fins, ...bare } = fitted.board;
+  const plain = { ...fitted, board: bare };
+  const found = polylines(made(fitted).text).filter((p) => p.layer === 'FINS');
+  // three fins in FCS II: each a base line and two closed slots
+  expect(found.map((p) => p.closed)).toEqual(Array(3).fill([false, true, true]).flat());
+  const [left, right, middle] = [found[0]!, found[3]!, found[6]!];
+  expect(right.points.map(([x, y]) => [x, -y])).toEqual(left.points);
+  expect(middle.points.map(([, y]) => y)).toEqual([0, 0]);
+  // the front fin is 10.9 in from the tail on a 5'11
+  expect(left.points[0]![0]).toBeCloseTo(10.9 * 25.4, 8);
+  const built = buildCurves(fitted.board);
+  if (!built.ok) throw new Error(built.message);
+  expect(sheetOf(built.value, fitted).fins.map((f) => f.side)).toEqual([1, -1, 0]);
+  const paper = (j: ExportJob): string => made({ ...j, kind: 'pdf', onePage: true }).text;
+  expect(paper(fitted).length).toBeGreaterThan(paper(plain).length);
+});
+
 const names = STARTERS.map((s) => s.name);
 
 describe.each(names)('the files of the %s', (name) => {

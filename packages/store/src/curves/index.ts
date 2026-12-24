@@ -50,6 +50,15 @@ export { railBends, SOFT_BUMP } from './rail-bends';
 export { readTail, setTail, spoiltTails, type TailRead } from './tail-edits';
 export { TAIL_CHOICES, type TailPresetId } from '../tail-choices';
 export { DECK_FALL, readDeck, setDeck, type DeckRead } from './deck-edits';
+export {
+  finsOf,
+  FIRST_SYSTEM,
+  readFins,
+  setFins,
+  type FinNumber,
+  type FinSystem,
+} from './fin-edits';
+export { FIN_CHOICES, type FinPresetId } from './fin-numbers';
 export { DECK_CHOICES, type DeckPresetId } from '../deck-choices';
 export {
   edgeOr,
@@ -77,3 +86,26 @@ export {
 } from './section-edits';
 export { SAME_HEIGHT, type BoardEnd } from '../rocker-numbers';
 export { nearestRocker, ROCKER_CHOICES, usualRocker, type RockerPresetId } from './rocker-list';
+export { BOTTOM_CHOICES, type BottomPresetId } from '../bottom-choices';
+export { USUAL_BOTTOMS, type ContourKind } from './bottom-numbers';
+export {
+  addContour,
+  CONTOUR_PLACES,
+  contourAt,
+  contourDepth,
+  contourName,
+  contoursIn,
+  moveContour,
+  moveContourEnd,
+  readBottom,
+  removeContour,
+  runsOff,
+  setBottom,
+  setContourDepth,
+  setContourSize,
+  setRunsOff,
+  type BottomRead,
+  type ContourEnd,
+  type ContourPlace,
+  type ContourSize,
+} from './bottom-edits';
