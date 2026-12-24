@@ -1,7 +1,7 @@
-# Paper templates and the drawing for a cutter, from the new engine
+# Paper templates, rail bands, the spec sheet and the drawing for a cutter, from the new engine
 
-The new engine's screen (`/app?engine=curves`) has an **Export** menu. Two entries are here: full-size paper templates
-(PDF) and a drawing for a cutter (DXF).
+The new engine's screen (`/app?engine=curves`) has an **Export** menu. Its entries: full-size paper templates
+(PDF), rail bands (PDF), a spec sheet (PDF) and a drawing for a cutter (DXF).
 
 ## Where the lines come from
 
@@ -13,8 +13,10 @@ The new engine's screen (`/app?engine=curves`) has an **Export** menu. Two entri
 - **Cuts across**: the surface cut by a plane (`traceClean`, `section.ts`). Usual places: 6, 12 and 24 in from the tail
   and from the nose, the middle and the widest point; places within 1 cm are one. Or evenly spaced from the tail.
 
-No line is drawn from a stored curve. One pair of numbers is: the nose's and the tail's rocker are written as the Rocker
-panel has them, the rocker line at the very end, because the drawn profile ends on the rail's widest line there.
+One line is drawn from a stored curve, the **rocker**, because a shaper cuts it first and planes a concave into it
+afterwards: a template of the finished stringer would take the concave's depth off the rails as well. It is square at the
+ends, where it meets the deck's line, and its numbers are those of the Rocker panel, the card and the spec sheet. Where a
+concave is planed into the stringer, the finished bottom is drawn too, dashed; a thickness is always the finished one.
 A place where the board is in more than one piece across has no cut; the templates say so.
 
 ## Tolerance
@@ -28,7 +30,8 @@ the surface at its quarters and middle is that near.
 - Page 1: name, numbers, a 100 mm and a 4 in ruler, and a map of the pages.
 - Outline: the half from the stringer (the two sides never differ on this engine), the stringer line, a tick every
   25 cm or 12 in from the tail, the half width at each place.
-- Rocker and deck along the stringer over a level line, with rocker and thickness at each place.
+- Rocker and deck along the stringer over a level line, with rocker and thickness at each place; the finished bottom
+  dashed where a concave lifts it.
 - Cross-sections: half of each, with its stringer and the height of the bottom there.
 - Sheets: A4 with mm and cm, US Letter with inches; either can be chosen. Each drawing is turned the way that takes
   fewer sheets. Sheets share 1 cm: a dashed line, and two crosses that fall on each other when laid right.
@@ -36,8 +39,26 @@ the surface at its quarters and middle is that near.
 
 ## The DXF
 
-R12, mm. Layers: `OUTLINE` (the whole outline, closed), `STRINGER`, `ROCKER` (bottom line), `DECK`, `SECTIONS` (half
-cuts, in a row), `LABELS` (their names; leave out when cutting).
+R12, mm. Layers: `OUTLINE` (the whole outline, closed), `STRINGER`, `ROCKER` (what a blank's bottom is cut to), `BOTTOM` (the
+finished one, only where a concave lifts it), `DECK`, `SECTIONS` (half cuts, in a row), `FINS`, `LABELS` (their names; leave out when cutting).
+
+## Rail bands
+
+How the flats are laid is in `rail-bands.md`, "On the new engine". `workers/nurbs-curves-bands.ts` turns a plan into
+numbers and words; the dialog's picture (`RailBandsDialog.tsx`) and the PDF (`sheets/bands-pdf.ts`) are both made from
+it. Landscape. First a plan, not to scale, with the lines the deck marks make, and a table of every mark; then each
+place's cross-section at full size with its flats and two rulers. A section is never scaled: what the sheet cannot hold
+of it runs off toward the stringer. The choices are kept while the screen is open, not after.
+
+## Spec sheet
+
+One portrait page: the outline with the fins' places, the side, three cuts across (a foot from each end and the
+middle), all to one scale each and marked not to scale; the card's numbers; width, thickness and rocker at the usual
+places; the bottom and the fins in words. The numbers and their words are those of the card over the 3D view
+(`curves/number-rows.ts`, `numbersAt` in `clean/numbers.ts`).
+
+No name is kept in the board file, so no file changes and none goes out with a board that is passed on: the shaper's
+name is kept in this browser (`bs.curves.shaper`), and whom the board is for and the note are asked each time.
 
 ## How it runs
 

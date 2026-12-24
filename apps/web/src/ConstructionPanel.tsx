@@ -28,6 +28,7 @@ import {
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { downloadTemplateSheet, slugifyName, type TemplateFormat } from './file-io';
 import { track } from './analytics';
+import { markExport } from './session-metrics';
 import { useNumericField } from './use-numeric-field';
 import {
   HWS_SETTINGS_VERSION,
@@ -755,6 +756,7 @@ export function ConstructionPanel({
                         nested: f !== 'pdf' && !!nestedLayout,
                         parts: partCount,
                       });
+                      markExport();
                     }}
                   >
                     {f.toUpperCase()}

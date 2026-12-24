@@ -58,6 +58,8 @@ export interface View3DSettings extends LookSettings {
    * much, saturated beyond. Within {@link DEVIATION_BAND}.
    */
   deviationBand: number;
+  /** Draw the fins. */
+  showFins: boolean;
 }
 
 /**
@@ -78,6 +80,7 @@ export const DEFAULT_VIEW_3D: View3DSettings = {
   showSections: false,
   showApex: false,
   deviationBand: DEVIATION_BAND.initial,
+  showFins: true,
 };
 
 /**

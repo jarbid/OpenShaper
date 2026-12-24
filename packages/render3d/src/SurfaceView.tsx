@@ -22,15 +22,20 @@ import { FinBodies, type FinShape } from './FinBodies';
 import {
   BACKGROUND,
   Lights,
-  SurfaceMaterial,
   useScreenSpaceMaterial,
   type LightingPreset,
   type MaterialPreset,
 } from './look-parts';
 import { PatchSurface } from './PatchSurface';
 import type { PatchPick, PatchSelection, RailZones } from './patches';
+import { BakedContactShadow, ShadowRefresh, contactShadowSize } from './ShadowTools';
+import { RigExposure, StudioDirectLights, StudioEnvironment } from './StudioLights';
+import { backdropCss, STUDIO_RIGS } from './studio-presets';
+import { SurfaceMaterial } from './SurfaceMaterial';
 import type { BoardSurface, SurfaceAnalysis } from './surface';
 import { surfaceGeometry } from './surface-geometry';
+import { useMatcap } from './use-matcap';
+import { useSettled } from './use-settled';
 import { otherSide, toSee, type BoardSide, type Direction } from './view-directions';
 import {
   defaultCameraPosition,
@@ -85,6 +90,9 @@ const noRaycast = (): void => undefined;
 const CUBE_CORNER = 2 * CUBE_MARGIN;
 /** The camera stands this many board lengths off: far enough that no part of a turned board is behind it. */
 const STAND_OFF = 2;
+
+/** A shadow is worked out again only after the board has been still this long, ms: never during a drag. */
+const SETTLE = 250;
 
 /** The camera and what moves it: a drag turns the board, the wheel and two fingers zoom and slide it. */
 function Camera({ box, handle }: { box: BoxSize; handle: Ref<SurfaceViewHandle> | undefined }) {
@@ -150,25 +158,74 @@ function Mark({ mark }: { mark: SurfaceMark }) {
   );
 }
 
+/**
+ * The board as a painted object, in the studio. Its shadows are worked out once it is still: while a drag moves it,
+ * it takes none, and the one under it is the last.
+ */
+function Finish({
+  geometry,
+  material,
+  color,
+  lighting,
+  centre,
+}: {
+  geometry: BufferGeometry;
+  material: MaterialPreset;
+  color: string;
+  lighting: LightingPreset;
+  centre: readonly [number, number, number];
+}) {
+  const settled = useSettled(geometry, SETTLE);
+  const matcap = useMatcap(material === 'matcap');
+  if (!settled.boundingBox) settled.computeBoundingBox();
+  const floor = settled.boundingBox!;
+  const [x, y, z] = centre;
+  return (
+    <>
+      <group position={[-x, -y, -z]}>
+        <mesh geometry={geometry} castShadow receiveShadow={settled === geometry}>
+          {material === 'matcap' ? (
+            <meshMatcapMaterial matcap={matcap ?? undefined} color={color} side={DoubleSide} />
+          ) : (
+            <SurfaceMaterial preset={material} color={color} wireframe={false} />
+          )}
+        </mesh>
+      </group>
+      {material !== 'matcap' && (
+        <BakedContactShadow
+          floorZ={floor.min.z - z - 0.5}
+          size={contactShadowSize(floor.max.x - floor.min.x)}
+          height={floor.max.z - floor.min.z}
+          opacity={STUDIO_RIGS[lighting].contactOpacity}
+          visible
+          settled={settled.uuid}
+        />
+      )}
+      <ShadowRefresh on={[settled, lighting, material]} />
+    </>
+  );
+}
+
 function Surface({
   surface,
   analysis,
   material,
   color,
+  lighting,
   railZones,
   patchSelection,
   onPatchPick,
   mark,
   fins,
   onFinPick,
-}: Omit<SurfaceViewProps, 'surface' | 'box' | 'lighting' | 'ref'> & { surface: BoardSurface }) {
+}: Omit<SurfaceViewProps, 'surface' | 'box' | 'ref'> & { surface: BoardSurface }) {
   const geometry = useMemo(() => surfaceGeometry(surface.mesh, surface.patch), [surface]);
   useEffect(() => () => geometry.dispose(), [geometry]);
   const painted = useScreenSpaceMaterial(
     analysis === 'zebra' || analysis === 'curvature' || analysis === 'slope' ? analysis : null,
   );
   const [x, y, z] = surface.centre;
-  let body: ReactNode;
+  let body: ReactNode = null;
   if (isExactAnalysis(analysis)) body = <CurvatureSurface mesh={surface.mesh} mode={analysis} />;
   else if (analysis === 'patches')
     body = (
@@ -183,30 +240,44 @@ function Surface({
       />
     );
   else if (painted) body = <mesh geometry={geometry} material={painted} />;
-  else
-    body = (
-      <mesh geometry={geometry}>
-        <SurfaceMaterial preset={material} color={color} wireframe={false} />
-      </mesh>
-    );
   return (
-    <group position={[-x, -y, -z]}>
-      {body}
-      {mark && <Mark mark={mark} />}
-      {fins && <FinBodies fins={fins} onPick={onFinPick} ignoreCorner={CUBE_CORNER} />}
-    </group>
+    <>
+      {analysis === 'none' && (
+        <Finish
+          geometry={geometry}
+          material={material}
+          color={color}
+          lighting={lighting}
+          centre={surface.centre}
+        />
+      )}
+      <group position={[-x, -y, -z]}>
+        {body}
+        {mark && <Mark mark={mark} />}
+        {fins && <FinBodies fins={fins} onPick={onFinPick} ignoreCorner={CUBE_CORNER} />}
+      </group>
+    </>
   );
 }
 
 export function SurfaceView({ surface, box, lighting, ref, ...look }: SurfaceViewProps) {
   // read once: the camera is the person's from then on
   const start = useRef(box.x);
+  // a finish is shown in the studio; the looks that are read, in the plain room they were made for
+  const studio = look.analysis === 'none';
   return (
     <Canvas
       // a frame is drawn when something changed, not sixty times a second
       frameloop="demand"
       dpr={[1, 2]}
       orthographic
+      // the studio's key light casts shadows, drawn when `ShadowRefresh` asks and not on every turn of the view
+      shadows="percentage"
+      onCreated={({ gl }) => {
+        gl.shadowMap.autoUpdate = false;
+      }}
+      // in the studio the backdrop is plain CSS behind a clear canvas
+      style={studio ? { background: backdropCss(lighting) } : {}}
       camera={{
         position: defaultCameraPosition(STAND_OFF * start.current, 'threeQuarter'),
         up: [0, 0, 1],
@@ -214,9 +285,19 @@ export function SurfaceView({ surface, box, lighting, ref, ...look }: SurfaceVie
         far: 50 * start.current,
       }}
     >
-      <color attach="background" args={[BACKGROUND[lighting]]} />
-      <Lights preset={lighting} span={box.x} />
-      {surface && <Surface surface={surface} {...look} />}
+      {studio ? (
+        <>
+          <RigExposure preset={lighting} />
+          <StudioEnvironment preset={lighting} />
+          <StudioDirectLights preset={lighting} span={box.x} />
+        </>
+      ) : (
+        <>
+          <color attach="background" args={[BACKGROUND[lighting]]} />
+          <Lights preset={lighting} span={box.x} />
+        </>
+      )}
+      {surface && <Surface surface={surface} lighting={lighting} {...look} />}
       <Camera box={box} handle={ref} />
     </Canvas>
   );

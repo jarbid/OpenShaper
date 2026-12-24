@@ -626,7 +626,7 @@ describe('the Look and Show controls', () => {
     chooseLook('Raw foam');
     expect(look()).toBe('foam');
     fireEvent.click(lookButton());
-    fireEvent.click(screen.getByRole('menuitemradio', { name: 'Neutral' }));
+    fireEvent.click(screen.getByRole('menuitemradio', { name: 'Studio soft' }));
     for (const key of ['ArrowDown', 'ArrowUp', 'Home', 'End', '3', 'Escape']) {
       fireEvent.keyDown(document.activeElement!, { key });
     }

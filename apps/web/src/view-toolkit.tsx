@@ -20,6 +20,7 @@ import {
   type EditorOverlays,
   type SectionMarker,
 } from '@openshaper/render2d';
+import type { CameraPresetId } from '@openshaper/render3d';
 import { minusHalf, type SplineTarget } from '@openshaper/store';
 import {
   Button,
@@ -268,6 +269,14 @@ export function OverlayToggle({
 
 // --- 3D appearance controls ------------------------------------------------
 
+/** One-click camera moves: sight down the blank from either end, or back to the 3/4 view. */
+const CAMERA_SHORTCUTS: { preset: CameraPresetId; label: string; title: string }[] = [
+  { preset: 'sight-nose', label: 'Sight nose', title: 'Look from the nose down the board' },
+  { preset: 'sight-tail', label: 'Sight tail', title: 'Look from the tail down the board' },
+  { preset: 'station', label: 'Station', title: 'Frame the active cross-section' },
+  { preset: 'hero', label: '3/4', title: 'Reset to the 3/4 view' },
+];
+
 /**
  * The deviation map's ± band: a slider over {@link DEVIATION_BAND} (cm), read out in
  * the display unit. Full colour at this much more or less foam than the ghost.
@@ -316,6 +325,7 @@ export function ThreeDControls({
   settings,
   onChange,
   units,
+  onCameraPreset,
   compact = false,
   exactUnavailable = null,
   ghostUnavailable = null,
@@ -326,6 +336,8 @@ export function ThreeDControls({
   onChange: (patch: Partial<View3DSettings>) => void;
   /** The display unit, for the deviation band's readout. */
   units: LengthUnit;
+  /** Fly the 3D camera to a preset; omitted, the sightline buttons are not drawn. */
+  onCameraPreset?: (preset: CameraPresetId) => void;
   compact?: boolean;
   /**
    * Why the exact analysis modes cannot run on this board (a concave tail), or
@@ -404,6 +416,16 @@ export function ThreeDControls({
       >
         Apex
       </Button>
+      <Button
+        size="sm"
+        variant={settings.showFins ? 'secondary' : 'ghost'}
+        onClick={() => set({ showFins: !settings.showFins })}
+        title="Show or hide the fins"
+        aria-label="Show fins in 3D"
+        aria-pressed={settings.showFins}
+      >
+        Fins
+      </Button>
       {!compact && (
         <>
           <Sel
@@ -442,6 +464,21 @@ export function ThreeDControls({
         options={QUALITY_3D}
         title="Mesh quality"
       />
+      {onCameraPreset && (
+        <div className="flex gap-1" role="group" aria-label="Camera sightlines">
+          {CAMERA_SHORTCUTS.map((c) => (
+            <Button
+              key={c.preset}
+              size="sm"
+              variant="ghost"
+              onClick={() => onCameraPreset(c.preset)}
+              title={c.title}
+            >
+              {c.label}
+            </Button>
+          ))}
+        </div>
+      )}
     </div>
   );
 }

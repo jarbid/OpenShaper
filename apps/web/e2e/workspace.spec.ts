@@ -344,7 +344,7 @@ test.describe('the workspace', () => {
     await expect(lookButton(page)).toHaveAttribute('data-look', 'patches');
 
     await entry(page, 'Rails').click();
-    await chooseLook(page, 'Glassed gloss');
+    await chooseLook(page, 'Gloss polish');
     await page.waitForTimeout(1500);
     await page.reload();
     await expect(list(page)).toBeVisible({ timeout: 60_000 });
@@ -894,7 +894,7 @@ test.describe('the phone layout: the board, its looks and its specs', () => {
       .getByRole('menuitemradio')
       .allInnerTexts();
     expect(menuLooks.map((t) => t.trim())).toEqual(
-      expect.arrayContaining(['Patches', 'Zebra', 'Mean curvature', 'Slope', 'Matte']),
+      expect.arrayContaining(['Patches', 'Zebra', 'Mean curvature', 'Slope', 'Sanded PU']),
     );
     // Patches says what it paints and not that a tap chooses a part, as no tap does here
     const patchesRow = page

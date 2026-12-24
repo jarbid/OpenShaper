@@ -5,20 +5,31 @@
  *
  * It carries the engine, so only its worker imports it, and the menu where there is no worker.
  */
-import { drawBoard, heightAt, measuredNumbers, shapeNumbers } from '@openshaper/board2/clean';
+import {
+  drawBoard,
+  heightAt,
+  measuredNumbers,
+  numbersAt,
+  shapeNumbers,
+  type BandsAsk,
+} from '@openshaper/board2/clean';
 import { boxOutline, buildCurves, planFins } from '@openshaper/board2/core';
 import { readOutline } from '@openshaper/board2/core/outline-reader';
 import type { CurvesBoard, CurvesSurface } from '@openshaper/board2/core';
 import {
+  bandsPdf,
   plotterTemplates,
+  specPdf,
   templatesDxf,
   tiledTemplates,
   type SheetBoard,
   type SheetPaper,
 } from '@openshaper/export/sheets';
+import { bandsOf, type BandsLook } from './nurbs-curves-bands';
+import { specOf, type SpecWords } from './nurbs-curves-spec';
 import { fmtLen, fmtVol, lengthUnitByKey, type LengthUnitKey } from '../lengths';
 
-export type ExportKind = 'pdf' | 'dxf';
+export type ExportKind = 'pdf' | 'dxf' | 'bands' | 'spec';
 
 export interface ExportJob {
   readonly kind: ExportKind;
@@ -31,6 +42,10 @@ export interface ExportJob {
   readonly onePage: boolean;
   /** Cuts so far apart, cm; without it, at the places a shaper usually reads. */
   readonly every?: number;
+  /** For rail bands: how they are to be set out. */
+  readonly bands?: BandsAsk;
+  /** For the spec sheet: what the shaper says of it. */
+  readonly spec?: SpecWords;
 }
 
 export type ExportResult =
@@ -56,12 +71,19 @@ function finsOf({ fins, outline, length }: CurvesBoard): SheetBoard['fins'] {
 export function sheetOf(c: CurvesSurface, { board, name, units, every }: ExportJob): SheetBoard {
   const unit = lengthUnitByKey(units);
   const len = (cm: number): string => fmtLen(cm, unit);
-  const { outline, deck, bottom, cuts, missed } = drawBoard(c, every);
+  const { outline, deck, bottom, rocker, cuts, missed } = drawBoard(c, every);
+  const read = numbersAt(
+    c,
+    cuts.map((cut) => cut.x),
+  );
+  // of all a bottom has, only a concave is planed out of the stringer
+  const planed = board.contours?.some(
+    ({ kind, depth }) => kind === 'concave' && depth.some(([, deep]) => deep > 0),
+  );
   // the headline numbers are the screen's own, so that paper and screen say the same
   const sizes = shapeNumbers(c);
   const measured = measuredNumbers(c);
   const length = outline[outline.length - 2]!;
-  const level = Math.min(...bottom.filter((_, i) => i % 2 === 1));
   const inches = unit.key === 'in' || unit.key === 'ftin';
   const [step, said] = inches ? [12 * 2.54, 12] : [25, 25];
   return {
@@ -78,22 +100,24 @@ export function sheetOf(c: CurvesSurface, { board, name, units, every }: ExportJ
     ],
     outline,
     deck,
-    bottom,
-    stations: cuts.map((cut) => {
+    rocker,
+    ...(planed && { bottom }),
+    stations: cuts.map((cut, i) => {
       const at = cut.name || len(cut.x);
+      const { thickness, rocker: rise } = read[i]!;
       const wide = halfWidth(cut.line);
       return {
         x: cut.x,
         half: wide,
         top: heightAt(deck, cut.x),
         outline: [at, `${len(wide)} half`],
-        // behind a notch there is no board on the stringer
+        // behind a notch there is no board on the stringer, and just ahead of it only its rounded end
         side: cut.tip
           ? []
           : [
               at,
-              `rocker ${len(heightAt(bottom, cut.x) - level)}`,
-              `thick ${len(heightAt(deck, cut.x) - heightAt(bottom, cut.x))}`,
+              `rocker ${len(rise)}`,
+              ...(thickness === undefined ? [] : [`thick ${len(thickness)}`]),
             ],
       };
     }),
@@ -130,6 +154,19 @@ const WRITERS: Readonly<Record<ExportKind, (c: CurvesSurface, job: ExportJob) =>
       : tiledTemplates(sheetOf(c, job), job.paper),
   }),
   dxf: (c, job) => ({ ends: '.dxf', mime: 'application/dxf', data: templatesDxf(sheetOf(c, job)) }),
+  bands: (c, job) => ({
+    ends: '-rail-bands.pdf',
+    mime: 'application/pdf',
+    data: bandsPdf(bandsOf(c, job.name, job.units, job.bands!).set, job.paper),
+  }),
+  spec: (c, job) => ({
+    ends: '-spec.pdf',
+    mime: 'application/pdf',
+    data: specPdf(
+      specOf(c, job.board, job.name, job.units, job.spec!, finsOf(job.board)),
+      job.paper,
+    ),
+  }),
 };
 
 const stemOf = (name: string): string =>
@@ -138,12 +175,42 @@ const stemOf = (name: string): string =>
     .replace(/[^\p{L}\p{N}]+/gu, '-')
     .replace(/^-|-$/g, '') || 'board';
 
+/** The last board built: the dialog asks for one board again and again. */
+let last: { key: string; built: ReturnType<typeof buildCurves> } | null = null;
+function build(board: CurvesBoard): ReturnType<typeof buildCurves> {
+  const key = JSON.stringify(board);
+  if (last?.key !== key) last = { key, built: buildCurves(board) };
+  return last.built;
+}
+
 export function makeExport(job: ExportJob): ExportResult {
   try {
-    const built = buildCurves(job.board);
+    const built = build(job.board);
     if (!built.ok) return { ok: false, message: built.message };
     const { ends, mime, data } = WRITERS[job.kind](built.value, job);
     return { ok: true, file: stemOf(job.name) + ends, mime, data };
+  } catch (e) {
+    return { ok: false, message: e instanceof Error ? e.message : String(e) };
+  }
+}
+
+/** What the rail bands dialog shows before anything is made. */
+export interface LookJob {
+  readonly kind: 'bands-look';
+  readonly board: CurvesBoard;
+  readonly name: string;
+  readonly units: LengthUnitKey;
+  readonly bands: BandsAsk;
+}
+export type LookResult =
+  | ({ readonly ok: true } & Pick<BandsLook, 'widest'>)
+  | { readonly ok: false; readonly message: string };
+
+export function lookAtBands({ board, name, units, bands }: LookJob): LookResult {
+  try {
+    const built = build(board);
+    if (!built.ok) return { ok: false, message: built.message };
+    return { ok: true, widest: bandsOf(built.value, name, units, bands).widest };
   } catch (e) {
     return { ok: false, message: e instanceof Error ? e.message : String(e) };
   }
