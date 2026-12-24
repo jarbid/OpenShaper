@@ -212,6 +212,12 @@ export const DRAG_DISPLAY: Detail = {
 };
 
 /**
+ * How many points a section drawn to be edited has for each cell it goes through, on the rail and on the deck or the
+ * bottom (section.ts). The cells are a drag's; the points between are the surface's own.
+ */
+export const CUT = { rail: 4, panel: 2 } as const;
+
+/**
  * What the numbers of a stored board mean (docs/design/core-design.md, 2.1). They are part of the file's
  * meaning and not tolerances: changing one changes the shape of every saved board, so it needs a new file
  * version.

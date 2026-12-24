@@ -18,6 +18,7 @@ export { CLEAN_FACE, meshClean } from './mesh';
 export type { CleanMesh } from './mesh';
 export { measureClean } from './measure';
 export type { CleanMeasure } from './measure';
-export { probeClean, sectionClean } from './section';
+export { cutClean, probeClean, sectionClean } from './section';
+export type { CleanCut, SectionMark } from './section';
 export { CLEAN_BUDGET, DRAG_DISPLAY } from './budget';
 export type { Detail } from './budget';

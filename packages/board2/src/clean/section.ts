@@ -8,11 +8,12 @@
  * surface, and the sampling only decides how many there are.
  */
 import { createScratch, surfaceEvalInto } from '@openshaper/geom';
-import { DISPLAY, GUARD } from './budget';
+import { CUT, DISPLAY, DRAG_DISPLAY, GUARD } from './budget';
+import type { Detail } from './budget';
 import { halfNet, panelTriangles, trianglesOf } from './mesh';
 import type { Net } from './mesh';
 import { footOf } from './seam';
-import type { BoardSurface } from './finish';
+import type { BoardSurface, DrawnSurface } from './finish';
 
 /** The plus half as one connected set of triangles: where parts meet they share a vertex. */
 interface Half {
@@ -22,14 +23,16 @@ interface Half {
   readonly at: Uint32Array;
   readonly x: Float64Array;
   readonly tris: Uint32Array;
+  /** Where each net's own triangles start among them. */
+  readonly from: readonly number[];
 }
 
-const halves = new WeakMap<BoardSurface, Half>();
+const halves = new WeakMap<DrawnSurface, { readonly detail: Detail; readonly half: Half }>();
 
-function halfOf(c: BoardSurface): Half {
+function halfOf(c: DrawnSurface, detail: Detail): Half {
   const hit = halves.get(c);
-  if (hit) return hit;
-  const n = halfNet(c);
+  if (hit?.detail === detail) return hit.half;
+  const n = halfNet(c, detail);
   const nets = [n.ring, n.deck, n.bottom];
   const nv = n.ring.vs.length;
   const counts = nets.map((q) => q.pos.length / 3);
@@ -61,37 +64,66 @@ function halfOf(c: BoardSurface): Half {
     panelTriangles(n.bottom, true, true),
   ];
   const tris = new Uint32Array(own.reduce((m, q) => m + q.length, 0));
+  const from: number[] = [];
   let end = 0;
   own.forEach((q, k) => {
+    from.push(end);
     for (const v of q) tris[end++] = same[base[k]! + v]!;
   });
-  const out: Half = { nets, net, at, x, tris };
-  halves.set(c, out);
+  const out: Half = { nets, net, at, x, tris, from };
+  halves.set(c, { detail, half: out });
   return out;
 }
 
 /** Rounds of the secant search along a cell's edge; it converges in a handful, and stops at `GUARD.onPlane`. */
 const ROUNDS = 60;
 
-/**
- * The half section at x as a polyline `[y0, z0, y1, z1, ...]` from the bottom's stringer point round the
- * rail to the deck's (board coordinates, plus side). Behind the bottom of a notch it is the loop round the
- * plus tip, from the wall and back to it. `x` is held `DISPLAY.endInset` inside the ends.
- */
-export function sectionClean(c: BoardSurface, x: number): number[] {
-  const h = halfOf(c);
+/** Where a section goes over one of the ring's own lines: 1 the deck's edge, 2 the widest line, 3 the bottom's edge. */
+export interface SectionMark {
+  readonly row: number;
+  /** Which point of the section it is. */
+  readonly i: number;
+  /** The place round the ring. */
+  readonly s: number;
+}
+
+export interface CleanCut {
+  /** `[y0, z0, y1, z1, ...]`, as `sectionClean` gives it. */
+  readonly line: number[];
+  /** In the order of the line. Behind the bottom of a notch it goes over each line twice. */
+  readonly marks: readonly SectionMark[];
+}
+
+/** A net's surface: the ring's 0, the deck's 1, the bottom's 2. */
+type NetId = 0 | 1 | 2;
+type Place = readonly [u: number, v: number];
+
+/** Where the plane goes through an edge of the triangles. */
+interface Crossing {
+  readonly y: number;
+  readonly z: number;
+  /** On which net's surface it was found, and where on that. */
+  readonly k: NetId;
+  readonly uv: Place;
+  /** The crossings beside it, each with the net of the triangle between. */
+  readonly to: { readonly key: number; readonly k: NetId }[];
+}
+
+/** `X`, with the crossings of the plane there in order: the first one twice where they go round a tip. */
+function walk(c: DrawnSurface, x: number, detail: Detail) {
+  const h = halfOf(c, detail);
   const X = Math.min(c.length - DISPLAY.endInset, Math.max(c.start + DISPLAY.endInset, x));
   const sc = createScratch({ maxDegree: 3, maxDerivs: 1 });
   const p = new Float64Array(3);
   // the parameters of a vertex on the net of a triangle: a shared vertex is the ring's, and the panel has its own
-  const crossings = new Map<number, { y: number; z: number; to: number[] }>();
+  const crossings = new Map<number, Crossing>();
   const total = h.x.length;
   const above = (v: number): boolean => h.x[v]! > X;
   const nets = h.nets;
-  const point = (a: number, b: number): { y: number; z: number; to: number[] } => {
+  const point = (a: number, b: number): Crossing => {
     // both ends on one net: a triangle of a panel may have ring vertices, whose edge is then the ring's own row
-    const k = Math.max(h.net[a]!, h.net[b]!);
-    const uv = (v: number): readonly [number, number] => {
+    const k = Math.max(h.net[a]!, h.net[b]!) as NetId;
+    const uv = (v: number): Place => {
       const q = nets[h.net[v]!]!;
       const i = h.at[v]!;
       if (h.net[v] === k) return [q.par[2 * i]!, q.par[2 * i + 1]!];
@@ -122,7 +154,13 @@ export function sectionClean(c: BoardSurface, x: number): number[] {
       }
       t = lo + ((hi - lo) * fl) / (fl - fh);
     }
-    return { y: p[1]!, z: p[2]!, to: [] };
+    return {
+      y: p[1]!,
+      z: p[2]!,
+      k,
+      uv: [A[0] + t * (B[0] - A[0]), A[1] + t * (B[1] - A[1])],
+      to: [],
+    };
   };
   const crossing = (a: number, b: number): number => {
     const key = a < b ? a * total + b : b * total + a;
@@ -139,8 +177,9 @@ export function sectionClean(c: BoardSurface, x: number): number[] {
       [2, 0],
     ] as const)
       if (above(v[i]) !== above(v[j])) ends.push(crossing(v[i], v[j]));
-    crossings.get(ends[0]!)!.to.push(ends[1]!);
-    crossings.get(ends[1]!)!.to.push(ends[0]!);
+    const k: NetId = t < h.from[1]! ? 0 : t < h.from[2]! ? 1 : 2;
+    crossings.get(ends[0]!)!.to.push({ key: ends[1]!, k });
+    crossings.get(ends[1]!)!.to.push({ key: ends[0]!, k });
   }
   // the half's open edges lie on the stringer: the section's two ends are its points with one neighbour
   const tips = [...crossings].filter(([, q]) => q.to.length === 1);
@@ -152,24 +191,71 @@ export function sectionClean(c: BoardSurface, x: number): number[] {
   if (start === undefined) {
     // behind the notch: a loop round one tip, from the wall's innermost point, the bottom first
     start = [...crossings].reduce((m, q) => (q[1].y < m[1].y ? q : m))[0];
-    const [a, b] = crossings.get(start)!.to as [number, number];
+    const [a, b] = crossings.get(start)!.to.map((q) => q.key) as [number, number];
     from = crossings.get(a)!.z < crossings.get(b)!.z ? b : a;
   }
-  const out: number[] = [];
-  let count = 0;
+  /** Each with the net of the triangle that leads to the next. */
+  const path: { readonly at: Crossing; readonly k: NetId }[] = [];
   for (let key = start; ; ) {
     const q = crossings.get(key)!;
-    out.push(q.y, q.z);
-    count++;
-    const next = q.to.find((k) => k !== from);
-    if (next === undefined || (key === start && count > 1)) break;
+    const next = q.to.find((n) => n.key !== from);
+    path.push({ at: q, k: next?.k ?? 0 });
+    if (next === undefined || (key === start && path.length > 1)) break;
     from = key;
-    key = next;
+    key = next.key;
   }
   // a fish's walls may be cut twice: then the loop walked is not the whole section
-  if (count - (tips.length === 0 ? 1 : 0) !== crossings.size)
+  if (path.length - (tips.length === 0 ? 1 : 0) !== crossings.size)
     throw new Error(`the section at ${X.toFixed(2)} cm is in more than one piece`);
-  return out;
+  return { X, path, nets };
+}
+
+/**
+ * The half section at x as a polyline `[y0, z0, y1, z1, ...]` from the bottom's stringer point round the
+ * rail to the deck's (board coordinates, plus side). Behind the bottom of a notch it is the loop round the
+ * plus tip, from the wall and back to it. `x` is held `DISPLAY.endInset` inside the ends.
+ */
+export const sectionClean = (c: BoardSurface, x: number): number[] =>
+  walk(c, x, DISPLAY).path.flatMap(({ at }) => [at.y, at.z]);
+
+/**
+ * The same with its marks, of a board that may be a step of a drag. The plane is run through a drag's coarse cells, which
+ * the drag has made already, and the points between two crossings are found on the surface by themselves: each starts on
+ * the straight line between them in the surface's own parameters and is moved onto the plane.
+ */
+export function cutClean(c: DrawnSurface, x: number): CleanCut {
+  const { X, path, nets } = walk(c, x, DRAG_DISPLAY);
+  const sc = createScratch({ maxDegree: 3, maxDerivs: 1 });
+  const d = new Float64Array(12);
+  const line: number[] = [];
+  const marks: SectionMark[] = [];
+  const on = ({ k, uv }: Crossing, net: NetId): Place =>
+    k === net ? uv : footOf(net === 1 ? c.parts.deck : c.parts.bottom, uv[0]);
+  path.forEach(({ at, k }, i) => {
+    if (at.k === 0 && Number.isInteger(at.uv[1]))
+      marks.push({ row: at.uv[1], i: line.length / 2, s: at.uv[0] });
+    line.push(at.y, at.z);
+    const next = path[i + 1]?.at;
+    if (!next) return;
+    const [a, b] = [on(at, k), on(next, k)];
+    const { surface } = nets[k]!;
+    const count = k === 0 ? CUT.rail : CUT.panel;
+    for (let j = 1; j < count; j++) {
+      let u = a[0] + ((b[0] - a[0]) * j) / count;
+      let v = a[1] + ((b[1] - a[1]) * j) / count;
+      for (let r = 0; r < ROUNDS; r++) {
+        surfaceEvalInto(surface, u, v, 1, d, 0, sc);
+        const off = d[0]! - X;
+        const [xu, xv] = [d[3]!, d[6]!];
+        if (Math.abs(off) < GUARD.onPlane) break;
+        const steep = xu * xu + xv * xv;
+        u = Math.min(1, Math.max(0, u - (off * xu) / steep));
+        v -= (off * xv) / steep;
+      }
+      line.push(d[1]!, d[2]!);
+    }
+  });
+  return { line, marks };
 }
 
 /** `count` points of a polyline `[a, b, ...]` at even lengths from its start to its end (`count >= 2`). */

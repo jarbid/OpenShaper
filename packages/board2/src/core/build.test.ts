@@ -237,6 +237,31 @@ describe('a step of a drag', () => {
     ).toEqual([...kept].sort());
   });
 
+  it.each([BOARDS[4], BOARDS[5]])(
+    'brings in a hard edge that was not there, and takes it out again, on %s',
+    (_, c) => {
+      const at = (hard: number): CurvesBoard =>
+        structuredClone({ ...c.board, edges: c.board.edges.map((e) => ({ ...e, hard })) });
+      const soft = built(at(0));
+      expect(soft.parts.ring.smooth).toBeUndefined();
+      let last: CurvesDraft = soft;
+      for (const hard of [0.05, 0.4, 1]) {
+        last = drawn(at(hard), last);
+        expect(numbersOf(last)).toEqual(numbersOf(built(at(hard), last.knots)));
+      }
+      // the edge keeps the knots of its first step, when it was hardly there: near enough to draw, as the outline is
+      const [a, b] = [last, built(at(1))].map((q) => q.parts.ring.band);
+      let most = 0;
+      for (let i = 0; i <= 1000; i++)
+        for (const v of [1, 1.5, 2, 2.5, 3]) {
+          const [p, q] = [a!, b!].map((ring) => surfacePoint(ring, i / 1000, v));
+          most = Math.max(most, Math.hypot(p!.x - q!.x, p!.y - q!.y, p!.z - q!.z));
+        }
+      expect(most).toBeLessThan(0.03);
+      expect(numbersOf(drawn(at(0), last))).toEqual(numbersOf(soft));
+    },
+  );
+
   it('chooses its knots anew when the outline has another number of pieces', () => {
     const c = BOARDS[1][1];
     const points = c.board.outline.points.map(({ at, out }, i) =>

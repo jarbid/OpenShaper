@@ -7,6 +7,8 @@
  */
 export { buildCurves, draftCurves } from './build';
 export type { CurvesDraft, CurvesReport, CurvesResult, CurvesSurface } from './build';
+export { lineWidthAt, railAt } from './reading';
+export type { RailThere } from './reading';
 export type { CurvesKnots, EdgeKnots, PanelKnots } from './knots';
 export type { CurvesRefusal } from './refuse';
 export type {
