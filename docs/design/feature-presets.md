@@ -69,9 +69,20 @@ W is the board's width and L its length. A round tail narrower than 0.53 W reads
 
 **On the new engine** the block and the tips have no width of their own. The rail is carried on from 12 in off the tail with the bend it has there, and it is as wide at the end as that brings it: 0.25 to 0.57 of the board's width on the six starting boards. The tail width (section 10) is what makes a tail wide or narrow. The corners, the diamond's point and the swallow's cut are those of the table, but a fish is cut half as deep as its tips are apart, as its source says, and not a share of the length. A round tail, a rounded pin and a pin come from the width there too, and one that is too wide to close cleanly is greyed out. The rules and what was measured are in `core-design.md` 5, "The tail".
 
+**The edge of the cut** (`core-notch-edges.md`) has a pick list of its own on a swallow and a fish. Nobody publishes how wide real ones are, so all its numbers are ours (O); that a new swallow or fish starts with an edge of its own is the owner's.
+
+| Preset       | Deck runs down from, beside the tips | In the middle: swallow, fish | How                          |
+| ------------ | ------------------------------------ | ---------------------------- | ---------------------------- |
+| Rolled       | 10 mm                                | 20, 40 mm                    | A quarter round (0.41)       |
+| Wide roll    | 20 mm                                | 40, 80 mm                    | The same                     |
+| Bevelled     | 10 mm                                | 20, 40 mm                    | The same, starting at a line |
+| As the rails |                                      |                              | The rail runs on round it    |
+
+Under the first three an upright edge is left, 0.15 of the thickness. A new swallow or fish starts Rolled.
+
 **Shapers disagree on:** how deep a fish is cut (3½ in on modern ones, 5 to 6½ in on traditional ones); and where a swallow ends and a fish begins (one says tips under 10 in apart is a swallow).
 
-**Not built yet:** wings, one or two pairs or one side only (one pair at 12 to 17 % of the length, cut in 1.2 to 1.7 % of the width; a double pair at 6½ and 14 %; museum boards at 6 and 12 in, or 3½ and 7, from the tail); bat, half moon and crescent tails (we found no numbers).
+**Built since** (`wings.md`): wings, one or two pairs, and the bat tail. **Not built yet:** wings on one side only (one pair at 12 to 17 % of the length, cut in 1.2 to 1.7 % of the width; a double pair at 6½ and 14 %; museum boards at 6 and 12 in, or 3½ and 7, from the tail); half moon and crescent tails (we found no numbers).
 
 ## 5. Fins
 

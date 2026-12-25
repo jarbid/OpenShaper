@@ -9,4 +9,5 @@
  * is retired (git history).
  */
 export { convertClassic } from './convert';
+export { readKernel } from './old-board';
 export type { ClassicConversion, ConversionReport, ConvertOptions } from './convert';

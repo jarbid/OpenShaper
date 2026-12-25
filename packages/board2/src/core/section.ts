@@ -111,7 +111,7 @@ export function railOf(rail: RailCurves, length: number): (x: number) => RailNum
 }
 
 /** What a quarter of the section is drawn from: distances in from the outline, and heights. */
-interface Quarter {
+export interface Quarter {
   /** Its panel's edge. */
   readonly width: number;
   readonly edge: number;
@@ -162,7 +162,7 @@ const controlsOf = (q: Quarter, curvature: number): [inward: number, height: num
   ]);
 
 /** A quarter that starts at a hard edge of strength `h` in place of its panel's slope (rule 8). */
-function hardened(q: Quarter, h: number): Quarter {
+export function hardened(q: Quarter, h: number): Quarter {
   const { up, shape } = CURVES.edge;
   const height = up * (q.widest - q.corner);
   const angleTo = (z: number): number => Math.atan((z - q.edge) / q.width);

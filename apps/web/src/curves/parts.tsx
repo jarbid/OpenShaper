@@ -14,7 +14,16 @@ export function PaneHeader({ title, children }: { title: string; children?: Reac
 }
 
 /** The panel beside the drawing: a step's tools, which scroll under its name. */
-export function ToolPanel({ title, children }: { title: string; children: ReactNode }) {
+export function ToolPanel({
+  title,
+  action,
+  children,
+}: {
+  title: string;
+  /** At the right of the name. */
+  action?: ReactNode;
+  children: ReactNode;
+}) {
   return (
     <Panel
       role="region"
@@ -22,8 +31,9 @@ export function ToolPanel({ title, children }: { title: string; children: ReactN
       data-testid="step-panel"
       className="flex min-h-0 w-full flex-1 flex-col"
     >
-      <PanelHeader className="min-h-11 shrink-0 px-3 py-1">
+      <PanelHeader className="flex min-h-11 shrink-0 items-center justify-between px-3 py-1">
         <PanelTitle>{title}</PanelTitle>
+        {action}
       </PanelHeader>
       <PanelBody className="min-h-0 flex-1 overflow-y-auto p-3">
         <div className="flex flex-col gap-3">{children}</div>

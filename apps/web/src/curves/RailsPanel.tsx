@@ -6,12 +6,14 @@
 import {
   edgeOr,
   RAIL_CHOICES,
+  RAIL_NUMBERS,
   readRails,
   sectionValue,
   type CurvesStore,
   type RailNumber,
 } from '@openshaper/store/curves';
-import { cn } from '@openshaper/ui';
+import { Button, Checkbox, cn, Select } from '@openshaper/ui';
+import { useState } from 'react';
 import { useStore } from 'zustand';
 import { FineTune } from '../components/fine-tune';
 import { NumField, type EditGroup } from '../components/num-field';
@@ -22,8 +24,9 @@ import type { BoardPoint } from './board-points';
 import { CutPlace } from './CutPlace';
 import { READER } from './engine';
 import { Length, Named, Share, shareStep, useEditGroup } from './panel-parts';
+import { isWidth } from './rail-curve-view';
 import { RAIL_PICTURES } from './section-pictures';
-import { apexText } from './section-view';
+import { apexText, FITS, RAIL_WORDS } from './section-view';
 import type { CurvesView } from './use-curves-surface';
 
 /** "60/40" as the share of the way up that the rail is widest at; "60" alone is the same. */
@@ -36,8 +39,6 @@ export function parseApex(text: string): number | null {
   return all > 0 && over <= all ? (all - over) / all : null;
 }
 
-/** Where less than this share of a width fits, the panel says so. */
-const FITS = 0.95;
 const ROOM_OF = { band: 'rail on the deck', tuck: 'tuck' } as const;
 
 const SLIDER_KEYS = new Set([
@@ -95,6 +96,128 @@ function Hardness({
   );
 }
 
+/** The box of one rail number, as that number is typed. */
+function RailValue({
+  name,
+  label = RAIL_WORDS[name],
+  value,
+  units,
+  edit,
+  onSet,
+}: {
+  name: RailNumber;
+  label?: string;
+  value: number;
+  units: LengthUnit;
+  edit: EditGroup;
+  onSet: (value: number) => void;
+}) {
+  if (isWidth(name))
+    return <Length name={label} value={value} units={units} edit={edit} onSet={onSet} />;
+  if (name !== 'apex') return <Share name={label} value={value} edit={edit} onSet={onSet} />;
+  return (
+    <Named name={label}>
+      <NumField
+        label={label}
+        shown={apexText(value)}
+        parse={parseApex}
+        // under the other boxes, which have a unit after them
+        className="mr-7"
+        edit={edit}
+        onCommit={onSet}
+        onStep={(dir, big) => onSet(value + shareStep(dir, big))}
+      />
+    </Named>
+  );
+}
+
+/** The chosen point of the number that is drawn from tail to nose: its value and place, typed. */
+function ChosenPoint({
+  store,
+  name,
+  i,
+  units,
+  edit,
+  onRemove,
+}: {
+  store: CurvesStore;
+  name: RailNumber;
+  i: number;
+  units: LengthUnit;
+  edit: EditGroup;
+  onRemove: () => void;
+}) {
+  const board = useStore(store, (s) => s.board);
+  const point = board.rail[name][i];
+  if (!point) return null;
+  const [at, value] = point;
+  const { length } = board;
+  const inner = i > 0 && i < board.rail[name].length - 1;
+  const { moveRailPoint } = store.getState();
+  return (
+    <section
+      aria-label="Chosen point"
+      className="flex flex-col gap-2 rounded-md border border-border p-2"
+    >
+      <RailValue
+        name={name}
+        label="Value here"
+        value={value}
+        units={units}
+        edit={edit}
+        onSet={(v) => moveRailPoint(name, i, [at, v])}
+      />
+      {inner ? (
+        <Length
+          name="From the tail"
+          value={at * length}
+          units={units}
+          edit={edit}
+          onSet={(x) => moveRailPoint(name, i, [x / length, value])}
+        />
+      ) : (
+        <SpecRow label="From the tail" value={fmtLen(at * length, units)} />
+      )}
+      <Button size="sm" variant="secondary" disabled={!inner} onClick={onRemove}>
+        Delete this point
+      </Button>
+    </section>
+  );
+}
+
+/** The rail copied off one board, to give to another place of it or to another board. */
+function CopyRail({ store, units, at }: { store: CurvesStore; units: LengthUnit; at: number }) {
+  const copied = useStore(store, (s) => s.copied);
+  const [withEdges, setWithEdges] = useState(true);
+  const { copyRail, pasteRail, pasteWholeRail } = store.getState();
+  return (
+    <section aria-label="Copy a rail" className="flex flex-col items-start gap-1.5">
+      <Button size="sm" variant="secondary" onClick={() => copyRail(at)}>
+        Copy this rail
+      </Button>
+      {copied && (
+        <>
+          <p className="text-xs text-muted-foreground" data-testid="rail-copied">
+            Rail of {copied.from}, {fmtLen(copied.x, units)} from the tail
+          </p>
+          <div className="flex flex-wrap gap-1.5">
+            <Button size="sm" variant="secondary" onClick={() => pasteRail(at)}>
+              Paste it here
+            </Button>
+            <Button size="sm" variant="secondary" onClick={() => pasteWholeRail(withEdges)}>
+              Paste the whole rail
+            </Button>
+          </div>
+          <label className="flex items-center gap-2 text-sm pointer-coarse:min-h-11">
+            <Checkbox checked={withEdges} onChange={(e) => setWithEdges(e.target.checked)} />
+            with its hard edges
+          </label>
+        </>
+      )}
+    </section>
+  );
+}
+
 export function RailsPanel({
   store,
   view,
@@ -102,6 +225,10 @@ export function RailsPanel({
   units,
   at,
   onCut,
+  drawn,
+  onDraw,
+  onFine,
+  onRemove,
 }: {
   store: CurvesStore;
   view: CurvesView;
@@ -110,6 +237,12 @@ export function RailsPanel({
   /** Where the board is cut, 0 to 1. */
   at: number;
   onCut: (at: number) => void;
+  /** The number that is drawn from tail to nose, or null. */
+  drawn: RailNumber | null;
+  onDraw: (name: RailNumber | null) => void;
+  /** Told whether Fine tune is open: the drawing of a number goes with it. */
+  onFine: (open: boolean) => void;
+  onRemove: () => void;
 }) {
   const board = useStore(store, (s) => s.board);
   const editing = useStore(store, (s) => s.editing);
@@ -141,6 +274,7 @@ export function RailsPanel({
         none="Rails of your own."
         onChoose={chooseRails}
       />
+      <CopyRail store={store} units={units} at={at} />
       <Hardness hard={hard} edit={edit} onSet={setEdgeHard} />
       {hard > 0 && (
         <>
@@ -171,41 +305,50 @@ export function RailsPanel({
       >
         <SpecRow label="Volume" value={view.volume === null ? NO_VALUE : fmtVol(view.volume)} />
       </div>
-      <FineTune reveal={of && `rail ${of}`}>
+      <FineTune reveal={of && `rail ${of}`} onOpen={onFine}>
         <div className="flex flex-col gap-2">
+          <label className="flex items-center justify-between gap-2 text-sm">
+            Tail to nose
+            <Select
+              value={drawn ?? ''}
+              onChange={(e) => onDraw(RAIL_NUMBERS.find((n) => n === e.target.value) ?? null)}
+            >
+              <option value="">Not drawn</option>
+              {RAIL_NUMBERS.map((name) => (
+                <option key={name} value={name}>
+                  {RAIL_WORDS[name]}
+                </option>
+              ))}
+            </Select>
+          </label>
+          {drawn &&
+            (chosen?.curve === 'railNumber' && chosen.name === drawn ? (
+              <ChosenPoint
+                store={store}
+                name={drawn}
+                i={chosen.i}
+                units={units}
+                edit={edit}
+                onRemove={onRemove}
+              />
+            ) : (
+              <p className="text-xs text-muted-foreground">
+                The drawing beside the rail shows it all along the board. Pull a point, double-click
+                the line to add one, or choose one to type its numbers. The rail shown is the one
+                there.
+              </p>
+            ))}
           <CutPlace store={store} units={units} part="rail" at={at} onCut={onCut} />
-          <Named name="Widest point">
-            <NumField
-              label="Widest point"
-              shown={apexText(value('apex'))}
-              parse={parseApex}
-              // under the other boxes, which have a unit after them
-              className="mr-7"
+          {(['apex', 'band', 'hardness', 'tuck', 'tuckShape'] as const).map((name) => (
+            <RailValue
+              key={name}
+              name={name}
+              value={value(name)}
+              units={units}
               edit={edit}
-              onCommit={set('apex')}
-              onStep={(dir, big) => set('apex')(value('apex') + shareStep(dir, big))}
+              onSet={set(name)}
             />
-          </Named>
-          <Length
-            name="Rail on the deck"
-            value={value('band')}
-            units={units}
-            edit={edit}
-            onSet={set('band')}
-          />
-          <Share
-            name="Fullness on the deck"
-            value={value('hardness')}
-            edit={edit}
-            onSet={set('hardness')}
-          />
-          <Length name="Tuck" value={value('tuck')} units={units} edit={edit} onSet={set('tuck')} />
-          <Share
-            name="Fullness underneath"
-            value={value('tuckShape')}
-            edit={edit}
-            onSet={set('tuckShape')}
-          />
+          ))}
           {less.length > 0 && (
             <p className="text-xs text-muted-foreground" data-testid="rail-room">
               The board is narrow here. It has room for{' '}

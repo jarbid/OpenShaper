@@ -78,6 +78,7 @@ export interface SurfaceViewProps {
   mark?: SurfaceMark | null;
   /** The fins on the board, over every look, and a tap on one of them. */
   fins?: readonly FinShape[] | null;
+  finColor?: string | undefined;
   onFinPick?: (fin: number) => void;
   ref?: Ref<SurfaceViewHandle>;
 }
@@ -217,6 +218,7 @@ function Surface({
   onPatchPick,
   mark,
   fins,
+  finColor,
   onFinPick,
 }: Omit<SurfaceViewProps, 'surface' | 'box' | 'ref'> & { surface: BoardSurface }) {
   const geometry = useMemo(() => surfaceGeometry(surface.mesh, surface.patch), [surface]);
@@ -254,7 +256,9 @@ function Surface({
       <group position={[-x, -y, -z]}>
         {body}
         {mark && <Mark mark={mark} />}
-        {fins && <FinBodies fins={fins} onPick={onFinPick} ignoreCorner={CUBE_CORNER} />}
+        {fins && (
+          <FinBodies fins={fins} color={finColor} onPick={onFinPick} ignoreCorner={CUBE_CORNER} />
+        )}
       </group>
     </>
   );

@@ -116,6 +116,14 @@ export const SAVE_SHORTCUT: Shortcut = {
   match: { keys: ['s'], mod: true },
 };
 
+export const PALETTE_SHORTCUT: Shortcut = {
+  id: 'command-palette',
+  keys: '⌘K',
+  label: 'Open the command palette',
+  group: 'File',
+  match: { keys: ['k'], mod: true },
+};
+
 /** Live on the new engine's screen only. */
 export const OPEN_SHORTCUT: Shortcut = {
   id: 'open',

@@ -52,6 +52,18 @@ const CURVES: readonly SideCurve[] = ['rocker', 'deck'];
 /** The spacing of the places a line is drawn through, px. */
 const EVERY = 2;
 
+/** A line along a board of this length, `height` at a share of it, through as many places as the screen tells apart. */
+export function lineAlong(
+  height: (share: number) => number,
+  length: number,
+  vp: Viewport,
+): ScreenPoint[] {
+  const steps = Math.max(2, Math.ceil((length * vp.scale) / EVERY));
+  return Array.from({ length: steps + 1 }, (_, k) =>
+    worldToScreen(vp, { x: (k / steps) * length, y: height(k / steps) }),
+  );
+}
+
 export function sideBounds({ length, rocker, deck }: CurvesBoard): Bounds {
   return {
     minX: 0,
@@ -166,13 +178,8 @@ export function drawSideView(ctx: CanvasRenderingContext2D, s: SideScene): void 
   const { length } = board;
   drawPaper(ctx, vp, width, height, picture);
 
-  const line = (of: CurvesBoard, curve: SideCurve): ScreenPoint[] => {
-    const read = readCurve(of[curve], of.length);
-    const steps = Math.max(2, Math.ceil((of.length * vp.scale) / EVERY));
-    return Array.from({ length: steps + 1 }, (_, k) =>
-      worldToScreen(vp, { x: (k / steps) * of.length, y: read(k / steps) }),
-    );
-  };
+  const line = (of: CurvesBoard, curve: SideCurve): ScreenPoint[] =>
+    lineAlong(readCurve(of[curve], of.length), of.length, vp);
   if (ghost) for (const curve of ['rocker', 'deck'] as const) drawGhost(ctx, line(ghost, curve));
   const [rocker, deck] = [line(board, 'rocker'), line(board, 'deck')];
   ctx.beginPath();

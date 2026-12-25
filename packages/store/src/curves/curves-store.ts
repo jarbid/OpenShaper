@@ -16,7 +16,7 @@ import type { BoardEnd } from '../rocker-numbers';
 import { BOTTOM_CHOICES, type BottomPresetId } from '../bottom-choices';
 import { DECK_CHOICES, type DeckPresetId } from '../deck-choices';
 import type { RailPresetId } from '../rail-choices';
-import { TAIL_CHOICES, type TailPresetId } from '../tail-choices';
+import { TAIL_CHOICES, type TailPresetId } from './tail-choices';
 import {
   addContour,
   contourName,
@@ -44,9 +44,21 @@ import {
   type FinSystem,
 } from './fin-edits';
 import { FIN_CHOICES, type FinPresetId } from './fin-numbers';
+import {
+  keepNotch,
+  setNotch,
+  setNotchShape,
+  setNotchWidth,
+  type NotchEnd,
+  type NotchShape,
+} from './notch-edits';
+import { NOTCH_CHOICES, type NotchPresetId } from './notch-numbers';
+import { addRailPoint, moveRailPoint, removeRailPoint } from './rail-curve-edits';
+import { copyRail, pasteRailAt, pasteWholeRail, type CopiedRail } from './rail-copy';
 import { followFins, moveEdge, setEdgeHard, setRails, type EdgeEnd } from './rail-edits';
 import { RAIL_CHOICES } from './rail-numbers';
 import {
+  type RailNumber,
   addPlace,
   removePlace,
   setSectionValue,
@@ -54,6 +66,8 @@ import {
   type SectionPart,
 } from './section-edits';
 import { setTail } from './tail-edits';
+import { chooseWings, setWing, type Wing } from './wing-edits';
+import { WING_CHOICES, type WingPresetId } from './wing-numbers';
 import { ROCKER_CHOICES, usualRocker, type RockerPresetId } from './rocker-list';
 import {
   addPoint,
@@ -74,6 +88,7 @@ import {
   setLength,
   setWidth,
 } from './outline-edits';
+import { resizeBoard, type Resize } from './resize-edits';
 
 export interface CurvesHistoryEntry {
   readonly board: CurvesBoard;
@@ -111,15 +126,24 @@ export interface CurvesState extends HistoryFields<CurvesHistoryEntry> {
   /** The radius of a corner, cm. */
   setCorner(i: number, radius: number): void;
   setLength(length: number): void;
+  /** The whole board in another size (`resize-edits.ts`). */
+  resize(by: Resize): void;
   /** The greatest width, cm, and the width a foot from an end as a share of it. */
   setWidth(width: number): void;
   setEndWidth(end: BoardEnd, share: number): void;
   chooseWidth(end: BoardEnd, id: WidthPresetId): void;
   /** One of the usual tails, decks, bottoms or rails. */
   chooseTail(id: TailPresetId): void;
+  chooseWings(id: WingPresetId): void;
+  /** Wing `i`'s place (cm from the tail), depth or roundness; the one nearest the tail is 0. */
+  setWing(i: number, to: Partial<Wing>): void;
   chooseDeck(id: DeckPresetId): void;
   chooseBottom(id: BottomPresetId): void;
   chooseRails(id: RailPresetId): void;
+  /** One of the usual edges of a cut tail, how far in from the cut it starts, cm, and one of its shares. */
+  chooseNotch(id: NotchPresetId): void;
+  setNotchWidth(end: NotchEnd, width: number): void;
+  setNotchShape(name: NotchShape, value: number): void;
   /** What a line of the deck or the bottom, or a number of the rail, says at a place along the board, 0 to 1. */
   setSection(curve: SectionCurve, at: number, value: number): void;
   /** A place of its own there for all of a part's curves, so that it can be shaped by itself, or one less. */
@@ -147,6 +171,16 @@ export interface CurvesState extends HistoryFields<CurvesHistoryEntry> {
   setFinBlade(i: number, to: Parameters<typeof setFinBlade>[2]): void;
   /** The back of fin `i`'s base, cm from the tail, and how far in from the rail it is. */
   moveFin(i: number, x: number, inset: number): void;
+  /** The rail that was last copied; it is kept while other boards are opened. */
+  readonly copied: CopiedRail | null;
+  /** Takes the rail, with its numbers where the board is cut at `at`. */
+  copyRail(at: number): void;
+  pasteRail(at: number): void;
+  pasteWholeRail(withEdges: boolean): void;
+  /** One of the rail's numbers along the board, point by point. */
+  moveRailPoint(name: RailNumber, i: number, to: CurvePoint): void;
+  addRailPoint(name: RailNumber, at: number): void;
+  removeRailPoint(name: RailNumber, i: number): void;
   beginEdit(): void;
   endEdit(): void;
   undo(): void;
@@ -179,7 +213,7 @@ export function createCurvesStore(
     let origin: CurvesBoard | null = null;
     const edit = (change: (from: CurvesBoard) => CurvesBoard, label: string): void => {
       const { board, editing } = get();
-      const next = change((editing ? origin : null) ?? board);
+      const next = keepNotch(change((editing ? origin : null) ?? board));
       if (next !== board) history.commit({ board: next, refusal: null, edited: next }, label);
     };
     /** An edit of contour `i`, by the name a shaper gives it. */
@@ -194,6 +228,7 @@ export function createCurvesStore(
       past: [],
       future: [],
       editing: false,
+      copied: null,
       open: (name, board) =>
         history.commit({ name, board, refusal: null, edited: null }, `Open ${name}`),
       moveRocker: (i, to) =>
@@ -211,7 +246,7 @@ export function createCurvesStore(
       },
       addPoint: (at) => edit((b) => addPoint(b, at, reader), 'Add point'),
       removePoint: (i) => edit((b) => removePoint(b, i), 'Delete point'),
-      moveOutline: (i, to) => edit((b) => moveOutlinePoint(b, i, to), 'Move outline point'),
+      moveOutline: (i, to) => edit((b) => moveOutlinePoint(b, i, to, reader), 'Move outline point'),
       addOutlinePoint: (spot) => edit((b) => addOutlinePoint(b, spot), 'Add outline point'),
       removeOutlinePoint: (i) => edit((b) => removeOutlinePoint(b, i), 'Delete outline point'),
       setCorner: (i, radius) => edit((b) => setCorner(b, i, radius), 'Corner radius'),
@@ -221,6 +256,7 @@ export function createCurvesStore(
           // the fins keep their shares along the board, and an edge that follows them goes too
           return next === b ? b : followFins(next);
         }, 'Length'),
+      resize: (by) => edit((b) => resizeBoard(b, by, reader), 'Resize'),
       setWidth: (width) => edit((b) => setWidth(b, width, reader), 'Width'),
       setEndWidth: (end, share) => edit((b) => setEndWidth(b, end, share, reader), WIDTHS[end]),
       chooseWidth: (end, id) => {
@@ -231,6 +267,11 @@ export function createCurvesStore(
         const { label } = TAIL_CHOICES.find((c) => c.id === id)!;
         edit((b) => setTail(b, id, reader), `Tail: ${label}`);
       },
+      chooseWings: (id) => {
+        const { label } = WING_CHOICES.find((c) => c.id === id)!;
+        edit((b) => chooseWings(b, id, reader), `Wings: ${label}`);
+      },
+      setWing: (i, to) => edit((b) => setWing(b, i, to, reader), 'Change wing'),
       chooseDeck: (id) => {
         const { label } = DECK_CHOICES.find((c) => c.id === id)!;
         edit((b) => setDeck(b, id), `Deck: ${label}`);
@@ -243,6 +284,12 @@ export function createCurvesStore(
         const { label } = RAIL_CHOICES.find((c) => c.id === id)!;
         edit((b) => setRails(b, id), `Rails: ${label}`);
       },
+      chooseNotch: (id) => {
+        const { label } = NOTCH_CHOICES.find((c) => c.id === id)!;
+        edit((b) => setNotch(b, id, reader), `Notch: ${label}`);
+      },
+      setNotchWidth: (end, width) => edit((b) => setNotchWidth(b, end, width), 'Notch width'),
+      setNotchShape: (name, value) => edit((b) => setNotchShape(b, name, value), 'Notch shape'),
       setSection: (curve, at, value) =>
         edit((b) => setSectionValue(b, curve, at, value, reader), `${PARTS[curve.part]} shape`),
       addPlace: (part, at) =>
@@ -269,6 +316,21 @@ export function createCurvesStore(
       setFin: (i, name, value) => edit((b) => setFinNumber(b, i, name, value, reader), 'Fin'),
       setFinBlade: (i, to) => edit((b) => setFinBlade(b, i, to, reader), 'Fin blade'),
       moveFin: (i, x, inset) => edit((b) => moveFin(b, i, x, inset, reader), 'Move fin'),
+      copyRail: (at) => {
+        const { name, board } = get();
+        set({ copied: copyRail(name, board, at, reader) });
+      },
+      pasteRail: (at) => {
+        const { copied } = get();
+        if (copied) edit((b) => pasteRailAt(b, copied, at, reader), 'Paste rail');
+      },
+      pasteWholeRail: (withEdges) => {
+        const { copied } = get();
+        if (copied) edit((b) => pasteWholeRail(b, copied, withEdges), 'Paste the whole rail');
+      },
+      moveRailPoint: (name, i, to) => edit((b) => moveRailPoint(b, name, i, to), 'Move rail point'),
+      addRailPoint: (name, at) => edit((b) => addRailPoint(b, name, at, reader), 'Add rail point'),
+      removeRailPoint: (name, i) => edit((b) => removeRailPoint(b, name, i), 'Delete rail point'),
       beginEdit: () => {
         if (!get().editing) origin = get().board;
         history.beginEdit();

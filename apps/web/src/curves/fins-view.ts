@@ -90,7 +90,7 @@ export function drawFinsView(ctx: CanvasRenderingContext2D, s: FinsScene): void 
     trace(ctx, [back, front]);
     ctx.lineCap = 'round';
     ctx.lineWidth = Math.max(3, BLADE * vp.scale);
-    ctx.strokeStyle = on ? INK.chosen : INK.line;
+    ctx.strokeStyle = on ? INK.chosen : INK.fins;
     ctx.stroke();
     ctx.lineCap = 'butt';
 

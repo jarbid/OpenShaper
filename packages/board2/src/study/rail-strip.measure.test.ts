@@ -21,7 +21,7 @@ import type { RailPlace } from '../trim/solid';
 import { TRIM } from '../params';
 import { BOARD_NAMES, mm, stats, studyBoard } from './test-support/boards';
 import type { Stats } from './test-support/boards';
-import { triangleIndex } from './test-support/distance';
+import { triangleIndex } from '../convert/distance';
 import {
   INDEX_CELL,
   builtPlace,

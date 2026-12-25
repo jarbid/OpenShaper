@@ -20,7 +20,13 @@
  * keys and steps live in {@link NUDGE}, which that handler reads too.
  */
 import type { View } from './view-toolkit';
-import { EDIT_SHORTCUTS, NUDGE, SAVE_SHORTCUT, type Shortcut } from './shortcut-keys';
+import {
+  EDIT_SHORTCUTS,
+  NUDGE,
+  PALETTE_SHORTCUT,
+  SAVE_SHORTCUT,
+  type Shortcut,
+} from './shortcut-keys';
 import { STEPS, type StepId } from './workspace/step-list';
 
 export * from './shortcut-keys';
@@ -110,13 +116,7 @@ export const SHORTCUTS: readonly Shortcut[] = [
     group: 'Nudging',
   },
   SAVE_SHORTCUT,
-  {
-    id: 'command-palette',
-    keys: '⌘K',
-    label: 'Open the command palette',
-    group: 'File',
-    match: { keys: ['k'], mod: true },
-  },
+  PALETTE_SHORTCUT,
   {
     id: 'cross-section-prev',
     keys: '[',

@@ -18,6 +18,7 @@ import {
 } from './engine';
 import { fileNameOf, saveText, type FileHandle } from './file-access';
 import { forgetBoard, keepBoard, readDesk, readRecent, type Kept } from './kept-boards';
+import { openLink } from './share-link';
 
 interface Doc {
   readonly id: string;
@@ -30,6 +31,8 @@ interface Doc {
   readonly untouched: string | null;
   /** It came from a file of this computer. */
   readonly fromFile: boolean;
+  /** It came by a link and is only looked at: it is not kept in the browser, where the person's own board stays. */
+  visiting: boolean;
 }
 
 export interface DeskView {
@@ -37,6 +40,7 @@ export interface DeskView {
   /** The board on the desk as it was opened. */
   readonly opened: CurvesBoard;
   readonly changed: boolean;
+  readonly visiting: boolean;
   /** Something the shaper should know, in full sentences. */
   readonly notice: string | null;
   /** The other boards worked on lately, newest first. */
@@ -52,6 +56,10 @@ export interface Desk {
   openNew(name: string): void;
   openRecent(id: string): void;
   openFile(file: File, handle?: FileHandle): Promise<void>;
+  /** The board of a share link's payload, to look at. */
+  openShared(payload: string): Promise<void>;
+  /** The board that is looked at becomes one of the person's own. */
+  keepShared(): void;
   /** A picker or the reading of a file went wrong. */
   openFailed(): void;
   /** To the board's own file; a copy goes where the person says and leaves the board's own file as it was. */
@@ -68,6 +76,7 @@ const newDoc = (name: string, rest: Partial<Doc> = {}): Doc => ({
   file: null,
   untouched: null,
   fromFile: false,
+  visiting: false,
   ...rest,
 });
 
@@ -146,6 +155,7 @@ export function createDesk(): Desk {
       name: current.name,
       opened: openedAs.get(current)!,
       changed: textNow() !== current.saved,
+      visiting: current.visiting,
       notice,
       recent: readRecent().filter((k) => k.id !== current.id),
     };
@@ -157,6 +167,7 @@ export function createDesk(): Desk {
   };
 
   const keep = (): void => {
+    if (current.visiting) return;
     const next = entry(textNow());
     const key = JSON.stringify(next);
     if (key === inBrowser) return;
@@ -192,6 +203,12 @@ export function createDesk(): Desk {
     const doc = docOf.get(board) ?? current;
     // a file the engine would not have: it is not one of the boards worked on
     if (refusal !== null && doc !== current && current.fromFile) forgetBoard(current.id);
+    // nothing of the person's was changed, so the store's own words for it do not fit
+    if (refusal !== null && doc !== current && current.visiting)
+      queueMicrotask(() => {
+        store.setState({ refusal: null });
+        say(`That shared board cannot be built. ${refusal}`);
+      });
     docOf.set(board, doc);
     current = doc;
     last = board;
@@ -203,11 +220,14 @@ export function createDesk(): Desk {
     const { endEdit, open: put } = store.getState();
     // a held arrow key
     endEdit();
+    // a board that was only looked at leaves no step behind: undo goes to the person's own
+    const visited = current.visiting;
     notice = null;
     docs.set(doc.id, doc);
     docOf.set(board, doc);
     openedAs.set(doc, board);
     put(doc.name, board);
+    if (visited) store.setState(({ past }) => ({ past: past.slice(0, -1) }));
   };
 
   emit();
@@ -247,6 +267,17 @@ export function createDesk(): Desk {
       if (!got.ok) return say(got.why);
       const saved = writeBoardFile(got.name, got.board);
       open(newDoc(got.name, { saved, file: handle ?? null, fromFile: true }), got.board);
+    },
+    openShared: async (payload) => {
+      const got = await openLink(payload);
+      if (!got.ok) return say(got.why);
+      open(newDoc(got.name, { visiting: true }), got.board);
+    },
+    keepShared: () => {
+      if (!current.visiting) return;
+      current.visiting = false;
+      keep();
+      emit();
     },
     openFailed: () => say('The file could not be read.'),
     save: async (copy = false) => {

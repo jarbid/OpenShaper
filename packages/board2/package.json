@@ -10,6 +10,8 @@
     ".": "./src/index.ts",
     "./classic": "./src/classic/index.ts",
     "./clean": "./src/clean/index.ts",
+    "./convert": "./src/convert/index.ts",
+    "./convert/report": "./src/convert/report.ts",
     "./core": "./src/core/index.ts",
     "./core/board-file": "./src/core/board-file.ts",
     "./core/curve": "./src/core/curve.ts",

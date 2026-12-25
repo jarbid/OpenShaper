@@ -21,8 +21,8 @@ import type { BuiltRails } from '../../trim/native';
 import { TRIM } from '../../params';
 import { railPlace, railStrips } from '../../trim/solid';
 import type { Panels, RailPlace, RailStrips, TrimMesh } from '../../trim/solid';
-import { triangleIndex } from './distance';
-import type { TriangleIndex } from './distance';
+import { triangleIndex } from '../../convert/distance';
+import type { TriangleIndex } from '../../convert/distance';
 
 /** A board as the kernel builds it, with its view mesh as the reference surface. */
 export interface Kernel {

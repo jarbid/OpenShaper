@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { expect, test } from '@playwright/test';
+import { chooserOf } from './workspace-helpers';
 
 /** The numbers of the board on the new engine's screen: one line, and all of them in a card (`BoardNumbers.tsx`). */
 test('the line says what the board is, opens, and follows an edit', async ({ page }) => {
@@ -86,10 +87,9 @@ test('a board from a file lies beside this one, and is not opened', async ({ pag
   const compare = async (
     file: Parameters<ReturnType<typeof page.getByTestId>['setInputFiles']>[0],
   ) => {
-    const [chooser] = await Promise.all([
-      page.waitForEvent('filechooser'),
+    const chooser = await chooserOf(page, () =>
       card.getByLabel('Compare with').selectOption({ label: 'A board from a file…' }),
-    ]);
+    );
     await chooser.setFiles(file);
   };
   await compare(saved);

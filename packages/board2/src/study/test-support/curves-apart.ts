@@ -8,7 +8,7 @@ import type { NurbsSurface } from '@openshaper/geom';
 import type { RingAndPanels } from '../../clean/finish';
 import type { RailsMesh } from '../../trim/native';
 import { FACE } from '../../trim/solid';
-import { triangleIndex } from './distance';
+import { triangleIndex } from '../../convert/distance';
 
 export type Region = 'all' | 'deck' | 'bottom' | 'rail' | 'ends';
 const PARTS = ['deck', 'bottom', 'rail'] as const;
