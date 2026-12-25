@@ -11,8 +11,10 @@
  * - with none: the fins themselves and their angles, for a fin is bought.
  */
 import type { CurvePoints, CurvesBoard } from '@openshaper/board2/core';
+import { THICKNESS_RANGE } from '../rocker-numbers';
 import type { CurveReader } from './edits';
 import { atWidth, boardWidth } from './outline-edits';
+import { LENGTH_RANGE, WIDTH_RANGE } from './outline-numbers';
 import { followFins } from './rail-edits';
 import { keepCut } from './tail-edits';
 
@@ -21,6 +23,13 @@ export interface Resize {
   readonly width: number;
   readonly thickness: number;
 }
+
+/** The sizes that can be asked for, cm: those of the screen's dials. */
+export const RESIZE_RANGE = {
+  length: LENGTH_RANGE,
+  width: WIDTH_RANGE,
+  thickness: THICKNESS_RANGE,
+} as const;
 
 const times = (points: CurvePoints, by: number): CurvePoints =>
   points.map(([at, value]) => [at, value * by] as const);

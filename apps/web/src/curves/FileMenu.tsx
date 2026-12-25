@@ -11,6 +11,7 @@ import { matches, OPEN_SHORTCUT, SAVE_SHORTCUT } from '../shortcut-keys';
 import type { Desk } from './board-desk';
 import { STARTERS } from './engine';
 import { pickFile } from './file-access';
+import { ResizeDialog } from './ResizeDialog';
 
 const when = (at: number): string =>
   new Date(at).toLocaleString(undefined, {
@@ -35,6 +36,7 @@ export function FileMenu({
 }) {
   const view = useSyncExternalStore(desk.subscribe, desk.view);
   const input = useRef<HTMLInputElement>(null);
+  const [resizing, setResizing] = useState(false);
 
   const put = useCallback(
     async (open: () => void | Promise<void>) => {
@@ -132,6 +134,9 @@ export function FileMenu({
             <MenuItemRow role="menuitem" onSelect={() => save(true)}>
               Save a copy as…
             </MenuItemRow>
+            <MenuItemRow role="menuitem" onSelect={() => setResizing(true)}>
+              Resize…
+            </MenuItemRow>
           </>
         )}
         {view.recent.length > 0 && (
@@ -151,6 +156,9 @@ export function FileMenu({
           </>
         )}
       </MenuButton>
+      {resizing && (
+        <ResizeDialog store={desk.store} units={units} onClose={() => setResizing(false)} />
+      )}
       <input
         ref={input}
         type="file"

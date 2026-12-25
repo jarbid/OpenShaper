@@ -109,4 +109,4 @@ export {
   type ContourPlace,
   type ContourSize,
 } from './bottom-edits';
-export { resizeBoard, type Resize } from './resize-edits';
+export { RESIZE_RANGE, resizeBoard, type Resize } from './resize-edits';
