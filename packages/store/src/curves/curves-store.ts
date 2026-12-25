@@ -7,7 +7,7 @@
  * edit, and the edit leaves no step: `refuse` names the board it is about, so an answer that comes when another board
  * is already there changes nothing.
  */
-import type { CurvePoint, CurvesBoard, HardEdge } from '@openshaper/board2/core';
+import type { CurvePoint, CurvesBoard, HardEdge, Side } from '@openshaper/board2/core';
 import type { OutlineSpot } from '@openshaper/board2/core/outline-reader';
 import { createStore, type StoreApi } from 'zustand/vanilla';
 import { createHistory, type HistoryFields } from '../history';
@@ -35,11 +35,13 @@ import {
 import type { ContourKind } from './bottom-numbers';
 import { setDeck } from './deck-edits';
 import {
+  joinFin,
   moveFin,
   setFinBlade,
   setFinNumber,
   setFins,
   setFinSystem,
+  splitFin,
   type FinNumber,
   type FinSystem,
 } from './fin-edits';
@@ -191,6 +193,9 @@ export interface CurvesState extends HistoryFields<CurvesHistoryEntry> {
   setFinBlade(i: number, to: Parameters<typeof setFinBlade>[2]): void;
   /** The back of fin `i`'s base, cm from the tail, and how far in from the rail it is. */
   moveFin(i: number, x: number, inset: number): void;
+  /** The pair `i` as a left and a right fin, and a lone one as a pair again with the numbers of the side kept. */
+  splitFin(i: number): void;
+  joinFin(i: number, keep: Side): void;
   /** The rail that was last copied; it is kept while other boards are opened. */
   readonly copied: CopiedRail | null;
   /** Takes the rail, with its numbers where the board is cut at `at`. */
@@ -342,6 +347,8 @@ export function createCurvesStore(
       setFin: (i, name, value) => edit((b) => setFinNumber(b, i, name, value, reader), 'Fin'),
       setFinBlade: (i, to) => edit((b) => setFinBlade(b, i, to, reader), 'Fin blade'),
       moveFin: (i, x, inset) => edit((b) => moveFin(b, i, x, inset, reader), 'Move fin'),
+      splitFin: (i) => edit((b) => splitFin(b, i), 'Fins: one on each side'),
+      joinFin: (i, keep) => edit((b) => joinFin(b, i, keep), `Fins: a pair, as on the ${keep}`),
       copyRail: (at) => {
         const { name, board } = get();
         set({ copied: copyRail(name, board, at, reader) });

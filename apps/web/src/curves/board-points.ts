@@ -68,9 +68,9 @@ export const slopeWidth = ({ notch }: CurvesBoard, end: NotchEnd): number =>
   notch?.reach[end === 'tips' ? 0 : 1] ?? 0;
 
 /** How far out the fin's side of the board is at x, cm. */
-const railOut = (board: CurvesBoard, x: number): number =>
+const railOut = (board: CurvesBoard, x: number, side: 1 | -1): number =>
   // a hand may pull past an end, where there is no rail to measure from
-  outlineOf(board).outAt(Math.min(1, Math.max(0, x / board.length)));
+  outlineOf(board, side > 0 ? 'left' : 'right').outAt(Math.min(1, Math.max(0, x / board.length)));
 
 /** The point where it is one of the side view's, else null. */
 export const onSide = (point: BoardPoint | null): SidePoint | null =>
@@ -114,7 +114,7 @@ export function placeOf(
   if (point.curve === 'fin') {
     const { where, at, inset } = finsOf(board)[point.i]!;
     const x = at * board.length;
-    return { x, y: where === 'centre' ? 0 : point.side * (railOut(board, x) - inset) };
+    return { x, y: where === 'centre' ? 0 : point.side * (railOut(board, x, point.side) - inset) };
   }
   if (point.curve === 'railNumber') {
     const [at, value] = board.rail[point.name][point.i]!;
@@ -138,7 +138,8 @@ export function movePoint(s: CurvesState, point: BoardPoint, x: number, y: numbe
   } else if (point.curve === 'railNumber') {
     const up = stretchOf(s.board.length, point.name);
     s.moveRailPoint(point.name, point.i, [x / s.board.length, y / up]);
-  } else if (point.curve === 'fin') s.moveFin(point.i, x, railOut(s.board, x) - point.side * y);
+  } else if (point.curve === 'fin')
+    s.moveFin(point.i, x, railOut(s.board, x, point.side) - point.side * y);
   else if (point.curve === 'rocker') s.moveRocker(point.i, [x / s.board.length, y]);
   else if (point.curve === 'deck') s.moveDeck(point.i, y);
   else s.moveOutline(point.i, [x / s.board.length, y]);
