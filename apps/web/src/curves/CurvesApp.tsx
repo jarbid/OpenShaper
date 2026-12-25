@@ -132,6 +132,7 @@ const Board = memo(function Board({
   onFinPick,
   part,
   contour,
+  line,
   onCut,
 }: {
   store: CurvesStore;
@@ -150,6 +151,7 @@ const Board = memo(function Board({
   /** The step's part of the cut board, whose handles the board has; null where it has none, as on a phone. */
   part: CutPart | null;
   contour: number;
+  line: number;
   onCut: (at: number) => void;
 }) {
   const scene = useRef<SurfaceViewHandle>(null);
@@ -169,12 +171,14 @@ const Board = memo(function Board({
   const board = useStore(store, (s) => s.board);
   const handles = useMemo(
     () =>
-      part && view.surface ? boardHandles(view.surface, board, view.cut, part, contour) : undefined,
-    [view.surface, view.cut, board, part, contour],
+      part && view.surface
+        ? boardHandles(view.surface, board, view.cut, part, contour, line)
+        : undefined,
+    [view.surface, view.cut, board, part, contour, line],
   );
   const grab = useCallback(
-    (id: string) => grabHandle(store, id, part!, contour, onCut),
-    [store, part, contour, onCut],
+    (id: string) => grabHandle(store, id, part!, contour, onCut, line),
+    [store, part, contour, onCut, line],
   );
   useEffect(() => {
     if (side) scene.current?.show(side);
@@ -915,6 +919,7 @@ export function CurvesApp({ spawn = spawnCurvesWorker }: CurvesAppProps) {
                   onFinPick={finTapped}
                   part={viewOnly ? null : part}
                   contour={contour}
+                  line={line}
                   onCut={setCutAt}
                 />
               </PanelBody>
