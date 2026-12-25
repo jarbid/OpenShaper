@@ -14,6 +14,9 @@ export const ENTRIES = [
   'apps/web/src/workers/nurbs-curves-worker.ts',
 ] as const;
 
+/** The one door to the older editor's code: the worker that converts an older file, started when one is opened. */
+export const DOOR = 'apps/web/src/workers/old-boards-worker.ts';
+
 const OPTIONS: ts.CompilerOptions = {
   module: ts.ModuleKind.ESNext,
   moduleResolution: ts.ModuleResolutionKind.Bundler,
@@ -21,12 +24,15 @@ const OPTIONS: ts.CompilerOptions = {
   resolveJsonModule: true,
 };
 
-/** Every file of the repository reached from `entries`, with the file that first asked for it. Paths are from `root`. */
+/**
+ * Every file of the repository reached from `entries`, with the file that first asked for it, and not what is behind
+ * {@link DOOR}. Paths are from `root`.
+ */
 export function reached(root: string, entries: readonly string[]): Map<string, string> {
   const found = new Map(entries.map((e) => [e, '']));
   const cache = ts.createModuleResolutionCache(root, (f) => f, OPTIONS);
   for (const [file] of found) {
-    if (!/\.tsx?$/.test(file)) continue;
+    if (!/\.tsx?$/.test(file) || file === DOOR) continue;
     const at = path.join(root, file);
     const text = readFileSync(at, 'utf8');
     const asked = ts.preProcessFile(text, true, true).importedFiles.map((f) => f.fileName);

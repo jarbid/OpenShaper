@@ -4,6 +4,7 @@
  * (convert/old-board.ts): straight off its own lofted sections.
  */
 import {
+  csWidth,
   getLength,
   getWidthAtPos,
   loftPoint,
@@ -13,8 +14,16 @@ import {
 import type { BezierBoard, Vec2 } from '@openshaper/kernel';
 import { CONVERSION } from '../clean/budget';
 import { leftHalf } from '../convert/apart';
-import { comesIn, isSquare, piecesOf, setsOut, turnOf } from '../convert/chain-pieces';
-import type { OldBoard, OldSection } from '../convert/old-board';
+import {
+  comesIn,
+  isSquare,
+  onceEach,
+  piecesOf,
+  setsOut,
+  toStringer,
+  turnOf,
+} from '../convert/chain-pieces';
+import type { OldBoard, OldSection, XY } from '../convert/old-board';
 import { finsFrom } from '../convert/old-fins';
 import { TRIM } from '../params';
 import type { Chain } from '../types';
@@ -38,13 +47,22 @@ const outlineOf = ({ outline: { knots } }: BezierBoard): Chain => ({
 const radiusOf = (turn: number, usual: number): number =>
   Math.min(usual, CONVERSION.corner.cut / (1 / Math.cos(turn / 2) - 1));
 
-export function readKernel(board: BezierBoard): OldBoard {
+/** The board without the sections that its engine cannot widen, such as one that a file has at the very tip of a round tail. */
+const withShape = (board: BezierBoard): BezierBoard => ({
+  ...board,
+  crossSections: board.crossSections.filter(
+    (s, i, { length }) => i === 0 || i === length - 1 || csWidth(s) >= CONVERSION.narrow,
+  ),
+});
+
+export function readKernel(from: BezierBoard): OldBoard {
+  const board = withShape(from);
   const length = getLength(board);
-  const pieces = piecesOf(outlineOf(board));
-  // an outline may end beside the stringer: its end is then cut straight across
-  const [first, last] = [pieces[0]![0]!, pieces.at(-1)!.at(-1)!];
-  if (first[1] > 0) pieces.unshift([[first[0], 0], first]);
-  if (last[1] > 0) pieces.push([last, [last[0], 0]]);
+  // both of its ends on the stringer
+  const back = (p: readonly XY[]): readonly XY[] => [...p].reverse();
+  const [first, ...rest] = piecesOf(onceEach(outlineOf(board)));
+  const started = [...toStringer(back(first!)).map(back).reverse(), ...rest];
+  const pieces = [...started.slice(0, -1), ...toStringer(started.at(-1)!)];
   const [start, end] = [setsOut(pieces[0]!), comesIn(pieces.at(-1)!)];
   const half = (x: number): number => getWidthAtPos(board, x) / 2;
   const fins = finsFrom(board.fins, length, half);
@@ -89,7 +107,7 @@ export function readKernel(board: BezierBoard): OldBoard {
         edge: { deck: out - deck.width, bottom: out - bottom.width },
         height,
         rail: recipe,
-        corner: { deck: height('deck', out), bottom: height('bottom', out) },
+        corner: { deck: section.rocker + deck.shoulder, bottom: section.rocker + bottom.shoulder },
       };
     },
     contours: [],
