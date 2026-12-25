@@ -36,6 +36,13 @@ than a swallow), their bottoms halfway out, rounded to 4 cm or 0.4 of the half w
 the engine builds on every starting board at every usual tail width; deeper or rounder ones fold the deck on narrow
 tails.
 
+## Half moon, crescent and a cut of your own
+
+Both moons are a round scoop with a point on the way bulging past the straight line: 3 % of the length deep (half moon)
+and 2.2 % (crescent), ours. _Your own cut_ starts as a swallow's straight cut with a point on the way, and its points are
+pulled to any other shape. Its tips stay at the end of the board: a tip that ran along the outline would change the
+length a shaper has typed. All three have a swallow's edge on the cut (`notch-numbers.ts`).
+
 ## Not built
 
-One side only (comes with two different sides). Half moon and crescent tails.
+One side only (comes with two different sides).

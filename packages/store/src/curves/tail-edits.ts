@@ -6,7 +6,7 @@
  * choice after another is the same as the last alone. A board that was never given a usual tail may have no point there, and
  * its first choice reads the rail as the tail there was had bent it.
  *
- * A swallow and a fish come with the usual edge of a cut (`notch-numbers.ts`); no other tail has one.
+ * The tails cut inward from two tips come with the usual edge of a cut (`notch-numbers.ts`); no other tail has one.
  */
 import type { CurvesBoard, OutlinePoint } from '@openshaper/board2/core';
 import { TAIL_CHOICES, type TailPresetId } from './tail-choices';
@@ -20,9 +20,14 @@ import {
   BAT_NOTCH,
   BAT_RADIUS,
   BAT_RADIUS_SHARE,
+  CHEEK_HOLLOW,
+  CHEEK_ROUND,
   CROTCH_RADIUS,
   DIAMOND_POINT,
   FISH_CHEEK,
+  HALF_MOON_DEEP,
+  MOON,
+  MOON_CHEEK,
   PIN_BLUNT,
   ROUNDED_PIN,
   SAME_BLOCK,
@@ -211,10 +216,29 @@ function tailOn(f: Foot, id: TailPresetId, length: number): Tail | null {
         },
         { at: 0, out, corner: TIP_RADIUS },
       );
+    case 'half-moon':
+    case 'crescent': {
+      const { depth, round, share } = MOON[id];
+      return cut(
+        { at: depth, out: 0, corner: Math.min(round, share * out) },
+        { at: MOON_CHEEK * depth, out: out / 2 },
+        { at: 0, out, corner: TIP_RADIUS },
+      );
+    }
+    case 'own':
+      // a swallow's straight cut with a point on the way, to pull it out of shape by
+      return cut(
+        { at: SWALLOW_DEPTH, out: 0, corner: CROTCH_RADIUS },
+        { at: SWALLOW_DEPTH / 2, out: out / 2 },
+        { at: 0, out, corner: TIP_RADIUS },
+      );
     default:
       return closed(f, id, length);
   }
 }
+
+/** The tails cut inward from two tips: they have the edge of a cut, a fish its own and the others a swallow's. */
+const INWARD: readonly TailPresetId[] = ['swallow', 'fish', 'half-moon', 'crescent', 'own'];
 
 /** The board with a usual tail, or null where its rail cannot have one. */
 function withTail(board: CurvesBoard, id: TailPresetId, r: CurveReader): CurvesBoard | null {
@@ -228,7 +252,9 @@ function withTail(board: CurvesBoard, id: TailPresetId, r: CurveReader): CurvesB
   const pieces = tail.points.filter((p, i) => i > 0 && p.corner !== undefined).length;
   return {
     ...rest,
-    ...((id === 'swallow' || id === 'fish') && { notch: usualNotch('rolled', id) }),
+    ...(INWARD.includes(id) && {
+      notch: usualNotch('rolled', id === 'fish' ? 'fish' : 'swallow'),
+    }),
     outline: {
       parts: tail.cut ? [...Array<'tail'>(pieces).fill('tail'), ...parts] : parts,
       points: [...tail.points, { at: FROM_END / length, out: foot.out }, ...foot.ahead],
@@ -261,6 +287,12 @@ function kindOf(board: CurvesBoard, r: CurveReader): TailPresetId | null {
   const deep = (first.at - tip.at) * length;
   if (Math.abs(deep) < STRAIGHT) return tip.corner! < SQUARE_BELOW ? 'square' : 'squash';
   if (deep < 0) return 'diamond';
+  const way = points[1]!;
+  if (railStart(board) === 2 && way.corner === undefined) {
+    const q = ((way.at - tip.at) * length) / deep;
+    if (q >= CHEEK_ROUND) return deep > HALF_MOON_DEEP * length ? 'half-moon' : 'crescent';
+    if (q > CHEEK_HOLLOW) return 'own';
+  }
   return deep < (SWALLOW_DEPTH * length + tip.out) / 2 ? 'swallow' : 'fish';
 }
 
@@ -293,6 +325,8 @@ export interface TailRead {
 export function readTail(winged: CurvesBoard, r: CurveReader): TailRead {
   const board = withoutWings(winged);
   const id = kindOf(board, r);
+  // a cut of one's own has no usual numbers
+  if (id === 'own') return { id, usual: true };
   const drawn = id && withTail(board, id, r);
   return { id, usual: !!drawn && sameTail(board, drawn, r, SAME_CUT, SAME_BLOCK) };
 }
@@ -305,7 +339,9 @@ export function setTail(winged: CurvesBoard, id: TailPresetId, r: CurveReader): 
   const board = withoutWings(winged);
   const next = withTail(board, id, r);
   if (!next) return winged;
-  if (kindOf(board, r) === id && sameTail(board, next, r, FOUND, FOUND)) return winged;
+  // a cut of one's own stays as it was drawn
+  if (kindOf(board, r) === id && (id === 'own' || sameTail(board, next, r, FOUND, FOUND)))
+    return winged;
   return setWings(next, readWings(winged), r) ?? winged;
 }
 

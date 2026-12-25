@@ -91,6 +91,8 @@ const SHARED = [
   'packages/render3d/src/FinBodies.tsx',
   'packages/render3d/src/PatchSurface.tsx',
   'packages/render3d/src/SurfaceView.tsx',
+  'packages/render3d/src/SurfaceHandles.tsx',
+  'packages/render3d/src/handles.ts',
   'packages/render3d/src/ViewCube.tsx',
   'packages/render3d/src/analysis-modes.ts',
   'packages/render3d/src/analysis-palette.ts',
