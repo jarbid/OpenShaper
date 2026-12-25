@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 /**
  * The fins of a board of curves, as pure functions like those of `edits.ts`. A pair is one record, so what is done to one
- * side is done to the other. Each edit takes the hard edge along where it follows the fins (`followFins`).
+ * side is done to the other; split, it is a fin of its own on each side. Each edit takes the hard edge along where it follows the fins (`followFins`).
  */
-import type { CurvesBoard, Fin, FinSet } from '@openshaper/board2/core';
+import type { CurvesBoard, Fin, FinSet, OutlineCurve, Side } from '@openshaper/board2/core';
 import { hold, type CurveReader } from './edits';
 import { usualFins, type FinPresetId } from './fin-numbers';
 import { followFins } from './rail-edits';
@@ -34,6 +34,24 @@ const same = (a: Fin, b: Fin, length: number): boolean =>
     return Math.abs(u - v) * (key === 'at' ? length : 1) <= 0.05;
   });
 
+/** The outline a fin of that side stands by. */
+export const outlineOn = (board: CurvesBoard, side: Side): OutlineCurve =>
+  (side === 'right' ? board.right?.outline : undefined) ?? board.outline;
+
+/**
+ * The fins with every left one and the right one that goes with it, the first with the first and so on, as the pair they
+ * would be. Null where one side has a fin the other has not.
+ */
+function together(fins: readonly Fin[]): { fins: Fin[]; split: boolean } | null {
+  const [left, right] = (['left', 'right'] as const).map((s) => fins.filter((f) => f.where === s));
+  if (left!.length !== right!.length) return null;
+  const others = fins.filter((f) => f.where === 'pair' || f.where === 'centre');
+  return {
+    fins: [...others, ...left!.map((f): Fin => ({ ...f, where: 'pair' }))],
+    split: left!.length > 0,
+  };
+}
+
 export interface FinRead {
   /** The setup the board has, by how many fins and what kind, or null: one of the shaper's own. */
   readonly id: FinPresetId | null;
@@ -42,7 +60,9 @@ export interface FinRead {
 }
 
 export function readFins(board: CurvesBoard): FinRead {
-  const fins = finsOf(board);
+  const joined = together(finsOf(board));
+  if (!joined) return { id: null, usual: false };
+  const { fins, split } = joined;
   const pairs = fins.filter((f) => f.where === 'pair');
   const centres = fins.filter((f) => f.where === 'centre');
   const long = centres.some((f) => f.blade === 'single' || f.blade === 'noserider');
@@ -63,7 +83,8 @@ export function readFins(board: CurvesBoard): FinRead {
     if (k >= 0) usual.splice(k, 1);
     return k >= 0;
   });
-  return { id, usual: found && usual.length === 0 };
+  // split, they are the setup still, and no longer as it comes
+  return { id, usual: !split && found && usual.length === 0 };
 }
 
 /** The same fins to the last digit: an edit, however small, is one. */
@@ -82,6 +103,44 @@ export function setFinSystem(board: CurvesBoard, system: FinSystem): CurvesBoard
     : { ...board, fins: { system, fins: finsOf(board) } };
 }
 
+/** The pair `i` as a fin on the left and one on the right, with the same numbers. */
+export function splitFin(board: CurvesBoard, i: number): CurvesBoard {
+  const f = finsOf(board)[i];
+  if (f?.where !== 'pair') return board;
+  const each: Fin[] = [
+    { ...f, where: 'left' },
+    { ...f, where: 'right' },
+  ];
+  return withFins(
+    board,
+    finsOf(board).flatMap((q, k) => (k === i ? each : [q])),
+  );
+}
+
+/** Where the fin that goes with the lone fin `i` is in the list, or -1: the same one of its kind on the other side. */
+export function partnerOf(board: CurvesBoard, i: number): number {
+  const fins = finsOf(board);
+  const where = fins[i]?.where;
+  if (where !== 'left' && where !== 'right') return -1;
+  const of = (side: Side): number[] => fins.flatMap((f, k) => (f.where === side ? [k] : []));
+  return of(where === 'left' ? 'right' : 'left')[of(where).indexOf(i)] ?? -1;
+}
+
+/** The lone fin `i` and its partner as a pair again, with the numbers of the one on the side kept. */
+export function joinFin(board: CurvesBoard, i: number, keep: Side): CurvesBoard {
+  const fins = finsOf(board);
+  const f = fins[i];
+  if (f?.where !== 'left' && f?.where !== 'right') return board;
+  const j = partnerOf(board, i);
+  const other = fins[j];
+  const kept: Fin = { ...(other?.where === keep ? other : f), where: 'pair' };
+  const first = j < 0 ? i : Math.min(i, j);
+  return withFins(
+    board,
+    fins.flatMap((q, k) => (k === first ? [kept] : k === i || k === j ? [] : [q])),
+  );
+}
+
 /** What a number of a fin may be: a size a fin can have, and the angles the board's rules allow. */
 const RANGE = {
   base: { min: 2, max: 40 },
@@ -95,11 +154,13 @@ const RANGE = {
 function changed(board: CurvesBoard, i: number, to: Partial<Fin>, r: CurveReader): CurvesBoard {
   const was = finsOf(board)[i];
   if (!was) return board;
-  const { length, outline } = board;
+  const { length } = board;
   const next = { ...was, ...to };
   const at = hold(next.at, { min: 0, max: 1 - next.base / length });
   const out =
-    to.inset === undefined && to.at === undefined ? Infinity : r.outline(outline, length).outAt(at);
+    to.inset === undefined && to.at === undefined
+      ? Infinity
+      : r.outline(outlineOn(board, next.where === 'right' ? 'right' : 'left'), length).outAt(at);
   const inset = next.where === 'centre' ? 0 : hold(next.inset, { min: 0, max: Math.max(0, out) });
   const fin: Fin = { ...next, at, inset };
   const fins = finsOf(board).map((f, k) => (k === i ? fin : f));

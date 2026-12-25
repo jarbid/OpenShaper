@@ -68,7 +68,11 @@ export { DECK_FALL, readDeck, setDeck, type DeckRead } from './deck-edits';
 export {
   finsOf,
   FIRST_SYSTEM,
+  joinFin,
+  outlineOn,
+  partnerOf,
   readFins,
+  splitFin,
   setFins,
   type FinNumber,
   type FinSystem,

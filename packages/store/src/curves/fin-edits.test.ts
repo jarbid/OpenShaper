@@ -1,8 +1,18 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-import type { CurvesBoard } from '@openshaper/board2/core';
+import type { CurvesBoard, Fin } from '@openshaper/board2/core';
 import { STARTERS } from '@openshaper/board2/starters';
 import { describe, expect, it } from 'vitest';
-import { finsOf, moveFin, readFins, setFinNumber, setFins, setFinSystem } from './fin-edits';
+import {
+  finsOf,
+  joinFin,
+  moveFin,
+  partnerOf,
+  readFins,
+  setFinNumber,
+  setFins,
+  setFinSystem,
+  splitFin,
+} from './fin-edits';
 import { FIN_CHOICES, type FinPresetId } from './fin-numbers';
 import { moveEdge, setRails, tailEdge } from './rail-edits';
 import { reader } from './test-support/reader';
@@ -53,6 +63,53 @@ describe('the fin setups', () => {
     const far = finsOf(moveFin(b, 0, 1000, 1000, reader))[0]!;
     expect(far.at * b.length + far.base).toBeCloseTo(b.length, 8);
     expect(setFinSystem(b, 'futures').fins!.system).toBe('futures');
+  });
+});
+
+describe('a fin of its own on each side', () => {
+  const quad = setFins(sixFoot, 'quad');
+  // both pairs split, the first pair first
+  const split = splitFin(splitFin(quad, 0), 2);
+
+  it('splits a pair into the same two, and the setup is the same one, changed', () => {
+    expect(finsOf(split).map((f) => f.where)).toEqual(['left', 'right', 'left', 'right']);
+    expect(finsOf(split)[1]).toEqual({ ...finsOf(quad)[0]!, where: 'right' });
+    expect(readFins(split)).toEqual({ id: 'quad', usual: false });
+    expect([0, 1, 2, 3].map((i) => partnerOf(split, i))).toEqual([1, 0, 3, 2]);
+  });
+
+  it('moves one side alone, held by that side’s outline', () => {
+    const moved = moveFin(split, 1, 60, 4, reader);
+    expect(finsOf(moved)[0]).toBe(finsOf(split)[0]);
+    expect(finsOf(moved)[1]!.at * moved.length).toBeCloseTo(60, 8);
+    const narrow = {
+      ...split,
+      right: {
+        outline: {
+          ...split.outline,
+          points: split.outline.points.map((p) => ({ ...p, out: p.out / 2 })),
+        },
+      },
+    };
+    const [left, right] = [0, 1].map((i) => finsOf(moveFin(narrow, i, 30, 100, reader))[i]!) as [
+      Fin,
+      Fin,
+    ];
+    expect(right.inset).toBeCloseTo(left.inset / 2, 1);
+  });
+
+  it('is a pair again with the numbers of the side kept, from either fin of the two', () => {
+    const toed = setFinNumber(split, 3, 'toe', 1, reader);
+    for (const i of [2, 3]) {
+      expect(finsOf(joinFin(toed, i, 'right'))[2]).toEqual({ ...finsOf(quad)[1]!, toe: 1 });
+      expect(finsOf(joinFin(toed, i, 'left'))[2]).toEqual(finsOf(quad)[1]);
+    }
+    expect(joinFin(joinFin(split, 0, 'left'), 1, 'left').fins).toEqual(quad.fins);
+  });
+
+  it('reads a fin with no partner as the shaper’s own', () => {
+    const one = { ...split, fins: { ...split.fins!, fins: finsOf(split).slice(0, 3) } };
+    expect(readFins(one)).toEqual({ id: null, usual: false });
   });
 });
 
