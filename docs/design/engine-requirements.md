@@ -68,6 +68,12 @@ The old engine goes only after the new one does everything the app does today.
 7. **Remove the old engine**, then the user docs. What has to be there first, and what is taken out: `switch-over.md`.
 8. **The hollow wood templates**: a complete overhaul (owner, 2026-12-24), in a session and a branch of their own once the editor has settled. Not part of step 7.
 9. **New tools:** wings and bat tail; drawn tail cut; a hard edge line placed anywhere; rail copy and paste, a curve for each rail number, 3D blend handles; level lines and other views; Shape3D cut layers.
+10. **After the owner's test: the newer 3D viewer work** (owner, 2026-12-25). Main's studio view is in. The branch `claude/funny-hawking-pot8b9` (`8b17b88`, 2026-12-21) never reached main and is written for the old engine, so what is wanted of it is rebuilt on the new screen, not merged. Keep that branch until then. It has:
+    - moving about: an orbit that keeps the board upright beside the free one, level, fit the board or the chosen section, turn about a point that was double-clicked, back and forward through views, zoom in percent, glide after a flick, keys;
+    - a picture of the deck, the bottom, the side or an angled view as a PNG with a clear background;
+    - colours for slope and for concave depth, a mesh check, and the shaping lines (widest line, deck edge, tuck) in 3D and on the drawings;
+    - the graphics designer: colours for deck, bottom and rails, stripes, borders, pinlines, logos and pictures in a stack of layers, kept in the board's file (`docs/design/graphics-designer.md` there);
+    - kept versions of a board to compare with, and which layers a drawing shows.
 
 ## 3. Still open
 
