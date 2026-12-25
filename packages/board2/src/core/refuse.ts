@@ -3,6 +3,7 @@
  * Why a stored board has no surface. A board is refused, never patched up: the reason names the place in the
  * shaper's words, and the caller keeps the last good surface.
  */
+import { DEFAULT_TOLERANCES } from '@openshaper/geom';
 
 export type CurvesRefusal =
   /** A curve's points are missing, out of order or not numbers. */
@@ -13,6 +14,8 @@ export type CurvesRefusal =
   | 'rail'
   /** A hard edge: its places are out of order or too close together, or it lies over another. */
   | 'edges'
+  /** The edge of a notch: a number runs outside its range, or the tail is not cut inward. */
+  | 'notch'
   /** A contour of the bottom: its places are out of order or too close together, or it is too narrow. */
   | 'contours'
   /** A fin with no size, or off the board. */
@@ -36,5 +39,9 @@ export class Refused extends Error {
     this.name = 'Refused';
   }
 }
+
+/** A value resting on its limit keeps to it: what is stored are shares, and turning them into cm rounds. */
+export const atLeast = (value: number, limit: number): boolean =>
+  value >= limit - DEFAULT_TOLERANCES.point;
 
 export const placeOf = (x: number): string => `${x.toFixed(1)} cm from the tail`;

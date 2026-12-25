@@ -76,6 +76,18 @@ export interface HardEdge {
   readonly follows?: 'fins';
 }
 
+/** The edge of a cut into the tail. The deck runs down into it, and the bottom keeps a crisp corner. */
+export interface NotchEdge {
+  /** How far in from the cut the slope starts, cm, square to the cut: beside the tips, and where the cut is deepest. */
+  readonly reach: readonly [tips: number, middle: number];
+  /** How full the slope is, as the rail's hardness: 0.41 is a quarter round, less is nearer to straight. */
+  readonly hardness: number;
+  /** How hard the line is that it starts with: 0 the deck rolls over, 1 a bevel. */
+  readonly line: number;
+  /** The upright edge left under it, as a share of the way from the bottom up to the deck. */
+  readonly upright: number;
+}
+
 /** What is cut into the bottom besides its own shape, or raised to the rails (section 2.1, rule 9). Several add up. */
 export type Contour = {
   /** How deep it is where it is fully there, cm: a hollow in its middle, a vee at the rail. */
@@ -143,6 +155,8 @@ export interface CurvesBoard {
   readonly contours?: readonly Contour[];
   readonly rail: RailCurves;
   readonly edges: readonly HardEdge[];
+  /** Without it the rail runs on round a cut into the tail. */
+  readonly notch?: NotchEdge;
   /** Without it the board has no fins and no boxes. The surface does not know of them. */
   readonly fins?: FinSet;
 }

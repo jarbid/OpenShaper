@@ -305,6 +305,12 @@ export const CURVES = {
    * line, and has this shape number.
    */
   edge: { up: 2 / 3, shape: 0.65 },
+  /**
+   * The edge of a notch (core-notch-edges.md, 3 and 4). The rail goes over to it along the first `goes` cm of the cut,
+   * or up to its deepest place if that is nearer, and its width under the board closes to `tuck`. The room for its
+   * slope grows by up to `grade` per cm, `opens` cm on from the tip, and where the cut is deepest it takes this `share`.
+   */
+  notch: { goes: 4, tuck: 0.05, opens: 8, grade: 0.6, share: 1 },
 } as const;
 
 /** How near the new engine's surface keeps to the exact shape of 2.1, square to itself (core-design.md, 3.1). */
@@ -327,6 +333,8 @@ export const CURVES_LIMITS = {
   past: 1,
   /** A hard edge comes in and fades out over at least this, cm: shorter is a step in the rail. */
   fade: 1,
+  /** A tail is cut inward at least this deep, cm: less is a tail straight across. */
+  cut: 0.5,
   /**
    * A contour of the bottom comes in and fades out over at least `fade`, cm. A hollow is at least `wide` across, and a
    * vee's keel is rounded at least `keel` out, as shares of the line width.

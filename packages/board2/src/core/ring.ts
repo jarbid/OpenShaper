@@ -19,6 +19,7 @@ import {
 import type { ClampedBasis, InterpolationSite, NurbsSurface } from '@openshaper/geom';
 import { CURVES_BUDGET, CURVES_LAYOUT } from '../clean/budget';
 import { halve, innerOf, jointsOf, shareAt, spansOf } from './knots';
+import type { Span } from './knots';
 import { xAt } from './outline';
 import type { Plan } from './outline';
 import { placeOf, Refused } from './refuse';
@@ -132,14 +133,20 @@ export interface ChosenRing {
   readonly miss: number;
 }
 
-/** The ring with knots at the outline's joints and wherever else the exact sections ask for one. */
-export function chooseRing(plan: Plan, sectionAt: SectionAt): ChosenRing {
+/**
+ * The ring with knots at the outline's joints and wherever else the exact sections ask for one. `notch`: whether the
+ * cut has an edge of its own. The top of a wide slope runs twenty times as far round the small arc in the middle of the
+ * cut as the outline does, so a span beside that arc that is off is off because of the arc's.
+ */
+export function chooseRing(plan: Plan, sectionAt: SectionAt, notch = false): ChosenRing {
   const start = plan.segments.flatMap((q, i) => {
     const n = Math.max(1, Math.ceil((q.l1 - q.l0) / CURVES_LAYOUT.span));
     return Array.from({ length: n }, (_, k) => i + k / n);
   });
   let spans = spansOf([...start, plan.segments.length]);
   const joints = jointsOf(plan);
+  const inArc = (q: Span | undefined): boolean =>
+    q !== undefined && plan.segments[Math.floor(q.from)]!.kind === 'crotch';
   const stuck = (place: number): Refused => {
     const x = xAt(plan, shareAt(joints, place));
     return new Refused(
@@ -164,6 +171,9 @@ export function chooseRing(plan: Plan, sectionAt: SectionAt): ChosenRing {
     );
     const bad = new Set(miss.flatMap((m, i) => (m > CURVES_BUDGET.ring ? [i] : [])));
     if (bad.size === 0) return { knots, band, miss: Math.max(...miss) };
+    if (notch)
+      for (const i of [...bad].filter((i) => !inArc(spans[i])))
+        for (const beside of [i - 1, i + 1]) if (inArc(spans[beside])) bad.add(beside);
     spans = halve(spans, bad, stuck);
   }
 }
