@@ -14,9 +14,9 @@ import type { Refused } from './refuse';
 
 /** What a panel's surface has beyond the ring's own knots. */
 export interface PanelKnots {
-  /** Along the board: places on the outline, by its joints. */
+  /** Along the board: places on the left outline, by its joints. */
   readonly along: readonly number[];
-  /** Across it: from 0 at the rail to 1/2 at the stringer. The other half has the same. */
+  /** Across it: from 0 at the left rail to 1/2 at the stringer, and the other half has the same; or to 1 at the right rail. */
   readonly across: readonly number[];
 }
 
@@ -28,16 +28,22 @@ export interface EdgeKnots {
   readonly added: readonly number[];
 }
 
-export interface CurvesKnots {
+/** The knots of one side's rail. */
+export interface SideKnots {
   /** How many segments the outline had: places mean something only on an outline with as many. */
   readonly segments: number;
   /** Whether a cut into the tail has an edge of its own, which wants knots where the rail does not. */
   readonly notch: boolean;
   /** The ring's knots between the nose and the tail, the joints among them: places on the outline. */
   readonly ring: readonly number[];
+  readonly edges: Readonly<Record<'deck' | 'bottom', EdgeKnots>>;
+}
+
+export interface CurvesKnots extends SideKnots {
   readonly deck: PanelKnots;
   readonly bottom: PanelKnots;
-  readonly edges: Readonly<Record<'deck' | 'bottom', EdgeKnots>>;
+  /** The right side's own, where the two differ. */
+  readonly right?: SideKnots;
 }
 
 /** Fixed places on the outline, as shares of its half: ascending, from 0 at the nose to 1 at the tail. */

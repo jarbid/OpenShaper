@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 /** Stored boards typed by hand, for the new engine's tests. */
 import { CURVES } from '../../clean/budget';
-import type { HeightAt } from '../heights';
 import { planOf, planPoint } from '../outline';
 import type { Plan } from '../outline';
 import type { HalfRail } from '../ring';
 import { sectionsOf } from '../section';
 import type { RailSection, SectionSource } from '../section';
+import { seenFromRight } from '../sides';
 import type { CurvePoints, CurvesBoard, HardEdge, OutlineCurve } from '../types';
 
 const all = (value: number): CurvePoints => [
@@ -282,14 +282,6 @@ const turned: SectionSource['heights'] = {
   },
 };
 
-/** `height` on the right half of a board, which has its y outward. */
-const onRight =
-  (height: HeightAt): HeightAt =>
-  (x, y, out) => {
-    height(x, -y, out);
-    out[2] = -out[2]!;
-  };
-
 /**
  * Both halves of that plate, neither the other's mirror, with one rail all round. With these `heights` in place of its own
  * deck and bottom it is only round in plan.
@@ -309,7 +301,9 @@ export function lopsided(heights: SectionSource['heights'] = turned): {
           return { x, y, tx: -out * sin, ty: cos, k: 1 / radius, room: Infinity };
         },
         heights:
-          i === 0 ? heights : { deck: onRight(heights.deck), bottom: onRight(heights.bottom) },
+          i === 0
+            ? heights
+            : { deck: seenFromRight(heights.deck), bottom: seenFromRight(heights.bottom) },
         rail: evenRail,
       }),
     };
