@@ -3,13 +3,14 @@
  * Where the board is cut: the board from above beside the drawing of the cut, in its true proportions and nose up, with
  * the cut across it to slide along. A dot marks each place where the part has a shape of its own. For the rails it shows
  * the hard edge too, heavy where it is hard, with a handle where it begins to fade and one where it is gone. For the
- * bottom it shows the contours, with a handle at either end of the chosen one.
+ * bottom it shows the contours, and for the rails the more hard lines too, with a handle at either end of the chosen one.
  */
 import type { CurvesBoard } from '@openshaper/board2/core';
 import {
   contourName,
   contoursIn,
   edgeOr,
+  moreEdges,
   placesOf,
   tailEdge,
   type CurvesState,
@@ -21,6 +22,7 @@ import { useStore } from 'zustand';
 import { fmtLen, type LengthUnit } from '../lengths';
 import { NUDGE } from '../shortcut-keys';
 import { ContourBands, railLine } from './ContourBands';
+import { EdgeLines, insetOf } from './edge-lines';
 import { outlineOf } from './engine';
 import { nudgeStep, useEditGroup } from './panel-parts';
 import { INK } from './paper';
@@ -35,7 +37,13 @@ const REACH = { mouse: 12, touch: 24 } as const;
 
 /** What is pulled along the board besides the cut. */
 interface Pull {
-  readonly id: 'edge-fade' | 'edge-end' | 'contour-tail' | 'contour-nose';
+  readonly id:
+    | 'edge-fade'
+    | 'edge-end'
+    | 'contour-tail'
+    | 'contour-nose'
+    | 'line-tail'
+    | 'line-nose';
   readonly name: string;
   /** Where it is, 0 to 1. */
   readonly at: number;
@@ -43,11 +51,49 @@ interface Pull {
   readonly full: boolean;
   /** Puts it `x` cm from the tail. */
   readonly put: (s: CurvesState, x: number) => void;
+  /** How far out it is, cm, where that is not on the outline. */
+  readonly out?: number;
+  /** It is at an end of the board, or round it: the key that leads away brings it in as far as it needs to fade. */
+  readonly open?: { readonly way: 1 | -1; readonly put: (s: CurvesState) => void };
+}
+
+/** The two ends of the chosen one of the more hard lines. */
+function linePulls(board: CurvesBoard, i: number): readonly Pull[] {
+  const line = moreEdges(board)[i];
+  if (!line) return [];
+  const inset = insetOf(board, line.seam);
+  const [start, full, fade, end] = line.places;
+  const read = outlineOf(board);
+  const side = line.side === 'right' ? -1 : 1;
+  const out = (at: number): number => side * Math.max(0, read.outAt(at) - inset(at));
+  const from = full === 0 ? inset(0) / board.length : start;
+  const name = line.seam === 'deck' ? 'the line on the deck' : 'the line under the rail';
+  return [
+    {
+      id: 'line-tail',
+      name: `Where ${name} begins`,
+      at: from,
+      out: out(from),
+      full: full === 0,
+      put: (s, x) => s.pullMoreEdge(i, 'tail', x),
+      ...(full === 0 && { open: { way: 1, put: (s) => s.roundEnd(i, 'tail', false) } }),
+    },
+    {
+      id: 'line-nose',
+      name: `Where ${name} ends`,
+      at: end,
+      out: out(end),
+      full: fade === 1,
+      put: (s, x) => s.pullMoreEdge(i, 'nose', x),
+      ...(fade === 1 && { open: { way: -1, put: (s) => s.roundEnd(i, 'nose', false) } }),
+    },
+  ];
 }
 
 /** The two ends of the hard edge's fade, or of the chosen contour. */
 function pullsOf(board: CurvesBoard, part: CutPart, contour: number): readonly Pull[] {
-  if (part === 'rail' && (tailEdge(board)?.hard ?? 0) > 0) {
+  if (part === 'rail') {
+    if (!((tailEdge(board)?.hard ?? 0) > 0)) return [];
     const [, , fade, end] = edgeOr(board).places;
     return [
       {
@@ -77,6 +123,7 @@ function pullsOf(board: CurvesBoard, part: CutPart, contour: number): readonly P
       at: start,
       full: full === 0,
       put: (s, x) => s.moveContourEnd(contour, 'tail', x),
+      ...(full === 0 && { open: { way: 1, put: (s) => s.setRunsOff(contour, false) } }),
     },
     {
       id: 'contour-nose',
@@ -132,6 +179,7 @@ export const CutPlan = memo(function CutPlan({
   editable,
   part,
   contour = 0,
+  line: chosenLine = 0,
   at,
   height,
   most,
@@ -143,6 +191,8 @@ export const CutPlan = memo(function CutPlan({
   part: CutPart;
   /** The chosen contour of the bottom, by its number in the board's list. */
   contour?: number;
+  /** The chosen one of the more hard lines, by its number among them. */
+  line?: number;
   /** Where the board is cut, 0 to 1. */
   at: number;
   /** How high it is, and how wide it may be, px: it is as wide as the board then is. */
@@ -177,14 +227,15 @@ export const CutPlan = memo(function CutPlan({
     [outline, length, height, scale],
   );
   const rail = useMemo(
-    () => (part === 'bottom' ? railLine(board, EVERY / scale) : []),
+    () => (part === 'deck' ? [] : railLine(board, EVERY / scale)),
     // eslint-disable-next-line react-hooks/exhaustive-deps -- so does the rail
     [part, outline, length, scale],
   );
-  const pulls = pullsOf(board, part, contour);
+  const edgePulls = pullsOf(board, part, contour);
+  const pulls = part === 'rail' ? [...edgePulls, ...linePulls(board, chosenLine)] : edgePulls;
   const [middle, line] = paper.at(at * length, 0);
-  /** Where on the left rail a handle is. */
-  const handle = (p: Pull) => paper.at(p.at * length, read.outAt(p.at));
+  /** Where a handle is: on the left rail, or on its own line. */
+  const handle = (p: Pull) => paper.at(p.at * length, p.out ?? read.outAt(p.at));
 
   const put = (what: Pull['id'] | null, to: number): void => {
     if (what === null) onCut(slideCut(board, part, to));
@@ -233,9 +284,8 @@ export const CutPlan = memo(function CutPlan({
       onCut(holdCut(board, at + (way * (e.shiftKey ? NUDGE.shiftFactor : 1)) / length));
       return;
     }
-    if (pull.id === 'contour-tail' && pull.full) {
-      // it ends at the tail: a key brings it in as far as it needs to fade
-      if (way > 0) store.getState().setRunsOff(contour, false);
+    if (pull.open) {
+      if (way === pull.open.way) pull.open.put(store.getState());
       return;
     }
     edit.begin();
@@ -293,11 +343,11 @@ export const CutPlan = memo(function CutPlan({
         <g className="text-muted-foreground" stroke="currentColor">
           {path(sides.join(''), 1.5)}
         </g>
-        {part === 'rail' && pulls.length > 0 && (
+        {part === 'rail' && edgePulls.length > 0 && (
           <g className="text-primary" stroke="currentColor">
             {([1, -1] as const).map((side) => (
               <g key={side}>
-                {[...pulls].reverse().map((p) => (
+                {[...edgePulls].reverse().map((p) => (
                   <g key={p.id}>
                     {path(sidePath(board, paper, side, p.at), p.full ? 4 : 2.5, p.full ? 1 : 0.5)}
                   </g>
@@ -305,6 +355,9 @@ export const CutPlan = memo(function CutPlan({
               </g>
             ))}
           </g>
+        )}
+        {part === 'rail' && (
+          <EdgeLines board={board} rail={rail} paper={paper} chosen={chosenLine} />
         )}
         <g className="text-muted-foreground" fill="currentColor">
           {[0, ...placesOf(board, part), 1].map((p) => (

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 /** What the panels of the new screen's steps have in common. */
-import type { CurvesStore } from '@openshaper/store/curves';
+import type { CurvesStore, PlaceName } from '@openshaper/store/curves';
 import { useMemo, type ReactNode } from 'react';
 import { NumField, type EditGroup } from '../components/num-field';
 import {
@@ -127,5 +127,70 @@ export function CombSwitch({
         </p>
       )}
     </>
+  );
+}
+
+/** What the four places of a contour or of a hard line are called, tail to nose. */
+export const PLACE_WORDS: Readonly<Record<PlaceName, string>> = {
+  start: 'Begins',
+  full: 'Full from',
+  fade: 'Full to',
+  end: 'Gone by',
+};
+
+const SLIDER_KEYS = new Set([
+  'ArrowLeft',
+  'ArrowRight',
+  'ArrowUp',
+  'ArrowDown',
+  'PageUp',
+  'PageDown',
+  'Home',
+  'End',
+]);
+
+/** How hard an edge is, by hand: one undo step from taking hold to letting go. */
+export function Hardness({
+  label,
+  hard,
+  edit,
+  onSet,
+}: {
+  label: string;
+  hard: number;
+  edit: EditGroup;
+  onSet: (hard: number) => void;
+}) {
+  return (
+    <label className="flex flex-col gap-1 text-sm">
+      <span className="flex justify-between">
+        {label}
+        <span className="text-muted-foreground tabular-nums">
+          {hard === 0 ? 'None' : `${Math.round(100 * hard)}%`}
+        </span>
+      </span>
+      <input
+        type="range"
+        aria-label={label}
+        aria-valuetext={hard === 0 ? 'None' : `${Math.round(100 * hard)} per cent`}
+        min={0}
+        max={100}
+        step={1}
+        value={Math.round(100 * hard)}
+        onPointerDown={edit.begin}
+        onPointerUp={edit.end}
+        onPointerCancel={edit.end}
+        onKeyDown={(e) => {
+          if (!SLIDER_KEYS.has(e.key)) return;
+          // its own keys: held, they are one step, and they are not the chosen point's
+          e.stopPropagation();
+          edit.begin();
+        }}
+        onKeyUp={edit.end}
+        onBlur={edit.end}
+        onChange={(e) => onSet(Number(e.target.value) / 100)}
+        className="h-5 w-full accent-[var(--primary)] pointer-coarse:h-11"
+      />
+    </label>
   );
 }

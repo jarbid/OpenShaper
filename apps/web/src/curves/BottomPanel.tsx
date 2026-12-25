@@ -30,7 +30,7 @@ import { BOTTOM_PICTURES } from './bottom-pictures';
 import { CutPlace } from './CutPlace';
 import { READER } from './engine';
 import type { FoamLimits } from './foam-limits';
-import { Length, Share, useEditGroup } from './panel-parts';
+import { Length, PLACE_WORDS, Share, useEditGroup } from './panel-parts';
 import type { CurvesView } from './use-curves-surface';
 
 /** The widths of each kind, as a shaper reads them off the board. */
@@ -46,13 +46,6 @@ const SIZES: Readonly<Record<Contour['kind'], readonly (readonly [ContourSize, s
 const sizeOf = (c: Contour, size: ContourSize): number =>
   (c as unknown as Readonly<Record<ContourSize, number>>)[size];
 
-/** What its four places are called, tail to nose. */
-const PLACES: Readonly<Record<ContourPlace, string>> = {
-  start: 'Begins',
-  full: 'Full from',
-  fade: 'Full to',
-  end: 'Gone by',
-};
 const ADD: Readonly<Record<ContourKind, string>> = {
   concave: 'Concave',
   double: 'Double concave',
@@ -162,7 +155,7 @@ export function BottomPanel({
   const contours = contoursIn(board);
   const c = contours[contour];
   const of = chosen?.curve === 'cut' && chosen.of.part === 'bottom' ? chosen.of.line : null;
-  const places = (Object.keys(PLACES) as ContourPlace[]).filter(
+  const places = (Object.keys(PLACE_WORDS) as ContourPlace[]).filter(
     (_, k) => c && (k < 2 ? !runsOff(c) : c.places[2] < 1),
   );
   return (
@@ -209,8 +202,8 @@ export function BottomPanel({
               {places.map((place) => (
                 <Length
                   key={place}
-                  name={PLACES[place]}
-                  value={c.places[Object.keys(PLACES).indexOf(place)]! * length}
+                  name={PLACE_WORDS[place]}
+                  value={c.places[Object.keys(PLACE_WORDS).indexOf(place)]! * length}
                   units={units}
                   edit={edit}
                   onSet={(x) => moveContour(contour, place, x)}
