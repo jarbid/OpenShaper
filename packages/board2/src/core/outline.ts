@@ -12,12 +12,9 @@
  */
 import {
   arcLengthTable,
-  createScratch,
-  curveEvalInto,
   DEFAULT_TOLERANCES,
   gaussLegendre,
   lengthAtParam,
-  makeCurve,
   paramAtLength,
 } from '@openshaper/geom';
 import type { ClampedCurve } from '@openshaper/geom';
@@ -32,8 +29,8 @@ import {
   readerOf,
   turnsOf,
 } from './curve';
-import { SAME, slopesBetween, TURNED } from './meeting';
-import type { AtEnds, Bends, Sign } from './meeting';
+import { meeting } from './meeting';
+import type { Half } from './meeting';
 import { onSide, placeOf, Refused } from './refuse';
 import type { OutlineCurve, OutlinePart } from './types';
 
@@ -433,7 +430,13 @@ export const piecesOf = (outline: OutlineCurve, length: number): OutlinePiece[] 
     curve: planThrough(points, over),
   }));
 
-const SCRATCH = createScratch({ maxDegree: 3, maxDerivs: 2 });
+/** One of two different sides, before it is known at what slope it goes over the stringer. */
+interface HalfOutline {
+  readonly runs: readonly Run[];
+  readonly half: Half;
+  readonly x: number[][];
+  readonly y: number[][];
+}
 
 /**
  * The pieces of two different sides. Where both run smoothly over the stringer they do so as one line, with one slope
@@ -442,55 +445,26 @@ const SCRATCH = createScratch({ maxDegree: 3, maxDerivs: 2 });
 export function piecesOfTwo(
   sides: readonly [OutlineCurve, OutlineCurve],
   length: number,
-): [OutlinePiece[], OutlinePiece[]] {
-  const halves = sides.map((o) => {
+): readonly [OutlinePiece[], OutlinePiece[]] {
+  const halfOf = (o: OutlineCurve): HalfOutline => {
     const runs = runsOf(o, length);
-    const splines = runs.map(({ points, over }) =>
-      curvesThrough(chordsTo(points), [over[0] ? 'level' : 'free', over[1] ? 'level' : 'free']),
-    );
-    const last = runs.length - 1;
-    /** The controls of piece k with these values at its points, and these slopes at the half's two ends. */
-    const solve = (k: number, values: readonly number[], [nose, tail]: AtEnds): Float64Array =>
-      splines[k]!.solve(values, [k === 0 ? nose : 0, k === last ? tail : 0]);
-    /** The second derivatives at the half's two ends. */
-    const bent = (axis: 0 | 1 | null, slopes: AtEnds): AtEnds => {
-      const at = (k: number, end: 0 | 1): number => {
-        const values = runs[k]!.points.map((p) => (axis === null ? 0 : p[axis]));
-        const { basis } = splines[k]!;
-        const d = new Float64Array(3);
-        const c = makeCurve({ dim: 1, basis, points: solve(k, values, slopes) });
-        curveEvalInto(c, basis.domain[end], 2, d, 0, SCRATCH);
-        return d[2]!;
-      };
-      return [at(0, 0), at(last, 1)];
-    };
-    return { runs, splines, solve, bent };
-  });
-  const [left, right] = halves as [(typeof halves)[0], (typeof halves)[0]];
-  const units = ({ bent }: typeof left): Bends => [bent(null, [1, 0]), bent(null, [0, 1])];
-  const open = [left.runs[0]!.over[0], left.runs[left.runs.length - 1]!.over[1]] as const;
-  const between = slopesBetween(units(left), units(right), open);
-  /** The slopes of the one coordinate over the stringer, for the left and for the right. */
-  const slopes = (axis: 0 | 1, sign: Sign): readonly [AtEnds, AtEnds] => {
-    const [nose, tail] = between(left.bent(axis, [0, 0]), right.bent(axis, [0, 0]), sign);
-    return [
-      [nose, tail],
-      [sign * nose, sign * tail],
-    ];
+    const splines = runs.map(({ points, over }) => ({
+      places: points.length,
+      ...curvesThrough(chordsTo(points), [over[0] ? 'level' : 'free', over[1] ? 'level' : 'free']),
+    }));
+    const values = (axis: 0 | 1): number[][] => runs.map((r) => r.points.map((p) => p[axis]));
+    return { runs, half: { splines, cm: 1 }, x: values(0), y: values(1) };
   };
-  const [x, y] = [slopes(0, SAME), slopes(1, TURNED)];
-  const pieces = ({ runs, splines, solve }: typeof left, side: 0 | 1): OutlinePiece[] =>
-    runs.map(({ points, over: _, ...run }, k) => {
-      const controls = (axis: 0 | 1, at: AtEnds): Float64Array =>
-        solve(
-          k,
-          points.map((p) => p[axis]),
-          at,
-        );
-      return {
-        ...run,
-        curve: planCurve(splines[k]!.basis, controls(0, x[side]), controls(1, y[side])),
-      };
+  const [left, right] = [halfOf(sides[0]), halfOf(sides[1])];
+  const meet = meeting(left.half, right.half, [
+    left.runs[0]!.over[0],
+    left.runs[left.runs.length - 1]!.over[1],
+  ]);
+  const [x, y] = [meet(0, left.x, right.x), meet(1, left.y, right.y)];
+  const pieces = ({ runs, half }: HalfOutline, side: 0 | 1): OutlinePiece[] =>
+    runs.map(({ part, from, to }, k) => {
+      const curve = planCurve(half.splines[k]!.basis, x[side][k]!, y[side][k]!);
+      return { part, from, to, curve };
     });
   return [pieces(left, 0), pieces(right, 1)];
 }
