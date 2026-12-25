@@ -9,7 +9,7 @@ import type { CurvesStore } from '@openshaper/store/curves';
 import type { SheetPaper } from '@openshaper/export/sheets';
 import { Modal } from '../components/modal';
 import { localizeLengths, type LengthUnit } from '../lengths';
-import type { Command } from '../CommandPalette';
+import { menuCommand, type Command } from '../CommandPalette';
 import { MenuButton, MenuItemRow } from '../menu-button';
 import { FIRST_CHOICE, RailBandsDialog } from './RailBandsDialog';
 import { SpecDialog } from './SpecDialog';
@@ -89,12 +89,8 @@ export function ExportMenu({
     offer,
     () => () =>
       ENTRIES.map((entry) => ({
-        id: `Export/${entry.kind}`,
-        label: `Export: ${entry.label}`,
-        menu: 'Export',
-        name: entry.label,
+        ...menuCommand('Export', entry.label, () => choose(entry)),
         disabled: busy,
-        run: () => choose(entry),
       })),
   );
 
