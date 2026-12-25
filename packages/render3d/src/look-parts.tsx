@@ -117,6 +117,7 @@ export function Lights({ preset, span }: { preset: LightingPreset; span: number 
   );
 }
 
+/** The material that paints a surface by `mode`, or null for none. */
 export function useScreenSpaceMaterial(mode: ScreenSpaceMode | null): ShaderMaterial | null {
   const material = useMemo(() => {
     if (!mode) return null;

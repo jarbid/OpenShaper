@@ -1,12 +1,14 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 /**
- * The board to compare with: a starting board or this one as it was opened. It has a worker of its own, so that the one
- * of the board on screen goes on solving each step from the step before.
+ * The board to compare with: a starting board, one from a file, or this one as it was opened. It never becomes the board
+ * on screen. It has a worker of its own, so that the one of the board on screen goes on solving each step from the step
+ * before.
  */
 import type { CurvesStore } from '@openshaper/store/curves';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useStore } from 'zustand';
 import type { CurvesBoard } from '@openshaper/board2/core';
+import { readBoardFrom } from './board-desk';
 import type { Numbers } from './BoardNumbers';
 import { createCurvesDrawer, type CurvesDrawer, type SpawnCurvesWorker } from './drawer';
 import { STARTERS } from './engine';
@@ -14,6 +16,47 @@ import type { CutView } from './use-curves-surface';
 
 export const AS_OPENED = 'As it was opened';
 export const COMPARE_WITH: readonly string[] = [AS_OPENED, ...STARTERS.map((s) => s.name)];
+/** The choice that is a board read from a file; no starting board has a name with a colon. */
+export const FROM_FILE = 'file:';
+
+export interface Compare {
+  /** One of {@link COMPARE_WITH}, {@link FROM_FILE}, or nothing. */
+  readonly choice: string;
+  /** The board last read to compare with. */
+  readonly file: { readonly name: string; readonly board: CurvesBoard } | null;
+  /** Why the last file was not opened. */
+  readonly said: string | null;
+  readonly choose: (choice: string) => void;
+  /** Reads a file, or the one a picker is to give; nothing is changed where the person thought better of it. */
+  readonly open: (file: File | Promise<File | undefined>) => void;
+}
+
+export function useCompare(): Compare {
+  const [state, setState] = useState<Pick<Compare, 'choice' | 'file' | 'said'>>({
+    choice: '',
+    file: null,
+    said: null,
+  });
+  /** Counts the choices, so that a slow reading does not undo a newer one. */
+  const made = useRef(0);
+  const choose = useCallback((choice: string) => {
+    made.current++;
+    setState((s) => ({ ...s, choice, said: null }));
+  }, []);
+  const open = useCallback((file: File | Promise<File | undefined>) => {
+    const mine = ++made.current;
+    const put = (next: Partial<Compare>) =>
+      made.current === mine && setState((s) => ({ ...s, said: null, ...next }));
+    const read = async () => {
+      const got = await file;
+      if (!got) return;
+      const board = await readBoardFrom(got);
+      put(board.ok ? { choice: FROM_FILE, file: board } : { said: board.why });
+    };
+    read().catch(() => put({ said: 'The file could not be read.' }));
+  }, []);
+  return useMemo(() => ({ ...state, choose, open }), [state, choose, open]);
+}
 
 export interface Ghost {
   readonly name: string;
@@ -25,15 +68,17 @@ export interface Ghost {
 
 export function useGhost(
   store: CurvesStore,
-  /** One of {@link COMPARE_WITH}, or nothing. */
-  choice: string,
+  { choice, file }: Compare,
   /** The board on screen as it was opened. */
   opened: CurvesBoard,
   /** Where the drawing on screen cuts its own board, 0 to 1, or null: it does not. */
   cutAt: number | null,
   spawn: SpawnCurvesWorker,
 ): Ghost | null {
-  const board = choice === AS_OPENED ? opened : STARTERS.find((s) => s.name === choice)?.board;
+  const named = STARTERS.find((s) => s.name === choice);
+  const found = choice === AS_OPENED ? opened : named?.board;
+  const board = choice === FROM_FILE ? file?.board : found;
+  const name = choice === FROM_FILE ? file?.name : choice;
   // cut as far from the tail as this board is, where the other reaches so far
   const length = useStore(store, (s) => s.board.length);
   const at = board && cutAt !== null ? (cutAt * length) / board.length : null;
@@ -75,10 +120,10 @@ export function useGhost(
     if (!board) return null;
     const got = answer?.board === board ? answer : null;
     return {
-      name: choice,
+      name: name!,
       board,
       numbers: got?.numbers ?? null,
       cut: at !== null && at <= 1 ? (got?.cut ?? null) : null,
     };
-  }, [choice, board, at, answer]);
+  }, [name, board, at, answer]);
 }

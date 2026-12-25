@@ -9,6 +9,8 @@ import type { SheetPaper } from '@openshaper/export/sheets';
 import { Modal } from '../components/modal';
 import { localizeLengths, type LengthUnit } from '../lengths';
 import { MenuButton, MenuItemRow } from '../menu-button';
+import { FIRST_CHOICE, RailBandsDialog } from './RailBandsDialog';
+import { SpecDialog } from './SpecDialog';
 import type { ExportJob, ExportKind, ExportResult } from '../workers/nurbs-curves-export';
 import type { Desk } from './board-desk';
 import type { FilmedBoard } from './ShareVideo';
@@ -19,6 +21,8 @@ const ShareVideo = lazy(() => import('./ShareVideo'));
 /** The entries of the menu; one with a `dialog` has something to choose first. */
 const ENTRIES: readonly { kind: ExportKind; label: string; dialog?: boolean }[] = [
   { kind: 'pdf', label: 'Full-size paper templates (PDF)…', dialog: true },
+  { kind: 'bands', label: 'Rail bands (PDF)…', dialog: true },
+  { kind: 'spec', label: 'Spec sheet (PDF)…', dialog: true },
   { kind: 'dxf', label: 'Drawing for a cutter (DXF)' },
 ];
 
@@ -65,7 +69,8 @@ export function ExportMenu({
   const { store } = desk;
   // the board as it was when the video was asked for
   const [filmed, setFilmed] = useState<FilmedBoard | null>(null);
-  const [asking, setAsking] = useState(false);
+  const [asking, setAsking] = useState<ExportKind | null>(null);
+  const [bandsChoice, setBandsChoice] = useState(FIRST_CHOICE);
   const [busy, setBusy] = useState(false);
   const [refused, setRefused] = useState<string | null>(null);
 
@@ -101,7 +106,7 @@ export function ExportMenu({
           <MenuItemRow
             role="menuitem"
             key={kind}
-            onSelect={() => (dialog ? setAsking(true) : void run(kind))}
+            onSelect={() => (dialog ? setAsking(kind) : void run(kind))}
             blocked={busy ? { short: 'busy', reason: 'A file is being made.' } : undefined}
           >
             {label}
@@ -132,13 +137,38 @@ export function ExportMenu({
           />
         </Suspense>
       )}
-      {asking && (
+      {asking === 'pdf' && (
         <TemplatesDialog
           units={units}
-          onClose={() => setAsking(false)}
+          onClose={() => setAsking(null)}
           onMake={(choices) => {
-            setAsking(false);
+            setAsking(null);
             void run('pdf', choices);
+          }}
+        />
+      )}
+      {asking === 'spec' && (
+        <SpecDialog
+          paper={usualPaper(units)}
+          onClose={() => setAsking(null)}
+          onMake={(choices) => {
+            setAsking(null);
+            void run('spec', choices);
+          }}
+        />
+      )}
+      {asking === 'bands' && (
+        <RailBandsDialog
+          board={store.getState().board}
+          name={desk.view().name}
+          units={units}
+          paper={usualPaper(units)}
+          choice={bandsChoice}
+          onChoice={setBandsChoice}
+          onClose={() => setAsking(null)}
+          onMake={(choices) => {
+            setAsking(null);
+            void run('bands', choices);
           }}
         />
       )}

@@ -133,7 +133,8 @@ function stringerOf(panel: DrawnSurface['parts']['deck']) {
   return { from, to, height: (x: number) => at(placeAt(at, x, a, b))[2] };
 }
 
-export function shapeNumbers(c: DrawnSurface): ShapeNumbers {
+/** The rail's widest line: its widest point, and the board's width at a place along it. */
+function widthsOf(c: DrawnSurface) {
   const apex = lineOf(c.parts.ring.band, 2);
   const [a, b] = apex.domain;
   const widest = apex.at(greatest((s) => apex.at(s)[1], a, b));
@@ -147,6 +148,42 @@ export function shapeNumbers(c: DrawnSurface): ShapeNumbers {
         most = Math.max(most, apex.at(placeAt(apex.at, x, line[i]!, line[i + 1]!))[1]);
     return 2 * most;
   };
+  return { widest, widthAt };
+}
+
+/** The lowest place of the stored rocker line, what a rocker is measured up from. */
+const lowestRocker = (c: BoardSurface): number =>
+  c.rocker(greatest((x) => -c.rocker(x), 0, c.length));
+
+/** What a shaper reads at a place along the board. */
+export interface PlaceNumbers {
+  /** Absent at the very ends, where the board is rounded off. */
+  readonly width?: number;
+  /** On the stringer; absent where there is none, at the ends and behind a notch. */
+  readonly thickness?: number;
+  /** How far the stored rocker line stands above its lowest place. */
+  readonly rocker: number;
+}
+
+/** The numbers at places `xs`, cm from the tail, read as the board's own are. */
+export function numbersAt(c: BoardSurface, xs: readonly number[]): PlaceNumbers[] {
+  const { widthAt } = widthsOf(c);
+  const deck = stringerOf(c.parts.deck);
+  const bottom = stringerOf(c.parts.bottom);
+  const lowest = lowestRocker(c);
+  return xs.map((x) => {
+    const inside = x > 0 && x < c.length;
+    const onStringer = x >= Math.max(deck.from, bottom.from) && x <= Math.min(deck.to, bottom.to);
+    return {
+      ...(inside && { width: widthAt(x) }),
+      ...(inside && onStringer && { thickness: deck.height(x) - bottom.height(x) }),
+      rocker: c.rocker(x) - lowest,
+    };
+  });
+}
+
+export function shapeNumbers(c: DrawnSurface): ShapeNumbers {
+  const { widest, widthAt } = widthsOf(c);
   const deck = stringerOf(c.parts.deck);
   const bottom = stringerOf(c.parts.bottom);
   const thick = (x: number): number => deck.height(x) - bottom.height(x);
@@ -176,7 +213,7 @@ function lowestOf(c: BoardSurface, detail: Detail): number {
 export function measuredNumbers(c: BoardSurface, detail: Detail = DISPLAY): MeasuredNumbers {
   const bottom = stringerOf(c.parts.bottom);
   const stringer = bottom.height(greatest((x) => -bottom.height(x), bottom.from, bottom.to));
-  const lowest = c.rocker(greatest((x) => -c.rocker(x), 0, c.length));
+  const lowest = lowestRocker(c);
   // to the very tips: the surface ends a few mm short, where they are rounded
   const [nose, tail] = [c.rocker(c.length), c.rocker(0)];
   // the stringer is part of the underside, and read exactly
