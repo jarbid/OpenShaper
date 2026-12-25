@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { describe, expect, it } from 'vitest';
-import { planOf, planPoint, stretchesOf } from './outline';
+import { planOf, planPoint, plansOf, stretchesOf } from './outline';
 import type { Plan, PlanPoint } from './outline';
 import { Refused } from './refuse';
 import type { OutlineCurve } from './types';
@@ -190,6 +190,125 @@ describe('an outline read by its length', () => {
       expect(Math.min(...places.map((e) => Math.hypot(e.x - p.at * L, e.y - p.out)))).toBeLessThan(
         1e-9,
       );
+  });
+});
+
+describe('the outlines of two different sides', () => {
+  it('are the one outline on both sides where the two are equal', () => {
+    for (const o of [PLANK, SWALLOW, ROUND_BOARD]) {
+      const one = planOf(o, L);
+      for (const plan of plansOf([o, o], L)) {
+        expect(stretchesOf(plan).map((q) => q.kind)).toEqual(stretchesOf(one).map((q) => q.kind));
+        for (let i = 0; i <= 300; i++) {
+          const [p, q] = [at(one, (i * one.length) / 300), at(plan, (i * plan.length) / 300)];
+          for (const c of ['x', 'y', 'tx', 'ty', 'k'] as const)
+            expect(Math.abs(p[c] - q[c])).toBeLessThan(ROUND);
+        }
+      }
+    }
+  });
+
+  it('run over the stringer as one smooth line, and close in on a slanted ellipse sixteen times faster', () => {
+    const [a, b, turn, middle, length] = [90, 24, 0.05, 95, 200];
+    const [sin, cos] = [Math.sin(turn), Math.cos(turn)];
+    const spot = (t: number): [x: number, y: number] => [
+      middle + a * Math.cos(t) * cos - b * Math.sin(t) * sin,
+      a * Math.cos(t) * sin + b * Math.sin(t) * cos,
+    ];
+    /** Where it goes over the stringer at the nose, and how far off square. */
+    const nose = Math.atan2(-a * sin, b * cos);
+    const slant = Math.atan2(
+      -a * Math.sin(nose) * cos - b * Math.cos(nose) * sin,
+      -a * Math.sin(nose) * sin + b * Math.cos(nose) * cos,
+    );
+    const half = (side: 1 | -1, n: number): OutlineCurve => ({
+      points: Array.from({ length: n + 1 }, (_, i) => {
+        const [x, y] = spot(nose + side * Math.PI * (1 - i / n));
+        return { at: x / length, out: i % n === 0 ? 0 : side * y };
+      }),
+      parts: ['rail'],
+    });
+    const off = [16, 32, 64].map((n) => {
+      const plans = plansOf([half(1, n), half(-1, n)], length);
+      for (const end of [0, 1]) {
+        const [p, q] = plans.map((plan) => at(plan, end * plan.length)) as [PlanPoint, PlanPoint];
+        expect([q.x, q.tx, q.ty, q.k]).toEqual(
+          [p.x, -p.tx, p.ty, p.k].map((v) => expect.closeTo(v, 10)),
+        );
+        // here the two halves of one ellipse are each other's, turned half round
+        if (n === 64) expect(Math.abs(p.tx) - Math.sin(slant)).toBeLessThan(1e-4);
+      }
+      return Math.max(
+        ...plans.flatMap((plan, side) =>
+          Array.from({ length: 500 }, (_, i) => {
+            const p = at(plan, (i * plan.length) / 499);
+            const [x, y] = [p.x - middle, side === 0 ? p.y : -p.y];
+            const [u, v] = [(x * cos + y * sin) / a, (y * cos - x * sin) / b];
+            return Math.abs(u * u + v * v - 1) / (2 * Math.hypot(u / a, v / b));
+          }),
+        ),
+      );
+    });
+    expect(off[0]! / off[1]!).toBeGreaterThan(16);
+    expect(off[1]! / off[2]!).toBeGreaterThan(16);
+    expect(off[2]!).toBeLessThan(1e-4);
+  });
+
+  it('share the arc of a corner on the stringer, which touches both lines and is centred beside it', () => {
+    // two straight tail edges that meet 9 in front of the tail, at 60 and at 80 degrees to the stringer
+    const [r, corner] = [2, 9];
+    const side = (degrees: number): OutlineCurve => ({
+      points: [
+        { at: corner / L, out: 0, corner: r },
+        { at: (corner + 10 / Math.tan((degrees * Math.PI) / 180)) / L, out: 10, corner: 1 },
+        { at: 0.35, out: 21 },
+        { at: 0.6, out: 24 },
+        { at: 1, out: 0 },
+      ],
+      parts: ['tail', 'rail'],
+    });
+    const [left, right] = plansOf([side(60), side(80)], L);
+    const [half, lean] = [(70 * Math.PI) / 180, (-10 * Math.PI) / 180];
+    const [cx, cy] = [Math.cos(lean), Math.sin(lean)].map((v) => (v * r) / Math.sin(half));
+    const [p, q] = [at(left, left.length), at(right, right.length)];
+    expect([p.x, p.y, p.tx]).toEqual([
+      expect.closeTo(corner + cx! - Math.sqrt(r * r - cy! * cy!), 10),
+      0,
+      expect.closeTo(cy! / r, 10),
+    ]);
+    expect([q.x, q.y, q.tx, q.ty]).toEqual([expect.closeTo(p.x, 10), 0, -p.tx, p.ty]);
+    // the arc turns through what is left of half a turn: 40 degrees, of which the slant gives the left the smaller part
+    const arcs = [left, right].map(({ segments }) => segments[segments.length - 1]!);
+    expect(arcs.map((s) => s.kind)).toEqual(['corner', 'corner']);
+    expect(arcs[0]!.l1 - arcs[0]!.l0 + arcs[1]!.l1 - arcs[1]!.l0).toBeCloseTo(
+      r * ((40 * Math.PI) / 180),
+      10,
+    );
+  });
+
+  it('are refused by the side, and where they go over the stringer too flat', () => {
+    const wrong: OutlineCurve = {
+      ...SWALLOW,
+      points: SWALLOW.points.map((p, i) => (i === 1 ? { ...p, corner: 9 } : p)),
+    };
+    expect(refusal(() => plansOf([wrong, SWALLOW], L)).message).toMatch(
+      /^On the left side, the corner/,
+    );
+    expect(refusal(() => plansOf([SWALLOW, wrong], L)).message).toMatch(
+      /^On the right side, the corner/,
+    );
+    const slanted = (out: number): OutlineCurve => ({
+      points: [
+        { at: 0, out: 0, corner: 1 },
+        { at: 0.2, out },
+        { at: 1, out: 0 },
+      ],
+      parts: ['rail'],
+    });
+    const flat = refusal(() => plansOf([slanted(24), slanted(2)], L));
+    expect(flat.message).toBe(
+      'The outline crosses the stringer too flat at the tail. Turn its end more square to the stringer.',
+    );
   });
 });
 

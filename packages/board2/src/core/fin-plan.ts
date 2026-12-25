@@ -6,7 +6,7 @@
  * The sizes of the boxes are cm. Nothing here is a maker's drawing: a box is its plan length and width and its depth, and
  * which of these a maker confirms is said in docs/design/feature-presets.md 5.
  */
-import type { Fin, FinSet } from './types';
+import type { Fin, FinSet, Side } from './types';
 
 /** One straight-sided pocket in plan, as `Pocket` has it in space. */
 export interface BoxPlan {
@@ -79,59 +79,55 @@ function cutsOf(set: FinSet, f: Fin, shallow: boolean): readonly (Cut & { depth:
   return SHORT_BOXES[set.system].map((c) => ({ ...c, depth }));
 }
 
-/** How to call a fin of a set: the pairs from the front, as shapers do. */
-function nameOf(set: FinSet, i: number): string {
-  const f = set.fins[i]!;
-  if (f.where === 'centre') return 'centre fin';
-  const pairs = set.fins.filter((q) => q.where === 'pair');
-  if (pairs.length < 2) return 'side fin';
-  return pairs.some((q) => q.at > f.at) ? 'rear fin' : 'front fin';
-}
+const SIDES = ['left', 'right'] as const;
 
 /**
- * The fins of a set on a board `length` cm long, whose outline is `outAt(share)` cm out at a share of the length. `toe`
+ * The fins of a set on a board `length` cm long, whose outline is `outAt(share, side)` cm out at a share of the length. `toe`
  * turns a fin's front to the stringer about the back of its base.
  */
-export function planFins(set: FinSet, length: number, outAt: (share: number) => number): FinPlan[] {
-  const rearmost = Math.min(...set.fins.filter((f) => f.where === 'pair').map((f) => f.at));
-  const forward = Math.max(...set.fins.filter((f) => f.where === 'pair').map((f) => f.at));
-  return set.fins.flatMap((f, fin) => {
+export function planFins(
+  set: FinSet,
+  length: number,
+  outAt: (share: number, side: Side) => number,
+): FinPlan[] {
+  /** A fin as it stands on the left, `out` cm from the stringer. */
+  const onLeft = (fin: number, name: string, out: number, toe: number, shallow: boolean) => {
+    const f = set.fins[fin]!;
     const x = f.at * length;
-    const y = f.where === 'centre' ? 0 : outAt(f.at) - f.inset;
-    const toe = f.where === 'centre' ? 0 : (f.toe * Math.PI) / 180;
     const [dx, dy] = [Math.cos(toe), -Math.sin(toe)];
-    // a quad's rears and a centre fin take the shallow box
-    const shallow = f.where === 'centre' || (f.at === rearmost && rearmost < forward);
     const boxes = cutsOf(set, f, shallow).map(({ along, shape, ...size }) => ({
       shape,
       x: x + (f.base / 2 + along) * dx,
-      y: y + (f.base / 2 + along) * dy,
+      y: out + (f.base / 2 + along) * dy,
       length: size.length,
       width: size.width,
       depth: size.depth,
     }));
-    const left: FinPlan = {
-      fin,
-      side: f.where === 'centre' ? 0 : 1,
-      name: nameOf(set, fin),
-      back: [x, y],
-      front: [x + f.base * dx, y + f.base * dy],
-      boxes,
-    };
-    if (f.where === 'centre') return [left];
-    const over = ([a, b]: readonly [number, number]): [number, number] => [a, -b];
-    const named = (side: string): string => left.name.replace(' fin', ` ${side} fin`);
-    return [
-      { ...left, name: named('left') },
-      {
-        ...left,
-        side: -1 as const,
-        name: named('right'),
-        back: over(left.back),
-        front: over(left.front),
-        boxes: boxes.map((b) => ({ ...b, y: -b.y })),
-      },
-    ];
+    const front = [x + f.base * dx, out + f.base * dy] as const;
+    return { fin, side: 1 as const, name, back: [x, out] as const, front, boxes };
+  };
+  const over = ([x, y]: readonly [number, number]): [number, number] => [x, -y];
+  return set.fins.flatMap((f, fin): FinPlan[] => {
+    // a centre fin and a quad's rears take the shallow box
+    if (f.where === 'centre') return [{ ...onLeft(fin, 'centre fin', 0, 0, true), side: 0 }];
+    return SIDES.filter((side) => f.where === 'pair' || f.where === side).map((side) => {
+      // front and rear go by the fins of its own side, as shapers call them
+      const beside = set.fins
+        .filter((q) => q.where === 'pair' || q.where === side)
+        .map((q) => q.at);
+      const [rearmost, forward] = [Math.min(...beside), Math.max(...beside)];
+      const row = beside.length < 2 ? 'side' : f.at < forward ? 'rear' : 'front';
+      const left = onLeft(
+        fin,
+        `${row} ${side} fin`,
+        outAt(f.at, side) - f.inset,
+        (f.toe * Math.PI) / 180,
+        f.at === rearmost && rearmost < forward,
+      );
+      if (side === 'left') return left;
+      const boxes = left.boxes.map((b) => ({ ...b, y: -b.y }));
+      return { ...left, side: -1, back: over(left.back), front: over(left.front), boxes };
+    });
   });
 }
 

@@ -79,7 +79,7 @@ export function cutPoints(cut: CutView, part: CutPart): readonly CutPoint[] {
     const [inner, outer] = [line[2 * end]!, line[2 * rail.widest]!];
     return lines.flatMap(({ share }, k) => {
       const out = share * width;
-      return out > inner && out < outer ? [point({ part, line: k }, 'up', up, out)] : [];
+      return out > inner && out < outer ? [point({ part, line: k }, 'up', up, -out)] : [];
     });
   }
   const foot = footOf(cut);
@@ -89,11 +89,11 @@ export function cutPoints(cut: CutView, part: CutPart): readonly CutPoint[] {
   // a width is square to the outline, which a cut goes through at a slant, and near an end there may be room for less
   const side = (name: 'band' | 'tuck', i: number): CutPoint => {
     const per = (out(i) - edge) / sectionValue(board, { part, name }, at, READER);
-    return point({ part, name }, 'out', [edge, per], high(i));
+    return point({ part, name }, 'out', [-edge, -per], high(i));
   };
   return [
     side('band', rail.deckEdge),
-    point({ part, name: 'apex' }, 'up', [rail.low - foot, rail.high - rail.low], edge),
+    point({ part, name: 'apex' }, 'up', [rail.low - foot, rail.high - rail.low], -edge),
     side('tuck', rail.bottomEdge),
   ];
 }
@@ -156,8 +156,8 @@ export function cutBounds(cut: CutView, part: CutPart): Bounds {
     const middle = (rail.low + rail.high) / 2 - footOf(cut);
     const reach = (RAIL_WINDOW.high * thickest) / 2;
     return {
-      minX: out - RAIL_WINDOW.in,
-      maxX: out + RAIL_WINDOW.out,
+      minX: -out - RAIL_WINDOW.out,
+      maxX: -out + RAIL_WINDOW.in,
       minY: middle - reach,
       maxY: middle + reach,
     };
@@ -217,7 +217,8 @@ export function drawCut(ctx: CanvasRenderingContext2D, s: CutScene): void {
   const { board, rail } = cut;
   drawPaper(ctx, vp, width, height);
   const on = (foot: number, sign: 1 | -1, y: number, z: number): ScreenPoint =>
-    worldToScreen(vp, { x: sign * y, y: z - foot });
+    // seen from the tail, so the board's left, where y is plus, is on the left
+    worldToScreen(vp, { x: -sign * y, y: z - foot });
   // both halves of a cut, each board's rocker at the same height
   const halves = (of: CutView): [ScreenPoint[], ScreenPoint[]] => {
     const foot = footOf(of);

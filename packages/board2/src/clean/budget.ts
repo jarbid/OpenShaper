@@ -313,6 +313,12 @@ export const CURVES = {
    * slope grows by up to `grade` per cm, `opens` cm on from the tip, and where the cut is deepest it takes this `share`.
    */
   notch: { goes: 4, tuck: 0.05, opens: 8, grade: 0.6, share: 1 },
+  /**
+   * Two different sides (core-two-sides.md, 3.2 and 3.3). Their line widths are joined as
+   * `((left^power + right^power) / 2)^(1/power)`. The rail goes over from the one's to the other's in the last `over` cm
+   * before the stringer and the first beyond it, along the outline.
+   */
+  sides: { power: 8, over: 10 },
 } as const;
 
 /** How near the new engine's surface keeps to the exact shape of 2.1, square to itself (core-design.md, 3.1). */
@@ -342,6 +348,12 @@ export const CURVES_LIMITS = {
    * vee's keel is rounded at least `keel` out, as shares of the line width.
    */
   contour: { fade: 5, wide: 0.25, keel: 0.05 },
+  /**
+   * Channels: at most `each` on a side. The first starts at least `stringer` from the stringer, and at both their ends
+   * they are at least `wide`, with flats of at least `flat` between them if there are any, all cm. A wall, and the
+   * floor beside it, are each at least the share `face` of a channel's width.
+   */
+  channels: { each: 4, stringer: 0.3, wide: 0.8, flat: 0.2, face: 0.1 },
 } as const;
 
 /**

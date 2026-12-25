@@ -39,6 +39,13 @@ describe('a board in another size', () => {
     },
   );
 
+  it('has the edge of a cut start as much further in as the board is wider', () => {
+    const fish = STARTERS.find((s) => s.name === 'Fish')!.board;
+    const [tips, middle] = fish.notch!.reach;
+    const { notch } = resizeBoard(fish, { length: 1, width: 1.1, thickness: 1 }, reader);
+    expect(notch).toEqual({ ...fish.notch, reach: [tips * 1.1, middle * 1.1] });
+  });
+
   it('keeps every place along the board, and is one step to undo', () => {
     const { name, board } = STARTERS[0]!;
     const store = createCurvesStore({ name, board }, reader);

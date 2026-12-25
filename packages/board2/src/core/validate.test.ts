@@ -11,6 +11,7 @@ import type {
   HardEdge,
   NotchEdge,
   OutlinePoint,
+  Side,
 } from './types';
 import { checkBoard } from './validate';
 
@@ -74,10 +75,36 @@ const fins = (centre: Partial<Fin>): CurvesBoard => ({
   },
 });
 
+/** Two channels on each side off the tail, with something of their own. */
+const channels = (o: object, ...more: readonly Contour[]): CurvesBoard => ({
+  ...shortboard,
+  contours: [
+    {
+      ...{ kind: 'channels', each: 2, front: [0.05, 0.3], back: [0.03, 0.25], land: 0.3 },
+      ...{ profile: 'wedge', wall: 0.2, depth: flat(0.5), places: [0, 0, 0.2, 0.35], ...o },
+    } as Contour,
+    ...more,
+  ],
+});
+
 /** A cut with an edge of its own, which is this. */
 const notched = (edge: Partial<NotchEdge>, board = swallow): CurvesBoard => ({
   ...board,
   notch: { reach: [1, 2], hardness: 0.41, line: 0, upright: 0.15, ...edge },
+});
+
+/** The board with its right side's own outline: the left's, and these points changed. */
+const beside = (o: Record<number, Partial<OutlinePoint>>, board = shortboard): CurvesBoard => {
+  const { points, parts } = board.outline;
+  return {
+    ...board,
+    right: { outline: { parts, points: points.map((p, i) => ({ ...p, ...o[i] })) } },
+  };
+};
+/** The board with each of its hard edges on one side. */
+const sided = (board: CurvesBoard, ...sides: readonly Side[]): CurvesBoard => ({
+  ...board,
+  edges: board.edges.map((e, i) => ({ ...e, side: sides[i]! })),
 });
 
 /** What is wrong, the board, what kind of refusal it is, words its message has, and where it points, cm. */
@@ -202,6 +229,88 @@ const BROKEN: [string, CurvesBoard, CurvesRefusal, string, number?][] = [
     'contours',
     'vee has a keel that is not between',
   ],
+  [
+    'two sets of channels',
+    channels({}, channels({}).contours![0]!),
+    'contours',
+    'has one set of channels',
+  ],
+  [
+    'two sets of channels on the left',
+    channels({}, { ...channels({ side: 'left' }).contours![0]! }),
+    'contours',
+    'has one set of channels',
+  ],
+  ['channels with no number', channels({ wall: NaN }), 'contours', 'a number that is missing'],
+  ['two and a half channels', channels({ each: 2.5 }), 'contours', '1 to 4 channels on each side'],
+  ['channels over each other', channels({ land: -0.1 }), 'contours', 'lie over each other'],
+  [
+    'a flat floor with no floor',
+    channels({ profile: 'flat', wall: 0.48 }),
+    'contours',
+    'walls of the channels are too narrow or too wide',
+  ],
+  [
+    'channels with their places out of order',
+    channels({ places: [0, 0, 0.35, 0.2] }),
+    'contours',
+    'have their places out of order',
+  ],
+  ['channels off the nose', channels({ places: [0, 0, 1, 1] }), 'contours', 'not the nose', L],
+  [
+    'channels that come in within 3 cm',
+    channels({ places: [0, 0, 0.35 - 3 / L, 0.35] }),
+    'contours',
+    'come in too suddenly 65.8 cm from the tail. Give them at least 50 mm',
+    0.35 * L,
+  ],
+  [
+    'channels that close within 3 cm',
+    channels({ places: [0.05, 0.05 + 3 / L, 0.2, 0.35] }),
+    'contours',
+    'close too suddenly 9.4 cm from the tail',
+    0.05 * L,
+  ],
+  [
+    'channels whose depth dips under 0 between two points',
+    channels({
+      depth: [
+        [0, 0.5],
+        [0.3, 0.01],
+        [0.6, 0.5],
+        [1, 6],
+      ],
+    }),
+    'contours',
+    "channels' depth runs under 0",
+  ],
+  [
+    'channels whose lines change places',
+    channels({ back: [0.25, 0.03] }),
+    'contours',
+    'lines are out of order at the tail',
+    0,
+  ],
+  [
+    'channels on the stringer',
+    channels({ front: [0, 0.3] }),
+    'contours',
+    'lines are out of order where they start',
+    0.35 * L,
+  ],
+  [
+    'channels that close to slits',
+    channels({ back: [0.03, 0.08] }),
+    'contours',
+    'mm wide at the tail. They need at least 8 mm',
+    0,
+  ],
+  [
+    'flats like knives',
+    channels({ land: 0.02 }),
+    'contours',
+    'flats between the channels are only',
+  ],
   ['an edge with no number', edges([0, 0, NaN, 45]), 'edges', 'a number that is missing'],
   [
     'an edge harder than hard',
@@ -260,6 +369,32 @@ const BROKEN: [string, CurvesBoard, CurvesRefusal, string, number?][] = [
   ["a notch's edge on a round tail", notched({}, roundTail), 'notch', 'has no notch'],
   ["a notch's edge of no width", notched({ reach: [0, 2] }), 'notch', 'width at the tips must be'],
   ["a notch's edge with a number missing", notched({ line: NaN }), 'notch', 'deck line must be'],
+  [
+    'two sides that end apart',
+    beside({ 0: { at: 0.01 } }),
+    'outline',
+    'on the stringer at the tail',
+    0,
+  ],
+  [
+    'a corner on the right',
+    beside({ 1: { corner: 0 } }),
+    'outline',
+    'On the right side, the corner 0.0',
+  ],
+  [
+    'a rail on the left',
+    { ...rail({ hardness: flat(1.2) }), right: { rail: shortboard.rail } },
+    'rail',
+    "On the left side, the rail's hardness runs over 0.95",
+  ],
+  [
+    'two edges over each other on the right',
+    sided(edges([0, 0, 30, 45], [40, 50, 60, 70]), 'right', 'right'),
+    'edges',
+    "The right side's hard edge at the bottom lies over another one 40.0 cm",
+    40,
+  ],
   ['a corner too sharp for its rail', at(1, { corner: 0.1 }), 'folded', 'deck folds over itself'],
   ['a nose too sharp for its rail', at(7, { corner: 0.1 }), 'folded', 'to a point at the nose'],
 ];
@@ -291,6 +426,23 @@ it('good boards pass, with and without contours, hard edges, fins and a notch’
     notched({ reach: [54, 54], hardness: 0.95, line: 0, upright: 0.02 }),
   ])
     expect(buildCurves(board).ok).toBe(true);
+});
+
+it('two sides may differ in their outline, rail, hard edges and fins', () => {
+  const [middle] = swallow.outline.points;
+  for (const board of [
+    beside({ 3: { out: 25 } }),
+    // half a round tail beside half a swallow with an edge of its own: only the swallow reaches the tail
+    {
+      ...notched({}),
+      outline: { ...roundTail.outline, points: [middle!, ...roundTail.outline.points.slice(2)] },
+      right: { outline: swallow.outline },
+    },
+    sided(edges([0, 0, 30, 45], [40, 50, 60, 70]), 'left', 'right'),
+    { ...shortboard, right: { rail: { ...shortboard.rail, band: flat(4) } } },
+    fins({ where: 'left', inset: 3 }),
+  ])
+    expect(() => checkBoard(board)).not.toThrow();
 });
 
 it('a value resting on its limit passes, though shares of a length round', () => {

@@ -22,12 +22,15 @@ export type {
   FinSet,
   HardEdge,
   NotchEdge,
+  OtherSide,
   OutlineCurve,
   OutlinePart,
   OutlinePoint,
   Places,
   RailCurves,
+  Side,
 } from './types';
+export { differs, sideOf } from './sides';
 export type { FinPlan } from './fin-plan';
 export { standFins } from './fins';
 export type { FinBody, FinWarning } from './fins';
