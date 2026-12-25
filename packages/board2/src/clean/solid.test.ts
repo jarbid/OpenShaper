@@ -10,7 +10,7 @@ import { shortboard, swallow } from '../core/test-support/boards';
 import { CLEAN_BUDGET } from './budget';
 import { measureClean } from './measure';
 import { solidOf } from './solid';
-import { BOARDS, built, fading, withEdge } from './test-support/boards';
+import { BOARDS, built, fading, halfSquash, withEdge } from './test-support/boards';
 
 /** The angle between the two faces along the whole edge of a panel, degrees, by the distance from the tail. */
 const anglesOf = (solid: Brep, panel: string): { x: number; degrees: number }[] =>
@@ -69,5 +69,14 @@ describe('the board as one solid', () => {
       'Crotch fillet',
     ]);
     expect(solidOf(built(shortboard)).faces.at(-1)!.label).toBe('Tail edge');
+    expect(solidOf(built(halfSquash)).faces.map((f) => f.label)).toEqual([
+      'Deck',
+      'Bottom',
+      'Nose fillet',
+      'Rail left',
+      'Corner fillet left',
+      'Tail edge left',
+      'Rail right',
+    ]);
   });
 });

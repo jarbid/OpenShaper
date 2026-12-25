@@ -1,8 +1,18 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-/** The boards whose solid and files are looked at: the starting ones, and every kind of tail, hard edge and contour. */
+/**
+ * The boards whose solid and files are looked at: the starting ones, every kind of tail, hard edge and contour, and some
+ * whose sides differ.
+ */
 import { buildCurves } from '../../core/build';
 import type { CurvesSurface } from '../../core/build';
-import { roundTail, shortboard, swallow, winger } from '../../core/test-support/boards';
+import {
+  halfSwallow,
+  oneWing,
+  roundTail,
+  shortboard,
+  swallow,
+  winger,
+} from '../../core/test-support/boards';
 import type { CurvesBoard, HardEdge, Places } from '../../core/types';
 import { STARTERS } from '../../starters';
 
@@ -39,6 +49,9 @@ const offTheTail = (depth: number, fade: number, end: number) => ({
   places: [0, 0, fade, end] as Places,
 });
 
+/** The tail ends as an edge on the left and in the rail on the right. */
+export const halfSquash: CurvesBoard = { ...shortboard, right: { outline: roundTail.outline } };
+
 export const BOARDS: readonly (readonly [string, CurvesBoard])[] = [
   ...STARTERS.map(({ name, board }) => [name, board] as const),
   ['a squash with no hard edge', shortboard],
@@ -63,5 +76,11 @@ export const BOARDS: readonly (readonly [string, CurvesBoard])[] = [
         { kind: 'vee', keel: 0.3, ...offTheTail(0.5, 0.2, 0.4) },
       ],
     },
+  ],
+  ['half a swallow beside half a round tail', halfSwallow],
+  ['half a squash beside half a round tail', halfSquash],
+  [
+    'a wing and a hard edge on the right side alone',
+    withEdge(oneWing, { ...fading, side: 'right' }),
   ],
 ];

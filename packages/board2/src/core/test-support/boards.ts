@@ -153,6 +153,32 @@ export const winger: CurvesBoard = {
   },
 };
 
+// the arc in the middle has less to turn where only one side is cut, and so wants a larger radius
+const deepest = { at: 4 / 188, out: 0, corner: 0.5 };
+
+/** Half that swallow, and on the right half a round tail that ends where the cut is deepest, square to the stringer. */
+export const halfSwallow = {
+  ...swallow,
+  outline: { ...swallow.outline, points: [deepest, ...swallow.outline.points.slice(1)] },
+  right: {
+    outline: {
+      points: [
+        deepest,
+        { at: 0.045, out: 8 },
+        { at: 0.11, out: 14.8 },
+        ...shortboard.outline.points.slice(3),
+      ],
+      parts: ['rail'],
+    },
+  },
+} as const satisfies CurvesBoard;
+
+/** The squash with that wing on its right side alone. */
+export const oneWing = {
+  ...shortboard,
+  right: { outline: winger.outline },
+} as const satisfies CurvesBoard;
+
 /** An outline of straight sides `half` from the stringer, its corners rounded to `tail` and `nose`. */
 export const box = (half: number, tail: number, nose = tail): OutlineCurve => ({
   points: [
