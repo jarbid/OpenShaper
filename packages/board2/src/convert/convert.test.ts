@@ -38,6 +38,33 @@ it('takes the concave and the tail edge that were drawn into a BoardCAD file out
   expect(report.points).toBeLessThan(36);
 });
 
+it('takes a line that was drawn between bottom and rail for a hard edge', () => {
+  const golden = GOLDENS[0]!.load();
+  const line = made(
+    readKernel({
+      ...golden,
+      crossSections: golden.crossSections.map(({ position, spline }) =>
+        crossSection(
+          position,
+          splineFromKnots(
+            spline.knots.map((k, i) => {
+              const out = k.tangentToNext;
+              // there the bottom ends level
+              return i === 1 ? { ...k, tangentToNext: vec2(out.x, out.y + (out.x - k.end.x) / 2) } : k; // prettier-ignore
+            }),
+          ),
+        ),
+      ),
+    }),
+  );
+  const [along, tail] = line.board.edges;
+  expect(tail).toMatchObject({ seam: 'bottom', hard: 1 });
+  expect(along).toMatchObject({ seam: 'bottom' });
+  expect(along!.hard).toBeGreaterThan(0.1);
+  expect(along!.places[1]).toBeLessThan(0.2);
+  expect(along!.places[2]).toBeGreaterThan(0.8);
+});
+
 it('opens what other programs write: a point twice, a tail a hair beside the stringer, a section with no width', () => {
   const golden = GOLDENS[0]!.load();
   const beside = vec2(0, 1e-6);

@@ -107,7 +107,7 @@ export function readKernel(from: BezierBoard): OldBoard {
         edge: { deck: out - deck.width, bottom: out - bottom.width },
         height,
         rail: recipe,
-        corner: { deck: height('deck', out), bottom: height('bottom', out) },
+        corner: { deck: section.rocker + deck.shoulder, bottom: section.rocker + bottom.shoulder },
       };
     },
     contours: [],
