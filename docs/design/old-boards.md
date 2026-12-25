@@ -4,23 +4,28 @@ A board of the older editor, or a file of BoardCAD, Shape3D or SurfCAD, is conve
 the stored board of `core-design.md` 2. The screen then says how far the board moved and what was left out. After that
 the new board is the board: nothing of the old one is kept, and nothing is fitted again.
 
-Limits (owner): 3 mm at most and 1 mm typical (what 95% of the surface is within), both ways (`CONVERSION_BUDGET`); a
-bottom within 0.5 mm of its features. The fewest points that keep to that, as wide apart as it allows.
+Limits (owner): 3 mm at most and 1 mm typical (what 95% of the surface is within), both ways, and the bottom's own shape
+within 0.5 mm (`CONVERSION_BUDGET`). The fewest points that keep to that, as wide apart as it allows.
+
+The code is `packages/board2/src/convert/`: `readDocument` for a `.board` of the older editor, whether it comes from a file or
+is one that the browser still keeps, `readKernel` (`src/classic/old-board.ts`) for a board that `packages/io` has read, and
+`convert` for both. Its constants are `CONVERSION` in `clean/budget.ts`.
 
 ## 1. What is read of an old board
 
 One narrow interface, `OldBoard`, and one adapter for each kind of original. All of it is the left half (y >= 0), in cm,
-tail at x = 0. The original is read directly; what is measured against is the original's own surface.
+tail at x = 0. The original is read directly, and what is measured against is the original's own surface.
 
-| Read                                                 | Rails document (older editor)        | Kernel board (`.brd`, `.s3d`, `.s3dx`, `.srf`) |
-| ---------------------------------------------------- | ------------------------------------ | ---------------------------------------------- |
-| Outline: its smooth pieces, its corners              | its chain; the radii its engine used | its Bezier curve; a corner is a break in it    |
-| Heights of deck and bottom at (x, y)                 | rocker, deck and station curves      | the lofted section at x                        |
-| Rail at x: five numbers, and the angles of its edges | its rail keys                        | read off the lofted section (`sectionRail`)    |
-| Features and fins                                    | its records                          | drawn into the sections; the fin setup         |
-| Its own surface, as triangles                        | the older engine's mesh              | the kernel's mesh                              |
+| Read                                                 | Older editor's document               | Kernel board (`.brd`, `.s3d`, `.s3dx`, `.srf`) |
+| ---------------------------------------------------- | ------------------------------------- | ---------------------------------------------- |
+| Outline: its smooth pieces, its corners              | its chain; the radii its engine used  | its Bezier curve; a corner is a break in it    |
+| Heights of deck and bottom at (x, y)                 | rocker, deck, station curves, records | the lofted section at x                        |
+| Rail at x: five numbers, and the angles of its edges | its rail keys                         | read off the lofted section (`sectionRail`)    |
+| Vees, hollows and fins on record                     | its records                           | the fin setup; the rest is in the sections     |
+| Its own surface, as triangles                        | the older engine's mesh               | the kernel's mesh                              |
 
-Past the place where the rail starts, the deck and the bottom are read straight on: beyond it the section is the rail.
+An older document of sections becomes one of rails first, as in the older editor itself. Past the place where the rail
+starts, the deck and the bottom are read straight on: beyond it the section is the rail.
 
 ## 2. Each curve
 
@@ -31,79 +36,111 @@ the old board's own value at its place, and what is chosen is only where the poi
 - **Outline.** One curve for each smooth piece, through points on the old outline, ends and corners among them, and one
   at the widest place, which a shaper takes hold of first. An end that crosses the stringer squarely (within 2 degrees)
   stays smooth there; any other end is a corner. A corner keeps the older editor's radius. A kernel board's corners are
-  sharp and need one: the usual radius, or less where that cuts more off the corner than 1.5 mm. In a notch the first
-  piece runs from the crotch to the tip. A piece that runs more across than along is the tail's or the nose's edge.
+  sharp and need one: the usual radius, or less where that cuts more off than 1.5 mm, but at least 2 mm.
 - **Rocker and deck.** The heights on the stringer, points at the same places, as the editor moves them together. The
   stored rocker is the bottom's line less what the contours lift at the stringer (a concave adds its full depth there).
 - **Lines beside the centre,** at 1/2, 3/4 and 9/10 of the line width as on the starting boards, the three of a panel with
-  points at the same places. A deck line is a share of the thickness, a bottom line cm. Near the tips a line runs past
-  the panel: its value there is the panel carried straight on, and nothing on the board is held to it.
-- **Rail.** The five numbers at places they share. They mean in both engines nearly the same: the older rail is a conic
+  points at the same places. They are read so that the new panel goes through the old one at 0.55, 0.8 and 0.95 of the half
+  width, which starts the rail at the right height. In the last 2 cm of an end a line keeps its value.
+- **Rail.** The five numbers at places they share. They mean nearly the same in both engines: the older rail is a conic
   from the panel to the widest line, the new one a cubic that at 1/2 is that conic. The new one also has the same
   curvature on both sides of the widest line, stands square to the outline and narrows smoothly where the outline turns,
-  and that is most of what a board moves by.
-- **Contours.** A stored concave, double or vee becomes a contour of its kind, at the same places. What is drawn into the
-  sections (all kernel boards, and the older editor's own templates) is taken out as one of: a vee or a concave, by
-  whether the bottom rises or falls to the rail, and a double. Depths are read at one place across for each kind; the
-  widths and those places are chosen from a short list, the ones that leave the least. What is left stays in the lines
-  beside the centre, or is nothing where it is under the limit, and then the bottom is flat but for its features.
-- **Hard edge.** Where the tail's tuck is 1 mm or less the older board had a hard tail: a hard edge from the tail to where
-  the tuck passes 1 mm, gone where it reaches the usual one, and the rail gets the usual tuck under it (2 mm, as on the
-  starting boards). An edge that is stored as an angle keeps its angle and its places. It follows the fins only where
-  it fades from the front of the front fins, over the usual length.
+  and that is most of what a board moves by. The widest line stays at its height where a vee lifts the bottom.
+- **Vees and hollows on record** become contours of their kind with their widths, as near as the new formulas are to the
+  older ones. One depth that comes in and goes stays that; any other is followed along the board.
+- **Vees and hollows that were drawn into the sections** (all kernel boards, and the older editor's own templates) are looked
+  for beside those on record: a vee where the bottom rises to the rail, a concave where it falls to it, and a double in
+  either. The widths are the ones of a short list that leave least. The depth at each place is the middle of all those that
+  keep the bottom there within 0.5 mm, and its curve goes through the fewest points inside that. What is left is for the
+  lines, or nothing: then they lie at 0. A belly that rolls up to the rail is none of these, and stays in the lines.
+- **Hard edge.** Where the tail's tuck is 1 mm or less the older board had a hard tail: it becomes a hard edge from the tail
+  to where the tuck passes 1 mm, gone where it is a usual one (2 mm), and the rail gets that tuck under it. An edge stored
+  as an angle keeps its angle (35 degrees is 0.71 to 0.84 hard) and its places. It follows the fins where it fades within
+  1 cm of where the editor would have it.
 - **Fins.** The back of the base, the inset there and the sizes, from the old record, which has the inset at the middle of
-  the base and turns the fin about it.
+  the base and turns the fin about it. A pair is as its left one.
 
 ## 3. The ends, the stringer and the widest line
 
 - Nose and tail: the last points are at the very ends. The kernel makes every section at least 5 mm thick, and at the end
   itself a false one, so it is read 0.2 mm inside.
-- A square tail's whole end stands at x = 0, so all of its edge is served by the rail's point at the tail. Rail places are
-  therefore compared along the outline and not along the board.
 - On the stringer both panels are level across, as in the new engine by its rule 5. A keel drawn sharp is rounded.
 - At the widest line both engines have an upright tangent; an undercut (a rail that turns in under itself) is lost.
+- A notch is a corner on the stringer. The older engines cut it square, the new one gives it a rail: up to 4 mm there.
 
 ## 4. How the points are chosen
 
-For a group of curves that share their places: the fewest places, from two up, for which the curves are within a
-tolerance of the old ones on the surface; the places are moved one at a time until that is so, and then spread apart while it
-stays so. It is how the starting boards are made (`starters`). "On the surface" means: a deck line's miss counts
-times the thickness and only where the line is on the panel, and the rail's five numbers count by how far they move the
-rail's section.
+For a group of curves that share their places (`places.ts`): the fewest places, from two up, for which they are near enough;
+the places are moved one at a time until that is so, and then spread apart while it stays so. The starting boards are made in
+the same way. Near enough is 0.8 mm for the outline, the rocker and the deck. The lines and the rail count by what they
+do to the surface: at most 2 mm, and 0.7 mm over 95% of it. What those numbers cost, as points together before the drawn-in
+shapes were taken out, and mm most/typical:
+
+| Board       | 0.5; 1.2/0.4   | **0.8; 2/0.7 (chosen)** | 1; 2.5/0.9    | 1.5; 3/1.2      |
+| ----------- | -------------- | ----------------------- | ------------- | --------------- |
+| shortboard  | 96, 1.21/0.39  | 68, 1.83/0.63           | 65, 1.94/0.71 | 63, 1.91/0.88   |
+| fish        | 106, 2.18/0.50 | 67, 2.00/0.68           | 63, 1.99/0.88 | 59, 2.24/_1.11_ |
+| funboard    | 134, 2.13/0.48 | 92, 2.08/0.64           | 75, 2.40/0.90 | 72, 2.76/_1.05_ |
+| longboard   | 128, 1.99/0.54 | 87, 1.98/0.63           | 68, 2.09/0.90 | 67, 2.26/_1.34_ |
+| N-longboard | 142, 1.97/0.47 | 93, 1.58/0.72           | 88, 1.80/0.89 | 74, _3.67/1.25_ |
+
+Below 0.8 the engines themselves differ by 1 to 2 mm, so more points buy nothing; above it some boards pass the limit.
 
 ## 5. How far it moved
 
-The new half and the old one, each as triangles. From every point of the new surface to the old triangles, and from the
-old points to the new ones, over the whole half, so that neither can hide what the other lacks. The most is the largest
-of all; typical is the larger of the two 95th percentiles by area. The points measured from are the meshes' own, not the
-places the curves were read at. A channel and a right side of its own are taken off the old board first, as the report says.
+The new half and the old one, each as triangles. From the points of the new surface to the old triangles, and from the old
+points to the new ones, over the whole half, so that neither can hide what the other lacks. The most is the largest of all;
+typical is the larger of the two 95th percentiles by area. The points measured from are the meshes' own, not the places the
+curves were read at. Channels and a right side of its own are taken off the old board first, as the report says. The
+bottom's own shape is its height over the stringer, compared out to where the rail starts on either board. Thickness is
+the finished one, over a hollow.
 
 ## 6. Left out, flagged, refused
 
-- Left out and said: channels; a right side that differs from the left (the left is taken); a side fin without its pair.
-- Flagged: a bottom that is more than 0.5 mm off its features; a board that moved more than the limits. It still opens.
-- Refused, with a sentence: a file that cannot be read, and a board the new engine would not build, with its reason.
+- Left out and said: channels; a right side that differs from the left (the left is taken); a side fin without its pair, and
+  fins that the new board cannot have.
+- Flagged, and opened all the same: a board that moved more than the limits, and a bottom more than 0.5 mm off.
+- Refused: a file that cannot be read, and a board that the new engine does not build, with the engine's own sentence.
 
-## 7. First measurement: the easiest route
+## 7. Results
 
-The test-only converter (`study/test-support/curves-convert.ts`): one point at a time where a curve is farthest off, no
-contours, no edges. Against the old surface, new to old, mm, most / 95%.
+Points: outline, rocker and deck, deck lines, bottom lines, rail, and all with those of the contours. Most/typical and bottom
+in mm, _over the limit_ in italics. `N-`: the older editor's new boards, with its usual rail, bottom and fins.
 
-| Rails document           | Curves within 0.05 mm | 0.3 mm         | 0.6 mm         |
-| ------------------------ | --------------------- | -------------- | -------------- |
-| shortboard (= mirror)    | 0.9/0.3, 180 points   | 1.1/0.4, 128   | 1.5/0.5, 112   |
-| fish-shortboard          | 1.1/0.2, 183          | 1.4/0.3, 123   | 1.5/0.5, 103   |
-| swallow-shortboard       | 1.1/0.2, 175          | 1.2/0.3, 122   | 1.5/0.5, 102   |
-| funboard                 | 1.8/0.5, 227          | 1.7/0.5, 167   | 1.5/0.7, 141   |
-| longboard                | refused               | 2.0/0.4, 162   | 1.9/0.6, 134   |
-| asymmetric (left)        | 2.1/0.8, 214          | 2.1/0.7, 159   | 2.4/0.7, 132   |
-| fish, swallow (features) | 3.5/1.9, 240          | 3.5/2.0, 169   | 3.7/2.0, 141   |
-| the five new boards      | 3.7 to 5.5/2.8        | 3.7 to 6.4/2.8 | 3.7 to 6.7/3.1 |
+| Board                      | Points      | All | Most/typical | Bottom | Litres        | Found, mm                                            | s   |
+| -------------------------- | ----------- | --- | ------------ | ------ | ------------- | ---------------------------------------------------- | --- |
+| asymmetric                 | 11 6 5 3 3  | 28  | 1.50/0.66    | _1.02_ | 26.92 → 26.83 | left out: 4 channels, the right side                 | 1.4 |
+| fish                       | 16 6 5 3 3  | 35  | 1.98/0.63    | _0.92_ | 28.46 → 28.40 | concave 3.5                                          | 1.3 |
+| fish-shortboard            | 14 8 5 2 3  | 35  | 1.67/0.46    | 0.40   | 28.02 → 27.98 | concave 2.6                                          | 0.9 |
+| funboard                   | 11 8 7 2 3  | 38  | 2.25/0.87    | _0.82_ | 47.46 → 47.46 | vee 2.9, double 1.3, edge                            | 1.5 |
+| longboard                  | 13 9 8 3 4  | 40  | 1.98/0.69    | _1.08_ | 66.32 → 66.16 | vee 3.6, edge                                        | 1.3 |
+| shortboard, mirror         | 9 8 5 3 3   | 31  | 2.85/0.65    | 0.37   | 27.38 → 27.27 | concave 2.6, edge                                    | 0.8 |
+| swallow                    | 16 6 5 3 3  | 37  | 2.11/0.71    | _1.26_ | 28.86 → 28.77 | vee 2.0, double 3.0                                  | 1.2 |
+| swallow-shortboard         | 11 8 5 2 3  | 32  | 1.87/0.48    | 0.39   | 27.68 → 27.64 | concave 2.6                                          | 0.8 |
+| N-fish-shortboard          | 14 6 5 3 6  | 40  | 2.33/0.66    | 0.45   | 28.76 → 28.78 | concave 2.4, vee 5.0, edge, twins                    | 0.9 |
+| N-funboard                 | 11 9 5 2 8  | 46  | 2.48/0.66    | _0.75_ | 48.34 → 48.22 | vee 2.7, double 1.4, concave 3.0, vee 5.0, edge, 2+1 | 1.8 |
+| N-longboard                | 15 8 5 2 10 | 52  | 1.95/0.75    | _0.74_ | 67.49 → 67.37 | vee 3.9, concave 3.0, vee 5.0, edge, 2+1             | 1.9 |
+| N-shortboard               | 10 8 4 3 8  | 41  | 2.17/0.53    | 0.36   | 27.82 → 27.78 | concaves 2.6 and 3.0, double 3.0, edge, thruster     | 1.2 |
+| N-swallow-shortboard       | 10 7 4 3 8  | 39  | 2.03/0.53    | 0.44   | 27.66 → 27.68 | concaves 2.6 and 3.0, double 3.0, edge, thruster     | 1.1 |
+| funboard.brd               | 11 8 9 2 4  | 41  | 2.07/0.82    | _0.64_ | 47.51 → 47.55 | vee 2.8, double 1.3, edge                            | 2.2 |
+| longboard.brd              | 13 9 5 2 4  | 38  | 2.48/0.76    | _0.54_ | 66.38 → 66.23 | vee 3.4, edge                                        | 1.6 |
+| shortboard.brd             | 9 8 5 3 4   | 32  | 2.42/0.63    | 0.38   | 27.46 → 27.34 | concave 2.5, edge                                    | 1.8 |
+| clean-6x22x2-75.s3dx       | 3 14 14 3 2 | 44  | _4.95_/0.69  | _1.27_ | 20.23 → 20.26 | vee 8.3, edge                                        | 2.7 |
+| degenerate-section.s3dx    | 3 14 14 2 2 | 43  | _5.66_/0.98  | _0.94_ | 20.73 → 20.73 | vee 8.0, edge                                        | 2.2 |
+| fallback-outline-5x10.s3dx | 3 14 14 2 2 | 43  | _5.93_/0.80  | _0.91_ | 15.63 → 15.75 | vee 7.9, edge                                        | 2.0 |
+| rocker-absolute-deck.s3dx  | 7 5 4 2 2   | 26  | _6.39_/0.68  | _0.51_ | 26.33 → 26.38 | vee 4.9                                              | 1.2 |
+| rocker-thickness-deck.s3dx | 7 5 6 2 2   | 28  | _6.39_/0.70  | _0.51_ | 26.31 → 26.31 | vee 5.2                                              | 1.0 |
+| stringer-fold-a.s3dx       | 3 14 7 2 2  | 36  | _4.96_/0.59  | 0.50   | 19.83 → 19.91 | vee 9.2, edge                                        | 1.4 |
+| stringer-fold-b.s3dx       | 3 14 14 2 2 | 43  | _5.91_/0.97  | _1.00_ | 22.69 → 22.64 | vee 8.7, edge                                        | 2.0 |
 
-The five templates measure as the fixtures of their names. "New boards" are those templates with the older editor's usual
-rail, bottom and fins on them, so contours up to 5 mm deep are what is missing. `.brd` files through the older chain
-(classic, sections, rails, curves) against the kernel's mesh: 1.9 to 2.3 / 0.4 to 0.6, of which the older chain alone
-makes 1.7 to 2.3 / 0.3 to 0.5.
+A bottom that is flagged is one that three lines and these shapes cannot follow: the best they reach is 0.5 to 0.9 mm, because
+it rises straight from the stringer (the longer boards) or rolls up late to the rail (fish, swallow, asymmetric). The seven
+Shape3D files are made up for the reader's tests, with needle-sharp ends: those lose 5 to 6 mm to the corner's radius.
 
-What it says: the two engines differ by 1 to 2 mm at most and 0.2 to 0.7 typical, whatever the number of points, so
-keeping the single curves nearer than about half a millimetre buys nothing. The contours have to be there.
+40 boards changed as people change them (size, rail numbers, one more vee or hollow): all opened, 38 inside the limits.
+
+## 8. What must stay of the older code
+
+`packages/io`'s readers; the kernel's board, loft and mesh; in `packages/board2/src`: `convert/`, `classic/old-board.ts`,
+`doc.ts`, `doc-shape.ts`, `features.ts`, `freeze.ts`, `issues.ts`, and of `trim/`: `convert`, `curvature`, `doc`, `loft`,
+`native`, `relief`, `same`, `seams`, `solid` and `station`, with what `clean/` and `core/` use of it.
