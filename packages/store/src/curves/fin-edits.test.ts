@@ -4,7 +4,8 @@ import { STARTERS } from '@openshaper/board2/starters';
 import { describe, expect, it } from 'vitest';
 import { finsOf, moveFin, readFins, setFinNumber, setFins, setFinSystem } from './fin-edits';
 import { FIN_CHOICES, type FinPresetId } from './fin-numbers';
-import { moveEdge, setRails, tailEdge } from './rail-edits';
+import { moveEdge, tailEdge } from './edge-edits';
+import { setRails } from './rail-edits';
 import { reader } from './test-support/reader';
 
 const starter = (name: string): CurvesBoard => STARTERS.find((s) => s.name === name)!.board;
