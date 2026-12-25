@@ -103,16 +103,13 @@ export function ExportMenu({
   };
   const choose = ({ kind, dialog }: (typeof ENTRIES)[number]) =>
     dialog ? setAsking(kind) : void run(kind);
-  useImperativeHandle(
-    offer,
-    () => () => [
-      ...ENTRIES.map((entry) => ({
-        ...menuCommand('Export', entry.label, () => choose(entry)),
-        disabled: busy,
-      })),
-      { ...menuCommand('Export', SHARE_VIDEO, () => setFilmed(video)), disabled: !video },
-    ],
-  );
+  useImperativeHandle(offer, () => () => [
+    ...ENTRIES.map((entry) => ({
+      ...menuCommand('Export', entry.label, () => choose(entry)),
+      disabled: busy,
+    })),
+    { ...menuCommand('Export', SHARE_VIDEO, () => setFilmed(video)), disabled: !video },
+  ]);
 
   return (
     <>

@@ -41,15 +41,15 @@ function Body({ shape, color }: { shape: FinShape; color: string }) {
 
 export function FinBodies({
   fins,
+  color = COLOR,
   onPick,
   ignoreCorner,
-  color = COLOR,
 }: {
   fins: readonly FinShape[];
+  color?: string | undefined;
   onPick?: ((fin: number) => void) | undefined;
   /** As in `PatchSurface`: a tap this near the bottom right corner is the cube's. */
   ignoreCorner: number;
-  color?: string | undefined;
 }) {
   const { camera, gl } = useThree();
   const group = useRef<Group>(null);

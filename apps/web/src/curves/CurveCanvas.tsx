@@ -20,6 +20,7 @@ import { useEffect, useRef, useState, type MouseEvent, type PointerEvent } from 
 import { useElementSize } from '../use-element-size';
 import { LifeSize } from './LifeSize';
 import { movePoint, placeOf, type BoardPoint } from './board-points';
+import { lookStore } from './paper';
 
 /** How near a pointer must be to a point to take it, px. */
 const REACH = { mouse: 12, touch: 24 } as const;
@@ -125,6 +126,7 @@ export function CurveCanvas({
     queued.current = requestAnimationFrame(() => paint.current());
   }).current;
   useEffect(repaint, [repaint, width, height, draw]);
+  useEffect(() => lookStore.subscribe(repaint), [repaint]);
   useEffect(() => {
     let { name } = store.getState();
     const stop = store.subscribe((s) => {

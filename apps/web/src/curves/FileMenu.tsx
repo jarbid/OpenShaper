@@ -3,6 +3,7 @@
  * The File menu of the new screen, the board's name beside it, and the other ways to a file: Ctrl/Cmd+S and +O, and a
  * file dropped on the window.
  */
+import type { CurvesBoard } from '@openshaper/board2/core';
 import { Button, Input } from '@openshaper/ui';
 import {
   useCallback,
@@ -16,11 +17,14 @@ import {
 import { localizeLengths, type LengthUnit } from '../lengths';
 import { menuCommand, type Command } from '../CommandPalette';
 import { MenuButton, MenuGroup, MenuItemRow, MenuSeparator } from '../menu-button';
+import { clearSharedCurves, peekSharedCurves } from '../share-bootstrap';
 import { matches, OPEN_SHORTCUT, SAVE_SHORTCUT } from '../shortcut-keys';
 import type { Desk } from './board-desk';
 import { STARTERS } from './engine';
 import { pickFile } from './file-access';
+import { LookDialog } from './LookDialog';
 import { ResizeDialog } from './ResizeDialog';
+import { ShareDialog } from './ShareDialog';
 
 const when = (at: number): string =>
   new Date(at).toLocaleString(undefined, {
@@ -29,6 +33,9 @@ const when = (at: number): string =>
     hour: '2-digit',
     minute: '2-digit',
   });
+
+const SHARE = 'Share as a link…';
+const COLOURS = 'Colours and grid…';
 
 export function FileMenu({
   desk,
@@ -52,6 +59,8 @@ export function FileMenu({
   const view = useSyncExternalStore(desk.subscribe, desk.view);
   const input = useRef<HTMLInputElement>(null);
   const [resizing, setResizing] = useState(false);
+  const [sharing, setSharing] = useState<CurvesBoard | null>(null);
+  const [colouring, setColouring] = useState(false);
 
   const put = useCallback(
     async (open: () => void | Promise<void>) => {
@@ -61,6 +70,13 @@ export function FileMenu({
     },
     [desk, onOpen],
   );
+  // the link the page was opened with
+  useEffect(() => {
+    const payload = peekSharedCurves();
+    if (payload === null) return;
+    clearSharedCurves();
+    void put(() => desk.openShared(payload));
+  }, [desk, put]);
   const choose = useCallback(() => {
     const picked = pickFile();
     if (!picked) return input.current?.click();
@@ -88,6 +104,7 @@ export function FileMenu({
     [desk],
   );
 
+  const share = () => setSharing(desk.store.getState().board);
   useImperativeHandle(offer, () => () => {
     return [
       ...STARTERS.map((s) =>
@@ -116,6 +133,8 @@ export function FileMenu({
             },
           ]
         : []),
+      { ...menuCommand('File', SHARE, share), keywords: ['send', 'copy link', 'url'] },
+      { ...menuCommand('File', COLOURS, () => setColouring(true)), keywords: ['settings'] },
     ];
   });
 
@@ -190,6 +209,12 @@ export function FileMenu({
             </MenuItemRow>
           </>
         )}
+        <MenuItemRow role="menuitem" onSelect={share}>
+          {SHARE}
+        </MenuItemRow>
+        <MenuItemRow role="menuitem" onSelect={() => setColouring(true)}>
+          {COLOURS}
+        </MenuItemRow>
         {view.recent.length > 0 && (
           <>
             <MenuSeparator />
@@ -236,6 +261,16 @@ export function FileMenu({
           ●
         </span>
       )}
+      {view.visiting && (
+        <div className="order-last flex basis-full flex-wrap items-center gap-2 px-1.5 text-sm">
+          <span>A board shared with you, to look at.</span>
+          <Button size="sm" onClick={desk.keepShared}>
+            Keep as my own board
+          </Button>
+        </div>
+      )}
+      {sharing && <ShareDialog name={view.name} board={sharing} onClose={() => setSharing(null)} />}
+      {colouring && <LookDialog onClose={() => setColouring(false)} />}
       {view.notice && (
         <div role="alert" className="order-last flex basis-full items-center gap-2 px-1.5 text-sm">
           <span>{localizeLengths(view.notice, units)}</span>

@@ -3,15 +3,15 @@
  * "Try this version": a sheet beside the board with things to try, a place to say how they went, and a report to copy.
  * It is not a dialog: the board stays in use beside it.
  */
-import type { CurvesBoard } from '@openshaper/board2/core';
-import type { CurvesStore } from '@openshaper/store/curves';
 import { Button, cn, Textarea } from '@openshaper/ui';
 import { X } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useSyncExternalStore } from 'react';
 import { useStore } from 'zustand';
-import type { DragTimes } from './timed-drag';
+import type { Desk } from './board-desk';
 import { download } from './file-access';
 import { ToolPanel } from './parts';
+import { canShare, shareLink } from './share-link';
+import type { DragTimes } from './timed-drag';
 import {
   graphicsName,
   keepAnswers,
@@ -28,18 +28,15 @@ import {
 const NOTE = 'min-h-9 text-xs';
 
 export function TesterGuide({
-  store,
+  desk,
   lastDrag,
   units,
-  linkOf,
   onClose,
 }: {
-  store: CurvesStore;
+  desk: Desk;
   lastDrag: DragTimes | null;
   /** What lengths are shown in. */
   units: string;
-  /** The board as a share link; without it the report has no board. */
-  linkOf?: ((name: string, board: CurvesBoard) => Promise<string | null>) | undefined;
   onClose: () => void;
 }) {
   const [answers, setAnswers] = useState(readAnswers);
@@ -47,21 +44,21 @@ export function TesterGuide({
   /** The report, shown to be copied by hand where the browser would not. */
   const [byHand, setByHand] = useState<string | null>(null);
   const [link, setLink] = useState<string | null>(null);
-  const name = useStore(store, (s) => s.name);
-  const board = useStore(store, (s) => s.board);
-  const editing = useStore(store, (s) => s.editing);
+  const { name } = useSyncExternalStore(desk.subscribe, desk.view);
+  const board = useStore(desk.store, (s) => s.board);
+  const editing = useStore(desk.store, (s) => s.editing);
   // made before the click: a browser may refuse the clipboard after a wait
   useEffect(() => {
-    if (!linkOf || !answers.board || editing) return;
+    if (!canShare() || !answers.board || editing) return;
     let latest = true;
-    linkOf(name, board).then(
+    shareLink(name, board).then(
       (made) => latest && setLink(made),
       () => latest && setLink(null),
     );
     return () => {
       latest = false;
     };
-  }, [linkOf, name, board, editing, answers.board]);
+  }, [name, board, editing, answers.board]);
 
   const put = (next: Answers) => {
     setAnswers(next);
@@ -89,7 +86,7 @@ export function TesterGuide({
         ? `${lastDrag.usual.toFixed(0)} ms, slowest ${lastDrag.slow.toFixed(0)} ms`
         : 'none yet',
       units,
-      link: linkOf && answers.board ? link : null,
+      link: answers.board ? link : null,
     });
   const copy = async () => {
     const text = report();
@@ -168,7 +165,7 @@ export function TesterGuide({
             />
           </label>
         ))}
-        {linkOf && (
+        {canShare() && (
           <label className="flex items-center gap-2 text-sm pointer-coarse:min-h-11">
             <input
               type="checkbox"
