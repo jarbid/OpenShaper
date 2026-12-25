@@ -193,8 +193,8 @@ test.describe('on a phone', () => {
 
   test('naming a board survives typing', async ({ page }) => {
     // the designer is set in the sheet's Board info, which is the classic editor's phone: the default editor's
-    // phone shows the board and edits nothing
-    await seedClassicEditor(page);
+    // phone shows the board and edits nothing. The notice about analytics, once it comes, lies over that section
+    await seedClassicEditor(page, { 'bs.consent': 'rejected' });
     await namingSurvivesTyping(page, 'classic phone');
   });
 });
