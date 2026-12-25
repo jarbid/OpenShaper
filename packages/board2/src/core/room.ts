@@ -141,14 +141,18 @@ const BELL = gaussLegendre(3);
  * Rule 6's room at any place: the largest function under `room` that grows by at most `grade` per cm along the
  * outline, averaged over a bell curve. Both are even across the stringer, so the mirrored half carries on.
  */
-export function limitOf(o: OutlineSamples, room: Float64Array): (l: number) => number {
-  const { grade, smooth } = CURVES.room;
+export function limitOf(
+  o: OutlineSamples,
+  room: Float64Array,
+  grade: (l: number) => number = () => CURVES.room.grade,
+): (l: number) => number {
+  const { smooth } = CURVES.room;
   const at = o.l;
   const n = room.length;
   const g = Float64Array.from(room);
-  for (let i = 1; i < n; i++) g[i] = Math.min(g[i]!, g[i - 1]! + grade * (at[i]! - at[i - 1]!));
-  for (let i = n - 2; i >= 0; i--)
-    g[i] = Math.min(g[i]!, g[i + 1]! + grade * (at[i + 1]! - at[i]!));
+  const growth = (i: number): number => grade(0.5 * (at[i - 1]! + at[i]!)) * (at[i]! - at[i - 1]!);
+  for (let i = 1; i < n; i++) g[i] = Math.min(g[i]!, g[i - 1]! + growth(i));
+  for (let i = n - 2; i >= 0; i--) g[i] = Math.min(g[i]!, g[i + 1]! + growth(i + 1));
   const length = at[n - 1]!;
   const reach = CURVES_LAYOUT.bell * smooth;
   const firstFrom = (l: number): number => {
@@ -185,8 +189,8 @@ export function limitOf(o: OutlineSamples, room: Float64Array): (l: number) => n
   };
 }
 
-/** A rail width asked for where there is this much room (rule 6). */
-export function narrowed(width: number, room: number): number {
-  const { share, soft } = CURVES.room;
+/** A rail width asked for where there is this much room, of which it may take `share` (rule 6). */
+export function narrowed(width: number, room: number, share: number = CURVES.room.share): number {
+  const { soft } = CURVES.room;
   return (width ** -soft + (share * room) ** -soft) ** (-1 / soft);
 }

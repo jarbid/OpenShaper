@@ -4,11 +4,12 @@
  * that breaks a rule is refused with the place, never corrected: a file is what the shaper saved. The outline's
  * own geometry (a radius with no room, a line over the stringer) is checked where it is worked out, outline.ts.
  */
-import { DEFAULT_TOLERANCES, makeCompatible, makeCurve } from '@openshaper/geom';
+import { makeCompatible, makeCurve } from '@openshaper/geom';
 import { CURVES, CURVES_LIMITS } from '../clean/budget';
 import { RAIL_LIMITS } from '../defaults';
 import { alongBoard, rangeOf } from './curve';
-import { placeOf, Refused } from './refuse';
+import { checkNotch } from './notch';
+import { atLeast, placeOf, Refused } from './refuse';
 import type {
   Contour,
   CrossLine,
@@ -25,10 +26,6 @@ const points = (message: string, at?: number): Refused => new Refused('points', 
 const outline = (message: string, at?: number): Refused => new Refused('outline', message, at);
 
 const mm = (cm: number): string => `${(10 * cm).toFixed(0)} mm`;
-
-/** A value resting on its limit keeps to it: what is stored are shares, and turning them into cm rounds. */
-const atLeast = (value: number, limit: number): boolean =>
-  value >= limit - DEFAULT_TOLERANCES.point;
 
 /** A curve along the board: from the tail to the nose, its points in order and not on top of each other. */
 function checkCurve(name: string, curve: CurvePoints, length: number): void {
@@ -257,6 +254,7 @@ export function checkBoard(board: CurvesBoard): void {
   checkRail(board.rail, length);
   checkContours(board.contours ?? [], length);
   checkEdges(board.edges, length);
+  if (board.notch) checkNotch(board.notch, board.outline, length);
   if (board.fins) checkFins(board.fins, length);
   checkStringer(board);
 }

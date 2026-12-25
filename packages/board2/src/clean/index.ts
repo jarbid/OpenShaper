@@ -28,3 +28,5 @@ export { drawBoard, heightAt } from './drawing';
 export type { BoardDrawing, DrawnCut } from './drawing';
 export { planBands } from './bands';
 export type { BandPlace, BandPlan, BandsAsk, Flat, HandMarks } from './bands';
+export { stepOf } from './step';
+export { stlOf } from './stl';

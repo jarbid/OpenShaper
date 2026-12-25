@@ -10,7 +10,8 @@ import { buildCurves, draftCurves } from './build';
 import type { CurvesSurface } from './build';
 import { alongBoard, readerOf } from './curve';
 import { readOutline } from './outline-reader';
-import { lineWidthAt, railAt } from './reading';
+import { lineWidthAt, notchSlope, railAt } from './reading';
+import { swallow } from './test-support/boards';
 import { edgeAngles } from './test-support/read';
 import type { CurvePoints, CurvesBoard } from './types';
 
@@ -154,6 +155,55 @@ it('behind the bottom of a notch it goes round one tip', () => {
   expect(p[0]).toEqual(p.at(-1));
   expect(Math.min(...p.map((q) => q[0]))).toBeGreaterThan(0.5);
   expect(marks.filter((m) => m.row === 2)).toHaveLength(3);
+});
+
+describe('the slope down into a notch, from above', () => {
+  const slope = (...reach: readonly [tips: number, middle: number]) =>
+    notchSlope(built({ ...swallow, notch: { reach, hardness: 0.41, line: 0, upright: 0.15 } }))!;
+
+  it('starts as far in from the cut as is stored, where that has room', () => {
+    const { line, reach, deepest, holds } = slope(1, 1.5);
+    expect(reach).toEqual([1, 1.5]);
+    expect(deepest).toBeCloseTo(1.5, 2);
+    // the cut is deepest on the stringer, and the slope starts straight ahead of it
+    expect(holds.middle.y).toBeCloseTo(0, 9);
+    expect(line.slice(-2)).toEqual([
+      expect.closeTo(holds.middle.x + deepest, 9),
+      expect.closeTo(0, 9),
+    ]);
+  });
+
+  it('is taken hold of on the line that was asked for, and moves with what is stored', () => {
+    for (const [tips, middle] of [
+      [1, 2],
+      [3, 0.5],
+      [1, 30],
+    ] as const) {
+      const { asked, holds } = slope(tips, middle);
+      for (const [{ x, y, nx, ny, from, per }, width] of [
+        [holds.tips, tips],
+        [holds.middle, middle],
+      ] as const) {
+        const [px, py] = [from + per * width].map((d) => [x + d * nx, y + d * ny])[0]!;
+        const off = pointsOf(asked).map(([qx, qy]) => Math.hypot(qx - px!, qy - py!));
+        expect(Math.min(...off)).toBeLessThan(1e-9);
+        // a hand that pulls it is followed
+        expect(per).toBeGreaterThan(0.5);
+      }
+    }
+  });
+
+  it('says how much has room, of more than that', () => {
+    const { line, asked, reach, deepest, holds } = slope(1, 30);
+    expect(reach[1]).toBeLessThan(5);
+    expect(deepest).toBeLessThan(reach[1]);
+    expect(line.at(-2)! - holds.middle.x).toBeCloseTo(deepest, 9);
+    expect(asked.at(-2)! - holds.middle.x).toBeCloseTo(30, 9);
+  });
+
+  it('is none where the rail runs on round the cut', () => {
+    expect(notchSlope(built(swallow))).toBeNull();
+  });
 });
 
 it('at the very ends there is a little of the rail and no more', () => {

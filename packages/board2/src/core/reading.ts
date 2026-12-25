@@ -4,8 +4,10 @@
  * surface goes through, for a drawing that takes hold of them.
  */
 import type { CurvesDraft } from './build';
+import { alongBoard, readerOf } from './curve';
 import type { PanelName } from './heights';
 import { ACROSS } from './section';
+import type { NotchEdge } from './types';
 
 /** The rail at one place of the outline. */
 export interface RailThere {
@@ -52,4 +54,65 @@ export function lineWidthAt({ shape }: Pick<CurvesDraft, 'shape'>, x: number): n
   const out = new Float64Array(3);
   shape.width(x, out);
   return out[0]!;
+}
+
+/** Where one of the two widths of a notch's slope is taken hold of. */
+export interface NotchHold {
+  /** On the cut, cm, and which way is square to it into the board. */
+  readonly x: number;
+  readonly y: number;
+  readonly nx: number;
+  readonly ny: number;
+  /** How far in the slope is asked to start there at a width of 0, cm, and how much further for each cm of it. */
+  readonly from: number;
+  readonly per: number;
+}
+
+/** The slope of a notch's edge, from above. */
+export interface NotchSlope {
+  /** Where it starts on the deck, and where it was asked to, from the tip to the middle: `[x0, y0, …]`, cm. */
+  readonly line: readonly number[];
+  readonly asked: readonly number[];
+  /** The two widths that have room, cm, and how wide it is where the cut is deepest. */
+  readonly reach: NotchEdge['reach'];
+  readonly deepest: number;
+  readonly holds: Readonly<Record<'tips' | 'middle', NotchHold>>;
+}
+
+/** The slope down into the notch, or null on a board whose notch has no edge of its own. */
+export function notchSlope({
+  board,
+  shape,
+  outline,
+}: Pick<CurvesDraft, 'board' | 'shape' | 'outline'>): NotchSlope | null {
+  const { notch, section } = shape;
+  if (!board.notch || !notch) return null;
+  const [tips, middle] = board.notch.reach;
+  const band = readerOf(alongBoard(board.rail.band, board.length));
+  const d = new Float64Array(3);
+  const places = Array.from(outline)
+    .filter((s) => s >= notch.tip[1])
+    .map((s) => {
+      const { x, y, nx, ny, controls } = section(s);
+      band(x, d);
+      const share = notch.shares(s);
+      return { x, y, nx, ny, width: controls[0]!, rail: share.rail * d[0]!, share };
+    });
+  const most = (of: 'tips' | 'middle') =>
+    places.reduce((a, b) => (b.share[of] > a.share[of] ? b : a));
+  const hold = (of: 'tips' | 'middle', other: number): NotchHold => {
+    const { x, y, nx, ny, rail, share } = most(of);
+    const from = rail + other * share[of === 'tips' ? 'middle' : 'tips'];
+    return { x, y, nx, ny, from, per: share[of] };
+  };
+  return {
+    line: places.flatMap(({ x, y, nx, ny, width }) => [x + width * nx, y + width * ny]),
+    asked: places.flatMap(({ x, y, nx, ny, rail, share }) => {
+      const width = rail + share.tips * tips + share.middle * middle;
+      return [x + width * nx, y + width * ny];
+    }),
+    reach: notch.reach,
+    deepest: most('middle').width,
+    holds: { tips: hold('tips', middle), middle: hold('middle', tips) },
+  };
 }

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 /** The new engine's screen and its editors, on the engine itself with no worker between; the 3D view is a stand-in. */
 import type { SurfaceViewProps } from '@openshaper/render3d/surface-view';
+import { setTail } from '@openshaper/store/curves';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { createDraw } from '../workers/nurbs-curves';
@@ -8,8 +9,8 @@ import { STEPS } from '../workspace/step-list';
 import { placeOf } from './board-points';
 import { CurvesApp } from './CurvesApp';
 import type { SpawnCurvesWorker } from './drawer';
-import { readCurve, STARTERS } from './engine';
-import { outlineBounds } from './outline-view';
+import { READER, readCurve, STARTERS } from './engine';
+import { notchPoints, outlineBounds } from './outline-view';
 import { cutBounds, cutPoints, type CutPart } from './section-view';
 import { sideBounds } from './side-view';
 import { fitToBounds, worldToScreen } from '@openshaper/render2d/viewport';
@@ -55,7 +56,9 @@ const type = (name: string, value: string) => {
   fireEvent.change(input, { target: { value } });
   fireEvent.keyDown(input, { key: 'Enter' });
 };
+const undo = () => fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
 const undoOff = () => screen.getByRole('button', { name: 'Undo' }).hasAttribute('disabled');
+const fineTune = () => fireEvent.click(screen.getByRole('button', { name: 'Fine tune' }));
 const top = (): number => {
   const z = seen.at(-1)!.surface!.mesh.positions;
   let most = -Infinity;
@@ -223,6 +226,59 @@ it('puts a usual tail on in one step, greys the pins a wide tail cannot have, an
   pullOut(1, 0)();
   type('Corner radius', '20');
   expect(text()).toContain('Not at the usual numbers');
+});
+
+it('gives a swallow the edge of a notch, and shapes its slope by its handles and its numbers', async () => {
+  await openOutline();
+  const edge = (id: string) => screen.queryByTestId(`curves-notch-${id}`);
+  const on = (id: string) => edge(id)!.getAttribute('aria-pressed') === 'true';
+  const text = () => screen.getByTestId('curves-notch-note').textContent!;
+  const drawn = async () => {
+    const before = seen.at(-1)!.surface;
+    await waitFor(() => expect(seen.at(-1)!.surface).not.toBe(before));
+  };
+  /** Pulls the handle in the middle of a swallow as it comes, so far toward the nose, cm. */
+  const pull = (by: number) => {
+    const swallow = setTail(board, 'swallow', READER);
+    const { slope } = createDraw()({ board: swallow, done: false });
+    const from = placeOf(swallow, notchPoints(slope!)[1]!);
+    const to = (share: number) => {
+      const p = worldToScreen(above, { x: from.x + share * by, y: from.y });
+      return { ...pointer, clientX: p.x, clientY: p.y };
+    };
+    const canvas = screen.getByTestId('outline-view');
+    fireEvent.pointerDown(canvas, to(0));
+    fireEvent.pointerMove(canvas, to(0.5));
+    fireEvent.pointerMove(canvas, to(1));
+    fireEvent.pointerUp(canvas, to(1));
+  };
+  expect(edge('rolled')).toBeNull();
+  fireEvent.click(screen.getByTestId('curves-tail-swallow'));
+  await drawn();
+  expect([on('rolled'), text().includes('Not at')]).toEqual([true, false]);
+  fineTune();
+  expect([field('Slope at the tips'), field('Slope in the middle')]).toEqual([10, 20]);
+  pull(-1);
+  expect(field('Slope in the middle')).toBeCloseTo(10, 1);
+  expect(text()).toContain('Not at the usual numbers');
+  fireEvent.keyDown(window, { key: 'ArrowRight' });
+  fireEvent.keyUp(window, { key: 'ArrowRight' });
+  expect(field('Slope in the middle')).toBeCloseTo(10.5, 1);
+  undo();
+  undo();
+
+  expect(screen.queryByTestId('notch-room')).toBeNull();
+  type('Slope in the middle', '100');
+  await waitFor(() =>
+    expect(screen.getByTestId('notch-room').textContent).toMatch(
+      /room for 2\d\.\d mm in the middle/,
+    ),
+  );
+  expect(field('Slope in the middle')).toBe(100);
+  fireEvent.click(edge('rail')!);
+  expect([on('rail'), screen.queryByLabelText('Slope in the middle')]).toEqual([true, null]);
+  fireEvent.click(screen.getByTestId('curves-tail-squash'));
+  expect(edge('rolled')).toBeNull();
 });
 
 it('goes from step to step by its button and its key, and the chosen point stays behind', async () => {
@@ -431,9 +487,6 @@ it('gives a place of the deck its own shape, and takes it away again', async () 
   type('Cut, from the tail', '1793');
   expect(field('Beside the rail')).toBeCloseTo(nose, 0);
 });
-
-const undo = () => fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
-const fineTune = () => fireEvent.click(screen.getByRole('button', { name: 'Fine tune' }));
 
 it('opens the bottom of a board where its vee is, and of one with a concave in the middle there', async () => {
   await openCut('Bottom');

@@ -2,8 +2,8 @@
 /**
  * The starting boards against real ones: the sizes of docs/design/feature-presets.md, and curves with no bump. To draw
  * them again after a size was changed in `test-support/starters.ts`:
- * `WRITE_STARTERS=1 pnpm exec vitest run src/study/starters.test.ts`. They then want their bottoms and fins, which
- * `starting-boards.test.ts` of apps/web/src/curves puts on them.
+ * `WRITE_STARTERS=1 pnpm exec vitest run src/study/starters.test.ts`. They then want their bottoms, fins and the edge of
+ * a notch, which `starting-boards.test.ts` of apps/web/src/curves puts on them.
  */
 import { writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -137,7 +137,7 @@ function bump(bends: readonly number[]): number {
 
 /** A board without what it is given after it is drawn. */
 const bare = ({ name, board }: (typeof boards)[number]) => {
-  const { contours: _contours, fins: _fins, edges: _edges, ...rest } = board;
+  const { contours: _contours, fins: _fins, edges: _edges, notch: _notch, ...rest } = board;
   return { name, ...rest };
 };
 it('are the drawn ones, stored', () => {

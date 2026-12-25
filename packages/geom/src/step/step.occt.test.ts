@@ -609,6 +609,33 @@ describe('OCCT imports other writer options', () => {
   }
 });
 
+describe('OCCT imports several solids of one file', () => {
+  it('each is a valid solid of its own, with its name, its counts and its volume', () => {
+    const bodies = CORPUS.filter((s) => ['V1-box', 'V2-cylinder'].includes(s.name));
+    const [first, ...beside] = bodies.map((s) => ({ name: `${s.name}, it's é`, brep: s.brep() }));
+    const out = writeStep(first!.brep, { name: first!.name, beside });
+    const m0 = kernel.checkpoint();
+    const shape = kernel.importStep(out.text);
+    expect(kernel.isValid(shape)).toBe(true);
+    expect(kernel.subShapeCount(shape, 'solid')).toBe(2);
+    expect(kernel.subShapeCount(shape, 'shell')).toBe(2);
+    expect(kernel.subShapeCount(shape, 'face')).toBe(out.stats.faces);
+    expect(kernel.subShapeCount(shape, 'edge')).toBe(out.stats.edges);
+    expect(kernel.subShapeCount(shape, 'vertex')).toBe(out.stats.vertices);
+    expect(maxShapeTolerance(kernel.toBREP(shape))).toBeLessThanOrEqual(2 * out.stats.uncertainty);
+    const doc = kernel.importXCAFFromSTEP(out.text);
+    const parts = doc.getRoots().map((label) => doc.getLabelInfo(label));
+    expect(parts.map((p) => p.name)).toEqual([first!.name, beside[0]!.name]);
+    parts.forEach((p, i) => {
+      const exactMm3 = bodies[i]!.volume * 1000;
+      const volume = kernel.getVolume(p.shapeHandle as ShapeHandle);
+      expect(Math.abs(volume / exactMm3 - 1)).toBeLessThan(GPROP_SANITY_REL);
+    });
+    doc.close();
+    kernel.releaseSince(m0);
+  });
+});
+
 describe('what OCCT does with wrong files (pinned, so an upstream change is noticed)', () => {
   // §15.2: orientation errors import as a valid, healed solid with unchanged
   // volume; gaps and wrong weights surface only as grown tolerance. The writer's

@@ -133,7 +133,7 @@ export function Traced({
         children(under)
       )}
       {(placing || said) && (
-        <div className="absolute left-2 right-40 top-2 flex w-fit items-center gap-2 rounded-md border border-border bg-card px-3 py-1.5 text-sm shadow-sm">
+        <div className="absolute left-2 right-52 top-2 flex w-fit items-center gap-2 rounded-md border border-border bg-card px-3 py-1.5 text-sm shadow-sm">
           <p role="status" data-testid="picture-next">
             {said ?? tapNext(placing!)}
           </p>

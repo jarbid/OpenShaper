@@ -18,7 +18,8 @@ Status: approved by the owner on 2026-12-23 (C1 to C3, the Longboard's edge, and
 | Deck lines, bottom lines  | Three each: a share of the way from the centre to the rail, and a curve: how far the deck has fallen there, as a share of the board's thickness, or how far the bottom has risen, cm                    | Shared by both sides. The share is of the line width (2.1)                                                                                          |
 | Outline, one or two sides | Smooth pieces, each a curve through points and marked rail, tail edge or nose edge, with a corner radius between pieces                                                                                 | The tail shape is pieces and corners: square, pin, diamond, notch, bat, and a **wing** (a step between two pieces), any number, on one side or both |
 | Rail, one or two sides    | Five numbers along the board, each a curve through points: its width and hardness on the deck side, its width and shape under the board, and the height of its widest line                              | The zone editor writes all five at once; opening one shows its own curve. Today's two edge angles belong to the edges' record                       |
-| Edges, one or two sides   | A record per hard line: which seam, how hard (0 to 1), and four places along the board (rule 8)                                                                                                         | Seams: rail to bottom, rail to deck, and later the two sides of a notch and a vee's crest                                                           |
+| Edges, one or two sides   | A record per hard line: which seam, how hard (0 to 1), and four places along the board (rule 8)                                                                                                         | Seams: rail to bottom, rail to deck, and later a vee's crest                                                                                        |
+| Edge of a notch           | How far in from the cut the deck starts to run down into it, beside the tips and in the middle; how full that slope is, whether it starts with a line, and how high the upright edge under it is        | For a swallow, a fish or a bat. Without it the rail runs on round the cut (rule 10)                                                                 |
 | Features                  | The record of `bottom-features-authoring.md` 2, with a side and, at the tail, "runs off" or "fades"                                                                                                     | Concave, vee, channels                                                                                                                              |
 | Fins                      | What holds them, and for each fin or pair: where the back of its base is (a share of the length, and cm in from the outline), its base and depth, sweep, toe and cant, its blade's outline and its foil | A pair is one record, the same on both sides. The surface does not know of them                                                                     |
 | Notes, build settings     | As today                                                                                                                                                                                                |                                                                                                                                                     |
@@ -83,6 +84,8 @@ These rules turn a file into a shape. Changing one would change every saved boar
    ```
 
    So a hollow is as deep as it says in its middle and comes to nothing at its edges, and a vee is 0 on the stringer and as high as it says at the line width, which is about the rail. The deck does not know of them: the thickness of rule 5 is the one between the two stored centre lines.
+
+10. **The edge of a notch.** Round a cut into the tail the numbers of rules 6 to 8 go over from the rail's to the cut's own, by the place along the outline and not along the board. Sections 3 and 4 of `core-notch-edges.md` say how, and are part of these rules.
 
 ### 2.2 Is a short list of points enough? (M)
 
@@ -178,21 +181,21 @@ All are inside the limits (3 at most, 95% within 1). With curves kept to 0.6 mm 
 | the triangles                                      | 2 to 4    | 36 to 83    |
 | A step whose knots are all chosen again            | 60 to 98  |             |
 
-**In a browser**, the pointer moving once a frame, from each move to its triangles being on the page, ms. Six things are dragged on each of the five boards; the engine is in a worker and a board that a newer one overtakes is skipped. Three runs at full speed, one slowed four times:
+**In a browser**, the pointer moving once a frame, from each move to its triangles being on the page, ms. Six things are dragged on each of the five boards; the engine is in a worker and a board that a newer one overtakes is skipped. Two runs on 2026-12-25 with nothing beside them, on a 2.3 GHz server processor; beside them the slowed run of the first timing, four times slower:
 
-| Dragged                  | Half     | 95%      | 99%      | Slowed: half | Slowed: 99% |
-| ------------------------ | -------- | -------- | -------- | ------------ | ----------- |
-| The deck line            | 9 to 11  | 16 to 20 | 20 to 25 | 38           | 75          |
-| The lift of the tail     | 11 to 12 | 21 to 26 | 28 to 35 | 46           | 119         |
-| A line beside the centre | 9 to 10  | 13 to 18 | 16 to 26 | 36           | 67          |
-| The rail's width         | 9 to 10  | 15 to 19 | 18 to 24 | 38           | 59          |
-| The end of a hard edge   | 6 to 7   | 10 to 13 | 14 to 21 | 25           | 56          |
-| The outline              | 13 to 21 | 24 to 33 | 33 to 39 | 58           | 97          |
-| **All**                  | 10       | 19 to 26 | 25 to 33 | 39           | 110         |
+| Dragged                  | Half | 95%      | 99%      | Slowed: half | Slowed: 99% |
+| ------------------------ | ---- | -------- | -------- | ------------ | ----------- |
+| The deck line            | 8    | 12       | 14 to 19 | 38           | 75          |
+| The lift of the tail     | 9    | 15 to 16 | 18 to 20 | 46           | 119         |
+| A line beside the centre | 9    | 15       | 19 to 21 | 36           | 67          |
+| The rail's width         | 9    | 14 to 16 | 20 to 24 | 38           | 59          |
+| The end of a hard edge   | 6    | 10 to 11 | 14       | 25           | 56          |
+| The outline              | 11   | 17 to 18 | 22 to 24 | 58           | 97          |
+| **All**                  | 9    | 15       | 20       | 39           | 110         |
 
-- That is 60 boards a second at full speed and 22 slowed. After letting go the checked board is there in about 0.13 seconds, 0.5 slowed (0.9 at most). In the editor it also works out the curvature for the looks and the volume, and is there in about 0.18 seconds, 0.21 at most (M, three boards).
-- **Against the owner's mark** (at most 30 ms at the 99th percentile, nine boards, a mid-range laptop): five boards were timed, on this processor and on no laptop. Four of the six drags are inside it, the lift of the tail is on the line, and the outline misses it by up to 9 ms.
-- **The outline's slow steps are mostly waiting.** Over the three runs a step of it takes 10 ms to solve and 3 to mesh, 21 and 7 at the 99th percentile. When one runs past a frame the next waits for it, up to 17 ms at the 99th percentile. The first fifteen moves of a drag are hardly slower than the rest (38 against 37 ms).
+- That is 61 boards a second at full speed and 22 slowed. After letting go the checked board is there in about 0.15 seconds, 0.22 at most; slowed 0.5, 0.9 at most. In the editor it also works out the curvature for the looks and the volume, and is there in about 0.18 seconds, 0.21 at most (M, three boards).
+- **Against the owner's mark** (at most 30 ms at the 99th percentile, nine boards, a mid-range laptop): all six drags are inside it, on this processor and on no laptop, with five boards. The Fine tune panel times a board on whatever computer it runs on.
+- **The first timing** (three runs on a 2.1 GHz processor, which takes 1.2 times as long for a fixed piece of work) had the outline at 33 to 39 ms and the lift of the tail at 28 to 35. Their slow steps were mostly waiting: when one runs past a frame the next waits for it.
 - **With the board cut across on screen** (section 5) every step is cut too, which adds about 2 ms (M, 2026-12-24).
 - The time to put the triangles on the screen is not in these numbers: this machine has no graphics card.
 - A browser's slow-down does not reach a worker, so in the slowed run the engine ran on the page's own thread.
@@ -362,7 +365,7 @@ All are inside the limits (3 at most, 95% within 1). With curves kept to 0.6 mm 
 
 1. **C1. The document and its surface.** The types, checks, and the build by interpolation. Proof: 3.5; the five gallery boards, converted by a scratch script, are within 3 mm at most and 1 mm typical all over, including the ends; the time of one rebuild. **Done:** 3.4 and 3.5.
 2. **C2. Hard edges** on that build. Proof: h = 0 is the smooth board to the last bit; nothing past the fade; the angle asked for on every gallery board, round a square tail and a diamond. **Done:** section 4.
-3. **C3. Drag.** One curve re-solved with K held. Proof: time per drag step on a desktop and a phone-speed browser. **Done:** 3.4. It just misses the owner's mark on this processor when the outline is dragged, and went back to the owner with the numbers.
+3. **C3. Drag.** One curve re-solved with K held. Proof: time per drag step on a desktop and a phone-speed browser. **Done:** 3.4. Every drag is inside the owner's mark on a server processor; a laptop has not been timed.
 4. **C4. The editors** in the preview, one at a time: rocker and deck, outline and tail, lines, rail, edges. Each can be tried online as it lands. **Begun:** the side view, the outline with its tail, and the deck and the rails with the hard edge on the board cut across, section 5; the bottom comes next, with concave and vee.
 
 If C1 misses the limits or C3 is too slow, it comes back to the owner with the numbers before C4.

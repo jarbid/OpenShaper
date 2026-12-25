@@ -47,8 +47,8 @@ describe('@openshaper/board2 public API', () => {
     );
   });
 
-  it('the classic entry exports the converter', () => {
-    expect(Object.keys(classic)).toEqual(['convertClassic']);
+  it('the classic entry exports the converter and the reader of an old board', () => {
+    expect(Object.keys(classic).sort()).toEqual(['convertClassic', 'readKernel']);
   });
 
   it('the testing entry exports the boards and the oracles', () => {

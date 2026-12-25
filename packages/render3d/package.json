@@ -12,7 +12,9 @@
     "./curvature-scale": "./src/curvature-scale.ts",
     "./looks": "./src/looks.ts",
     "./patches": "./src/patches.ts",
-    "./surface-view": "./src/SurfaceView.tsx"
+    "./surface-view": "./src/SurfaceView.tsx",
+    "./reel-stage": "./src/reel-stage.tsx",
+    "./reel-surface": "./src/reel-surface.tsx"
   },
   "scripts": {
     "build": "tsc -p tsconfig.json --noEmit",

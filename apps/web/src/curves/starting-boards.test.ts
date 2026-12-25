@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 /**
  * What each starting board opens with, by the research (docs/design/feature-presets.md 14): its usual bottom, its usual
- * fins, and the hard tail edge that follows them. board2's `study/starters.test.ts` draws the boards without; to put these
- * on them afterwards, from apps/web: `WRITE_STARTERS=1 pnpm exec vitest run src/curves/starting-boards.test.ts`, then
- * format the file.
+ * fins, and the hard tail edge that follows them; and a rolled edge on the notch of the Fish, as every new fish has it.
+ * board2's `study/starters.test.ts` draws the boards without; to put these on them afterwards, from apps/web:
+ * `WRITE_STARTERS=1 pnpm exec vitest run src/curves/starting-boards.test.ts`, then format the file.
  */
 import { writeFileSync } from 'node:fs';
 import { buildCurves, standFins, type CurvesBoard } from '@openshaper/board2/core';
@@ -12,6 +12,7 @@ import {
   readFins,
   setBottom,
   setFins,
+  setNotch,
   type BottomPresetId,
   type FinPresetId,
 } from '@openshaper/store/curves';
@@ -31,7 +32,8 @@ const OPENS_WITH: Readonly<Record<string, readonly [BottomPresetId, FinPresetId]
 const fitted = (name: string, board: CurvesBoard): CurvesBoard => {
   const [bottom, fins] = OPENS_WITH[name]!;
   const edges = board.edges.map((e) => ({ ...e, follows: 'fins' as const }));
-  return setBottom(setFins({ ...board, edges }, fins), bottom);
+  const all = setBottom(setFins({ ...board, edges }, fins), bottom);
+  return setNotch(all, 'rolled', READER);
 };
 const boards = process.env.WRITE_STARTERS
   ? STARTERS.map(({ name, board }) => ({ name, board: fitted(name, board) }))
@@ -44,7 +46,7 @@ it('are the ones with an answer here', () => {
 });
 
 it.each(boards.map((b) => [b.name, b.board] as const))(
-  'the %s has its usual bottom and fins, and they fit',
+  'the %s has its usual bottom, fins and notch, and they fit',
   (name, board) => {
     const [bottom, fins] = OPENS_WITH[name]!;
     expect(board).toEqual(fitted(name, board));

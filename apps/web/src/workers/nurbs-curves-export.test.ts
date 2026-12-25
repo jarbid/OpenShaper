@@ -97,6 +97,27 @@ describe.each(names)('the files of the %s', (name) => {
   });
 });
 
+it('writes the board as a solid of its name, dated now, with a body for each fin box, and as triangles', () => {
+  const step = made(job('Mini Simmons', { kind: 'step' }));
+  expect(step.file).toBe('mini-simmons.step');
+  const solids = [...step.text.matchAll(/=MANIFOLD_SOLID_BREP\('([^']*)'/g)].map((m) => m[1]);
+  expect(solids).toEqual([
+    'Mini Simmons',
+    ...['left', 'right'].flatMap((side) =>
+      ['front', 'back'].map((end) => `Side ${side} fin box, ${end}`),
+    ),
+  ]);
+  const date = /FILE_NAME\('[^']*','([^']*)'/.exec(step.text)![1]!;
+  expect(date).toMatch(/^[\d-]{10}T[\d:]{8}$/);
+  expect(Math.abs(Date.parse(`${date}Z`) - Date.now())).toBeLessThan(60_000);
+
+  const stl = makeExport(job('Mini Simmons', { kind: 'stl' }));
+  if (!stl.ok) throw new Error(stl.message);
+  expect(stl.file).toBe('mini-simmons.stl');
+  const bytes = stl.data as Uint8Array;
+  expect(bytes.length).toBe(84 + 50 * new DataView(bytes.buffer).getUint32(80, true));
+});
+
 it("prints the ends' rocker as the Rocker panel has it", () => {
   for (const { name, board } of STARTERS) {
     const [tail, nose] = (['tail', 'nose'] as const).map((end) =>

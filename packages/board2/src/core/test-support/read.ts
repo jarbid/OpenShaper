@@ -2,8 +2,41 @@
 /** Readings of a finished surface, for the new engine's tests and studies. */
 import { createScratch, surfaceEvalInto, surfacePoint } from '@openshaper/geom';
 import type { NurbsSurface } from '@openshaper/geom';
+import { DISPLAY } from '../../clean/budget';
+import type { Detail } from '../../clean/budget';
+import { meshClean } from '../../clean/mesh';
 import type { CurvesSurface, Shape } from '../build';
 import { alongBoard, readerOf } from '../curve';
+
+/**
+ * The drawn skin of a board: how many of its edges do not have two triangles running opposite ways, and its Euler
+ * number, which is 2 for a skin that is closed and has no holes through it.
+ */
+export function skinOf(
+  c: CurvesSurface,
+  detail: Detail = DISPLAY,
+): { open: number; euler: number } {
+  const m = meshClean(c, { detail });
+  const ids = new Map<string, number>();
+  const id = Array.from({ length: m.vertexCount }, (_, i) => {
+    const key = [0, 1, 2].map((q) => m.positions[3 * i + q]! || 0).join(',');
+    if (!ids.has(key)) ids.set(key, ids.size);
+    return ids.get(key)!;
+  });
+  const edges = new Map<number, number>();
+  for (let t = 0; t < m.indices.length; t += 3) {
+    const v = [0, 1, 2].map((q) => id[m.indices[t + q]!]!);
+    for (let q = 0; q < 3; q++) {
+      const [a, b] = [v[q]!, v[(q + 1) % 3]!];
+      const k = Math.min(a, b) * ids.size + Math.max(a, b);
+      edges.set(k, (edges.get(k) ?? 0) + (a < b ? 1 : -1));
+    }
+  }
+  return {
+    open: [...edges.values()].filter((n) => n !== 0).length,
+    euler: ids.size - edges.size + m.indices.length / 3,
+  };
+}
 
 /**
  * The rail's widest line, read at `places` even places round a ring: how far it leans at worst, as a slope, and
@@ -83,11 +116,11 @@ function slopeAlong(
  * A board's hard edges along one of the rail's joins, read off its surface at `places` places round the outline: the
  * angle between the panel's slope and the strip's, in the section's own plane, degrees, by its place from the tail.
  * `sharpest` is the most of it and `off` the most it is from the one rule 8 of section 2.1 asks for, which is worked
- * out here by itself.
+ * out here by itself. The edge of a cut comes in round the corner of its tip.
  */
 export function edgeAngles(
   { board, parts }: CurvesSurface,
-  { section }: Pick<Shape, 'section'>,
+  { section, plan }: Pick<Shape, 'section' | 'plan'>,
   seam: 'deck' | 'bottom',
   places = 1001,
 ): {
@@ -109,6 +142,8 @@ export function edgeAngles(
         ];
         return sum + hard * (come - gone);
       }, 0);
+  const tip = board.notch && plan.segments[plan.segments.findIndex((q) => q.kind === 'wall') - 1]!;
+  const own = seam === 'deck' ? (board.notch?.line ?? 0) : 1;
   const v = seam === 'deck' ? 1 : 3;
   const { band, smooth } = parts.ring;
   const angles: { x: number; angle: number }[] = [];
@@ -128,7 +163,10 @@ export function edgeAngles(
     const slope = (up - edge) / (width - beside);
     const corner = edge + slope * width;
     const full = Math.atan((corner + (2 / 3) * (widest - corner) - edge) / width);
-    const asked = (hardAt(q.x / board.length) * (full - Math.atan(slope)) * 180) / Math.PI;
+    const rail = hardAt(q.x / board.length);
+    const cut = tip ? rise((s * plan.length - tip.l0) / (tip.l1 - tip.l0)) : 0;
+    const hard = rail + cut * (own - rail);
+    const asked = (hard * (full - Math.atan(slope)) * 180) / Math.PI;
     const out = [-q.nx, -q.ny] as const;
     const got = slopeAlong(band, s, v, out) - slopeAlong(smooth ?? band, s, v, out);
     angles.push({ x: q.x, angle: Math.abs(got) });

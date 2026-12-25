@@ -29,7 +29,7 @@ export const APART = 1;
 const indexAt = (points: CurvePoints, at: number): number => points.findIndex((p) => p[0] === at);
 
 /** Where point `i` may go when dragged to `at`: the ends stay at the ends, the others between their neighbours. */
-function placeFor(points: CurvePoints, i: number, at: number, length: number): number {
+export function placeFor(points: CurvePoints, i: number, at: number, length: number): number {
   const own = points[i]![0];
   if (i === 0 || i === points.length - 1) return own;
   const room = APART / length;
@@ -38,7 +38,7 @@ function placeFor(points: CurvePoints, i: number, at: number, length: number): n
   return from > to ? own : Math.min(to, Math.max(from, at));
 }
 
-const withPoint = (points: CurvePoints, i: number, p: CurvePoint): CurvePoints =>
+export const withPoint = (points: CurvePoints, i: number, p: CurvePoint): CurvePoints =>
   points.map((q, k) => (k === i ? p : q));
 
 /**

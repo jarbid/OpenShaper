@@ -75,16 +75,19 @@ describe.each(boards)('the drawing of the $name', ({ board, c, drawing }) => {
 
   it("runs along the stored board's deck and its rocker, hollows and all, on the stringer", () => {
     const lift = liftOf(board);
-    for (const [line, points, over] of [
-      [deck, board.deck, () => 0],
-      [bottom, board.rocker, lift],
+    for (const [line, points, over, { surface }] of [
+      [deck, board.deck, () => 0, c.parts.deck],
+      [bottom, board.rocker, lift, c.parts.bottom],
     ] as const) {
       const read = readerOf(alongBoard(points, board.length));
       const z = new Float64Array(3);
-      for (let i = 1; i < 10; i++) {
-        const x = (i * board.length) / 10;
+      // from end to end of its own: past them it runs down the rail, or into a notch
+      const middle = isoCurve(surface, 'v', 0.5);
+      const [nose, tail] = curveDomain(middle).map((u) => curvePoint(middle, u).x);
+      for (let i = 0; i <= 10; i++) {
+        const x = tail! + (i * (nose! - tail!)) / 10;
         read(x, z);
-        expect(Math.abs(heightAt(line, x) - z[0]! - over(i / 10))).toBeLessThan(
+        expect(Math.abs(heightAt(line, x) - z[0]! - over(x / board.length))).toBeLessThan(
           DRAWING.chord + CURVES_BUDGET.panel,
         );
       }

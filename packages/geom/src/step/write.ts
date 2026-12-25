@@ -27,6 +27,9 @@
  *   OCCT writes and reads (it rebuilds the degenerated edge on import). The
  *   subset reader does not read such a loop back, so a pole needs the default
  *   `'roundTrip'` precision.
+ * - Several solids (`beside`): each is a `PRODUCT` of its own with its own shape,
+ *   and its name stands on the product and on its `MANIFOLD_SOLID_BREP`, because
+ *   importers take a body's name from the one or from the other.
  * - Periodic surfaces are written clamped through the exact conversion in
  *   `brep/clamp.ts`, on the same parameter domain, so pcurves are unchanged;
  *   `u_closed` / `v_closed` state the geometric truth, measured.
@@ -78,6 +81,12 @@ import { bool, createEmitter, real, ref, refs, str } from './part21';
 import { readStepSubset } from './read';
 import type { Emitter, StepPrecision } from './part21';
 
+/** A further solid of a file: a product of its own, whose id is its name, so names should differ. */
+export interface StepBody {
+  readonly name: string;
+  readonly brep: Brep;
+}
+
 export interface StepWriteOptions {
   /** Unit declared in the file (default `'mm'`, the STEP norm). */
   readonly fileUnit?: 'mm' | 'cm' | 'in';
@@ -94,9 +103,11 @@ export interface StepWriteOptions {
   readonly pcurves?: 'always' | 'trimmedOnly';
   /** Overrides for the tolerances used by the check (`point`, `fit`, `paramRel`), lengths in `modelUnit`. */
   readonly tol?: Partial<Tolerances>;
+  /** More solids in the same file. Not with a reduced `precision`, whose gaps are measured on one. */
+  readonly beside?: readonly StepBody[];
 }
 
-/** Counts and measured accuracy of a written file (lengths in file units). */
+/** Counts and measured accuracy of a written file, over all its solids (lengths in file units). */
 export interface StepStats {
   readonly entities: number;
   readonly faces: number;
@@ -367,17 +378,13 @@ function controlOf(c: ClampedCurve<3>, i: number): Point3 {
   return { x: c.cw[4 * i]! / w, y: c.cw[4 * i + 1]! / w, z: c.cw[4 * i + 2]! / w };
 }
 
-/** The writer without the validity gate. `testing` exports it for the mutation suite; not public. */
-export function writeStepCore(
-  b: Brep,
-  opts: StepWriteOptions | undefined,
-  report: BrepReport,
-): StepResult {
-  const { fileUnit, modelUnit, precision, pcurves } = checkOptions(opts);
-  const tol = writerTolerances(modelUnit, opts?.tol);
-  const factor = MM[modelUnit] / MM[fileUnit];
-  const name = opts?.name ?? 'part';
-  const timestamp = opts?.timestamp ?? DEFAULT_TIMESTAMP;
+/** Emits a solid with its faces, edges and vertices; returns its id. */
+function emitSolid(
+  ctx: Ctx,
+  { name, brep: b }: StepBody,
+  pcurves: 'always' | 'trimmedOnly',
+): number {
+  const { em, precision, factor, tol } = ctx;
 
   b.edges.forEach((e, i) => {
     if (e.degenerate !== true && isCollapsed(e.curve, tol.point)) {
@@ -390,30 +397,6 @@ export function writeStepCore(
       );
     }
   });
-
-  const em = createEmitter();
-  const ctx: Ctx = { em, precision, factor, tol, points: new Map(), context2d: null };
-
-  // --- product and context chain (AP214, as export/src/step.ts) ---
-  const appContext = em.emit(`APPLICATION_CONTEXT(${str('automotive design')})`);
-  em.emit(
-    `APPLICATION_PROTOCOL_DEFINITION(${str('international standard')},${str('automotive_design')},2000,${ref(appContext)})`,
-  );
-  const productContext = em.emit(`PRODUCT_CONTEXT('',${ref(appContext)},${str('mechanical')})`);
-  const product = em.emit(`PRODUCT(${str(name)},${str(name)},'',(${ref(productContext)}))`);
-  const formation = em.emit(`PRODUCT_DEFINITION_FORMATION('','',${ref(product)})`);
-  const defContext = em.emit(
-    `PRODUCT_DEFINITION_CONTEXT(${str('part definition')},${ref(appContext)},${str('design')})`,
-  );
-  const definition = em.emit(
-    `PRODUCT_DEFINITION(${str('design')},'',${ref(formation)},${ref(defContext)})`,
-  );
-  const defShape = em.emit(`PRODUCT_DEFINITION_SHAPE('','',${ref(definition)})`);
-  em.emit(`PRODUCT_RELATED_PRODUCT_CATEGORY(${str('part')},'',(${ref(product)}))`);
-
-  // Declared uncertainty: measured, floored (module comment), in file units.
-  const uncertainty = declaredUncertainty(report, tol) * factor;
-  const context = unitContext(ctx, fileUnit, uncertainty);
 
   // --- topology bookkeeping ---
   const uses: { face: number; loop: number; index: number }[][] = b.edges.map(() => []);
@@ -513,17 +496,67 @@ export function writeStepCore(
     );
   });
 
-  // --- shell, solid, representation ---
   const shell = em.emit(`CLOSED_SHELL('',${refs(faceIds)})`);
-  const solid = em.emit(`MANIFOLD_SOLID_BREP(${str(name)},${ref(shell)})`);
-  const origin = point(ctx, [real(0), real(0), real(0)]);
-  const zAxis = em.emit(`DIRECTION('',(${real(0)},${real(0)},${real(1)}))`);
-  const xAxis = em.emit(`DIRECTION('',(${real(1)},${real(0)},${real(0)}))`);
-  const placement = em.emit(`AXIS2_PLACEMENT_3D('',${ref(origin)},${ref(zAxis)},${ref(xAxis)})`);
-  const shape = em.emit(
-    `ADVANCED_BREP_SHAPE_REPRESENTATION('',${refs([placement, solid])},${ref(context)})`,
+  return em.emit(`MANIFOLD_SOLID_BREP(${str(name)},${ref(shell)})`);
+}
+
+/** The writer without the validity gate. `testing` exports it for the mutation suite; not public. */
+export function writeStepCore(
+  b: Brep,
+  opts: StepWriteOptions | undefined,
+  report: BrepReport,
+): StepResult {
+  const { fileUnit, modelUnit, precision, pcurves } = checkOptions(opts);
+  const tol = writerTolerances(modelUnit, opts?.tol);
+  const factor = MM[modelUnit] / MM[fileUnit];
+  const name = opts?.name ?? 'part';
+  const timestamp = opts?.timestamp ?? DEFAULT_TIMESTAMP;
+  const bodies: readonly StepBody[] = [{ name, brep: b }, ...(opts?.beside ?? [])];
+
+  const em = createEmitter();
+  const ctx: Ctx = { em, precision, factor, tol, points: new Map(), context2d: null };
+
+  // --- product and context chain (AP214, as export/src/step.ts) ---
+  const appContext = em.emit(`APPLICATION_CONTEXT(${str('automotive design')})`);
+  em.emit(
+    `APPLICATION_PROTOCOL_DEFINITION(${str('international standard')},${str('automotive_design')},2000,${ref(appContext)})`,
   );
-  em.emit(`SHAPE_DEFINITION_REPRESENTATION(${ref(defShape)},${ref(shape)})`);
+  const productContext = em.emit(`PRODUCT_CONTEXT('',${ref(appContext)},${str('mechanical')})`);
+  let defContext: number | undefined;
+  const defShapes = bodies.map((body) => {
+    const id = str(body.name);
+    const product = em.emit(`PRODUCT(${id},${id},'',(${ref(productContext)}))`);
+    const formation = em.emit(`PRODUCT_DEFINITION_FORMATION('','',${ref(product)})`);
+    defContext ??= em.emit(
+      `PRODUCT_DEFINITION_CONTEXT(${str('part definition')},${ref(appContext)},${str('design')})`,
+    );
+    const definition = em.emit(
+      `PRODUCT_DEFINITION(${str('design')},'',${ref(formation)},${ref(defContext)})`,
+    );
+    const defShape = em.emit(`PRODUCT_DEFINITION_SHAPE('','',${ref(definition)})`);
+    em.emit(`PRODUCT_RELATED_PRODUCT_CATEGORY(${str('part')},'',(${ref(product)}))`);
+    return defShape;
+  });
+
+  // Declared uncertainty: measured, floored (module comment), in file units.
+  const uncertainty = declaredUncertainty(report, tol) * factor;
+  const context = unitContext(ctx, fileUnit, uncertainty);
+
+  // --- the solids and their representations ---
+  let placement: number | undefined;
+  bodies.forEach((body, i) => {
+    const solid = emitSolid(ctx, body, pcurves);
+    if (placement === undefined) {
+      const origin = point(ctx, [real(0), real(0), real(0)]);
+      const zAxis = em.emit(`DIRECTION('',(${real(0)},${real(0)},${real(1)}))`);
+      const xAxis = em.emit(`DIRECTION('',(${real(1)},${real(0)},${real(0)}))`);
+      placement = em.emit(`AXIS2_PLACEMENT_3D('',${ref(origin)},${ref(zAxis)},${ref(xAxis)})`);
+    }
+    const shape = em.emit(
+      `ADVANCED_BREP_SHAPE_REPRESENTATION('',${refs([placement, solid])},${ref(context)})`,
+    );
+    em.emit(`SHAPE_DEFINITION_REPRESENTATION(${ref(defShapes[i]!)},${ref(shape)})`);
+  });
 
   const header = [
     'ISO-10303-21;',
@@ -536,13 +569,15 @@ export function writeStepCore(
     'DATA;',
   ];
   const text = `${[...header, ...em.lines, 'ENDSEC;', 'END-ISO-10303-21;'].join('\n')}\n`;
+  const total = (count: (b: Brep) => number): number =>
+    bodies.reduce((sum, body) => sum + count(body.brep), 0);
   return Object.freeze({
     text,
     stats: Object.freeze({
       entities: em.lines.length,
-      faces: b.faces.length,
-      edges: b.edges.filter((e) => e.degenerate !== true).length,
-      vertices: b.vertices.length,
+      faces: total((s) => s.faces.length),
+      edges: total((s) => s.edges.filter((e) => e.degenerate !== true).length),
+      vertices: total((s) => s.vertices.length),
       uncertainty,
       maxEdgeGap: report.maxEdgeGap * factor,
     }),
@@ -561,13 +596,30 @@ export function writeStepCore(
 export function writeStep(b: Brep, opts?: StepWriteOptions): StepResult {
   const { modelUnit, precision } = checkOptions(opts);
   const tol = writerTolerances(modelUnit, opts?.tol);
-  const report = checkBrep(b, tol);
-  if (!report.ok) {
-    const first = report.issues[0]!;
-    fail('brep-invalid', `refusing to write an invalid B-rep: ${first.message}`, {
-      report,
-      value: first.value,
-    });
+  const checked = (brep: Brep): BrepReport => {
+    const report = checkBrep(brep, tol);
+    if (!report.ok) {
+      const first = report.issues[0]!;
+      fail('brep-invalid', `refusing to write an invalid B-rep: ${first.message}`, {
+        report,
+        value: first.value,
+      });
+    }
+    return report;
+  };
+  const report = checked(b);
+  const beside = opts?.beside ?? [];
+  if (beside.length > 0) {
+    if (precision !== 'roundTrip')
+      fail('unsupported', `several solids are written at 'roundTrip' precision only`);
+    // the file declares one uncertainty: the largest gaps of all its solids decide it
+    const all = [report, ...beside.map((body) => checked(body.brep))];
+    const largest: BrepReport = {
+      ...report,
+      maxEdgeGap: Math.max(...all.map((r) => r.maxEdgeGap)),
+      maxVertexGap: Math.max(...all.map((r) => r.maxVertexGap)),
+    };
+    return Object.freeze({ ...writeStepCore(b, opts, largest), report });
   }
   const initial = writeStepCore(b, opts, report);
   if (precision === 'roundTrip') return initial;

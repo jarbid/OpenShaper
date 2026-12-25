@@ -25,6 +25,7 @@ import { breaksOf } from './curve';
 import type { PanelName } from './heights';
 import { addedOf, halve, placeAt, sameKnot, shareAt, spansOf } from './knots';
 import type { EdgeKnots, Posts, Span } from './knots';
+import type { Notch } from './notch';
 import { planPoint, xAt } from './outline';
 import type { Plan } from './outline';
 import { placeOf, Refused } from './refuse';
@@ -103,13 +104,18 @@ interface Marks {
 
 const ascending = (a: number, b: number): number => a - b;
 
-/** `knots`: the ring's. A post that would be one with a knot is that knot. */
+/**
+ * `knots`: the ring's. A post that would be one with a knot is that knot. `tip`: the arc in which the edge of a cut comes
+ * in, which is there from then on; an edge of the rail that runs into it goes over to that one.
+ */
 function marksOf(
   runs: readonly EdgeRun[],
   plan: Plan,
   samples: OutlineSamples,
   knots: readonly number[],
+  tip: Notch['tip'] | undefined,
 ): Marks {
+  const [from, to] = tip ?? [Infinity, Infinity];
   const known = [...knots];
   const at = (ends: 'outer' | 'inner'): number[] =>
     runs
@@ -118,24 +124,27 @@ function marksOf(
         return [a, b].filter((x) => x !== undefined);
       })
       .flatMap((x) => meets(x, plan, samples))
+      .filter((s) => s < to)
       .map((s) => {
         const same = sameKnot(known, s);
         if (same === undefined) known.push(s);
         return same ?? s;
       });
-  const outer = [...new Set([0, ...at('outer'), 1])].sort(ascending);
-  const posts = [...new Set([...outer, ...at('inner')])].sort(ascending);
-  const inside = (x: number): boolean =>
-    runs.some(({ rise, fall }) => (!rise || x > rise[0]) && (!fall || x < fall[1]));
+  const inside = (s: number): boolean => {
+    const x = xAt(plan, s);
+    return runs.some(({ rise, fall }) => (!rise || x > rise[0]) && (!fall || x < fall[1]));
+  };
+  const ends = at('outer');
+  const comesIn = tip && !inside(from) ? [from] : [];
+  const outer = [...new Set([0, ...ends.filter((s) => s <= from), ...comesIn, 1])].sort(ascending);
+  const posts = [...new Set([...outer, ...ends, ...at('inner'), ...(tip ?? [])])].sort(ascending);
   return {
     posts,
-    stretches: outer
-      .slice(1)
-      .flatMap((b, i) =>
-        inside(xAt(plan, 0.5 * (outer[i]! + b)))
-          ? [[posts.indexOf(outer[i]!), posts.indexOf(b)] as const]
-          : [],
-      ),
+    stretches: outer.slice(1).flatMap((b, i) => {
+      const a = outer[i]!;
+      const middle = 0.5 * (a + b);
+      return middle > from || inside(middle) ? [[posts.indexOf(a), posts.indexOf(b)] as const] : [];
+    }),
   };
 }
 
@@ -340,7 +349,12 @@ const JOINS = ['bottom', 'deck'] as const;
 export function ringWithEdges(
   smooth: NurbsSurface,
   runs: EdgeRuns,
-  { plan, samples, section }: { plan: Plan; samples: OutlineSamples; section: SectionAt },
+  {
+    plan,
+    samples,
+    section,
+    notch,
+  }: { plan: Plan; samples: OutlineSamples; section: SectionAt; notch: Notch | null },
   held?: Readonly<Record<PanelName, EdgeKnots>>,
 ): EdgedRing {
   let band = smooth;
@@ -350,8 +364,9 @@ export function ringWithEdges(
   };
   let miss: Off | null = held ? null : { degrees: 0, cm: 0 };
   for (const which of JOINS) {
-    if (runs[which].length === 0) continue;
-    const marks = marksOf(runs[which], plan, samples, breaksOf(band.u as ClampedBasis));
+    if (runs[which].length === 0 && !notch?.hard[which]) continue;
+    const own = breaksOf(band.u as ClampedBasis);
+    const marks = marksOf(runs[which], plan, samples, own, notch?.tip);
     const posts = marks.posts.length;
     const kept = held?.[which].posts === posts ? held[which] : null;
     const again = kept && edged(band, which, marks, kept.added, section);

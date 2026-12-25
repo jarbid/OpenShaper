@@ -7,8 +7,8 @@
  */
 export { buildCurves, draftCurves } from './build';
 export type { CurvesDraft, CurvesReport, CurvesResult, CurvesSurface } from './build';
-export { lineWidthAt, railAt } from './reading';
-export type { RailThere } from './reading';
+export { lineWidthAt, notchSlope, railAt } from './reading';
+export type { NotchHold, NotchSlope, RailThere } from './reading';
 export type { CurvesKnots, EdgeKnots, PanelKnots } from './knots';
 export type { CurvesRefusal } from './refuse';
 export type { Foam, Thinnest } from './foam';
@@ -21,6 +21,7 @@ export type {
   Fin,
   FinSet,
   HardEdge,
+  NotchEdge,
   OutlineCurve,
   OutlinePart,
   OutlinePoint,

@@ -393,9 +393,10 @@ export function readStepSubset(text: string, opts?: { readonly unit?: 'mm' | 'cm
   };
 
   // The shell.
-  let solid: Instance | undefined;
-  for (const e of m.data.values()) if (e.parts[0]!.type === 'MANIFOLD_SOLID_BREP') solid = e;
+  const solids = [...m.data.values()].filter((e) => e.parts[0]!.type === 'MANIFOLD_SOLID_BREP');
+  const solid = solids[0];
   if (solid === undefined) fail('unsupported', 'no MANIFOLD_SOLID_BREP');
+  if (solids.length > 1) fail('unsupported', `${solids.length} solids: this reader reads one`);
   const shellArgs = m.simple(
     m.get(m.simple(solid, 'MANIFOLD_SOLID_BREP')[1], 'shell'),
     'CLOSED_SHELL',

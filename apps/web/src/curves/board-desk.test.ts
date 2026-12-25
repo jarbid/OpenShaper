@@ -4,6 +4,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { createDesk } from './board-desk';
 import { readBoardFile, STARTERS, writeBoardFile } from './engine';
 import type { FileHandle } from './file-access';
+import { shareLink } from './share-link';
 
 const DESK = 'bs.curves.desk';
 
@@ -135,4 +136,42 @@ it('says once that the browser will not keep the board, and works on', () => {
   desk.dismiss();
   desk.store.getState().setLength(190);
   expect([desk.view().notice, lengthOf(desk)]).toEqual([null, 190]);
+});
+
+const linked = async (name: string) => {
+  const link = await shareLink(name, STARTERS[1]!.board);
+  return link!.slice(link!.indexOf('#curves=') + '#curves='.length);
+};
+
+it('only looks at a shared board, and leaves the person’s own where it was', async () => {
+  const desk = createDesk();
+  longer(desk);
+  const kept = localStorage.getItem(DESK);
+  await desk.openShared(await linked('Theirs'));
+  expect([desk.view().name, desk.view().visiting]).toEqual(['Theirs', true]);
+  desk.keep();
+  expect(localStorage.getItem(DESK)).toBe(kept);
+  expect(lengthOf(createDesk())).toBe(200);
+
+  // another board opened instead: undo goes to the person's own, not back to the visit
+  desk.openNew('Fish');
+  desk.store.getState().undo();
+  expect([lengthOf(desk), desk.view().visiting]).toEqual([200, false]);
+});
+
+it('keeps a shared board as the person’s own, beside the one there was', async () => {
+  const desk = createDesk();
+  longer(desk);
+  await desk.openShared(await linked('Theirs'));
+  desk.keepShared();
+  expect([desk.view().visiting, desk.view().changed]).toEqual([false, true]);
+  expect(desk.view().recent.map((k) => k.name)).toEqual(['Shortboard']);
+  expect(createDesk().view().name).toBe('Theirs');
+});
+
+it('says why a link is not opened, and starts as it would have', async () => {
+  const desk = createDesk();
+  await desk.openShared('v1.nothing');
+  expect(desk.view().notice).toContain('damaged');
+  expect([desk.view().name, desk.view().visiting]).toEqual(['Shortboard', false]);
 });

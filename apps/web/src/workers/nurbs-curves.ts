@@ -17,12 +17,20 @@ import {
   volumeAlong,
 } from '@openshaper/board2/clean';
 import type { MeasuredNumbers, ShapeNumbers } from '@openshaper/board2/clean';
-import { buildCurves, draftCurves, lineWidthAt, railAt, standFins } from '@openshaper/board2/core';
+import {
+  buildCurves,
+  draftCurves,
+  lineWidthAt,
+  notchSlope,
+  railAt,
+  standFins,
+} from '@openshaper/board2/core';
 import type {
   CurvesBoard,
   CurvesDraft,
   FinBody,
   FinWarning,
+  NotchSlope,
   RailThere,
   Thinnest,
 } from '@openshaper/board2/core';
@@ -99,6 +107,8 @@ export interface CurvesDrawn {
   readonly refused: string | null;
   /** Null where there is no mesh: they stand as they were drawn last. */
   readonly fins: CurvesFins | null;
+  /** The slope into its notch; null where that has no edge of its own, and where there is no mesh. */
+  readonly slope: NotchSlope | null;
   /** cm³; null while the board is dragged. */
   readonly volume: number | null;
   /** The board's quick numbers, of every step that is drawn. */
@@ -120,6 +130,7 @@ const PATCHES = patchTable(CLEAN_FACE);
 const NONE = {
   mesh: null,
   fins: null,
+  slope: null,
   volume: null,
   shape: null,
   measured: null,
@@ -208,11 +219,13 @@ export function createDraw(): (step: CurvesStep) => CurvesDrawn {
     const line = cut(c);
     const along = asked && checked ? alongOf(checked) : null;
     const fins = finsOn(c);
+    const slope = notchSlope(c);
     const meshMs = performance.now() - t1;
     const refused = null;
     return {
       mesh,
       fins,
+      slope,
       refused,
       volume,
       shape,

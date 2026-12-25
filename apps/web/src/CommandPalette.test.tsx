@@ -1,7 +1,8 @@
 import type { MenuItem } from '@openshaper/ui';
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
-import { CommandPalette, commandsFromMenus, searchCommands, type Command } from './CommandPalette';
+import { commandsFromMenus } from './command-menus';
+import { CommandPalette, searchCommands, type Command } from './CommandPalette';
 import type { HelpEntry } from './help-text';
 
 describe('commandsFromMenus', () => {

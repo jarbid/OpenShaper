@@ -6,28 +6,103 @@ import {
   type ScreenPoint,
   type Viewport,
 } from '@openshaper/render2d/viewport';
+import { readStored, writeStored } from '../persisted';
 import type { Frame } from './picture-placing';
 
+/** What a person can change on this screen, kept in this browser. */
+export interface Look {
+  /** The line a drawing is about. */
+  readonly line: string;
+  /** Another board, laid under a drawing to compare with. */
+  readonly ghost: string;
+  readonly grid: string;
+  /** The fins, in the drawing of them and on the board in 3D. */
+  readonly fins: string;
+  readonly gridOn: boolean;
+}
+
+export const DEFAULT_LOOK: Look = {
+  line: '#22D3EE',
+  ghost: '#C4A7FF',
+  grid: '#8A9BB3',
+  fins: '#22D3EE',
+  gridOn: true,
+};
+
+/** A colour (`#rrggbb`) let through by `share`, 0 to 1. */
+const thin = (colour: string, share: number): string =>
+  colour +
+  Math.round(share * 255)
+    .toString(16)
+    .padStart(2, '0');
+
+const inksOf = ({ line, ghost, grid, fins }: Look) => ({
+  grid: thin(grid, 0.13),
+  axis: thin(grid, 0.42),
+  /** The line a drawing is about, and its points. */
+  line,
+  /** Another board, laid under this one to compare with. */
+  ghost: thin(ghost, 0.75),
+  fill: thin(line, 0.08),
+  /** What a concave takes out of the board, or a vee. */
+  hollow: thin(line, 0.5),
+  fins,
+});
+
+/** The colours of the drawings. What `lookStore` changes is changed here, so a drawing reads it when it paints. */
 export const INK = {
   paper: '#0A1424',
-  grid: 'rgba(138,155,179,0.13)',
-  axis: 'rgba(138,155,179,0.42)',
-  /** The line a drawing is about, and its points. */
-  line: '#22D3EE',
-  /** The line beside it. */
+  /** The line beside the one a drawing is about. */
   second: '#C7D2E0',
   /** A shape that the drawn one is made on. */
   base: 'rgba(199,210,224,0.55)',
   chosen: '#F97316',
   comb: 'rgba(253,186,116,0.7)',
-  /** Another board, laid under this one to compare with. */
-  ghost: 'rgba(196,167,255,0.75)',
-  fill: 'rgba(34,211,238,0.08)',
   /** How much foam is where along the board. */
   foam: '#34D399',
-  /** What a concave takes out of the board, or a vee. */
-  hollow: 'rgba(34,211,238,0.5)',
-} as const;
+  ...inksOf(DEFAULT_LOOK),
+};
+
+const LOOK_KEY = 'bs.curves.look';
+
+/** Of what was stored, only what can be used. */
+function changesIn(stored: unknown): Partial<Look> {
+  const from = (stored ?? {}) as Record<string, unknown>;
+  const own: Record<string, unknown> = {};
+  for (const key of ['line', 'ghost', 'grid', 'fins'])
+    if (/^#[0-9a-f]{6}$/i.test(String(from[key]))) own[key] = from[key];
+  if (typeof from.gridOn === 'boolean') own.gridOn = from.gridOn;
+  return own as Partial<Look>;
+}
+
+/** The person's changes, and the look that they make. */
+let changes: Partial<Look> = {};
+let look = DEFAULT_LOOK;
+const watchers = new Set<() => void>();
+function take(next: Partial<Look>): void {
+  changes = next;
+  look = { ...DEFAULT_LOOK, ...next };
+  Object.assign(INK, inksOf(look));
+  for (const watcher of watchers) watcher();
+}
+take(readStored(LOOK_KEY, {}, changesIn));
+
+export const lookStore = {
+  get: (): Look => look,
+  set(change: Partial<Look>): void {
+    take({ ...changes, ...change });
+    writeStored(LOOK_KEY, changes);
+  },
+  /** All as it came. */
+  reset(): void {
+    take({});
+    writeStored(LOOK_KEY, changes);
+  },
+  subscribe(watcher: () => void): () => void {
+    watchers.add(watcher);
+    return () => void watchers.delete(watcher);
+  },
+};
 
 /** The grid's lines are at least this far apart, px. */
 const APART = 48;
@@ -79,7 +154,7 @@ export function drawPaper(
       .filter((k) => k !== 0)
       .map((k) => k * step);
   };
-  lines(INK.grid, between(from.x, to.x), between(from.y, to.y));
+  if (lookStore.get().gridOn) lines(INK.grid, between(from.x, to.x), between(from.y, to.y));
   // the tail, and the ground or the stringer
   lines(INK.axis, [0], [0]);
 }

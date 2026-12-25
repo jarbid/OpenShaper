@@ -24,7 +24,7 @@ export interface FinShape {
 
 const COLOR = '#94A3B8';
 
-function Body({ shape }: { shape: FinShape }) {
+function Body({ shape, color }: { shape: FinShape; color: string }) {
   const geometry = useMemo(() => {
     const g = new BufferGeometry();
     g.setAttribute('position', new BufferAttribute(shape.positions, 3));
@@ -34,17 +34,19 @@ function Body({ shape }: { shape: FinShape }) {
   useEffect(() => () => geometry.dispose(), [geometry]);
   return (
     <mesh geometry={geometry} userData={{ fin: shape.fin }} castShadow>
-      <meshStandardMaterial color={COLOR} roughness={0.45} flatShading />
+      <meshStandardMaterial color={color} roughness={0.45} flatShading />
     </mesh>
   );
 }
 
 export function FinBodies({
   fins,
+  color = COLOR,
   onPick,
   ignoreCorner,
 }: {
   fins: readonly FinShape[];
+  color?: string | undefined;
   onPick?: ((fin: number) => void) | undefined;
   /** As in `PatchSurface`: a tap this near the bottom right corner is the cube's. */
   ignoreCorner: number;
@@ -104,7 +106,7 @@ export function FinBodies({
   return (
     <group ref={group}>
       {fins.map((shape, i) => (
-        <Body key={i} shape={shape} />
+        <Body key={i} color={color} shape={shape} />
       ))}
     </group>
   );

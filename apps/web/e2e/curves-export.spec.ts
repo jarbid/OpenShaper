@@ -51,6 +51,23 @@ test('gives the paper templates, on sheets and on one page, and the drawing for 
   expect(errors).toEqual([]);
 });
 
+test('gives the solid for CAD and the mesh for a printer', async ({ page }) => {
+  const errors = trackErrors(page);
+  await open(page);
+
+  const step = await download(page, () => choose(page, /STEP/));
+  expect(step.name).toBe('shortboard.step');
+  expect(step.bytes.toString('latin1', 0, 13)).toBe('ISO-10303-21;');
+  expect(step.bytes.toString('latin1')).toContain("MANIFOLD_SOLID_BREP('Shortboard',");
+
+  const stl = await download(page, () => choose(page, /STL/));
+  expect(stl.name).toBe('shortboard.stl');
+  expect(stl.bytes.length).toBe(84 + 50 * stl.bytes.readUInt32LE(80));
+
+  await expect(page.getByTestId('curves-export')).toHaveText('Export');
+  expect(errors).toEqual([]);
+});
+
 test('keeps the keys to itself while the dialog asks', async ({ page }) => {
   await open(page);
   // a digit chooses a design step, as long as no dialog is asking

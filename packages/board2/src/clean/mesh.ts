@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 /**
- * The clean surface as triangles, for the 3D view: points, exact normals and curvature read off the
- * surfaces themselves, never averaged from the triangles.
+ * The clean surface as triangles, for the 3D view and for a printer (stl.ts): points, exact normals and curvature read
+ * off the surfaces themselves, never averaged from the triangles.
  *
  * **No cracks.** The rail ring is sampled once along each half of the outline, and a panel's edge is the
  * ring's own row of points: a panel's edge parameter is the ring's s ({@link footOf}), so the two agree to
@@ -14,11 +14,12 @@
  * parts meet each has its own vertices (their positions are the same numbers); `same` names the one vertex
  * that stands for them.
  */
-import { createScratch, surfaceEvalGridInto } from '@openshaper/geom';
-import type { NurbsSurface } from '@openshaper/geom';
+import { createScratch, isoCurve, surfaceEvalGridInto } from '@openshaper/geom';
+import type { NurbsCurve, NurbsSurface } from '@openshaper/geom';
 import { DISPLAY, GUARD } from './budget';
-import type { Detail } from './budget';
+import type { Detail, STL_DETAIL } from './budget';
 import type { CleanFaceKind, DrawnSurface, PanelOnRing } from './finish';
+import { placesOn } from './places';
 
 /** The parts' ids: the 3D view's Patches table reads them. A tuck's is its rail blend's plus `tuck`. */
 export const CLEAN_FACE = { deck: 0, bottom: 1, rail: 2, tail: 3, corner: 4, tuck: 3 } as const;
@@ -166,7 +167,7 @@ interface Spacing {
 }
 
 /** The angle between two directions, radians. */
-const between = (a: readonly number[], b: readonly number[]): number =>
+const between = (a: ArrayLike<number>, b: ArrayLike<number>): number =>
   Math.atan2(
     Math.hypot(
       a[1]! * b[2]! - a[2]! * b[1]!,
@@ -209,7 +210,10 @@ function spacingOf(c: DrawnSurface, detail: Detail): Spacing {
       const len = Math.hypot(d[b]! - d[a]!, d[b + 1]! - d[a + 1]!);
       const [ax, ay, bx, by] = [d[a + 3]!, d[a + 4]!, d[b + 3]!, d[b + 4]!];
       const turn = Math.abs(Math.atan2(ax * by - ay * bx, ax * bx + ay * by));
-      const bent = Math.sqrt((len * turn) / (8 * detail.sag));
+      // a line that runs off a hollow tail bends up and down, and not in plan
+      const chord = Math.hypot(len, d[b + 2]! - d[a + 2]!);
+      const bend = between(d.subarray(a + 3, a + 6), d.subarray(b + 3, b + 6));
+      const bent = Math.sqrt((chord * bend) / (8 * detail.sag));
       most = Math.max(most, len / detail.step, turn / detail.turn, bent);
       if (edges) most = Math.max(most, between(square(a), square(b)) / detail.turn);
     }
@@ -243,38 +247,101 @@ function columnsOf(c: DrawnSurface, more: readonly number[], detail: Detail): nu
   return out;
 }
 
-const nets = new WeakMap<DrawnSurface, Map<Detail, HalfNet>>();
+/** Where a board is sampled: the ring's columns (s) and rows (v), and the panels' rows from rail to stringer (w). */
+interface Places {
+  readonly s: readonly number[];
+  readonly v: readonly number[];
+  readonly w: readonly number[];
+}
+
+/** The ring's columns `s` on a panel's end edges as the panel's w, 0 at the corner and 1/2 on the stringer. */
+const onNose = (F: PanelOnRing, s: readonly number[]): number[] =>
+  s
+    .filter((q) => q <= F.sN)
+    .map((q) => (1 - q / F.sN) / 2)
+    .reverse();
+const onTail = (F: PanelOnRing, s: readonly number[]): number[] =>
+  s.filter((q) => q >= F.sT).map((q) => (q - F.sT) / (2 * (1 - F.sT)));
+
+/** The numbers in order, each once. */
+const inOrder = (all: readonly number[]): number[] => [...new Set(all)].sort((a, b) => a - b);
+
+/** `kept`, and of `more` those that lie further than `apart` from all that are there, in order. */
+function withRoom(kept: readonly number[], more: readonly number[], apart: number): number[] {
+  const out = [...kept];
+  for (const q of more) if (out.every((r) => Math.abs(r - q) > apart)) out.push(q);
+  return inOrder(out);
+}
+
+/** The places for the screen, which shows how far the outline turns; the rows are evenly spaced. */
+function placesToSee(c: DrawnSurface, detail: Detail): Places {
+  const { deck, bottom } = c.parts;
+  const s = columnsOf(c, [deck.sN, bottom.sN, deck.sT, bottom.sT], detail);
+  const step = 0.5 / detail.acrossHalf;
+  const even = Array.from({ length: detail.acrossHalf - 1 }, (_, k) => (k + 1) * step);
+  const w = withRoom([...onNose(deck, s), ...onTail(deck, s)], even, DISPLAY.crowd * step);
+  const v = [
+    ...Array.from({ length: detail.bandRows }, (_, k) => 1 + k / detail.bandRows),
+    ...Array.from({ length: detail.tuckRows + 1 }, (_, k) => 2 + k / detail.tuckRows),
+  ];
+  return { s, v, w };
+}
+
+/**
+ * The places for a file, whose triangles have to be near the surfaces and no more: the lines along the board and those
+ * across it are each within `near` of them. How far the outline turns says nothing here, and in a corner of 2 mm it
+ * would set points closer together than a file's numbers can tell apart.
+ *
+ * Lines at knots that all but meet would do so too, and most of all beside a panel's corner. The outline does not turn
+ * there, so a line across the panel close by runs along its end edge and past the corner, nearer to it than a file can
+ * tell. So where lines crowd only the one nearest to the tip stays, be it a corner's or a knot's.
+ */
+function placesNear(c: DrawnSurface, { near, crowd, apart }: typeof STL_DETAIL): Places {
+  const { ring, deck, bottom } = c.parts;
+  const panels = [deck.surface, bottom.surface];
+  const all = [ring.band, ...panels];
+  const spans = inOrder([
+    ...c.stretches.map((q) => q.s0),
+    ...all.flatMap((S) => Array.from(S.u.knots)),
+  ]);
+  // the lines across are looked at twice between every two knots
+  const quarters = spans
+    .slice(1)
+    .flatMap((b, k) => [(3 * spans[k]! + b) / 4, (spans[k]! + 3 * b) / 4]);
+  const across = (S: NurbsSurface): NurbsCurve[] => {
+    const [from, to] = S.u.domain;
+    return quarters.filter((s) => s > from && s < to).map((s) => isoCurve(S, 'u', s));
+  };
+  const v = placesOn(inOrder(Array.from(ring.band.v.knots)), across(ring.band), near);
+  const half = panels.flatMap((S) => Array.from(S.v.knots)).filter((w) => w < 0.5);
+  const w = placesOn(withRoom([0, 0.5], half, apart), panels.flatMap(across), near);
+  const along = [
+    ...v.map((row) => isoCurve(ring.band, 'v', row)),
+    ...panels.flatMap((S) => w.map((row) => isoCurve(S, 'v', row))),
+  ];
+  const middle = Math.floor(spans.length / 2);
+  const fromTip = (cuts: readonly number[]): number[] => placesOn(cuts, along, near, crowd);
+  const s = [...fromTip(spans.slice(0, middle + 1)), ...fromTip(spans.slice(middle).reverse())];
+  return { s: inOrder(s), v, w };
+}
+
+type AnyDetail = Detail | typeof STL_DETAIL;
+
+const nets = new WeakMap<DrawnSurface, Map<AnyDetail, HalfNet>>();
 
 /** `c` sampled (module comment), once for each detail. */
-export function halfNet(c: DrawnSurface, detail: Detail = DISPLAY): HalfNet {
-  const have = nets.get(c) ?? new Map<Detail, HalfNet>();
+export function halfNet(c: DrawnSurface, detail: AnyDetail = DISPLAY): HalfNet {
+  const have = nets.get(c) ?? new Map<AnyDetail, HalfNet>();
   nets.set(c, have);
   const net = have.get(detail) ?? netsOf(c, detail);
   have.set(detail, net);
   return net;
 }
 
-function netsOf(c: DrawnSurface, detail: Detail): HalfNet {
+function netsOf(c: DrawnSurface, detail: AnyDetail): HalfNet {
   const { ring, deck, bottom } = c.parts;
   const { curvature } = detail;
-  // the ring's columns, every panel corner among them
-  const s = columnsOf(c, [deck.sN, bottom.sN, deck.sT, bottom.sT], detail);
-  // a panel's end edges: the ring's columns on them as w, 0 at the corner and 1/2 on the stringer
-  const noseOf = (F: PanelOnRing): number[] =>
-    s
-      .filter((q) => q <= F.sN)
-      .map((q) => (1 - q / F.sN) / 2)
-      .reverse();
-  const tailOf = (F: PanelOnRing): number[] =>
-    s.filter((q) => q >= F.sT).map((q) => (q - F.sT) / (2 * (1 - F.sT)));
-  // the panels' rows across, half a panel: w = 0 at the rail, 1/2 on the stringer
-  const rows = [...noseOf(deck), ...tailOf(deck)];
-  const step = 0.5 / detail.acrossHalf;
-  for (let k = 1; k < detail.acrossHalf; k++) {
-    const w = k * step;
-    if (rows.every((r) => Math.abs(r - w) > DISPLAY.crowd * step)) rows.push(w);
-  }
-  const half = [...new Set(rows)].sort((a, b) => a - b);
+  const { s, v, w: half } = 'near' in detail ? placesNear(c, detail) : placesToSee(c, detail);
   const both = (w: readonly number[]): Float64Array =>
     Float64Array.from([
       ...w,
@@ -285,18 +352,15 @@ function netsOf(c: DrawnSurface, detail: Detail): HalfNet {
     ]);
   const ws = both(half);
   const nw = ws.length;
-  const vs = Float64Array.from([
-    ...Array.from({ length: detail.bandRows }, (_, k) => 1 + k / detail.bandRows),
-    ...Array.from({ length: detail.tuckRows + 1 }, (_, k) => 2 + k / detail.tuckRows),
-  ]);
+  const vs = Float64Array.from(v);
   const outward = new Map(c.faces.map((f) => [f.surface, f.outward]));
   const ringOut = c.faces.find((f) => f.kind === 'rail')!.outward;
   const ringNet = netOf(ring.band, Float64Array.from(s), vs, ringOut, curvature);
   const nv = vs.length;
   const panel = (F: PanelOnRing, col: number): { net: Panel; edge: number[] } => {
     const us = Float64Array.from(s.filter((q) => q > F.sN && q < F.sT));
-    const noseW = both(noseOf(F));
-    const tailW = both(tailOf(F));
+    const noseW = both(onNose(F, s));
+    const tailW = both(onTail(F, s));
     const out = outward.get(F.surface)!;
     const net = [
       netOf(F.surface, Float64Array.of(F.sN), noseW, out, curvature),
@@ -346,7 +410,7 @@ function netsOf(c: DrawnSurface, detail: Detail): HalfNet {
     ring: ringNet,
     deck: d.net,
     bottom: b.net,
-    apexRow: detail.bandRows,
+    apexRow: v.indexOf(2),
     edge: { deck: d.edge, bottom: b.edge },
   };
 }
@@ -459,7 +523,7 @@ interface MeshPiece {
 /** The board's mesh: both halves of the ring, the deck and the bottom (module comment). */
 export function meshClean(
   c: DrawnSurface,
-  o: { readonly curvature?: boolean; readonly detail?: Detail } = {},
+  o: { readonly curvature?: boolean; readonly detail?: AnyDetail } = {},
 ): CleanMesh {
   const net = halfNet(c, o.detail);
   const outwardOf = (kind: CleanFaceKind): boolean => c.faces.find((f) => f.kind === kind)!.outward;

@@ -2,6 +2,7 @@
 /** How evenly a rail bends: what a usual width or tail has to leave it as to be offered. */
 import type { CurvesBoard } from '@openshaper/board2/core';
 import type { CurveReader } from './edits';
+import { withoutWings } from './wing-edits';
 
 /** The steps a rail is looked along in for a lump, cm. */
 const LOOK = 1;
@@ -34,6 +35,7 @@ export function railBends(
 
 /** The rail is nowhere hollow and has no lump that shows. */
 export function evenRail(board: CurvesBoard, r: CurveReader): boolean {
-  const { bump, least } = railBends(board, r);
+  // a wing is a step that was asked for, and no lump
+  const { bump, least } = railBends(withoutWings(board), r);
   return least > 0 && bump <= SOFT_BUMP;
 }
