@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-/** The seam between a panel (the deck or the bottom) and the rail ring: where they meet, and at what angle. */
+/** Where two surfaces meet, and at what angle: a panel (the deck or the bottom) and the rail ring, or any other two. */
 import { createScratch, surfaceEvalInto } from '@openshaper/geom';
 import type { NurbsSurface } from '@openshaper/geom';
 import { CLEAN_BUDGET } from './budget';
@@ -26,20 +26,34 @@ export interface SeamSample {
   readonly z: number;
 }
 
+/** The unit normal of a surface's point with its two directions. */
+function normalOf(d: Float64Array): [number, number, number] {
+  const n: [number, number, number] = [
+    d[4]! * d[8]! - d[5]! * d[7]!,
+    d[5]! * d[6]! - d[3]! * d[8]!,
+    d[3]! * d[7]! - d[4]! * d[6]!,
+  ];
+  const l = Math.hypot(...n);
+  return [n[0] / l, n[1] / l, n[2] / l];
+}
+
+/** The angle between two surfaces, whose parameters may run in opposite senses: so it is between their planes. */
+function degreesBetween(a: Float64Array, b: Float64Array): number {
+  const n = normalOf(a);
+  const m = normalOf(b);
+  const cross = Math.hypot(
+    n[1] * m[2] - n[2] * m[1],
+    n[2] * m[0] - n[0] * m[2],
+    n[0] * m[1] - n[1] * m[0],
+  );
+  return (Math.asin(Math.min(1, cross)) * 180) / Math.PI;
+}
+
 /** `F`'s angle to the ring along its foot, over s in [from, 1], outside `cornerZone` of its corners. */
 export function seamSamples(band: NurbsSurface, F: PanelOnRing, from = 0): SeamSample[] {
   const sc = createScratch({ maxDegree: 3, maxDerivs: 1 });
   const a = new Float64Array(9);
   const b = new Float64Array(9);
-  const normal = (d: Float64Array): [number, number, number] => {
-    const n: [number, number, number] = [
-      d[4]! * d[8]! - d[5]! * d[7]!,
-      d[5]! * d[6]! - d[3]! * d[8]!,
-      d[3]! * d[7]! - d[4]! * d[6]!,
-    ];
-    const l = Math.hypot(...n);
-    return [n[0] / l, n[1] / l, n[2] / l];
-  };
   const corners = [F.sN, F.sT].map((s) => {
     surfaceEvalInto(band, s, F.vFoot, 0, a, 0, sc);
     return [a[0]!, a[1]!] as const;
@@ -54,16 +68,40 @@ export function seamSamples(band: NurbsSurface, F: PanelOnRing, from = 0): SeamS
       const [x, y, z] = [a[0]!, a[1]!, a[2]!];
       if (corners.some((c) => Math.hypot(x - c[0], y - c[1]) < CLEAN_BUDGET.cornerZone)) continue;
       surfaceEvalInto(F.surface, ...footOf(F, s), 1, b, 0, sc);
-      const n = normal(a);
-      const m = normal(b);
-      const cross = Math.hypot(
-        n[1] * m[2] - n[2] * m[1],
-        n[2] * m[0] - n[0] * m[2],
-        n[0] * m[1] - n[1] * m[0],
-      );
-      // the two surfaces' parameters may run in opposite senses, so the angle is between the planes
-      out.push({ s, degrees: (Math.asin(Math.min(1, cross)) * 180) / Math.PI, x, y, z });
+      out.push({ s, degrees: degreesBetween(a, b), x, y, z });
     }
   }
   return out;
+}
+
+/** A line on a surface: its place there for t from 0 to 1. */
+export interface LineOn {
+  readonly surface: NurbsSurface;
+  readonly at: (t: number) => readonly [u: number, v: number];
+}
+
+/** Where two surfaces meet smoothly: the same line on each. */
+export interface Join {
+  readonly on: readonly [LineOn, LineOn];
+  /** The t of the first one's knots on it. */
+  readonly knots: readonly number[];
+  /** Where on it the first one has a corner, and so no normal of its own, if it has one. */
+  readonly corner?: number;
+}
+
+/** The angle between the two along a join, outside `cornerZone` of its corner; `s` is the join's t. */
+export function joinSamples({ on: [first, second], knots, corner }: Join): SeamSample[] {
+  const sc = createScratch({ maxDegree: 3, maxDerivs: 1 });
+  const a = new Float64Array(9);
+  const b = new Float64Array(9);
+  if (corner !== undefined) surfaceEvalInto(first.surface, ...first.at(corner), 0, a, 0, sc);
+  const [cx, cy] = corner === undefined ? [Infinity, Infinity] : [a[0]!, a[1]!];
+  return knots.slice(1).flatMap((to, k) =>
+    Array.from({ length: SEAM_SAMPLES }, (_, q) => {
+      const s = knots[k]! + ((to - knots[k]!) * (q + 0.5)) / SEAM_SAMPLES;
+      surfaceEvalInto(first.surface, ...first.at(s), 1, a, 0, sc);
+      surfaceEvalInto(second.surface, ...second.at(s), 1, b, 0, sc);
+      return { s, degrees: degreesBetween(a, b), x: a[0]!, y: a[1]!, z: a[2]! };
+    }).filter(({ x, y }) => Math.hypot(x - cx, y - cy) >= CLEAN_BUDGET.cornerZone),
+  );
 }
