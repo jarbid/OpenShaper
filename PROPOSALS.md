@@ -281,3 +281,10 @@ board?" prompt. It fails identically on the pre-pass build. In this sandbox Chro
 is older than Playwright 1.60 pins, so it may be environmental. CI doesn't run this suite
 (P35), so nobody would notice either way. Effort S to diagnose · visible: possibly
 (offline share links).
+
+**P51 · A share link of today's editor pasted into an open tab stays in the address.** `share-bootstrap.ts`
+lifts `#board=` out as the page loads. Pasted into a tab that already shows `/app` it changes only the
+fragment, so nothing loads and nothing lifts it: the link does not open, and analytics' `$pageleave` then
+notes the address with the board in it. The new editor's `#curves=` links leave the address first and are
+opened (`reloadOnPastedLink`); `#board=` could go the same way. Effort XS · risk low · visible: the link
+opens, and one analytics address is shorter.

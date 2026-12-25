@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 /**
- * Test-only: the distance from a point to a triangle mesh, through a uniform grid of cells.
+ * The distance from a point to a triangle mesh, through a uniform grid of cells.
  *
  * Each triangle is listed in every cell its bounding box touches. A query searches rings of
  * cells of growing radius round the point's cell and stops once the best distance found is no
