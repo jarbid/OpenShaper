@@ -220,10 +220,10 @@ describe('the hard edge under the tail', () => {
       expect(buildCurves(b).ok).toBe(true);
   });
 
-  it('elsewhere is the shaper’s own, and is no usual rail', () => {
+  it('elsewhere is the shaper’s own: the rail keeps its name and is not the usual one', () => {
     const deck = { seam: 'deck', hard: 1, places: [0, 0, 0.2, 0.3] } as const;
     const own = { ...board, edges: [...board.edges, deck] };
-    expect(readRails(own, reader)).toEqual({ id: null, usual: false });
+    expect(readRails(own, reader)).toEqual({ id: '60-40-hard', usual: false });
     expect(setEdgeHard(own, 0.5).edges[1]).toBe(deck);
     expect(setRails(own, '60-40-hard')).toEqual(board);
   });

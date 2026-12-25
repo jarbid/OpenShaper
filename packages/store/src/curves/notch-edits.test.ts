@@ -25,7 +25,10 @@ describe('the edge of a cut tail', () => {
     expect(setTail(shortboard, 'fish', reader).notch).toMatchObject({ reach: [1, 4], line: 0 });
     for (const { id } of TAIL_CHOICES) {
       const next = setTail(swallow, id, reader);
-      expect(isCut(next)).toBe(id === 'swallow' || id === 'fish');
+      // the tails cut inward from two tips
+      expect(isCut(next), id).toBe(
+        ['swallow', 'fish', 'half-moon', 'crescent', 'own'].includes(id),
+      );
       expect(readNotch(next, reader)).toEqual(isCut(next) ? { id: 'rolled', usual: true } : null);
       expect('notch' in next).toBe(isCut(next));
     }

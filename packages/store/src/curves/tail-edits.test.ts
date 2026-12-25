@@ -24,7 +24,8 @@ import { reader } from './test-support/reader';
 
 const named = (name: string): CurvesBoard => STARTERS.find((s) => s.name === name)!.board;
 const board = named('Shortboard');
-const ids = TAIL_CHOICES.map((c) => c.id);
+// a cut of one's own has no usual numbers to go back to: it has its own tests
+const ids = TAIL_CHOICES.map((c) => c.id).filter((id) => id !== 'own');
 /** Every starting board opens on one of these. */
 const WIDTHS = ['narrow', 'medium', 'wide', 'extraWide'] as const;
 
@@ -198,3 +199,32 @@ describe.each(STARTERS.map((s) => [s.name, s.board] as const))('a bat tail on th
     );
   });
 });
+
+describe.each(STARTERS.map((s) => [s.name, s.board] as const))(
+  'a cut of one’s own on the %s',
+  (_, starter) => {
+    const own = setTail(starter, 'own', reader);
+    const { points } = own.outline;
+
+    it('starts straight, with a point on the way, and the board is as long as it was', () => {
+      expect(readTail(own, reader)).toEqual({ id: 'own', usual: true });
+      expect(own.length).toBe(starter.length);
+      const swallow = setTail(starter, 'swallow', reader).outline.points;
+      expect([points[0], ...points.slice(2)]).toEqual(swallow);
+      expect(points[1]!.at).toBeCloseTo(points[0]!.at / 2, 12);
+      expect(own.notch).toEqual(setTail(starter, 'swallow', reader).notch);
+      const built = buildCurves(own);
+      expect(built.ok ? null : built.message).toBeNull();
+    });
+
+    it('stays as it was drawn when it is chosen again, and any other tail takes its place', () => {
+      const [, way] = points;
+      const to = [way!.at * 1.15, way!.out * 1.1] as const;
+      const drawn = moveOutlinePoint(own, 1, to, reader);
+      expect(drawn).not.toBe(own);
+      expect(readTail(drawn, reader).id).toBe('own');
+      expect(setTail(drawn, 'own', reader)).toBe(drawn);
+      expect(readTail(setTail(drawn, 'fish', reader), reader)).toEqual({ id: 'fish', usual: true });
+    });
+  },
+);

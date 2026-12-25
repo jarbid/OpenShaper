@@ -76,15 +76,22 @@ export {
 export { FIN_CHOICES, type FinPresetId } from './fin-numbers';
 export { DECK_CHOICES, type DeckPresetId } from '../deck-choices';
 export {
+  addEdge,
   edgeOr,
+  moreEdges,
   moveEdge,
-  readRails,
+  moveMoreEdge,
+  pullMoreEdge,
+  removeMoreEdge,
+  roomForEdge,
+  roundEnd,
   setEdgeHard,
-  setRails,
+  setMoreEdgeHard,
   tailEdge,
   type EdgeEnd,
-  type RailRead,
-} from './rail-edits';
+} from './edge-edits';
+export { type PlaceName, type PlacesEnd } from './places';
+export { readRails, setRails, type RailRead } from './rail-edits';
 export { RAIL_CHOICES, RAIL_PLACES, USUAL_RAILS, type RailRow } from './rail-numbers';
 export { type RailPresetId } from '../rail-choices';
 export {
