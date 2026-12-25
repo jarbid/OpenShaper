@@ -9,7 +9,8 @@ within 0.5 mm (`CONVERSION_BUDGET`). The fewest points that keep to that, as wid
 
 The code is `packages/board2/src/convert/`: `readDocument` for a `.board` of the older editor, whether it comes from a file or
 is one that the browser still keeps, `readKernel` (`src/classic/old-board.ts`) for a board that `packages/io` has read, and
-`convert` for both. Its constants are `CONVERSION` in `clean/budget.ts`.
+`convert` for both. Its constants are `CONVERSION` in `clean/budget.ts`. On the screen all of it is in a worker of its own
+(`apps/web/src/workers/old-boards.ts`), which is loaded with the first such file and is its only way to the older engine.
 
 ## 1. What is read of an old board
 

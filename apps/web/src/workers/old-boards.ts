@@ -70,8 +70,8 @@ const SAID: readonly (readonly [RegExp, (n: number) => string])[] = [
     /^(Cross-section|<Couples)/,
     (n) => `${n} ${n === 1 ? 'cut' : 'cuts'} with no shape in the file`,
   ],
-  [/rail line/, () => 'the outline: the file has none, and its rail line stands in for it'],
-  [/synthetic deck/, () => 'the deck: the file has none, and this one is made up'],
+  [/rail line/, () => 'the outline (the file has none, so its rail line stands in)'],
+  [/synthetic deck/, () => 'the deck (the file has none, so this one is made up)'],
 ];
 
 const leftOutBy = ({ notes, guides, warnings = [] }: Read): string[] => [
@@ -94,6 +94,7 @@ export async function openOldBoard(file: File): Promise<OldFileRead> {
     const leftOut = [...report.leftOut, ...leftOutBy(got)];
     return { ok: true, name: String(got.name ?? ''), board, report: { ...report, leftOut } };
   } catch (e) {
+    console.error('An older board could not be read.', e);
     // the one refusal of the older readers that is in a shaper's words
     const locked = e instanceof Error && e.message.includes('password-protected');
     return { ok: false, why: locked ? e.message : UNREADABLE };

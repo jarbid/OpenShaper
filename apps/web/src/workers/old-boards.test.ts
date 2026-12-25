@@ -54,7 +54,7 @@ it('opens Shape3D files, new and old, and says what of them it leaves out', asyn
     .replaceAll('curveDefSide4', 'Deck');
   expect((await opened('a.s3d', older)).board.length).toBeCloseTo(182.88);
   expect((await opened('a.s3d', older.replaceAll('Deck>', 'Top>'))).report.leftOut).toContain(
-    'the deck: the file has none, and this one is made up',
+    'the deck (the file has none, so this one is made up)',
   );
 });
 

@@ -41,8 +41,8 @@ export const BOARD_FILE_LIMITS = {
 
 const NOT_A_BOARD = 'This is not an OpenShaper board file.';
 export const TOO_BIG = 'This file is too big to be a board.';
-export const OLDER_EDITOR =
-  'This board was made with the older editor. Opening older boards comes later.';
+/** Such a file is not read here: it is converted (docs/design/old-boards.md). */
+export const OLDER_EDITOR = 'This board was made with the older editor.';
 const NEWER = 'This board was made with a newer OpenShaper. Reload the page to get it.';
 const DAMAGED = 'This file is damaged and cannot be opened.';
 
