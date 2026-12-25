@@ -6,8 +6,8 @@ import { CURVES_BUDGET } from '../clean/budget';
 import { shapeOf } from './build';
 import type { Shape } from './build';
 import { jointsOf, shareAt } from './knots';
-import { chooseRing, ringMiss, ringOn } from './ring';
-import type { SectionAt } from './ring';
+import { chooseRing, ringMiss, ringOn, ringsOn } from './ring';
+import type { HalfRail, SectionAt } from './ring';
 import { ACROSS } from './section';
 import { plate, roundTail, shortboard, swallow, winger } from './test-support/boards';
 import { widestLine } from './test-support/read';
@@ -108,5 +108,64 @@ describe('the rail ring', () => {
     });
     expect(miss[0]! / miss[1]!).toBeGreaterThan(10);
     expect(miss[1]! / miss[2]!).toBeGreaterThan(14);
+  });
+});
+
+describe('the rings of two different halves', () => {
+  /** One section all round a circle whose middle lies beside the stringer, so that no half of it is the other's mirror. */
+  const [radius, beside, middle] = [40, 8, 100];
+  const { controls } = plate().section(0.5);
+  const slant = Math.asin(beside / radius);
+  const turning = [Math.PI + 2 * slant, 2 * slant - Math.PI];
+  const halves = turning.map((turn, i): HalfRail => {
+    const out = i === 0 ? 1 : -1;
+    return {
+      plan: { length: radius * Math.abs(turn) },
+      section(s) {
+        const [cos, sin] = [Math.cos(s * turn - slant), Math.sin(s * turn - slant)];
+        const [x, y] = [middle + radius * cos, out * (beside + radius * sin)];
+        return { x, y, nx: -cos, ny: -out * sin, controls, change: null };
+      },
+    };
+  }) as [HalfRail, HalfRail];
+  const ringsWith = (n: number): readonly [NurbsSurface, NurbsSurface] => {
+    const knots = Array.from({ length: n - 1 }, (_, i) => (i + 1) / n);
+    return ringsOn([knots, knots], ...halves);
+  };
+
+  it('close in on it sixteen times faster each time their spans are halved', () => {
+    const off = [8, 16, 32].map((n) =>
+      Math.max(
+        ...ringsWith(n).flatMap((ring, i) =>
+          Array.from({ length: 301 }, (_, k) =>
+            ringMiss(ring, k / 300, halves[i]!.section(k / 300)),
+          ),
+        ),
+      ),
+    );
+    expect(off[0]! / off[1]!).toBeGreaterThan(14);
+    expect(off[1]! / off[2]!).toBeGreaterThan(14);
+    expect(off[2]!).toBeLessThan(1e-4);
+  });
+
+  it('are one smooth ring over the stringer, with continuous curvature, however few their knots', () => {
+    const rings = ringsWith(8);
+    for (const s of [0, 1])
+      for (const v of VS) {
+        const [p, q] = rings.map((ring, i) => {
+          const [d, by] = [at(ring, s, v), halves[i]!.plan.length];
+          // the place, then its slope and its bend by the cm
+          return [
+            d.slice(0, 3),
+            d.slice(3, 6).map((c) => c / by),
+            d.slice(9, 12).map((c) => c / by ** 2),
+          ];
+        }) as [Float64Array[], Float64Array[]];
+        // the right one seen from the left, on the way over
+        const over = q.map((d, k) => [d[0]!, -d[1]!, d[2]!].map((c) => (k === 1 ? -c : c)));
+        over.forEach((d, k) =>
+          d.forEach((c, axis) => expect(Math.abs(c - p[k]![axis]!)).toBeLessThan(1e-11)),
+        );
+      }
   });
 });

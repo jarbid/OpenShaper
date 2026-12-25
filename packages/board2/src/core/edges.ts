@@ -9,6 +9,9 @@
  * values at the stations, on the ring's knots, one at each place where an edge comes in, is full, fades or ends, and
  * more where it is off between them. It comes to nothing with its slope and its curvature, so past an edge the rail
  * is the smooth rail.
+ *
+ * Two different halves get theirs together, because a change that is there on the stringer goes on from the one to the
+ * other (meeting.ts).
  */
 import {
   basisFunction,
@@ -25,17 +28,20 @@ import { breaksOf } from './curve';
 import type { PanelName } from './heights';
 import { addedOf, halve, placeAt, sameKnot, shareAt, spansOf } from './knots';
 import type { EdgeKnots, Posts, Span } from './knots';
+import { meeting } from './meeting';
+import type { Half } from './meeting';
 import type { Notch } from './notch';
 import { planPoint, xAt } from './outline';
 import type { Plan } from './outline';
-import { placeOf, Refused } from './refuse';
+import { onSide, placeOf, Refused } from './refuse';
 import { alongOutline, BETWEEN } from './ring';
-import type { SectionAt } from './ring';
+import type { AlongOutline, SectionAt } from './ring';
 import type { OutlineSamples } from './room';
 import { amountAt, runOf } from './run';
 import type { Run } from './run';
 import { ACROSS } from './section';
 import type { RailSection } from './section';
+import { goesOver } from './sides';
 import type { HardEdge } from './types';
 
 /** An edge along a board of a given length. */
@@ -94,6 +100,16 @@ export function meets(x: number, plan: Plan, { l, x: xs }: OutlineSamples): numb
   return out;
 }
 
+/** A half of the rail that is to get its hard edges. */
+export interface EdgeHalf {
+  readonly smooth: NurbsSurface;
+  readonly edges: EdgeRuns;
+  readonly plan: Plan;
+  readonly samples: OutlineSamples;
+  readonly section: SectionAt;
+  readonly notch: Notch | null;
+}
+
 /** Where the edges of one join change the rail along the outline. */
 interface Marks {
   /** Every place where one comes in, is full, fades or ends, and the outline's two ends. */
@@ -103,47 +119,71 @@ interface Marks {
 }
 
 const ascending = (a: number, b: number): number => a - b;
+/** Whether x is inside one of the runs, not at its very end. */
+const covered = (runs: readonly EdgeRun[], x: number): boolean =>
+  runs.some(({ rise, fall }) => (!rise || x > rise[0] + point) && (!fall || x < fall[1] - point));
 
 /**
- * `knots`: the ring's. A post that would be one with a knot is that knot. `tip`: the arc in which the edge of a cut comes
- * in, which is there from then on; an edge of the rail that runs into it goes over to that one.
+ * `knots`: the ring's. A post that would be one with a knot is that knot. The edge of a cut comes in over the arc of its
+ * tip and is there from then on; an edge of the rail that runs into it goes over to that one. The edges of the `other`
+ * side, where it differs, have a say on this one round the nose and the tail (sides.ts).
  */
 function marksOf(
-  runs: readonly EdgeRun[],
-  plan: Plan,
-  samples: OutlineSamples,
+  { edges, plan, samples, notch }: EdgeHalf,
+  which: PanelName,
   knots: readonly number[],
-  tip: Notch['tip'] | undefined,
+  other: EdgeHalf | undefined,
 ): Marks {
-  const [from, to] = tip ?? [Infinity, Infinity];
-  const known = [...knots];
-  const at = (ends: 'outer' | 'inner'): number[] =>
-    runs
-      .flatMap(({ rise, fall }) => {
-        const [a, b] = ends === 'outer' ? [rise?.[0], fall?.[1]] : [rise?.[1], fall?.[0]];
-        return [a, b].filter((x) => x !== undefined);
-      })
-      .flatMap((x) => meets(x, plan, samples))
-      .filter((s) => s < to)
-      .map((s) => {
-        const same = sameKnot(known, s);
-        if (same === undefined) known.push(s);
-        return same ?? s;
-      });
+  const [from, to] = notch?.tip ?? [Infinity, Infinity];
+  const [nose, tail] = other ? goesOver(plan.length) : [0, 1];
+  const [here, there] = [edges[which], other?.edges[which] ?? []];
+  /** Whether the other side has an edge at x, as this one goes over to it: round its tail that is its cut's, if it has one. */
+  const beyond = (x: number, round: 'nose' | 'tail'): boolean =>
+    round === 'tail' && other?.notch ? other.notch.hard[which] > 0 : covered(there, x);
   const inside = (s: number): boolean => {
     const x = xAt(plan, s);
-    return runs.some(({ rise, fall }) => (!rise || x > rise[0]) && (!fall || x < fall[1]));
+    return (
+      s > from ||
+      covered(here, x) ||
+      (s < nose && beyond(x, 'nose')) ||
+      (s > tail && beyond(x, 'tail'))
+    );
+  };
+  const known = [...knots];
+  const asKnot = (s: number): number => {
+    const same = sameKnot(known, s);
+    if (same === undefined) known.push(s);
+    return same ?? s;
+  };
+  const at = (ends: 'outer' | 'inner'): number[] => {
+    const met = (runs: readonly EdgeRun[]): number[] =>
+      runs
+        .flatMap(({ rise, fall }) => {
+          const [a, b] = ends === 'outer' ? [rise?.[0], fall?.[1]] : [rise?.[1], fall?.[0]];
+          return [a, b].filter((x) => x !== undefined);
+        })
+        .flatMap((x) => meets(x, plan, samples));
+    return [
+      ...met(here).filter((s) => s < to),
+      ...met(there).filter((s) => s < nose || (s > tail && !other?.notch)),
+    ].map(asKnot);
   };
   const ends = at('outer');
-  const comesIn = tip && !inside(from) ? [from] : [];
-  const outer = [...new Set([0, ...ends.filter((s) => s <= from), ...comesIn, 1])].sort(ascending);
-  const posts = [...new Set([...outer, ...ends, ...at('inner'), ...(tip ?? [])])].sort(ascending);
+  if (other)
+    for (const [s, round] of [
+      [nose, 'nose'],
+      [tail, 'tail'],
+    ] as const)
+      if (!inside(s) && beyond(xAt(plan, s), round)) ends.push(asKnot(s));
+  if (notch) ends.push(from);
+  const outer = [...new Set([0, ...ends.filter((s) => !inside(s)), 1])].sort(ascending);
+  const posts = [...new Set([...outer, ...ends, ...at('inner'), ...(notch?.tip ?? [])])];
+  posts.sort(ascending);
   return {
     posts,
     stretches: outer.slice(1).flatMap((b, i) => {
       const a = outer[i]!;
-      const middle = 0.5 * (a + b);
-      return middle > from || inside(middle) ? [[posts.indexOf(a), posts.indexOf(b)] as const] : [];
+      return inside(0.5 * (a + b)) ? [[posts.indexOf(a), posts.indexOf(b)] as const] : [];
     }),
   };
 }
@@ -156,50 +196,128 @@ const ROWS: Readonly<Record<PanelName, readonly number[]>> = {
 /** With fewer knots inside a stretch there is next to nothing for a change that comes to nothing at both its ends. */
 const LEAST = 3;
 
+/** The splines along the outline of what an edge adds to the ring on one stretch. */
+interface Strip {
+  readonly basis: ClampedBasis;
+  readonly along: AlongOutline;
+  /** The exact sections at their stations. */
+  readonly at: readonly RailSection[];
+  /** Which of them are the ring's own: all but the three that end sharply at an end inside. */
+  readonly own: readonly [from: number, to: number];
+  /** The number on the ring of the first of them. */
+  readonly first: number;
+}
+
 /**
- * `ring` with one join's edges on it, its knots their posts and `added` (places between those) beside its own.
- * `null` where a stretch has too few knots.
+ * `ring` with the posts and `added` (places between those) as knots beside its own, and the splines on each stretch.
+ * `null` where one has too few knots.
  */
-function edged(
+function stripsOn(
   ring: NurbsSurface,
-  which: PanelName,
   { posts, stretches }: Marks,
   added: readonly number[],
-  sectionAt: SectionAt,
-): NurbsSurface | null {
+  section: SectionAt,
+): { readonly refined: NurbsSurface; readonly strips: readonly Strip[] } | null {
   const knots = breaksOf(ring.u as ClampedBasis);
   const more: number[] = [];
   for (const s of [...posts, ...added.map((c) => shareAt(posts, c))])
     if (sameKnot(knots, s) === undefined && sameKnot(more, s) === undefined) more.push(s);
-  const { u, v, cw } = more.length > 0 ? refineKnotsSurface(ring, 'u', more) : ring;
-  const U = u as ClampedBasis;
-  const out = Float64Array.from(cw);
+  const refined = more.length > 0 ? refineKnotsSurface(ring, 'u', more) : ring;
+  const U = refined.u as ClampedBasis;
+  const strips: Strip[] = [];
   for (const [i, j] of stretches) {
     const [a, b] = [posts[i]!, posts[j]!];
     const inner = breaksOf(U).filter((k) => k > a && k < b);
     if (inner.length < LEAST) return null;
     const gone = [a > 0, b < 1] as const;
-    const V = clampedBasis(3, [a, a, a, a, ...inner, b, b, b, b]);
-    const along = alongOutline(V, gone);
-    const at = along.stations.map(sectionAt);
-    // where these splines are the ring's own: all but the three that end sharply at an end inside
-    const first = U.knots.lastIndexOf(a) - 3;
-    const [from, to] = [gone[0] ? 3 : 0, V.count - (gone[1] ? 3 : 0)];
-    for (const row of ROWS[which]) {
-      const [inward, up] = [0, 1].map((k) => at.map((q) => q.change?.[2 * row + k] ?? 0));
-      const change = [
-        along.level(inward!.map((d, k) => d * at[k]!.nx)),
-        along.straight(inward!.map((d, k) => d * at[k]!.ny)),
-        along.level(up!),
-      ];
-      for (let k = from; k < to; k++)
-        change.forEach((c, axis) => {
-          const to = 4 * ((first + k) * v.count + row) + axis;
-          out[to] = out[to]! + c[k]!;
-        });
-    }
+    const basis = clampedBasis(3, [a, a, a, a, ...inner, b, b, b, b]);
+    const along = alongOutline(basis, gone);
+    const own = [gone[0] ? 3 : 0, basis.count - (gone[1] ? 3 : 0)] as const;
+    const at = along.stations.map(section);
+    strips.push({ basis, along, at, own, first: U.knots.lastIndexOf(a) - 3 });
   }
-  return surfaceFromHomogeneous({ u: U, v, cw: out });
+  return { refined, strips };
+}
+
+/** What an edge adds to one row of the ring's controls, at each station of a strip: in x, y and z. */
+function changeOf({ at }: Strip, row: number): readonly [x: number[], y: number[], z: number[]] {
+  const [inward, up] = [0, 1].map((k) => at.map((q) => q.change?.[2 * row + k] ?? 0));
+  return [inward!.map((d, k) => d * at[k]!.nx), inward!.map((d, k) => d * at[k]!.ny), up!];
+}
+
+/** The controls of a change in x, y and z on each strip of each half, from its values there. */
+type Solve = (change: readonly (readonly ReturnType<typeof changeOf>[])[]) => Float64Array[][][];
+
+/** On equal sides the mirrored half carries on; two different ones meet on the stringer where the change is there on both. */
+function solverOf(halves: readonly (readonly Strip[])[], lengths: readonly number[]): Solve {
+  const [left, right] = halves;
+  if (!left || !right)
+    return ([one]) => [
+      one!.map(([x, y, z], k) => {
+        const { along } = left![k]!;
+        return [along.level(x), along.straight(y), along.level(z)];
+      }),
+    ];
+  const [f, g] = [left, right].map(
+    (strips, i): Half => ({
+      cm: lengths[i]!,
+      splines: strips.map(({ basis, along }) => ({
+        basis,
+        places: along.stations.length,
+        solve: along.level,
+      })),
+    }),
+  );
+  const touches = (strips: readonly Strip[], end: 0 | 1): boolean =>
+    strips.some(({ basis }) => basis.domain[end] === end);
+  const meet = meeting(f!, g!, [
+    touches(left, 0) && touches(right, 0),
+    touches(left, 1) && touches(right, 1),
+  ]);
+  return ([p, q]) => {
+    const axes = ([0, 1, 2] as const).map((axis) =>
+      meet(
+        axis,
+        p!.map((v) => v[axis]),
+        q!.map((v) => v[axis]),
+      ),
+    );
+    return [left, right].map((strips, side) =>
+      strips.map((_, k) => axes.map((halves) => halves[side]![k]!)),
+    );
+  };
+}
+
+/** `bands` with one join's edges on them. `null` where a stretch has too few knots. */
+function edged(
+  bands: readonly NurbsSurface[],
+  halves: readonly EdgeHalf[],
+  which: PanelName,
+  marks: readonly Marks[],
+  added: readonly (readonly number[])[],
+): NurbsSurface[] | null {
+  const on = halves.flatMap(
+    ({ section }, i) => stripsOn(bands[i]!, marks[i]!, added[i]!, section) ?? [],
+  );
+  if (on.length < halves.length) return null;
+  const solve = solverOf(
+    on.map((q) => q.strips),
+    halves.map((q) => q.plan.length),
+  );
+  const out = on.map((q) => Float64Array.from(q.refined.cw));
+  for (const row of ROWS[which])
+    solve(on.map(({ strips }) => strips.map((q) => changeOf(q, row)))).forEach((strips, i) =>
+      strips.forEach((change, k) => {
+        const { refined, strips } = on[i]!;
+        const { own, first } = strips[k]!;
+        for (let j = own[0]; j < own[1]; j++)
+          change.forEach((c, axis) => {
+            const to = 4 * ((first + j) * refined.v.count + row) + axis;
+            out[i]![to] = out[i]![to]! + c[j]!;
+          });
+      }),
+    );
+  return on.map(({ refined: { u, v } }, i) => surfaceFromHomogeneous({ u, v, cw: out[i]! }));
 }
 
 const SCRATCH = createScratch({ maxDegree: 3, maxDerivs: 1 });
@@ -271,15 +389,13 @@ function offAt(
   return { degrees: (Math.asin(Math.min(1, out)) * 180) / Math.PI, cm };
 }
 
-/** One join's edges on `ring`, with more knots wherever the strip is off by more than the budget. */
-function chooseEdges(
+/** The knots of one half's strips while they are being chosen. */
+function choosing(
   ring: NurbsSurface,
+  { plan, section }: EdgeHalf,
   which: PanelName,
-  marks: Marks,
-  plan: Plan,
-  sectionAt: SectionAt,
-): { readonly band: NurbsSurface; readonly added: readonly number[]; readonly off: Off } {
-  const { posts, stretches } = marks;
+  { posts, stretches }: Marks,
+) {
   const knots = breaksOf(ring.u as ClampedBasis).filter((k) => !posts.includes(k));
   const stuck = (place: number): Refused => {
     const x = xAt(plan, shareAt(posts, place));
@@ -300,36 +416,33 @@ function chooseEdges(
     }
     return run;
   });
-  for (;;) {
-    const added = addedOf(spans);
-    const band = edged(ring, which, marks, added, sectionAt)!;
-    const off = spans.map(({ from, to }): Off => {
-      const all = BETWEEN.map((f) => {
-        const s = shareAt(posts, from + f * (to - from));
-        return offAt(ring, band, which, s, sectionAt(s));
+  return {
+    added: (): number[] => addedOf(spans),
+    /** How far `band` is off the exact strip. `null` where that is too much: then the spans it is in are halved. */
+    check(band: NurbsSurface): Off | null {
+      const off = spans.map(({ from, to }): Off => {
+        const all = BETWEEN.map((f) => {
+          const s = shareAt(posts, from + f * (to - from));
+          return offAt(ring, band, which, s, section(s));
+        });
+        return worstOf(all);
       });
-      return {
-        degrees: Math.max(...all.map((q) => q.degrees)),
-        cm: Math.max(...all.map((q) => q.cm)),
-      };
-    });
-    const bad = new Set(
-      off.flatMap(({ degrees, cm }, i) =>
-        degrees > CLEAN_BUDGET.g1Degrees || cm > CURVES_BUDGET.ring ? [i] : [],
-      ),
-    );
-    if (bad.size === 0)
-      return {
-        band,
-        added,
-        off: {
-          degrees: Math.max(...off.map((q) => q.degrees)),
-          cm: Math.max(...off.map((q) => q.cm)),
-        },
-      };
-    spans = halve(spans, bad, stuck);
-  }
+      const bad = new Set(
+        off.flatMap(({ degrees, cm }, i) =>
+          degrees > CLEAN_BUDGET.g1Degrees || cm > CURVES_BUDGET.ring ? [i] : [],
+        ),
+      );
+      if (bad.size === 0) return worstOf(off);
+      spans = halve(spans, bad, stuck);
+      return null;
+    },
+  };
 }
+
+const worstOf = (off: readonly Off[]): Off => ({
+  degrees: Math.max(0, ...off.map((q) => q.degrees)),
+  cm: Math.max(0, ...off.map((q) => q.cm)),
+});
 
 export interface EdgedRing {
   /** The ring with every hard edge on it: the smooth one itself where there is none. */
@@ -343,46 +456,60 @@ export interface EdgedRing {
 const JOINS = ['bottom', 'deck'] as const;
 
 /**
- * The hard edges on a smooth ring. `held`: the knots of an earlier build of nearly the same board, kept for a join
- * whose edges still have as many posts.
+ * The hard edges on the smooth ring of a board, or on both of them where its sides differ: the left one and the right
+ * one. `held`: the knots of an earlier build of nearly the same board, kept for a join whose edges still have as many
+ * posts.
  */
-export function ringWithEdges(
-  smooth: NurbsSurface,
-  runs: EdgeRuns,
-  {
-    plan,
-    samples,
-    section,
-    notch,
-  }: { plan: Plan; samples: OutlineSamples; section: SectionAt; notch: Notch | null },
-  held?: Readonly<Record<PanelName, EdgeKnots>>,
-): EdgedRing {
-  let band = smooth;
-  const knots: Record<PanelName, EdgeKnots> = {
-    deck: { posts: 0, added: [] },
-    bottom: { posts: 0, added: [] },
-  };
-  let miss: Off | null = held ? null : { degrees: 0, cm: 0 };
+export function ringsWithEdges(
+  halves: readonly EdgeHalf[],
+  held?: readonly Readonly<Record<PanelName, EdgeKnots>>[],
+): EdgedRing[] {
+  /** Runs what is worked out for one half. Where there are two, a refusal names the side. */
+  const each = <T>(f: (half: EdgeHalf, i: number) => T): T[] =>
+    halves.map((half, i) =>
+      halves.length > 1 ? onSide(i === 0 ? 'left' : 'right', () => f(half, i)) : f(half, i),
+    );
+  let bands = halves.map((q) => q.smooth);
+  const knots = halves.map(() => ({
+    deck: { posts: 0, added: [] as readonly number[] },
+    bottom: { posts: 0, added: [] as readonly number[] },
+  }));
+  let miss = held ? null : halves.map((): Off => ({ degrees: 0, cm: 0 }));
   for (const which of JOINS) {
-    if (runs[which].length === 0 && !notch?.hard[which]) continue;
-    const own = breaksOf(band.u as ClampedBasis);
-    const marks = marksOf(runs[which], plan, samples, own, notch?.tip);
-    const posts = marks.posts.length;
-    const kept = held?.[which].posts === posts ? held[which] : null;
-    const again = kept && edged(band, which, marks, kept.added, section);
+    if (halves.every(({ edges, notch }) => edges[which].length === 0 && !notch?.hard[which]))
+      continue;
+    const marks = halves.map((half, i) =>
+      marksOf(half, which, breaksOf(bands[i]!.u as ClampedBasis), halves[1 - i]),
+    );
+    const posts = marks.map((q) => q.posts.length);
+    const kept = held?.every((q, i) => q[which].posts === posts[i])
+      ? held.map((q) => q[which].added)
+      : null;
+    const again = kept && edged(bands, halves, which, marks, kept);
     if (kept && again) {
-      band = again;
-      knots[which] = kept;
+      bands = again;
+      kept.forEach((added, i) => (knots[i]![which] = { posts: posts[i]!, added }));
       continue;
     }
-    const chosen = chooseEdges(band, which, marks, plan, section);
-    band = chosen.band;
-    knots[which] = { posts, added: chosen.added };
-    if (miss)
-      miss = {
-        degrees: Math.max(miss.degrees, chosen.off.degrees),
-        cm: Math.max(miss.cm, chosen.off.cm),
-      };
+    const spans = each((half, i) => choosing(bands[i]!, half, which, marks[i]!));
+    for (;;) {
+      const added = spans.map((q) => q.added());
+      const now = edged(bands, halves, which, marks, added)!;
+      const off = each((_, i) => spans[i]!.check(now[i]!));
+      if (off.includes(null)) continue;
+      bands = now;
+      added.forEach((c, i) => (knots[i]![which] = { posts: posts[i]!, added: c }));
+      miss = miss && miss.map((was, i) => worstOf([was, off[i]!]));
+      break;
+    }
   }
-  return { band, knots, miss };
+  return bands.map((band, i) => ({ band, knots: knots[i]!, miss: miss && miss[i]! }));
 }
+
+/** The same on the one ring of a board with equal sides. */
+export const ringWithEdges = (
+  smooth: NurbsSurface,
+  edges: EdgeRuns,
+  shape: Omit<EdgeHalf, 'smooth' | 'edges'>,
+  held?: Readonly<Record<PanelName, EdgeKnots>>,
+): EdgedRing => ringsWithEdges([{ ...shape, smooth, edges }], held && [held])[0]!;
