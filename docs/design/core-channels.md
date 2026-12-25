@@ -24,7 +24,7 @@ The **record** is still a contour's: a `kind`, a `depth` that is a curve along t
 
 ## 3. What is stored
 
-One set of channels, the same on both sides of the stringer, as one more kind of `Contour` in `core/types.ts`:
+One set of channels, on both sides of the stringer or on one (`core-two-sides.md` 2), as one more kind of `Contour` in `core/types.ts`:
 
 ```ts
   | {
@@ -42,6 +42,8 @@ One set of channels, the same on both sides of the stringer, as one more kind of
       readonly profile: 'wedge' | 'round' | 'flat';
       /** How wide a wall is, as a share of the channel's width. An arc has none. */
       readonly wall: number;
+      /** The channels of one side alone. Without it both sides have them. */
+      readonly side?: Side;
     }
 ```
 
@@ -60,6 +62,7 @@ with `depth` (cm, at its deepest line) and `places` from the shared part of the 
     wall: number,
     depth: curve,
     places,
+    side: { optional: side },
   }),
 ```
 
@@ -229,7 +232,7 @@ Nothing is moved, shrunk or left out to make a set fit. As everywhere, the last 
 | Assumption 3 broken, the edge being hard                                                                               | "The side of a channel is as steep as the rail's edge where it leaves the board, 6.0 cm from the tail. Make the wall wider, the channels shallower, or turn them in." |
 | A line leaves the board and comes back in                                                                              | "A channel leaves the board 12.0 cm from the tail and comes back in. Move its line in there."                                                                         |
 | `fade` and `end` at the nose                                                                                           | "Channels can run off the tail, not the nose."                                                                                                                        |
-| Two sets                                                                                                               | "A board has one set of channels. Change the one it has."                                                                                                             |
+| Two sets on one side                                                                                                   | "A side has one set of channels. Change the one it has."                                                                                                              |
 
 The least foam of 3 mm and the warning from 12 mm down are the owner's numbers for every contour (`core-design.md` 8), and a shaper can change both. The warning leaves out the rails, and with channels it leaves out the tail's edge too (O): a tail is 14 to 18 mm thick there, so it would show on every board. The 8, 3 and 2 mm are ours (O).
 

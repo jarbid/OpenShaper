@@ -110,6 +110,13 @@ describe('a set of channels', () => {
     },
   );
 
+  it('has no depth in front of its start, even where its lines cross', () => {
+    const { lines, faces } = channelsOn({ ...wedges, front: [0.05, 0.25], back: [0.05, 0.6] });
+    const x = 63 * (1 + 0.2 / 0.35);
+    expect(outAt(lines.at(-1)!, x) - outAt(lines[0]!, x)).toBeCloseTo(0, 12);
+    for (const { depth } of faces) expect([...read(depth, x, 1)]).toEqual([0, 0, 0]);
+  });
+
   it('has its steep wall on the rail’s side', () => {
     const { faces, lines } = channelsOn(wedges);
     const [floor, wall] = faces;

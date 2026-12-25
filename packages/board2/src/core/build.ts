@@ -183,8 +183,17 @@ export function shapeOf(
   };
   const section = once(sectionsOf({ place: places.at, heights, rail: asked })).at;
   return {
-    ...{ plan, samples, width, cut, place, places: places.all },
-    ...{ section, heights, channels, edges, notch },
+    plan,
+    samples,
+    width,
+    cut,
+    place,
+    places: places.all,
+    section,
+    heights,
+    channels,
+    edges,
+    notch,
   };
 }
 

@@ -57,7 +57,9 @@ function bottomWords(board: CurvesBoard, len: (cm: number) => string): string[] 
   const shaped = board.bottomLines.some((line) => line.points.some(([, height]) => height !== 0));
   if (contours.length === 0 && !shaped) return ['Flat: no concave and no vee.'];
   const kinds = {
-    ...{ concave: 'Concave', double: 'Double concave', vee: 'Vee' },
+    concave: 'Concave',
+    double: 'Double concave',
+    vee: 'Vee',
     channels: 'Channels',
   } as const;
   return [

@@ -163,12 +163,13 @@ const CONTOUR = { concave: 'concave', double: 'double concave', vee: 'vee' } as 
 
 /**
  * The contours of the bottom: each a depth, wide enough, with room to come in and fade. They may lie over each other. Of
- * channels there is one set.
+ * channels there is one set to a side.
  */
 function checkContours(contours: readonly Contour[], length: number): void {
   const { fade, wide, keel } = CURVES_LIMITS.contour;
-  if (contours.filter((c) => c.kind === 'channels').length > 1)
-    throw new Refused('contours', 'A board has one set of channels. Change the one it has.');
+  const sets = contours.filter((c) => c.kind === 'channels');
+  if (['left', 'right'].some((side) => sets.filter((c) => (c.side ?? side) === side).length > 1))
+    throw new Refused('contours', 'A side has one set of channels. Change the one it has.');
   for (const c of contours) {
     if (c.kind === 'channels') {
       checkCurve("channels' depth", c.depth, length);
