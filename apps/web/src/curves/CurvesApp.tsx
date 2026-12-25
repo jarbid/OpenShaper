@@ -81,6 +81,7 @@ import {
 } from './foam-limits';
 import { OutlinePanel } from './OutlinePanel';
 import { OutlineView } from './OutlineView';
+import { lookStore } from './paper';
 import { nudgeStep } from './panel-parts';
 import { PaneHeader, ToolPanel } from './parts';
 import { RailsPanel } from './RailsPanel';
@@ -134,6 +135,7 @@ const Board = memo(function Board({
   onFinPick: (fin: number) => void;
 }) {
   const scene = useRef<SurfaceViewHandle>(null);
+  const finColor = useSyncExternalStore(lookStore.subscribe, lookStore.get).fins;
   // the menu offers no other
   const analysis = settings.analysis as SurfaceAnalysis;
   const name = useStore(store, (s) => s.name);
@@ -163,6 +165,7 @@ const Board = memo(function Board({
           onPatchPick={onPick}
           mark={mark}
           fins={view.fins?.bodies ?? null}
+          finColor={finColor}
           onFinPick={onFinPick}
         />
       </Suspense>
@@ -220,7 +223,7 @@ const [TAIL_LEFT, NOSE_UP] = ['Tail on the left', 'Nose up'] as const;
 const EDITORS: Readonly<Record<EditorId, Editor>> = {
   outline: {
     title: 'Outline and tail',
-    hint: 'Drag a point, or double-click the blue line to add one.',
+    hint: 'Drag a point, or double-click the coloured line to add one.',
     way: TAIL_LEFT,
   },
   rocker: {
@@ -855,8 +858,8 @@ export function CurvesApp({ spawn = spawnCurvesWorker }: CurvesAppProps) {
                     onChoose={choose}
                   />
                   <p className="text-xs text-muted-foreground">
-                    The drawing is the tail from above: each fin’s base in blue with its box in
-                    white, to scale.
+                    The drawing is the tail from above: each fin’s base with its box in white, to
+                    scale.
                   </p>
                 </>
               ) : step === 'outline' ? (
@@ -876,8 +879,8 @@ export function CurvesApp({ spawn = spawnCurvesWorker }: CurvesAppProps) {
                     pictureFine={<PictureFine view="outline" pictures={pictures} units={units} />}
                   />
                   <p className="text-xs text-muted-foreground">
-                    On the drawing, pull a point of the blue side: the other side does the same. The
-                    rails, the deck and the bottom follow.
+                    On the drawing, pull a point of the coloured side: the other side does the same.
+                    The rails, the deck and the bottom follow.
                   </p>
                 </>
               ) : (
@@ -895,9 +898,10 @@ export function CurvesApp({ spawn = spawnCurvesWorker }: CurvesAppProps) {
                     pictureFine={<PictureFine view="side" pictures={pictures} units={units} />}
                   />
                   <p className="text-xs text-muted-foreground">
-                    On the drawing, the blue line is the rocker: pull a point and the board bends,
-                    as thick as it was. The white line is the deck: pull a point for a thicker or
-                    thinner board there. Zoom in to reach its points where the board is thin.
+                    On the drawing, the coloured line is the rocker: pull a point and the board
+                    bends, as thick as it was. The white line is the deck: pull a point for a
+                    thicker or thinner board there. Zoom in to reach its points where the board is
+                    thin.
                   </p>
                 </>
               )}
