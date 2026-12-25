@@ -95,7 +95,7 @@ export function surfaceFrom(mesh: CurvesMesh, centre: Centre): BoardSurface {
       creases: 0,
     },
     patch: mesh.patch,
-    heights: mesh.heights,
+    ...(mesh.heights && { heights: mesh.heights }),
     seams: mesh.seams,
   };
 }
@@ -116,11 +116,13 @@ export function useCurvesSurface(
   spawn: SpawnCurvesWorker,
   /** The volume along the board is shown. */
   along = false,
+  /** The look on screen is level lines. */
+  levels = false,
 ): CurvesView {
   const [view, setView] = useState(NOTHING);
   // read when a board is sent: the last one let go of has its curvature already, whatever the look
-  const wanted = useRef({ curvature, cutAt, limits, along });
-  wanted.current = { curvature, cutAt, limits, along };
+  const wanted = useRef({ curvature, cutAt, limits, along, levels });
+  wanted.current = { curvature, cutAt, limits, along, levels };
   const sendAgain = useRef(() => {});
   useEffect(() => {
     const show = (next: Partial<CurvesView>): void => setView((v) => ({ ...v, ...next }));
@@ -133,11 +135,12 @@ export function useCurvesSurface(
     let before: Thinnest | null = null;
     const send = (check = false): void => {
       clearTimeout(pause);
-      const { curvature: painted, cutAt: at, along: shown } = wanted.current;
+      const { curvature: painted, cutAt: at, along: shown, levels: heights } = wanted.current;
       drawer?.draw({
         board,
         done: !editing,
         curvature: painted,
+        ...(heights && { heights }),
         ...(check && { check }),
         ...(at !== null && { cut: at }),
         ...(shown && { along: true }),
@@ -243,5 +246,12 @@ export function useCurvesSurface(
     if (along) sendAgain.current();
     else setView((v) => ({ ...v, along: null }));
   }, [along]);
+  // the board on screen was drawn without its heights: it is drawn once more
+  const levelsBefore = useRef(levels);
+  useEffect(() => {
+    if (levelsBefore.current === levels) return;
+    levelsBefore.current = levels;
+    if (levels) sendAgain.current();
+  }, [levels]);
   return view;
 }

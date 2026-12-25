@@ -47,6 +47,8 @@ export interface CurvesStep {
   readonly check?: boolean;
   /** The look on screen paints by curvature, which is then worked out in a drag too. A board let go of always has it. */
   readonly curvature?: boolean;
+  /** The look on screen is level lines, which need the height of every vertex. */
+  readonly heights?: boolean;
   /** Where the drawing on screen cuts the board, 0 at the tail to 1 at the nose. */
   readonly cut?: number;
   /** The volume along the board is shown, of a board let go of. */
@@ -93,8 +95,8 @@ export interface CurvesMesh {
   readonly curvature: MeshCurvature | null;
   /** The part of the board of every vertex. */
   readonly patch: Uint8Array;
-  /** How high each vertex is over the centre line, cm (`nurbs-levels.ts`). */
-  readonly heights: Float32Array;
+  /** How high each vertex is over the centre line, cm (`nurbs-levels.ts`), where the step asked for it. */
+  readonly heights?: Float32Array;
   readonly seams: PatchSeams | null;
 }
 
@@ -187,11 +189,16 @@ export function createDraw(): (step: CurvesStep) => CurvesDrawn {
   let whole = false;
   /** `last` as it was checked, when it was let go of. */
   let checked: Checked | undefined;
-  return ({ board, done, check = false, curvature = false, cut: at, along: asked = false }) => {
+  /** The mesh of `last` went with its heights. */
+  let heighted = false;
+  return (step) => {
+    const { board, done, check = false, curvature = false, cut: at, along: asked = false } = step;
+    const levels = step.heights ?? false;
     const t0 = performance.now();
     const cut = (c: CurvesDraft): CurvesCut | null => (at === undefined ? null : cutOf(c, at));
     // the board is on screen as it is: only the cut moved
-    if (done && whole && last && JSON.stringify(last.board) === JSON.stringify(board)) {
+    const drawn = done && whole && (heighted || !levels);
+    if (drawn && last && JSON.stringify(last.board) === JSON.stringify(board)) {
       const line = cut(last);
       const along = asked && checked ? alongOf(checked) : null;
       const meshMs = performance.now() - t0;
@@ -211,8 +218,16 @@ export function createDraw(): (step: CurvesStep) => CurvesDrawn {
     });
     const { positions, normals, indices, seams } = m;
     const patch = patchesOfFaces(m.face, PATCHES);
-    const heights = levelHeights(board, positions, m.face);
-    const mesh = { positions, normals, indices, curvature: curvatureOf(m), patch, heights, seams };
+    heighted = levels;
+    const mesh = {
+      positions,
+      normals,
+      indices,
+      curvature: curvatureOf(m),
+      patch,
+      ...(levels && { heights: levelHeights(board, positions, m.face) }),
+      seams,
+    };
     const shape = shapeNumbers(c);
     // the volume takes longer than a step of a drag has
     const measured = built?.ok
@@ -255,7 +270,7 @@ export function buffersOf({ mesh, cut, fins }: CurvesDrawn): ArrayBuffer[] {
     normals,
     indices,
     patch,
-    heights,
+    ...(heights ? [heights] : []),
     ...(seams ? [seams.positions] : []),
     ...(c ? [c.mean, c.gaussian, c.minRadius] : []),
   ].map((a) => a.buffer as ArrayBuffer);

@@ -493,6 +493,7 @@ export function CurvesApp({ spawn = spawnCurvesWorker }: CurvesAppProps) {
     limits,
     spawn,
     along && step === 'outline',
+    settings.analysis === 'levels',
   );
   const { cut, slope } = view;
   const compare = useCompare();

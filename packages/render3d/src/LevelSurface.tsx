@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 /**
- * The board in level lines, as on a map: a line at every step of height over the centre line, every so many of them
- * stronger. The lines are a few screen pixels wide at any zoom, and where they would crowd they fade out.
+ * The board in level lines, as on a map: a line at every step of height, every so many of them stronger. Each side is
+ * measured from its own centre line, at the same place along the board: the deck from the deck's on the stringer, the
+ * bottom from the bottom's. The lines are a few screen pixels wide at any zoom, and where they would crowd they fade out.
  */
 import { useThree } from '@react-three/fiber';
 import { useEffect, useMemo } from 'react';
