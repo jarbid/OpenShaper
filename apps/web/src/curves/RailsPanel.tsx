@@ -23,7 +23,7 @@ import { fmtLen, fmtVol, NO_VALUE, type LengthUnit } from '../lengths';
 import type { BoardPoint } from './board-points';
 import { CutPlace } from './CutPlace';
 import { READER } from './engine';
-import { Length, Named, Share, shareStep, useEditGroup } from './panel-parts';
+import { Length, Named, Share, shareStep, Slider, useEditGroup } from './panel-parts';
 import { isWidth } from './rail-curve-view';
 import { RAIL_PICTURES } from './section-pictures';
 import { apexText, FITS, RAIL_WORDS } from './section-view';
@@ -40,61 +40,6 @@ export function parseApex(text: string): number | null {
 }
 
 const ROOM_OF = { band: 'rail on the deck', tuck: 'tuck' } as const;
-
-const SLIDER_KEYS = new Set([
-  'ArrowLeft',
-  'ArrowRight',
-  'ArrowUp',
-  'ArrowDown',
-  'PageUp',
-  'PageDown',
-  'Home',
-  'End',
-]);
-
-/** How hard the edge is, by hand: one undo step from taking hold to letting go. */
-function Hardness({
-  hard,
-  edit,
-  onSet,
-}: {
-  hard: number;
-  edit: EditGroup;
-  onSet: (hard: number) => void;
-}) {
-  return (
-    <label className="flex flex-col gap-1 text-sm">
-      <span className="flex justify-between">
-        Hard edge
-        <span className="text-muted-foreground tabular-nums">
-          {hard === 0 ? 'None' : `${Math.round(100 * hard)}%`}
-        </span>
-      </span>
-      <input
-        type="range"
-        aria-label="Hard edge"
-        aria-valuetext={hard === 0 ? 'None' : `${Math.round(100 * hard)} per cent`}
-        min={0}
-        max={100}
-        step={1}
-        value={Math.round(100 * hard)}
-        onPointerDown={edit.begin}
-        onPointerUp={edit.end}
-        onPointerCancel={edit.end}
-        onKeyDown={(e) => {
-          if (!SLIDER_KEYS.has(e.key)) return;
-          // its own keys: held, they are one step, and they are not the chosen point's
-          e.stopPropagation();
-          edit.begin();
-        }}
-        onKeyUp={edit.end}
-        onBlur={edit.end}
-        onChange={(e) => onSet(Number(e.target.value) / 100)}
-        className="h-5 w-full accent-[var(--primary)] pointer-coarse:h-11"
-      />
-    </label>
-  );
-}
 
 /** The box of one rail number, as that number is typed. */
 function RailValue({
@@ -275,7 +220,16 @@ export function RailsPanel({
         onChoose={chooseRails}
       />
       <CopyRail store={store} units={units} at={at} />
-      <Hardness hard={hard} edit={edit} onSet={setEdgeHard} />
+      <Slider
+        name="Hard edge"
+        value={Math.round(100 * hard)}
+        max={100}
+        step={1}
+        said={hard === 0 ? 'None' : `${Math.round(100 * hard)}%`}
+        spoken={hard === 0 ? 'None' : `${Math.round(100 * hard)} per cent`}
+        edit={edit}
+        onSet={(percent) => setEdgeHard(percent / 100)}
+      />
       {hard > 0 && (
         <>
           <Length

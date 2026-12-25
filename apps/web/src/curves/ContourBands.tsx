@@ -4,9 +4,10 @@
  * that one that fades out is seen to, and one that runs off the tail too. A vee has its keel as a line.
  */
 import type { Contour, CurvesBoard } from '@openshaper/board2/core';
-import { contoursIn } from '@openshaper/store/curves';
+import type { ChannelSet } from '@openshaper/board2/core/channels';
+import { contoursIn, readSet } from '@openshaper/store/curves';
 import type { Paper } from './CutPlan';
-import { outlineOf } from './engine';
+import { outlineOf, READER } from './engine';
 
 const STRENGTH = { chosen: 0.6, other: 0.28 } as const;
 
@@ -37,6 +38,8 @@ export function stretchOf(rail: RailLine, from: number, to: number): RailLine {
 
 /** Where a contour is across the board, as shares of its half width, the left side's plus. */
 export function bandsOf(c: Contour): readonly (readonly [number, number])[] {
+  // channels are lines, not a stretch of the bottom
+  if (c.kind === 'channels') return [];
   if (c.kind === 'double')
     return [
       [c.from, c.to],
@@ -44,6 +47,26 @@ export function bandsOf(c: Contour): readonly (readonly [number, number])[] {
     ];
   const out = c.kind === 'concave' ? Math.min(1, c.out) : 1;
   return [[-out, out]];
+}
+
+/**
+ * The edges of a set of channels on its own side, or on both: straight lines in plan from where it starts to its other
+ * end, each as its two points `[x, out]` in cm, `out` to the left.
+ */
+export function channelLines(
+  board: CurvesBoard,
+  set: ChannelSet,
+): readonly (readonly (readonly [x: number, out: number])[])[] {
+  const { lines } = readSet(board, set, READER);
+  if (!lines) return [];
+  const sides = set.side ? [set.side === 'left' ? 1 : -1] : [1, -1];
+  return lines.lines
+    .filter((line) => line.lip)
+    .flatMap((line) =>
+      sides.map((side) =>
+        [lines.end ?? 0, lines.start].map((x) => [x, side * READER.outAt(line, x)] as const),
+      ),
+    );
 }
 
 export function ContourBands({
@@ -99,6 +122,15 @@ export function ContourBands({
             />
           ))}
         </linearGradient>
+        {c.kind === 'channels' &&
+          channelLines(board, c).map((line, k) => (
+            <path
+              key={k}
+              d={`M${line.map(([x, out]) => paper.at(x, out).join(' ')).join('L')}`}
+              stroke={`url(#${id}-${i})`}
+              strokeWidth={i === chosen ? 1.5 : 1}
+            />
+          ))}
         {bandsOf(c).map(([a, b]) => (
           <path
             key={a}

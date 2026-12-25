@@ -3,6 +3,7 @@
  * Edits of the board of curves (`CurvesBoard`), as pure functions: a board in, a board out, the same object where
  * nothing changes. What a curve is between its points is the engine's to say, so whoever edits hands its reader in.
  */
+import type { ChannelLine, Channels, ChannelSet } from '@openshaper/board2/core/channels';
 import type { CurvePoint, CurvePoints, CurvesBoard, OutlineCurve } from '@openshaper/board2/core';
 import type { OutlineReader } from '@openshaper/board2/core/outline-reader';
 import { findValue, FOUND } from './find';
@@ -18,6 +19,20 @@ export interface CurveReader {
   readonly lowest: (points: CurvePoints, length: number) => CurvePoint;
   /** How far a board's contours lift its bottom off the rocker on the stringer, cm, at a place along it, 0 to 1. */
   readonly lift: (board: CurvesBoard) => (at: number) => number;
+  /** The width that the lines of the bottom and of channels are shares of, `x` cm from the tail. */
+  readonly width: (outline: OutlineCurve, length: number) => (x: number) => number;
+  /** One side of a set of channels in plan: `channelsOf`, which refuses one whose widths do not do. */
+  readonly channels: (set: ChannelSet, outline: OutlineCurve, length: number) => Channels;
+  /** A line of those `x` cm from the tail: how far out from the stringer. */
+  readonly outAt: (line: ChannelLine, x: number) => number;
+  /** What a set of channels keeps to: the most to a side, and the least of its widths, cm, and of a wall. */
+  readonly channelLimits: {
+    readonly each: number;
+    readonly stringer: number;
+    readonly wide: number;
+    readonly flat: number;
+    readonly face: number;
+  };
   /** The outline of a board of this length. */
   readonly outline: (outline: OutlineCurve, length: number) => OutlineReader;
 }
