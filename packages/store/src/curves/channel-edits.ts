@@ -315,14 +315,14 @@ export function setChannelFlat(
     const LEAST = r.channelLimits;
     const W = widthOf(board, set, r);
     const span = (front[1] - front[0]) * W;
-    let land = 0;
-    if (cm >= LEAST.flat / 2) {
-      // the most that leaves the channels wide enough at the narrower end
-      const narrow = Math.min(span, (back[1] - back[0]) * W);
-      const most = (narrow / LEAST.wide - each) / (each - 1);
-      const flat = hold(cm, { min: LEAST.flat, max: span / (each - 1) / 2 });
-      land = Math.max(0, Math.min(most, (flat * each) / (span - flat * (each - 1))));
-    }
-    return land === set.land ? set : spread(set, each, land, W, LEAST);
+    if (cm < LEAST.flat / 2) return set.land === 0 ? set : { ...set, land: 0 };
+    // every channel and flat stays wide enough at the narrower end; where no flat does that, nothing changes
+    const narrow = Math.min(span, (back[1] - back[0]) * W);
+    const most = (narrow / LEAST.wide - each) / (each - 1);
+    const low = (LEAST.flat * each) / (narrow - LEAST.flat * (each - 1));
+    if (!(low > 0 && low <= most)) return set;
+    const flat = Math.min(cm, span / (each - 1) / 2);
+    const land = hold((flat * each) / (span - flat * (each - 1)), { min: low, max: most });
+    return land === set.land ? set : { ...set, land };
   });
 }

@@ -94,8 +94,14 @@ describe('a set under a hand', () => {
     const none = setChannelFlat(four, at(four), 0, reader);
     expect(set(none).land).toBe(0);
     expect(set(none).front).toEqual(set(four).front);
-    for (const cm of [0.05, 0.2, 1.5, 99])
-      expect(() => engine(setChannelFlat(four, at(four), cm, reader))).not.toThrow();
+    for (const cm of [0.05, 0.2, 1.5, 99]) {
+      const next = setChannelFlat(four, at(four), cm, reader);
+      expect(() => engine(next)).not.toThrow();
+      expect([set(next).front, set(next).back]).toEqual([set(four).front, set(four).back]);
+    }
+    // lines pulled together leave no room for a flat: they stay, and so does the set
+    const tight = moveChannelPoint(none, at(none), 'front', 'outer', 0, reader);
+    expect(setChannelFlat(tight, at(tight), 0.2, reader)).toBe(tight);
     const flat = setChannelProfile(
       setChannelWall(four, at(four), 0.8, reader),
       at(four),

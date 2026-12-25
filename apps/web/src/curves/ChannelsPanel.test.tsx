@@ -75,9 +75,25 @@ describe('the channels of the bottom panel', () => {
     const was = outer();
     const point = screen.getByTestId('channel-front-outer');
     fireEvent.keyDown(point, { key: 'ArrowLeft' });
+    fireEvent.keyUp(point, { key: 'ArrowLeft' });
     expect(outer()).toBeGreaterThan(was);
     fireEvent.keyDown(point, { key: 'ArrowRight' });
+    fireEvent.keyUp(point, { key: 'ArrowRight' });
     expect(outer()).toBeCloseTo(was, 9);
+    // a pointer takes the point it is nearest to, and pulls it across
+    const plan = screen.getByTestId('cut-plan');
+    plan.setPointerCapture = () => undefined;
+    const { places } = set(store);
+    const steps = store.getState().past.length;
+    const x = parseFloat(point.style.left);
+    const clientY = parseFloat(point.style.top);
+    const by = { pointerId: 1, isPrimary: true, button: 0, pointerType: 'mouse' };
+    fireEvent.pointerDown(plan, { ...by, clientX: x, clientY });
+    fireEvent.pointerMove(plan, { ...by, clientX: x - 6, clientY });
+    fireEvent.pointerUp(plan, { ...by, clientX: x - 6, clientY });
+    expect(outer()).toBeGreaterThan(was + 0.5);
+    expect(set(store).places).toEqual(places);
+    expect(store.getState().past).toHaveLength(steps + 1);
     for (const id of ['front-inner', 'back-inner', 'back-outer'])
       expect(screen.getByTestId(`channel-${id}`)).toBeTruthy();
   });
