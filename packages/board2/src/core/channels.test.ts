@@ -48,6 +48,14 @@ describe('a set of channels', () => {
     expect(outAt(lips[5]!, 0)).toBeCloseTo(8, 12);
   });
 
+  it('shares an edge between two channels with no flat between them', () => {
+    const { lines, faces } = channelsOn({ ...wedges, land: 0 });
+    expect(lines.map((q) => q.lip)).toEqual([true, false, true, false, true, false, true]);
+    expect(faces.map((f) => f.inner)).toEqual([0, 1, 2, 3, 4, 5]);
+    const y = lines.filter((q) => q.lip).map((q) => outAt(q, 20));
+    for (const i of [1, 2]) expect(y[i + 1]! - y[i]!).toBeCloseTo(y[1]! - y[0]!, 12);
+  });
+
   it.each([
     ['a wedge', { profile: 'wedge' }, 1 / 2],
     ['an arc', { profile: 'round' }, 2 / 3],
@@ -88,7 +96,7 @@ describe('a set of channels', () => {
         [0.2, 0.6],
         [1, 0.4],
       ] as const;
-      const { lines, faces } = channelsOn({ ...wedges, profile, depth });
+      const { lines, faces, deepest } = channelsOn({ ...wedges, profile, depth });
       const h = 1e-5;
       for (const x of [5, 25, 45, 60])
         faces.forEach(({ inner, depth, channel }, i) => {
@@ -99,6 +107,7 @@ describe('a set of channels', () => {
           ] as const) {
             const there = beside?.channel === channel ? read(beside.depth, x, y)[0]! : 0;
             expect(read(depth, x, y)[0]! - (line.lip ? 0 : there)).toBeCloseTo(0, 12);
+            if (!line.lip) expect(read(deepest, x, NaN)[0]! - there).toBeCloseTo(0, 12);
           }
           const y = 0.3 * a + 0.7 * b;
           const [, along, across] = read(depth, x, y);

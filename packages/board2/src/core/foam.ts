@@ -5,7 +5,7 @@ import type { CurvesDraft } from './build';
 import { contoursOf } from './heights';
 import { placeOf, Refused } from './refuse';
 
-/** How much is left at a place, cm: x from the tail, y out from the stringer. */
+/** How much is left at a place, cm: x from the tail, y out from the stringer, less than 0 on the right. */
 export interface Foam {
   readonly left: number;
   readonly x: number;
@@ -34,10 +34,11 @@ export function foamOf({
   const [top, foot, width, gone] = [read(), read(), read(), read()];
   let all: Foam | null = null;
   let inside: Foam | null = null;
-  for (const { surface } of [parts.deck, parts.bottom])
+  for (const { surface, right } of [parts.deck, parts.bottom]) {
+    // on equal sides one half: the other is its mirror
+    const last = right ? surface.v.count - 1 : (surface.v.count - 1) / 2;
     for (let i = 0; i < surface.u.count; i++)
-      // one half: the other is its mirror
-      for (let j = 0; j <= (surface.v.count - 1) / 2; j++) {
+      for (let j = 0; j <= last; j++) {
         const o = 4 * (i * surface.v.count + j);
         const [x, y] = [surface.cw[o]!, surface.cw[o + 1]!];
         shape.heights.deck(x, y, top);
@@ -46,15 +47,16 @@ export function foamOf({
         if (!(left > 0))
           throw new Refused(
             'heights',
-            `The deck meets the bottom ${placeOf(x)}, ${y.toFixed(1)} cm out from the stringer. Make the board thicker there, the deck flatter, or a contour of the bottom shallower.`,
+            `The deck meets the bottom ${placeOf(x)}, ${Math.abs(y).toFixed(1)} cm out from the stringer. Make the board thicker there, the deck flatter, or a contour of the bottom shallower.`,
             x,
           );
         shape.width(x, width);
-        const share = y / width[0]!;
-        taken(x, share, gone);
+        const share = Math.abs(y) / width[0]!;
+        taken(x, y / width[0]!, gone);
         if (!(gone[0]! > cut)) continue;
         if (!all || left < all.left) all = { left, x, y };
         if (share <= most && (!inside || left < inside.left)) inside = { left, x, y };
       }
+  }
   return all && { all, inside };
 }

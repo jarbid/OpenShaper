@@ -15,10 +15,12 @@ import {
   type ComponentRef,
   type ReactNode,
   type Ref,
+  type RefObject,
 } from 'react';
 import { CurvatureSurface } from './CurvatureSurface';
 import { isExactAnalysis } from './analysis-modes';
 import { FinBodies, type FinShape } from './FinBodies';
+import type { SurfaceHandle } from './handles';
 import {
   BACKGROUND,
   Lights,
@@ -31,6 +33,7 @@ import type { PatchPick, PatchSelection, RailZones } from './patches';
 import { BakedContactShadow, ShadowRefresh, contactShadowSize } from './ShadowTools';
 import { RigExposure, StudioDirectLights, StudioEnvironment } from './StudioLights';
 import { backdropCss, STUDIO_RIGS } from './studio-presets';
+import { HandleDots, HandleTouch, type Projection, type Pull } from './SurfaceHandles';
 import { SurfaceMaterial } from './SurfaceMaterial';
 import type { BoardSurface, SurfaceAnalysis } from './surface';
 import { surfaceGeometry } from './surface-geometry';
@@ -46,6 +49,8 @@ import {
 import { CUBE_MARGIN, ViewCube } from './ViewCube';
 
 export type { BoardSide } from './view-directions';
+export type { Outward, SurfaceHandle } from './handles';
+export type { Pull } from './SurfaceHandles';
 
 /** What the app can ask of the view. */
 export interface SurfaceViewHandle {
@@ -80,10 +85,14 @@ export interface SurfaceViewProps {
   fins?: readonly FinShape[] | null;
   finColor?: string | undefined;
   onFinPick?: (fin: number) => void;
+  /** Dots on the board that are pulled along its lines, and the pull of one. */
+  handles?: readonly SurfaceHandle[];
+  onGrab?: ((id: string) => Pull) | undefined;
   ref?: Ref<SurfaceViewHandle>;
 }
 
 const NO_ZONES: RailZones = { plus: [], minus: [] };
+const NO_HANDLES: readonly SurfaceHandle[] = [];
 const MARK_COLOR = '#F97316';
 /** The mark is not there to be tapped: it takes no ray. */
 const noRaycast = (): void => undefined;
@@ -220,7 +229,15 @@ function Surface({
   fins,
   finColor,
   onFinPick,
-}: Omit<SurfaceViewProps, 'surface' | 'box' | 'ref'> & { surface: BoardSurface }) {
+  handles,
+  projection,
+  report,
+}: Omit<SurfaceViewProps, 'surface' | 'box' | 'ref' | 'handles' | 'onGrab'> & {
+  surface: BoardSurface;
+  handles: readonly SurfaceHandle[];
+  projection: RefObject<Projection | null>;
+  report: RefObject<HTMLDivElement | null>;
+}) {
   const geometry = useMemo(() => surfaceGeometry(surface.mesh, surface.patch), [surface]);
   useEffect(() => () => geometry.dispose(), [geometry]);
   const painted = useScreenSpaceMaterial(
@@ -260,50 +277,83 @@ function Surface({
           <FinBodies fins={fins} color={finColor} onPick={onFinPick} ignoreCorner={CUBE_CORNER} />
         )}
       </group>
+      <HandleDots
+        handles={handles}
+        centre={surface.centre}
+        projection={projection}
+        report={report}
+      />
     </>
   );
 }
 
-export function SurfaceView({ surface, box, lighting, ref, ...look }: SurfaceViewProps) {
+export function SurfaceView({
+  surface,
+  box,
+  lighting,
+  ref,
+  handles = NO_HANDLES,
+  onGrab,
+  ...look
+}: SurfaceViewProps) {
+  const projection = useRef<Projection | null>(null);
+  const host = useRef<HTMLDivElement>(null);
   // read once: the camera is the person's from then on
   const start = useRef(box.x);
   // a finish is shown in the studio; the looks that are read, in the plain room they were made for
   const studio = look.analysis === 'none';
   return (
-    <Canvas
-      // a frame is drawn when something changed, not sixty times a second
-      frameloop="demand"
-      dpr={[1, 2]}
-      orthographic
-      // the studio's key light casts shadows, drawn when `ShadowRefresh` asks and not on every turn of the view
-      shadows="percentage"
-      onCreated={({ gl }) => {
-        gl.shadowMap.autoUpdate = false;
-      }}
-      // in the studio the backdrop is plain CSS behind a clear canvas
-      style={studio ? { background: backdropCss(lighting) } : {}}
-      camera={{
-        position: defaultCameraPosition(STAND_OFF * start.current, 'threeQuarter'),
-        up: [0, 0, 1],
-        near: 1,
-        far: 50 * start.current,
-      }}
+    <HandleTouch
+      handles={handles}
+      onGrab={onGrab}
+      projection={projection}
+      corner={CUBE_CORNER}
+      host={host}
     >
-      {studio ? (
-        <>
-          <RigExposure preset={lighting} />
-          <StudioEnvironment preset={lighting} />
-          <StudioDirectLights preset={lighting} span={box.x} />
-        </>
-      ) : (
-        <>
-          <color attach="background" args={[BACKGROUND[lighting]]} />
-          <Lights preset={lighting} span={box.x} />
-        </>
-      )}
-      {surface && <Surface surface={surface} lighting={lighting} {...look} />}
-      <Camera box={box} handle={ref} />
-    </Canvas>
+      <Canvas
+        // a frame is drawn when something changed, not sixty times a second
+        frameloop="demand"
+        dpr={[1, 2]}
+        orthographic
+        // the studio's key light casts shadows, drawn when `ShadowRefresh` asks and not on every turn of the view
+        shadows="percentage"
+        onCreated={({ gl }) => {
+          gl.shadowMap.autoUpdate = false;
+        }}
+        // in the studio the backdrop is plain CSS behind a clear canvas
+        style={studio ? { background: backdropCss(lighting) } : {}}
+        camera={{
+          position: defaultCameraPosition(STAND_OFF * start.current, 'threeQuarter'),
+          up: [0, 0, 1],
+          near: 1,
+          far: 50 * start.current,
+        }}
+      >
+        {studio ? (
+          <>
+            <RigExposure preset={lighting} />
+            <StudioEnvironment preset={lighting} />
+            <StudioDirectLights preset={lighting} span={box.x} />
+          </>
+        ) : (
+          <>
+            <color attach="background" args={[BACKGROUND[lighting]]} />
+            <Lights preset={lighting} span={box.x} />
+          </>
+        )}
+        {surface && (
+          <Surface
+            surface={surface}
+            lighting={lighting}
+            handles={handles}
+            projection={projection}
+            report={host}
+            {...look}
+          />
+        )}
+        <Camera box={box} handle={ref} />
+      </Canvas>
+    </HandleTouch>
   );
 }
 

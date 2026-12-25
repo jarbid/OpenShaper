@@ -9,19 +9,27 @@ import type { NurbsSurface } from '@openshaper/geom';
 import { describe, expect, it } from 'vitest';
 import { CLEAN_BUDGET, CURVES_BUDGET } from '../clean/budget';
 import type { PanelOnRing } from '../clean/finish';
-import { seamSamples } from '../clean/seam';
+import { footOf, seamSamples } from '../clean/seam';
 import { shapeOf } from './build';
 import type { HeightAt } from './heights';
 import { jointsOf, shareAt } from './knots';
 import { choosePanel, panelOn } from './panel';
-import { chooseRing, ringOn } from './ring';
-import { plank, plate, roundTail, shortboard, swallow, winger } from './test-support/boards';
+import { chooseRing, ringOn, ringsOn } from './ring';
+import {
+  lopsided,
+  plank,
+  plate,
+  roundTail,
+  shortboard,
+  swallow,
+  winger,
+} from './test-support/boards';
 import type { CurvesBoard } from './types';
 
 const PANELS = ['deck', 'bottom'] as const;
 const SCRATCH = createScratch({ maxDegree: 3, maxDerivs: 1 });
 
-/** How far a panel is from the exact heights, square to itself, over an even grid of its plus half, cm: where `at` says. */
+/** How far a panel is from the exact heights, square to itself, over an even grid of what is not its mirror, cm: where `at` says. */
 function off(p: PanelOnRing, height: HeightAt, at: (x: number) => boolean = () => true): number {
   const n = 160;
   const d = new Float64Array(9);
@@ -29,7 +37,7 @@ function off(p: PanelOnRing, height: HeightAt, at: (x: number) => boolean = () =
   const [a, b] = p.surface.u.domain;
   let worst = 0;
   for (let i = 0; i <= n; i++)
-    for (let j = 0; j <= 24; j++) {
+    for (let j = 0; j <= (p.right ? 48 : 24); j++) {
       surfaceEvalInto(p.surface, a + ((b - a) * i) / n, j / 48, 1, d, 0, SCRATCH);
       if (!at(d[0]!)) continue;
       const nx = d[4]! * d[8]! - d[5]! * d[7]!;
@@ -179,5 +187,70 @@ describe('the deck and the bottom', () => {
     expect(miss[1]! / miss[2]!).toBeGreaterThan(14);
     const all = panels.map((p) => off(p, heights.deck));
     expect(all[1]! / all[2]!).toBeGreaterThan(8);
+  });
+});
+
+describe('the deck and the bottom between two different halves', () => {
+  /** Both of the plate, the rings having `m` spans to every 18 degrees. */
+  const between = (m: number, { halves, heights } = lopsided()) => {
+    const even = (n: number): number[] => Array.from({ length: n - 1 }, (_, i) => (i + 1) / n);
+    const rings = ringsOn([even(11 * m), even(9 * m)], ...halves);
+    const [length, other] = halves.map((h) => h.plan.length) as [number, number];
+    const added = { along: [], across: [] };
+    const right = { band: rings[1], length: other };
+    const panels = PANELS.map((which) =>
+      panelOn(rings[0], which, heights[which], length, added, right),
+    );
+    return { rings, panels, heights };
+  };
+  const joins = ({ rings, panels }: ReturnType<typeof between>): number[] =>
+    panels.flatMap((p) =>
+      rings.flatMap((ring, k) => seamSamples(ring, p, k === 1).map((q) => q.degrees)),
+    );
+
+  it('have both rings’ own edges', () => {
+    const { rings, panels } = between(2);
+    for (const p of panels)
+      for (const [k, ring] of rings.entries())
+        for (let i = 0; i <= 400; i++) {
+          const on = surfacePoint(p.surface, ...footOf(p, i / 400, k === 1));
+          const edge = edgePoint(ring, p.vFoot, i / 400, k === 1 ? -1 : 1);
+          expect(apart(on, edge)).toBeLessThan(1e-11);
+        }
+  });
+
+  it('are a plane to rounding, tilted along the board and across it', () => {
+    const tilted = between(
+      2,
+      lopsided({
+        deck: (x, y, out) => out.set([6 + 0.02 * x + 0.05 * y, 0.02, 0.05]),
+        bottom: (x, y, out) => out.set([1 + 0.015 * x - 0.03 * y, 0.015, -0.03]),
+      }),
+    );
+    tilted.panels.forEach((p, k) => expect(off(p, tilted.heights[PANELS[k]!])).toBeLessThan(1e-10));
+    expect(Math.max(...joins(tilted))).toBeLessThan(1e-5);
+  });
+
+  it('close in on a plate turned about a middle beside the stringer sixteen times faster each time', () => {
+    const finer = [2, 4, 8].map((m) => between(m));
+    const miss = finer.map(({ panels, heights }) => off(panels[0]!, heights.deck));
+    expect(miss[0]! / miss[1]!).toBeGreaterThan(14);
+    expect(miss[1]! / miss[2]!).toBeGreaterThan(14);
+    expect(miss[2]!).toBeLessThan(1e-5);
+    expect(Math.max(...joins(finer[2]!))).toBeLessThan(1e-3);
+  });
+
+  it.each(BOARDS)('are the mirrored ones to rounding where the two are alike, on %s', (_, c) => {
+    c.panels.forEach(({ panel, knots }, k) => {
+      const half = { band: c.ring, length: c.plan.length };
+      const added = {
+        along: knots.along.map((q) => shareAt(jointsOf(c.plan), q)),
+        across: [...knots.across, ...knots.across.map((w) => 1 - w)],
+      };
+      const which = PANELS[k]!;
+      const two = panelOn(half.band, which, c.heights[which], half.length, added, half).surface;
+      expect(two.v.count).toBe(panel.surface.v.count);
+      two.cw.forEach((q, i) => expect(Math.abs(q - panel.surface.cw[i]!)).toBeLessThan(1e-10));
+    });
   });
 });
