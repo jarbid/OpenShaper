@@ -13,6 +13,7 @@ import {
   parseS3dx,
   parseSrf,
   readBoardText,
+  readS3dLayers,
   type ImportWarning,
 } from '@openshaper/io';
 import type { OldFileRead } from '../curves/old-files';
@@ -40,9 +41,10 @@ function read(data: ArrayBuffer, kind: string | undefined): Read | null {
     case 's3d':
     case 's3dx': {
       const parse = kind === 's3d' ? parseS3d : parseS3dx;
-      const { board, metadata: m, warnings } = parse(decodeXmlBytes(bytes));
+      const text = decodeXmlBytes(bytes);
+      const { board, metadata: m, warnings } = parse(text);
       const notes = [m?.designer, m?.comments];
-      return { name: m?.model, old: readKernel(board), notes, warnings };
+      return { name: m?.model, old: readKernel(board, readS3dLayers(text)), notes, warnings };
     }
     case 'srf': {
       const { board, model, comments, warnings } = parseSrf(data);
