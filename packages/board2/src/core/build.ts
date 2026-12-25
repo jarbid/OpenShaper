@@ -43,6 +43,7 @@ import { limitOf, roomAt, samplesOf } from './room';
 import type { OutlineSamples } from './room';
 import { ACROSS, railOf, sectionsOf } from './section';
 import type { RailAsked, RailPlace } from './section';
+import { differs } from './sides';
 import type { CurvesBoard } from './types';
 import { checkBoard } from './validate';
 
@@ -282,6 +283,7 @@ function drafted(
   stage: Stage,
 ): { readonly draft: CurvesDraft } & Pick<CurvesReport, 'miss'> {
   stage('checks', () => checkBoard(board));
+  if (differs(board)) throw new Refused('outline', 'Two different sides cannot be drawn yet.');
   const shape = shapeOf(board, last, stage);
   const { plan, samples } = shape;
   const { parts, knots, miss } =

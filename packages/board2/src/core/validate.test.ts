@@ -11,6 +11,7 @@ import type {
   HardEdge,
   NotchEdge,
   OutlinePoint,
+  Side,
 } from './types';
 import { checkBoard } from './validate';
 
@@ -78,6 +79,20 @@ const fins = (centre: Partial<Fin>): CurvesBoard => ({
 const notched = (edge: Partial<NotchEdge>, board = swallow): CurvesBoard => ({
   ...board,
   notch: { reach: [1, 2], hardness: 0.41, line: 0, upright: 0.15, ...edge },
+});
+
+/** The board with its right side's own outline: the left's, and these points changed. */
+const beside = (o: Record<number, Partial<OutlinePoint>>, board = shortboard): CurvesBoard => {
+  const { points, parts } = board.outline;
+  return {
+    ...board,
+    right: { outline: { parts, points: points.map((p, i) => ({ ...p, ...o[i] })) } },
+  };
+};
+/** The board with each of its hard edges on one side. */
+const sided = (board: CurvesBoard, ...sides: readonly Side[]): CurvesBoard => ({
+  ...board,
+  edges: board.edges.map((e, i) => ({ ...e, side: sides[i]! })),
 });
 
 /** What is wrong, the board, what kind of refusal it is, words its message has, and where it points, cm. */
@@ -260,6 +275,32 @@ const BROKEN: [string, CurvesBoard, CurvesRefusal, string, number?][] = [
   ["a notch's edge on a round tail", notched({}, roundTail), 'notch', 'has no notch'],
   ["a notch's edge of no width", notched({ reach: [0, 2] }), 'notch', 'width at the tips must be'],
   ["a notch's edge with a number missing", notched({ line: NaN }), 'notch', 'deck line must be'],
+  [
+    'two sides that end apart',
+    beside({ 0: { at: 0.01 } }),
+    'outline',
+    'on the stringer at the tail',
+    0,
+  ],
+  [
+    'a corner on the right',
+    beside({ 1: { corner: 0 } }),
+    'outline',
+    'On the right side, the corner 0.0',
+  ],
+  [
+    'a rail on the left',
+    { ...rail({ hardness: flat(1.2) }), right: { rail: shortboard.rail } },
+    'rail',
+    "On the left side, the rail's hardness runs over 0.95",
+  ],
+  [
+    'two edges over each other on the right',
+    sided(edges([0, 0, 30, 45], [40, 50, 60, 70]), 'right', 'right'),
+    'edges',
+    "The right side's hard edge at the bottom lies over another one 40.0 cm",
+    40,
+  ],
   ['a corner too sharp for its rail', at(1, { corner: 0.1 }), 'folded', 'deck folds over itself'],
   ['a nose too sharp for its rail', at(7, { corner: 0.1 }), 'folded', 'to a point at the nose'],
 ];
@@ -291,6 +332,23 @@ it('good boards pass, with and without contours, hard edges, fins and a notch’
     notched({ reach: [54, 54], hardness: 0.95, line: 0, upright: 0.02 }),
   ])
     expect(buildCurves(board).ok).toBe(true);
+});
+
+it('two sides may differ in their outline, rail, hard edges and fins', () => {
+  const [middle] = swallow.outline.points;
+  for (const board of [
+    beside({ 3: { out: 25 } }),
+    // half a round tail beside half a swallow with an edge of its own: only the swallow reaches the tail
+    {
+      ...notched({}),
+      outline: { ...roundTail.outline, points: [middle!, ...roundTail.outline.points.slice(2)] },
+      right: { outline: swallow.outline },
+    },
+    sided(edges([0, 0, 30, 45], [40, 50, 60, 70]), 'left', 'right'),
+    { ...shortboard, right: { rail: { ...shortboard.rail, band: flat(4) } } },
+    fins({ where: 'left', inset: 3 }),
+  ])
+    expect(() => checkBoard(board)).not.toThrow();
 });
 
 it('a value resting on its limit passes, though shares of a length round', () => {

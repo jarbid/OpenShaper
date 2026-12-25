@@ -4,6 +4,7 @@ import { cutClean } from '../clean';
 import { STARTERS } from '../starters';
 import { buildCurves, draftCurves } from './build';
 import type { CurvesDraft } from './build';
+import { planFins } from './fin-plan';
 import { standFins, type FinBody, type StandingFin } from './fins';
 import type { CurvePoints, CurvesBoard, Fin, FinSet } from './types';
 
@@ -185,6 +186,31 @@ describe('standFins', () => {
     expect(said({ ...shortboard, contours, fins: near })).toEqual([
       'The side fins: their boxes are deeper than the board is thick there.',
     ]);
+  });
+
+  it('stands a fin alone on its side, named and checked by itself', () => {
+    const at = 28 / shortboard.length;
+    const pair = side(at);
+    const both = standFins(drawn({ ...shortboard, fins: set(pair) }));
+    const alone = standFins(
+      drawn({ ...shortboard, fins: set({ ...pair, where: 'left' }, { ...pair, where: 'right' }) }),
+    );
+    expect(alone.fins).toEqual(both.fins.map((f, fin) => ({ ...f, fin })));
+    // one more on the right only, behind the pair: there it is a quad's rear with the shallow box
+    const rear = side(16 / shortboard.length, 0.2, { where: 'right' });
+    const { fins, warnings } = standFins(drawn({ ...shortboard, fins: set(pair, rear) }));
+    expect(fins.map((f) => f.name)).toEqual(['side left fin', 'front right fin', 'rear right fin']);
+    expect(fins.map((f) => f.pockets[0]!.depth < 1.5)).toEqual([false, false, true]);
+    expect(warnings).toEqual([
+      { fin: 1, text: 'The rear right fin: its base hangs over the rail.' },
+    ]);
+  });
+
+  it('is measured in from the outline of its own side', () => {
+    const plans = planFins(set(side(0.2), centre(0.1)), 180, (_, which) =>
+      which === 'left' ? 20 : 17,
+    );
+    expect(plans.map((p) => p.back[1])).toEqual([16.8, -13.8, 0]);
   });
 
   it('has no fins where the board has none', () => {

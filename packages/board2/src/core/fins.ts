@@ -263,7 +263,7 @@ export function standFins(c: CurvesDraft): Standing {
   const bodies = new Map<number, FinBody>();
   const fins = plans.map((plan): StandingFin => {
     const f = set.fins[plan.fin]!;
-    // both sides of a pair stand on a bottom that is the same on both
+    // the two sides stand on a bottom that is the same on both
     const mirror = plan.side === -1;
     const left: FinPlan = mirror
       ? {
@@ -273,8 +273,8 @@ export function standFins(c: CurvesDraft): Standing {
           boxes: plan.boxes.map((b) => ({ ...b, y: -b.y })),
         }
       : plan;
-    const one = f.where === 'centre';
-    const who = one ? 'centre fin' : plan.name.replace(/ (left|right)/, '') + 's';
+    const one = f.where !== 'pair';
+    const who = one ? plan.name : plan.name.replace(/ (left|right)/, '') + 's';
     // one thing to say of a fin: its box goes where its base goes
     const warn = (text: string): void => {
       if (!warnings.has(plan.fin))
@@ -289,7 +289,7 @@ export function standFins(c: CurvesDraft): Standing {
         what === 'base' ? (one ? 'base hangs' : 'bases hang') : one ? 'box hangs' : 'boxes hang';
       warn(`${hangs} over ${where(x, Math.abs(y))}`);
     };
-    if (!mirror) {
+    if (!mirror || one) {
       const [[bx, by], [fx, fy]] = [left.back, left.front];
       for (const s of [0, 0.5, 1]) check('base', bx + s * (fx - bx), by + s * (fy - by));
       for (const box of left.boxes)

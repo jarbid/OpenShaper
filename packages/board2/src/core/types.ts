@@ -14,6 +14,9 @@ export type CurvePoint = readonly [at: number, value: number];
 /** A curve along the board: the smooth curve through these points, from the tail (0) to the nose (1). */
 export type CurvePoints = readonly CurvePoint[];
 
+/** Left and right as you stand on the board and look to the nose: y > 0 is left. */
+export type Side = 'left' | 'right';
+
 /** What a smooth piece of the outline is to a shaper: the rail, or the edge of a cut tail or nose. */
 export type OutlinePart = 'tail' | 'rail' | 'nose';
 
@@ -74,6 +77,8 @@ export interface HardEdge {
   readonly places: Places;
   /** Its last two places go along with the front fins, until a hand moves one of them. The editor keeps it, not the engine. */
   readonly follows?: 'fins';
+  /** Without it the edge is on both sides. */
+  readonly side?: Side;
 }
 
 /** The edge of a cut into the tail. The deck runs down into it, and the bottom keeps a crisp corner. */
@@ -106,6 +111,8 @@ export type Contour = {
       /** between these shares of it. */
       readonly from: number;
       readonly to: number;
+      /** The one hollow alone. Without it there is one on each side. */
+      readonly side?: Side;
     }
   | {
       /** The bottom rises to both rails */
@@ -117,8 +124,8 @@ export type Contour = {
 
 /** A fin under the board, or a pair of them. Its angles are in degrees. */
 export interface Fin {
-  /** On the stringer, or one on each side of it, mirrored. */
-  readonly where: 'centre' | 'pair';
+  /** On the stringer, one on each side of it, mirrored, or alone on one side. */
+  readonly where: 'centre' | 'pair' | Side;
   /** The back of its base. */
   readonly at: number;
   /** How far in from the outline that is; 0 on the stringer. */
@@ -142,6 +149,13 @@ export interface FinSet {
   readonly fins: readonly Fin[];
 }
 
+/** What the right side has of its own. What is not here is the left side's, mirrored (docs/design/core-two-sides.md). */
+export interface OtherSide {
+  /** From the same point on the stringer to the same point as the left side's. */
+  readonly outline?: OutlineCurve;
+  readonly rail?: RailCurves;
+}
+
 export interface CurvesBoard {
   readonly model: 'curves';
   readonly length: number;
@@ -159,4 +173,6 @@ export interface CurvesBoard {
   readonly notch?: NotchEdge;
   /** Without it the board has no fins and no boxes. The surface does not know of them. */
   readonly fins?: FinSet;
+  /** Without it both sides have the one outline and the one rail. */
+  readonly right?: OtherSide;
 }

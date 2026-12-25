@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { describe, expect, it } from 'vitest';
-import { planOf } from './outline';
-import { limitOf, narrowed, roomAt, samplesOf } from './room';
+import { planOf, plansOf } from './outline';
+import { limitOf, limitsOf, narrowed, roomAt, samplesOf } from './room';
 import type { OutlineSamples } from './room';
 import { roundTail, shortboard, swallow, winger } from './test-support/boards';
 
@@ -33,19 +33,22 @@ const ellipse = (a: number, b: number, n: number): OutlineSamples =>
     return [100 + a * c, b * s, -a * s, b * c, (a * b) / Math.hypot(a * s, b * c) ** 3];
   });
 
-/** The room by its definition, sample against sample. */
-function byDefinition(o: OutlineSamples): number[] {
+/** The room by its definition, sample against sample. `other`: the other half. */
+function byDefinition(o: OutlineSamples, other = o): number[] {
   // a sample itself, and its double where two segments meet
   const own = 1e-12;
   return Array.from(o.x, (px, i) => {
     let r = o.k[i]! > 0 ? Math.min(1000, 1 / o.k[i]!) : 1000;
-    for (let j = 0; j < o.x.length; j++)
-      for (const m of [1, -1]) {
-        const [dx, dy] = [o.x[j]! - px, m * o.y[j]! - o.y[i]!];
+    for (const [half, m] of [
+      [o, 1],
+      [other, -1],
+    ] as const)
+      half.x.forEach((x, j) => {
+        const [dx, dy] = [x - px, m * half.y[j]! - o.y[i]!];
         const inward = dx * o.nx[i]! + dy * o.ny[i]!;
         const d2 = dx * dx + dy * dy;
         if (inward > 0 && d2 > own) r = Math.min(r, d2 / (2 * inward));
-      }
+      });
     return r;
   });
 }
@@ -179,5 +182,103 @@ describe('the room a rail is held to', () => {
     expect(narrowed(3, 24)).toBeCloseTo(3, 3);
     expect(narrowed(6, 1)).toBeLessThan(0.72);
     expect(narrowed(6, 1)).toBeGreaterThan(0.7199);
+  });
+});
+
+describe('the room of two different sides', () => {
+  /** Half a swallow, and beside it a round tail that ends where the swallow is cut deepest. */
+  const plans = plansOf(
+    [
+      {
+        points: [
+          { at: 0.05, out: 0, corner: 1.2 },
+          { at: 0, out: 9, corner: 0.9 },
+          { at: 0.15, out: 18 },
+          { at: 0.5, out: 24 },
+          { at: 0.85, out: 15 },
+          { at: 1, out: 0, corner: 2.5 },
+        ],
+        parts: ['tail', 'rail'],
+      },
+      {
+        points: [
+          { at: 0.05, out: 0, corner: 1.2 },
+          { at: 0.08, out: 8 },
+          { at: 0.2, out: 17 },
+          { at: 0.5, out: 22.5 },
+          { at: 0.85, out: 16 },
+          { at: 1, out: 0, corner: 2.5 },
+        ],
+        parts: ['rail'],
+      },
+    ],
+    180,
+  );
+  const [left, right] = plans.map((plan) => samplesOf(plan)) as [OutlineSamples, OutlineSamples];
+  const [L, R] = plans.map((plan) => plan.length) as [number, number];
+
+  it("is a slanted ellipse's largest circle at every place", () => {
+    // as above, but the stringer runs at an angle through it, so that neither half has its own mirror in the other
+    const [a, b, n, from] = [95, 26, 1000, 20];
+    const start = (-from * Math.PI) / n;
+    const turn = Math.atan(-(b / a) * Math.tan(start));
+    const [sin, cos] = [Math.sin(turn), Math.cos(turn)];
+    const half = (side: 1 | -1): OutlineSamples =>
+      sampled(n, (t) => {
+        const [c, s] = [Math.cos(start + side * t), Math.sin(start + side * t)];
+        const [u, v, du, dv] = [a * c, b * s, -a * s * side, b * c * side];
+        return [
+          100 + u * cos - v * sin,
+          side * (u * sin + v * cos),
+          du * cos - dv * sin,
+          side * (du * sin + dv * cos),
+          (a * b) / Math.hypot(a * s, b * c) ** 3,
+        ];
+      });
+    for (const side of [1, -1] as const)
+      roomAt(half(side), half(side === 1 ? -1 : 1)).forEach((r, i) => {
+        const c = Math.cos(start + (side * Math.PI * i) / n);
+        expect(Math.abs(r - b * Math.sqrt(1 - (1 - (b / a) ** 2) * c * c))).toBeLessThan(1e-9);
+      });
+  });
+
+  it('is what sample against sample says, over both of them', () => {
+    for (const [o, other] of [
+      [left, right],
+      [right, left],
+    ] as const) {
+      const room = roomAt(o, other);
+      byDefinition(o, other).forEach((r, i) =>
+        expect(Math.abs(room[i]! - r)).toBeLessThanOrEqual(1e-11 * r),
+      );
+    }
+  });
+
+  it('goes over the stringer from the one to the other, no faster than anywhere else', () => {
+    const [a, b] = limitsOf(
+      { samples: left, room: roomAt(left, right) },
+      { samples: right, room: roomAt(right, left) },
+    );
+    /** Along the outline from the left over the tail, or over the nose, to the right: 0 on the stringer. */
+    const over =
+      (tail: boolean) =>
+      (t: number): number =>
+        t < 0 ? a(tail ? L + t : -t) : b(tail ? R - t : t);
+    const h = 0.01;
+    for (const at of [over(true), over(false)]) {
+      expect(at(-0)).toBeCloseTo(at(0), 12);
+      for (let t = -3; t <= 3; t += 0.07) {
+        expect(Math.abs(at(t + h) - at(t - h)) / (2 * h)).toBeLessThanOrEqual(0.3 + 1e-6);
+        // no kink on the way: it is an average over a bell curve 0.35 wide
+        expect(Math.abs(at(t + h) - 2 * at(t) + at(t - h)) / (h * h)).toBeLessThan(0.3 / 0.35);
+      }
+    }
+  });
+
+  it('is the room of one where both are the same', () => {
+    const o = samplesOf(SWALLOW);
+    const one = limitOf(o, roomAt(o));
+    for (const limit of limitsOf({ samples: o, room: roomAt(o) }, { samples: o, room: roomAt(o) }))
+      for (let l = 0; l <= SWALLOW.length; l += 0.7) expect(limit(l)).toBe(one(l));
   });
 });
