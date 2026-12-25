@@ -35,7 +35,7 @@ export function stretchOf(rail: RailLine, from: number, to: number): RailLine {
   return [there(from), ...rail.filter((p) => p[0] > from && p[0] < to), there(to)];
 }
 
-/** Where a contour is across the board, as shares of its half width, the right side's plus. */
+/** Where a contour is across the board, as shares of its half width, the left side's plus. */
 export function bandsOf(c: Contour): readonly (readonly [number, number])[] {
   if (c.kind === 'double')
     return [
