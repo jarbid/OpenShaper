@@ -16,7 +16,7 @@ import { THICKNESS_RANGE } from '../rocker-numbers';
 import type { CurveReader } from './edits';
 import { atWidth, boardWidth } from './outline-edits';
 import { LENGTH_RANGE, WIDTH_RANGE } from './outline-numbers';
-import { followFins } from './rail-edits';
+import { followFins } from './edge-edits';
 import { keepCut } from './tail-edits';
 
 export interface Resize {
