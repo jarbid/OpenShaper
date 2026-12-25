@@ -48,3 +48,4 @@ It can be a frozen build of `main`, made with a base path of its own and served 
 ## 5. To decide
 
 - **Licence and wording** (`one-model-plan.md`, decision 3), before step 5.
+- The small choices that were made on the way and that nobody has confirmed: `choices-to-confirm.md`.
