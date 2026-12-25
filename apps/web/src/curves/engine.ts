@@ -6,6 +6,7 @@
  */
 import { alongBoard, rangeOf, readerOf } from '@openshaper/board2/core/curve';
 import { contoursOf, liftOf } from '@openshaper/board2/core/heights';
+import { sideOf } from '@openshaper/board2/core/sides';
 import { readOutline, type OutlineReader } from '@openshaper/board2/core/outline-reader';
 import type { CurvePoints, CurvesBoard, OutlineCurve, Side } from '@openshaper/board2/core';
 import type { CurveReader, ReadCurve } from '@openshaper/store/curves';
@@ -59,6 +60,7 @@ export const READER: CurveReader = {
   },
   lift: liftOf,
   outline,
+  sideOf,
 };
 
 /** The lowest height of a stored curve, wherever along the board it is. */

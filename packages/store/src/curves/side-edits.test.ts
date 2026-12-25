@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-import { differs, type CurvesBoard } from '@openshaper/board2/core';
+import { buildCurves, differs, type CurvesBoard } from '@openshaper/board2/core';
 import { checkBoard } from '@openshaper/board2/core/validate';
 import { STARTERS } from '@openshaper/board2/starters';
 import { describe, expect, it } from 'vitest';
@@ -68,6 +68,23 @@ describe('an edit of one side', () => {
     const { board } = s.getState();
     expect(board.right).toBeUndefined();
     expect(board.edges.every((e) => !('side' in e))).toBe(true);
+  });
+});
+
+describe('half a cut beside half a tail that is not', () => {
+  it('builds, with the arc in its middle no sharper than it can be there', () => {
+    for (const name of ['Shortboard', 'Fish'])
+      for (const id of ['swallow', 'fish'] as const) {
+        const s = open(STARTERS.find((q) => q.name === name)!.board);
+        s.getState().setSide('left');
+        s.getState().chooseTail('round');
+        s.getState().setSide('right');
+        s.getState().chooseTail(id);
+        const { board } = s.getState();
+        expect(board.outline.points[0]!.corner).toBeGreaterThanOrEqual(1.5);
+        const built = buildCurves(board);
+        expect(built.ok ? '' : built.message, `${name} ${id}`).toBe('');
+      }
   });
 });
 

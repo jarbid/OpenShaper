@@ -58,43 +58,74 @@ function withSides(board: CurvesBoard, left: CurvesBoard, right: CurvesBoard): C
 }
 
 /**
- * `other` from the same point on the stringer to the same point as `own`: the two have those in common. A side that is not
- * cut begins where the other's cut is deepest, so it is cut off there: its tail's corner comes forward by as much.
+ * Beside a side that is not cut, the arc in the middle of a cut turns less, and the usual radius is refused: cm, the least a
+ * cut gets there. A fish's width of tail asks for 1.5 before the engine builds it.
  */
-function meeting(other: OutlineCurve, own: CurvesBoard, r: CurveReader): OutlineCurve {
-  const [first, last] = [own.outline.points[0]!, own.outline.points.at(-1)!];
-  let between = other.points.slice(1, -1);
-  if (!isCut({ ...own, outline: other })) {
-    const by = first.at - other.points[0]!.at;
-    const corner = other.parts[0] === 'tail' ? between.find((p) => p.corner !== undefined) : null;
-    let start = first.at;
-    if (corner && by !== 0) {
-      start = corner.at + by;
-      const out = by > 0 ? r.outline(other, own.length).outAt(start) : corner.out;
-      between = [{ ...corner, at: start, out }, ...between.slice(between.indexOf(corner) + 1)];
-      between = between.filter((p, k) => k === 0 || p.at > start);
-    } else between = between.filter((p) => p.at > start);
+const RADIUS_BESIDE_UNCUT = 1.5;
+
+/** A tail with its tips behind the point on the stringer where the outline begins: a swallow, a fish, a bat. */
+const inward = ({ points }: OutlineCurve): boolean => points.some((p) => p.at < points[0]!.at);
+
+/**
+ * A side that is not cut, begun at the share `start` of the length: beside a cut side it begins where that is cut deepest,
+ * and is cut off there, its tail's corner coming forward by as much.
+ */
+function begun(outline: OutlineCurve, start: number, length: number, r: CurveReader): OutlineCurve {
+  const [first, ...rest] = outline.points;
+  const by = start - first!.at;
+  if (by === 0 || inward(outline)) return outline;
+  const last = rest.pop()!;
+  // what is cut across the tail is the pieces before the rail, up to the corner where the rail begins
+  const corners = rest.filter((p) => p.corner !== undefined);
+  const corner = corners[outline.parts.filter((part) => part === 'tail').length - 1];
+  let between = rest.filter((p) => p.at > start);
+  if (corner) {
+    const k = rest.indexOf(corner);
+    const at = corner.at + by;
+    const out = by > 0 ? r.outline(outline, length).outAt(at) : corner.out;
+    between = [
+      ...rest.slice(0, k).map((p) => ({ ...p, at: p.at + by })),
+      { ...corner, at, out },
+      ...rest.slice(k + 1).filter((p) => p.at > at),
+    ];
   }
-  return { ...other, points: [first, ...between, last] };
+  return { ...outline, points: [{ ...first!, at: start }, ...between, last] };
 }
 
-const endsOf = ({ points }: OutlineCurve): unknown => [points[0], points.at(-1)];
+/** `outline` with the first and the last point of `of`: the two sides have those in common. */
+function ending(outline: OutlineCurve, of: OutlineCurve): OutlineCurve {
+  const points = [of.points[0]!, ...outline.points.slice(1, -1), of.points.at(-1)!];
+  return alike(points, outline.points) ? outline : { ...outline, points };
+}
 
-/** `change` made to one side. */
+/** `change` made to one side. It is made to that side as it would be alone, reaching the tail. */
 function oneSide(board: CurvesBoard, side: Side, change: Change, r: CurveReader): CurvesBoard {
   const half = r.sideOf(board, side);
-  const next = change(half);
-  if (next === half) return board;
-  let other = r.sideOf(board, across(side));
-  if (!alike(endsOf(next.outline), endsOf(half.outline)))
-    other = { ...other, outline: meeting(other.outline, { ...next, length: half.length }, r) };
-  const mine = { ...half, outline: next.outline, rail: next.rail, edges: next.edges };
-  const sided = side === 'left' ? withSides(board, mine, other) : withSides(board, other, mine);
+  const alone = { ...half, outline: begun(half.outline, 0, half.length, r) };
+  const next = change(alone);
+  if (next === alone) return board;
+  const sideAcross = r.sideOf(board, across(side));
+  let [mine, other] = [half.outline, sideAcross.outline];
+  if (next.outline !== alone.outline) {
+    mine = next.outline;
+    if (inward(mine)) other = ending(begun(other, mine.points[0]!.at, half.length, r), mine);
+    else if (inward(other)) mine = ending(begun(mine, other.points[0]!.at, half.length, r), other);
+    else other = ending(begun(other, 0, half.length, r), mine);
+    const corner = mine.points[0]!.corner;
+    if (inward(mine) !== inward(other) && corner !== undefined && corner < RADIUS_BESIDE_UNCUT) {
+      const points = [{ ...mine.points[0]!, corner: RADIUS_BESIDE_UNCUT }, ...mine.points.slice(1)];
+      mine = { ...mine, points };
+      other = ending(other, mine);
+    }
+  }
+  const edited = { ...half, outline: mine, rail: next.rail, edges: next.edges };
+  const rest = { ...sideAcross, outline: other };
+  const sided = side === 'left' ? withSides(board, edited, rest) : withSides(board, rest, edited);
   // the edge of a cut is written once, and a side that is not cut says nothing about it
-  if (next.notch === half.notch) return sided;
+  if (next.notch === alone.notch) return sided;
   if (next.notch) return { ...sided, notch: next.notch };
   const { notch: _, ...without } = sided;
-  return isCut(other) ? sided : without;
+  return isCut(rest) ? sided : without;
 }
 
 /**
@@ -143,7 +174,7 @@ export function bothSides(board: CurvesBoard, change: Change, r: CurveReader): C
 function fromTheTail(outline: OutlineCurve): OutlineCurve {
   const start = outline.points[0]!.at;
   // a cut of its own has its tips behind where it begins
-  if (start === 0 || outline.points.some((p) => p.at < start)) return outline;
+  if (start === 0 || inward(outline)) return outline;
   const points = outline.points.map((p) => ({ ...p, at: (p.at - start) / (1 - start) }));
   return { ...outline, points };
 }
