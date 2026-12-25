@@ -1,16 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-/** The usual rails of a board of curves and its hard edge, as pure functions like those of `edits.ts`. */
+/** The usual rails of a board of curves, as pure functions like those of `edits.ts`. */
 import type { CurvePoints, CurvesBoard, HardEdge, RailCurves } from '@openshaper/board2/core';
 import type { RailPresetId } from '../rail-choices';
-import { hold, type CurveReader } from './edits';
-import {
-  EDGE_FADE,
-  RAIL_CHOICES,
-  RAIL_PLACES,
-  USUAL_RAILS,
-  usualEdgeEnd,
-  type RailRow,
-} from './rail-numbers';
+import { edgeOr, moreEdges, tailEdge } from './edge-edits';
+import type { CurveReader } from './edits';
+import { RAIL_CHOICES, RAIL_PLACES, USUAL_RAILS, type RailRow } from './rail-numbers';
 import { RAIL_NUMBERS, sectionValue, type RailNumber } from './section-edits';
 
 const curveOf = (rows: readonly RailRow[], k: number): CurvePoints =>
@@ -32,90 +26,6 @@ const sameCurves = (a: RailCurves, b: RailCurves, within: number): boolean =>
       ),
   );
 
-/** The shortest fade a hand can make, cm. The engine takes half of that. */
-const LEAST_FADE = 2;
-
-/** The hard edge under the rail that starts at the tail, if there is a record of one. */
-export const tailEdge = ({ edges }: CurvesBoard): HardEdge | undefined =>
-  edges.find((e) => e.seam === 'bottom' && e.places[0] === 0 && e.places[1] === 0);
-
-/** Where the front fins end, cm from the tail: the front of the forwardmost pair's base. Null with no pair. */
-function frontFins({ fins, length }: CurvesBoard): number | null {
-  const ends = (fins?.fins ?? [])
-    .filter((f) => f.where === 'pair')
-    .map((f) => f.at * length + f.base);
-  return ends.length ? Math.max(...ends) : null;
-}
-
-/** An edge's places when it fades from `x` cm on, over the usual length. */
-function fadingFrom(x: number, length: number): HardEdge['places'] {
-  const fade = hold(x / length, { min: 0, max: 1 - LEAST_FADE / length });
-  return [0, 0, fade, Math.min(1, fade + EDGE_FADE / length)];
-}
-
-/** The board's tail edge, or the usual one, which is as hard as nothing until it is made hard. */
-export function edgeOr(board: CurvesBoard): HardEdge {
-  const { length } = board;
-  return (
-    tailEdge(board) ?? {
-      seam: 'bottom',
-      hard: 0,
-      places: fadingFrom(frontFins(board) ?? usualEdgeEnd(length), length),
-      follows: 'fins',
-    }
-  );
-}
-
-/**
- * The board with a tail edge that follows the fins faded from the front fins. An edge a hand has moved stays, and so does
- * one on a board with no pair of fins.
- */
-export function followFins(board: CurvesBoard): CurvesBoard {
-  const edge = tailEdge(board);
-  const front = frontFins(board);
-  if (edge?.follows !== 'fins' || front === null) return board;
-  const places = fadingFrom(front, board.length);
-  return places.every((p, i) => p === edge.places[i])
-    ? board
-    : withEdge(board, { ...edge, places });
-}
-
-const withEdge = (board: CurvesBoard, edge: HardEdge): CurvesBoard => {
-  const was = tailEdge(board);
-  return {
-    ...board,
-    edges: was ? board.edges.map((e) => (e === was ? edge : e)) : [...board.edges, edge],
-  };
-};
-
-/** The board with its tail edge as hard as `hard`, 0 to 1. At 0 where it fades is kept, for when it is wanted again. */
-export function setEdgeHard(board: CurvesBoard, hard: number): CurvesBoard {
-  if (!Number.isFinite(hard)) return board;
-  const edge = edgeOr(board);
-  const to = hold(hard, { min: 0, max: 1 });
-  return to === edge.hard ? board : withEdge(board, { ...edge, hard: to });
-}
-
-/** The two places of the tail edge that are taken hold of: where it begins to fade, and where it is gone. */
-export type EdgeEnd = 'fade' | 'end';
-
-/** The board with one of them `x` cm from the tail, or as near as the other lets it. */
-export function moveEdge(board: CurvesBoard, which: EdgeEnd, x: number): CurvesBoard {
-  if (!Number.isFinite(x)) return board;
-  const edge = edgeOr(board);
-  const [start, full, fade, end] = edge.places;
-  const room = LEAST_FADE / board.length;
-  const at = x / board.length;
-  const places: HardEdge['places'] =
-    which === 'fade'
-      ? [start, full, hold(at, { min: full, max: Math.max(full, end - room) }), end]
-      : [start, full, fade, hold(at, { min: Math.min(1, fade + room), max: 1 })];
-  if (places.every((p, i) => p === edge.places[i])) return board;
-  // a hand on an end of it ends its following the fins
-  const { follows: _, ...own } = edge;
-  return withEdge(board, { ...own, places });
-}
-
 /** A widest point lower than this share of the rail's height is a down rail, lower than the second a 60/40: halfway between the rails. */
 const DOWN_BELOW = 0.31;
 const SOFT_BELOW = 0.45;
@@ -136,8 +46,6 @@ export function readRails(board: CurvesBoard, r: CurveReader): RailRead {
     sectionValue(board, { part: 'rail', name }, 0.5, r),
   ) as [number, number];
   const edge = tailEdge(board);
-  // an edge anywhere else is the shaper's own
-  if (board.edges.some((e) => e !== edge && e.hard > 0)) return { id: null, usual: false };
   const kind =
     apex < DOWN_BELOW
       ? 'down'
@@ -151,8 +59,10 @@ export function readRails(board: CurvesBoard, r: CurveReader): RailRead {
   const known = RAIL_CHOICES.find((c) => c.id === id)?.id ?? null;
   return {
     id: known,
+    // more lines are the shaper's own: the name says what kind the rail is
     usual:
       known !== null &&
+      moreEdges(board).length === 0 &&
       sameCurves(board.rail, usualCurves(known), SAME_RAIL) &&
       hard === (USUAL_RAILS[known].hardTail ? 1 : 0),
   };

@@ -28,8 +28,8 @@ const ORDER: Record<Exclude<End, 'free'>, 1 | 2> = { level: 1, straight: 2 };
 /** The curves through points at the same places: one factoring, a solve for each curve's values. */
 export interface CurvesThrough {
   readonly basis: ClampedBasis;
-  /** The control values of the curve with these values at the points. */
-  solve(values: ArrayLike<number>): Float64Array;
+  /** The control values of the curve with these values at the points, and these `slopes` at an end that is `level`. */
+  solve(values: ArrayLike<number>, slopes?: readonly [number, number]): Float64Array;
 }
 
 /** Curves through points at `at`, ascending. `to`: the last piece carries on past the last point to here. */
@@ -55,10 +55,10 @@ export function curvesThrough(
   const it = prepareInterpolation(basis, sites);
   return {
     basis,
-    solve(values) {
+    solve(values, slopes = [0, 0]) {
       const all = Array.from(values);
-      if (last !== 'free') all.splice(n - 1, 0, 0);
-      if (first !== 'free') all.splice(1, 0, 0);
+      if (last !== 'free') all.splice(n - 1, 0, slopes[1]);
+      if (first !== 'free') all.splice(1, 0, slopes[0]);
       return it.solve(all);
     },
   };
@@ -96,14 +96,17 @@ export function planThrough(
   const at = chordsTo(points);
   const X = curvesThrough(at, [square[0] ? 'level' : 'free', square[1] ? 'level' : 'free']);
   const Y = curvesThrough(at, [square[0] ? 'straight' : 'free', square[1] ? 'straight' : 'free']);
-  const x = X.solve(points.map((p) => p[0]));
-  const y = Y.solve(points.map((p) => p[1]));
+  return planCurve(X.basis, X.solve(points.map((p) => p[0])), Y.solve(points.map((p) => p[1])));
+}
+
+/** The plan curve whose x and y have these controls. */
+export function planCurve(basis: ClampedBasis, x: Float64Array, y: Float64Array): ClampedCurve<2> {
   const cw = new Float64Array(2 * x.length);
   for (let i = 0; i < x.length; i++) {
     cw[2 * i] = x[i]!;
     cw[2 * i + 1] = y[i]!;
   }
-  return makeCurve({ dim: 2, basis: X.basis, points: cw });
+  return makeCurve({ dim: 2, basis, points: cw });
 }
 
 /** A curve read at a place: its value, slope and second derivative into `out`, one number each per axis. */

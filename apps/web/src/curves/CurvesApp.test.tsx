@@ -714,7 +714,7 @@ it('shapes the rail by the three points of its cut and by typing, and a chosen p
   await waitFor(() => expect(apex()).not.toBe('60/40'));
   type('Widest point', '50/50');
   expect(apex()).toBe('50/50');
-  pullCut('rail', 0, -0.6, 0)();
+  pullCut('rail', 0, 0.6, 0)();
   await waitFor(() => expect(field('Rail on the deck')).toBeCloseTo(28, 0));
   type('Tuck', '20');
   type('Fullness underneath', '60');
@@ -727,9 +727,9 @@ it('shapes the rail by the three points of its cut and by typing, and a chosen p
   for (let i = 0; i < 2; i++) fireEvent.keyDown(line, { key: 'ArrowUp', shiftKey: true });
   await waitFor(() => expect(cutSize()).toContain('1101.7 mm from the tail'));
   const was = field('Rail on the deck');
-  fireEvent.keyDown(window, { key: 'ArrowLeft' });
-  fireEvent.keyDown(window, { key: 'ArrowLeft' });
-  fireEvent.keyUp(window, { key: 'ArrowLeft' });
+  fireEvent.keyDown(window, { key: 'ArrowRight' });
+  fireEvent.keyDown(window, { key: 'ArrowRight' });
+  fireEvent.keyUp(window, { key: 'ArrowRight' });
   expect(field('Rail on the deck')).toBeCloseTo(was + 1, 0);
   fireEvent.keyDown(window, { key: 'Delete' });
   expect(field('Rail on the deck')).toBeCloseTo(was + 1, 0);

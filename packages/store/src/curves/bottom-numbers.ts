@@ -7,7 +7,8 @@
 import type { Contour, CurvePoints, Places } from '@openshaper/board2/core';
 import type { BottomPresetId } from '../bottom-choices';
 
-export type ContourKind = Contour['kind'];
+/** The contours that are added one by one. Channels come as a set. */
+export type ContourKind = Exclude<Contour['kind'], 'channels'>;
 
 /** The same depth wherever it is fully there. */
 export const evenDepth = (depth: number): CurvePoints => [

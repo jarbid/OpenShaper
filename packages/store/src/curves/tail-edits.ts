@@ -20,9 +20,15 @@ import {
   BAT_NOTCH,
   BAT_RADIUS,
   BAT_RADIUS_SHARE,
+  CHEEK_HOLLOW,
+  CHEEK_ROUND,
   CROTCH_RADIUS,
   DIAMOND_POINT,
   FISH_CHEEK,
+  HALF_MOON_DEEP,
+  MOON,
+  MOON_CHEEK,
+  OWN_CUT_OFF,
   PIN_BLUNT,
   ROUNDED_PIN,
   SAME_BLOCK,
@@ -31,6 +37,7 @@ import {
   SQUASH_RADIUS,
   STRAIGHT,
   SWALLOW_DEPTH,
+  TIP_CLEAR,
   TIP_RADIUS,
 } from './tail-numbers';
 import { railStart, readWings, setWings, withoutWings } from './wing-edits';
@@ -211,13 +218,126 @@ function tailOn(f: Foot, id: TailPresetId, length: number): Tail | null {
         },
         { at: 0, out, corner: TIP_RADIUS },
       );
+    case 'half-moon':
+    case 'crescent': {
+      const { depth, round, share } = MOON[id];
+      return cut(
+        { at: depth, out: 0, corner: Math.min(round, share * out) },
+        { at: MOON_CHEEK * depth, out: out / 2 },
+        { at: 0, out, corner: TIP_RADIUS },
+      );
+    }
+    case 'own':
+      return null;
     default:
       return closed(f, id, length);
   }
 }
 
+/** Whether the tail is cut inward, from the stringer to one tip each side. */
+const cutInward = ({ outline: { points, parts }, length }: CurvesBoard): boolean =>
+  parts[0] === 'tail' &&
+  parts[1] === 'rail' &&
+  (points[0]!.at - points[railStart({ outline: { points, parts }, length } as CurvesBoard)]!.at) *
+    length >=
+    STRAIGHT;
+
+/** The rail from `x` cm ahead of the tail on: how far out it is there, and the points that stay. */
+function railFrom(board: CurvesBoard, x: number, r: CurveReader) {
+  const { length, outline } = board;
+  const start = railStart(board);
+  const tip = outline.points[start]!;
+  const from = tip.at * length;
+  const rest = outline.points.slice(start + 1);
+  if (x >= from) {
+    // at the tip itself the line reads the cut as well as the rail
+    const out = x === from ? tip.out : r.outline(outline, length).outAt(x / length);
+    return { out, ahead: rest.filter((p) => p.at * length - x > TIP_CLEAR) };
+  }
+  // behind the tip there is no rail: it carries on the way it bends there
+  const alone = { points: [{ ...tip, corner: TIP_RADIUS }, ...rest], parts: railOn(outline) };
+  const end = r.outline(alone, length).bends(1).at(-1)!.at(-1)!;
+  const foot = { out: tip.out, heading: Math.atan2(-end.nx, end.ny), bend: end.k, ahead: rest };
+  return { out: carriedOn(foot, from - x), ahead: rest };
+}
+
+/**
+ * The board cut off so that its tail is where `x` cm ahead of it was, with `cut` from the stringer to the tip there: what
+ * lies behind the tips is gone, and the board is that much shorter. Each place of `cut` is cm ahead of the tips and a
+ * share of their half width. Null where there is no rail there.
+ */
+function cutOffAt(
+  board: CurvesBoard,
+  x: number,
+  cut: readonly OutlinePoint[],
+  r: CurveReader,
+): CurvesBoard | null {
+  const { out, ahead } = railFrom(board, x, r);
+  const length = board.length - x;
+  if (!(out > TIP_RADIUS) || !(length > 0) || ahead.length < 2) return null;
+  const moved = (p: OutlinePoint): OutlinePoint => ({
+    ...p,
+    at: (p.at * board.length - x) / length,
+  });
+  return {
+    ...board,
+    length,
+    outline: {
+      parts: ['tail', ...railOn(board.outline)],
+      points: [
+        ...cut.map((p) => ({ ...p, at: p.at / length, out: p.out * out })),
+        ...ahead.map(moved),
+      ],
+    },
+  };
+}
+
+/** The cut as `cutOffAt` takes it: cm ahead of the tips, and shares of their half width. */
+function cutShape({ length, outline }: CurvesBoard, tipAt: number): readonly OutlinePoint[] {
+  const tip = outline.points[tipAt]!;
+  return outline.points
+    .slice(0, tipAt + 1)
+    .map((p) => ({ ...p, at: (p.at - tip.at) * length, out: p.out / tip.out }));
+}
+
+/**
+ * The board with a cut of the shaper's own laid into the tail it has: a shallow straight one, with a point on the way. The
+ * board itself where it is cut already.
+ */
+function layCut(board: CurvesBoard, r: CurveReader): CurvesBoard | null {
+  if (cutInward(board)) return board;
+  const { length, outline } = board;
+  const tip = outline.parts[0] === 'tail' ? outline.points[railStart(board)]!.at : OWN_CUT_OFF;
+  const deep = SWALLOW_DEPTH * length;
+  const next = cutOffAt(
+    board,
+    tip * length,
+    [
+      { at: deep, out: 0, corner: CROTCH_RADIUS },
+      { at: deep / 2, out: 0.5 },
+      { at: 0, out: 1, corner: TIP_RADIUS },
+    ],
+    r,
+  );
+  return next && { ...next, notch: usualNotch('rolled', 'swallow') };
+}
+
+/**
+ * The board with the tip of its cut pulled to `x` cm ahead of the tail, along the outline: behind it all is cut away, or,
+ * pulled back, the rail carries on. Null where the tail is not cut or there is no rail there.
+ */
+export function pullTip(winged: CurvesBoard, x: number, r: CurveReader): CurvesBoard | null {
+  const board = withoutWings(winged);
+  if (!cutInward(board)) return null;
+  const tip = railStart(board);
+  const next = cutOffAt(board, x, cutShape(board, tip), r);
+  const wings = readWings(winged).map((w) => ({ ...w, at: w.at - x }));
+  return next && setWings(next, wings, r);
+}
+
 /** The board with a usual tail, or null where its rail cannot have one. */
 function withTail(board: CurvesBoard, id: TailPresetId, r: CurveReader): CurvesBoard | null {
+  if (id === 'own') return layCut(board, r);
   const { notch: _, ...rest } = board;
   const { length, outline } = rest;
   const foot = footOf(board, r);
@@ -228,7 +348,10 @@ function withTail(board: CurvesBoard, id: TailPresetId, r: CurveReader): CurvesB
   const pieces = tail.points.filter((p, i) => i > 0 && p.corner !== undefined).length;
   return {
     ...rest,
-    ...((id === 'swallow' || id === 'fish') && { notch: usualNotch('rolled', id) }),
+    // every cut inward from tips has the edge of the nearer of a swallow's and a fish's
+    ...((id === 'swallow' || id === 'fish' || id === 'half-moon' || id === 'crescent') && {
+      notch: usualNotch('rolled', id === 'fish' ? 'fish' : 'swallow'),
+    }),
     outline: {
       parts: tail.cut ? [...Array<'tail'>(pieces).fill('tail'), ...parts] : parts,
       points: [...tail.points, { at: FROM_END / length, out: foot.out }, ...foot.ahead],
@@ -261,6 +384,12 @@ function kindOf(board: CurvesBoard, r: CurveReader): TailPresetId | null {
   const deep = (first.at - tip.at) * length;
   if (Math.abs(deep) < STRAIGHT) return tip.corner! < SQUARE_BELOW ? 'square' : 'squash';
   if (deep < 0) return 'diamond';
+  const way = points[1]!;
+  if (railStart(board) === 2 && way.corner === undefined) {
+    const q = ((way.at - tip.at) * length) / deep;
+    if (q >= CHEEK_ROUND) return deep > HALF_MOON_DEEP * length ? 'half-moon' : 'crescent';
+    if (q > CHEEK_HOLLOW) return 'own';
+  }
   return deep < (SWALLOW_DEPTH * length + tip.out) / 2 ? 'swallow' : 'fish';
 }
 
@@ -293,6 +422,8 @@ export interface TailRead {
 export function readTail(winged: CurvesBoard, r: CurveReader): TailRead {
   const board = withoutWings(winged);
   const id = kindOf(board, r);
+  // a cut of one's own has no usual numbers
+  if (id === 'own') return { id, usual: true };
   const drawn = id && withTail(board, id, r);
   return { id, usual: !!drawn && sameTail(board, drawn, r, SAME_CUT, SAME_BLOCK) };
 }

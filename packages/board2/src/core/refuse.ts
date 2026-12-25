@@ -4,6 +4,7 @@
  * shaper's words, and the caller keeps the last good surface.
  */
 import { DEFAULT_TOLERANCES } from '@openshaper/geom';
+import type { Side } from './types';
 
 export type CurvesRefusal =
   /** A curve's points are missing, out of order or not numbers. */
@@ -40,8 +41,24 @@ export class Refused extends Error {
   }
 }
 
+/** Runs what is worked out for one of two different sides. A refusal in it names the side. */
+export function onSide<T>(side: Side, f: () => T): T {
+  try {
+    return f();
+  } catch (e) {
+    if (!(e instanceof Refused)) throw e;
+    const { code, message, at } = e;
+    throw new Refused(
+      code,
+      `On the ${side} side, ${message[0]!.toLowerCase()}${message.slice(1)}`,
+      at,
+    );
+  }
+}
+
 /** A value resting on its limit keeps to it: what is stored are shares, and turning them into cm rounds. */
 export const atLeast = (value: number, limit: number): boolean =>
   value >= limit - DEFAULT_TOLERANCES.point;
 
 export const placeOf = (x: number): string => `${x.toFixed(1)} cm from the tail`;
+export const mm = (cm: number): string => `${(10 * cm).toFixed(0)} mm`;

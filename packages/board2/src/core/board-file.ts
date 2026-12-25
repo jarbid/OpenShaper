@@ -15,10 +15,12 @@ import type {
   FinSet,
   HardEdge,
   NotchEdge,
+  OtherSide,
   OutlineCurve,
   OutlinePoint,
   Places,
   RailCurves,
+  Side,
 } from './types';
 import { checkBoard } from './validate';
 
@@ -139,6 +141,7 @@ const rail = object<RailCurves>({
   apex: curve,
 });
 const places = numbers<Places>(4);
+const side = word<Side>({ left: true, right: true });
 type Kind<K extends Contour['kind']> = Extract<Contour, { readonly kind: K }>;
 const contour = byKind<Contour>({
   concave: object<Kind<'concave'>>({
@@ -153,17 +156,31 @@ const contour = byKind<Contour>({
     to: number,
     depth: curve,
     places,
+    side: { optional: side },
   }),
   vee: object<Kind<'vee'>>({ kind: word({ vee: true }), keel: number, depth: curve, places }),
+  channels: object<Kind<'channels'>>({
+    kind: word({ channels: true }),
+    each: number,
+    front: numbers<Kind<'channels'>['front']>(2),
+    back: numbers<Kind<'channels'>['back']>(2),
+    land: number,
+    profile: word({ wedge: true, round: true, flat: true }),
+    wall: number,
+    depth: curve,
+    places,
+    side: { optional: side },
+  }),
 });
 const edge = object<HardEdge>({
   seam: word({ deck: true, bottom: true }),
   hard: number,
   places,
   follows: { optional: word({ fins: true }) },
+  side: { optional: side },
 });
 const fin = object<Fin>({
-  where: word({ centre: true, pair: true }),
+  where: word({ centre: true, pair: true, left: true, right: true }),
   at: number,
   inset: number,
   base: number,
@@ -198,6 +215,9 @@ const board = object<CurvesBoard>({
       system: word({ 'glass-on': true, 'fcs-ii': true, 'fcs-x2': true, futures: true }),
       fins: list(fin, BOARD_FILE_LIMITS.fins),
     }),
+  },
+  right: {
+    optional: object<OtherSide>({ outline: { optional: outline }, rail: { optional: rail } }),
   },
 });
 

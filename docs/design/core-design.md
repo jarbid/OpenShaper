@@ -21,12 +21,12 @@ Status: approved by the owner on 2026-12-23 (C1 to C3, the Longboard's edge, and
 | Edges, one or two sides   | A record per hard line: which seam, how hard (0 to 1), and four places along the board (rule 8)                                                                                                         | Seams: rail to bottom, rail to deck, and later a vee's crest                                                                                        |
 | Edge of a notch           | How far in from the cut the deck starts to run down into it, beside the tips and in the middle; how full that slope is, whether it starts with a line, and how high the upright edge under it is        | For a swallow, a fish or a bat. Without it the rail runs on round the cut (rule 10)                                                                 |
 | Features                  | The record of `bottom-features-authoring.md` 2, with a side and, at the tail, "runs off" or "fades"                                                                                                     | Concave, vee, channels                                                                                                                              |
-| Fins                      | What holds them, and for each fin or pair: where the back of its base is (a share of the length, and cm in from the outline), its base and depth, sweep, toe and cant, its blade's outline and its foil | A pair is one record, the same on both sides. The surface does not know of them                                                                     |
+| Fins                      | What holds them, and for each fin or pair: where the back of its base is (a share of the length, and cm in from the outline), its base and depth, sweep, toe and cant, its blade's outline and its foil | A pair is one record, the same on both sides, and a fin may stand alone on one. The surface does not know of them                                   |
 | Notes, build settings     | As today                                                                                                                                                                                                |                                                                                                                                                     |
 
 - **Places along the board are shares of its length**, and widths are shares of the width where the shaper thinks of them that way (features, lines). So a resized board keeps its proportions. The app still shows and accepts inches or cm.
 - **A place can be tied to something else.** The hard edge starts tied to the front fins; dragging it unties it. The tie is stored, so moving the fins moves the edge.
-- **Two sides.** Outline, rail, edges, features and fins may have a second side. Rocker, deck and the lines may not (owner).
+- **Two sides.** Outline, rail, edges, features and fins may have a second side. Rocker, deck and the lines may not (owner). How that is written: `core-two-sides.md` 2.
 - **A new file version.** Files saved by today's app open through the one-time conversion. A board saved by the new engine does not open in an older app; the file says so.
 
 ### 2.1 What the numbers in a file mean
@@ -86,6 +86,18 @@ These rules turn a file into a shape. Changing one would change every saved boar
    So a hollow is as deep as it says in its middle and comes to nothing at its edges, and a vee is 0 on the stringer and as high as it says at the line width, which is about the rail. The deck does not know of them: the thickness of rule 5 is the one between the two stored centre lines.
 
 10. **The edge of a notch.** Round a cut into the tail the numbers of rules 6 to 8 go over from the rail's to the cut's own, by the place along the outline and not along the board. Sections 3 and 4 of `core-notch-edges.md` say how, and are part of these rules.
+
+11. **Channels** are one more kind of contour, a set on each side of the stringer, with real edges. They start at x1, the last of the four places, and their other end is at x0, the first, or at the tail where the first two are both 0. With W1 the line width at x1, the set's inner line runs straight in plan from `W1 front[0]` out at x1 to `W1 back[0]` at x0, its outer one between the second numbers, and both go straight on past x0. Between the two, n channels and the flats between them share the room: a channel takes `1 / (n + (n - 1) land)` of it and a flat `land` times that. Across a channel t runs from 0 at its inner edge to 1 at its outer one, square to the stringer, and its floor is
+
+    ```
+    B(x, y) + depth(x) · h(x) · p(t),   B the bottom of rules 5 and 9, h as in rule 8 with `hard` = 1
+
+    round   p = 4t(1 - t)
+    wedge   p = t / (1 - wall) up to t = 1 - wall,  (1 - t) / wall from there on
+    flat    p = t / wall up to t = wall,  1 from there on,  (1 - t) / wall from t = 1 - wall on
+    ```
+
+    The rail, the deck and rule 6 read B. So the rail over a channel is the one the board has without it, and ends where the floor comes out through it.
 
 ### 2.2 Is a short list of points enough? (M)
 

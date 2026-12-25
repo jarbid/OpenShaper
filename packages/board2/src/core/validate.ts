@@ -7,9 +7,10 @@
 import { makeCompatible, makeCurve } from '@openshaper/geom';
 import { CURVES, CURVES_LIMITS } from '../clean/budget';
 import { RAIL_LIMITS } from '../defaults';
+import { checkChannels } from './channels';
 import { alongBoard, rangeOf } from './curve';
 import { checkNotch } from './notch';
-import { atLeast, placeOf, Refused } from './refuse';
+import { atLeast, mm, onSide, placeOf, Refused } from './refuse';
 import type {
   Contour,
   CrossLine,
@@ -25,7 +26,12 @@ import type {
 const points = (message: string, at?: number): Refused => new Refused('points', message, at);
 const outline = (message: string, at?: number): Refused => new Refused('outline', message, at);
 
-const mm = (cm: number): string => `${(10 * cm).toFixed(0)} mm`;
+/** Checks a part of which the right side may have one of its own. Then a refusal names the side. */
+function checkEach<T>(left: T, right: T | undefined, check: (own: T) => void): void {
+  if (right === undefined) return check(left);
+  onSide('left', () => check(left));
+  onSide('right', () => check(right));
+}
 
 /** A curve along the board: from the tail to the nose, its points in order and not on top of each other. */
 function checkCurve(name: string, curve: CurvePoints, length: number): void {
@@ -67,8 +73,6 @@ function checkOutline(o: OutlineCurve, length: number): void {
     throw outline('The outline has a point that is not a number.');
   if (p[0]!.out !== 0 || p[last]!.out !== 0)
     throw outline('The outline must start and end on the stringer.');
-  if (Math.min(...p.map((q) => q.at)) !== 0 || Math.max(...p.map((q) => q.at)) !== 1)
-    throw outline('The outline must reach from the tail to the nose.');
   p.forEach((q, i) => {
     const x = q.at * length;
     if (q.corner !== undefined && !(q.corner > 0))
@@ -89,6 +93,21 @@ function checkOutline(o: OutlineCurve, length: number): void {
       `The outline has ${corners + 1} smooth pieces between its corners, but ${o.parts.length} are named.`,
     );
   if (!o.parts.includes('rail')) throw outline('The outline has no rail.');
+}
+
+/** The two sides of the outline together: from the tail to the nose, and at both ends one point on the stringer. */
+function checkMeeting(left: OutlineCurve, right: OutlineCurve, length: number): void {
+  const places = [...left.points, ...right.points].map((p) => p.at);
+  if (Math.min(...places) !== 0 || Math.max(...places) !== 1)
+    throw outline('The outline must reach from the tail to the nose.');
+  for (const end of ['tail', 'nose'] as const) {
+    const [p, q] = [left, right].map((o) => o.points[end === 'tail' ? 0 : o.points.length - 1]!);
+    if (p!.at !== q!.at || p!.corner !== q!.corner)
+      throw outline(
+        `The two sides of the outline do not meet on the stringer at the ${end}.`,
+        p!.at * length,
+      );
+  }
 }
 
 /** The rail's numbers in the words of the rail panel. */
@@ -140,16 +159,23 @@ function checkPlaces(places: Places, length: number, least: number, wrong: Wrong
     );
 }
 
-const CONTOUR: Record<Contour['kind'], string> = {
-  concave: 'concave',
-  double: 'double concave',
-  vee: 'vee',
-};
+const CONTOUR = { concave: 'concave', double: 'double concave', vee: 'vee' } as const;
 
-/** The contours of the bottom: each a depth, wide enough, with room to come in and fade. They may lie over each other. */
+/**
+ * The contours of the bottom: each a depth, wide enough, with room to come in and fade. They may lie over each other. Of
+ * channels there is one set to a side.
+ */
 function checkContours(contours: readonly Contour[], length: number): void {
   const { fade, wide, keel } = CURVES_LIMITS.contour;
+  const sets = contours.filter((c) => c.kind === 'channels');
+  if (['left', 'right'].some((side) => sets.filter((c) => (c.side ?? side) === side).length > 1))
+    throw new Refused('contours', 'A side has one set of channels. Change the one it has.');
   for (const c of contours) {
+    if (c.kind === 'channels') {
+      checkCurve("channels' depth", c.depth, length);
+      checkChannels(c, length);
+      continue;
+    }
     const wrong: Wrong = (message, at) =>
       new Refused('contours', `The ${CONTOUR[c.kind]} ${message}`, at && at * length);
     checkCurve(`${CONTOUR[c.kind]}'s depth`, c.depth, length);
@@ -170,12 +196,16 @@ function checkContours(contours: readonly Contour[], length: number): void {
   }
 }
 
-/** The hard edges: each with its places in order and room to come in and fade, and none over another. */
+/** The hard edges: each with its places in order and room to come in and fade, and none over another on its side. */
 function checkEdges(edges: readonly HardEdge[], length: number): void {
   const wrongWith =
-    (e: HardEdge): Wrong =>
+    ({ seam, side }: HardEdge): Wrong =>
     (message, at) =>
-      new Refused('edges', `The hard edge at the ${e.seam} ${message}`, at && at * length);
+      new Refused(
+        'edges',
+        `The ${side ? `${side} side's ` : ''}hard edge at the ${seam} ${message}`,
+        at && at * length,
+      );
   for (const e of edges) {
     const wrong = wrongWith(e);
     if (!Number.isFinite(e.hard)) throw wrong('has a number that is missing.');
@@ -183,18 +213,19 @@ function checkEdges(edges: readonly HardEdge[], length: number): void {
       throw wrong(`cannot be ${e.hard} hard: 0 is smooth and 1 is fully hard.`);
     checkPlaces(e.places, length, CURVES_LIMITS.fade, wrong);
   }
-  for (const seam of ['deck', 'bottom'] as const) {
-    const along = edges
-      .filter((e) => e.seam === seam)
-      .sort((a, b) => a.places[0] - b.places[0] || a.places[3] - b.places[3]);
-    along.slice(1).forEach((e, i) => {
-      if (!atLeast((e.places[0] - along[i]!.places[3]) * length, 0))
-        throw wrongWith(e)(
-          `lies over another one ${placeOf(e.places[0] * length)}. Move them apart, or make them one.`,
-          e.places[0],
-        );
-    });
-  }
+  for (const side of ['left', 'right'] as const)
+    for (const seam of ['deck', 'bottom'] as const) {
+      const along = edges
+        .filter((e) => e.seam === seam && (e.side ?? side) === side)
+        .sort((a, b) => a.places[0] - b.places[0] || a.places[3] - b.places[3]);
+      along.slice(1).forEach((e, i) => {
+        if (!atLeast((e.places[0] - along[i]!.places[3]) * length, 0))
+          throw wrongWith(e)(
+            `lies over another one ${placeOf(e.places[0] * length)}. Move them apart, or make them one.`,
+            e.places[0],
+          );
+      });
+    }
 }
 
 /** The most a fin turns or leans, degrees: a splayed keel stands at about half of it. */
@@ -244,17 +275,19 @@ function checkStringer(board: CurvesBoard): void {
 
 /** Throws {@link Refused} where the board breaks a rule. */
 export function checkBoard(board: CurvesBoard): void {
-  const { length } = board;
+  const { length, right } = board;
   if (!(Number.isFinite(length) && length > 0)) throw points('The board has no length.');
-  checkOutline(board.outline, length);
+  const outlines = [board.outline, right?.outline ?? board.outline] as const;
+  checkEach(board.outline, right?.outline, (o) => checkOutline(o, length));
+  checkMeeting(...outlines, length);
   checkCurve('rocker', board.rocker, length);
   checkCurve('deck', board.deck, length);
   checkLines('deck', board.deckLines, length);
   checkLines('bottom', board.bottomLines, length);
-  checkRail(board.rail, length);
+  checkEach(board.rail, right?.rail, (r) => checkRail(r, length));
   checkContours(board.contours ?? [], length);
   checkEdges(board.edges, length);
-  if (board.notch) checkNotch(board.notch, board.outline, length);
+  if (board.notch) checkNotch(board.notch, outlines, length);
   if (board.fins) checkFins(board.fins, length);
   checkStringer(board);
 }
