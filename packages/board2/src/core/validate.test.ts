@@ -235,6 +235,12 @@ const BROKEN: [string, CurvesBoard, CurvesRefusal, string, number?][] = [
     'contours',
     'has one set of channels',
   ],
+  [
+    'two sets of channels on the left',
+    channels({}, { ...channels({ side: 'left' }).contours![0]! }),
+    'contours',
+    'has one set of channels',
+  ],
   ['channels with no number', channels({ wall: NaN }), 'contours', 'a number that is missing'],
   ['two and a half channels', channels({ each: 2.5 }), 'contours', '1 to 4 channels on each side'],
   ['channels over each other', channels({ land: -0.1 }), 'contours', 'lie over each other'],

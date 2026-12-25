@@ -36,7 +36,7 @@ const full: CurvesBoard = {
     { kind: 'vee', keel: 0.3, depth: deep, places: [0.03, 0.12, 0.2, 0.4] },
     {
       ...{ kind: 'channels', each: 2, front: [0.05, 0.1 + 0.2], back: [0.03, 0.4], land: 1 / 3 },
-      ...{ profile: 'wedge', wall: 0.2, depth: deep, places: [0, 0, 0.2, 0.35] },
+      ...{ profile: 'wedge', wall: 0.2, depth: deep, places: [0, 0, 0.2, 0.35], side: 'right' },
     },
   ],
   edges: [

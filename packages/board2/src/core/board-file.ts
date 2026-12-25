@@ -169,6 +169,7 @@ const contour = byKind<Contour>({
     wall: number,
     depth: curve,
     places,
+    side: { optional: side },
   }),
 });
 const edge = object<HardEdge>({

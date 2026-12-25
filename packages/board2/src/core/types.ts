@@ -95,7 +95,7 @@ export interface NotchEdge {
 
 /**
  * What is cut into the bottom besides its own shape, or raised to the rails (section 2.1, rules 9 and 11). Several add
- * up. Channels have edges, and a board has one set of them.
+ * up. Channels have edges, and a side has one set of them.
  */
 export type Contour = {
   /** How deep it is where it is fully there, cm: a hollow in its middle, a vee at the rail, a channel at its deepest line. */
@@ -138,6 +138,8 @@ export type Contour = {
       readonly profile: 'wedge' | 'round' | 'flat';
       /** How wide a wall is, as a share of the channel's width. An arc has none. */
       readonly wall: number;
+      /** The channels of one side alone. Without it both sides have them. */
+      readonly side?: Side;
     }
 );
 

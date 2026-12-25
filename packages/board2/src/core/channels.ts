@@ -197,9 +197,14 @@ export function channelsOf(
         name,
         inner: first + i,
         depth: (x, y, out) => {
+          const [deep, deeper] = deepAt(x);
+          // past the set's ends, where its lines may cross. Between them it is as wide as checkWidths asks
+          if (deep === 0 && deeper === 0) {
+            out.fill(0);
+            return;
+          }
           const wide = outAt(outer, x) - outAt(inner, x);
           const t = (y - outAt(inner, x)) / wide;
-          const [deep, deeper] = deepAt(x);
           const [p, slope] = at(t);
           out[0] = deep * p;
           out[1] =
