@@ -5,6 +5,7 @@
  * A board is known by the objects the store holds of it, so that an undo past the opening of another board brings back
  * the first one's name and file too, and a save then never writes a board over another's file.
  */
+import type { ConversionReport } from '@openshaper/board2/convert/report';
 import type { CurvesBoard } from '@openshaper/board2/core';
 import { createCurvesStore, type CurvesStore } from '@openshaper/store/curves';
 import {
@@ -18,6 +19,7 @@ import {
 } from './engine';
 import { fileNameOf, saveText, type FileHandle } from './file-access';
 import { forgetBoard, keepBoard, readDesk, readRecent, type Kept } from './kept-boards';
+import { readOldFile } from './old-files';
 import { openLink } from './share-link';
 
 interface Doc {
@@ -33,6 +35,11 @@ interface Doc {
   readonly fromFile: boolean;
   /** It came by a link and is only looked at: it is not kept in the browser, where the person's own board stays. */
   visiting: boolean;
+  /**
+   * It was an older board: how far opening it moved it, and the board that was on the desk before. Until the shaper has
+   * said to keep it.
+   */
+  converted: { readonly report: ConversionReport; readonly before: CurvesBoard } | null;
 }
 
 export interface DeskView {
@@ -41,6 +48,10 @@ export interface DeskView {
   readonly opened: CurvesBoard;
   readonly changed: boolean;
   readonly visiting: boolean;
+  /** An older board is being converted. The one on the desk stays in use until then. */
+  readonly converting: boolean;
+  /** What the conversion of this board did to it, until the shaper has said to keep it. */
+  readonly report: ConversionReport | null;
   /** Something the shaper should know, in full sentences. */
   readonly notice: string | null;
   /** The other boards worked on lately, newest first. */
@@ -60,6 +71,9 @@ export interface Desk {
   openShared(payload: string): Promise<void>;
   /** The board that is looked at becomes one of the person's own. */
   keepShared(): void;
+  keepConverted(): void;
+  /** Lets go of the converted board: the one that was there before is on the desk again. */
+  closeConverted(): void;
   /** A picker or the reading of a file went wrong. */
   openFailed(): void;
   /** To the board's own file; a copy goes where the person says and leaves the board's own file as it was. */
@@ -77,6 +91,7 @@ const newDoc = (name: string, rest: Partial<Doc> = {}): Doc => ({
   untouched: null,
   fromFile: false,
   visiting: false,
+  converted: null,
   ...rest,
 });
 
@@ -88,18 +103,37 @@ const starter = (name: string): { board: CurvesBoard; doc: Doc } => {
   return { board, doc: newDoc(found.name, { saved: text, untouched: text }) };
 };
 
-/** A board's file as a board, or why not, in words for the shaper. */
-export async function readBoardFrom(
-  file: File,
-): Promise<{ ok: true; name: string; board: CurvesBoard } | { ok: false; why: string }> {
+type BoardRead =
+  | {
+      readonly ok: true;
+      readonly name: string;
+      readonly board: CurvesBoard;
+      /** An older board's: what its conversion did to it. */
+      readonly report?: ConversionReport;
+    }
+  | { readonly ok: false; readonly why: string };
+
+const OTHER_PROGRAMS = /\.(brd|s3dx?|srf)$/i;
+
+/**
+ * A board's file as a board, or why not, in words for the shaper. A board of the older editor or of another program is
+ * converted, which takes a second or two: `converting` is told when that begins.
+ */
+export async function readBoardFrom(file: File, converting: () => void): Promise<BoardRead> {
   const no = (why: string) =>
     ({ ok: false, why: `“${file.name}” was not opened. ${why}` }) as const;
-  if (/\.(brd|s3d|s3dx|srf)$/i.test(file.name)) return no(OLDER_EDITOR);
   if (file.size > BOARD_FILE_LIMITS.characters) return no(TOO_BIG);
-  const got = readBoardFile(await file.text());
+  let got: BoardRead | null = OTHER_PROGRAMS.test(file.name)
+    ? null
+    : readBoardFile(await file.text());
+  if (!got || (!got.ok && got.why === OLDER_EDITOR)) {
+    converting();
+    got = await readOldFile(file);
+  }
   if (!got.ok) return no(got.why);
-  const name = got.name.trim() || file.name.replace(/(\.board)?(\.json)?$/i, '');
-  return { ok: true, name, board: got.board };
+  const name =
+    got.name.trim() || file.name.replace(/(\.board)?(\.json)?$/i, '').replace(OTHER_PROGRAMS, '');
+  return { ...got, name: name.slice(0, BOARD_FILE_LIMITS.name) };
 }
 
 const NOT_KEPT = 'This browser would not keep the board. Save it to a file to keep it.';
@@ -111,6 +145,9 @@ export function createDesk(): Desk {
   let notice: string | null = null;
   /** That the browser will not keep the board is said once. */
   let warned = false;
+  /** Counts the openings, so that a slow one does not undo a newer one. */
+  let openings = 0;
+  let converting = false;
 
   const kept = readDesk();
   const read = kept && readBoardFile(kept.file);
@@ -156,6 +193,8 @@ export function createDesk(): Desk {
       opened: openedAs.get(current)!,
       changed: textNow() !== current.saved,
       visiting: current.visiting,
+      converting,
+      report: current.converted?.report ?? null,
       notice,
       recent: readRecent().filter((k) => k.id !== current.id),
     };
@@ -222,6 +261,8 @@ export function createDesk(): Desk {
     endEdit();
     // a board that was only looked at leaves no step behind: undo goes to the person's own
     const visited = current.visiting;
+    openings++;
+    converting = false;
     notice = null;
     docs.set(doc.id, doc);
     docOf.set(board, doc);
@@ -229,6 +270,17 @@ export function createDesk(): Desk {
     put(doc.name, board);
     if (visited) store.setState(({ past }) => ({ past: past.slice(0, -1) }));
   };
+
+  /** After the drag that is going on, if any: a board that was waited for does not come in the middle of it. */
+  const letGo = (): Promise<void> =>
+    new Promise((done) => {
+      if (!store.getState().editing) return done();
+      const stop = store.subscribe(({ editing }) => {
+        if (editing) return;
+        stop();
+        done();
+      });
+    });
 
   emit();
   return {
@@ -263,10 +315,21 @@ export function createDesk(): Desk {
       open(doc, got.board);
     },
     openFile: async (file, handle) => {
-      const got = await readBoardFrom(file);
+      const mine = ++openings;
+      const got = await readBoardFrom(file, () => {
+        converting = true;
+        emit();
+      });
+      if (got.ok && got.report) await letGo();
+      if (mine !== openings) return;
+      converting = false;
       if (!got.ok) return say(got.why);
-      const saved = writeBoardFile(got.name, got.board);
-      open(newDoc(got.name, { saved, file: handle ?? null, fromFile: true }), got.board);
+      const { name, board, report } = got;
+      // a converted board has no file yet: the older one is never written over
+      const its: Partial<Doc> = report
+        ? { converted: { report, before: store.getState().board } }
+        : { saved: writeBoardFile(name, board), file: handle ?? null };
+      open(newDoc(name, { ...its, fromFile: true }), board);
     },
     openShared: async (payload) => {
       const got = await openLink(payload);
@@ -279,7 +342,23 @@ export function createDesk(): Desk {
       keep();
       emit();
     },
-    openFailed: () => say('The file could not be read.'),
+    keepConverted: () => {
+      current.converted = null;
+      emit();
+    },
+    closeConverted: () => {
+      const { id, converted } = current;
+      if (!converted) return;
+      const { endEdit, open: put } = store.getState();
+      endEdit();
+      put(docOf.get(converted.before)!.name, converted.before);
+      forgetBoard(id);
+      emit();
+    },
+    openFailed: () => {
+      converting = false;
+      say('The file could not be read.');
+    },
     save: async (copy = false) => {
       const { board, editing } = store.getState();
       if (editing) return;

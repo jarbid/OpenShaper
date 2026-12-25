@@ -1,7 +1,7 @@
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, it } from 'vitest';
-import { ENTRIES, reached } from './curves-boundary';
+import { DOOR, ENTRIES, reached } from './curves-boundary';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
 
@@ -69,6 +69,7 @@ const SHARED = [
   'apps/web/src/workspace/split.ts',
   'apps/web/src/workspace/step-list.ts',
   'packages/board2/src/chain.ts',
+  'packages/board2/src/convert/report.ts',
   'packages/board2/src/defaults.ts',
   'packages/board2/src/frame.ts',
   'packages/board2/src/params.ts',
@@ -136,8 +137,15 @@ it('reaches the engine, by every way there is to import a file', () => {
 
 it('uses nothing of the older editor but what is listed, not even a type', () => {
   const stray = [...found].filter(
-    ([f]) => !WHOLE.some((dir) => f.startsWith(dir)) && !SHARED.includes(f),
+    ([f]) => f !== DOOR && !WHOLE.some((dir) => f.startsWith(dir)) && !SHARED.includes(f),
   );
   expect(stray.map(([f, by]) => `${f} (from ${by})`)).toEqual([]);
   expect(SHARED.filter((f) => !found.has(f))).toEqual([]);
+});
+
+it('reaches older files by one door only', () => {
+  expect(found.get(DOOR)).toBe('apps/web/src/curves/old-files.ts');
+  const module = DOOR.replace('-worker', '');
+  expect([...found.keys()]).not.toContain(module);
+  expect([...reached(ROOT, [module]).keys()]).toContain('packages/kernel/src/index.ts');
 });

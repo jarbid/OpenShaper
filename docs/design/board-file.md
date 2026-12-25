@@ -26,8 +26,9 @@ to the same number:
 field of its type (a field without a line does not compile), then the board's own rules (`core/validate.ts`). What a
 file may hold is capped (`BOARD_FILE_LIMITS`): its size, the length of its lists and the size of its numbers.
 
-A file is never read in part. It is refused with one sentence when it is damaged, is not a board, comes from the older
-editor (`.board.json` of the other format, `.brd`, `.s3d`, `.s3dx`, `.srf`), or breaks a rule of the board.
+A file is never read in part. It is refused with one sentence when it is damaged, is not a board, or breaks a rule of the
+board. A file of the older editor (`.board.json` of the other format) or of another program (`.brd`, `.s3d`, `.s3dx`,
+`.srf`) is converted instead (`old-boards.md`).
 
 ### The version rule
 
@@ -59,7 +60,8 @@ then nothing is written to the browser, so the person's own board is there on th
 
 ### Kept in the browser
 
-In `localStorage`, under names of this screen's own. The older editor's records are never read or written.
+In `localStorage`, under names of this screen's own. The older editor's records are never written. The boards in them
+are offered beside the recent ones, and one that is chosen is converted like any older file.
 
 | Name               | What                                                                           |
 | ------------------ | ------------------------------------------------------------------------------ |

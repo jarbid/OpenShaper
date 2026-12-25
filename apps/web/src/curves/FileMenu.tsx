@@ -22,6 +22,7 @@ import { matches, OPEN_SHORTCUT, SAVE_SHORTCUT } from '../shortcut-keys';
 import type { Desk } from './board-desk';
 import { STARTERS } from './engine';
 import { pickFile } from './file-access';
+import { readOlderBoards, type OlderBoard } from './older-boards';
 import { LookDialog } from './LookDialog';
 import { ResizeDialog } from './ResizeDialog';
 import { ShareDialog } from './ShareDialog';
@@ -35,6 +36,7 @@ const when = (at: number): string =>
   });
 
 const SHARE = 'Share as a link…';
+const THERE = 'from the normal editor';
 const COLOURS = 'Colours and grid…';
 
 export function FileMenu({
@@ -61,12 +63,14 @@ export function FileMenu({
   const [resizing, setResizing] = useState(false);
   const [sharing, setSharing] = useState<CurvesBoard | null>(null);
   const [colouring, setColouring] = useState(false);
+  const [older, setOlder] = useState<readonly OlderBoard[]>([]);
+  useEffect(() => void readOlderBoards().then(setOlder), []);
 
   const put = useCallback(
     async (open: () => void | Promise<void>) => {
-      const before = desk.store.getState().board;
+      const before = desk.view().opened;
       await open();
-      if (desk.store.getState().board !== before) onOpen();
+      if (desk.view().opened !== before) onOpen();
     },
     [desk, onOpen],
   );
@@ -95,6 +99,7 @@ export function FileMenu({
     },
     [desk, put],
   );
+  const openOlder = ({ name, file }: OlderBoard) => openFile(new File([file], `${name}.board`));
   const save = useCallback(
     (copy: boolean) => {
       // a number or the name still being typed is taken first
@@ -113,6 +118,10 @@ export function FileMenu({
       ...view.recent.map((k) => ({
         ...menuCommand('Recent boards', k.name, () => void put(() => desk.openRecent(k.id))),
         id: k.id,
+      })),
+      ...older.map((k, i) => ({
+        ...menuCommand('Recent boards', `${k.name}, ${THERE}`, () => openOlder(k)),
+        id: `older-${i}`,
       })),
       { ...menuCommand('File', 'Open…', choose), shortcut: OPEN_SHORTCUT.keys },
       ...(canSave
@@ -215,7 +224,7 @@ export function FileMenu({
         <MenuItemRow role="menuitem" onSelect={() => setColouring(true)}>
           {COLOURS}
         </MenuItemRow>
-        {view.recent.length > 0 && (
+        {view.recent.length + older.length > 0 && (
           <>
             <MenuSeparator />
             <MenuGroup label="Recent boards">
@@ -226,6 +235,14 @@ export function FileMenu({
                   onSelect={() => void put(() => desk.openRecent(k.id))}
                 >
                   {k.name} <span className="text-xs text-muted-foreground">{when(k.at)}</span>
+                </MenuItemRow>
+              ))}
+              {older.map((k, i) => (
+                <MenuItemRow key={i} role="menuitem" onSelect={() => openOlder(k)}>
+                  {k.name}{' '}
+                  <span className="text-xs text-muted-foreground">
+                    {when(k.at)}, {THERE}
+                  </span>
                 </MenuItemRow>
               ))}
             </MenuGroup>
@@ -251,6 +268,9 @@ export function FileMenu({
       ) : (
         <span className="max-w-40 truncate text-sm font-medium">{view.name}</span>
       )}
+      <span role="status" className={view.converting ? 'text-sm' : 'sr-only'}>
+        {view.converting && 'Converting…'}
+      </span>
       {canSave && view.changed && (
         <span
           role="img"

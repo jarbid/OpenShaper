@@ -130,6 +130,19 @@ describe('the key to the Patches look', () => {
     }
   });
 
+  it('starts folded on every phone where the pane shares the screen with a drawing', () => {
+    for (const [width, height, open] of [
+      [390, 844, false],
+      [844, 390, false],
+      [1280, 720, true],
+    ] as const) {
+      setViewport(width, height);
+      const key = render(<PatchKey zones={zones} shares />);
+      expect(screen.queryByRole('list') !== null, `${width} x ${height}`).toBe(open);
+      key.unmount();
+    }
+  });
+
   it('keeps what was chosen on a short screen too: a key opened there starts open, and an unusable choice is folded', () => {
     setViewport(568, 320);
     localStorage.setItem(PATCH_KEY_STORAGE, 'true');

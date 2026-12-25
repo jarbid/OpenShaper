@@ -88,12 +88,14 @@ function shapesOf(
   const d = new Float64Array(3);
   const now = (which: PanelName, x: number, y: number): number => (heights[which](x, y, d), d[0]!);
   let [bottom, before, after] = [{ cm: 0, x: 0 }, 0, 0];
-  sections.forEach(({ edge, height }, i) => {
+  sections.forEach(({ half, edge, height }, i) => {
     const x = at[i]! * length;
     // how far each place of the bottom is over the stringer, on the one and on the other
     const [was, is] = [height('bottom', 0), now('bottom', x, 0)];
     before = Math.max(before, height('deck', 0) - was);
     after = Math.max(after, now('deck', x, 0) - is);
+    // a tip this narrow has no bottom to speak of
+    if (half < CONVERSION.room) return;
     const wide = (width(x, d), d[0]!);
     const rail = narrowed((tuck(x, d), d[0]!), wide);
     const out = Math.min(edge.bottom, wide - rail);

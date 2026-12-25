@@ -4,7 +4,7 @@ import { ChevronDown, ChevronRight } from 'lucide-react';
 import { memo, useMemo, useState } from 'react';
 import { patchKeyEntries } from './patch-text';
 import { readStored, writeStored } from './persisted';
-import { useIsShortViewport } from './useMediaQuery';
+import { useIsPhone, useIsShortViewport } from './useMediaQuery';
 
 /** Where the key remembers whether it is open. */
 export const PATCH_KEY_STORAGE = 'bs.patchKey';
@@ -22,21 +22,29 @@ const chosenOpen = (): boolean | null =>
  * narrow pane, and one click folds it to a single button; whether it is open is remembered.
  * Until the person has chosen, it is open, and folded on a short screen (`useIsShortViewport`): there
  * it would cover the board (two lines of it hide half of a 142px-high view). A screen that turns short,
- * or stops being short, takes it along, so a phone turned sideways does not keep it open.
+ * or stops being short, takes it along, so a phone turned sideways does not keep it open. Where the pane
+ * `shares` the screen with a drawing it is that small on every phone, so there it starts folded on them all.
  *
  * The box takes the pointer only where it is drawn, so orbiting or tapping the board past it
  * still reaches the canvas. It is memoised on `zones` (the view's own, stable between edits), so a
  * drag does not render it.
  */
-export const PatchKey = memo(function PatchKey({ zones }: { zones: RailZones }) {
-  const short = useIsShortViewport();
-  const [open, setOpen] = useState(() => chosenOpen() ?? !short);
+export const PatchKey = memo(function PatchKey({
+  zones,
+  shares = false,
+}: {
+  zones: RailZones;
+  shares?: boolean;
+}) {
+  const [short, phone] = [useIsShortViewport(), useIsPhone()];
+  const small = shares ? phone : short;
+  const [open, setOpen] = useState(() => chosenOpen() ?? !small);
   // Synced during render, as the sheet is when the screen turns short, so the turned screen never paints
   // with the key as it was. A choice the person made stands.
-  const [wasShort, setWasShort] = useState(short);
-  if (short !== wasShort) {
-    setWasShort(short);
-    if (chosenOpen() === null) setOpen(!short);
+  const [wasSmall, setWasSmall] = useState(small);
+  if (small !== wasSmall) {
+    setWasSmall(small);
+    if (chosenOpen() === null) setOpen(!small);
   }
   const entries = useMemo(() => patchKeyEntries(zones), [zones]);
   const toggle = () => {
