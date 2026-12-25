@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 /** The outline from above, through its points: what is done to one side is done to the other. */
-import type { CurvesBoard } from '@openshaper/board2/core';
+import type { CurvesBoard, NotchSlope } from '@openshaper/board2/core';
 import type { OutlineSpot } from '@openshaper/board2/core/outline-reader';
 import type { CurvesStore } from '@openshaper/store/curves';
 import { memo, useCallback } from 'react';
@@ -9,7 +9,13 @@ import type { VolumeLine } from '../workers/nurbs-curves';
 import type { BoardPoint } from './board-points';
 import type { Underlay } from './paper';
 import { CurveCanvas, type CurveCanvasProps } from './CurveCanvas';
-import { drawOutlineView, outlineBounds, outlinePointAt, outlineSpotAt } from './outline-view';
+import {
+  drawOutlineView,
+  notchPoints,
+  outlineBounds,
+  outlinePointAt,
+  outlineSpotAt,
+} from './outline-view';
 
 export const OutlineView = memo(function OutlineView({
   store,
@@ -20,6 +26,8 @@ export const OutlineView = memo(function OutlineView({
   ghost,
   picture,
   along,
+  slope,
+  sloped,
   onChoose,
   onAdd,
 }: {
@@ -31,6 +39,9 @@ export const OutlineView = memo(function OutlineView({
   ghost?: CurvesBoard | undefined;
   picture?: Underlay | undefined;
   along?: VolumeLine | null | undefined;
+  /** The slope into the notch of the board that was drawn last, and whether it is taken hold of here. */
+  slope: NotchSlope | null;
+  sloped: boolean;
   onChoose: (point: BoardPoint | null) => void;
   onAdd: (spot: OutlineSpot) => void;
 }) {
@@ -48,9 +59,11 @@ export const OutlineView = memo(function OutlineView({
         ghost,
         picture,
         along,
+        slope,
+        sloped,
         stale: store.getState().editing,
       }),
-    [store, chosen, units, editable, comb, ghost, picture, along],
+    [store, chosen, units, editable, comb, ghost, picture, along, slope, sloped],
   );
   return (
     <CurveCanvas
@@ -60,7 +73,9 @@ export const OutlineView = memo(function OutlineView({
       editable={editable}
       bounds={outlineBounds}
       draw={draw}
-      pointAt={outlinePointAt}
+      pointAt={(board, ...where) =>
+        outlinePointAt(board, ...where, slope && sloped && board.notch ? notchPoints(slope) : [])
+      }
       onAdd={(...where) => {
         const spot = outlineSpotAt(...where);
         if (spot) onAdd(spot);

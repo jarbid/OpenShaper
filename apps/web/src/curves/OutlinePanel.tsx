@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 /**
- * The panel of the outline: the usual widths of the nose and the tail and the usual tails, the length and the width first, and under Fine tune
- * the widths a foot from each end, the exact numbers of the chosen point, one more point or one less, and the curvature.
+ * The panel of the outline: the usual widths of the nose and the tail, the usual tails and the usual edges of a notch, the
+ * length and the width first, and under Fine tune the widths a foot from each end, the numbers of the notch's edge, the exact
+ * numbers of the chosen point, one more point or one less, and the curvature.
  */
 import type { CurvesBoard } from '@openshaper/board2/core';
 import type { OutlineSpot } from '@openshaper/board2/core/outline-reader';
@@ -11,7 +12,9 @@ import {
   END_WIDTH,
   endWidth,
   nearestWidth,
+  NOTCH_CHOICES,
   placeForOutlinePoint,
+  readNotch,
   readTail,
   SAME_WIDTH,
   spoiltTails,
@@ -28,10 +31,12 @@ import { FineTune } from '../components/fine-tune';
 import { PickList } from '../components/pick-list';
 import { SpecRow } from '../components/spec-row';
 import { fmtLen, fmtVol, NO_VALUE, type LengthUnit } from '../lengths';
-import type { BoardPoint } from './board-points';
+import { slopeWidth, type BoardPoint } from './board-points';
 import { outlineOf, READER } from './engine';
 import { TAIL_PICTURES, WIDTH_PICTURES } from './outline-pictures';
-import { CombSwitch, Length, useEditGroup } from './panel-parts';
+import { cramped, SLOPES } from './outline-view';
+import { CombSwitch, Length, Share, useEditGroup } from './panel-parts';
+import { NOTCH_PICTURES } from './section-pictures';
 import type { CurvesView } from './use-curves-surface';
 
 const TITLES: Readonly<Record<BoardEnd, string>> = { nose: 'Nose width', tail: 'Tail width' };
@@ -65,6 +70,91 @@ function TailList({ store }: { store: CurvesStore }) {
         unfit={spoilt.filter((s) => s !== id)}
         unfitNote="A greyed tail needs a narrower tail width."
         onChoose={(to) => store.getState().chooseTail(to)}
+      />
+    </section>
+  );
+}
+
+/** The usual edges of a swallow's or a fish's cut; no other tail has one. */
+function NotchList({ store }: { store: CurvesStore }) {
+  const board = useSettled(store);
+  const read = useMemo(() => readNotch(board, READER), [board]);
+  if (!read) return null;
+  return (
+    <section className="flex flex-col gap-1.5">
+      <h3 className="text-sm font-medium">Edge of the notch</h3>
+      <PickList
+        label="Edge of the notch"
+        testId="curves-notch"
+        choices={NOTCH_CHOICES}
+        pictures={NOTCH_PICTURES}
+        columns={4}
+        value={read.id}
+        changed={!read.usual}
+        none=""
+        onChoose={(to) => store.getState().chooseNotch(to)}
+      />
+    </section>
+  );
+}
+
+/** The numbers of a notch's own edge. */
+function NotchNumbers({
+  store,
+  view: { slope },
+  units,
+}: {
+  store: CurvesStore;
+  view: CurvesView;
+  units: LengthUnit;
+}) {
+  const board = useStore(store, (s) => s.board);
+  const edit = useEditGroup(store);
+  const { notch } = board;
+  if (!notch) return null;
+  const { setNotchWidth, setNotchShape } = store.getState();
+  const less = slope ? cramped(slope, board) : [];
+  return (
+    <section aria-label="Slope into the notch" className="flex flex-col gap-2">
+      <p className="text-xs text-muted-foreground">
+        The slope into the notch: how far in from the cut it starts on the deck. On the drawing,
+        pull the two white points.
+      </p>
+      {SLOPES.map(([end, name]) => (
+        <Length
+          key={end}
+          name={name}
+          value={slopeWidth(board, end)}
+          units={units}
+          edit={edit}
+          onSet={(w) => setNotchWidth(end, w)}
+        />
+      ))}
+      {slope && less.length > 0 && (
+        <p className="text-xs text-muted-foreground" data-testid="notch-room">
+          {less.includes('middle')
+            ? `The tail has room for ${fmtLen(slope.deepest, units)} in the middle. `
+            : 'The tail has less room beside the tips, and the slope is narrower there. '}
+          The broken line is what you asked for.
+        </p>
+      )}
+      <Share
+        name="Slope fullness"
+        value={notch.hardness}
+        edit={edit}
+        onSet={(v) => setNotchShape('hardness', v)}
+      />
+      <Share
+        name="Line on the deck"
+        value={notch.line}
+        edit={edit}
+        onSet={(v) => setNotchShape('line', v)}
+      />
+      <Share
+        name="Upright edge"
+        value={notch.upright}
+        edit={edit}
+        onSet={(v) => setNotchShape('upright', v)}
       />
     </section>
   );
@@ -112,6 +202,7 @@ export function OutlinePanel({
   onAdd,
   onRemove,
   onComb,
+  onFine,
   along,
   onAlong,
   picture,
@@ -125,6 +216,8 @@ export function OutlinePanel({
   onAdd: (spot: OutlineSpot) => void;
   onRemove: () => void;
   onComb: (on: boolean) => void;
+  /** Told whether Fine tune is open: a notch's slope is taken hold of then. */
+  onFine: (open: boolean) => void;
   /** The volume along the board is shown over the outline. */
   along: boolean;
   onAlong: (on: boolean) => void;
@@ -139,6 +232,7 @@ export function OutlinePanel({
   const { setLength, setWidth, setEndWidth, moveOutline, setCorner } = store.getState();
   const width = boardWidth(board, READER);
   const i = chosen?.curve === 'outline' ? chosen.i : null;
+  const reveal = i !== null ? `outline ${i}` : chosen?.curve === 'notch' ? chosen.end : null;
   const point = i === null ? null : outline.points[i]!;
   return (
     <>
@@ -146,6 +240,7 @@ export function OutlinePanel({
         <WidthList key={end} store={store} end={end} />
       ))}
       <TailList store={store} />
+      <NotchList store={store} />
       <Length name="Length" value={length} units={units} edit={edit} onSet={setLength} />
       <Length name="Width" value={width} units={units} edit={edit} onSet={setWidth} />
       <div
@@ -170,7 +265,7 @@ export function OutlinePanel({
         </p>
       )}
       {picture}
-      <FineTune reveal={i === null ? null : `outline ${i}`}>
+      <FineTune reveal={reveal} onOpen={onFine}>
         <div className="flex flex-col gap-2">
           <p className="text-xs text-muted-foreground">
             A foot from each end, as shapers measure it (the dashed lines):
@@ -189,6 +284,7 @@ export function OutlinePanel({
             label="Widest"
             value={widestText((outlineOf(board).widest[0] - 0.5) * length, units)}
           />
+          <NotchNumbers store={store} view={view} units={units} />
           {point && i !== null ? (
             <section
               aria-label="Chosen point"

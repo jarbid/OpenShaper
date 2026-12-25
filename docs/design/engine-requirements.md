@@ -34,7 +34,7 @@ Status: current, 2026-12-23. It lists the work left and the order, which replace
 **Bottom**
 
 - Each concave or vee either runs off the tail or fades before it. The shaper controls which, and the control and its effect are easy to see (owner). This replaces "zero at both ends, 10 cm from the tips" in `bottom-features-authoring.md` 2 for the tail end, so the term must be carried through the tail edge.
-- A channel leaves as a crisp cut on a straight path (owner; exit decisions 1, 3 and 9 of `convert-channel-exit.md`).
+- A channel leaves as a crisp cut on a straight path (owner; exit decisions 1, 3 and 9 of `convert-channel-exit.md`). Its decisions 2 and 4 to 8 need no answer any more: a channel is now cut out of the board, and nothing has to move to make it fit. What the board gets in each case is in `core-channels.md` 15.
 - The steep side of a wedge channel is toward the rail (owner, 2026-12-24).
 - Thin foam: warn and show where, and stop at a minimum (owner: 3 mm). The warning starts at 12 mm. Both numbers can be changed.
 
@@ -63,7 +63,7 @@ The old engine goes only after the new one does everything the app does today.
 2. **Core.** Done, as `core-design.md` has it (approved on 2026-12-23): the stored board, its surface, hard edges, and direct editing with no fit. Its screen (`/app?engine=curves`) shapes the outline and tail, the rocker, the deck, the bottom, the rails and the fins.
 3. **Concave and vee.** Done, with the run-off or fade control. Left: the vee extracted at import, with step 6.
 4. **Exports and readers.** Done: the numbers and the comparison with another board, saving and opening, fins, PDF and DXF. Left: STL, and exact STEP with fin boxes.
-5. **Notch edge** with its deck fillet or chamfer. **Channels** with their exits. **Asymmetric boards** and a rail for each side.
+5. **Notch edge** with its deck fillet or chamfer: done (`core-notch-edges.md`). Left: **channels** with their exits (`core-channels.md`), and **asymmetric boards** with a rail for each side (`core-two-sides.md`).
 6. **Conversion of old boards** with the report.
 7. **Remove the old engine**, then the user docs. What has to be there first, and what is taken out: `switch-over.md`.
 8. **The hollow wood templates**: a complete overhaul (owner, 2026-12-24), in a session and a branch of their own once the editor has settled. Not part of step 7.
@@ -77,5 +77,4 @@ The old engine goes only after the new one does everything the app does today.
 
 ## 3. Still open
 
-- Exit decisions 2 and 4 to 8 of `convert-channel-exit.md`, to be asked with step 5.
 - Licence and wording (`one-model-plan.md` decision 3), before the user docs.

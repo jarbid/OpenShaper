@@ -44,6 +44,15 @@ import {
   type FinSystem,
 } from './fin-edits';
 import { FIN_CHOICES, type FinPresetId } from './fin-numbers';
+import {
+  keepNotch,
+  setNotch,
+  setNotchShape,
+  setNotchWidth,
+  type NotchEnd,
+  type NotchShape,
+} from './notch-edits';
+import { NOTCH_CHOICES, type NotchPresetId } from './notch-numbers';
 import { followFins, moveEdge, setEdgeHard, setRails, type EdgeEnd } from './rail-edits';
 import { RAIL_CHOICES } from './rail-numbers';
 import {
@@ -120,6 +129,10 @@ export interface CurvesState extends HistoryFields<CurvesHistoryEntry> {
   chooseDeck(id: DeckPresetId): void;
   chooseBottom(id: BottomPresetId): void;
   chooseRails(id: RailPresetId): void;
+  /** One of the usual edges of a cut tail, how far in from the cut it starts, cm, and one of its shares. */
+  chooseNotch(id: NotchPresetId): void;
+  setNotchWidth(end: NotchEnd, width: number): void;
+  setNotchShape(name: NotchShape, value: number): void;
   /** What a line of the deck or the bottom, or a number of the rail, says at a place along the board, 0 to 1. */
   setSection(curve: SectionCurve, at: number, value: number): void;
   /** A place of its own there for all of a part's curves, so that it can be shaped by itself, or one less. */
@@ -179,7 +192,7 @@ export function createCurvesStore(
     let origin: CurvesBoard | null = null;
     const edit = (change: (from: CurvesBoard) => CurvesBoard, label: string): void => {
       const { board, editing } = get();
-      const next = change((editing ? origin : null) ?? board);
+      const next = keepNotch(change((editing ? origin : null) ?? board));
       if (next !== board) history.commit({ board: next, refusal: null, edited: next }, label);
     };
     /** An edit of contour `i`, by the name a shaper gives it. */
@@ -243,6 +256,12 @@ export function createCurvesStore(
         const { label } = RAIL_CHOICES.find((c) => c.id === id)!;
         edit((b) => setRails(b, id), `Rails: ${label}`);
       },
+      chooseNotch: (id) => {
+        const { label } = NOTCH_CHOICES.find((c) => c.id === id)!;
+        edit((b) => setNotch(b, id, reader), `Notch: ${label}`);
+      },
+      setNotchWidth: (end, width) => edit((b) => setNotchWidth(b, end, width), 'Notch width'),
+      setNotchShape: (name, value) => edit((b) => setNotchShape(b, name, value), 'Notch shape'),
       setSection: (curve, at, value) =>
         edit((b) => setSectionValue(b, curve, at, value, reader), `${PARTS[curve.part]} shape`),
       addPlace: (part, at) =>

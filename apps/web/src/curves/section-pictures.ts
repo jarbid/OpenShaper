@@ -1,12 +1,18 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-/** The usual decks and rails as small pictures, cut across and drawn from the numbers a choice puts on the board. */
+/**
+ * The usual decks, rails and edges of a notch as small pictures, cut across and drawn from the numbers a choice puts on the
+ * board.
+ */
 import {
   boardWidth,
   DECK_CHOICES,
   DECK_FALL,
+  NOTCH_CHOICES,
   RAIL_CHOICES,
   USUAL_RAILS,
+  usualNotch,
   type DeckPresetId,
+  type NotchPresetId,
   type RailPresetId,
   type RailRow,
 } from '@openshaper/store/curves';
@@ -122,3 +128,22 @@ const railOf = (id: RailPresetId): Picture => {
 export const RAIL_PICTURES = Object.fromEntries(
   RAIL_CHOICES.map(({ id }) => [id, railOf(id)]),
 ) as Record<RailPresetId, Picture>;
+
+/** The tail cut along the stringer, with a swallow's notch on the right. */
+const notchOf = (id: NotchPresetId): Picture => {
+  const { edge, floor, scale, high, deep } = RAIL;
+  let side = rail(USUAL_RAILS['60-40-hard'].rows[0], [high, 0], true);
+  if (id !== 'rail') {
+    const { reach, hardness, line, upright } = usualNotch(id, 'swallow');
+    const foot = upright * high;
+    // a line on the deck starts the slope at an angle: its corner lies two thirds of the way down
+    const corner: Place = [0, high - (2 / 3) * line * (high - foot)];
+    side = [...quarter([-reach[1], high], corner, [0, foot], hardness), [0, 0]];
+  }
+  const all: Place[] = [[-deep, high], ...side, [-deep, 0]];
+  return { line: path(all.map(([x, y]): Place => [edge + scale * x, floor - scale * y])) };
+};
+
+export const NOTCH_PICTURES = Object.fromEntries(
+  NOTCH_CHOICES.map(({ id }) => [id, notchOf(id)]),
+) as Record<NotchPresetId, Picture>;

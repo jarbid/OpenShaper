@@ -11,9 +11,21 @@ const deep = [
   [0.5, 0.1 + 0.2],
   [1, 0.25],
 ] as const;
-/** Every field a file can hold: contours of each kind, hard edges on both seams, one going with the fins, the fins, corners. */
+/**
+ * Every field a file can hold: contours of each kind, hard edges on both seams, one going with the fins, the fins, corners,
+ * and a swallow's notch with its own edge.
+ */
 const full: CurvesBoard = {
   ...plain,
+  outline: {
+    ...plain.outline,
+    points: [
+      { at: 0.02, out: 0, corner: 0.5 },
+      { at: 0, out: 7.33, corner: 0.7 },
+      ...plain.outline.points.slice(2),
+    ],
+  },
+  notch: { reach: [1, 0.1 + 0.2], hardness: 0.41, line: 0.5, upright: 0.15 },
   contours: [
     { kind: 'concave', out: 0.95, depth: deep, places: [0, 0, 0.5, 0.8] },
     { kind: 'double', from: 0.05, to: 0.75, depth: deep, places: [0, 0, 0.25, 0.45] },
@@ -90,6 +102,7 @@ describe('a board as a file', () => {
     expect(why(changed((f) => (f.board.features = [])))).toMatch(NEWER);
     expect(why(changed((f) => (f.board.outline.points[1].round = 1)))).toMatch(NEWER);
     expect(why(changed((f) => (f.board.fins.system = 'lokbox')))).toMatch(NEWER);
+    expect(why(changed((f) => (f.board.notch.slant = 1)))).toMatch(NEWER);
     const proto = writeBoardFile('Mine', full).replace('"rail": {', '"rail": {"__proto__": {},');
     expect(why(proto)).toMatch(NEWER);
     expect(({} as Record<string, unknown>).polluted).toBeUndefined();
@@ -108,6 +121,8 @@ describe('a board as a file', () => {
       (f: Loose) => (f.board.rocker[1][1] = NaN),
       (f: Loose) => (f.board.rocker[1] = [0.5]),
       (f: Loose) => (f.board.outline.points = {}),
+      (f: Loose) => (f.board.notch.reach = [1]),
+      (f: Loose) => delete f.board.notch.upright,
       (f: Loose) => (f.board.outline.points[2] = null),
       (f: Loose) => (f.board.deck = new Array(BOARD_FILE_LIMITS.points + 1).fill([0, 1])),
     ])

@@ -17,7 +17,7 @@ import type { CurvesDraft, CurvesSurface } from './build';
 import type { CurvesKnots } from './knots';
 import { ACROSS } from './section';
 import { box, plank, roundTail, shortboard, swallow, winger } from './test-support/boards';
-import { centreLines } from './test-support/read';
+import { centreLines, skinOf } from './test-support/read';
 import type { CurvePoints, CurvesBoard } from './types';
 
 function built(board: CurvesBoard, held?: CurvesKnots): CurvesSurface {
@@ -42,6 +42,14 @@ const BOARDS = [
         { seam: 'bottom', hard: 1, places: [0, 0, 1, 1] },
         { seam: 'deck', hard: 0.6, places: [0, 0.03, 0.1, 0.3] },
       ],
+    }),
+  ],
+  [
+    'a swallow with a hard tail, whose notch has its own edge',
+    built({
+      ...swallow,
+      edges: [{ seam: 'bottom', hard: 1, places: [0, 0, 0.16, 0.24] }],
+      notch: { reach: [1, 2], hardness: 0.41, line: 0, upright: 0.15 },
     }),
   ],
 ] as const;
@@ -79,25 +87,7 @@ describe('a stored board’s surface', () => {
   )(
     'is one closed skin on %s: every edge has two triangles, running opposite ways',
     (_, c, detail) => {
-      const m = meshClean(c, { detail });
-      const ids = new Map<string, number>();
-      const id = Array.from({ length: m.vertexCount }, (_, i) => {
-        const key = [0, 1, 2].map((q) => m.positions[3 * i + q]! || 0).join(',');
-        if (!ids.has(key)) ids.set(key, ids.size);
-        return ids.get(key)!;
-      });
-      const edges = new Map<number, number>();
-      for (let t = 0; t < m.indices.length; t += 3) {
-        const v = [0, 1, 2].map((q) => id[m.indices[t + q]!]!);
-        for (let q = 0; q < 3; q++) {
-          const [a, b] = [v[q]!, v[(q + 1) % 3]!];
-          const k = Math.min(a, b) * ids.size + Math.max(a, b);
-          edges.set(k, (edges.get(k) ?? 0) + (a < b ? 1 : -1));
-        }
-      }
-      expect([...edges.values()].every((n) => n === 0)).toBe(true);
-      // no holes through it
-      expect(ids.size - edges.size + m.indices.length / 3).toBe(2);
+      expect(skinOf(c, detail)).toEqual({ open: 0, euler: 2 });
     },
   );
 
@@ -196,11 +186,14 @@ describe('a step of a drag', () => {
     }),
   });
 
-  it.each([BOARDS[3], BOARDS[4], BOARDS[5]])(
+  const wider = (b: CurvesBoard, by: number): CurvesBoard =>
+    b.notch ? { ...b, notch: { ...b.notch, reach: [b.notch.reach[0] + by, b.notch.reach[1]] } } : b;
+
+  it.each([BOARDS[3], BOARDS[4], BOARDS[5], BOARDS[6]])(
     'takes over what it can of the step before, and is what is built without that to the last bit, on %s',
     (_, c) => {
       let last: CurvesDraft = c;
-      for (const edit of [...Object.values(edits), longer]) {
+      for (const edit of [...Object.values(edits), longer, wider]) {
         // as a worker gets it: a copy
         const board = structuredClone(edit(last.board, 0.05));
         const step = drawn(board, last);
@@ -270,6 +263,14 @@ describe('a step of a drag', () => {
     );
     const board = { ...c.board, outline: { ...c.board.outline, points } };
     expect(numbersOf(drawn(board, c))).toEqual(numbersOf(built(board)));
+  });
+
+  it('chooses them anew when a notch gets its own edge, and when it loses it', () => {
+    const without = BOARDS[1][1];
+    const board = { ...without.board, notch: BOARDS[6][1].board.notch! };
+    const step = drawn(board, without);
+    expect(numbersOf(step)).toEqual(numbersOf(built(board)));
+    expect(numbersOf(drawn(without.board, step))).toEqual(numbersOf(without));
   });
 
   it('says why it cannot be made, and the next one is made from the last that could', () => {

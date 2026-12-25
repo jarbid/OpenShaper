@@ -5,12 +5,15 @@
  * the way it bends. A chosen tail has a point at that place, so what is behind it has no say in the next choice, and one
  * choice after another is the same as the last alone. A board that was never given a usual tail may have no point there, and
  * its first choice reads the rail as the tail there was had bent it.
+ *
+ * A swallow and a fish come with the usual edge of a cut (`notch-numbers.ts`); no other tail has one.
  */
 import type { CurvesBoard, OutlinePoint } from '@openshaper/board2/core';
 import type { TailPresetId } from '../tail-choices';
 import { TAIL_CHOICES } from '../tail-choices';
 import type { CurveReader } from './edits';
 import { findPair, FOUND } from './find';
+import { usualNotch } from './notch-numbers';
 import { FROM_END } from './outline-numbers';
 import { evenRail } from './rail-bends';
 import {
@@ -200,13 +203,15 @@ function tailOn(f: Foot, id: TailPresetId, length: number): Tail | null {
 
 /** The board with a usual tail, or null where its rail cannot have one. */
 function withTail(board: CurvesBoard, id: TailPresetId, r: CurveReader): CurvesBoard | null {
-  const { length, outline } = board;
+  const { notch: _, ...rest } = board;
+  const { length, outline } = rest;
   const foot = footOf(board, r);
   const tail = foot && tailOn(foot, id, length);
   if (!foot || !tail) return null;
   const parts = railOn(outline);
   return {
-    ...board,
+    ...rest,
+    ...((id === 'swallow' || id === 'fish') && { notch: usualNotch('rolled', id) }),
     outline: {
       parts: tail.cut ? ['tail', ...parts] : parts,
       points: [...tail.points, { at: FROM_END / length, out: foot.out }, ...foot.ahead],
@@ -238,7 +243,8 @@ function kindOf(board: CurvesBoard, r: CurveReader): TailPresetId | null {
   return deep < (SWALLOW_DEPTH * length + tip.out) / 2 ? 'swallow' : 'fish';
 }
 
-const tipOf = (points: readonly OutlinePoint[]): number =>
+/** Which stored point is the corner the rail starts at, or -1. */
+export const tipOf = (points: readonly OutlinePoint[]): number =>
   points.findIndex((p, i) => i > 0 && p.corner !== undefined);
 /** The stored points of a tail's cut edge, from the stringer to the corner the rail starts at. */
 const cutOf = ({ outline: { points, parts } }: CurvesBoard): readonly OutlinePoint[] =>
