@@ -3,8 +3,10 @@
 import { CURVES } from '../../clean/budget';
 import { planOf, planPoint } from '../outline';
 import type { Plan } from '../outline';
+import type { HalfRail } from '../ring';
 import { sectionsOf } from '../section';
 import type { RailSection, SectionSource } from '../section';
+import { seenFromRight } from '../sides';
 import type { CurvePoints, CurvesBoard, HardEdge, OutlineCurve } from '../types';
 
 const all = (value: number): CurvePoints => [
@@ -216,6 +218,17 @@ export const roomy =
     return { ...p, room: Infinity };
   };
 
+/** One rail all round. */
+const evenRail: SectionSource['rail'] = () => ({
+  band: 4,
+  hardness: 0.6,
+  tuck: 2,
+  tuckShape: 0.5,
+  apex: 0.4,
+  share: CURVES.room.share,
+  hard: { deck: 0, bottom: 0 },
+});
+
 /**
  * A nearly round plate 60 across. Its deck and bottom are formulas and its rail is one all round, with all the
  * room it wants, so nothing about it changes in less than several cm: on it a spline's error falls as the fourth
@@ -247,11 +260,53 @@ export function plate(): {
       out.set([0.0004 * (x - 30) ** 2, 0.0008 * (x - 30), 0]);
     },
   };
-  const rail = { band: 4, hardness: 0.6, tuck: 2, tuckShape: 0.5, apex: 0.4 };
-  const section = sectionsOf({
-    place: roomy(plan),
-    heights,
-    rail: () => ({ ...rail, share: CURVES.room.share, hard: { deck: 0, bottom: 0 } }),
-  });
+  const section = sectionsOf({ place: roomy(plan), heights, rail: evenRail });
   return { plan, heights, section };
+}
+
+/**
+ * A round plate whose middle lies beside the stringer: its deck and its bottom, turned about that middle. The left half
+ * is 11/20 of the way round it, and the right one 9/20.
+ */
+const [radius, middle, slant] = [40, 100, Math.PI / 20];
+const beside = radius * Math.sin(slant);
+const turned: SectionSource['heights'] = {
+  deck(x, y, out) {
+    const [a, b] = [x - middle, y - beside];
+    const cap = 2 * Math.exp(-(a * a + b * b) / 900);
+    out.set([5 + cap, (-a * cap) / 450, (-b * cap) / 450]);
+  },
+  bottom(x, y, out) {
+    const [a, b] = [x - middle, y - beside];
+    out.set([0.0004 * (a * a + b * b), 0.0008 * a, 0.0008 * b]);
+  },
+};
+
+/**
+ * Both halves of that plate, neither the other's mirror, with one rail all round. With these `heights` in place of its own
+ * deck and bottom it is only round in plan.
+ */
+export function lopsided(heights: SectionSource['heights'] = turned): {
+  readonly halves: readonly [HalfRail, HalfRail];
+  readonly heights: SectionSource['heights'];
+} {
+  const halves = [Math.PI + 2 * slant, 2 * slant - Math.PI].map((turn, i): HalfRail => {
+    const out = i === 0 ? 1 : -1;
+    return {
+      plan: { length: radius * Math.abs(turn) },
+      section: sectionsOf({
+        place(s) {
+          const [cos, sin] = [Math.cos(s * turn - slant), Math.sin(s * turn - slant)];
+          const [x, y] = [middle + radius * cos, out * (beside + radius * sin)];
+          return { x, y, tx: -out * sin, ty: cos, k: 1 / radius, room: Infinity };
+        },
+        heights:
+          i === 0
+            ? heights
+            : { deck: seenFromRight(heights.deck), bottom: seenFromRight(heights.bottom) },
+        rail: evenRail,
+      }),
+    };
+  });
+  return { halves: [halves[0]!, halves[1]!], heights };
 }

@@ -112,7 +112,7 @@ seen from below, one half, tail at the left
 
 ### 4.1 The bottom in front
 
-The bottom without channels is built as today (`panelOn`, `core/panel.ts`). It is split along one of its own cross lines, a line of constant u that lies wholly in front of where the set starts (`splitSurface` in `packages/geom`, exact). The front part stays as it is and the back part is replaced.
+The bottom without channels is built as today (`panelOn`, `core/panel.ts`). It is split along one of its own cross lines, a line of constant u that lies in front of where the set starts as far across as the set reaches (`splitSurface` in `packages/geom`, exact). The front part stays as it is and the back part is replaced. A set that ends before the tail has a second such line behind it, and past that the bottom goes on as it was.
 
 ### 4.2 The strips
 
@@ -127,7 +127,8 @@ F and E are cubic splines, so the plan is one as it stands and nothing is solved
 - **A line between two strips is one curve**, worked out once from the exact heights along it. Both strips have it as their edge, number for number.
 - **At the cut** a strip has its piece of the cut's own curve as its edge, and its second row lies in the front part's tangent plane.
 - **At the end of a flat** it ends on the ring's foot, and its second row lies in the smooth ring's tangent plane, as the bottom does today.
-- **At the end of a channel** it ends on the mouth, and nothing is asked of its slope: that corner is meant to be sharp.
+- **At the end of a channel** it ends on the mouth, with the floor's own slope: that corner is meant to be sharp.
+- **A set that ends before the tail** has the second cut there, for every strip as at the first.
 - **The foot of a wall**, where a wedge or a flat floor turns, is a straight line as a lip is. So a wall and a floor are strips of their own.
 - **The centre strip** goes across the stringer, from the first lip on one side to the first on the other.
 
@@ -137,7 +138,7 @@ F and E are cubic splines, so the plan is one as it stands and nothing is solved
 
 The bottom between the outermost line and the rail is not such a strip: its outer side is the ring's foot, which is curved. It is **today's panel with the outermost line in the place of the other rail**: points spread evenly between the line and the ring's foot, and the bow of its two end edges eased out over the same `blend` and `ease` as a panel's.
 
-Its fourth corner is today's, where the ring's foot heads at 45 degrees, if the line leaves the board behind that. If the line leaves through the rail in front of it, the band is a wedge that comes to a point there. Then the corner is a new one on the ring's foot, 1 in front of the exit (O; of 0.5, 1, 2 and 4 it leaves the most room): a corner of 180 degrees on a smooth curve, like today's four.
+Its fourth corner is today's, where the ring's foot heads at 45 degrees, or a new one on the ring's foot 1 in front of where the line leaves the board, if that is further forward (O; of 0.5, 1, 2 and 4 it leaves the most room). Taking the one that is further forward leaves no sliver where the line leaves just behind today's corner, and no jump when it is dragged past it. A line that leaves through the rail makes the band a wedge that comes to a point there. Either corner is one of 180 degrees on a smooth curve, like today's four.
 
 **Why it does not fold.** Without the bow, P = (1 - τ) line(σ) + τ foot(σ), so across the band the Jacobian is a straight line in τ. On the line it is positive because the foot lies outside the line. On the foot it is the distance from a point of the line to the foot's tangent, positive wherever the outline is rounded outward. It comes to nothing only at the new corner. The bow does not spoil that: of 366 bands none folds (M, 12).
 

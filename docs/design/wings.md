@@ -39,10 +39,11 @@ tails.
 ## Half moon, crescent and a cut of your own
 
 Both moons are a round scoop with a point on the way bulging past the straight line: 3 % of the length deep (half moon)
-and 2.2 % (crescent), ours. _Your own cut_ lays a straight shallow cut, as deep as a swallow's, into the tail that is
-there; a tail that closes on the stringer loses the last 3 % of the board to it. The tip of any cut from two tips, dragged
-along the board, runs along the outline: what lies behind it is cut away and the board is that much shorter; dragged
-back, the rail carries on. Both take the swallow's edge on the cut (`notch-numbers.ts`).
+and 2.2 % (crescent), ours. _Your own cut_ starts as a swallow's straight cut with a point on the way, and its points are
+pulled to any other shape. Its bottom is rounded to 2 cm, for a corner needs an arc: with a swallow's 3 mm most pulls
+toward the nose were refused, with 2 cm few are (three starting boards, 35 places each: 17, 19 and 13 refused before, 5, 4
+and 6 now). Its tips stay at the end of the board: a tip that ran along the outline would change the
+length a shaper has typed. All three have a swallow's edge on the cut (`notch-numbers.ts`).
 
 ## Not built
 

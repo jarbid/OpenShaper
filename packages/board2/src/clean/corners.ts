@@ -27,9 +27,14 @@ const wrap = (a: number): number => Math.atan2(Math.sin(a), Math.cos(a));
 /**
  * The s of the corners of the panel on the ring's foot `vFoot`: its nose corner and its tail corner. The foot
  * heads straight across at the nose and the tail (or at a notch's crotch) and along the board on the rail, and
- * turns continuously between, so there are two.
+ * turns continuously between, so there are two. A corner is only one where the foot, from there on, keeps to the heading
+ * along the board for `keeps` of s: a tip can turn back sooner.
  */
-export function panelCorners(band: NurbsSurface, vFoot: number): readonly [number, number] {
+export function panelCorners(
+  band: NurbsSurface,
+  vFoot: number,
+  keeps = 0,
+): readonly [number, number] {
   const sc = createScratch({ maxDegree: 3, maxDerivs: 1 });
   const d = new Float64Array(9);
   // positive where the foot, on the way from the corner to its end, has turned past the corner's heading
@@ -46,7 +51,13 @@ export function panelCorners(band: NurbsSurface, vFoot: number): readonly [numbe
   at.push(ks.at(-1)!);
   const from = (nose: boolean): number => {
     const order = nose ? at : [...at].reverse();
-    const i = order.findIndex((s, k) => k > 0 && !(past(s, nose) > 0));
+    const along = (k: number): boolean => !(past(order[k]!, nose) > 0);
+    const i = order.findIndex((s, k) => {
+      if (k === 0 || !along(k)) return false;
+      for (let j = k + 1; j < order.length && Math.abs(order[j]! - s) <= keeps; j++)
+        if (!along(j)) return false;
+      return true;
+    });
     if (i < 0) throw new Error(`the ${nose ? 'nose' : 'tail'} has no corner`);
     let [out, inside] = [order[i - 1]!, order[i]!];
     for (let n = 0; n < BISECTIONS; n++) {

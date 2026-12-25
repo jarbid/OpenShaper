@@ -3,22 +3,24 @@
  * The panel of the fins: the usual setups and what holds them, what to say of a fin that does not fit, and under Fine tune
  * the numbers of the chosen fin.
  */
-import type { Fin } from '@openshaper/board2/core';
+import type { Fin, Side } from '@openshaper/board2/core';
 import {
   FIN_CHOICES,
   finsOf,
   FIRST_SYSTEM,
+  partnerOf,
   readFins,
   type CurvesStore,
   type FinNumber,
 } from '@openshaper/store/curves';
-import { Select } from '@openshaper/ui';
+import { Button, Select } from '@openshaper/ui';
+import { useState } from 'react';
 import { useStore } from 'zustand';
 import { FineTune } from '../components/fine-tune';
 import { NumField, type EditGroup } from '../components/num-field';
 import { PickList } from '../components/pick-list';
 import { localizeLengths, type LengthUnit } from '../lengths';
-import type { BoardPoint } from './board-points';
+import type { BoardPoint, FinPoint } from './board-points';
 import { FIN_PICTURES } from './fin-pictures';
 import { FIN_BLADES, FIN_SYSTEMS } from './fin-words';
 import { Length, Named, useEditGroup } from './panel-parts';
@@ -81,6 +83,60 @@ function Choice<T extends string>({
         ))}
       </Select>
     </Named>
+  );
+}
+
+/** The switch of one fin: whether the one across the stringer is the same, and which to keep where it is not. */
+function BothSides({
+  store,
+  chosen,
+  onChoose,
+}: {
+  store: CurvesStore;
+  chosen: FinPoint;
+  onChoose: (point: BoardPoint) => void;
+}) {
+  const board = useStore(store, (s) => s.board);
+  const [asking, setAsking] = useState(false);
+  const { i, side } = chosen;
+  const { where } = finsOf(board)[i]!;
+  const same = where === 'pair';
+  const toggle = (): void => {
+    if (!same) return setAsking(!asking);
+    store.getState().splitFin(i);
+    onChoose({ ...chosen, i: side > 0 ? i : i + 1 });
+  };
+  const keep = (from: Side): void => {
+    const j = partnerOf(board, i);
+    store.getState().joinFin(i, from);
+    setAsking(false);
+    onChoose({ ...chosen, i: j < 0 ? i : Math.min(i, j) });
+  };
+  return (
+    <>
+      <label className="flex items-center gap-2 text-sm pointer-coarse:min-h-11">
+        <input
+          type="checkbox"
+          checked={same}
+          onChange={toggle}
+          className="accent-[var(--primary)]"
+        />
+        The fin on the other side does the same
+      </label>
+      {!same && (
+        <p className="text-xs text-muted-foreground">This is the {where} fin, by itself.</p>
+      )}
+      {!same && asking && (
+        <div role="group" aria-label="Which fin to keep" className="flex gap-2">
+          <Button size="sm" variant="secondary" onClick={() => keep('left')}>
+            Keep the left
+          </Button>
+          <Button size="sm" variant="secondary" onClick={() => keep('right')}>
+            Keep the right
+          </Button>
+        </div>
+      )}
+    </>
   );
 }
 
@@ -154,15 +210,13 @@ export function FinsPanel({
       <FineTune reveal={i === null ? null : `fin ${i}`}>
         {f && i !== null ? (
           <section aria-label="Chosen fin" className="flex flex-col gap-2">
-            {f.where === 'pair' && (
-              <p className="text-xs text-muted-foreground">
-                The fin on the other side does the same.
-              </p>
+            {f.where !== 'centre' && (
+              <BothSides key={i} store={store} chosen={chosen as FinPoint} onChoose={onChoose} />
             )}
             {length('From the tail', f.at * board.length, 'fromTail')}
-            {f.where === 'pair' && length('From the rail', f.inset, 'inset')}
-            {f.where === 'pair' && angle('Toe', f.toe, 'toe')}
-            {f.where === 'pair' && angle('Cant', f.cant, 'cant')}
+            {f.where !== 'centre' && length('From the rail', f.inset, 'inset')}
+            {f.where !== 'centre' && angle('Toe', f.toe, 'toe')}
+            {f.where !== 'centre' && angle('Cant', f.cant, 'cant')}
             {length('Depth', f.depth, 'depth')}
             {length('Base', f.base, 'base')}
             {angle('Lean back', f.sweep, 'sweep')}

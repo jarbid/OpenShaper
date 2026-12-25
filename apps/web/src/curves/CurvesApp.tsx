@@ -166,10 +166,13 @@ const Board = memo(function Board({
   }, [store, name]);
   const mark = useMemo(() => view.cut && tapeOf(view.cut), [view.cut]);
   const editing = useStore(store, (s) => s.editing);
-  const board = useStore(store, (s) => s.board);
+  // only a step that has handles hears of every move of a drag
+  const board = useStore(store, (s) => (part ? s.board : null));
   const handles = useMemo(
     () =>
-      part && view.surface ? boardHandles(view.surface, board, view.cut, part, contour) : undefined,
+      part && board && view.surface
+        ? boardHandles(view.surface, board, view.cut, part, contour)
+        : undefined,
     [view.surface, view.cut, board, part, contour],
   );
   const grab = useCallback(
@@ -225,7 +228,7 @@ const Board = memo(function Board({
         other={ghost?.numbers ?? null}
       />
       {analysis === 'patches' ? (
-        <PatchKey zones={ONE_RAIL} />
+        <PatchKey zones={ONE_RAIL} shares />
       ) : analysis === 'levels' ? (
         <p className="pointer-events-none absolute bottom-2 left-2 rounded-md border border-border bg-card/90 px-2 py-1 text-xs">
           {levelsKey(units)}
