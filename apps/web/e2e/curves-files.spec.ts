@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
-import { trackErrors } from './workspace-helpers';
+import { chooserOf, trackErrors } from './workspace-helpers';
 
 /**
  * Keeping a board of the new engine (`?engine=curves`, docs/design/board-file.md) in a browser: it is there after a
@@ -70,10 +70,7 @@ test.describe('the files of the new engine', () => {
 
     await menu(page, 'Fish');
     await expect(field(page, 'Board name')).toHaveValue('Fish');
-    const [chooser] = await Promise.all([
-      page.waitForEvent('filechooser'),
-      page.keyboard.press('ControlOrMeta+o'),
-    ]);
+    const chooser = await chooserOf(page, () => page.keyboard.press('ControlOrMeta+o'));
     await chooser.setFiles({
       name: saved.name,
       mimeType: 'application/json',
