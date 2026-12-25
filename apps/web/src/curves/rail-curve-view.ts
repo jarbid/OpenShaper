@@ -18,15 +18,6 @@ import { INK, drawGhost, drawHandle, drawNote, gridStep, trace } from './paper';
 import { apexText } from './section-view';
 import { lineAlong } from './side-view';
 
-/** The rail's numbers as they are said. */
-export const RAIL_WORDS: Readonly<Record<RailNumber, string>> = {
-  apex: 'Widest point',
-  band: 'Rail on the deck',
-  hardness: 'Fullness on the deck',
-  tuck: 'Tuck',
-  tuckShape: 'Fullness underneath',
-};
-
 /** Whether a number is a width, cm; the others are shares. */
 export const isWidth = (name: RailNumber): name is 'band' | 'tuck' =>
   name === 'band' || name === 'tuck';
@@ -34,7 +25,7 @@ export const isWidth = (name: RailNumber): name is 'band' | 'tuck' =>
 /** The top of the scale: the widest a width may be, or all of a share. */
 const topOf = (name: RailNumber): number => (isWidth(name) ? RAIL_RANGE[name].max : 1);
 /** The drawing is this high, as a share of the board's length. */
-const HIGH = 0.4;
+const HIGH = 0.55;
 
 /** What a number of 1 is up the drawing, cm. It does not follow the points, so nothing is rescaled under a hand. */
 export const stretchOf = (length: number, name: RailNumber): number =>

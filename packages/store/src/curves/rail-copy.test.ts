@@ -61,4 +61,12 @@ describe('copying a rail', () => {
       .map((f) => f.at * short.length + f.base);
     expect(edge.places[2] * short.length).toBeCloseTo(Math.max(...ends), 9);
   });
+
+  it('keeps the copied places of such an edge on a board with no pair of fins', () => {
+    const follows = { ...edgeOr(long), follows: 'fins' as const };
+    const { fins: _, ...bare } = short;
+    const store = copied({ ...long, edges: [follows] }, 0.5, bare);
+    store.getState().pasteWholeRail(true);
+    expect(tailEdge(store.getState().board)).toEqual(follows);
+  });
 });

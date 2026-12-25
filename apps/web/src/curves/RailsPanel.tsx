@@ -24,9 +24,9 @@ import type { BoardPoint } from './board-points';
 import { CutPlace } from './CutPlace';
 import { READER } from './engine';
 import { Length, Named, Share, shareStep, useEditGroup } from './panel-parts';
-import { isWidth, RAIL_WORDS } from './rail-curve-view';
+import { isWidth } from './rail-curve-view';
 import { RAIL_PICTURES } from './section-pictures';
-import { apexText } from './section-view';
+import { apexText, RAIL_WORDS } from './section-view';
 import type { CurvesView } from './use-curves-surface';
 
 /** "60/40" as the share of the way up that the rail is widest at; "60" alone is the same. */

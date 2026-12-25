@@ -7,8 +7,8 @@ import { useStore } from 'zustand';
 import type { LengthUnit } from '../lengths';
 import type { BoardPoint } from './board-points';
 import { CurveCanvas, type CurveCanvasProps } from './CurveCanvas';
-import { drawRailCurve, RAIL_WORDS, railBounds, railLineAt, railPointAt } from './rail-curve-view';
-import { holdCut } from './section-view';
+import { drawRailCurve, railBounds, railLineAt, railPointAt } from './rail-curve-view';
+import { holdCut, RAIL_WORDS } from './section-view';
 
 export const RailCurveView = memo(function RailCurveView({
   store,
