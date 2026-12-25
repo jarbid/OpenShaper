@@ -60,6 +60,7 @@ import {
   samePoint,
   type BoardPoint,
 } from './board-points';
+import { boardHandles, grabHandle } from './board-handles';
 import { createDesk } from './board-desk';
 import { PictureFine, PicturePanel } from './PicturePanel';
 import { createPictures } from './picture-store';
@@ -123,6 +124,9 @@ const Board = memo(function Board({
   side,
   onPick,
   onFinPick,
+  part,
+  contour,
+  onCut,
 }: {
   store: CurvesStore;
   view: CurvesView;
@@ -137,6 +141,10 @@ const Board = memo(function Board({
   /** A part of the board was tapped, or a fin. */
   onPick: (pick: PatchPick | null) => void;
   onFinPick: (fin: number) => void;
+  /** The step's part of the cut board, whose handles the board has; null where it has none, as on a phone. */
+  part: CutPart | null;
+  contour: number;
+  onCut: (at: number) => void;
 }) {
   const scene = useRef<SurfaceViewHandle>(null);
   const finColor = useSyncExternalStore(lookStore.subscribe, lookStore.get).fins;
@@ -152,6 +160,16 @@ const Board = memo(function Board({
   }, [store, name]);
   const mark = useMemo(() => view.cut && tapeOf(view.cut), [view.cut]);
   const editing = useStore(store, (s) => s.editing);
+  const board = useStore(store, (s) => s.board);
+  const handles = useMemo(
+    () =>
+      part && view.surface ? boardHandles(view.surface, board, view.cut, part, contour) : undefined,
+    [view.surface, view.cut, board, part, contour],
+  );
+  const grab = useCallback(
+    (id: string) => grabHandle(store, id, part!, contour, onCut),
+    [store, part, contour, onCut],
+  );
   useEffect(() => {
     if (side) scene.current?.show(side);
   }, [side]);
@@ -171,6 +189,7 @@ const Board = memo(function Board({
           fins={view.fins?.bodies ?? null}
           finColor={finColor}
           onFinPick={onFinPick}
+          {...(handles && { handles, onGrab: grab })}
         />
       </Suspense>
       {!view.surface && (
@@ -882,6 +901,9 @@ export function CurvesApp({ spawn = spawnCurvesWorker }: CurvesAppProps) {
                   side={side}
                   onPick={tapped}
                   onFinPick={finTapped}
+                  part={viewOnly ? null : part}
+                  contour={contour}
+                  onCut={setCutAt}
                 />
               </PanelBody>
             </Panel>
