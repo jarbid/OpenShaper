@@ -1,0 +1,74 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+import { expect, test, type Page } from '@playwright/test';
+import { trackErrors } from './workspace-helpers';
+
+/**
+ * A board of the new engine shared as a link (docs/design/board-file.md): there and back in a browser that has never
+ * seen it, and the link out of the address before anything can count it.
+ */
+const drawn = (page: Page) =>
+  expect(page.getByTestId('curves-3d')).toHaveAttribute('data-drawn', 'true', { timeout: 60_000 });
+const field = (page: Page, name: string) => page.getByLabel(name, { exact: true });
+
+test.setTimeout(120_000);
+
+test('a board goes by a link into a clean browser, to look at and then to keep', async ({
+  page,
+  context,
+  browser,
+}) => {
+  const errors = trackErrors(page);
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  await page.goto('/app?engine=curves');
+  await drawn(page);
+  await field(page, 'Length').fill('2000');
+  await field(page, 'Length').press('Enter');
+  await field(page, 'Board name').fill('Round trip');
+  await field(page, 'Board name').press('Enter');
+  await page.getByRole('button', { name: 'File' }).click();
+  await page.getByRole('menuitem', { name: 'Share as a link…' }).click();
+  await page.getByRole('button', { name: 'Copy link' }).click();
+  await expect(page.getByText('Copied.')).toBeVisible();
+  const link = await page.evaluate(() => navigator.clipboard.readText());
+  expect(link).toContain('/app#curves=v1.');
+
+  const fresh = await browser.newContext();
+  const theirs = await fresh.newPage();
+  // the address as it is when the app first puts anything on the page, which is before analytics starts
+  await theirs.addInitScript(() => {
+    new MutationObserver((_, seen) => {
+      if (!document.getElementById('root')?.firstChild) return;
+      seen.disconnect();
+      Object.assign(window, { addressAtStart: location.href });
+    }).observe(document, { subtree: true, childList: true });
+  });
+  await theirs.goto(link);
+  await drawn(theirs);
+  const atStart = await theirs.evaluate(
+    () => (window as unknown as { addressAtStart: string }).addressAtStart,
+  );
+  expect(atStart).toContain('/app?engine=curves');
+  expect(atStart).not.toContain('v1.');
+  await expect(theirs.getByText('A board shared with you, to look at.')).toBeVisible();
+  await expect(theirs.getByText('Round trip')).toBeVisible();
+  await expect(field(theirs, 'Length')).toHaveCount(0);
+
+  await theirs.getByRole('button', { name: 'Keep as my own board' }).click();
+  await expect(field(theirs, 'Board name')).toHaveValue('Round trip');
+  await theirs.reload();
+  await drawn(theirs);
+  await expect(field(theirs, 'Length')).toHaveValue('2000.0');
+  await fresh.close();
+  expect(errors).toEqual([]);
+});
+
+test('a damaged link pasted into an open tab says why, and the own board stays', async ({
+  page,
+}) => {
+  await page.goto('/app?engine=curves');
+  await drawn(page);
+  await page.goto('/app?engine=curves#curves=v1.thisisnotaboard');
+  await expect(page.getByRole('alert')).toContainText('damaged or incomplete');
+  await expect(field(page, 'Board name')).toHaveValue('Shortboard');
+  expect(page.url()).not.toContain('v1.');
+});

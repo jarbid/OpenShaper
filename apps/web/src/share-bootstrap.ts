@@ -16,14 +16,26 @@
  * hands it over exactly once. It is never stored, never logged, and never put
  * into a React state that could be serialized somewhere.
  *
+ * The new editor's links are `/app#curves=v1.<payload>` and are lifted in the same way. They also put
+ * `engine=curves` in the address, which is what opens the new editor, on a reload too.
+ *
  * `main.tsx` also executes in Node during the static prerender, hence the
  * `typeof window` guard.
  */
 
+import { ENGINE_CURVES, ENGINE_PARAM } from './nurbs-flag';
+
 const PARAM = 'board=';
+const CURVES_PARAM = 'curves=';
 
 /** The extracted payload, awaiting its single reader. */
 let pending: string | null = null;
+let pendingCurves: string | null = null;
+
+const valueOf = (segments: readonly string[], param: string): string | null => {
+  const found = segments.find((s) => s.startsWith(param));
+  return found === undefined ? null : found.slice(param.length);
+};
 
 /**
  * Read and remove a `board=` fragment from the current URL.
@@ -40,22 +52,51 @@ export function extractSharedFragment(): void {
     if (!hash) return;
 
     const segments = hash.slice(1).split('&');
-    const board = segments.find((s) => s.startsWith(PARAM));
-    if (board === undefined) return;
+    const board = valueOf(segments, PARAM);
+    const curves = valueOf(segments, CURVES_PARAM);
+    if (board === null && curves === null) return;
 
     // Clean the address bar first: a payload that fails to decode below must
     // not be left where analytics would read it.
-    const rest = segments.filter((s) => s !== board).join('&');
-    const { pathname, search } = window.location;
+    const rest = segments
+      .filter((s) => !s.startsWith(PARAM) && !s.startsWith(CURVES_PARAM))
+      .join('&');
+    let { search } = window.location;
+    if (curves !== null) {
+      const query = new URLSearchParams(search);
+      query.set(ENGINE_PARAM, ENGINE_CURVES);
+      search = `?${query}`;
+    }
+    const { pathname } = window.location;
     window.history.replaceState(null, '', `${pathname}${search}${rest ? `#${rest}` : ''}`);
 
-    pending = decodeURIComponent(board.slice(PARAM.length));
+    if (board !== null) pending = decodeURIComponent(board);
+    if (curves !== null) pendingCurves = decodeURIComponent(curves);
   } catch {
     // A malformed escape sequence or a history API the browser will not let us
     // call must never stop the editor booting. Worst case the link is ignored.
     pending = null;
+    pendingCurves = null;
   }
 }
+
+/**
+ * A new editor's link pasted into a tab that already shows the app changes only the fragment, which loads
+ * nothing: reload, so that it is lifted like any other.
+ */
+export function reloadOnPastedLink(): void {
+  if (typeof window === 'undefined') return;
+  window.addEventListener('hashchange', () => {
+    if (valueOf(window.location.hash.slice(1).split('&'), CURVES_PARAM) !== null)
+      window.location.reload();
+  });
+}
+
+/** The new editor's payload, as {@link peekSharedPayload} and {@link clearSharedPayload} have the other's. */
+export const peekSharedCurves = (): string | null => pendingCurves;
+export const clearSharedCurves = (): void => {
+  pendingCurves = null;
+};
 
 /**
  * Read the extracted payload without consuming it.

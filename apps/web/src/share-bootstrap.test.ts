@@ -7,7 +7,13 @@
  * and about unrelated parts of that URL being left alone.
  */
 import { beforeEach, describe, expect, it } from 'vitest';
-import { clearSharedPayload, extractSharedFragment, peekSharedPayload } from './share-bootstrap';
+import {
+  clearSharedCurves,
+  clearSharedPayload,
+  extractSharedFragment,
+  peekSharedCurves,
+  peekSharedPayload,
+} from './share-bootstrap';
 
 const at = (url: string) => window.history.replaceState(null, '', url);
 const here = () => window.location.pathname + window.location.search + window.location.hash;
@@ -107,5 +113,18 @@ describe('consumption', () => {
     at('/app?x=1#board=v1.%E0%A4%A&keep=1');
     extractSharedFragment();
     expect(here()).toBe('/app?x=1#keep=1');
+  });
+});
+
+describe('a link of the new editor', () => {
+  beforeEach(() => clearSharedCurves());
+
+  it('is lifted out, and asks for the new editor in the address', () => {
+    at('/app?utm_source=x#tab=fins&curves=v1.AbCd');
+    extractSharedFragment();
+
+    expect(peekSharedCurves()).toBe('v1.AbCd');
+    expect(peekSharedPayload()).toBeNull();
+    expect(here()).toBe('/app?utm_source=x&engine=curves#tab=fins');
   });
 });
