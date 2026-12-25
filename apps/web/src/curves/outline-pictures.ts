@@ -69,10 +69,18 @@ const under = (id: TailPresetId): CurvesBoard => {
     : board;
 };
 
+/** A cut drawn by hand looks like none of the usual ones: a flat-bottomed one stands for it. */
+const drawnByHand = (): CurvesBoard => {
+  const cut = setTail(under('square'), 'own', READER);
+  const { points } = cut.outline;
+  const flat = points.map((p, i) => (i === 1 ? { ...p, at: points[0]!.at, out: p.out * 1.3 } : p));
+  return { ...cut, outline: { ...cut.outline, points: flat } };
+};
+
 export const TAIL_PICTURES = Object.fromEntries(
   TAIL_CHOICES.map(({ id }) => [
     id,
-    endOf(setTail(under(id), id, READER), 'tail', TAIL_SHOWN, false),
+    endOf(id === 'own' ? drawnByHand() : setTail(under(id), id, READER), 'tail', TAIL_SHOWN, false),
   ]),
 ) as Record<TailPresetId, Picture>;
 

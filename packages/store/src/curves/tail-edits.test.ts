@@ -24,7 +24,8 @@ import { reader } from './test-support/reader';
 
 const named = (name: string): CurvesBoard => STARTERS.find((s) => s.name === name)!.board;
 const board = named('Shortboard');
-const ids = TAIL_CHOICES.map((c) => c.id);
+// the usual tails: a cut of one's own is laid into the tail that is there, and has its own tests
+const ids = TAIL_CHOICES.map((c) => c.id).filter((id) => id !== 'own');
 /** Every starting board opens on one of these. */
 const WIDTHS = ['narrow', 'medium', 'wide', 'extraWide'] as const;
 
@@ -198,3 +199,42 @@ describe.each(STARTERS.map((s) => [s.name, s.board] as const))('a bat tail on th
     );
   });
 });
+
+describe.each(STARTERS.map((s) => [s.name, s.board] as const))(
+  'a cut of one’s own on the %s',
+  (_, own) => {
+    it('is laid into any tail, with the edge of a cut, and stays as it is on a tail that has one', () => {
+      for (const id of ['squash', 'round', 'pin', 'diamond'] as const) {
+        const was = setTail(own, id, reader);
+        if (was === own && readTail(own, reader).id !== id) continue;
+        const next = setTail(was, 'own', reader);
+        const r = buildCurves(next);
+        expect(r.ok, r.ok ? '' : `${id}: ${r.message}`).toBe(true);
+        expect(readTail(next, reader)).toEqual({ id: 'own', usual: true });
+        expect(next.notch).toBeDefined();
+        expect(setTail(next, 'own', reader)).toBe(next);
+      }
+      const swallow = setTail(own, 'swallow', reader);
+      expect(setTail(swallow, 'own', reader)).toBe(swallow);
+    });
+
+    it('has its tip pulled along the outline, what lies behind it cut away', () => {
+      const cut = setTail(setTail(own, 'square', reader), 'own', reader);
+      const tip = cut.outline.points[2]!;
+      const pulled = moveOutlinePoint(cut, 2, [4 / cut.length, tip.out + 3], reader);
+      expect(pulled.length).toBeCloseTo(cut.length - 4, 8);
+      const now = pulled.outline.points[2]!;
+      expect(now.at).toBe(0);
+      // where the outline was, however the pointer strayed
+      expect(now.out).toBeCloseTo(readOutline(cut.outline, cut.length).outAt(4 / cut.length), 6);
+      expect(pulled.outline.points[0]!.at * pulled.length).toBeCloseTo(
+        cut.outline.points[0]!.at * cut.length,
+        8,
+      );
+      expect(buildCurves(pulled).ok).toBe(true);
+      const back = moveOutlinePoint(pulled, 2, [-4 / pulled.length, 0], reader);
+      expect(back.length).toBeCloseTo(cut.length, 8);
+      expect(Math.abs(back.outline.points[2]!.out - tip.out)).toBeLessThan(0.3);
+    });
+  },
+);
