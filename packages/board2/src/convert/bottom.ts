@@ -166,7 +166,8 @@ export function contourOn(
       1,
       miss(wanted.map(() => even)),
     );
-    const read = (p: number): number => Number(valueAt(at, wanted, p).toFixed(3));
+    // past the first and the last place it is read straight on, and no hollow is less than none
+    const read = (p: number): number => Number(Math.max(0, valueAt(at, wanted, p)).toFixed(3));
     const missAt = (p: readonly number[]): number => {
       const { basis, solve } = curvesThrough(p);
       return miss(readAt(at, makeCurve({ dim: 1, basis, points: solve(p.map(read)) })));

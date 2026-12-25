@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 /** An old board as the new stored board, and how far that moved it (docs/design/old-boards.md). */
-import { CONVERSION_BUDGET } from '../clean/budget';
+import { CONVERSION, CONVERSION_BUDGET } from '../clean/budget';
 import { CLEAN_FACE, measureClean, meshClean } from '../clean';
 import { buildCurves } from '../core/build';
 import { alongBoard, readerOf } from '../core/curve';
@@ -61,7 +61,7 @@ function boardFrom(old: OldBoard, along: Along): CurvesBoard {
         scale: 1,
         besides: (g) => (cut(at[i]! * length, g, c), [c[0]!, c[2]!]),
       })),
-      CONVERSION_BUDGET.bottom,
+      CONVERSION.bottom.lines,
     ),
     ...(contours.length > 0 && { contours }),
     rail: railCurvesOf({ ...along, sections: beside }, edges),

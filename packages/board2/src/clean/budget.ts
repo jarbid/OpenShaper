@@ -324,6 +324,8 @@ export const CONVERSION = {
   bottom: {
     kept: 0.05,
     spare: 0.015,
+    /** The lines keep it this near where they can, cm: a little inside {@link CONVERSION_BUDGET}, since they are chosen at few places. */
+    lines: 0.045,
     /** The widths they may have, as shares of the line width: a vee's keel, a concave, a double. */
     keels: [0.05, 0.15, 0.3, 0.6, 0.9],
     outs: [0.8, 0.95, 1.1, 1.25, 1.4],
