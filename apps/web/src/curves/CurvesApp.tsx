@@ -221,7 +221,7 @@ const Board = memo(function Board({
         other={ghost?.numbers ?? null}
       />
       {analysis === 'patches' ? (
-        <PatchKey zones={ONE_RAIL} />
+        <PatchKey zones={ONE_RAIL} shares />
       ) : (
         <AnalysisLegend status={surfaceStatus(analysis, view.surface)} units={units} />
       )}

@@ -80,8 +80,8 @@ function outlinePiece(board: SheetBoard): Piece {
     s.outline.forEach((words, i) => p.text(s.x + 0.15, 1.9 + 1.2 * s.row - 0.45 * i, words, 7));
   }
   const top = most(outline, 1);
-  p.text(length * 0.22, top * 0.55, `${board.name} - outline, half, from the stringer`, 14);
-  board.facts.forEach((fact, i) => p.text(length * 0.22, top * 0.55 - 0.7 - 0.55 * i, fact, 10));
+  p.text(length * 0.225, top * 0.55, `${board.name} - outline, half, from the stringer`, 14);
+  board.facts.forEach((fact, i) => p.text(length * 0.225, top * 0.55 - 0.7 - 0.55 * i, fact, 10));
   // the half that is drawn is the left one
   for (const fin of board.fins.filter((f) => f.side !== -1)) {
     p.line(fin.base, 'cut');
