@@ -31,7 +31,9 @@ test('resizes the board, with the litres said before it is applied', async ({ pa
   await page.screenshot({ path: `${process.env.SHOTS ?? 'test-results'}/resize.png` });
   await dialog.getByRole('button', { name: 'Apply' }).click();
   await expect(dialog).toBeHidden();
+  await expect(page.getByText(/1930\.4 ×/)).toBeVisible({ timeout: 60_000 });
   await page.getByRole('button', { name: /Undo/ }).click();
+  await expect(page.getByText(/1803\.4 ×/)).toBeVisible({ timeout: 60_000 });
   expect(errors).toEqual([]);
 });
 
@@ -45,6 +47,8 @@ test('draws at life size once the screen is matched, and keeps the match', async
   expect((await card.boundingBox())!.width).toBeCloseTo(428, 0);
   await page.screenshot({ path: `${process.env.SHOTS ?? 'test-results'}/life-size.png` });
   await dialog.getByRole('button', { name: 'It matches' }).click();
+  await expect(page.getByTestId('outline-view')).toHaveAttribute('data-scale', '50');
+  await page.screenshot({ path: `${process.env.SHOTS ?? 'test-results'}/at-life-size.png` });
   // matched once: the button goes straight to life size
   await page.getByRole('button', { name: 'Fit' }).click();
   await page.getByRole('button', { name: '1:1' }).click();

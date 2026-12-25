@@ -90,12 +90,27 @@ export function FileMenu({
       ...STARTERS.map((s) =>
         menuCommand('New board', s.name, () => void put(() => desk.openNew(s.name))),
       ),
+      ...view.recent.map((k) => ({
+        ...menuCommand('Recent boards', k.name, () => void put(() => desk.openRecent(k.id))),
+        id: k.id,
+      })),
       { ...menuCommand('File', 'Open…', choose), shortcut: OPEN_SHORTCUT.keys },
       ...(canSave
         ? [
             { ...menuCommand('File', 'Save', () => save(false)), shortcut: SAVE_SHORTCUT.keys },
             menuCommand('File', 'Save a copy as…', () => save(true)),
-            menuCommand('File', 'Resize…', () => setResizing(true)),
+            {
+              ...menuCommand('File', 'Resize…', () => setResizing(true)),
+              keywords: [
+                'scale',
+                'dimensions',
+                'stretch',
+                'length',
+                'width',
+                'thickness',
+                'volume',
+              ],
+            },
           ]
         : []),
     ];

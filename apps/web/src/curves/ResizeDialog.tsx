@@ -10,7 +10,7 @@ import { Button, Panel, PanelBody, PanelHeader, PanelTitle } from '@openshaper/u
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Modal } from '../components/modal';
 import { NumField } from '../components/num-field';
-import { fmtLen, fmtVol, NO_VALUE, parseLen, type LengthUnit } from '../lengths';
+import { fmtLen, fmtVol, localizeLengths, NO_VALUE, parseLen, type LengthUnit } from '../lengths';
 import { createCurvesDrawer, spawnCurvesWorker, type CurvesDrawer } from './drawer';
 import { READER } from './engine';
 
@@ -71,10 +71,8 @@ export function ResizeDialog({
   const [by, setBy] = useState(AS_IT_IS);
   const [alike, setAlike] = useState(false);
   const sized = useMemo(() => resizeBoard(board, by, READER), [board, by]);
-  const answer = useMeasured(sized);
   // the first answer is of the board as it is
   const [was, setWas] = useState<Measured | null>(null);
-  if (!was && sized === board && answer?.measured) setWas(answer.measured);
 
   const outside = was
     ? SIZES.find(([key]) => {
@@ -83,9 +81,12 @@ export function ResizeDialog({
         return by[key] !== 1 && (to < min || to > max);
       })
     : undefined;
+  // a size out of range is not built: a mistyped one can be enormous
+  const answer = useMeasured(outside ? board : sized);
+  if (!was && sized === board && answer?.measured) setWas(answer.measured);
   const why = outside
     ? `The ${outside[0]} can be ${fmtLen(RESIZE_RANGE[outside[0]].min, units)} to ${fmtLen(RESIZE_RANGE[outside[0]].max, units)}.`
-    : answer?.refused;
+    : answer?.refused && localizeLengths(answer.refused, units);
 
   return (
     // keys stay in the dialog, wherever the focus is in it: the screen behind nudges points with them
@@ -131,7 +132,9 @@ export function ResizeDialog({
               Volume
               <span className="tabular-nums">
                 {was ? fmtVol(was.volume) : NO_VALUE}
-                {sized !== board && ` → ${answer?.measured ? fmtVol(answer.measured.volume) : '…'}`}
+                {sized !== board &&
+                  !outside &&
+                  ` → ${answer?.measured ? fmtVol(answer.measured.volume) : '…'}`}
               </span>
             </p>
             {why && (
@@ -148,8 +151,8 @@ export function ResizeDialog({
               </Button>
               <Button
                 size="sm"
-                // not while it is being measured: a field left by clicking here is measured after the click
-                disabled={sized === board || Boolean(why)}
+                // only once the litres are shown: a field left by clicking here is measured first
+                disabled={sized === board || Boolean(why) || !answer?.measured}
                 onClick={() => {
                   store.getState().resize(by);
                   onClose();

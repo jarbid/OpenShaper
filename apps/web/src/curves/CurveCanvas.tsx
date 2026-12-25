@@ -116,7 +116,9 @@ export function CurveCanvas({
     if (el.width !== w) el.width = w;
     if (el.height !== h) el.height = h;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    draw(ctx, viewport(), width, height);
+    const vp = viewport();
+    el.dataset.scale = String(vp.scale);
+    draw(ctx, vp, width, height);
   };
   const repaint = useRef(() => {
     cancelAnimationFrame(queued.current);
@@ -245,14 +247,17 @@ export function CurveCanvas({
         <Button size="sm" variant="secondary" onClick={() => show(fit(), true)}>
           Fit
         </Button>
-        <LifeSize
-          atLife={atLife}
-          onShow={(pxPerCm) => {
-            const vp = viewport();
-            show(zoomAt(vp, { x: width / 2, y: height / 2 }, pxPerCm / vp.scale));
-            setAtLife(true);
-          }}
-        />
+        {/* a drawing that is only tapped on is a picture: it has no size in cm */}
+        {!onTap && (
+          <LifeSize
+            atLife={atLife}
+            onShow={(pxPerCm) => {
+              const vp = viewport();
+              show(zoomAt(vp, { x: width / 2, y: height / 2 }, pxPerCm / vp.scale));
+              setAtLife(true);
+            }}
+          />
+        )}
       </div>
     </div>
   );

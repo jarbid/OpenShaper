@@ -52,7 +52,13 @@ export function LifeSize({
         1:1
       </Button>
       {atLife && (
-        <Button size="sm" variant="secondary" onClick={() => setAsking(now())}>
+        // under the row, clear of what the drawing says at its top
+        <Button
+          size="sm"
+          variant="secondary"
+          className="absolute right-0 top-10"
+          onClick={() => setAsking(now())}
+        >
           Match screen
         </Button>
       )}
