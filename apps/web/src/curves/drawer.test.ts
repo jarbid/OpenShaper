@@ -9,6 +9,7 @@ const { board } = STARTERS[0]!;
 const DRAWN: CurvesDrawn = {
   mesh: null,
   fins: null,
+  slope: null,
   refused: null,
   volume: null,
   shape: null,

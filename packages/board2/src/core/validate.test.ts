@@ -2,8 +2,16 @@
 import { describe, expect, it } from 'vitest';
 import { buildCurves } from './build';
 import type { CurvesRefusal } from './refuse';
-import { plank, shortboard, swallow } from './test-support/boards';
-import type { Contour, CurvePoints, CurvesBoard, Fin, HardEdge, OutlinePoint } from './types';
+import { plank, roundTail, shortboard, swallow } from './test-support/boards';
+import type {
+  Contour,
+  CurvePoints,
+  CurvesBoard,
+  Fin,
+  HardEdge,
+  NotchEdge,
+  OutlinePoint,
+} from './types';
 import { checkBoard } from './validate';
 
 const L = shortboard.length;
@@ -64,6 +72,12 @@ const fins = (centre: Partial<Fin>): CurvesBoard => ({
     system: 'futures',
     fins: [SIDE, { ...SIDE, where: 'centre', at: 0.15, inset: 0, toe: 0, cant: 0, ...centre }],
   },
+});
+
+/** A cut with an edge of its own, which is this. */
+const notched = (edge: Partial<NotchEdge>, board = swallow): CurvesBoard => ({
+  ...board,
+  notch: { reach: [1, 2], hardness: 0.41, line: 0, upright: 0.15, ...edge },
 });
 
 /** What is wrong, the board, what kind of refusal it is, words its message has, and where it points, cm. */
@@ -242,6 +256,10 @@ const BROKEN: [string, CurvesBoard, CurvesRefusal, string, number?][] = [
   ['a fin past the nose', fins({ at: 0.99 }), 'fins', 'not on the board', 0.99 * L],
   ['a centre fin off the stringer', fins({ inset: 3 }), 'fins', 'on the stringer'],
   ['a fin that lies down', fins({ cant: 80 }), 'fins', 'over 45 degrees'],
+  ["a notch's edge on a tail straight across", notched({}, shortboard), 'notch', 'has no notch'],
+  ["a notch's edge on a round tail", notched({}, roundTail), 'notch', 'has no notch'],
+  ["a notch's edge of no width", notched({ reach: [0, 2] }), 'notch', 'width at the tips must be'],
+  ["a notch's edge with a number missing", notched({ line: NaN }), 'notch', 'deck line must be'],
   ['a corner too sharp for its rail', at(1, { corner: 0.1 }), 'folded', 'deck folds over itself'],
   ['a nose too sharp for its rail', at(7, { corner: 0.1 }), 'folded', 'to a point at the nose'],
 ];
@@ -257,7 +275,7 @@ describe('a board that breaks a rule is refused, with the reason and the place',
   });
 });
 
-it('good boards pass, with and without contours, hard edges and fins', () => {
+it('good boards pass, with and without contours, hard edges, fins and a notch’s edge', () => {
   for (const board of [
     shortboard,
     swallow,
@@ -268,6 +286,9 @@ it('good boards pass, with and without contours, hard edges and fins', () => {
     contour({ kind: 'double', from: 0, to: 0.25 }),
     contour({ kind: 'vee', keel: 0.05 }),
     fins({}),
+    notched({}),
+    notched({ reach: [0.05, 0.05], hardness: 0.05, line: 1, upright: 0.98 }),
+    notched({ reach: [54, 54], hardness: 0.95, line: 0, upright: 0.02 }),
   ])
     expect(buildCurves(board).ok).toBe(true);
 });
@@ -283,6 +304,13 @@ it('a value resting on its limit passes, though shares of a length round', () =>
       deck: curve,
       edges: [{ seam: 'bottom', hard: 1, places: [x, x + 1, x + 1, x + 2].map((v) => v / L) }],
     } as unknown as CurvesBoard;
+    expect(() => checkBoard(on)).not.toThrow();
+  }
+  // a cut of 5 mm, on boards of many lengths
+  for (let length = 150; length < 300; length += 1.7) {
+    const [middle, ...rest] = swallow.outline.points;
+    const points = [{ ...middle!, at: 0.5 / length }, ...rest];
+    const on = { ...notched({}), length, outline: { ...swallow.outline, points } };
     expect(() => checkBoard(on)).not.toThrow();
   }
   const side = [0.4, 0.4 + 0.1 / L].map((a) => ({ at: a, out: 23 }));

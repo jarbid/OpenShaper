@@ -31,6 +31,8 @@ export interface EdgeKnots {
 export interface CurvesKnots {
   /** How many segments the outline had: places mean something only on an outline with as many. */
   readonly segments: number;
+  /** Whether a cut into the tail has an edge of its own, which wants knots where the rail does not. */
+  readonly notch: boolean;
   /** The ring's knots between the nose and the tail, the joints among them: places on the outline. */
   readonly ring: readonly number[];
   readonly deck: PanelKnots;

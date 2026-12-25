@@ -9,7 +9,7 @@
  * steps ({@link draftCurves}), which leaves the checks out as well: they are for the board that is let go of.
  */
 import type { ClampedBasis, NurbsSurface } from '@openshaper/geom';
-import { CURVES_LAYOUT } from '../clean/budget';
+import { CURVES, CURVES_LAYOUT } from '../clean/budget';
 import { checkParts, controlsOf, facesOf } from '../clean/finish';
 import type {
   BoardSurface,
@@ -30,6 +30,8 @@ import type { CurvesKnots } from './knots';
 import { jointsOf, shareAt } from './knots';
 import { lineWidthOf } from './line-width';
 import type { LineWidth } from './line-width';
+import { cutOf, fitsIn, gradeOn, notchOn } from './notch';
+import type { Cut, Fit, Notch } from './notch';
 import { planOf, planPoint, stretchesOf } from './outline';
 import type { Plan } from './outline';
 import { choosePanel, panelOn } from './panel';
@@ -40,7 +42,7 @@ import type { SectionAt } from './ring';
 import { limitOf, roomAt, samplesOf } from './room';
 import type { OutlineSamples } from './room';
 import { ACROSS, railOf, sectionsOf } from './section';
-import type { RailPlace } from './section';
+import type { RailAsked, RailPlace } from './section';
 import type { CurvesBoard } from './types';
 import { checkBoard } from './validate';
 
@@ -88,6 +90,7 @@ export interface Shape extends Footprint {
   readonly section: SectionAt;
   readonly heights: Readonly<Record<PanelName, HeightAt>>;
   readonly edges: EdgeRuns;
+  readonly notch: Notch | null;
 }
 
 /** What follows from the outline and the length alone, which most drags leave as they are. */
@@ -95,6 +98,8 @@ interface Footprint {
   readonly plan: Plan;
   readonly samples: OutlineSamples;
   readonly width: LineWidth;
+  /** The cut into the tail and what has room on it, if it has an edge of its own. */
+  readonly cut: (Cut & { readonly fits: readonly Fit[] }) | null;
   /** Reads the outline at the share s of its length. */
   readonly place: (s: number) => RailPlace;
 }
@@ -125,13 +130,22 @@ function footprintOf(board: CurvesBoard, stage: Stage): Footprint {
   const plan = stage('outline', () => planOf(board.outline, board.length));
   const width = stage('outline', () => lineWidthOf(plan.rails));
   const samples = stage('room', () => samplesOf(plan));
-  const room = stage('room', () => limitOf(samples, roomAt(samples)));
+  const cut = board.notch ? cutOf(plan, samples) : null;
+  const room = stage('room', () =>
+    limitOf(samples, roomAt(samples), cut ? gradeOn(cut) : undefined),
+  );
   const place = (s: number): RailPlace => {
     const p = planPoint();
     plan.at(s * plan.length, p);
     return { ...p, room: room(s * plan.length) };
   };
-  return { plan, samples, width, place };
+  return {
+    plan,
+    samples,
+    width,
+    cut: cut && { ...cut, fits: fitsIn(cut, samples, room) },
+    place,
+  };
 }
 
 /** `last`: an earlier board and its shape. What follows from the outline is taken from it if that is the same. */
@@ -141,25 +155,28 @@ export function shapeOf(
   stage: Stage = untimed,
 ): Shape {
   const before =
-    last && last.board.length === board.length && same(last.board.outline, board.outline)
+    last &&
+    last.board.length === board.length &&
+    !last.board.notch === !board.notch &&
+    same(last.board.outline, board.outline)
       ? last.shape
       : undefined;
-  const { plan, samples, width, place } = before ?? footprintOf(board, stage);
+  const { plan, samples, width, cut, place } = before ?? footprintOf(board, stage);
   const places = once(place, before?.places);
   const heights = stage('outline', () => heightsOf(board, width));
   const edges = edgeRuns(board.edges, board.length);
-  const section = once(
-    sectionsOf({
-      place: places.at,
-      heights,
-      rail: railOf(board.rail, board.length),
-      hard: {
-        deck: (x) => hardAt(edges.deck, x),
-        bottom: (x) => hardAt(edges.bottom, x),
-      },
-    }),
-  ).at;
-  return { plan, samples, width, place, places: places.all, section, heights, edges };
+  const rail = railOf(board.rail, board.length);
+  const notch = board.notch && cut ? notchOn(board.notch, cut, cut.fits, plan) : null;
+  const asked = (s: number, x: number): RailAsked => {
+    const there = {
+      ...rail(x),
+      share: CURVES.room.share,
+      hard: { deck: hardAt(edges.deck, x), bottom: hardAt(edges.bottom, x) },
+    };
+    return notch ? notch.on(s, there) : there;
+  };
+  const section = once(sectionsOf({ place: places.at, heights, rail: asked })).at;
+  return { plan, samples, width, cut, place, places: places.all, section, heights, edges, notch };
 }
 
 type Built = Pick<CurvesDraft, 'parts' | 'knots'> & Pick<CurvesReport, 'miss'>;
@@ -169,8 +186,8 @@ const ringPart = (smooth: NurbsSurface, { band }: EdgedRing): RingAndPanels['rin
   band === smooth ? { band } : { band, smooth };
 
 function chosen(shape: Shape, stage: Stage): Built {
-  const { plan, section, heights } = shape;
-  const ring = stage('ring', () => chooseRing(plan, section));
+  const { plan, section, heights, notch } = shape;
+  const ring = stage('ring', () => chooseRing(plan, section, notch !== null));
   const deck = stage('deck', () => choosePanel(ring, 'deck', heights.deck, plan));
   const bottom = stage('bottom', () => choosePanel(ring, 'bottom', heights.bottom, plan));
   const edges = stage('edges', () => ringWithEdges(ring.band, shape.edges, shape));
@@ -178,6 +195,7 @@ function chosen(shape: Shape, stage: Stage): Built {
     parts: { ring: ringPart(ring.band, edges), deck: deck.panel, bottom: bottom.panel },
     knots: {
       segments: plan.segments.length,
+      notch: shape.notch !== null,
       ring: ring.knots,
       deck: deck.knots,
       bottom: bottom.knots,
@@ -192,7 +210,7 @@ const CURVES_OF: Record<'rail' | PanelName, (b: CurvesBoard) => readonly unknown
   // the deck falls by shares of the thickness
   deck: (b) => [b.rocker, b.deck, b.deckLines],
   bottom: (b) => [b.rocker, b.bottomLines, b.contours],
-  rail: (b) => [b.rail],
+  rail: (b) => [b.rail, b.notch],
 };
 
 /** Whether two rings have the same controls on a panel's edge and in the row beside it: all of a ring that it reads. */
@@ -267,7 +285,7 @@ function drafted(
   const shape = shapeOf(board, last, stage);
   const { plan, samples } = shape;
   const { parts, knots, miss } =
-    held?.segments === plan.segments.length
+    held?.segments === plan.segments.length && held.notch === (shape.notch !== null)
       ? solved(board, shape, held, last, stage)
       : chosen(shape, stage);
   const stretches = stretchesOf(plan);

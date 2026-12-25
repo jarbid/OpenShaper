@@ -14,6 +14,7 @@ import type {
   Fin,
   FinSet,
   HardEdge,
+  NotchEdge,
   OutlineCurve,
   OutlinePoint,
   Places,
@@ -184,6 +185,14 @@ const board = object<CurvesBoard>({
   contours: { optional: list(contour, BOARD_FILE_LIMITS.contours) },
   rail,
   edges: list(edge, BOARD_FILE_LIMITS.edges),
+  notch: {
+    optional: object<NotchEdge>({
+      reach: numbers<NotchEdge['reach']>(2),
+      hardness: number,
+      line: number,
+      upright: number,
+    }),
+  },
   fins: {
     optional: object<FinSet>({
       system: word({ 'glass-on': true, 'fcs-ii': true, 'fcs-x2': true, futures: true }),

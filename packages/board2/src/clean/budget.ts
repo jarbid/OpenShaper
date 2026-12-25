@@ -241,6 +241,32 @@ export const DRAG_DISPLAY: Detail = {
   curvature: false,
 };
 
+/** The same surface as a file of triangles for a printer (stl.ts). */
+export const STL_DETAIL = {
+  /**
+   * How far its straight lines along the board, and those across it, may lie from the surface, cm. The two together
+   * keep the triangles about as near as the lines for paper are, within 0.05 mm; `stl.test.ts` measures it.
+   */
+  near: DRAWING.chord / 2,
+  /** A line across the board nearer to the last than this share of the step that is right there is left out. */
+  crowd: 0.5,
+  /** Two lines along it are at least this share of the width apart: a few of the file's steps on a nose of 4 mm. */
+  apart: 5e-4,
+  curvature: false,
+} as const;
+
+/**
+ * The steps of that file's numbers, mm: the finest it can hold along a whole board, up to 4 m. Its format holds finer
+ * ones near the stringer, where they would tell apart what is in one place.
+ */
+export const STL_STEP = 2 ** -12;
+
+/**
+ * How far the body of a fin's pocket stands out of the bottom in a STEP file, cm. A CAD program cuts it out of the board
+ * cleanly only where its mouth is clear of the bottom: one that just touches it is a hard case for them.
+ */
+export const POCKET_OUT = 0.5;
+
 /**
  * How many points a section drawn to be edited has for each cell it goes through, by the net it is on: the rail, the deck
  * and the bottom (section.ts), whose hollows are drawn ten times too deep. The cells are a drag's; the points between are
@@ -279,6 +305,12 @@ export const CURVES = {
    * line, and has this shape number.
    */
   edge: { up: 2 / 3, shape: 0.65 },
+  /**
+   * The edge of a notch (core-notch-edges.md, 3 and 4). The rail goes over to it along the first `goes` cm of the cut,
+   * or up to its deepest place if that is nearer, and its width under the board closes to `tuck`. The room for its
+   * slope grows by up to `grade` per cm, `opens` cm on from the tip, and where the cut is deepest it takes this `share`.
+   */
+  notch: { goes: 4, tuck: 0.05, opens: 8, grade: 0.6, share: 1 },
 } as const;
 
 /** How near the new engine's surface keeps to the exact shape of 2.1, square to itself (core-design.md, 3.1). */
@@ -301,6 +333,8 @@ export const CURVES_LIMITS = {
   past: 1,
   /** A hard edge comes in and fades out over at least this, cm: shorter is a step in the rail. */
   fade: 1,
+  /** A tail is cut inward at least this deep, cm: less is a tail straight across. */
+  cut: 0.5,
   /**
    * A contour of the bottom comes in and fades out over at least `fade`, cm. A hollow is at least `wide` across, and a
    * vee's keel is rounded at least `keel` out, as shares of the line width.

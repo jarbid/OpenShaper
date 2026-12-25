@@ -23,7 +23,7 @@ import { CutPlace } from './CutPlace';
 import { READER } from './engine';
 import { Length, Named, Share, shareStep, useEditGroup } from './panel-parts';
 import { RAIL_PICTURES } from './section-pictures';
-import { apexText } from './section-view';
+import { apexText, FITS } from './section-view';
 import type { CurvesView } from './use-curves-surface';
 
 /** "60/40" as the share of the way up that the rail is widest at; "60" alone is the same. */
@@ -36,8 +36,6 @@ export function parseApex(text: string): number | null {
   return all > 0 && over <= all ? (all - over) / all : null;
 }
 
-/** Where less than this share of a width fits, the panel says so. */
-const FITS = 0.95;
 const ROOM_OF = { band: 'rail on the deck', tuck: 'tuck' } as const;
 
 const SLIDER_KEYS = new Set([

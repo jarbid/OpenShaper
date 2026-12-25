@@ -49,6 +49,8 @@ export {
 export { railBends, SOFT_BUMP } from './rail-bends';
 export { readTail, setTail, spoiltTails, type TailRead } from './tail-edits';
 export { TAIL_CHOICES, type TailPresetId } from '../tail-choices';
+export { readNotch, setNotch, type NotchEnd, type NotchRead, type NotchShape } from './notch-edits';
+export { NOTCH_CHOICES, usualNotch, type NotchPresetId } from './notch-numbers';
 export { DECK_FALL, readDeck, setDeck, type DeckRead } from './deck-edits';
 export {
   finsOf,

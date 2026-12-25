@@ -17,7 +17,7 @@ import type { CurvesDraft, CurvesSurface } from './build';
 import type { CurvesKnots } from './knots';
 import { ACROSS } from './section';
 import { box, plank, roundTail, shortboard, swallow, winger } from './test-support/boards';
-import { centreLines } from './test-support/read';
+import { centreLines, skinOf } from './test-support/read';
 import type { CurvePoints, CurvesBoard } from './types';
 
 function built(board: CurvesBoard, held?: CurvesKnots): CurvesSurface {
@@ -42,6 +42,14 @@ const BOARDS = [
         { seam: 'bottom', hard: 1, places: [0, 0, 1, 1] },
         { seam: 'deck', hard: 0.6, places: [0, 0.03, 0.1, 0.3] },
       ],
+    }),
+  ],
+  [
+    'a swallow with a hard tail, whose notch has its own edge',
+    built({
+      ...swallow,
+      edges: [{ seam: 'bottom', hard: 1, places: [0, 0, 0.16, 0.24] }],
+      notch: { reach: [1, 2], hardness: 0.41, line: 0, upright: 0.15 },
     }),
   ],
 ] as const;
@@ -79,25 +87,7 @@ describe('a stored board’s surface', () => {
   )(
     'is one closed skin on %s: every edge has two triangles, running opposite ways',
     (_, c, detail) => {
-      const m = meshClean(c, { detail });
-      const ids = new Map<string, number>();
-      const id = Array.from({ length: m.vertexCount }, (_, i) => {
-        const key = [0, 1, 2].map((q) => m.positions[3 * i + q]! || 0).join(',');
-        if (!ids.has(key)) ids.set(key, ids.size);
-        return ids.get(key)!;
-      });
-      const edges = new Map<number, number>();
-      for (let t = 0; t < m.indices.length; t += 3) {
-        const v = [0, 1, 2].map((q) => id[m.indices[t + q]!]!);
-        for (let q = 0; q < 3; q++) {
-          const [a, b] = [v[q]!, v[(q + 1) % 3]!];
-          const k = Math.min(a, b) * ids.size + Math.max(a, b);
-          edges.set(k, (edges.get(k) ?? 0) + (a < b ? 1 : -1));
-        }
-      }
-      expect([...edges.values()].every((n) => n === 0)).toBe(true);
-      // no holes through it
-      expect(ids.size - edges.size + m.indices.length / 3).toBe(2);
+      expect(skinOf(c, detail)).toEqual({ open: 0, euler: 2 });
     },
   );
 
@@ -196,11 +186,14 @@ describe('a step of a drag', () => {
     }),
   });
 
-  it.each([BOARDS[3], BOARDS[4], BOARDS[5]])(
+  const wider = (b: CurvesBoard, by: number): CurvesBoard =>
+    b.notch ? { ...b, notch: { ...b.notch, reach: [b.notch.reach[0] + by, b.notch.reach[1]] } } : b;
+
+  it.each([BOARDS[3], BOARDS[4], BOARDS[5], BOARDS[6]])(
     'takes over what it can of the step before, and is what is built without that to the last bit, on %s',
     (_, c) => {
       let last: CurvesDraft = c;
-      for (const edit of [...Object.values(edits), longer]) {
+      for (const edit of [...Object.values(edits), longer, wider]) {
         // as a worker gets it: a copy
         const board = structuredClone(edit(last.board, 0.05));
         const step = drawn(board, last);
@@ -272,6 +265,14 @@ describe('a step of a drag', () => {
     expect(numbersOf(drawn(board, c))).toEqual(numbersOf(built(board)));
   });
 
+  it('chooses them anew when a notch gets its own edge, and when it loses it', () => {
+    const without = BOARDS[1][1];
+    const board = { ...without.board, notch: BOARDS[6][1].board.notch! };
+    const step = drawn(board, without);
+    expect(numbersOf(step)).toEqual(numbersOf(built(board)));
+    expect(numbersOf(drawn(without.board, step))).toEqual(numbersOf(without));
+  });
+
   it('says why it cannot be made, and the next one is made from the last that could', () => {
     const c = BOARDS[0][1];
     const thin = draftCurves({ ...c.board, deck: c.board.rocker }, c);
@@ -280,23 +281,40 @@ describe('a step of a drag', () => {
     expect(numbersOf(drawn(c.board, c))).toEqual(numbersOf(c));
   });
 
-  it.each(BOARDS)('is drawn with the outline of %s to 0.3 mm', (_, c) => {
-    const { us, vs, pos } = halfNet(c, DRAG_DISPLAY).ring;
-    const nv = vs.length;
-    // the outline, and where the rail meets the deck and the bottom
-    for (const j of [0, vs.indexOf(2), nv - 1])
-      for (let i = 0; i + 1 < us.length; i++) {
-        const [a, b] = [i, i + 1].map((q) => pos.subarray(3 * (q * nv + j), 3 * (q * nv + j) + 3));
-        const side = [0, 1, 2].map((q) => b![q]! - a![q]!);
-        const long = Math.hypot(...side);
-        for (const t of [0.25, 0.5, 0.75]) {
-          const p = surfacePoint(c.parts.ring.band, us[i]! + t * (us[i + 1]! - us[i]!), vs[j]!);
-          const to = [p.x - a![0]!, p.y - a![1]!, p.z - a![2]!];
-          const along = to.reduce((sum, v, q) => sum + (v * side[q]!) / long, 0);
-          expect(Math.sqrt(Math.max(0, Math.hypot(...to) ** 2 - along ** 2))).toBeLessThan(0.03);
-        }
-      }
+  // two hollows and a vee that run off its tail: the edges of the deck and the bottom turn up and down there
+  const depth = [
+    [0, 0.4],
+    [1, 0.4],
+  ] as const;
+  const hollow = built({
+    ...swallow,
+    contours: [
+      { kind: 'double', from: 0.05, to: 0.75, depth, places: [0, 0, 0.25, 0.45] },
+      { kind: 'vee', keel: 0.3, depth, places: [0, 0, 0.2, 0.4] },
+    ],
   });
+  it.each([...BOARDS, ['a hollow swallow tail', hollow] as const])(
+    'is drawn with the outline of %s to 0.3 mm',
+    (_, c) => {
+      const { us, vs, pos } = halfNet(c, DRAG_DISPLAY).ring;
+      const nv = vs.length;
+      // the outline, and where the rail meets the deck and the bottom
+      for (const j of [0, vs.indexOf(2), nv - 1])
+        for (let i = 0; i + 1 < us.length; i++) {
+          const [a, b] = [i, i + 1].map((q) =>
+            pos.subarray(3 * (q * nv + j), 3 * (q * nv + j) + 3),
+          );
+          const side = [0, 1, 2].map((q) => b![q]! - a![q]!);
+          const long = Math.hypot(...side);
+          for (const t of [0.25, 0.5, 0.75]) {
+            const p = surfacePoint(c.parts.ring.band, us[i]! + t * (us[i + 1]! - us[i]!), vs[j]!);
+            const to = [p.x - a![0]!, p.y - a![1]!, p.z - a![2]!];
+            const along = to.reduce((sum, v, q) => sum + (v * side[q]!) / long, 0);
+            expect(Math.sqrt(Math.max(0, Math.hypot(...to) ** 2 - along ** 2))).toBeLessThan(0.03);
+          }
+        }
+    },
+  );
 });
 
 describe('volume and area against closed forms', () => {

@@ -4,7 +4,7 @@
  * and unchecked while it is dragged, in full and checked when it is let go of. One the engine refuses is then taken back
  * (`refuse` of the store), and so is an edit that leaves less foam than the shaper's limit (`takeBack`).
  */
-import type { CurvesBoard, Thinnest } from '@openshaper/board2/core';
+import type { CurvesBoard, NotchSlope, Thinnest } from '@openshaper/board2/core';
 import type { BoardSurface } from '@openshaper/render3d/looks';
 import type { CurvesStore } from '@openshaper/store/curves';
 import { useEffect, useRef, useState } from 'react';
@@ -24,6 +24,8 @@ export interface CurvesView {
   readonly surface: BoardSurface | null;
   /** The fins on it. */
   readonly fins: CurvesFins | null;
+  /** The slope into its notch, where that has an edge of its own. */
+  readonly slope: NotchSlope | null;
   /** It cut across, where that was asked for. */
   readonly cut: CutView | null;
   /** How much foam is where on the last board let go of, where that was asked for. */
@@ -47,6 +49,7 @@ export interface CurvesView {
 const NOTHING: CurvesView = {
   surface: null,
   fins: null,
+  slope: null,
   cut: null,
   along: null,
   volume: null,
@@ -144,7 +147,20 @@ export function useCurvesSurface(
     try {
       drawer = createCurvesDrawer(
         spawn,
-        ({ step, since, mesh, fins, refused, volume, shape, measured, foam, cut, along: line }) => {
+        ({
+          step,
+          since,
+          mesh,
+          fins,
+          slope,
+          refused,
+          volume,
+          shape,
+          measured,
+          foam,
+          cut,
+          along: line,
+        }) => {
           // the answer to a check may come when the hand has moved on
           if (!step.done && step.check && (step.board !== board || !editing)) return;
           // a drag's numbers lay over the last that were measured. A board that was only cut again is the one they are of
@@ -164,7 +180,7 @@ export function useCurvesSurface(
             show({
               refused: refused === null ? thin : `This cannot be built. ${refused}`,
               ...seen,
-              ...(surface && { surface, fins }),
+              ...(surface && { surface, fins, slope }),
               ...(volume !== null && { volume, foam }),
             });
             if (surface && !step.check)
@@ -177,7 +193,7 @@ export function useCurvesSurface(
           show({
             refused: null,
             ...seen,
-            ...(mesh && { surface, fins, volume, foam, width: widthOf(mesh) }),
+            ...(mesh && { surface, fins, slope, volume, foam, width: widthOf(mesh) }),
             ...(times && { times }),
           });
           if (refused !== null) store.getState().refuse(step.board, refused);

@@ -27,6 +27,9 @@ import { INK, drawGhost, drawHandle, drawNote, drawPaper, trace } from './paper'
 import { deckOverRocker } from './side-view';
 import type { CutView } from './use-curves-surface';
 
+/** Where less than this share of a width has room, a panel says so. */
+export const FITS = 0.95;
+
 /** The part a drawing of a cut is there to shape. */
 export type CutPart = 'deck' | 'rail' | 'bottom';
 

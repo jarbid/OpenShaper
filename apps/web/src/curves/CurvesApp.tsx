@@ -79,6 +79,7 @@ import {
   thinPlace,
   type FoamLimits,
 } from './foam-limits';
+import { notchPoints } from './outline-view';
 import { OutlinePanel } from './OutlinePanel';
 import { OutlineView } from './OutlineView';
 import { lookStore } from './paper';
@@ -429,20 +430,21 @@ export function CurvesApp({ spawn = spawnCurvesWorker }: CurvesAppProps) {
     spawn,
     along && step === 'outline',
   );
-  const { cut } = view;
+  const { cut, slope } = view;
   const compare = useCompare();
   const asOpened = useSyncExternalStore(desk.subscribe, () => desk.view().opened);
   const openedNumbers = useOpenedNumbers(asOpened, view.numbers, view.numbersOf);
   const ghost = useGhost(store, compare, asOpened, part && cutAt, spawn);
   const known = pick && pick.of === count ? pick.point : null;
-  // a point of a cut goes where the cut goes
-  const chosen = useMemo(
-    () =>
-      known?.curve === 'cut'
-        ? (cut && part && held && cutPoints(cut, part).find((p) => samePoint(p, known))) || null
-        : known,
-    [known, cut, part, held],
-  );
+  // a point of a cut goes where the cut goes, and one of a notch's slope where the notch goes
+  const chosen = useMemo(() => {
+    if (known?.curve !== 'cut' && known?.curve !== 'notch') return known;
+    const drawn =
+      known.curve === 'cut'
+        ? cut && part && held && cutPoints(cut, part)
+        : slope && fine && notchPoints(slope);
+    return (drawn || []).find((p) => samePoint(p, known)) ?? null;
+  }, [known, cut, part, held, slope, fine]);
   const choose = useCallback(
     (point: BoardPoint | null) =>
       setPick(point && { point, of: countOf(store.getState().board, point) }),
@@ -674,6 +676,8 @@ export function CurvesApp({ spawn = spawnCurvesWorker }: CurvesAppProps) {
                 ghost={ghost?.board}
                 picture={viewOnly ? undefined : picture}
                 along={view.along}
+                slope={view.slope}
+                sloped={fine}
                 onChoose={choose}
                 onAdd={addSpot}
               />
@@ -873,6 +877,7 @@ export function CurvesApp({ spawn = spawnCurvesWorker }: CurvesAppProps) {
                     onAdd={addSpot}
                     onRemove={remove}
                     onComb={setComb}
+                    onFine={setFine}
                     along={along}
                     onAlong={setAlong}
                     picture={<PicturePanel view="outline" pictures={pictures} />}
