@@ -4,7 +4,7 @@ import type { ClampedCurve } from '@openshaper/geom';
 import { clampedBasis } from '@openshaper/geom';
 import { describe, expect, it } from 'vitest';
 import { planThrough } from './curve';
-import { lineWidthOf } from './line-width';
+import { lineWidthOf, meanWidth } from './line-width';
 import { Refused } from './refuse';
 
 const ROUND = 1e-11;
@@ -122,6 +122,18 @@ describe('the line width', () => {
     const h = 1e-4;
     for (const x of [-1, 2, 15, 80, 150, 186, 191])
       expect(Math.abs((W(x + h)[0] - W(x - h)[0]) / (2 * h) - W(x)[1])).toBeLessThan(1e-7);
+  });
+
+  it('is the mean of the two sides where they differ, with its slope', () => {
+    const [left, right] = [[line([180, 24], [0, 6])], [line([172, 20], [9, 20])]];
+    const both = meanWidth(lineWidthOf(left), lineWidthOf(right));
+    const d = new Float64Array(2);
+    for (const x of [-3, 20, 90, 180]) {
+      both(x, d);
+      [read(left)(x), read(right)(x)]
+        .reduce(([a, b], [p, q]) => [a + p / 2, b + q / 2], [0, 0])
+        .forEach((v, i) => expect(Math.abs(d[i]! - v)).toBeLessThanOrEqual(ROUND));
+    }
   });
 
   it('refuses a rail that runs the wrong way', () => {

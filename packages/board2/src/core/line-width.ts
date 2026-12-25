@@ -100,3 +100,14 @@ export function lineWidthOf(rails: readonly ClampedCurve<2>[]): LineWidth {
     out[1] = (w / W) ** (power - 1) * d[1]!;
   };
 }
+
+/** The line width of two different sides: the mean of the two, so that both have the one deck and the one bottom. */
+export function meanWidth(left: LineWidth, right: LineWidth): LineWidth {
+  const d = new Float64Array(2);
+  return (x, out) => {
+    left(x, out);
+    right(x, d);
+    out[0] = 0.5 * (out[0]! + d[0]!);
+    out[1] = 0.5 * (out[1]! + d[1]!);
+  };
+}
