@@ -270,11 +270,11 @@ export const STL_STEP = 2 ** -12;
 export const POCKET_OUT = 0.5;
 
 /**
- * How many points a section drawn to be edited has for each cell it goes through, by the net it is on: the rail, the deck
+ * How many points a section drawn to be edited has for each cell it goes through, by the part it is on: the rail, the deck
  * and the bottom (section.ts), whose hollows are drawn ten times too deep. The cells are a drag's; the points between are
  * the surface's own.
  */
-export const CUT = [4, 2, 8] as const;
+export const CUT = { ring: 4, deck: 2, bottom: 8 } as const;
 
 /**
  * What the numbers of a stored board mean (docs/design/core-design.md, 2.1). They are part of the file's

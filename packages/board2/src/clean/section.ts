@@ -2,10 +2,13 @@
 /**
  * A section of the clean surface at a place along the board, cut from the surface itself.
  *
- * The plane is first run through the sampled half of the board (mesh.ts's `halfNet`), which says which
- * cells it crosses and in what order. Each crossing is then moved along its cell's edge, in the surface's
- * own parameters, until the surface there is on the plane: every point of the section is a point of the
- * surface, and the sampling only decides how many there are.
+ * The plane is first run through the sampled board (mesh.ts's `halfNet`), which says which cells it crosses and in what
+ * order. Each crossing is then moved along its cell's edge, in the surface's own parameters, until the surface there is
+ * on the plane: every point of the section is a point of the surface, and the sampling only decides how many there are.
+ *
+ * A section is half of the board's: from the bottom's point on the stringer round the rail to the deck's, y outward. On
+ * equal sides half the board is run through. Where the sides differ all of it is, and what the plane crosses is taken
+ * apart on the stringer.
  */
 import { createScratch, gaussLegendre, surfaceEvalInto } from '@openshaper/geom';
 import type { NurbsSurface } from '@openshaper/geom';
@@ -14,55 +17,86 @@ import type { Detail } from './budget';
 import { halfNet, panelTriangles, trianglesOf } from './mesh';
 import type { Net } from './mesh';
 import { footOf } from './seam';
-import type { BoardSurface, DrawnSurface } from './finish';
+import type { BoardSurface, DrawnSurface, PanelOnRing } from './finish';
 
-/** The plus half as one connected set of triangles: where parts meet they share a vertex. */
-interface Half {
-  readonly nets: readonly Net[];
-  /** Per vertex: which net, and its index in it. */
-  readonly net: Uint8Array;
+/** A sampled part of the board. */
+interface Sheet {
+  readonly net: Net;
+  /** The deck or the bottom, and nothing for the ring. */
+  readonly panel?: PanelOnRing;
+  /** The right half of the ring, whose y is outward too. */
+  readonly right: boolean;
+}
+
+/** The sampled board as one connected set of triangles: where parts meet they share a vertex. */
+interface Skin {
+  /**
+   * The ring's halves, the deck and the bottom. A vertex that two of them share is the first one's, and an edge of a
+   * triangle between two of them is the later one's.
+   */
+  readonly sheets: readonly Sheet[];
+  /** Per vertex: which sheet, and its index in it. */
+  readonly sheet: Uint8Array;
   readonly at: Uint32Array;
   readonly x: Float64Array;
   readonly tris: Uint32Array;
-  /** Where each net's own triangles start among them. */
+  /** Where each sheet's own triangles start among them. */
   readonly from: readonly number[];
 }
 
-const halves = new WeakMap<DrawnSurface, { readonly detail: Detail; readonly half: Half }>();
+const skins = new WeakMap<DrawnSurface, { readonly detail: Detail; readonly skin: Skin }>();
 
-function halfOf(c: DrawnSurface, detail: Detail): Half {
-  const hit = halves.get(c);
-  if (hit?.detail === detail) return hit.half;
+/** Half the board where its sides are the same, else all of it. */
+function skinOf(c: DrawnSurface, detail: Detail): Skin {
+  const hit = skins.get(c);
+  if (hit?.detail === detail) return hit.skin;
   const n = halfNet(c, detail);
-  const nets = [n.ring, n.deck, n.bottom];
-  const nv = n.ring.vs.length;
-  const counts = nets.map((q) => q.pos.length / 3);
-  const base = [0, counts[0]!, counts[0]! + counts[1]!];
-  const total = base[2]! + counts[2]!;
-  const net = new Uint8Array(total);
+  const { right } = n;
+  const sheets: Sheet[] = [
+    { net: n.ring, right: false },
+    ...(right ? [{ net: right.ring, right: true }] : []),
+    { net: n.deck, panel: c.parts.deck, right: false },
+    { net: n.bottom, panel: c.parts.bottom, right: false },
+  ];
+  const [deck, bottom] = [sheets.length - 2, sheets.length - 1];
+  const counts = sheets.map((q) => q.net.pos.length / 3);
+  const base = counts.map((_, k) => counts.slice(0, k).reduce((sum, m) => sum + m, 0));
+  const total = base[bottom]! + counts[bottom]!;
+  const sheet = new Uint8Array(total);
   const at = new Uint32Array(total);
   const x = new Float64Array(total);
   const same = Uint32Array.from({ length: total }, (_, i) => i);
-  nets.forEach((q, k) => {
+  sheets.forEach(({ net }, k) => {
     for (let i = 0; i < counts[k]!; i++) {
-      net[base[k]! + i] = k;
+      sheet[base[k]! + i] = k;
       at[base[k]! + i] = i;
-      x[base[k]! + i] = q.pos[3 * i]!;
+      x[base[k]! + i] = net.pos[3 * i]!;
     }
   });
+  const nv = n.ring.vs.length;
+  if (right) {
+    // the ring's halves meet on the stringer, at the nose and at the tail
+    const [left, own] = [n.ring.us.length - 1, right.ring.us.length - 1];
+    for (let j = 0; j < nv; j++) {
+      same[base[1]! + j] = j;
+      same[base[1]! + own * nv + j] = left * nv + j;
+    }
+  }
   // a panel's edge is the ring's column foot: one vertex
-  for (const [k, row, edge] of [
-    [1, 0, n.edge.deck],
-    [2, nv - 1, n.edge.bottom],
-  ] as const)
-    edge.forEach((v, i) => {
+  for (const [k, row, which] of [
+    [deck, 0, 'deck'],
+    [bottom, nv - 1, 'bottom'],
+  ] as const) {
+    n.edge[which].forEach((v, i) => {
       same[base[k]! + v] = i * nv + row;
     });
-  // half a panel: w in [0, 1/2]
+    right?.edge[which].forEach((v, i) => {
+      same[base[k]! + v] = same[base[1]! + i * nv + row]!;
+    });
+  }
   const own = [
-    trianglesOf(n.ring, true),
-    panelTriangles(n.deck, true, true),
-    panelTriangles(n.bottom, true, true),
+    ...sheets.slice(0, deck).map(({ net }) => trianglesOf(net, true)),
+    ...[n.deck, n.bottom].map((net) => panelTriangles(net, true, !right)),
   ];
   const tris = new Uint32Array(own.reduce((m, q) => m + q.length, 0));
   const from: number[] = [];
@@ -71,9 +105,9 @@ function halfOf(c: DrawnSurface, detail: Detail): Half {
     from.push(end);
     for (const v of q) tris[end++] = same[base[k]! + v]!;
   });
-  const out: Half = { nets, net, at, x, tris, from };
-  halves.set(c, { detail, half: out });
-  return out;
+  const skin: Skin = { sheets, sheet, at, x, tris, from };
+  skins.set(c, { detail, skin });
+  return skin;
 }
 
 /** Rounds of the secant search along a cell's edge; it converges in a handful, and stops at `GUARD.onPlane`. */
@@ -88,52 +122,160 @@ export interface SectionMark {
   readonly s: number;
 }
 
-export interface CleanCut {
+export interface HalfCut {
   /** `[y0, z0, y1, z1, ...]`, as `sectionClean` gives it. */
   readonly line: number[];
   /** In the order of the line. Behind the bottom of a notch it goes over each line twice. */
   readonly marks: readonly SectionMark[];
 }
 
-/** A net's surface: the ring's 0, the deck's 1, the bottom's 2. */
-type NetId = 0 | 1 | 2;
+export interface CleanCut extends HalfCut {
+  /** The right half where the sides differ, its y outward too. Where only one side reaches x the other's line is empty. */
+  readonly right?: HalfCut;
+}
+
 type Place = readonly [u: number, v: number];
 
 /** Where the plane goes through an edge of the triangles. */
 interface Crossing {
   readonly y: number;
   readonly z: number;
-  /** On which net's surface it was found, and where on that. */
-  readonly k: NetId;
+  /** On which sheet's surface it was found, and where on that. */
+  readonly k: number;
   readonly uv: Place;
-  /** The crossings beside it, each with the net of the triangle between. */
-  readonly to: { readonly key: number; readonly k: NetId }[];
+  /** The crossings beside it, each with the sheet of the triangle between. */
+  readonly to: { readonly key: number; readonly k: number }[];
 }
 
-/** `X`, with the crossings of the plane there in order: the first one twice where they go round a tip. */
+/** One side's crossings in order, each with the sheet of the triangle that leads to the next. */
+type Path = readonly { readonly at: Crossing; readonly k: number }[];
+
+/** A place of sheet `from` as another sheet's own: what two of them share is the ring's. */
+const seenOn = (sheets: readonly Sheet[], from: number, uv: Place, to: number): Place => {
+  const { panel } = sheets[to]!;
+  // on the stringer the two halves of the ring have the same places
+  return from === to || !panel ? uv : footOf(panel, uv[0], sheets[from]!.right);
+};
+
+/** The point of a panel on the stringer at `X`, near a place of it. */
+function onStringer(surface: NurbsSurface, [u, w]: Place, X: number): { uv: Place; z: number } {
+  const sc = createScratch({ maxDegree: 3, maxDerivs: 1 });
+  const d = new Float64Array(9);
+  for (let r = 0; r < ROUNDS; r++) {
+    surfaceEvalInto(surface, u, w, 1, d, 0, sc);
+    const [dx, dy] = [d[0]! - X, d[1]!];
+    if (Math.max(Math.abs(dx), Math.abs(dy)) < GUARD.onPlane) break;
+    const whole = d[3]! * d[7]! - d[4]! * d[6]!;
+    u -= (dx * d[7]! - dy * d[6]!) / whole;
+    w -= (dy * d[3]! - dx * d[4]!) / whole;
+  }
+  return { uv: [u, w], z: d[2]! };
+}
+
+/** The crossings of a plane through both sides, taken apart: the left side's and the right's, y outward, their ends on the stringer. */
+function apart(
+  crossings: ReadonlyMap<number, Crossing>,
+  sheets: readonly Sheet[],
+  X: number,
+): readonly [Map<number, Crossing>, Map<number, Crossing>] {
+  const sides = [new Map<number, Crossing>(), new Map<number, Crossing>()] as const;
+  const put = (side: 0 | 1, key: number, q: Omit<Crossing, 'to'>): void => {
+    if (!sides[side].has(key)) sides[side].set(key, { ...q, y: Math.abs(q.y), to: [] });
+  };
+  const link = (side: 0 | 1, a: number, b: number, k: number): void => {
+    sides[side].get(a)!.to.push({ key: b, k });
+    sides[side].get(b)!.to.push({ key: a, k });
+  };
+  let next = Math.max(...crossings.keys()) + 1;
+  for (const [a, p] of crossings)
+    for (const { key: b, k } of p.to) {
+      if (b < a) continue;
+      const q = crossings.get(b)!;
+      const side = p.y + q.y > 0 ? 0 : 1;
+      if (p.y * q.y >= 0) {
+        put(side, a, p);
+        put(side, b, q);
+        link(side, a, b, k);
+        continue;
+      }
+      const [m, n] = [p, q].map((e) => seenOn(sheets, e.k, e.uv, k));
+      const t = p.y / (p.y - q.y);
+      const near: Place = [m![0] + t * (n![0] - m![0]), m![1] + t * (n![1] - m![1])];
+      const end = { y: 0, k, ...onStringer(sheets[k]!.net.surface, near, X) };
+      for (const [key, e] of [
+        [a, p],
+        [b, q],
+      ] as const) {
+        const own = e.y > 0 ? 0 : 1;
+        put(own, key, e);
+        put(own, next, end);
+        link(own, key, next, k);
+      }
+      next++;
+    }
+  return sides;
+}
+
+/** One side's crossings in order, from the bottom to the deck: the first one twice where they go round a tip. */
+function inOrder(crossings: ReadonlyMap<number, Crossing>, X: number): Path {
+  if (crossings.size === 0) return [];
+  // its ends are on the stringer, and have one neighbour
+  const tips = [...crossings].filter(([, q]) => q.to.length === 1);
+  if (tips.length !== 2 && tips.length !== 0)
+    throw new Error(`the section at ${X.toFixed(2)} cm is not one curve (${tips.length} ends)`);
+  tips.sort((a, b) => a[1].z - b[1].z);
+  let start = tips[0]?.[0];
+  let from = -1;
+  if (start === undefined) {
+    // behind the notch: a loop round one tip, from the wall's innermost point, the bottom first
+    start = [...crossings].reduce((m, q) => (q[1].y < m[1].y ? q : m))[0];
+    const [a, b] = crossings.get(start)!.to.map((q) => q.key) as [number, number];
+    from = crossings.get(a)!.z < crossings.get(b)!.z ? b : a;
+  }
+  const path: { readonly at: Crossing; readonly k: number }[] = [];
+  for (let key = start; ; ) {
+    const q = crossings.get(key)!;
+    const next = q.to.find((n) => n.key !== from);
+    path.push({ at: q, k: next?.k ?? 0 });
+    if (next === undefined || (key === start && path.length > 1)) break;
+    from = key;
+    key = next.key;
+  }
+  // a fish's walls may be cut twice: then the loop walked is not the whole section
+  if (path.length - (tips.length === 0 ? 1 : 0) !== crossings.size)
+    throw new Error(`the section at ${X.toFixed(2)} cm is in more than one piece`);
+  return path;
+}
+
+/** `X`, and the crossings of the plane there with half the board, or with its left half and its right one. */
 function walk(c: DrawnSurface, x: number, detail: Detail) {
-  const h = halfOf(c, detail);
+  const h = skinOf(c, detail);
   const X = Math.min(c.length - DISPLAY.endInset, Math.max(c.start + DISPLAY.endInset, x));
   const sc = createScratch({ maxDegree: 3, maxDerivs: 1 });
   const p = new Float64Array(3);
-  // the parameters of a vertex on the net of a triangle: a shared vertex is the ring's, and the panel has its own
   const crossings = new Map<number, Crossing>();
   const total = h.x.length;
   const above = (v: number): boolean => h.x[v]! > X;
-  const nets = h.nets;
+  const { sheets } = h;
+  const two = sheets.some((q) => q.right);
+  /** Whether a vertex is where the two halves of the ring meet. */
+  const onStringerAt = (v: number): boolean => {
+    const { net } = sheets[0]!;
+    const s = net.par[2 * h.at[v]!]!;
+    return h.sheet[v] === 0 && (s === 0 || s === 1);
+  };
   const point = (a: number, b: number): Crossing => {
-    // both ends on one net: a triangle of a panel may have ring vertices, whose edge is then the ring's own row
-    const k = Math.max(h.net[a]!, h.net[b]!) as NetId;
+    // both ends on one sheet: a triangle of a panel may have ring vertices, whose edge is then the ring's own row
+    const k = Math.max(h.sheet[a]!, h.sheet[b]!);
+    // the parameters of a vertex on the sheet of a triangle: a shared vertex is the ring's, and the panel has its own
     const uv = (v: number): Place => {
-      const q = nets[h.net[v]!]!;
+      const { par } = sheets[h.sheet[v]!]!.net;
       const i = h.at[v]!;
-      if (h.net[v] === k) return [q.par[2 * i]!, q.par[2 * i + 1]!];
-      // the ring's foot seen from the panel
-      return footOf(k === 1 ? c.parts.deck : c.parts.bottom, q.par[2 * i]!);
+      return seenOn(sheets, h.sheet[v]!, [par[2 * i]!, par[2 * i + 1]!], k);
     };
     const A = uv(a);
     const B = uv(b);
-    const S = nets[k]!.surface;
+    const S = sheets[k]!.net.surface;
     let lo = 0;
     let hi = 1;
     let fl = h.x[a]! - X;
@@ -155,8 +297,9 @@ function walk(c: DrawnSurface, x: number, detail: Detail) {
       }
       t = lo + ((hi - lo) * fl) / (fl - fh);
     }
+    const y = sheets[k]!.right ? -p[1]! : p[1]!;
     return {
-      y: p[1]!,
+      y: two && onStringerAt(a) && onStringerAt(b) ? 0 : y,
       z: p[2]!,
       k,
       uv: [A[0] + t * (B[0] - A[0]), A[1] + t * (B[1] - A[1])],
@@ -178,50 +321,28 @@ function walk(c: DrawnSurface, x: number, detail: Detail) {
       [2, 0],
     ] as const)
       if (above(v[i]) !== above(v[j])) ends.push(crossing(v[i], v[j]));
-    const k: NetId = t < h.from[1]! ? 0 : t < h.from[2]! ? 1 : 2;
+    let k = h.from.length - 1;
+    while (t < h.from[k]!) k--;
     crossings.get(ends[0]!)!.to.push({ key: ends[1]!, k });
     crossings.get(ends[1]!)!.to.push({ key: ends[0]!, k });
   }
-  // the half's open edges lie on the stringer: the section's two ends are its points with one neighbour
-  const tips = [...crossings].filter(([, q]) => q.to.length === 1);
-  if (tips.length !== 2 && tips.length !== 0)
-    throw new Error(`the section at ${X.toFixed(2)} cm is not one curve (${tips.length} ends)`);
-  tips.sort((a, b) => a[1].z - b[1].z);
-  let start = tips[0]?.[0];
-  let from = -1;
-  if (start === undefined) {
-    // behind the notch: a loop round one tip, from the wall's innermost point, the bottom first
-    start = [...crossings].reduce((m, q) => (q[1].y < m[1].y ? q : m))[0];
-    const [a, b] = crossings.get(start)!.to.map((q) => q.key) as [number, number];
-    from = crossings.get(a)!.z < crossings.get(b)!.z ? b : a;
-  }
-  /** Each with the net of the triangle that leads to the next. */
-  const path: { readonly at: Crossing; readonly k: NetId }[] = [];
-  for (let key = start; ; ) {
-    const q = crossings.get(key)!;
-    const next = q.to.find((n) => n.key !== from);
-    path.push({ at: q, k: next?.k ?? 0 });
-    if (next === undefined || (key === start && path.length > 1)) break;
-    from = key;
-    key = next.key;
-  }
-  // a fish's walls may be cut twice: then the loop walked is not the whole section
-  if (path.length - (tips.length === 0 ? 1 : 0) !== crossings.size)
-    throw new Error(`the section at ${X.toFixed(2)} cm is in more than one piece`);
-  return { X, path, nets };
+  const sides = two ? apart(crossings, sheets, X) : [crossings];
+  return { X, sheets, paths: sides.map((side) => inOrder(side, X)) };
 }
 
-/**
- * The half section at x as a polyline `[y0, z0, y1, z1, ...]` from the bottom's stringer point round the
- * rail to the deck's (board coordinates, plus side). Behind the bottom of a notch it is the loop round the
- * plus tip, from the wall and back to it. `x` is held `DISPLAY.endInset` inside the ends.
- */
-export const sectionClean = (c: BoardSurface, x: number): number[] =>
-  walk(c, x, DISPLAY).path.flatMap(({ at }) => [at.y, at.z]);
+const pathOf = (paths: readonly Path[], right: boolean): Path => (right && paths[1]) || paths[0]!;
 
-/** A crossing's place on the surface of net `net`: a shared vertex is the ring's, and the panel has its own. */
-const on = (c: DrawnSurface, { k, uv }: Crossing, net: NetId): Place =>
-  k === net ? uv : footOf(net === 1 ? c.parts.deck : c.parts.bottom, uv[0]);
+/** What a sheet's y is times to be outward on a side. */
+const outward = ({ panel }: Sheet, right: boolean): 1 | -1 => (right && panel ? -1 : 1);
+
+/**
+ * The half section at x as a polyline `[y0, z0, y1, z1, ...]` from the bottom's stringer point round the rail to the
+ * deck's, y outward. Behind the bottom of a notch it is the loop round one tip, from the wall and back to it. `x` is held
+ * `DISPLAY.endInset` inside the ends. `right`: the right half, which on equal sides is the same; nothing where a side does
+ * not reach x.
+ */
+export const sectionClean = (c: BoardSurface, x: number, right = false): number[] =>
+  pathOf(walk(c, x, DISPLAY).paths, right).flatMap(({ at }) => [at.y, at.z]);
 
 /** Moves (u, v) onto the plane at `X` and leaves the point there, with its tangents, in `d`. */
 function onPlane(
@@ -250,28 +371,32 @@ function onPlane(
  * the straight line between them in the surface's own parameters and is moved onto the plane.
  */
 export function cutClean(c: DrawnSurface, x: number): CleanCut {
-  const { X, path, nets } = walk(c, x, DRAG_DISPLAY);
+  const { X, paths, sheets } = walk(c, x, DRAG_DISPLAY);
   const sc = createScratch({ maxDegree: 3, maxDerivs: 1 });
   const d = new Float64Array(12);
-  const line: number[] = [];
-  const marks: SectionMark[] = [];
-  path.forEach(({ at, k }, i) => {
-    if (at.k === 0 && Number.isInteger(at.uv[1]))
-      marks.push({ row: at.uv[1], i: line.length / 2, s: at.uv[0] });
-    line.push(at.y, at.z);
-    const next = path[i + 1]?.at;
-    if (!next) return;
-    const [a, b] = [on(c, at, k), on(c, next, k)];
-    const { surface } = nets[k]!;
-    const count = CUT[k];
-    for (let j = 1; j < count; j++) {
-      const u = a[0] + ((b[0] - a[0]) * j) / count;
-      const v = a[1] + ((b[1] - a[1]) * j) / count;
-      onPlane(surface, u, v, X, d, sc);
-      line.push(d[1]!, d[2]!);
-    }
+  const [left, right] = paths.map((path, side): HalfCut => {
+    const line: number[] = [];
+    const marks: SectionMark[] = [];
+    path.forEach(({ at, k }, i) => {
+      if (!sheets[at.k]!.panel && Number.isInteger(at.uv[1]))
+        marks.push({ row: at.uv[1], i: line.length / 2, s: at.uv[0] });
+      line.push(at.y, at.z);
+      const next = path[i + 1]?.at;
+      if (!next) return;
+      const [a, b] = [seenOn(sheets, at.k, at.uv, k), seenOn(sheets, next.k, next.uv, k)];
+      const sheet = sheets[k]!;
+      const m = outward(sheet, side === 1);
+      const count = CUT[sheet.panel?.which ?? 'ring'];
+      for (let j = 1; j < count; j++) {
+        const u = a[0] + ((b[0] - a[0]) * j) / count;
+        const v = a[1] + ((b[1] - a[1]) * j) / count;
+        onPlane(sheet.net.surface, u, v, X, d, sc);
+        line.push(m * d[1]!, d[2]!);
+      }
+    });
+    return { line, marks };
   });
-  return { line, marks };
+  return { ...left!, ...(right && { right }) };
 }
 
 /** A stretch between two crossings is halved at most this many times. */
@@ -295,19 +420,20 @@ function offChord(
  * its crossings as it takes for the straight lines between them to stay within `chord` cm of it. A stretch is
  * halved until the surface at its quarters and its middle is that near.
  */
-export function traceClean(c: BoardSurface, x: number, chord: number): number[] {
-  const { X, path, nets } = walk(c, x, DISPLAY);
+export function traceClean(c: BoardSurface, x: number, chord: number, right = false): number[] {
+  const { X, paths, sheets } = walk(c, x, DISPLAY);
+  const path = pathOf(paths, right);
   const sc = createScratch({ maxDegree: 3, maxDerivs: 1 });
   const d = new Float64Array(12);
-  const first = path[0]!.at;
-  const line: number[] = [first.y, first.z];
+  const line: number[] = path.slice(0, 1).flatMap(({ at }) => [at.y, at.z]);
   path.slice(1).forEach(({ at: next }, i) => {
     const { at, k } = path[i]!;
-    const [a, b] = [on(c, at, k), on(c, next, k)];
-    const { surface } = nets[k]!;
+    const [a, b] = [seenOn(sheets, at.k, at.uv, k), seenOn(sheets, next.k, next.uv, k)];
+    const sheet = sheets[k]!;
+    const m = outward(sheet, right && paths.length > 1);
     const point = (t: number): [number, number] => {
-      onPlane(surface, a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, X, d, sc);
-      return [d[1]!, d[2]!];
+      onPlane(sheet.net.surface, a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, X, d, sc);
+      return [m * d[1]!, d[2]!];
     };
     const halve = (
       t0: number,
@@ -371,43 +497,47 @@ export function probeClean(c: BoardSurface, x: number, samples: number): number[
 }
 
 /**
- * The area of the whole cross section at x, cm²: how much foam there is per cm of length there. It is `2 ∮ y dz` round
- * the half section on the surface itself (the stringer, at y = 0, adds nothing). Between two crossings the surface is
- * walked along one fixed direction across the plane, so that y and z have exact derivatives, and is added up at Gauss
- * points.
+ * The area of the whole cross section at x, cm²: how much foam there is per cm of length there. It is `∮ y dz` round each
+ * half section on the surface itself (the stringer, at y = 0, adds nothing). Between two crossings the surface is walked
+ * along one fixed direction across the plane, so that y and z have exact derivatives, and is added up at Gauss points.
  */
 export function areaClean(c: DrawnSurface, x: number): number {
-  const { X, path, nets } = walk(c, x, DRAG_DISPLAY);
+  const { X, paths, sheets } = walk(c, x, DRAG_DISPLAY);
   const sc = createScratch({ maxDegree: 3, maxDerivs: 1 });
   const d = new Float64Array(12);
   const { nodes, weights } = gaussLegendre(ALONG.gauss);
-  let sum = 0;
-  path.slice(1).forEach(({ at: next }, i) => {
-    const { at, k } = path[i]!;
-    const [a, b] = [on(c, at, k), on(c, next, k)];
-    const [du, dv] = [b[0] - a[0], b[1] - a[1]];
-    const { surface } = nets[k]!;
-    surfaceEvalInto(surface, a[0] + du / 2, a[1] + dv / 2, 1, d, 0, sc);
-    // the direction in which x changes fastest, from the middle of the stretch
-    const [pu, pv] = [d[3]!, d[6]!];
-    for (let q = 0; q < nodes.length; q++) {
-      const t = (1 + nodes[q]!) / 2;
-      let [u, v] = [a[0] + t * du, a[1] + t * dv];
-      for (let r = 0; r < ROUNDS; r++) {
-        surfaceEvalInto(surface, u, v, 1, d, 0, sc);
-        const off = d[0]! - X;
+  const areas = paths.map((path, side) => {
+    let sum = 0;
+    path.slice(1).forEach(({ at: next }, i) => {
+      const { at, k } = path[i]!;
+      const [a, b] = [seenOn(sheets, at.k, at.uv, k), seenOn(sheets, next.k, next.uv, k)];
+      const [du, dv] = [b[0] - a[0], b[1] - a[1]];
+      const { surface } = sheets[k]!.net;
+      const m = outward(sheets[k]!, side === 1);
+      surfaceEvalInto(surface, a[0] + du / 2, a[1] + dv / 2, 1, d, 0, sc);
+      // the direction in which x changes fastest, from the middle of the stretch
+      const [pu, pv] = [d[3]!, d[6]!];
+      for (let q = 0; q < nodes.length; q++) {
+        const t = (1 + nodes[q]!) / 2;
+        let [u, v] = [a[0] + t * du, a[1] + t * dv];
+        for (let r = 0; r < ROUNDS; r++) {
+          surfaceEvalInto(surface, u, v, 1, d, 0, sc);
+          const off = d[0]! - X;
+          const steep = d[3]! * pu + d[6]! * pv;
+          if (Math.abs(off) < GUARD.onPlane || steep === 0) break;
+          u -= (off * pu) / steep;
+          v -= (off * pv) / steep;
+        }
         const steep = d[3]! * pu + d[6]! * pv;
-        if (Math.abs(off) < GUARD.onPlane || steep === 0) break;
-        u -= (off * pu) / steep;
-        v -= (off * pv) / steep;
+        const slide = steep === 0 ? 0 : -(d[3]! * du + d[6]! * dv) / steep;
+        const rise = d[5]! * (du + slide * pu) + d[8]! * (dv + slide * pv);
+        sum += (weights[q]! / 2) * (m * d[1]!) * rise;
       }
-      const steep = d[3]! * pu + d[6]! * pv;
-      const slide = steep === 0 ? 0 : -(d[3]! * du + d[6]! * dv) / steep;
-      const rise = d[5]! * (du + slide * pu) + d[8]! * (dv + slide * pv);
-      sum += (weights[q]! / 2) * d[1]! * rise;
-    }
+    });
+    return Math.abs(sum);
   });
-  return 2 * Math.abs(sum);
+  const [left, right = left] = areas;
+  return left! + right!;
 }
 
 /**
