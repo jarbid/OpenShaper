@@ -1,6 +1,6 @@
 # What the new engine must do: the owner's answers and the work left
 
-Status: current, 2026-12-23. It lists the work left and the order, which replaces L6 to L8 of `live-engine-plan.md`. "Owner" marks an answer given on 2026-12-23. Earlier answers stand: `bottom-features-authoring.md` 7 and 9, `convert-channel-patch.md` 9, `one-time-conversion-plan.md` 2.
+Status: current, 2026-12-25. It lists the work left and the order, which replaces L6 to L8 of `live-engine-plan.md`. "Owner" marks an answer given on 2026-12-23. Earlier answers stand: `bottom-features-authoring.md` 7 and 9, `convert-channel-patch.md` 9, `one-time-conversion-plan.md` 2.
 
 ## 1. Answers
 
@@ -58,16 +58,22 @@ Status: current, 2026-12-23. It lists the work left and the order, which replace
 The old engine goes only after the new one does everything the app does today.
 
 1. **Before others test.**
-   - Done: one rail along the whole board; all 90 tails swept build (`clean-ends.md` 3.1.1); six of the seven Shape3D test files open.
-   - Left: the seventh (`synthetic-degenerate-section`) has no section thick and wide enough for a rail, and is refused with that message; no real Shape3D board has been tried; seams above the 0.05 degree target on deep notches (up to 0.7), some diamonds and wide rails on the Swallow shortboard's tail; a tester guide and a way to send feedback.
+   - Done: one rail along the whole board; all 90 tails swept build (`clean-ends.md` 3.1.1); six of the seven Shape3D test files open; the tester's guide with its task list and a report to copy ("Try this version", open at once with `?try=1`).
+   - Left: the seventh (`synthetic-degenerate-section`) has no section thick and wide enough for a rail, and is refused with that message; no real Shape3D board has been tried; seams above the 0.05 degree target on deep notches (up to 0.7), some diamonds and wide rails on the Swallow shortboard's tail.
 2. **Core.** Done, as `core-design.md` has it (approved on 2026-12-23): the stored board, its surface, hard edges, and direct editing with no fit. Its screen (`/app?engine=curves`) shapes the outline and tail, the rocker, the deck, the bottom, the rails and the fins.
-3. **Concave and vee.** Done, with the run-off or fade control. Left: the vee extracted at import, with step 6.
-4. **Exports and readers.** Done: the numbers and the comparison with another board, saving and opening, fins, PDF and DXF. Left: STL, and exact STEP with fin boxes.
+3. **Concave and vee.** Done, with the run-off or fade control. The vee and the hollows drawn into an old board are taken out of it at import (step 6).
+4. **Exports and readers.** Done: the numbers and the comparison with another board, saving and opening, fins, PDF and DXF, STEP with the fin boxes and STL (`step-export.md`), the share video, a link to a board (`board-file.md`). Left: a check in a CAD program, a slicer and on paper, which is the owner's.
 5. **Notch edge** with its deck fillet or chamfer: done (`core-notch-edges.md`). Left: **channels** with their exits (`core-channels.md`), and **asymmetric boards** with a rail for each side (`core-two-sides.md`).
-6. **Conversion of old boards** with the report.
+6. **Conversion of old boards.** The engine's part is done (`old-boards.md`). Left: the screen that opens them and shows the report.
 7. **Remove the old engine**, then the user docs. What has to be there first, and what is taken out: `switch-over.md`.
 8. **The hollow wood templates**: a complete overhaul (owner, 2026-12-24), in a session and a branch of their own once the editor has settled. Not part of step 7.
-9. **New tools:** wings and bat tail; drawn tail cut; a hard edge line placed anywhere; rail copy and paste, a curve for each rail number, 3D blend handles; level lines and other views; Shape3D cut layers.
+9. **New tools.** Done: wings, one or two pairs, and the bat tail (`wings.md`); rail copy and paste; a curve for each rail number; resizing the whole board; life size on the screen; finding a command; the drawings' colours and grid. Left: wings on one side only, with step 5; drawn tail cut; a hard edge line placed anywhere; 3D blend handles; level lines and other views; Shape3D cut layers.
+10. **After the owner's test: the newer 3D viewer work** (owner, 2026-12-25). Main's studio view is in. The branch `claude/funny-hawking-pot8b9` (`8b17b88`, 2026-12-21) never reached main and is written for the old engine, so what is wanted of it is rebuilt on the new screen, not merged. Keep that branch until then. It has:
+    - moving about: an orbit that keeps the board upright beside the free one, level, fit the board or the chosen section, turn about a point that was double-clicked, back and forward through views, zoom in percent, glide after a flick, keys;
+    - a picture of the deck, the bottom, the side or an angled view as a PNG with a clear background;
+    - colours for slope and for concave depth, a mesh check, and the shaping lines (widest line, deck edge, tuck) in 3D and on the drawings;
+    - the graphics designer: colours for deck, bottom and rails, stripes, borders, pinlines, logos and pictures in a stack of layers, kept in the board's file (`docs/design/graphics-designer.md` there);
+    - kept versions of a board to compare with, and which layers a drawing shows.
 
 ## 3. Still open
 

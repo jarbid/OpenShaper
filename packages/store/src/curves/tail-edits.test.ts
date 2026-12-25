@@ -185,3 +185,16 @@ it('is one step of the store, named after the choice', () => {
   store.getState().undo();
   expect(store.getState().board).toBe(board);
 });
+
+describe.each(STARTERS.map((s) => [s.name, s.board] as const))('a bat tail on the %s', (_, own) => {
+  it('builds, reads back, and gives way to another tail without a trace', () => {
+    const bat = setTail(own, 'bat', reader);
+    const r = buildCurves(bat);
+    expect(r.ok, r.ok ? '' : r.message).toBe(true);
+    expect(readTail(bat, reader)).toEqual({ id: 'bat', usual: true });
+    const straight = setTail(own, 'squash', reader);
+    expect(apart(setTail(bat, 'round', reader), setTail(straight, 'round', reader))).toBeLessThan(
+      0.1,
+    );
+  });
+});

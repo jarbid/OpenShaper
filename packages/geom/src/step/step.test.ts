@@ -37,6 +37,7 @@ import {
   writeStep,
 } from '../index';
 import type { Affine3, Brep, GeomErrorCode, Point3 } from '../index';
+import { unwrapBrep } from '../brep/brep';
 import {
   boxSolid,
   cylinderSolid,
@@ -398,6 +399,89 @@ describe('entity structure', () => {
 
   it('a file without some pcurves cannot be read back (the reader says so)', () => {
     const { text } = writeStep(boxSolid(2, 3, 5), { pcurves: 'trimmedOnly' });
+    expectCode(() => readStepSubset(text), 'unsupported');
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Several solids
+// ---------------------------------------------------------------------------
+
+describe('several solids in one file', () => {
+  const board = boxSolid(2, 3, 5);
+  const plug = cylinderSolid(1.5, 4);
+  const bodies = [
+    { name: 'board', brep: board },
+    { name: 'plug', brep: plug },
+    { name: "a plug's box", brep: boxSolid(1, 1, 1) },
+  ];
+  const beside = bodies.slice(1);
+  const { text, stats } = writeStep(board, { name: 'board', beside });
+
+  it('each is a product and a solid of its own, named; what they can share is written once', () => {
+    for (const type of ['PRODUCT', 'MANIFOLD_SOLID_BREP']) {
+      const names = [...text.matchAll(new RegExp(`=${type}\\('((?:[^']|'')*)'`, 'g'))];
+      expect(names.map((m) => m[1])).toEqual(['board', 'plug', "a plug''s box"]);
+    }
+    const alone = bodies.map((body) => writeStep(body.brep, { name: body.name }).text);
+    const once = [
+      'APPLICATION_CONTEXT',
+      'APPLICATION_PROTOCOL_DEFINITION',
+      'PRODUCT_CONTEXT',
+      'PRODUCT_DEFINITION_CONTEXT',
+      'UNCERTAINTY_MEASURE_WITH_UNIT',
+      'AXIS2_PLACEMENT_3D',
+      'DIRECTION',
+    ];
+    for (const type of Object.keys(SIMPLE_ARITY)) {
+      // Points are written once wherever two solids have the same one: their number says nothing.
+      if (type === 'CARTESIAN_POINT') continue;
+      const each = alone.map((t) => count(t, type));
+      expect(count(text, type), type).toBe(
+        once.includes(type) ? each[0] : each.reduce((n, k) => n + k, 0),
+      );
+    }
+    const inst = instances(text);
+    expect(inst.map(([id]) => id)).toEqual(inst.map((_, i) => i + 1));
+    const used = new Set(inst.flatMap(([, b]) => [...b.matchAll(/#(\d+)/g)].map((m) => +m[1]!)));
+    expect(Math.max(...used)).toBeLessThanOrEqual(inst.length);
+    const unused = inst.filter(([id]) => !used.has(id)).map(([, b]) => b.slice(0, b.indexOf('(')));
+    expect(unused.filter((type) => !ROOTS.has(type))).toEqual([]);
+  });
+
+  it('the counts are those of all of them, the uncertainty that of the worst', () => {
+    expect([stats.faces, stats.entities]).toEqual([6 + 3 + 6, instances(text).length]);
+    expect(stats.uncertainty).toBe(writeStep(board).stats.uncertainty);
+    const D = 5e-5;
+    const loose = unwrapBrep(
+      makeBrep({
+        ...plug,
+        edges: plug.edges.map((e, i) =>
+          i === 0
+            ? {
+                ...e,
+                curve: transformCurve(e.curve, [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, D] as Affine3),
+              }
+            : e,
+        ),
+      }),
+    );
+    const r = writeStep(board, { beside: [{ name: 'loose', brep: loose }] });
+    // 2 × gap (D = 5e-5 cm) in mm.
+    expect(Math.abs(r.stats.uncertainty - 2 * D * 10)).toBeLessThan(1e-12);
+    expect(Math.abs(r.stats.maxEdgeGap - D * 10)).toBeLessThan(1e-12);
+  });
+
+  it('an invalid one is refused, a reduced precision too, and the reader reads one solid only', () => {
+    const inward = unwrapBrep(
+      makeBrep({
+        ...plug,
+        faces: plug.faces.map((f, i) => (i === 0 ? { ...f, sameSense: !f.sameSense } : f)),
+      }),
+    );
+    const bad = [{ name: 'inward', brep: inward }];
+    expectCode(() => writeStep(board, { beside: bad }), 'brep-invalid');
+    expectCode(() => writeStep(board, { beside, precision: 9 }), 'unsupported');
     expectCode(() => readStepSubset(text), 'unsupported');
   });
 });

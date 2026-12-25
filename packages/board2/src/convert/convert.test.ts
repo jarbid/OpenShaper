@@ -1,0 +1,102 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+import { expect, it } from 'vitest';
+import { readKernel } from '../classic/old-board';
+import { CONVERSION_BUDGET } from '../clean/budget';
+import { studyBoard } from '../study/test-support/boards';
+import { classicNotched, GOLDENS } from '../test-support/classic-samples';
+import { swallowBoard } from '../testing';
+import type { RailsBoard } from '../trim/board';
+import { convert } from './convert';
+import type { OldBoard } from './old-board';
+import type { OldFin } from './old-fins';
+import { readRails } from './rails-board';
+
+/** Converted, inside the limits, with as many litres as before. */
+function made(old: OldBoard) {
+  const r = convert(old);
+  if (!r.ok) throw new Error(r.message);
+  const { most, typical, litres, thickness } = r.report;
+  expect(most.cm).toBeLessThanOrEqual(CONVERSION_BUDGET.maxDeviation);
+  expect(typical).toBeLessThanOrEqual(CONVERSION_BUDGET.typicalDeviation);
+  expect(r.report.flagged).not.toContain('board');
+  expect(Math.abs(litres.after / litres.before - 1)).toBeLessThan(0.005);
+  expect(Math.abs(thickness.after - thickness.before)).toBeLessThan(0.1);
+  return r;
+}
+
+it('takes the concave and the tail edge that were drawn into a BoardCAD file out as records', () => {
+  const { board, report } = made(readKernel(GOLDENS[0]!.load()));
+  expect(board.contours?.map((c) => c.kind)).toEqual(['concave']);
+  expect(board.edges).toMatchObject([{ seam: 'bottom', hard: 1 }]);
+  expect(board.edges[0]!.places.slice(0, 2)).toEqual([0, 0]);
+  // under it the rail is a usual one
+  expect(board.rail.tuck[0]![1]).toBeGreaterThanOrEqual(0.2);
+  expect(report.found).toEqual(['concave', 'edge']);
+  expect(report.flagged).toEqual([]);
+  expect(report.leftOut).toEqual([]);
+  expect(report.points).toBeLessThan(36);
+});
+
+it('keeps the notch of a swallow tail, and says how far a cut that was square is off with a rail', () => {
+  const r = convert(readKernel(classicNotched(GOLDENS[0]!.load(), swallowBoard())));
+  if (!r.ok) throw new Error(r.message);
+  const { board, report } = r;
+  const [crotch, tip] = board.outline.points;
+  expect(crotch).toMatchObject({ out: 0 });
+  expect(crotch!.at).toBeGreaterThan(0.01);
+  expect(board.outline.parts[0]).toBe('tail');
+  expect(tip!.at).toBeLessThan(crotch!.at);
+  expect(report.typical).toBeLessThan(CONVERSION_BUDGET.typicalDeviation);
+  expect(report.most.x).toBeLessThan(crotch!.at * board.length);
+  expect(report.flagged).toEqual(['board']);
+});
+
+it('converts the left side of a board with two sides, and says what it left out', () => {
+  const { report } = made(readRails(studyBoard('asymmetric')));
+  expect(report.leftOut).toEqual(['4 channels', 'the shape of the right side, which was its own']);
+});
+
+it("keeps the older editor's edge, records and fins, and the edge follows the fins if it did", () => {
+  const plain = studyBoard('shortboard');
+  const keys = plain.rails.plus;
+  const fin = (side: -1 | 0 | 1, trailingFromTail: number): OldFin => ({
+    side,
+    trailingFromTail,
+    insetFromRail: side && 3,
+    base: 11,
+    depth: 11.5,
+    sweep: 0,
+    toe: side && 3,
+    cant: side && 6,
+    foil: side ? '80/20' : '50/50',
+  });
+  const fins = { system: 'fcs-ii' as const, fins: [fin(1, 28), fin(-1, 28), fin(0, 9)] };
+  const depth = { keys: [[10, 0], [30, 0.3], [60, 0.3], [90, 0]].map(([s, value]) => ({ s: s!, value: value! })) }; // prettier-ignore
+  const old: RailsBoard = {
+    ...plain,
+    rails: {
+      plus: [
+        { x: 0, rail: { ...keys[1]!.rail, tuck: 0.3, bottomEdge: 35 } },
+        { x: 39, rail: { ...keys[1]!.rail, tuck: 0.3, bottomEdge: 35 } },
+        { x: 54, rail: keys[2]!.rail },
+        ...keys.slice(2),
+      ],
+    },
+    features: [{ id: 'v', enabled: true, kind: 'vee', stringerRadius: 0.3, depth }],
+    fins: fins as unknown as RailsBoard['fins'],
+  };
+  const { board, report } = made(readRails(old));
+  // its own concave is still one that was drawn, and the vee was a record before
+  expect(report.found).toEqual(['concave']);
+  expect(board.contours?.at(-1)).toMatchObject({ kind: 'vee', depth: [[0, 0.3], [1, 0.3]] }); // prettier-ignore
+  expect(board.edges).toMatchObject([{ seam: 'bottom', follows: 'fins' }]);
+  expect(board.fins?.fins.map((f) => [f.where, f.blade])).toEqual([
+    ['pair', 'side'],
+    ['centre', 'side'],
+  ]);
+  // a fin that lies flat is left out, and the board opens
+  const flat = { ...fins, fins: [{ ...fin(0, 9), sweep: 80 }] };
+  const without = made(readRails({ ...plain, fins: flat as unknown as RailsBoard['fins'] }));
+  expect(without.board.fins).toBeUndefined();
+  expect(without.report.leftOut).toEqual(['the fins']);
+});

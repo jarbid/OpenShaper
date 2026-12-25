@@ -1,4 +1,4 @@
-# Choices made without asking (current, 2026-12-24)
+# Choices made without asking (current, 2026-12-25)
 
 Small choices in the new editor that nobody decided yet: the ones below were made on the way, so that the work could go on. Each stands until the owner says otherwise. **Answer only what you would change.** What was asked and answered is in `engine-requirements.md` 1 and is not repeated here.
 
@@ -15,6 +15,25 @@ Small choices in the new editor that nobody decided yet: the ones below were mad
 - A smooth hollow is at least a quarter of the width.
 - One vee serves both sides, also on a board with two different sides.
 - Where half a swallow meets half a round pin, the round half ends where the cut is deepest.
+
+## The notch's edge
+
+- The slope into the notch can start from half a millimetre in from the cut. Where the width you ask for has no room, the slope is narrower and the drawing shows both lines. Room is short: 100 mm fits on none of the six starting boards, and the Fish takes 75.
+- "Wide roll" is twice the usual width. How full the roll is (41%) and how much of the edge stays upright (15%) are ours.
+- A cut of less than 5 mm is no notch. A bat tail has no such edge: beside its points there is no room for one.
+
+## Wings and the bat tail
+
+- One pair of wings sits at 14.5% of the length from the tail, two pairs at 6.5% and 14%. Each cuts the rail in by 1.5% of the board's width. Its corners are rounded to 3 mm and its step runs 5 mm along the board.
+- A bat tail's two notches are 1.2% of the length deep, halfway between the middle and the tip, with straight sides. No source gives numbers for a bat tail, so these are ours.
+- The pictures in the lists show both deeper than they are.
+
+## Size
+
+- "Resize" keeps the character of the board: the rocker grows with the length; the rails, the tuck and the round of the corners with the width; the deck's height and the hollows with the thickness. Fins keep their size.
+- "Keep the proportions" starts off. A size outside what the screen's own dials allow is refused. There is no aiming at a number of litres.
+- Life size on the screen is matched once with a bank card, for this browser.
+- A copied rail brings its hard edges along, unless you untick them.
 
 ## Numbers
 
@@ -43,6 +62,13 @@ Small choices in the new editor that nobody decided yet: the ones below were mad
 - The rocker template is cut to the rocker as typed. The finished bottom is a dashed line beside it where there is a concave.
 - Rail bands start with three bands, the least foam left on, and a tuck of 30 degrees. A mark up the rail counts from the lowest place of the outer part of the bottom. Marks in inches are rounded to 1/16.
 - The spec sheet keeps the shaper's name in this browser. The customer's name and the note are asked each time, and nothing of it goes into the board's file.
+
+## Files for machines, links and videos
+
+- STEP is the board as one solid, with each fin box as a body of its own beside it. A box's body stands 5 mm out of the bottom, so that a CAD program cuts it cleanly. The board itself has no holes in it.
+- STL is the board alone, without boxes.
+- A link holds the board and its name, nothing else. Whoever opens it only looks at the board until they press "Keep as my own board".
+- The share video is under Export. The thickness it names is the one in the middle of the board. Nothing about a video is counted.
 
 ## Tracing over a picture
 

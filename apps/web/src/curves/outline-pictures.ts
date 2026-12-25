@@ -5,10 +5,14 @@ import {
   FROM_END,
   setEndWidth,
   setTail,
+  setWings,
+  usualWings,
   TAIL_CHOICES,
+  WING_CHOICES,
   WIDTH_CHOICES,
   type BoardEnd,
   type TailPresetId,
+  type WingPresetId,
   type WidthPresetId,
 } from '@openshaper/store/curves';
 import type { CurvesBoard } from '@openshaper/board2/core';
@@ -18,7 +22,7 @@ import { outlineOf, READER, STARTERS } from './engine';
 /** The middle of the box, its top and its height, px. */
 const [MIDDLE, TOP, HIGH] = [20, 2, 26];
 /** How much of the board a width is shown with, and a tail, cm: a cut is small beside a board. */
-const [WIDTH_SHOWN, TAIL_SHOWN] = [62, 40];
+const [WIDTH_SHOWN, TAIL_SHOWN, WING_SHOWN] = [62, 40, 48];
 /** The line is drawn through about so many places. */
 const PLACES = 16;
 
@@ -71,3 +75,15 @@ export const TAIL_PICTURES = Object.fromEntries(
     endOf(setTail(under(id), id, READER), 'tail', TAIL_SHOWN, false),
   ]),
 ) as Record<TailPresetId, Picture>;
+
+/** Cut far deeper than they are, cm: at this size a real wing would not be seen. */
+const DRAWN = 3;
+const winged = (id: WingPresetId): CurvesBoard => {
+  const { board } = STARTERS[0]!;
+  const wings = usualWings(board, id, READER).map((w) => ({ ...w, depth: DRAWN }));
+  return setWings(board, wings, READER)!;
+};
+
+export const WING_PICTURES = Object.fromEntries(
+  WING_CHOICES.map(({ id }) => [id, endOf(winged(id), 'tail', WING_SHOWN, false)]),
+) as Record<WingPresetId, Picture>;

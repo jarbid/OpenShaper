@@ -3,7 +3,7 @@
 import type { CurvesBoard, NotchEdge } from '@openshaper/board2/core';
 import { hold, type CurveReader } from './edits';
 import { NOTCH_SHAPE, NOTCH_WIDTH, usualNotch, type NotchPresetId } from './notch-numbers';
-import { readTail, tipOf } from './tail-edits';
+import { readTail } from './tail-edits';
 import { STRAIGHT } from './tail-numbers';
 
 /** The two places its width is stored for. */
@@ -11,9 +11,12 @@ export type NotchEnd = 'tips' | 'middle';
 /** Its three shares. */
 export type NotchShape = keyof typeof NOTCH_SHAPE;
 
-/** Whether the tail is cut inward, by the engine's own rule: a swallow, a fish, a bat. */
+/**
+ * Whether the tail is cut inward up to its first corner, which is the engine's own rule: a swallow, a fish. The two cuts of
+ * a bat have a corner in them, and take no edge.
+ */
 export function isCut({ outline: { points, parts }, length }: CurvesBoard): boolean {
-  const i = tipOf(points);
+  const i = points.findIndex((p, k) => k > 0 && p.corner !== undefined);
   if (parts[0] !== 'tail' || i < 0) return false;
   const deepest = Math.max(...points.slice(0, i).map((p) => p.at));
   return (deepest - points[i]!.at) * length >= STRAIGHT;

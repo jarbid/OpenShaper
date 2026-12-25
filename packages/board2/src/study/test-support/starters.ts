@@ -5,6 +5,7 @@
  * drawing was copied. Along the board every curve is a smooth formula read at a few places, so it has no bump to begin with.
  */
 import { createScratch, curveEvalInto } from '@openshaper/geom';
+import { fewest } from '../../convert/places';
 import { alongBoard, planThrough, readerOf } from '../../core/curve';
 import type {
   CrossLine,
@@ -105,44 +106,17 @@ export const KEPT = 0.05;
 const APART = 0.04;
 const MOST = 14;
 
-/**
- * The fewest places from 0 to 1 at which points keep a curve, found by moving one at a time from even ones, and of those
- * the ones that stand widest apart: a point needs room to be taken hold of. `miss` is how far the curve through points
- * there is off; `fixed` is a place there has to be a point at.
- */
-function fewest(miss: (places: readonly number[]) => number, fixed?: number): number[] {
-  const room = (p: readonly number[]): number => Math.min(...p.slice(1).map((v, i) => v - p[i]!));
-  for (let count = fixed === undefined ? 2 : 3; count <= MOST; count++) {
-    let p = Array.from({ length: count }, (_, i) => i / (count - 1));
-    let held = -1;
-    if (fixed !== undefined) {
-      const near = p.slice(1, -1).map((v) => Math.abs(v - fixed));
-      held = 1 + near.indexOf(Math.min(...near));
-      p[held] = fixed;
-    }
-    /** Moves the points one at a time while `score` gets less. */
-    const search = (score: (places: readonly number[]) => number): number => {
-      let best = score(p);
-      for (let step = 0.08; step > 0.004; step /= 2)
-        for (let moved = true; moved; ) {
-          moved = false;
-          for (let i = 1; i < count - 1; i++)
-            for (const by of i === held ? [] : [-step, step]) {
-              const q = p.map((v, k) => (k === i ? round(v + by, 4) : v));
-              const s = room(q) >= APART ? score(q) : Infinity;
-              if (s < best) [p, best, moved] = [q, s, true];
-            }
-        }
-      return best;
-    };
-    if (search(miss) > KEPT) continue;
-    // the sum of 1/gap, so that a move that widens one of several narrow gaps counts
-    search((q) =>
-      miss(q) <= KEPT ? q.slice(1).reduce((sum, v, i) => sum + 1 / (v - q[i]!), 0) : Infinity,
-    );
-    return p;
-  }
-  throw new Error('No few points keep this curve.');
+/** `miss`: how far the curve through points at these places is off. `fixed`: a place there has to be a point at. */
+function placesFor(miss: (places: readonly number[]) => number, fixed?: number): readonly number[] {
+  const places = fewest({
+    miss,
+    kept: KEPT,
+    apart: APART,
+    most: MOST,
+    ...(fixed !== undefined && { fixed }),
+  });
+  if (miss(places) > KEPT) throw new Error('No few points keep this curve.');
+  return places;
 }
 
 const EVEN = Array.from({ length: 201 }, (_, i) => i / 200);
@@ -156,7 +130,7 @@ function pointsOf(curves: readonly ((at: number) => number)[], fixed?: number): 
     const read = readerOf(alongBoard(pointsAt(f, places), 1));
     return Math.max(...EVEN.map((at) => (read(at, d), Math.abs(d[0]! - f(at)))));
   };
-  const places = fewest((p) => Math.max(...curves.map((f) => missed(f, p))), fixed);
+  const places = placesFor((p) => Math.max(...curves.map((f) => missed(f, p))), fixed);
   return curves.map((f) => pointsAt(f, places));
 }
 
@@ -262,7 +236,7 @@ function outlineOf({ outline: r, length, width }: Sizes): OutlineCurve {
   // the widest place has a point of its own: it is the one a shaper takes hold of first
   const middle = dense.reduce((a, p, i) => (p[1] > dense[a]![1] ? i : a), 0);
   const best = through(
-    fewest(
+    placesFor(
       (places) => {
         const now = EVEN.map(curve(through(places).map((p) => [p.at * length, p.out])));
         return Math.max(...all.map((p) => distanceTo(now, p)));

@@ -82,7 +82,7 @@ Under the first three an upright edge is left, 0.15 of the thickness. A new swal
 
 **Shapers disagree on:** how deep a fish is cut (3½ in on modern ones, 5 to 6½ in on traditional ones); and where a swallow ends and a fish begins (one says tips under 10 in apart is a swallow).
 
-**Not built yet:** wings, one or two pairs or one side only (one pair at 12 to 17 % of the length, cut in 1.2 to 1.7 % of the width; a double pair at 6½ and 14 %; museum boards at 6 and 12 in, or 3½ and 7, from the tail); bat, half moon and crescent tails (we found no numbers).
+**Built since** (`wings.md`): wings, one or two pairs, and the bat tail. **Not built yet:** wings on one side only (one pair at 12 to 17 % of the length, cut in 1.2 to 1.7 % of the width; a double pair at 6½ and 14 %; museum boards at 6 and 12 in, or 3½ and 7, from the tail); half moon and crescent tails (we found no numbers).
 
 ## 5. Fins
 
