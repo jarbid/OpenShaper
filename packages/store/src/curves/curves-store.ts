@@ -74,6 +74,7 @@ import {
   setLength,
   setWidth,
 } from './outline-edits';
+import { resizeBoard, type Resize } from './resize-edits';
 
 export interface CurvesHistoryEntry {
   readonly board: CurvesBoard;
@@ -111,6 +112,8 @@ export interface CurvesState extends HistoryFields<CurvesHistoryEntry> {
   /** The radius of a corner, cm. */
   setCorner(i: number, radius: number): void;
   setLength(length: number): void;
+  /** The whole board in another size (`resize-edits.ts`). */
+  resize(by: Resize): void;
   /** The greatest width, cm, and the width a foot from an end as a share of it. */
   setWidth(width: number): void;
   setEndWidth(end: BoardEnd, share: number): void;
@@ -221,6 +224,7 @@ export function createCurvesStore(
           // the fins keep their shares along the board, and an edge that follows them goes too
           return next === b ? b : followFins(next);
         }, 'Length'),
+      resize: (by) => edit((b) => resizeBoard(b, by, reader), 'Resize'),
       setWidth: (width) => edit((b) => setWidth(b, width, reader), 'Width'),
       setEndWidth: (end, share) => edit((b) => setEndWidth(b, end, share, reader), WIDTHS[end]),
       chooseWidth: (end, id) => {
