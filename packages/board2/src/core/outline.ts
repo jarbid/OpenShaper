@@ -6,19 +6,35 @@
  * It is read on the plus side, from the stringer at the nose round to the stringer at the tail, by the length
  * run, as the rail ring is. Travelled that way the board is on the left: `(-ty, tx)` points into it, and a
  * positive curvature turns toward it. A round corner is positive, the crotch of a notch negative.
+ *
+ * Two different sides (core-two-sides.md, 3.1) are read like that each by itself, the right one as its mirror, so that
+ * y points outward on both. Only where they meet on the stringer are they worked out together.
  */
 import {
   arcLengthTable,
+  createScratch,
+  curveEvalInto,
   DEFAULT_TOLERANCES,
   gaussLegendre,
   lengthAtParam,
+  makeCurve,
   paramAtLength,
 } from '@openshaper/geom';
 import type { ClampedCurve } from '@openshaper/geom';
 import { CURVES_LIMITS } from '../clean/budget';
 import type { Stretch, StretchKind } from '../clean/faces';
-import { breaksOf, planThrough, readerOf, turnsOf } from './curve';
-import { placeOf, Refused } from './refuse';
+import {
+  breaksOf,
+  chordsTo,
+  curvesThrough,
+  planCurve,
+  planThrough,
+  readerOf,
+  turnsOf,
+} from './curve';
+import { SAME, slopesBetween, TURNED } from './meeting';
+import type { AtEnds, Bends, Sign } from './meeting';
+import { onSide, placeOf, Refused } from './refuse';
 import type { OutlineCurve, OutlinePart } from './types';
 
 /** A place on the outline: where it is, which way it runs there (a unit vector) and its curvature, 1/cm. */
@@ -59,15 +75,15 @@ interface Frame extends PlanPoint {
   readonly v: number;
 }
 
-const cross = (a: Pick<PlanPoint, 'tx' | 'ty'>, b: Pick<PlanPoint, 'tx' | 'ty'>): number =>
-  a.tx * b.ty - a.ty * b.tx;
+type Heading = Readonly<Pick<PlanPoint, 'tx' | 'ty'>>;
+const cross = (a: Heading, b: Heading): number => a.tx * b.ty - a.ty * b.tx;
 /** The angle turned from one heading to another, to the left. */
-const turnOf = (a: Pick<PlanPoint, 'tx' | 'ty'>, b: Pick<PlanPoint, 'tx' | 'ty'>): number =>
+const turnOf = (a: Heading, b: Heading): number =>
   Math.atan2(cross(a, b), a.tx * b.tx + a.ty * b.ty);
 
-/** The outline's headings where it leaves the stringer at the nose and comes back to it at the tail. */
-const OUT = { tx: 0, ty: 1 } as const;
-const BACK = { tx: 0, ty: -1 } as const;
+/** The outline's headings where it leaves the stringer at the nose and comes back to it at the tail, on equal sides. */
+const OUT: Heading = { tx: 0, ty: 1 };
+const BACK: Heading = { tx: 0, ty: -1 };
 
 /** One smooth piece, and what is left of it between its corners' arcs: `[from, to]` of its parameter. */
 interface Piece {
@@ -76,6 +92,7 @@ interface Piece {
   readonly at: (t: number) => Frame;
   /** How fast it runs over its parameter at t. */
   readonly speed: (t: number) => number;
+  readonly domain: readonly [number, number];
   from: number;
   to: number;
 }
@@ -99,8 +116,8 @@ function pieceOf(part: OutlinePart, curve: ClampedCurve<2>): Piece {
     read(t, d);
     return Math.hypot(d[2]!, d[3]!);
   };
-  const [from, to] = curve.basis.domain;
-  return { part, curve, at, speed, from, to };
+  const { domain } = curve.basis;
+  return { part, curve, at, speed, domain, from: domain[0], to: domain[1] };
 }
 
 /** A round corner: its circle, and which way it turns (1 toward the board, -1 away from it). */
@@ -127,11 +144,11 @@ const { newtonMaxIter, constraint } = DEFAULT_TOLERANCES;
  * circle that does not fit is `null`.
  */
 function touch(
-  pieces: readonly Piece[],
+  pieces: readonly Pick<Piece, 'at' | 'domain'>[],
   start: number[],
   step: (at: number[]) => number[],
 ): number[] | null {
-  const ends = pieces.map((p) => p.curve.basis.domain);
+  const ends = pieces.map((p) => p.domain);
   const held = (at: number[]): number[] =>
     at.map((t, i) => Math.min(ends[i]![1], Math.max(ends[i]![0], t)));
   let at = held(start);
@@ -172,8 +189,11 @@ const tooShort = (x: number, angle: number): Refused =>
     x,
   );
 
+/** One of the two arms of a corner: as much of a piece as it takes to round it. */
+type Arm = Pick<Piece, 'at' | 'domain' | 'from' | 'to'>;
+
 /** The corner between the end of `A` and the start of `B`, rounded to `r`: both are cut back to its circle. */
-function roundCorner(A: Piece, B: Piece, r: number): Circle {
+function roundCorner(A: Arm, B: Arm, r: number): Circle {
   const a = A.at(A.to);
   const b = B.at(B.from);
   const angle = turnOf(a, b);
@@ -214,6 +234,55 @@ function roundTip(P: Piece, end: 'nose' | 'tail', r: number): Circle {
   return { ...circleAt(P.at(at[0]!), r, turn), cy: 0 };
 }
 
+/** How the outline meets the stringer at the nose or the tail: its corner's arc there, if it has one, and its heading. */
+interface Tip {
+  readonly circle: Circle | null;
+  readonly heading: Heading;
+}
+
+/** A piece of the other side as the outline runs on into it over the stringer: from the left, and the other way along. */
+const seenOver = (P: Arm): Arm => ({
+  at(t) {
+    const p = P.at(-t);
+    return { ...p, y: -p.y, tx: -p.tx };
+  },
+  domain: [-P.domain[1], -P.domain[0]],
+  from: -P.to,
+  to: -P.from,
+});
+
+/** Where two different sides meet on the stringer, as each of them has it. A corner there is one arc, on both sides of it. */
+function sharedTip(
+  left: Piece,
+  right: Piece,
+  end: 'nose' | 'tail',
+  corner: number | undefined,
+): [Tip, Tip] {
+  const nose = end === 'nose';
+  let circle: Circle | null = null;
+  let heading: Heading = left.at(nose ? left.from : left.to);
+  if (corner !== undefined) {
+    const over = seenOver(right);
+    circle = nose ? roundCorner(over, left, corner) : roundCorner(left, over, corner);
+    if (nose) right.from = -over.to;
+    else right.to = -over.from;
+    // where the arc goes over the stringer
+    const tx = (circle.turn * circle.cy) / circle.r;
+    heading = { tx, ty: (nose ? 1 : -1) * Math.sqrt(1 - tx * tx) };
+  }
+  const { tx, ty } = heading;
+  if (!(Math.abs(tx) < Math.abs(ty)))
+    throw new Refused(
+      'outline',
+      `The outline crosses the stringer too flat at the ${end}. Turn its end more square to the stringer.`,
+      left.at(nose ? left.from : left.to).x,
+    );
+  return [
+    { circle, heading: { tx, ty } },
+    { circle: circle && { ...circle, cy: -circle.cy }, heading: { tx: -tx, ty } },
+  ];
+}
+
 /** Fewest steps over an arc or between two knots, however near they are. */
 const LEAST_STEPS = 8;
 const stepsOver = (length: number, step: number): number =>
@@ -223,8 +292,8 @@ const stepsOver = (length: number, step: number): number =>
 function arcSegment(
   kind: StretchKind,
   c: Circle,
-  from: Pick<PlanPoint, 'tx' | 'ty'>,
-  to: Pick<PlanPoint, 'tx' | 'ty'>,
+  from: Heading,
+  to: Heading,
   l0: number,
 ): PlanSegment {
   let angle = turnOf(from, to) * c.turn;
@@ -332,41 +401,161 @@ export interface OutlinePiece {
   readonly to: number;
 }
 
-/** The pieces of an outline between its corners, nose to tail. */
-export function piecesOf({ points, parts }: OutlineCurve, length: number): OutlinePiece[] {
+/** A piece's points, nose to tail, and whether it runs smoothly over the stringer at its start and at its end. */
+interface Run extends Omit<OutlinePiece, 'curve'> {
+  readonly points: readonly (readonly [x: number, y: number])[];
+  readonly over: readonly [boolean, boolean];
+}
+
+function runsOf({ points, parts }: OutlineCurve, length: number): Run[] {
   const last = points.length - 1;
   const cuts = [last];
   for (let i = last - 1; i > 0; i--) if (points[i]!.corner !== undefined) cuts.push(i);
   cuts.push(0);
+  const over = (i: number): boolean => (i === 0 || i === last) && points[i]!.corner === undefined;
   return [...parts].reverse().map((part, k) => {
     const [from, to] = [cuts[k]!, cuts[k + 1]!];
     const through = points.slice(to, from + 1).reverse();
-    const square = (i: number): boolean =>
-      (i === 0 || i === last) && points[i]!.corner === undefined;
-    const curve = planThrough(
-      through.map((p) => [p.at * length, p.out] as const),
-      [square(from), square(to)],
-    );
-    return { part, curve, from, to };
+    return {
+      part,
+      from,
+      to,
+      points: through.map((p) => [p.at * length, p.out]),
+      over: [over(from), over(to)],
+    };
   });
 }
 
+/** The pieces of an outline between its corners, nose to tail. */
+export const piecesOf = (outline: OutlineCurve, length: number): OutlinePiece[] =>
+  runsOf(outline, length).map(({ points, over, ...run }) => ({
+    ...run,
+    curve: planThrough(points, over),
+  }));
+
+const SCRATCH = createScratch({ maxDegree: 3, maxDerivs: 2 });
+
+/**
+ * The pieces of two different sides. Where both run smoothly over the stringer they do so as one line, with one slope
+ * and one curvature (meeting.ts): at a slant, if they differ.
+ */
+export function piecesOfTwo(
+  sides: readonly [OutlineCurve, OutlineCurve],
+  length: number,
+): [OutlinePiece[], OutlinePiece[]] {
+  const halves = sides.map((o) => {
+    const runs = runsOf(o, length);
+    const splines = runs.map(({ points, over }) =>
+      curvesThrough(chordsTo(points), [over[0] ? 'level' : 'free', over[1] ? 'level' : 'free']),
+    );
+    const last = runs.length - 1;
+    /** The controls of piece k with these values at its points, and these slopes at the half's two ends. */
+    const solve = (k: number, values: readonly number[], [nose, tail]: AtEnds): Float64Array =>
+      splines[k]!.solve(values, [k === 0 ? nose : 0, k === last ? tail : 0]);
+    /** The second derivatives at the half's two ends. */
+    const bent = (axis: 0 | 1 | null, slopes: AtEnds): AtEnds => {
+      const at = (k: number, end: 0 | 1): number => {
+        const values = runs[k]!.points.map((p) => (axis === null ? 0 : p[axis]));
+        const { basis } = splines[k]!;
+        const d = new Float64Array(3);
+        const c = makeCurve({ dim: 1, basis, points: solve(k, values, slopes) });
+        curveEvalInto(c, basis.domain[end], 2, d, 0, SCRATCH);
+        return d[2]!;
+      };
+      return [at(0, 0), at(last, 1)];
+    };
+    return { runs, splines, solve, bent };
+  });
+  const [left, right] = halves as [(typeof halves)[0], (typeof halves)[0]];
+  const units = ({ bent }: typeof left): Bends => [bent(null, [1, 0]), bent(null, [0, 1])];
+  const open = [left.runs[0]!.over[0], left.runs[left.runs.length - 1]!.over[1]] as const;
+  const between = slopesBetween(units(left), units(right), open);
+  /** The slopes of the one coordinate over the stringer, for the left and for the right. */
+  const slopes = (axis: 0 | 1, sign: Sign): readonly [AtEnds, AtEnds] => {
+    const [nose, tail] = between(left.bent(axis, [0, 0]), right.bent(axis, [0, 0]), sign);
+    return [
+      [nose, tail],
+      [sign * nose, sign * tail],
+    ];
+  };
+  const [x, y] = [slopes(0, SAME), slopes(1, TURNED)];
+  const pieces = ({ runs, splines, solve }: typeof left, side: 0 | 1): OutlinePiece[] =>
+    runs.map(({ points, over: _, ...run }, k) => {
+      const controls = (axis: 0 | 1, at: AtEnds): Float64Array =>
+        solve(
+          k,
+          points.map((p) => p[axis]),
+          at,
+        );
+      return {
+        ...run,
+        curve: planCurve(splines[k]!.basis, controls(0, x[side]), controls(1, y[side])),
+      };
+    });
+  return [pieces(left, 0), pieces(right, 1)];
+}
+
+/** Rounds the corners between a side's pieces, nose to tail, by the radii of its points. */
+const roundInner = (
+  pieces: readonly Piece[],
+  stored: readonly OutlinePiece[],
+  { points }: OutlineCurve,
+): Circle[] =>
+  pieces.slice(1).map((B, i) => roundCorner(pieces[i]!, B, points[stored[i]!.to]!.corner!));
+
 /** The outline of a board of this length. Its points are taken to be in order and on the stringer at both ends (validate.ts). */
 export function planOf(outline: OutlineCurve, length: number): Plan {
-  // stored tail to nose, travelled nose to tail
-  const points = [...outline.points].reverse();
-  const last = points.length - 1;
-  const cuts = [0];
-  for (let i = 1; i < last; i++) if (points[i]!.corner !== undefined) cuts.push(i);
-  const [nose, tail] = [points[0]!.corner, points[last]!.corner];
-  const pieces = piecesOf(outline, length).map(({ part, curve }) => pieceOf(part, curve));
-  const [head, end] = [pieces[0]!, pieces[pieces.length - 1]!];
-  const noseCircle = nose === undefined ? null : roundTip(head, 'nose', nose);
-  const circles = pieces
-    .slice(1)
-    .map((B, i) => roundCorner(pieces[i]!, B, points[cuts[i + 1]!]!.corner!));
-  const tailCircle = tail === undefined ? null : roundTip(end, 'tail', tail);
+  const { points } = outline;
+  const stored = piecesOf(outline, length);
+  const pieces = stored.map(({ part, curve }) => pieceOf(part, curve));
+  const tip = (P: Piece, end: 'nose' | 'tail', corner: number | undefined): Tip => ({
+    circle: corner === undefined ? null : roundTip(P, end, corner),
+    heading: end === 'nose' ? OUT : BACK,
+  });
+  const nose = tip(pieces[0]!, 'nose', points[points.length - 1]!.corner);
+  const circles = roundInner(pieces, stored, outline);
+  const tail = tip(pieces[pieces.length - 1]!, 'tail', points[0]!.corner);
+  return planFrom(pieces, circles, [nose, tail], length);
+}
 
+/**
+ * The outlines of two different sides, left and right, the right one as its mirror. They are taken to start and end on
+ * the same two points of the stringer, with the same radius (validate.ts).
+ */
+export function plansOf(
+  sides: readonly [OutlineCurve, OutlineCurve],
+  length: number,
+): [Plan, Plan] {
+  const [{ points }] = sides;
+  const stored = piecesOfTwo(sides, length);
+  const [left, right] = stored.map((side) =>
+    side.map(({ part, curve }) => pieceOf(part, curve)),
+  ) as [Piece[], Piece[]];
+  const noses = sharedTip(left[0]!, right[0]!, 'nose', points[points.length - 1]!.corner);
+  const circles = [
+    onSide('left', () => roundInner(left, stored[0], sides[0])),
+    onSide('right', () => roundInner(right, stored[1], sides[1])),
+  ] as const;
+  const tails = sharedTip(
+    left[left.length - 1]!,
+    right[right.length - 1]!,
+    'tail',
+    points[0]!.corner,
+  );
+  return [
+    onSide('left', () => planFrom(left, circles[0], [noses[0], tails[0]], length)),
+    onSide('right', () => planFrom(right, circles[1], [noses[1], tails[1]], length)),
+  ];
+}
+
+/** Pieces cut back to the circles of their corners as one outline: `circles` between them, and the `tips` at its ends. */
+function planFrom(
+  pieces: readonly Piece[],
+  circles: readonly Circle[],
+  [nose, tail]: readonly [Tip, Tip],
+  length: number,
+): Plan {
+  const [head, end] = [pieces[0]!, pieces[pieces.length - 1]!];
   const segments: PlanSegment[] = [];
   const from = (): number => segments[segments.length - 1]?.l1 ?? 0;
   const add = (q: PlanSegment, short: (x: number) => Refused): void => {
@@ -376,23 +565,19 @@ export function planOf(outline: OutlineCurve, length: number): Plan {
     segments.push(q);
   };
   const kindOf = (c: Circle): StretchKind => (c.turn > 0 ? 'corner' : 'crotch');
-  const round = (
-    kind: StretchKind,
-    c: Circle,
-    ...headings: readonly [Pick<PlanPoint, 'tx' | 'ty'>, Pick<PlanPoint, 'tx' | 'ty'>]
-  ): void => {
+  const round = (kind: StretchKind, c: Circle, ...headings: readonly [Heading, Heading]): void => {
     const q = arcSegment(kind, c, ...headings, from());
     add(q, (x) => tooShort(x, (q.l1 - q.l0) / c.r));
   };
-  if (noseCircle) round('nose', noseCircle, OUT, head.at(head.from));
+  if (nose.circle) round('nose', nose.circle, nose.heading, head.at(head.from));
   pieces.forEach((P, i) => {
     if (!(P.to > P.from)) throw crowded(P.at(P.from).x);
-    checkPiece(P, length, [i === 0 && !noseCircle, i === pieces.length - 1 && !tailCircle]);
+    checkPiece(P, length, [i === 0 && !nose.circle, i === pieces.length - 1 && !tail.circle]);
     add(pieceSegment(P, from()), crowded);
     const [c, next] = [circles[i], pieces[i + 1]];
     if (c && next) round(kindOf(c), c, P.at(P.to), next.at(next.from));
   });
-  if (tailCircle) round(kindOf(tailCircle), tailCircle, end.at(end.to), BACK);
+  if (tail.circle) round(kindOf(tail.circle), tail.circle, end.at(end.to), tail.heading);
 
   const total = from();
   return {
@@ -403,11 +588,12 @@ export function planOf(outline: OutlineCurve, length: number): Plan {
       let i = 0;
       while (i + 1 < segments.length && l >= segments[i]!.l1) i++;
       segments[i]!.at(l, out);
-      // on the stringer to the last bit, and square across it: the mirrored half shares that point
+      // on the stringer to the last bit, with the heading of both sides there: they share that point
       if (l <= 0 || l >= total) {
+        const { heading } = l <= 0 ? nose : tail;
         out.y = 0;
-        out.tx = 0;
-        out.ty = l <= 0 ? 1 : -1;
+        out.tx = heading.tx;
+        out.ty = heading.ty;
       }
     },
   };
