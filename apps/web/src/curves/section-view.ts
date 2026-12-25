@@ -293,7 +293,13 @@ export function drawCut(ctx: CanvasRenderingContext2D, s: CutScene): void {
 const TAPE = { half: 0.2, off: 0.1 } as const;
 
 /** A tape round the board at the cut, for the 3D view: one ring, or one round each tip of the tail. */
-export function tapeOf(cut: CutView): SurfaceMark | null {
+export function tapeOf(
+  cut: CutView,
+):
+  | (SurfaceMark & {
+      /** The way out of the board at each corner of the strip. */ faces: Float32Array;
+    })
+  | null {
   const { board, at, line } = cut;
   const n = line.length / 2;
   if (n < 3) return null;
@@ -303,6 +309,7 @@ export function tapeOf(cut: CutView): SurfaceMark | null {
   // every ring goes the same way round, and its first place is not there twice
   const rings = isTip(cut) ? [side.slice(1), other.slice(1)] : [[...side, ...other.slice(1, -1)]];
   const positions: number[] = [];
+  const faces: number[] = [];
   const indices: number[] = [];
   for (const ring of rings) {
     const first = positions.length / 3;
@@ -312,11 +319,17 @@ export function tapeOf(cut: CutView): SurfaceMark | null {
       const [dy, dz] = [b[0] - a[0], b[1] - a[1]];
       const off = TAPE.off / (Math.hypot(dy, dz) || 1);
       // it goes from the bottom out and up: out of the board is to its right
-      for (const along of [-TAPE.half, TAPE.half])
+      for (const along of [-TAPE.half, TAPE.half]) {
         positions.push(x + along, y + dz * off, z - dy * off);
+        faces.push(0, (dz * off) / TAPE.off, (-dy * off) / TAPE.off);
+      }
       const [here, next] = [first + 2 * i, first + 2 * ((i + 1) % m)];
       indices.push(here, next, here + 1, here + 1, next, next + 1);
     });
   }
-  return { positions: Float32Array.from(positions), indices: Uint32Array.from(indices) };
+  return {
+    positions: Float32Array.from(positions),
+    indices: Uint32Array.from(indices),
+    faces: Float32Array.from(faces),
+  };
 }
