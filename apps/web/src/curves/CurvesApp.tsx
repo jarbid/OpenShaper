@@ -47,7 +47,7 @@ import { LookMenu } from '../LookMenu';
 import { PatchKey } from '../PatchKey';
 import { readRaw, writeRaw } from '../persisted';
 import { EDIT_SHORTCUTS, isTextEntry, matches } from '../shortcut-keys';
-import { useIsDesktop, useViewOnlyLayout } from '../useMediaQuery';
+import { useIsDesktop, useMediaQuery, useViewOnlyLayout } from '../useMediaQuery';
 import { SplitPane } from '../workspace/SplitPane';
 import { STEPS, type StepId } from '../workspace/step-list';
 import { BoardNumbers, useOpenedNumbers, type Numbers } from './BoardNumbers';
@@ -65,6 +65,7 @@ import { createDesk } from './board-desk';
 import { PictureFine, PicturePanel } from './PicturePanel';
 import { createPictures } from './picture-store';
 import { Traced } from './Traced';
+import { TesterGuide } from './TesterGuide';
 import { BottomPanel } from './BottomPanel';
 import { DeckPanel } from './DeckPanel';
 import { ExportMenu } from './ExportMenu';
@@ -414,6 +415,13 @@ export function CurvesApp({ spawn = spawnCurvesWorker }: CurvesAppProps) {
   }, [pictures, viewOnly]);
   const unpick = useCallback(() => setPick(null), []);
   const isDesktop = useIsDesktop();
+  // the tester's guide, which a tester's link has open
+  const [trying, setTrying] = useState(
+    () => new URLSearchParams(window.location.search).get('try') === '1',
+  );
+  const wide = useMediaQuery('(min-width: 1280px)', true);
+  // where it takes their room, the steps are the icons over the drawing
+  const listed = isDesktop && (wide || !trying);
   const curvature = BY_CURVATURE.has(settings.analysis);
   const [along, setAlong] = useState(false);
   const view = useCurvesSurface(
@@ -614,7 +622,7 @@ export function CurvesApp({ spawn = spawnCurvesWorker }: CurvesAppProps) {
             Thin foam, {fmtLen(thin.left, units)}: show where
           </Button>
         )}
-        {!isDesktop && (
+        {!listed && (
           // on a narrow phone they share the width
           <div role="group" aria-label="Design steps" className="flex min-w-0 gap-0.5 sm:shrink-0">
             {HERE.filter((s) => isEditor(s.id)).map(({ id, label, icon: Icon }) => (
@@ -715,7 +723,13 @@ export function CurvesApp({ spawn = spawnCurvesWorker }: CurvesAppProps) {
         >
           <Brandmark className="h-6 w-6" />
         </a>
-        <FileMenu desk={desk} units={units} canSave={!viewOnly} onOpen={opened} />
+        <FileMenu
+          desk={desk}
+          units={units}
+          canSave={!viewOnly}
+          onOpen={opened}
+          onTry={() => setTrying(true)}
+        />
         {!viewOnly && (
           <>
             <Button
@@ -746,6 +760,15 @@ export function CurvesApp({ spawn = spawnCurvesWorker }: CurvesAppProps) {
         </p>
         <ExportMenu store={store} units={units} />
         <UnitSelect value={unitKey} onChange={changeUnits} />
+        <Button
+          size="sm"
+          variant="outline"
+          aria-pressed={trying}
+          className="max-sm:hidden"
+          onClick={() => setTrying((on) => !on)}
+        >
+          Try this version
+        </Button>
         <a
           href="/app"
           className="px-2 text-sm text-primary hover:underline pointer-coarse:min-h-11 pointer-coarse:content-center"
@@ -754,7 +777,7 @@ export function CurvesApp({ spawn = spawnCurvesWorker }: CurvesAppProps) {
         </a>
       </header>
       <main className="flex min-h-0 flex-1 gap-3 p-3">
-        {isDesktop && <Steps step={step} onStep={goTo} />}
+        {listed && <Steps step={step} onStep={goTo} />}
         <SplitPane
           className="min-h-0 min-w-0 flex-1"
           top={
@@ -902,6 +925,14 @@ export function CurvesApp({ spawn = spawnCurvesWorker }: CurvesAppProps) {
               <Speed store={store} last={view.times} spawn={spawn} />
             </ToolPanel>
           </aside>
+        )}
+        {trying && (
+          <TesterGuide
+            store={store}
+            lastDrag={view.times}
+            units={units.key}
+            onClose={() => setTrying(false)}
+          />
         )}
       </main>
     </div>

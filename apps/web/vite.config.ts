@@ -1,3 +1,4 @@
+import { execSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import tailwindcss from '@tailwindcss/vite';
@@ -15,6 +16,18 @@ const SITE_URL = (process.env.VITE_SITE_URL ?? 'https://openshaper.com').replace
 const IS_TAURI = !!process.env.TAURI_ENV_PLATFORM;
 
 const OUT_DIR = join(import.meta.dirname, 'dist');
+
+/** The commit this is built from, as the build host or git says it; empty where neither does. */
+function buildCommit(): string {
+  const host = process.env.WORKERS_CI_COMMIT_SHA ?? process.env.GITHUB_SHA;
+  try {
+    return (host ?? execSync('git rev-parse HEAD', { stdio: 'pipe' }).toString())
+      .trim()
+      .slice(0, 7);
+  } catch {
+    return '';
+  }
+}
 
 // Kept in sync with SITE_TAGLINE in src/seo/site.ts by hand: that module reads
 // import.meta.env, which isn't available in the config's Node context.
@@ -44,6 +57,7 @@ function writeSitemap(outDir: string) {
 }
 
 export default defineConfig({
+  define: { __BUILD_COMMIT__: JSON.stringify(buildCommit()) },
   plugins: [
     react(),
     tailwindcss(),
