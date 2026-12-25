@@ -31,6 +31,7 @@ it('takes the concave and the tail edge that were drawn into a BoardCAD file out
   expect(board.edges[0]!.places.slice(0, 2)).toEqual([0, 0]);
   // under it the rail is a usual one
   expect(board.rail.tuck[0]![1]).toBeGreaterThanOrEqual(0.2);
+  expect(report.found).toEqual(['concave', 'edge']);
   expect(report.flagged).toEqual([]);
   expect(report.leftOut).toEqual([]);
   expect(report.points).toBeLessThan(36);
@@ -84,7 +85,9 @@ it("keeps the older editor's edge, records and fins, and the edge follows the fi
     features: [{ id: 'v', enabled: true, kind: 'vee', stringerRadius: 0.3, depth }],
     fins: fins as unknown as RailsBoard['fins'],
   };
-  const { board } = made(readRails(old));
+  const { board, report } = made(readRails(old));
+  // its own concave is still one that was drawn, and the vee was a record before
+  expect(report.found).toEqual(['concave']);
   expect(board.contours?.at(-1)).toMatchObject({ kind: 'vee', depth: [[0, 0.3], [1, 0.3]] }); // prettier-ignore
   expect(board.edges).toMatchObject([{ seam: 'bottom', follows: 'fins' }]);
   expect(board.fins?.fins.map((f) => [f.where, f.blade])).toEqual([

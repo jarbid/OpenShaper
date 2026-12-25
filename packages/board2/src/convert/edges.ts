@@ -46,10 +46,10 @@ export function edgesOf(
   const wider = (cm: number): number => sections.findIndex((s) => s.rail.tuck > cm);
   const [first, last] = [wider(thin), wider(usual)];
   const none = first >= 0 && at[first]! * length < CONVERSION.room;
+  const fades = first < 0 ? 1 : at[first]!;
+  const gone = last < 0 ? 1 : Math.min(1, Math.max(at[last]!, fades + CONVERSION.room / length));
   let beside = sections;
-  if (!none && !edges.some((e) => e.seam === 'bottom' && e.places[0] === 0)) {
-    const fades = first < 0 ? 1 : at[first]!;
-    const gone = last < 0 ? 1 : Math.min(1, Math.max(at[last]!, fades + CONVERSION.room / length));
+  if (!none && !edges.some((e) => e.seam === 'bottom' && e.places[0] < gone)) {
     edges.push({ seam: 'bottom', hard: 1, places: [0, 0, fades, gone] });
     // there the rail is the one from where that edge is gone, with the edge on it
     const { tuck, tuckShape } =

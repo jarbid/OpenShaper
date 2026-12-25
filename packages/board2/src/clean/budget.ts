@@ -322,6 +322,8 @@ export const CONVERSION = {
   /** The least room between two points of a curve, cm, and the most points on one. */
   room: 2,
   most: 14,
+  /** The least room between two points of a smooth piece of the outline, as a share of it (convert/plan.ts). */
+  piece: 0.04,
   /** The places along the board it is read at. */
   places: 200,
   /** An end of the outline within this of square to the stringer crosses it squarely, radians (2 degrees). */

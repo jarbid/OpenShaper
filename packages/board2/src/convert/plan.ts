@@ -73,7 +73,7 @@ function pointsOn(piece: readonly XY[], square: readonly [boolean, boolean], len
       return most;
     },
     kept: CONVERSION.kept,
-    apart: 0.04,
+    apart: CONVERSION.piece,
     most: CONVERSION.most,
     ...(inside && { fixed: round(at[widest]!, 4) }),
   });

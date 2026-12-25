@@ -28,6 +28,7 @@ function boardFrom(old: OldBoard, along: Along): CurvesBoard {
   const read = lineWidthOf(planOf(outline, length).rails);
   const w = new Float64Array(2);
   const width = Array.from(at, (t) => (read(t * length, w), w[0]!));
+  // those that were drawn into its sections, and then its records
   const contours = [...contoursIn(along, width, old.contours), ...old.contours];
   const lift = liftOf({ contours, length });
   // the rocker is the line that a hollow is cut above
@@ -152,6 +153,10 @@ export function convert(old: OldBoard): Converted {
   const { most, typical } = apart(leftHalf(mesh, part), was);
   const { bottom, thickness } = shapesOf(along, board);
   const { maxDeviation, typicalDeviation } = CONVERSION_BUDGET;
+  const drawn = (board.contours ?? []).slice(
+    0,
+    (board.contours?.length ?? 0) - old.contours.length,
+  );
   return {
     ok: true,
     board,
@@ -161,6 +166,10 @@ export function convert(old: OldBoard): Converted {
       bottom,
       thickness,
       litres: { before: volumeOf(was) / 1000, after: measureClean(built.value).volume / 1000 },
+      found: [
+        ...new Set(drawn.map((c) => c.kind)),
+        ...(board.edges.length > old.edges.length ? (['edge'] as const) : []),
+      ],
       leftOut: old.leftOut,
       flagged: [
         ...(most.cm > maxDeviation || typical > typicalDeviation ? ['board' as const] : []),
