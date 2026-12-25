@@ -606,7 +606,12 @@ export function CurvesApp({ spawn = spawnCurvesWorker }: CurvesAppProps) {
   const drawing = (
     <Panel className="flex h-full min-h-0 flex-col">
       <PaneHeader title={EDITORS[step].title}>
-        <span className="truncate text-xs text-muted-foreground max-sm:hidden">
+        <span
+          className={cn(
+            'truncate text-xs text-muted-foreground max-sm:hidden',
+            isDesktop && !listed && 'hidden',
+          )}
+        >
           {viewOnly ? EDITORS[step].way : `${EDITORS[step].hint} ${EDITORS[step].way}.`}
         </span>
         {thin && !viewOnly && (
@@ -632,7 +637,10 @@ export function CurvesApp({ spawn = spawnCurvesWorker }: CurvesAppProps) {
                 variant={id === step ? 'secondary' : 'ghost'}
                 aria-label={label}
                 aria-pressed={id === step}
-                className="w-11 min-w-0 shrink px-0 pointer-coarse:min-w-0"
+                className={cn(
+                  'min-w-0 shrink px-0 pointer-coarse:min-w-0',
+                  isDesktop ? 'w-9' : 'w-11',
+                )}
                 onClick={() => goTo(id as EditorId)}
               >
                 <Icon aria-hidden />
