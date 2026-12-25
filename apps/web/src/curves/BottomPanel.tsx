@@ -34,13 +34,14 @@ import { Length, Share, useEditGroup } from './panel-parts';
 import type { CurvesView } from './use-curves-surface';
 
 /** The widths of each kind, as a shaper reads them off the board. */
-const SIZES: Readonly<Record<ContourKind, readonly (readonly [ContourSize, string])[]>> = {
+const SIZES: Readonly<Record<Contour['kind'], readonly (readonly [ContourSize, string])[]>> = {
   concave: [['out', 'Width']],
   double: [
     ['from', 'Each begins, out'],
     ['to', 'Each ends, out'],
   ],
   vee: [['keel', 'Round in the middle']],
+  channels: [],
 };
 const sizeOf = (c: Contour, size: ContourSize): number =>
   (c as unknown as Readonly<Record<ContourSize, number>>)[size];

@@ -14,7 +14,8 @@ import {
   splitFin,
 } from './fin-edits';
 import { FIN_CHOICES, type FinPresetId } from './fin-numbers';
-import { moveEdge, setRails, tailEdge } from './rail-edits';
+import { moveEdge, tailEdge } from './edge-edits';
+import { setRails } from './rail-edits';
 import { reader } from './test-support/reader';
 
 const starter = (name: string): CurvesBoard => STARTERS.find((s) => s.name === name)!.board;

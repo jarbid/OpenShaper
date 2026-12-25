@@ -61,3 +61,4 @@ export const atLeast = (value: number, limit: number): boolean =>
   value >= limit - DEFAULT_TOLERANCES.point;
 
 export const placeOf = (x: number): string => `${x.toFixed(1)} cm from the tail`;
+export const mm = (cm: number): string => `${(10 * cm).toFixed(0)} mm`;

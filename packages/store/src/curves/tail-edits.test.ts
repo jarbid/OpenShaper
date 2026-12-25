@@ -24,7 +24,7 @@ import { reader } from './test-support/reader';
 
 const named = (name: string): CurvesBoard => STARTERS.find((s) => s.name === name)!.board;
 const board = named('Shortboard');
-// the usual tails: a cut of one's own is laid into the tail that is there, and has its own tests
+// a cut of one's own has no usual numbers to go back to: it has its own tests
 const ids = TAIL_CHOICES.map((c) => c.id).filter((id) => id !== 'own');
 /** Every starting board opens on one of these. */
 const WIDTHS = ['narrow', 'medium', 'wide', 'extraWide'] as const;
@@ -202,39 +202,29 @@ describe.each(STARTERS.map((s) => [s.name, s.board] as const))('a bat tail on th
 
 describe.each(STARTERS.map((s) => [s.name, s.board] as const))(
   'a cut of one’s own on the %s',
-  (_, own) => {
-    it('is laid into any tail, with the edge of a cut, and stays as it is on a tail that has one', () => {
-      for (const id of ['squash', 'round', 'pin', 'diamond'] as const) {
-        const was = setTail(own, id, reader);
-        if (was === own && readTail(own, reader).id !== id) continue;
-        const next = setTail(was, 'own', reader);
-        const r = buildCurves(next);
-        expect(r.ok, r.ok ? '' : `${id}: ${r.message}`).toBe(true);
-        expect(readTail(next, reader)).toEqual({ id: 'own', usual: true });
-        expect(next.notch).toBeDefined();
-        expect(setTail(next, 'own', reader)).toBe(next);
-      }
-      const swallow = setTail(own, 'swallow', reader);
-      expect(setTail(swallow, 'own', reader)).toBe(swallow);
+  (_, starter) => {
+    const own = setTail(starter, 'own', reader);
+    const { points } = own.outline;
+
+    it('starts straight, with a point on the way, and the board is as long as it was', () => {
+      expect(readTail(own, reader)).toEqual({ id: 'own', usual: true });
+      expect(own.length).toBe(starter.length);
+      const swallow = setTail(starter, 'swallow', reader).outline.points;
+      expect([points[0], ...points.slice(2)]).toEqual(swallow);
+      expect(points[1]!.at).toBeCloseTo(points[0]!.at / 2, 12);
+      expect(own.notch).toEqual(setTail(starter, 'swallow', reader).notch);
+      const built = buildCurves(own);
+      expect(built.ok ? null : built.message).toBeNull();
     });
 
-    it('has its tip pulled along the outline, what lies behind it cut away', () => {
-      const cut = setTail(setTail(own, 'square', reader), 'own', reader);
-      const tip = cut.outline.points[2]!;
-      const pulled = moveOutlinePoint(cut, 2, [4 / cut.length, tip.out + 3], reader);
-      expect(pulled.length).toBeCloseTo(cut.length - 4, 8);
-      const now = pulled.outline.points[2]!;
-      expect(now.at).toBe(0);
-      // where the outline was, however the pointer strayed
-      expect(now.out).toBeCloseTo(readOutline(cut.outline, cut.length).outAt(4 / cut.length), 6);
-      expect(pulled.outline.points[0]!.at * pulled.length).toBeCloseTo(
-        cut.outline.points[0]!.at * cut.length,
-        8,
-      );
-      expect(buildCurves(pulled).ok).toBe(true);
-      const back = moveOutlinePoint(pulled, 2, [-4 / pulled.length, 0], reader);
-      expect(back.length).toBeCloseTo(cut.length, 8);
-      expect(Math.abs(back.outline.points[2]!.out - tip.out)).toBeLessThan(0.3);
+    it('stays as it was drawn when it is chosen again, and any other tail takes its place', () => {
+      const [, way] = points;
+      const to = [way!.at * 1.15, way!.out * 1.1] as const;
+      const drawn = moveOutlinePoint(own, 1, to, reader);
+      expect(drawn).not.toBe(own);
+      expect(readTail(drawn, reader).id).toBe('own');
+      expect(setTail(drawn, 'own', reader)).toBe(drawn);
+      expect(readTail(setTail(drawn, 'fish', reader), reader)).toEqual({ id: 'fish', usual: true });
     });
   },
 );

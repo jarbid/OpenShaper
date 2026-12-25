@@ -24,7 +24,7 @@ The **record** is still a contour's: a `kind`, a `depth` that is a curve along t
 
 ## 3. What is stored
 
-One set of channels, the same on both sides of the stringer, as one more kind of `Contour` in `core/types.ts`:
+One set of channels, on both sides of the stringer or on one (`core-two-sides.md` 2), as one more kind of `Contour` in `core/types.ts`:
 
 ```ts
   | {
@@ -42,6 +42,8 @@ One set of channels, the same on both sides of the stringer, as one more kind of
       readonly profile: 'wedge' | 'round' | 'flat';
       /** How wide a wall is, as a share of the channel's width. An arc has none. */
       readonly wall: number;
+      /** The channels of one side alone. Without it both sides have them. */
+      readonly side?: Side;
     }
 ```
 
@@ -60,12 +62,13 @@ with `depth` (cm, at its deepest line) and `places` from the shared part of the 
     wall: number,
     depth: curve,
     places,
+    side: { optional: side },
   }),
 ```
 
 `BOARD_FILE_VERSION` stays 1: an older app meets a `kind` it has no table for and refuses the file with "This board was made with a newer OpenShaper. Reload the page to get it." Old files read as before.
 
-### 3.1 What the numbers mean (rule 10 of `core-design.md` 2.1, when built)
+### 3.1 What the numbers mean (rule 11 of `core-design.md` 2.1)
 
 With `x1 = end · length` where the set starts, `x0 = start · length` its other end, and `Wf = W(x1)` the line width at its start:
 
@@ -216,18 +219,20 @@ What assumption 3 allows, from the rails measured at the six starting boards' ta
 
 Nothing is moved, shrunk or left out to make a set fit. As everywhere, the last good board stays on screen with one sentence.
 
-| When                                                                | Words                                                                                                                                                                 |
-| ------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| The outer line lies outside the bottom where the set starts         | "The channels are wider than the bottom where they start. Bring their outer line in, or start them nearer the middle."                                                |
-| Lines out of order, or the first nearer the stringer than 3 mm      | "The channels' lines are out of order at the tail. The inner one lies between the stringer and the outer one."                                                        |
-| A channel narrower than 8 mm anywhere, or a flat narrower than 2 mm | "The channels are only 5 mm wide at the tail. They need at least 8 mm. Take fewer of them, or spread their lines."                                                    |
-| Comes in or closes over less than 5                                 | "The channels come in too suddenly 40.0 cm from the tail. Give them at least 50 mm."                                                                                  |
-| Less foam over a floor than the least, on the deck or at its edge   | Today's words, from the app and not from the engine: "It would leave 0.20 cm of foam 1.4 cm from the tail, and the least is 0.3 cm."                                  |
-| Assumption 3 broken, the edge being soft                            | "The rail is soft where a channel leaves the board, 6.0 cm from the tail. Make its bottom edge hard there."                                                           |
-| Assumption 3 broken, the edge being hard                            | "The side of a channel is as steep as the rail's edge where it leaves the board, 6.0 cm from the tail. Make the wall wider, the channels shallower, or turn them in." |
-| A line leaves the board and comes back in                           | "A channel leaves the board 12.0 cm from the tail and comes back in. Move its line in there."                                                                         |
-| `fade` and `end` at the nose                                        | "Channels can run off the tail, not the nose."                                                                                                                        |
-| Two sets                                                            | "A board has one set of channels. Change the one it has."                                                                                                             |
+| When                                                                                                                   | Words                                                                                                                                                                 |
+| ---------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| The outer line lies outside the bottom where the set starts                                                            | "The channels are wider than the bottom where they start. Bring their outer line in, or start them nearer the middle."                                                |
+| Lines out of order, or the first nearer the stringer than 3 mm                                                         | "The channels' lines are out of order at the tail. The inner one lies between the stringer and the outer one, at least 3 mm out."                                     |
+| A channel narrower than 8 mm anywhere                                                                                  | "The channels are only 5 mm wide at the tail. They need at least 8 mm. Take fewer of them, or spread their lines."                                                    |
+| A flat between two of them narrower than 2 mm, and not none                                                            | "The flats between the channels are only 1 mm wide at the tail. They need at least 2 mm, or none at all."                                                             |
+| Comes in or closes over less than 5                                                                                    | "The channels come in too suddenly 40.0 cm from the tail. Give them at least 50 mm."                                                                                  |
+| No count from 1 to 4, a flat under 0, a wall or a floor under 0.1 of its channel, places out of order, a depth under 0 | One sentence each, as for the other contours (`checkChannels`)                                                                                                        |
+| Less foam over a floor than the least, on the deck or at its edge                                                      | Today's words, from the app and not from the engine: "It would leave 0.20 cm of foam 1.4 cm from the tail, and the least is 0.3 cm."                                  |
+| Assumption 3 broken, the edge being soft                                                                               | "The rail is soft where a channel leaves the board, 6.0 cm from the tail. Make its bottom edge hard there."                                                           |
+| Assumption 3 broken, the edge being hard                                                                               | "The side of a channel is as steep as the rail's edge where it leaves the board, 6.0 cm from the tail. Make the wall wider, the channels shallower, or turn them in." |
+| A line leaves the board and comes back in                                                                              | "A channel leaves the board 12.0 cm from the tail and comes back in. Move its line in there."                                                                         |
+| `fade` and `end` at the nose                                                                                           | "Channels can run off the tail, not the nose."                                                                                                                        |
+| Two sets on one side                                                                                                   | "A side has one set of channels. Change the one it has."                                                                                                              |
 
 The least foam of 3 mm and the warning from 12 mm down are the owner's numbers for every contour (`core-design.md` 8), and a shaper can change both. The warning leaves out the rails, and with channels it leaves out the tail's edge too (O): a tail is 14 to 18 mm thick there, so it would show on every board. The 8, 3 and 2 mm are ours (O).
 
@@ -237,7 +242,7 @@ The least foam of 3 mm and the warning from 12 mm down are the owner's numbers f
 | -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `core/types.ts`, `core/board-file.ts`  | The record of 3 and its line in the table                                                                                                                                                                                      |
 | `core/validate.ts`                     | `checkContours`: the lines, the widths and the count of 8. `CURVES_LIMITS.channels` in `clean/budget.ts` holds the numbers                                                                                                     |
-| `core/channels.ts`, new                | Rule 10 of 3.1: the lines of a set as straight lines in plan, and the floor over one channel with its two slopes. A pure closed form, like `contoursOf`                                                                        |
+| `core/channels.ts`, new                | Rule 11, 3.1: the lines of a set as straight lines in plan, and the floor over one channel with its two slopes. A pure closed form, like `contoursOf`                                                                          |
 | `core/heights.ts`                      | `contoursOf` leaves the channels out, so `heights.bottom` stays the bottom the rail stands on                                                                                                                                  |
 | `core/strips.ts`, new                  | 4.2 and 4.3: the cut, the lines as shared curves, the strips, the outer band                                                                                                                                                   |
 | `core/mouth.ts`, new                   | 4.4: the root at a station, the piece of the rail over a channel, its knots                                                                                                                                                    |

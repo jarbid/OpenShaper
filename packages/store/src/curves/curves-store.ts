@@ -7,7 +7,7 @@
  * edit, and the edit leaves no step: `refuse` names the board it is about, so an answer that comes when another board
  * is already there changes nothing.
  */
-import type { CurvePoint, CurvesBoard, Side } from '@openshaper/board2/core';
+import type { CurvePoint, CurvesBoard, HardEdge, Side } from '@openshaper/board2/core';
 import type { OutlineSpot } from '@openshaper/board2/core/outline-reader';
 import { createStore, type StoreApi } from 'zustand/vanilla';
 import { createHistory, type HistoryFields } from '../history';
@@ -57,7 +57,20 @@ import {
 import { NOTCH_CHOICES, type NotchPresetId } from './notch-numbers';
 import { addRailPoint, moveRailPoint, removeRailPoint } from './rail-curve-edits';
 import { copyRail, pasteRailAt, pasteWholeRail, type CopiedRail } from './rail-copy';
-import { followFins, moveEdge, setEdgeHard, setRails, type EdgeEnd } from './rail-edits';
+import {
+  addEdge,
+  followFins,
+  moveEdge,
+  moveMoreEdge,
+  pullMoreEdge,
+  removeMoreEdge,
+  roundEnd,
+  setEdgeHard,
+  setMoreEdgeHard,
+  type EdgeEnd,
+} from './edge-edits';
+import type { PlaceName, PlacesEnd } from './places';
+import { setRails } from './rail-edits';
 import { RAIL_CHOICES } from './rail-numbers';
 import {
   type RailNumber,
@@ -165,6 +178,13 @@ export interface CurvesState extends HistoryFields<CurvesHistoryEntry> {
   /** How hard the edge under the tail is, 0 to 1, and where it begins to fade or is gone, cm from the tail. */
   setEdgeHard(hard: number): void;
   moveEdge(which: EdgeEnd, x: number): void;
+  /** The more hard lines, each known by its number among them (`moreEdges`). Places are cm from the tail. */
+  addEdge(seam: HardEdge['seam']): void;
+  removeMoreEdge(i: number): void;
+  setMoreEdgeHard(i: number, hard: number): void;
+  moveMoreEdge(i: number, place: PlaceName, x: number): void;
+  pullMoreEdge(i: number, end: PlacesEnd, x: number): void;
+  roundEnd(i: number, end: PlacesEnd, on: boolean): void;
   /** One of the usual fin setups, and what holds the fins. */
   chooseFins(id: FinPresetId): void;
   chooseFinSystem(system: FinSystem): void;
@@ -313,6 +333,12 @@ export function createCurvesStore(
       removeContour: (i) => contour(i, 'delete', (b) => removeContour(b, i)),
       setEdgeHard: (hard) => edit((b) => setEdgeHard(b, hard), 'Hard edge'),
       moveEdge: (which, x) => edit((b) => moveEdge(b, which, x), 'Hard edge length'),
+      addEdge: (seam) => edit((b) => addEdge(b, seam), 'Add a hard line'),
+      removeMoreEdge: (i) => edit((b) => removeMoreEdge(b, i), 'Delete a hard line'),
+      setMoreEdgeHard: (i, hard) => edit((b) => setMoreEdgeHard(b, i, hard), 'Hard line'),
+      moveMoreEdge: (i, place, x) => edit((b) => moveMoreEdge(b, i, place, x), 'Hard line length'),
+      pullMoreEdge: (i, end, x) => edit((b) => pullMoreEdge(b, i, end, x), 'Hard line length'),
+      roundEnd: (i, end, on) => edit((b) => roundEnd(b, i, end, on), 'Hard line length'),
       chooseFins: (id) => {
         const { label } = FIN_CHOICES.find((c) => c.id === id)!;
         edit((b) => setFins(b, id), `Fins: ${label}`);

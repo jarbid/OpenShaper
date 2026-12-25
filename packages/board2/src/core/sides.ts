@@ -13,7 +13,7 @@ import type { CurvesBoard, Fin, Side } from './types';
 /** Whether anything the surface is made from is written for one side only. The fins are not asked: it does not know of them. */
 export const differs = ({ right, edges, contours }: CurvesBoard): boolean =>
   [right?.outline, right?.rail, ...edges.map((e) => e.side)].some((own) => own !== undefined) ||
-  (contours ?? []).some((c) => c.kind === 'double' && c.side !== undefined);
+  (contours ?? []).some((c) => 'side' in c && c.side !== undefined);
 
 /** The records that are on `side`, without the word that says so. */
 const on = <T extends object>(side: Side, records: readonly T[]): T[] =>

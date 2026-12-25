@@ -159,6 +159,18 @@ const contour = byKind<Contour>({
     side: { optional: side },
   }),
   vee: object<Kind<'vee'>>({ kind: word({ vee: true }), keel: number, depth: curve, places }),
+  channels: object<Kind<'channels'>>({
+    kind: word({ channels: true }),
+    each: number,
+    front: numbers<Kind<'channels'>['front']>(2),
+    back: numbers<Kind<'channels'>['back']>(2),
+    land: number,
+    profile: word({ wedge: true, round: true, flat: true }),
+    wall: number,
+    depth: curve,
+    places,
+    side: { optional: side },
+  }),
 });
 const edge = object<HardEdge>({
   seam: word({ deck: true, bottom: true }),

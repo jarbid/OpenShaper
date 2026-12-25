@@ -75,6 +75,18 @@ const fins = (centre: Partial<Fin>): CurvesBoard => ({
   },
 });
 
+/** Two channels on each side off the tail, with something of their own. */
+const channels = (o: object, ...more: readonly Contour[]): CurvesBoard => ({
+  ...shortboard,
+  contours: [
+    {
+      ...{ kind: 'channels', each: 2, front: [0.05, 0.3], back: [0.03, 0.25], land: 0.3 },
+      ...{ profile: 'wedge', wall: 0.2, depth: flat(0.5), places: [0, 0, 0.2, 0.35], ...o },
+    } as Contour,
+    ...more,
+  ],
+});
+
 /** A cut with an edge of its own, which is this. */
 const notched = (edge: Partial<NotchEdge>, board = swallow): CurvesBoard => ({
   ...board,
@@ -216,6 +228,88 @@ const BROKEN: [string, CurvesBoard, CurvesRefusal, string, number?][] = [
     contour({ kind: 'vee', keel: 0.01 }),
     'contours',
     'vee has a keel that is not between',
+  ],
+  [
+    'two sets of channels',
+    channels({}, channels({}).contours![0]!),
+    'contours',
+    'has one set of channels',
+  ],
+  [
+    'two sets of channels on the left',
+    channels({}, { ...channels({ side: 'left' }).contours![0]! }),
+    'contours',
+    'has one set of channels',
+  ],
+  ['channels with no number', channels({ wall: NaN }), 'contours', 'a number that is missing'],
+  ['two and a half channels', channels({ each: 2.5 }), 'contours', '1 to 4 channels on each side'],
+  ['channels over each other', channels({ land: -0.1 }), 'contours', 'lie over each other'],
+  [
+    'a flat floor with no floor',
+    channels({ profile: 'flat', wall: 0.48 }),
+    'contours',
+    'walls of the channels are too narrow or too wide',
+  ],
+  [
+    'channels with their places out of order',
+    channels({ places: [0, 0, 0.35, 0.2] }),
+    'contours',
+    'have their places out of order',
+  ],
+  ['channels off the nose', channels({ places: [0, 0, 1, 1] }), 'contours', 'not the nose', L],
+  [
+    'channels that come in within 3 cm',
+    channels({ places: [0, 0, 0.35 - 3 / L, 0.35] }),
+    'contours',
+    'come in too suddenly 65.8 cm from the tail. Give them at least 50 mm',
+    0.35 * L,
+  ],
+  [
+    'channels that close within 3 cm',
+    channels({ places: [0.05, 0.05 + 3 / L, 0.2, 0.35] }),
+    'contours',
+    'close too suddenly 9.4 cm from the tail',
+    0.05 * L,
+  ],
+  [
+    'channels whose depth dips under 0 between two points',
+    channels({
+      depth: [
+        [0, 0.5],
+        [0.3, 0.01],
+        [0.6, 0.5],
+        [1, 6],
+      ],
+    }),
+    'contours',
+    "channels' depth runs under 0",
+  ],
+  [
+    'channels whose lines change places',
+    channels({ back: [0.25, 0.03] }),
+    'contours',
+    'lines are out of order at the tail',
+    0,
+  ],
+  [
+    'channels on the stringer',
+    channels({ front: [0, 0.3] }),
+    'contours',
+    'lines are out of order where they start',
+    0.35 * L,
+  ],
+  [
+    'channels that close to slits',
+    channels({ back: [0.03, 0.08] }),
+    'contours',
+    'mm wide at the tail. They need at least 8 mm',
+    0,
+  ],
+  [
+    'flats like knives',
+    channels({ land: 0.02 }),
+    'contours',
+    'flats between the channels are only',
   ],
   ['an edge with no number', edges([0, 0, NaN, 45]), 'edges', 'a number that is missing'],
   [

@@ -87,6 +87,18 @@ These rules turn a file into a shape. Changing one would change every saved boar
 
 10. **The edge of a notch.** Round a cut into the tail the numbers of rules 6 to 8 go over from the rail's to the cut's own, by the place along the outline and not along the board. Sections 3 and 4 of `core-notch-edges.md` say how, and are part of these rules.
 
+11. **Channels** are one more kind of contour, a set on each side of the stringer, with real edges. They start at x1, the last of the four places, and their other end is at x0, the first, or at the tail where the first two are both 0. With W1 the line width at x1, the set's inner line runs straight in plan from `W1 front[0]` out at x1 to `W1 back[0]` at x0, its outer one between the second numbers, and both go straight on past x0. Between the two, n channels and the flats between them share the room: a channel takes `1 / (n + (n - 1) land)` of it and a flat `land` times that. Across a channel t runs from 0 at its inner edge to 1 at its outer one, square to the stringer, and its floor is
+
+    ```
+    B(x, y) + depth(x) · h(x) · p(t),   B the bottom of rules 5 and 9, h as in rule 8 with `hard` = 1
+
+    round   p = 4t(1 - t)
+    wedge   p = t / (1 - wall) up to t = 1 - wall,  (1 - t) / wall from there on
+    flat    p = t / wall up to t = wall,  1 from there on,  (1 - t) / wall from t = 1 - wall on
+    ```
+
+    The rail, the deck and rule 6 read B. So the rail over a channel is the one the board has without it, and ends where the floor comes out through it.
+
 ### 2.2 Is a short list of points enough? (M)
 
 Each curve of six gallery boards, rebuilt as one smooth curve through points, adding a point at the worst miss until it was within 1 mm:
