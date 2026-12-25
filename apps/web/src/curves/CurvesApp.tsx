@@ -14,7 +14,7 @@ import { surfaceStatus } from '@openshaper/render3d/looks';
 import type { BoardSide, SurfaceViewHandle } from '@openshaper/render3d/surface-view';
 import type { CurvesBoard } from '@openshaper/board2/core';
 import type { OutlineSpot } from '@openshaper/board2/core/outline-reader';
-import { contourAt, contoursIn, type CurvesStore } from '@openshaper/store/curves';
+import { contourAt, contoursIn, type CurvesStore, type RailNumber } from '@openshaper/store/curves';
 import { Button, cn, Panel, PanelBody } from '@openshaper/ui';
 import { FlipHorizontal2, Redo2, TriangleAlert, Undo2 } from 'lucide-react';
 import {
@@ -54,9 +54,8 @@ import { BoardNumbers, useOpenedNumbers, type Numbers } from './BoardNumbers';
 import {
   canRemove,
   countOf,
-  movePoint,
+  nudgePoint,
   onSide,
-  placeOf,
   removePoint,
   samePoint,
   type BoardPoint,
@@ -82,8 +81,8 @@ import {
 } from './foam-limits';
 import { OutlinePanel } from './OutlinePanel';
 import { OutlineView } from './OutlineView';
-import { nudgeStep } from './panel-parts';
 import { PaneHeader, ToolPanel } from './parts';
+import { RailCurveView } from './RailCurveView';
 import { RailsPanel } from './RailsPanel';
 import { RockerPanel } from './RockerPanel';
 import { cutPoints, holdCut, slideCut, tapeOf, type CutPart } from './section-view';
@@ -401,6 +400,9 @@ export function CurvesApp({ spawn = spawnCurvesWorker }: CurvesAppProps) {
   // the bottom's own shape is under Fine tune, and is taken hold of only while that is open
   const [fine, setFine] = useState(false);
   const held = part !== 'bottom' || fine;
+  // the rail number drawn from tail to nose, which goes with the rails' Fine tune
+  const [railNumber, setRailNumber] = useState<RailNumber | null>(null);
+  const drawn = step === 'rails' && fine ? railNumber : null;
   const [limits, setLimits] = useState(readFoamLimits);
   const changeLimits = useCallback(({ warn, stop }: FoamLimits) => {
     const next = foamLimits(warn, stop);
@@ -443,8 +445,10 @@ export function CurvesApp({ spawn = spawnCurvesWorker }: CurvesAppProps) {
     () =>
       known?.curve === 'cut'
         ? (cut && part && held && cutPoints(cut, part).find((p) => samePoint(p, known))) || null
-        : known,
-    [known, cut, part, held],
+        : known?.curve === 'railNumber' && known.name !== drawn
+          ? null
+          : known,
+    [known, cut, part, held, drawn],
   );
   const choose = useCallback(
     (point: BoardPoint | null) =>
@@ -474,6 +478,10 @@ export function CurvesApp({ spawn = spawnCurvesWorker }: CurvesAppProps) {
     removePoint(s, chosen);
     setPick(null);
   }, [store, chosen]);
+  const drawNumber = useCallback((name: RailNumber | null) => {
+    setRailNumber(name);
+    setPick(null);
+  }, []);
   const toContour = useCallback(
     (i: number) => {
       setContour(i);
@@ -553,16 +561,14 @@ export function CurvesApp({ spawn = spawnCurvesWorker }: CurvesAppProps) {
     const onKey = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement | null;
       const inField = target !== null && ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName);
-      const { board, undo, redo, editing, beginEdit } = store.getState();
+      const { undo, redo, editing, beginEdit } = store.getState();
       const arrow = ARROWS[e.key];
       if (arrow && chosen && !inField && !e.ctrlKey && !e.metaKey && !e.altKey) {
         e.preventDefault();
         if (editing && !nudging) return;
         if (!nudging) beginEdit();
         nudging = true;
-        const by = nudgeStep(units, e.shiftKey);
-        const { x, y } = placeOf(board, chosen);
-        movePoint(store.getState(), chosen, x + arrow[0] * by, y + arrow[1] * by);
+        nudgePoint(store.getState(), chosen, arrow, units, e.shiftKey);
         return;
       }
       const key = STEPS.find((s) => s.key === e.key)?.id;
@@ -651,20 +657,45 @@ export function CurvesApp({ spawn = spawnCurvesWorker }: CurvesAppProps) {
       </PaneHeader>
       <PanelBody className="relative min-h-0 flex-1 p-0">
         {part ? (
-          <SectionView
-            store={store}
-            units={units}
-            editable={!viewOnly}
-            part={part}
-            held={held}
-            contour={contour}
-            cut={cut}
-            at={cutAt}
-            chosen={chosen}
-            ghost={ghost?.cut}
-            onCut={setCutAt}
-            onChoose={choose}
-          />
+          <div
+            className={cn(
+              'grid h-full min-h-0',
+              drawn && 'grid-rows-2 md:grid-cols-2 md:grid-rows-1 xl:grid-cols-[2fr_3fr]',
+            )}
+          >
+            <div className="relative min-h-0 min-w-0">
+              <SectionView
+                store={store}
+                units={units}
+                editable={!viewOnly}
+                part={part}
+                held={held}
+                contour={contour}
+                cut={cut}
+                at={cutAt}
+                chosen={chosen}
+                ghost={ghost?.cut}
+                onCut={setCutAt}
+                onChoose={choose}
+              />
+            </div>
+            {drawn && (
+              <div className="relative min-h-0 min-w-0 border-border max-md:border-t md:border-l">
+                <RailCurveView
+                  key={drawn}
+                  store={store}
+                  name={drawn}
+                  units={units}
+                  editable={!viewOnly}
+                  chosen={chosen}
+                  at={cutAt}
+                  ghost={ghost?.board}
+                  onChoose={choose}
+                  onCut={setCutAt}
+                />
+              </div>
+            )}
+          </div>
         ) : step === 'fins' ? (
           <FinsView
             store={store}
@@ -866,6 +897,10 @@ export function CurvesApp({ spawn = spawnCurvesWorker }: CurvesAppProps) {
                     units={units}
                     at={cutAt}
                     onCut={setCutAt}
+                    drawn={drawn}
+                    onDraw={drawNumber}
+                    onFine={setFine}
+                    onRemove={remove}
                   />
                   <p className="text-xs text-muted-foreground">
                     The drawing is the rail at the orange line. Pull the top point for where it
