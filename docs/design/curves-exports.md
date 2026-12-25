@@ -75,3 +75,10 @@ the older editor (it shares `pdf-core`, `paper`, `dxf-text` and `brand`).
   stored rocker and deck, each cut against one forty times finer: `clean/drawing.test.ts`, the six starting boards.
 - Rendered pages looked at; the rulers measure 100.0 mm and 101.6 mm at 254 dpi.
 - Not checked: a print on paper; the DXF opened in a CAD program.
+
+## Known limits
+
+- **OpenCascade, and so FreeCAD, cannot offset or shell the solid.** At the four corners of the deck and of the bottom,
+  where the edge turns from the side of the board to its nose and tail, the surface's two directions lie on one line, and
+  it wants a normal from them. The shape is sound there, and a cut and a section work. Only other surfaces in `core/` would
+  change it, not the file. The owner tries a file in their own CAD program first. More in `step-export.md`.
