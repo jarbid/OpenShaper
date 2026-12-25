@@ -8,6 +8,7 @@ const FOUND = {
   vee: 'the vee',
   concave: 'the concave',
   double: 'the double concave',
+  channels: 'the channels',
   edge: 'the hard edge at the tail',
 } as const;
 
@@ -20,7 +21,9 @@ export function conversionWords(
   { length, fins }: CurvesBoard,
   units: LengthUnit,
 ): { readonly short: readonly string[]; readonly details: readonly string[] } {
-  const small = (cm: number): string => fmtSmallLen(cm, units);
+  // a number and its unit stay on one line
+  const whole = (text: string): string => text.replaceAll(' ', '\u00A0');
+  const small = (cm: number): string => whole(fmtSmallLen(cm, units));
   /** From the end it is nearer to; the last centimetre is that end. */
   const place = (x: number): string => {
     const [cm, end] = 2 * x > length ? [length - x, 'nose'] : [x, 'tail'];
@@ -41,7 +44,7 @@ export function conversionWords(
       ...(leftOut.length > 0 ? [`Left out: ${listed(leftOut)}.`] : []),
     ],
     details: [
-      `Volume ${fmtVol(1000 * litres.before)} before, ${fmtVol(1000 * litres.after)} now. Thickness ${fmtLen(thickness.before, units)} before, ${fmtLen(thickness.after, units)} now.`,
+      `Volume ${fmtVol(1000 * litres.before)} before, ${fmtVol(1000 * litres.after)} now. Thickness ${whole(fmtLen(thickness.before, units))} before, ${whole(fmtLen(thickness.after, units))} now.`,
       ...(found.length > 0
         ? [`You can change by itself now: ${listed(found.map((f) => FOUND[f]))}.`]
         : []),

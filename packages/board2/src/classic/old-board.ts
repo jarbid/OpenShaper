@@ -59,7 +59,7 @@ export function readKernel(from: BezierBoard): OldBoard {
   const board = withShape(from);
   const length = getLength(board);
   // both of its ends on the stringer
-  const back = (p: readonly XY[]): readonly XY[] => p.toReversed();
+  const back = (p: readonly XY[]): readonly XY[] => [...p].reverse();
   const [first, ...rest] = piecesOf(onceEach(outlineOf(board)));
   const started = [...toStringer(back(first!)).map(back).reverse(), ...rest];
   const pieces = [...started.slice(0, -1), ...toStringer(started.at(-1)!)];

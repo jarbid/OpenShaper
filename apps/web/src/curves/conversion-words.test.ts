@@ -18,8 +18,15 @@ const report: ConversionReport = {
   points: 32,
 };
 
+/** Without the spaces that keep a number and its unit together. */
+const said = (of: ConversionReport, unit: 'mm' | 'in') => {
+  const { short, details } = conversionWords(of, board, lengthUnitByKey(unit));
+  const plain = (text: string) => text.replaceAll('\u00A0', ' ');
+  return { short: short.map(plain), details: details.map(plain) };
+};
+
 it('says in the unit on screen how near the converted board is, and what it has now', () => {
-  expect(conversionWords(report, board, lengthUnitByKey('mm'))).toEqual({
+  expect(said(report, 'mm')).toEqual({
     short: [
       'It matches the old board: most of it is within 0.63 mm. The farthest off is 2.4 mm, on the rail 70 mm from the nose.',
     ],
@@ -31,8 +38,7 @@ it('says in the unit on screen how near the converted board is, and what it has 
       'The old board is not changed. This one gets a file of its own when you save it.',
     ],
   });
-  const { short } = conversionWords(report, board, lengthUnitByKey('in'));
-  expect(short[0]).toContain('within 0.025 in. The farthest off is 0.095 in');
+  expect(said(report, 'in').short[0]).toContain('within 0.025 in. The farthest off is 0.095 in');
 });
 
 it('says first what does not match and what is left out', () => {
@@ -43,7 +49,7 @@ it('says first what does not match and what is left out', () => {
     leftOut: ['4 channels', 'the right side’s own shape', 'the guide points'],
     flagged: ['board', 'bottom'],
   };
-  expect(conversionWords(far, board, lengthUnitByKey('mm')).short).toEqual([
+  expect(said(far, 'mm').short).toEqual([
     'It does not match the old board everywhere: most of it is within 0.63 mm, but it is 6.2 mm off on the deck at the tail. Look at it there.',
     'The shape of its bottom is up to 1.3 mm off, 190 mm from the tail. Look at it there.',
     'Left out: 4 channels, the right side’s own shape and the guide points.',
