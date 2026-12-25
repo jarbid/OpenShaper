@@ -348,6 +348,12 @@ export const CURVES_LIMITS = {
    * vee's keel is rounded at least `keel` out, as shares of the line width.
    */
   contour: { fade: 5, wide: 0.25, keel: 0.05 },
+  /**
+   * Channels: at most `each` on a side. The first starts at least `stringer` from the stringer, and at both their ends
+   * they are at least `wide`, with flats of at least `flat` between them if there are any, all cm. A wall, and the
+   * floor beside it, are each at least the share `face` of a channel's width.
+   */
+  channels: { each: 4, stringer: 0.3, wide: 0.8, flat: 0.2, face: 0.1 },
 } as const;
 
 /**

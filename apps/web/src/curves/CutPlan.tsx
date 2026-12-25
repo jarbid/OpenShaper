@@ -96,13 +96,13 @@ const WAYS: Readonly<Record<string, -1 | 1>> = {
   ArrowLeft: -1,
 };
 
-/** The board's scale on the paper, px a cm, and where a place of it is, `y` cm to the right of its middle. */
+/** The board's scale on the paper, px a cm, and where a place of it is, `y` cm to the left of its middle: nose up. */
 export interface Paper {
   readonly scale: number;
   readonly at: (x: number, y: number) => readonly [number, number];
 }
 
-/** One side of the outline, 1 the right one, as a path from the tail as far as the share `to` of the length. */
+/** One side of the outline, 1 the left one, as a path from the tail as far as the share `to` of the length. */
 function sidePath(board: CurvesBoard, { scale, at }: Paper, side: 1 | -1, to = 1): string {
   const end = to * board.length;
   const line = outlineOf(board).line(EVERY / scale);
@@ -123,8 +123,8 @@ function sidePath(board: CurvesBoard, { scale, at }: Paper, side: 1 | -1, to = 1
 }
 
 /** The two sides as one closed line: from the tail out to the nose, and back. */
-const silhouette = ([right, left]: readonly string[]): string =>
-  `${right}L${(left ?? '').slice(1).split('L').reverse().join('L')}Z`;
+const silhouette = ([left, right]: readonly string[]): string =>
+  `${left}L${(right ?? '').slice(1).split('L').reverse().join('L')}Z`;
 
 export const CutPlan = memo(function CutPlan({
   store,
@@ -169,7 +169,7 @@ export const CutPlan = memo(function CutPlan({
   const width = 2 * (half * scale + ROOM);
   const paper: Paper = {
     scale,
-    at: (x, y) => [width / 2 + y * scale, height / 2 + (length / 2 - x) * scale],
+    at: (x, y) => [width / 2 - y * scale, height / 2 + (length / 2 - x) * scale],
   };
   const sides = useMemo(
     () => [sidePath(board, paper, 1), sidePath(board, paper, -1)],
@@ -183,7 +183,7 @@ export const CutPlan = memo(function CutPlan({
   );
   const pulls = pullsOf(board, part, contour);
   const [middle, line] = paper.at(at * length, 0);
-  /** Where on the right rail a handle is. */
+  /** Where on the left rail a handle is. */
   const handle = (p: Pull) => paper.at(p.at * length, read.outAt(p.at));
 
   const put = (what: Pull['id'] | null, to: number): void => {

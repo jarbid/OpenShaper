@@ -28,6 +28,10 @@ describe('one side of a board', () => {
     ],
   };
   const vee: Contour = { kind: 'vee', keel: 0.3, places: double.places, depth: double.depth };
+  const channels: Contour = {
+    ...{ kind: 'channels', each: 2, front: [0.05, 0.3], back: [0.03, 0.25], land: 0.3 },
+    ...{ profile: 'wedge', wall: 0.2, depth: double.depth, places: [0, 0, 0.2, 0.35] },
+  };
   const plain: CurvesBoard = {
     ...swallow,
     contours: [vee, double],
@@ -54,7 +58,7 @@ describe('one side of a board', () => {
     const board: CurvesBoard = {
       ...plain,
       right: { outline, rail },
-      contours: [vee, { ...double, side: 'right' }],
+      contours: [vee, { ...double, side: 'right' }, { ...channels, side: 'left' }],
       edges: [
         { ...edge, side: 'left' },
         { ...edge, hard: 0.5, side: 'right' },
@@ -67,7 +71,7 @@ describe('one side of a board', () => {
     const [left, right] = (['left', 'right'] as const).map((side) => sideOf(board, side));
     expect(left).toEqual({
       ...plain,
-      contours: [vee],
+      contours: [vee, channels],
       fins: { system: 'futures', fins: [fin, { ...fin, at: 0.1 }] },
     });
     // the round side has no cut to have an edge

@@ -34,21 +34,27 @@ test('a board goes by a link into a clean browser, to look at and then to keep',
 
   const fresh = await browser.newContext();
   const theirs = await fresh.newPage();
-  // the address as it is when the app first puts anything on the page, which is before analytics starts
+  // the address once the board has left it, and whether React was on the page by then: analytics starts after React
   await theirs.addInitScript(() => {
-    new MutationObserver((_, seen) => {
-      if (!document.getElementById('root')?.firstChild) return;
-      seen.disconnect();
-      Object.assign(window, { addressAtStart: location.href });
-    }).observe(document, { subtree: true, childList: true });
+    const { replaceState } = history;
+    history.replaceState = function (...to) {
+      const held = location.hash.includes('curves=');
+      replaceState.apply(this, to);
+      if (!held || location.hash.includes('curves=')) return;
+      const mounted = Object.keys(document.getElementById('root')!).some((k) =>
+        k.startsWith('__react'),
+      );
+      Object.assign(window, { cleaned: { address: location.href, mounted } });
+    };
   });
   await theirs.goto(link);
   await drawn(theirs);
-  const atStart = await theirs.evaluate(
-    () => (window as unknown as { addressAtStart: string }).addressAtStart,
+  const { address, mounted } = await theirs.evaluate(
+    () => (window as unknown as { cleaned: { address: string; mounted: boolean } }).cleaned,
   );
-  expect(atStart).toContain('/app?engine=curves');
-  expect(atStart).not.toContain('v1.');
+  expect(mounted).toBe(false);
+  expect(address).toContain('/app?engine=curves');
+  expect(address).not.toContain('v1.');
   await expect(theirs.getByText('A board shared with you, to look at.')).toBeVisible();
   await expect(theirs.getByText('Round trip')).toBeVisible();
   await expect(field(theirs, 'Length')).toHaveCount(0);
