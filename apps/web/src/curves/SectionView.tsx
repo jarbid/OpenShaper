@@ -21,7 +21,7 @@ import type { CutView } from './use-curves-surface';
 
 const LABELS: Readonly<Record<CutPart, string>> = {
   deck: 'The board cut across, seen from the tail',
-  rail: 'The right rail where the board is cut across, seen from the tail',
+  rail: 'The left rail where the board is cut across, seen from the tail',
   bottom: 'The board cut across, seen from the tail',
 };
 const NO_POINTS: readonly CutPoint[] = [];

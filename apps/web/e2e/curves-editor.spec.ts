@@ -167,8 +167,9 @@ test.describe('the editors of the new engine', () => {
       '901.7 mm from the tail: 489.0 mm wide, 61.9 mm thick',
     );
     const before = await board.screenshot();
-    // the line three quarters of the way out, where the deck has fallen 22 % of its height over the rocker
-    await pull(page, 0.75 * 24.45, 0.78 * 6.49, 0.78 * 6.49 + 0.6, cutPlace);
+    // the line three quarters of the way out, where the deck has fallen 22 % of its height over the rocker; the left side,
+    // which a cut seen from the tail has on the left
+    await pull(page, -0.75 * 24.45, 0.78 * 6.49, 0.78 * 6.49 + 0.6, cutPlace);
     // 3D follows before the hand lets go
     await expect.poll(async () => (await board.screenshot()).equals(before)).toBe(false);
     await page.mouse.up();
