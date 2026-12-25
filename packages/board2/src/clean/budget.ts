@@ -457,3 +457,6 @@ export const CURVES_LAYOUT = {
 
 /** The volume along the board (section.ts): places it is read at, and points per stretch of a section that its area is added up at. */
 export const ALONG = { places: 48, gauss: 4 } as const;
+
+/** How far apart two neighbouring numbers are, as a share of them: what every result is rounded to. */
+export const ROUNDING = Number.EPSILON;

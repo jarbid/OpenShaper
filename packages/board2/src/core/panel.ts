@@ -19,20 +19,15 @@
 import {
   boundaryCurve,
   clampedBasis,
-  controlPointsInto,
-  createScratch,
   curvePoint,
   makeCurve,
-  makeSurface,
   normalizeDomain,
-  refineKnots,
   reverseCurve,
   splitCurve,
-  surfaceEvalGridInto,
   surfacePoint,
 } from '@openshaper/geom';
-import type { ClampedBasis, ClampedCurve, NurbsCurve, NurbsSurface } from '@openshaper/geom';
-import { CLEAN_BUDGET, CURVES_BUDGET, CURVES_LAYOUT } from '../clean/budget';
+import type { ClampedBasis, ClampedCurve, NurbsSurface } from '@openshaper/geom';
+import { CLEAN_BUDGET, CURVES_LAYOUT } from '../clean/budget';
 import { panelCorners } from '../clean/corners';
 import type { PanelOnRing } from '../clean/finish';
 import { footOf, seamSamples } from '../clean/seam';
@@ -42,17 +37,19 @@ import { addedOf, halve, jointsOf, placeAt, sameKnot, shareAt, spansOf } from '.
 import type { PanelKnots } from './knots';
 import { xAt } from './outline';
 import type { Plan } from './outline';
-import { besideSide, heightsBetween, mean, planBetween, riseOn, splinesOn } from './patch';
-import type { Edges, Net, PlanRow, Rise, Splines } from './patch';
+import {
+  controlsOf,
+  evenly,
+  mean,
+  offOf,
+  onKnots,
+  riseOn,
+  spanAt,
+  surfaceBetween,
+  together,
+} from './patch';
+import type { Asked, Edges, PlanRow, Rise } from './patch';
 import { placeOf, Refused } from './refuse';
-
-const SCRATCH = createScratch({ maxDegree: 3, maxDerivs: 2 });
-
-function controlsOf(c: NurbsCurve<3>): Float64Array {
-  const out = new Float64Array(3 * c.basis.count);
-  controlPointsInto(c, out);
-  return out;
-}
 
 /** A half of the ring, and how long its outline is, cm. */
 export interface HalfRing {
@@ -114,7 +111,7 @@ interface PanelEnd {
  * its y outward. They carry on into each other on the stringer (meeting.ts), so they meet there in one knot with
  * continuous curvature.
  */
-function endOf(
+export function endOf(
   halves: readonly [ClampedCurve<3>, ClampedCurve<3>],
   cm: readonly [number, number],
 ): PanelEnd {
@@ -152,58 +149,6 @@ function endOf(
   });
   const { x, y } = stringer === 0.5 ? { x: own[0]!.p[0]!, y: 0 } : curvePoint(edge, 0.5);
   return { edge, stringer, middle: [x, y] };
-}
-
-/** These knots in order, without those that one before them is one with. */
-function together(knots: readonly number[]): number[] {
-  const all: number[] = [];
-  for (const k of knots) if (sameKnot(all, k) === undefined) all.push(k);
-  return all.sort((a, b) => a - b);
-}
-
-/** Knots across that are their own mirror: those up to the stringer, and again past it. */
-function evenly(ws: readonly number[]): number[] {
-  const half = ws.filter((w) => w < 0.5);
-  return [...half, 0.5, ...[...half].reverse().map((w) => 1 - w)];
-}
-
-/** A curve's controls on the knots `ks`, its own among them to rounding. */
-function onKnots(c: ClampedCurve<3>, ks: readonly number[]): Float64Array {
-  const nearest = (k: number): number =>
-    ks.reduce((m, q) => (Math.abs(q - k) < Math.abs(m - k) ? q : m));
-  const knots = Array.from(c.basis.knots, nearest);
-  const own = new Set(knots);
-  const same = makeCurve({ dim: 3, basis: clampedBasis(3, knots), points: controlsOf(c) });
-  const more = ks.filter((q) => !own.has(q));
-  return controlsOf(more.length > 0 ? refineKnots(same, more) : same);
-}
-
-/**
- * Splines across a net whose second half is the mirror of its first: through values on that half alone, the last of
- * them on the stringer.
- */
-function evenAcross(b: ClampedBasis): Splines {
-  const { at, solve } = splinesOn(b);
-  return {
-    at: at.slice(0, (at.length + 1) / 2),
-    solve([on, slope], values) {
-      const c = solve([on, slope], [...values, ...values.slice(0, -1).reverse()], [on, -slope]);
-      for (let j = 0; j < c.length / 2; j++) c[c.length - 1 - j] = c[j]!;
-      return c;
-    },
-  };
-}
-
-/** Makes the second half of a net the mirror of its first, control by control, and puts its middle on the stringer. */
-function mirror({ v, points }: Net): void {
-  const last = v.count - 1;
-  for (let row = 0; row < points.length; row += 3 * v.count)
-    for (let j = 0; 2 * j <= last; j++) {
-      const [a, b] = [row + 3 * j, row + 3 * (last - j)];
-      points[b] = points[a]!;
-      points[b + 1] = a === b ? 0 : -points[a + 1]!;
-      points[b + 2] = points[a + 2]!;
-    }
 }
 
 /**
@@ -296,34 +241,38 @@ export function panelOn(
 
   const long = 0.5 * (length + rightLength * ((r.sT - r.sN) / (sT - sN)));
   const rows = rowsOf(U, sides, ends, [nose.middle, tail.middle], long);
-  const net = planBetween(U, W, sides, ends, rows);
 
   /** How each half's tangent plane rises beside the panel's edge, by its own s. */
   const onLeft: Rise = (s, dx, dy) => riseOn(ring, s, vFoot, dx, dy);
   const onRight: Rise = (s, dx, dy) => riseOn(right?.band ?? ring, s, vFoot, dx, -dy);
-  besideSide(net, 0, onLeft);
-  if (right)
-    besideSide(net, 1, (u, dx, dy) =>
-      onRight(r.sN + ((u - sN) / (sT - sN)) * (r.sT - r.sN), dx, dy),
-    );
-  else mirror(net);
   const [m, q] = [nose.stringer, tail.stringer];
-  heightsBetween(
-    net,
-    height,
+  const beside: Rise = (u, dx, dy) =>
+    onRight(r.sN + ((u - sN) / (sT - sN)) * (r.sT - r.sN), dx, dy);
+  const left = { points: sides[0], rise: onLeft };
+  const surface = surfaceBetween(
+    U,
+    W,
+    right ? [left, { points: sides[1], rise: beside }] : [left],
     [
-      (w, dx, dy) =>
-        w <= m ? onLeft(sN * (1 - w / m), dx, dy) : onRight(r.sN * ((w - m) / (1 - m)), dx, dy),
-      (w, dx, dy) =>
-        w <= q
-          ? onLeft(sT + (1 - sT) * (w / q), dx, dy)
-          : onRight(1 - (1 - r.sT) * ((w - q) / (1 - q)), dx, dy),
+      {
+        points: ends[0],
+        rise: (w, dx, dy) =>
+          w <= m ? onLeft(sN * (1 - w / m), dx, dy) : onRight(r.sN * ((w - m) / (1 - m)), dx, dy),
+      },
+      {
+        points: ends[1],
+        rise: (w, dx, dy) =>
+          w <= q
+            ? onLeft(sT + (1 - sT) * (w / q), dx, dy)
+            : onRight(1 - (1 - r.sT) * ((w - q) / (1 - q)), dx, dy),
+      },
     ],
-    right ? undefined : evenAcross(W),
+    rows,
+    height,
   );
   return {
     which,
-    surface: makeSurface(net),
+    surface,
     sN,
     sT,
     vFoot,
@@ -332,77 +281,19 @@ export function panelOn(
 }
 
 /** Where a panel is off the exact heights, or its join is off the ring's slope, by more than the budget. */
-interface Asked {
-  /** The most it is off the exact heights, square to itself, cm. */
-  readonly miss: number;
-  /** The spans that ask to be halved, along the board and across it. */
-  readonly along: Set<number>;
-  readonly across: Set<number>;
-}
-
 function askedBy(rings: readonly NurbsSurface[], p: PanelOnRing, height: HeightAt): Asked {
+  const asked = offOf(p.surface, height, [false, false], !p.right);
   const us = breaksOf(p.surface.u as ClampedBasis);
   const ws = breaksOf(p.surface.v as ClampedBasis).filter((w) => p.right || w <= 0.5);
-  const withMiddles = (k: readonly number[]): Float64Array =>
-    Float64Array.from({ length: 2 * k.length - 1 }, (_, i) =>
-      i % 2 === 0 ? k[i / 2]! : 0.5 * (k[(i - 1) / 2]! + k[(i + 1) / 2]!),
-    );
-  const [U, W] = [withMiddles(us), withMiddles(ws)];
-  const grid = new Float64Array(9 * U.length * W.length);
-  surfaceEvalGridInto(p.surface, U, W, 1, grid, SCRATCH);
-  const h = new Float64Array(3);
-  const n = W.length;
-  /** The places across that are inside: on equal sides up to the stringer. */
-  const inside = p.right ? n - 1 : n;
-  /** How far the panel is off, square to itself and with its sign, inside its edge. The edge is the ring's own. */
-  const off = new Float64Array(U.length * n);
-  let miss = 0;
-  for (let i = 1; i < U.length - 1; i++)
-    for (let j = 1; j < inside; j++) {
-      const o = 9 * (i * n + j);
-      const d = grid.subarray(o, o + 9);
-      const nx = d[4]! * d[8]! - d[5]! * d[7]!;
-      const ny = d[5]! * d[6]! - d[3]! * d[8]!;
-      const nz = d[3]! * d[7]! - d[4]! * d[6]!;
-      height(d[0]!, d[1]!, h);
-      const by = ((d[2]! - h[0]!) * Math.abs(nz)) / Math.hypot(nx, ny, nz);
-      off[i * n + j] = by;
-      miss = Math.max(miss, Math.abs(by));
-    }
-  /** Past the stringer of equal sides it is the mirror. */
-  const offAt = (i: number, j: number): number => off[i * n + (j < n ? j : 2 * n - 2 - j)]!;
-  /** The most it changes from place (i, j) to the next one either way: along the board, or across it. */
-  const turn = (i: number, j: number, di: 0 | 1): number =>
-    Math.max(...[-1, 1].map((k) => Math.abs(offAt(i, j) - offAt(i + di * k, j + (1 - di) * k))));
-  /** The span that place i is the middle of, or the wider of the two that meet there. */
-  const spanOf = (t: Float64Array, i: number): number => {
-    if (i % 2 === 1) return (i - 1) / 2;
-    return i + 2 < t.length && t[i + 2]! - t[i]! > t[i]! - t[i - 2]! ? i / 2 : i / 2 - 1;
-  };
-  const along = new Set<number>();
-  const across = new Set<number>();
-  // it goes through the exact heights at the stations both ways, so where the spans of one direction are too wide it
-  // goes up and down in that direction, and in the other it hardly changes
-  for (let i = 1; i < U.length - 1; i++)
-    for (let j = 1; j < inside; j++) {
-      if (Math.abs(offAt(i, j)) <= CURVES_BUDGET.panel) continue;
-      if (turn(i, j, 1) >= turn(i, j, 0)) along.add(spanOf(U, i));
-      else across.add(spanOf(W, j));
-    }
-  const spanAt = (k: readonly number[], t: number): number => {
-    let i = 0;
-    while (i + 2 < k.length && t >= k[i + 1]!) i++;
-    return i;
-  };
   rings.forEach((ring, k) => {
     for (const { s, degrees } of seamSamples(ring, p, k === 1)) {
       if (degrees <= CLEAN_BUDGET.g1Degrees) continue;
       const [u, w] = footOf(p, s, k === 1);
-      if (w === 0 || w === 1) along.add(spanAt(us, u));
-      else across.add(spanAt(ws, w));
+      if (w === 0 || w === 1) asked.along.add(spanAt(us, u));
+      else asked.across.add(spanAt(ws, w));
     }
   });
-  return { miss, along, across };
+  return asked;
 }
 
 export interface ChosenPanel {
