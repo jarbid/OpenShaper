@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-import { clampedBasis, createScratch, makeSurface, surfaceEvalInto } from '@openshaper/geom';
+import { clampedBasis, createScratch, surfaceEvalInto } from '@openshaper/geom';
+import type { NurbsSurface } from '@openshaper/geom';
 import { describe, expect, it } from 'vitest';
 import type { HeightAt } from './heights';
-import { besideSide, heightsBetween, mean, planBetween } from './patch';
-import type { Net, Rise } from './patch';
+import { mean, surfaceBetween } from './patch';
+import type { Edge } from './patch';
 
 type Place = readonly [x: number, y: number];
 
@@ -19,15 +20,15 @@ const height: HeightAt = (x, y, out) => {
 };
 
 /** The patch between four corners no two of which are alike, its sides being w = 0 and 1 in this order. */
-function patch([a0, b0, a1, b1]: readonly Place[], v = V): Net {
+function patch([a0, b0, a1, b1]: readonly Place[], v = V): NurbsSurface {
   const h = new Float64Array(3);
   const at = (p: Place, q: Place, t: number): Place => [
     p[0] + t * (q[0] - p[0]),
     p[1] + t * (q[1] - p[1]),
   ];
   // the heights along a straight edge are a parabola: its controls are its polar values
-  const edge = (p: Place, q: Place, b: typeof U): Float64Array =>
-    Float64Array.from(
+  const edge = (p: Place, q: Place, b: typeof U): Edge => ({
+    points: Float64Array.from(
       Array.from({ length: b.count }, (_, i) => {
         const [r, s, t] = [b.knots[i + 1]!, b.knots[i + 2]!, b.knots[i + 3]!];
         height(...p, h);
@@ -39,28 +40,24 @@ function patch([a0, b0, a1, b1]: readonly Place[], v = V): Net {
         const z = start + (c1 * (r + s + t)) / 3 + (c2 * (r * s + r * t + s * t)) / 3;
         return [...at(p, q, mean(b, i)), z];
       }).flat(),
-    );
+    ),
+    rise: (t, dx, dy) => {
+      height(...at(p, q, t), h);
+      return h[1]! * dx + h[2]! * dy;
+    },
+  });
   const rows = Array.from({ length: U.count }, (_, i) => {
     const g = mean(U, i);
     return { left: [1 - g, g], bow: [0, 0] } as const;
   });
-  const net = planBetween(
+  return surfaceBetween(
     U,
     v,
     [edge(a0!, a1!, U), edge(b0!, b1!, U)],
     [edge(a0!, b0!, v), edge(a1!, b1!, v)],
     rows,
+    height,
   );
-  const rise =
-    (p: Place, q: Place): Rise =>
-    (t, dx, dy) => {
-      height(...at(p, q, t), h);
-      return h[1]! * dx + h[2]! * dy;
-    };
-  besideSide(net, 0, rise(a0!, a1!));
-  besideSide(net, 1, rise(b0!, b1!));
-  heightsBetween(net, height, [rise(a0!, b0!), rise(a1!, b1!)]);
-  return net;
 }
 
 describe('a surface between four edges', () => {
@@ -72,7 +69,7 @@ describe('a surface between four edges', () => {
   ];
 
   it('is the exact height to rounding where that is no more than a cubic each way', () => {
-    const surface = makeSurface(patch(corners));
+    const surface = patch(corners);
     const d = new Float64Array(9);
     const h = new Float64Array(3);
     for (let i = 0; i <= 20; i++)
@@ -95,7 +92,7 @@ describe('a surface between four edges', () => {
       for (let j = 0; j < n; j++)
         for (const a of [0, 1, 2])
           expect(
-            Math.abs(one.points[3 * (i * n + j) + a]! - other.points[3 * (i * n + n - 1 - j) + a]!),
+            Math.abs(one.cw[4 * (i * n + j) + a]! - other.cw[4 * (i * n + n - 1 - j) + a]!),
           ).toBeLessThan(1e-12);
   });
 });

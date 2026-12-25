@@ -91,20 +91,25 @@ export function integrateFaces(
 
 const measures = new WeakMap<BoardSurface, CleanMeasure>();
 
+/** The area between the stringer and the ring's apex line, which is half the outline: nose to tail, its y outward. */
+function halfArea(ring: NurbsSurface): number {
+  const apex = isoCurve(ring, 'v', 2);
+  const t = points(apex.basis as NurbsSurface['u']);
+  const e = new Float64Array(6 * t.at.length);
+  curveEvalBatchInto(apex, t.at, 1, e, createScratch({ maxDegree: 3, maxDerivs: 1 }));
+  let half = 0;
+  for (let i = 0; i < t.at.length; i++)
+    half += 0.5 * t.weight[i]! * (e[6 * i]! * e[6 * i + 4]! - e[6 * i + 1]! * e[6 * i + 3]!);
+  return Math.abs(half);
+}
+
 /** The integrals of `c` (module comment), once. */
 export function measureClean(c: BoardSurface): CleanMeasure {
   const hit = measures.get(c);
   if (hit) return hit;
-  const sc = createScratch({ maxDegree: 3, maxDerivs: 1 });
-  // the outline is the ring's apex line, nose to tail on the plus side; its mirror doubles the area
-  const apex = isoCurve(c.parts.ring.band, 'v', 2);
-  const t = points(apex.basis as NurbsSurface['u']);
-  const e = new Float64Array(6 * t.at.length);
-  curveEvalBatchInto(apex, t.at, 1, e, sc);
-  let half = 0;
-  for (let i = 0; i < t.at.length; i++)
-    half += 0.5 * t.weight[i]! * (e[6 * i]! * e[6 * i + 4]! - e[6 * i + 1]! * e[6 * i + 3]!);
-  const out: CleanMeasure = { ...integrateFaces(c.faces), planArea: 2 * Math.abs(half) };
+  const { ring, right = ring } = c.parts;
+  const planArea = halfArea(ring.band) + halfArea(right.band);
+  const out: CleanMeasure = { ...integrateFaces(c.faces), planArea };
   measures.set(c, out);
   return out;
 }
