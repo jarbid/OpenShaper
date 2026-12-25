@@ -48,8 +48,10 @@ needs no new version: an older app refuses the files that have it and still read
 
 `/app#curves=v1.<payload>`: the board file's text, gzipped and in base64url (`apps/web/src/curves/share-link.ts`,
 `shareLink` gives a board's). It is in the fragment, which a browser never sends to a server. `share-bootstrap.ts`
-takes it out of the address before React and analytics start, and puts `engine=curves` in its place. The key is
-`curves=`; today's editor has `board=`, so neither is taken for the other.
+takes it out of the address before React and analytics start, and puts `engine=curves` in its place. Pasted into a tab
+that already shows the app it leaves the address first, waits in the tab's `sessionStorage`, and the page loads anew:
+analytics notes the address of a page that is left. The key is `curves=`; today's editor has `board=`, so neither is
+taken for the other.
 
 A link is at most 50,000 characters (the six starting boards give about 1,200). What it unpacks to is held to the
 file's limits and checked like a file. The board it holds is **only looked at** until "Keep as my own board": until
