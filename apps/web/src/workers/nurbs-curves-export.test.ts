@@ -150,7 +150,19 @@ it('gives no rocker or thickness for a place behind a notch, and no thickness in
   if (!built.ok) throw new Error(built.message);
   const { stations, cuts } = sheetOf(built.value, job('Fish', { every: 5 }));
   expect(stations.slice(0, 4).map((s) => s.side.length)).toEqual([0, 0, 2, 3]);
-  expect(cuts[0]!.label).toContain('one tip');
+  expect(cuts[0]!.label).toContain('one tip of the tail');
+});
+
+it('keeps the words under a cut in the DXF clear of those under the next', () => {
+  const lines = made(job('Longboard', { kind: 'dxf' })).text.split('\n');
+  const texts = lines.flatMap((line, i) =>
+    line === 'TEXT' ? [{ x: Number(lines[i + 4]), y: lines[i + 6], said: lines[i + 12]! }] : [],
+  );
+  expect(texts.length).toBeGreaterThan(10);
+  // letters 12 mm high are less than 10 mm wide
+  for (const { x, y, said } of texts)
+    for (const other of texts)
+      if (other.y === y && other.x > x) expect(other.x - x).toBeGreaterThan(10 * said.length);
 });
 
 it('draws the 100 mm ruler 100 mm long', () => {
