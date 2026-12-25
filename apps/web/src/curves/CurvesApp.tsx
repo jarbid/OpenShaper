@@ -407,7 +407,9 @@ export function CurvesApp({ spawn = spawnCurvesWorker }: CurvesAppProps) {
     setLimits(next);
     keepFoamLimits(next);
   }, []);
-  const viewOnly = useViewOnlyLayout();
+  // a board that came by a link is only looked at, until it is kept
+  const visiting = useSyncExternalStore(desk.subscribe, () => desk.view().visiting);
+  const viewOnly = useViewOnlyLayout() || visiting;
   const [pictures] = useState(() => createPictures());
   useEffect(() => {
     if (!viewOnly) void pictures.getState().load();
