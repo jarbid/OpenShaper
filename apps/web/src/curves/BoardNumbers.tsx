@@ -10,6 +10,7 @@ import { fmtVol, NO_VALUE, type LengthUnit } from '../lengths';
 import { isTextEntry } from '../shortcut-keys';
 import { pickFile } from './file-access';
 import { GROUPS, saysMore, sizeText, type Numbers, type Row } from './number-rows';
+import { VERSION } from './tester-report';
 import { FROM_FILE, type Compare } from './use-ghost';
 
 export type { Numbers };
@@ -211,6 +212,7 @@ export function BoardNumbers({
               </tbody>
             ))}
           </table>
+          <p className="pt-1.5 text-muted-foreground">Version {VERSION}</p>
         </section>
       )}
     </div>

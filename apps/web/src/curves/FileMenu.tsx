@@ -25,6 +25,7 @@ export function FileMenu({
   units,
   canSave,
   onOpen,
+  onTry,
 }: {
   desk: Desk;
   units: LengthUnit;
@@ -32,6 +33,8 @@ export function FileMenu({
   canSave: boolean;
   /** Another board is on the desk. */
   onOpen: () => void;
+  /** Opens the tester's guide: here on a narrow screen, where the head has no room for its button. */
+  onTry: () => void;
 }) {
   const view = useSyncExternalStore(desk.subscribe, desk.view);
   const input = useRef<HTMLInputElement>(null);
@@ -121,6 +124,11 @@ export function FileMenu({
           ))}
         </MenuGroup>
         <MenuSeparator />
+        <div className="sm:hidden">
+          <MenuItemRow role="menuitem" onSelect={onTry}>
+            Try this version
+          </MenuItemRow>
+        </div>
         <MenuItemRow role="menuitem" hint={OPEN_SHORTCUT.keys} onSelect={choose}>
           Open…
         </MenuItemRow>
