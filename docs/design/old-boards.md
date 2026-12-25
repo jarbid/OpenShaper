@@ -93,8 +93,8 @@ The new half and the old one, each as triangles. From the points of the new surf
 points to the new ones, over the whole half, so that neither can hide what the other lacks. The most is the largest of all;
 typical is the larger of the two 95th percentiles by area. The points measured from are the meshes' own, not the places the
 curves were read at. Channels and a right side of its own are taken off the old board first, as the report says. The
-bottom's own shape is its height over the stringer, compared out to where the rail starts on either board. Thickness is
-the finished one, over a hollow.
+bottom's own shape is its height over the stringer, compared out to where the rail starts on either board, wherever the
+board is over 4 cm wide. Thickness is the finished one, over a hollow.
 
 ## 6. Left out, flagged, refused
 
@@ -127,12 +127,12 @@ in mm, _over the limit_ in italics. `N-`: the older editor's new boards, with it
 | longboard.brd              | 13 9 5 2 4  | 38  | 2.48/0.76    | _0.54_ | 66.38 → 66.23 | vee 3.4, edge                                        | 1.6 |
 | shortboard.brd             | 9 8 5 3 4   | 32  | 2.42/0.63    | 0.38   | 27.46 → 27.34 | concave 2.5, edge                                    | 1.8 |
 | clean-6x22x2-75.s3dx       | 3 14 14 3 2 | 44  | _6.16_/0.69  | _1.27_ | 20.23 → 20.26 | vee 8.3, edge                                        | 2.7 |
-| degenerate-section.s3dx    | 3 14 14 2 2 | 43  | _7.11_/0.97  | _0.94_ | 20.73 → 20.73 | vee 8.0, edge                                        | 2.2 |
+| degenerate-section.s3dx    | 3 14 14 2 2 | 43  | _7.11_/0.97  | _0.64_ | 20.73 → 20.73 | vee 8.0, edge                                        | 2.2 |
 | fallback-outline-5x10.s3dx | 3 14 14 2 2 | 43  | _7.39_/0.80  | _0.91_ | 15.63 → 15.75 | vee 7.9, edge                                        | 2.0 |
-| rocker-absolute-deck.s3dx  | 7 5 4 2 2   | 26  | _7.94_/0.68  | _0.51_ | 26.33 → 26.38 | vee 4.9                                              | 1.2 |
-| rocker-thickness-deck.s3dx | 7 5 6 2 2   | 28  | _7.94_/0.70  | _0.51_ | 26.31 → 26.31 | vee 5.2                                              | 1.0 |
+| rocker-absolute-deck.s3dx  | 7 5 4 2 2   | 26  | _7.94_/0.68  | 0.50   | 26.33 → 26.38 | vee 4.9                                              | 1.2 |
+| rocker-thickness-deck.s3dx | 7 5 6 2 2   | 28  | _7.94_/0.70  | 0.50   | 26.31 → 26.31 | vee 5.2                                              | 1.0 |
 | stringer-fold-a.s3dx       | 3 14 7 2 2  | 36  | _6.39_/0.60  | 0.50   | 19.83 → 19.91 | vee 9.2, edge                                        | 1.4 |
-| stringer-fold-b.s3dx       | 3 14 14 2 2 | 43  | _7.46_/0.96  | _1.00_ | 22.69 → 22.64 | vee 8.7, edge                                        | 2.0 |
+| stringer-fold-b.s3dx       | 3 14 14 2 2 | 43  | _7.46_/0.96  | _0.67_ | 22.69 → 22.64 | vee 8.7, edge                                        | 2.0 |
 
 A bottom that is flagged is one that three lines and these shapes cannot follow: the best they reach is 0.5 to 0.9 mm, because
 it rises straight from the stringer (the longer boards) or rolls up late to the rail (fish, swallow, asymmetric). The seven
