@@ -2,7 +2,7 @@
 /** A rail copied off one board, to give to a place of a board or to all of it: that board or another. */
 import type { CurvesBoard, HardEdge, RailCurves } from '@openshaper/board2/core';
 import type { CurveReader } from './edits';
-import { followFins } from './rail-edits';
+import { followFins } from './edge-edits';
 import { RAIL_NUMBERS, sectionValue, setSectionValue, type RailNumber } from './section-edits';
 
 export interface CopiedRail {

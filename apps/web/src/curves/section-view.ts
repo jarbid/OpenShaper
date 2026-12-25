@@ -79,7 +79,7 @@ export function cutPoints(cut: CutView, part: CutPart): readonly CutPoint[] {
     const [inner, outer] = [line[2 * end]!, line[2 * rail.widest]!];
     return lines.flatMap(({ share }, k) => {
       const out = share * width;
-      return out > inner && out < outer ? [point({ part, line: k }, 'up', up, out)] : [];
+      return out > inner && out < outer ? [point({ part, line: k }, 'up', up, -out)] : [];
     });
   }
   const foot = footOf(cut);
@@ -89,11 +89,11 @@ export function cutPoints(cut: CutView, part: CutPart): readonly CutPoint[] {
   // a width is square to the outline, which a cut goes through at a slant, and near an end there may be room for less
   const side = (name: 'band' | 'tuck', i: number): CutPoint => {
     const per = (out(i) - edge) / sectionValue(board, { part, name }, at, READER);
-    return point({ part, name }, 'out', [edge, per], high(i));
+    return point({ part, name }, 'out', [-edge, -per], high(i));
   };
   return [
     side('band', rail.deckEdge),
-    point({ part, name: 'apex' }, 'up', [rail.low - foot, rail.high - rail.low], edge),
+    point({ part, name: 'apex' }, 'up', [rail.low - foot, rail.high - rail.low], -edge),
     side('tuck', rail.bottomEdge),
   ];
 }
@@ -156,8 +156,8 @@ export function cutBounds(cut: CutView, part: CutPart): Bounds {
     const middle = (rail.low + rail.high) / 2 - footOf(cut);
     const reach = (RAIL_WINDOW.high * thickest) / 2;
     return {
-      minX: out - RAIL_WINDOW.in,
-      maxX: out + RAIL_WINDOW.out,
+      minX: -out - RAIL_WINDOW.out,
+      maxX: -out + RAIL_WINDOW.in,
       minY: middle - reach,
       maxY: middle + reach,
     };
@@ -217,7 +217,8 @@ export function drawCut(ctx: CanvasRenderingContext2D, s: CutScene): void {
   const { board, rail } = cut;
   drawPaper(ctx, vp, width, height);
   const on = (foot: number, sign: 1 | -1, y: number, z: number): ScreenPoint =>
-    worldToScreen(vp, { x: sign * y, y: z - foot });
+    // seen from the tail, so the board's left, where y is plus, is on the left
+    worldToScreen(vp, { x: -sign * y, y: z - foot });
   // both halves of a cut, each board's rocker at the same height
   const halves = (of: CutView): [ScreenPoint[], ScreenPoint[]] => {
     const foot = footOf(of);
@@ -293,7 +294,13 @@ export function drawCut(ctx: CanvasRenderingContext2D, s: CutScene): void {
 const TAPE = { half: 0.2, off: 0.1 } as const;
 
 /** A tape round the board at the cut, for the 3D view: one ring, or one round each tip of the tail. */
-export function tapeOf(cut: CutView): SurfaceMark | null {
+export function tapeOf(
+  cut: CutView,
+):
+  | (SurfaceMark & {
+      /** The way out of the board at each corner of the strip. */ faces: Float32Array;
+    })
+  | null {
   const { board, at, line } = cut;
   const n = line.length / 2;
   if (n < 3) return null;
@@ -303,6 +310,7 @@ export function tapeOf(cut: CutView): SurfaceMark | null {
   // every ring goes the same way round, and its first place is not there twice
   const rings = isTip(cut) ? [side.slice(1), other.slice(1)] : [[...side, ...other.slice(1, -1)]];
   const positions: number[] = [];
+  const faces: number[] = [];
   const indices: number[] = [];
   for (const ring of rings) {
     const first = positions.length / 3;
@@ -312,11 +320,17 @@ export function tapeOf(cut: CutView): SurfaceMark | null {
       const [dy, dz] = [b[0] - a[0], b[1] - a[1]];
       const off = TAPE.off / (Math.hypot(dy, dz) || 1);
       // it goes from the bottom out and up: out of the board is to its right
-      for (const along of [-TAPE.half, TAPE.half])
+      for (const along of [-TAPE.half, TAPE.half]) {
         positions.push(x + along, y + dz * off, z - dy * off);
+        faces.push(0, (dz * off) / TAPE.off, (-dy * off) / TAPE.off);
+      }
       const [here, next] = [first + 2 * i, first + 2 * ((i + 1) % m)];
       indices.push(here, next, here + 1, here + 1, next, next + 1);
     });
   }
-  return { positions: Float32Array.from(positions), indices: Uint32Array.from(indices) };
+  return {
+    positions: Float32Array.from(positions),
+    indices: Uint32Array.from(indices),
+    faces: Float32Array.from(faces),
+  };
 }

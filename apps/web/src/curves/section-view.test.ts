@@ -42,7 +42,9 @@ const cutOf = (board: CurvesBoard, at: number): CutView => {
   return { ...cut!, board };
 };
 /** How far a place is from the line of a cut, both as they are drawn: heights over the bottom at the stringer. */
-const offLine = (cut: CutView, { x, y }: { x: number; y: number }): number => {
+const offLine = (cut: CutView, { x: drawn, y }: { x: number; y: number }): number => {
+  // the half that is taken hold of is the left one, drawn on the left
+  const x = -drawn;
   const foot = READER.read(cut.board.rocker, cut.board.length)(cut.at);
   const { line } = cut;
   let least = Infinity;
@@ -72,13 +74,13 @@ describe.each(['Shortboard', 'Longboard', 'Fish'])('the points of a cut through 
         const onLine = part === 'rail' ? 0.001 : 0.01;
         // near an end the rail reaches in past the last line of the deck, which is then the deck carried on over it
         const bare = (p: CutPoint, c: CutView) =>
-          part === 'rail' || p.beside < c.line[2 * c.rail!.deckEdge]!;
+          part === 'rail' || -p.beside < c.line[2 * c.rail!.deckEdge]!;
         for (const point of points) {
           const from = placeOf(board, point);
           if (bare(point, cut)) expect(offLine(cut, from)).toBeLessThan(onLine);
           const { way } = point;
           // up by 2 mm, or in by one
-          const to = way === 'up' ? { x: from.x + 5, y: from.y + 0.2 } : { x: from.x - 0.1, y: 9 };
+          const to = way === 'up' ? { x: from.x + 5, y: from.y + 0.2 } : { x: from.x + 0.1, y: 9 };
           const store = createCurvesStore({ name, board }, READER);
           movePoint(store.getState(), point, to.x, to.y);
           const next = store.getState().board;
@@ -103,8 +105,16 @@ it('gives no points where a line of the deck is over the opening of a notch', ()
   expect(line[0]).toBeGreaterThan(5);
   const points = cutPoints(cut, 'deck');
   expect(points.length).toBeLessThan(3);
-  for (const { beside } of points) expect(beside).toBeGreaterThan(line[0]!);
+  for (const { beside } of points) expect(-beside).toBeGreaterThan(line[0]!);
   expect(cutPoints(cut, 'rail')).toHaveLength(3);
+});
+
+it('has the left side on the left: it is seen from the tail', () => {
+  const board = starter('Shortboard');
+  const cut = cutOf(board, 0.5);
+  // y is plus to the left of someone who looks to the nose
+  for (const part of PARTS)
+    for (const point of cutPoints(cut, part)) expect(placeOf(board, point).x).toBeLessThan(0);
 });
 
 it('finds the point under a pointer, the nearer of two, and none beside them', () => {
@@ -179,7 +189,7 @@ describe('the underside', () => {
         movePoint(store.getState(), point, 0, 0.3);
         const next = store.getState().board;
         expect(sectionValue(next, point.of, at, READER)).toBeCloseTo(0.3, 9);
-        const [was, is] = [cut, cutOf(next, at)].map((c) => heightAt(c, point.beside));
+        const [was, is] = [cut, cutOf(next, at)].map((c) => heightAt(c, -point.beside));
         // near an end the rail reaches in past the last line
         if (was === null || is === null)
           expect([at, point.of]).toEqual([0.9, { part: 'bottom', line: 2 }]);
@@ -192,7 +202,7 @@ describe('the underside', () => {
     const board = starter('Fish');
     const cut = cutOf(board, 2 / board.length);
     const points = cutPoints(cut, 'bottom');
-    for (const { beside } of points) expect(beside).toBeGreaterThan(cut.line[0]!);
+    for (const { beside } of points) expect(-beside).toBeGreaterThan(cut.line[0]!);
     expect(points.length).toBeLessThan(3);
   });
 
@@ -300,7 +310,7 @@ describe('the tape on the board in 3D', () => {
     for (let v = 0; v < positions.length / 3; v++) {
       const [px, y, z] = of(v) as unknown as [number, number, number];
       expect(Math.abs(px - x)).toBeCloseTo(0.2, 4);
-      expect(offLine(cut, { x: Math.abs(y), y: z - foot })).toBeLessThan(0.11);
+      expect(offLine(cut, { x: -Math.abs(y), y: z - foot })).toBeLessThan(0.11);
       most = Math.max(most, y);
     }
     expect(most).toBeCloseTo(halfWidthAt(cut) + 0.1, 2);

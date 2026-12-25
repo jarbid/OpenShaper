@@ -20,6 +20,8 @@ import type {
   RingAndPanels,
   Stage,
 } from '../clean/finish';
+import { channelsOf } from './channels';
+import type { Channels } from './channels';
 import { alongBoard, breaksOf, readerOf } from './curve';
 import { edgeRuns, hardAt, ringsWithEdges } from './edges';
 import type { EdgedRing, EdgeRuns } from './edges';
@@ -90,6 +92,7 @@ export type CurvesResult<T = CurvesSurface> =
 /** The exact shape a stored board describes, read at any place: its left side's, whose mirror the right one is. */
 export interface Shape extends SideShape {
   readonly width: LineWidth;
+  /** The deck and the bottom, the bottom without its channels. */
   readonly heights: Readonly<Record<PanelName, HeightAt>>;
   /** The right side's own, with its y outward, where the two differ. */
   readonly right?: SideShape;
@@ -100,6 +103,7 @@ export interface SideShape extends Footprint {
   /** The places of the outline read so far. */
   readonly places: ReadonlyMap<number, RailPlace>;
   readonly section: SectionAt;
+  readonly channels: Channels | null;
   readonly edges: EdgeRuns;
   readonly notch: Notch | null;
 }
@@ -217,7 +221,8 @@ export function shapeOf(
       };
       return notch ? notch.on(s, there) : there;
     };
-    const print = { plan, samples, cut, place, places: places.all, edges, notch };
+    const channels = channelsOf(side, width);
+    const print = { plan, samples, cut, place, places: places.all, channels, edges, notch };
     return { print, at: places.at, rail: { asked, length: plan.length } satisfies OwnRail };
   });
   const [left, right] = own;
@@ -405,6 +410,8 @@ function drafted(
 ): { readonly draft: CurvesDraft } & Pick<CurvesReport, 'miss'> {
   stage('checks', () => checkBoard(board));
   const shape = shapeOf(board, last, stage);
+  if (sidesOf(shape).some((side) => side.channels))
+    throw new Refused('contours', 'This version cannot build channels yet.');
   const { right } = shape;
   const { parts, knots, miss } =
     held && holds(held, shape) && holds(held.right, right)
