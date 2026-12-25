@@ -16,15 +16,23 @@ import type { OutlineSamples } from './room';
 import type { RailAsked } from './section';
 import type { NotchEdge, OutlineCurve } from './types';
 
-/** Throws {@link Refused} where the tail is not cut inward, or a number is out of its range: the rail's own ranges. */
+/** Whether the tail is cut inward up to its first corner. */
+export function isCut({ points, parts }: OutlineCurve, length: number): boolean {
+  if (parts[0] !== 'tail') return false;
+  const tip = points.findIndex((p, i) => i > 0 && p.corner !== undefined);
+  const deepest = Math.max(...points.slice(0, tip).map((p) => p.at));
+  return atLeast((deepest - points[tip]!.at) * length, CURVES_LIMITS.cut);
+}
+
+/**
+ * Throws {@link Refused} where the tail is not cut on either side, or a number is out of its range: the rail's own ranges.
+ */
 export function checkNotch(
   { reach: [tips, middle], hardness, line, upright }: NotchEdge,
-  { points, parts }: OutlineCurve,
+  sides: readonly OutlineCurve[],
   length: number,
 ): void {
-  const tip = points.find((p, i) => i > 0 && p.corner !== undefined);
-  const deepest = Math.max(...points.slice(0, points.indexOf(tip!)).map((p) => p.at));
-  if (parts[0] !== 'tail' || !atLeast((deepest - tip!.at) * length, CURVES_LIMITS.cut))
+  if (!sides.some((o) => isCut(o, length)))
     throw new Refused(
       'notch',
       "This tail has no notch. Take the notch's edge off, or cut a swallow or a fish.",

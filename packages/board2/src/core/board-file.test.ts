@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { STARTERS } from '../starters';
 import { BOARD_FILE_LIMITS, readBoardFile, writeBoardFile } from './board-file';
-import type { CurvesBoard } from './types';
+import type { CurvesBoard, Fin } from './types';
 
 const plain = STARTERS[0]!.board;
 
@@ -11,29 +11,34 @@ const deep = [
   [0.5, 0.1 + 0.2],
   [1, 0.25],
 ] as const;
+/** A swallow's outline, whose tips are this far out. */
+const cut = (tip: number): CurvesBoard['outline'] => ({
+  ...plain.outline,
+  points: [
+    { at: 0.02, out: 0, corner: 0.5 },
+    { at: 0, out: tip, corner: 0.7 },
+    ...plain.outline.points.slice(2),
+  ],
+});
 /**
  * Every field a file can hold: contours of each kind, hard edges on both seams, one going with the fins, the fins, corners,
- * and a swallow's notch with its own edge.
+ * a swallow's notch with its own edge, and what is on one side only.
  */
 const full: CurvesBoard = {
   ...plain,
-  outline: {
-    ...plain.outline,
-    points: [
-      { at: 0.02, out: 0, corner: 0.5 },
-      { at: 0, out: 7.33, corner: 0.7 },
-      ...plain.outline.points.slice(2),
-    ],
-  },
+  outline: cut(7.33),
+  right: { outline: cut(8.1), rail: { ...plain.rail, band: deep.map(([at, v]) => [at, 9 * v]) } },
   notch: { reach: [1, 0.1 + 0.2], hardness: 0.41, line: 0.5, upright: 0.15 },
   contours: [
     { kind: 'concave', out: 0.95, depth: deep, places: [0, 0, 0.5, 0.8] },
     { kind: 'double', from: 0.05, to: 0.75, depth: deep, places: [0, 0, 0.25, 0.45] },
+    { kind: 'double', from: 0.4, to: 0.8, depth: deep, places: [0, 0, 0.25, 0.45], side: 'left' },
     { kind: 'vee', keel: 0.3, depth: deep, places: [0.03, 0.12, 0.2, 0.4] },
   ],
   edges: [
     ...plain.edges,
     { seam: 'deck', hard: 1 / 3, places: [0.4, 0.45, 0.6, 0.7], follows: 'fins' },
+    { seam: 'deck', hard: 1, places: [0.8, 0.85, 1, 1], side: 'right' },
   ],
   fins: {
     system: 'futures',
@@ -62,6 +67,12 @@ const full: CurvesBoard = {
         blade: 'side',
         foil: '50/50',
       },
+      ...(['left', 'right'] as const).map(
+        (where, i): Fin => ({
+          ...{ where, at: 0.07 + 0.01 * i, inset: 3.5, base: 9.8, depth: 9.7, sweep: 0 },
+          ...{ toe: 2, cant: 4, blade: 'side', foil: 'flat' },
+        }),
+      ),
     ],
   },
 };
@@ -103,6 +114,8 @@ describe('a board as a file', () => {
     expect(why(changed((f) => (f.board.outline.points[1].round = 1)))).toMatch(NEWER);
     expect(why(changed((f) => (f.board.fins.system = 'lokbox')))).toMatch(NEWER);
     expect(why(changed((f) => (f.board.notch.slant = 1)))).toMatch(NEWER);
+    expect(why(changed((f) => (f.board.right.rocker = f.board.rocker)))).toMatch(NEWER);
+    expect(why(changed((f) => (f.board.edges[0].side = 'both')))).toMatch(NEWER);
     const proto = writeBoardFile('Mine', full).replace('"rail": {', '"rail": {"__proto__": {},');
     expect(why(proto)).toMatch(NEWER);
     expect(({} as Record<string, unknown>).polluted).toBeUndefined();

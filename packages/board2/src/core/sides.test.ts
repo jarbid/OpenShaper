@@ -6,11 +6,88 @@ import type { RailAsked } from './section';
 import { shapeOf } from './build';
 import { ringsWithEdges, ringWithEdges } from './edges';
 import { chooseRing } from './ring';
-import { goingOver } from './sides';
+import { differs, goingOver, sideOf } from './sides';
 import type { OwnRail } from './sides';
 import { roundTail, shortboard, swallow, winger } from './test-support/boards';
+import type { Contour, CurvesBoard, Fin, HardEdge } from './types';
+import { checkBoard } from './validate';
 
 const { over } = CURVES.sides;
+
+describe('one side of a board', () => {
+  const fin: Fin = {
+    ...{ where: 'pair', at: 0.17, inset: 3, base: 11, depth: 11, sweep: 0, toe: 3, cant: 6 },
+    ...{ blade: 'side', foil: '80/20' },
+  };
+  const edge: HardEdge = { seam: 'bottom', hard: 1, places: [0, 0, 0.2, 0.3] };
+  const double: Contour = {
+    ...{ kind: 'double', from: 0.1, to: 0.7, places: [0, 0, 0.3, 0.5] },
+    depth: [
+      [0, 0.2],
+      [1, 0.2],
+    ],
+  };
+  const vee: Contour = { kind: 'vee', keel: 0.3, places: double.places, depth: double.depth };
+  const plain: CurvesBoard = {
+    ...swallow,
+    contours: [vee, double],
+    edges: [edge],
+    notch: { reach: [1, 2], hardness: 0.41, line: 0, upright: 0.15 },
+    fins: { system: 'futures', fins: [fin, { ...fin, where: 'centre', inset: 0 }] },
+  };
+
+  it('is the board itself where it says nothing of sides', () => {
+    for (const board of [shortboard, plain]) {
+      expect(differs(board)).toBe(false);
+      expect(sideOf(board, 'left')).toBe(board);
+      expect(sideOf(board, 'right')).toBe(board);
+    }
+  });
+
+  it('has on both sides what is on that one', () => {
+    const rail = { ...shortboard.rail, apex: double.depth };
+    const [middle, ...tail] = roundTail.outline.points;
+    const outline = {
+      ...roundTail.outline,
+      points: [{ ...middle!, ...swallow.outline.points[0]! }, ...tail.slice(1)],
+    };
+    const board: CurvesBoard = {
+      ...plain,
+      right: { outline, rail },
+      contours: [vee, { ...double, side: 'right' }],
+      edges: [
+        { ...edge, side: 'left' },
+        { ...edge, hard: 0.5, side: 'right' },
+      ],
+      fins: { system: 'futures', fins: [fin, { ...fin, where: 'left', at: 0.1 }] },
+    };
+    expect(differs(board)).toBe(true);
+    checkBoard(board);
+    const { notch: _, ...round } = plain;
+    const [left, right] = (['left', 'right'] as const).map((side) => sideOf(board, side));
+    expect(left).toEqual({
+      ...plain,
+      contours: [vee],
+      fins: { system: 'futures', fins: [fin, { ...fin, at: 0.1 }] },
+    });
+    // the round side has no cut to have an edge
+    expect(right).toEqual({
+      ...round,
+      ...{ outline, rail, edges: [{ ...edge, hard: 0.5 }] },
+      fins: { system: 'futures', fins: [fin] },
+    });
+  });
+
+  it('knows a fin that stands alone from a side that differs', () => {
+    const board: CurvesBoard = {
+      ...plain,
+      fins: { system: 'futures', fins: [{ ...fin, where: 'right' }] },
+    };
+    expect(differs(board)).toBe(false);
+    expect(sideOf(board, 'left').fins!.fins).toEqual([]);
+    expect(sideOf(board, 'right').fins!.fins).toEqual([fin]);
+  });
+});
 
 describe('a rail that goes over to the other side’s round the nose and the tail', () => {
   /** A rail whose numbers go by the place along the board, and those of a cut also by how far they are from the stringer. */

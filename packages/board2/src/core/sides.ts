@@ -5,8 +5,48 @@
  */
 import { CURVES } from '../clean/budget';
 import { ease } from './curve';
+import { isCut } from './notch';
 import type { SectionAt } from './ring';
 import type { RailAsked } from './section';
+import type { CurvesBoard, Fin, Side } from './types';
+
+/** Whether anything the surface is made from is written for one side only. The fins are not asked: it does not know of them. */
+export const differs = ({ right, edges, contours }: CurvesBoard): boolean =>
+  [right?.outline, right?.rail, ...edges.map((e) => e.side)].some((own) => own !== undefined) ||
+  (contours ?? []).some((c) => c.kind === 'double' && c.side !== undefined);
+
+/** The records that are on `side`, without the word that says so. */
+const on = <T extends object>(side: Side, records: readonly T[]): T[] =>
+  records.flatMap((record) => {
+    const { side: its = side, ...rest } = record as T & { readonly side?: Side };
+    return its === side ? [rest as unknown as T] : [];
+  });
+
+/**
+ * The board whose both sides are this one, its fins too: a plain board, that says nothing of sides. The board itself if it
+ * says nothing of them. Where only the other side reaches the tail, as half a swallow beside half a round tail does, the
+ * outline of this one still begins as far from it.
+ */
+export function sideOf(board: CurvesBoard, side: Side): CurvesBoard {
+  const { right, contours, notch, fins, ...both } = board;
+  const alone = (f: Fin): boolean => f.where === 'left' || f.where === 'right';
+  if (!differs(board) && !fins?.fins.some(alone)) return board;
+  const own = { ...both, ...(side === 'right' && right), edges: on(side, board.edges) };
+  return {
+    ...own,
+    ...(contours && { contours: on(side, contours) }),
+    // the edge of a cut is written once for both sides, and only one of them may be cut
+    ...(notch && isCut(own.outline, own.length) && { notch }),
+    ...(fins && {
+      fins: {
+        ...fins,
+        fins: fins.fins
+          .filter((f) => !alone(f) || f.where === side)
+          .map((f) => (alone(f) ? { ...f, where: 'pair' } : f)),
+      },
+    }),
+  };
+}
 
 /** One side's rail as it is asked for by itself, and the length of its half outline, cm. */
 export interface OwnRail {

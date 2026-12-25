@@ -4,6 +4,7 @@
  * shaper's words, and the caller keeps the last good surface.
  */
 import { DEFAULT_TOLERANCES } from '@openshaper/geom';
+import type { Side } from './types';
 
 export type CurvesRefusal =
   /** A curve's points are missing, out of order or not numbers. */
@@ -41,7 +42,7 @@ export class Refused extends Error {
 }
 
 /** Runs what is worked out for one of two different sides. A refusal in it names the side. */
-export function onSide<T>(side: 'left' | 'right', f: () => T): T {
+export function onSide<T>(side: Side, f: () => T): T {
   try {
     return f();
   } catch (e) {
