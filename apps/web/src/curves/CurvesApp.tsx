@@ -816,11 +816,13 @@ export function CurvesApp({ spawn = spawnCurvesWorker }: CurvesAppProps) {
             </Button>
           </>
         )}
-        <p className="order-last min-w-0 basis-full px-1.5 text-xs text-muted-foreground sm:order-none sm:flex-1 sm:basis-0">
+        <p className="order-last min-w-0 flex-1 basis-32 px-1.5 text-xs text-muted-foreground lg:order-none lg:basis-0">
           <strong className="font-semibold text-foreground">New engine, first try.</strong>{' '}
-          {viewOnly
-            ? 'Boards are kept in this browser.'
-            : 'Kept in this browser. Save to a file to keep it safe.'}
+          <span className="sm:max-xl:hidden">
+            {viewOnly
+              ? 'Boards are kept in this browser.'
+              : 'Kept in this browser. Save to a file to keep it safe.'}
+          </span>
         </p>
         <ExportMenu
           desk={desk}
