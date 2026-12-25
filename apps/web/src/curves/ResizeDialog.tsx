@@ -107,6 +107,7 @@ export function ResizeDialog({
                 {label}
                 <NumField
                   label={label}
+                  className="[&_input]:w-24"
                   shown={was ? fmtLen(was[key] * by[key], units) : NO_VALUE}
                   parse={(text) => {
                     const cm = parseLen(text, units);
