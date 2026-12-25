@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
+import { crossSection, knot, splineFromKnots, vec2 } from '@openshaper/kernel';
 import { expect, it } from 'vitest';
 import { readKernel } from '../classic/old-board';
 import { CONVERSION_BUDGET } from '../clean/budget';
@@ -35,6 +36,29 @@ it('takes the concave and the tail edge that were drawn into a BoardCAD file out
   expect(report.flagged).toEqual([]);
   expect(report.leftOut).toEqual([]);
   expect(report.points).toBeLessThan(36);
+});
+
+it('opens what other programs write: a point twice, a tail a hair beside the stringer, a section with no width', () => {
+  const golden = GOLDENS[0]!.load();
+  const beside = vec2(0, 1e-6);
+  const [, ...sections] = golden.crossSections;
+  const flat = [0, 0.6].map((y) => vec2(0, y)).map((p) => knot(p, p, p, false, false));
+  const { board, report } = made(
+    readKernel({
+      ...golden,
+      outline: splineFromKnots([
+        knot(beside, beside, beside, false, false),
+        ...golden.outline.knots.map((k, i) => (i === 0 ? { ...k, end: beside } : k)),
+      ]),
+      crossSections: [
+        golden.crossSections[0]!,
+        crossSection(0.1, splineFromKnots(flat)),
+        ...sections,
+      ],
+    }),
+  );
+  expect(board.outline.points[0]).toEqual({ at: 0, out: 0 });
+  expect(report.flagged).toEqual([]);
 });
 
 it('keeps the notch of a swallow tail, and says how far a cut that was square is off with a rail', () => {
