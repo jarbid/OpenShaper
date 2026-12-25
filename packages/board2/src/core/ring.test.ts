@@ -7,9 +7,9 @@ import { shapeOf } from './build';
 import type { Shape } from './build';
 import { jointsOf, shareAt } from './knots';
 import { chooseRing, ringMiss, ringOn, ringsOn } from './ring';
-import type { HalfRail, SectionAt } from './ring';
+import type { SectionAt } from './ring';
 import { ACROSS } from './section';
-import { plate, roundTail, shortboard, swallow, winger } from './test-support/boards';
+import { lopsided, plate, roundTail, shortboard, swallow, winger } from './test-support/boards';
 import { widestLine } from './test-support/read';
 
 const SCRATCH = createScratch({ maxDegree: 3, maxDerivs: 2 });
@@ -112,22 +112,7 @@ describe('the rail ring', () => {
 });
 
 describe('the rings of two different halves', () => {
-  /** One section all round a circle whose middle lies beside the stringer, so that no half of it is the other's mirror. */
-  const [radius, beside, middle] = [40, 8, 100];
-  const { controls } = plate().section(0.5);
-  const slant = Math.asin(beside / radius);
-  const turning = [Math.PI + 2 * slant, 2 * slant - Math.PI];
-  const halves = turning.map((turn, i): HalfRail => {
-    const out = i === 0 ? 1 : -1;
-    return {
-      plan: { length: radius * Math.abs(turn) },
-      section(s) {
-        const [cos, sin] = [Math.cos(s * turn - slant), Math.sin(s * turn - slant)];
-        const [x, y] = [middle + radius * cos, out * (beside + radius * sin)];
-        return { x, y, nx: -cos, ny: -out * sin, controls, change: null };
-      },
-    };
-  }) as [HalfRail, HalfRail];
+  const { halves } = lopsided();
   const ringsWith = (n: number): readonly [NurbsSurface, NurbsSurface] => {
     const knots = Array.from({ length: n - 1 }, (_, i) => (i + 1) / n);
     return ringsOn([knots, knots], ...halves);

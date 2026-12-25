@@ -45,6 +45,18 @@ export interface Channels {
   /** From the stringer out. */
   readonly lines: readonly ChannelLine[];
   readonly faces: readonly ChannelFace[];
+  /** Reads the same as a face's `depth` where they are deepest, for any y: along every line that is not a lip. */
+  readonly deepest: HeightAt;
+}
+
+/** The heights of a channel's face in the bottom that it is cut from. */
+export function faceIn(bottom: HeightAt, { depth }: Pick<ChannelFace, 'depth'>): HeightAt {
+  const d = new Float64Array(3);
+  return (x, y, out) => {
+    bottom(x, y, out);
+    depth(x, y, d);
+    for (let k = 0; k < 3; k++) out[k] = out[k]! + d[k]!;
+  };
 }
 
 /** One face across a channel, from its inner edge (0) to its outer one (1): where it ends, and how deep it is, as a share. */
@@ -90,8 +102,11 @@ function linesOf(set: ChannelSet, length: number, width: number): ChannelLine[] 
     return { out: b - slope * end, slope, lip };
   };
   const cuts = [0, ...acrossOf(set).map((q) => q.to)];
+  const channel = (k: number): ChannelLine[] =>
+    cuts.map((t, i) => line(k * (1 + land) + t, i === 0 || i === cuts.length - 1));
+  // with no flat between them two channels share an edge
   return Array.from({ length: each }, (_, k) =>
-    cuts.map((t, i) => line(k * (1 + land) + t, i === 0 || i === cuts.length - 1)),
+    channel(k).slice(k > 0 && land === 0 ? 1 : 0),
   ).flat();
 }
 
@@ -189,7 +204,7 @@ export function channelsOf(
     return [d[0]! * there, d[1]! * there + d[0]! * coming];
   };
   const faces = Array.from({ length: set.each }, (_, channel) => {
-    const first = channel * (across.length + 1);
+    const first = channel * (across.length + (set.land === 0 ? 0 : 1));
     const [inner, outer] = [lines[first]!, lines[first + across.length]!];
     return across.map(
       ({ name, at }, i): ChannelFace => ({
@@ -214,5 +229,8 @@ export function channelsOf(
       }),
     );
   }).flat();
-  return { start, end: set.places[1] === 0 ? null : end, lines, faces };
+  const deepest: HeightAt = (x, _, out) => {
+    [out[0], out[1], out[2]] = [...deepAt(x), 0];
+  };
+  return { start, end: set.places[1] === 0 ? null : end, lines, faces, deepest };
 }
