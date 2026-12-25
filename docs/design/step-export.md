@@ -35,7 +35,7 @@ an STL file, for printers and mesh programs. The code is in `packages/board2/src
   itself, OpenCascade cut the boxes out of three boards of five wrongly.
 - In the header the board's name, the date it was given and "OpenShaper"; no person.
 
-The file of a starting board, with its fin boxes, is 0.5 to 1.1 MB. It takes 0.4 to 0.7 s, its check included.
+The file of a starting board, with its fin boxes, is 0.5 to 1.1 MB. It takes 0.2 to 0.4 s, its check included.
 
 ### Where a name is looked for
 
@@ -90,22 +90,24 @@ of its own. A program that keeps parts apart shows the file as an assembly of th
 
 ### The STL file
 
-- `stlOf` writes it: binary, mm, 4 to 9 MB for a starting board, 0.2 to 0.5 s. The fin boxes are not in it.
+- `stlOf` writes it: binary, mm, 4 to 8 MB for a starting board, 0.1 to 0.2 s. The fin boxes are not in it.
 - **It is within 0.05 mm of the board**, as the lines on paper are. How near the triangles are is all that spaces them
   (`STL_DETAIL` in `clean/budget.ts`): they are small where the board bends and long where it is straight. The screen's
-  own triangles go by how far the outline turns. In a corner of 2 mm that puts points closer together than the file's
-  numbers can tell apart, and the file came out open.
-- **It is one closed skin**, turned outward. All its numbers have the same step, 0.00024 mm, so that corners in one place
-  are the same bit for bit, on the stringer too. Where a rail ends in a point some triangles are smaller than that. They
-  are lines then, and are left out.
-- `stl.test.ts` checks both on the fifteen boards: closed, and the surface near the planes of the triangles (one in
-  seven).
-- By hand, every triangle, on 238 boards at the engine's limits: corners as small as it takes, hard edges that come in
-  within 1 cm, contours that come in within 5 cm. All closed; 0.054 mm at most, for hollows 15 mm deep, and 0.05 mm for
-  all others.
+  own triangles go by how far the outline turns, which in a corner of 2 mm puts points closer together than the file's
+  numbers can tell apart.
+- **It is one closed skin**, turned outward: every edge has two triangles. All its numbers have the same step,
+  0.00024 mm, so that corners in one place are the same bit for bit; past 4 m, along the board, it is twice that.
+- **No two lines across the board crowd each other** (`crowd`). Beside a corner of the deck or the bottom this matters
+  most: the outline does not turn there, so a line close by runs along the panel's end and past the corner, nearer to it
+  than the file can tell, and the skin came out folded on itself. It happened on one board in a hundred, and on one pin
+  in three with a tail radius of 3 to 4 mm. Of lines that crowd, the one nearest to the tip stays.
+- `stl.test.ts` checks this on the fifteen boards: closed, and the surface near the planes of the triangles (one in
+  seven). Four boards that once came out folded are in it too.
+- By hand, every triangle, on 43 boards at the engine's limits: 0.05 mm with corners as small as it takes, 0.055 mm with
+  hollows of 15 mm that come in within 5 cm. All closed.
 - By hand, other programs: trimesh finds the fifteen files watertight and turned one way, and manifold3d, which is strict
-  about that, takes them as they are; so they do the 34 with the smallest corners. From 10 million points of the surface
-  the nearest triangle of the file is 0.047 mm away at most. No printer's program has opened one yet.
+  about that, takes them as they are; so they do 34 with the smallest corners. From 4 million points of the starting
+  boards' surfaces the nearest triangle of the file is 0.047 mm away at most. No printer's program has opened one yet.
 
 ## The older engine
 
