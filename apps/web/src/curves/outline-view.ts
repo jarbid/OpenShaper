@@ -3,7 +3,7 @@
  * The outline of a board of curves seen from above, as pure functions: what is where, what a pointer is on, and the
  * drawing. The line is the engine's own (`engine.ts`). One side is drawn to be edited, the other is its mirror.
  */
-import type { CurvesBoard } from '@openshaper/board2/core';
+import type { CurvesBoard, NotchSlope } from '@openshaper/board2/core';
 import type { OutlineSpot } from '@openshaper/board2/core/outline-reader';
 import {
   screenToWorld,
@@ -12,9 +12,9 @@ import {
   type ScreenPoint,
   type Viewport,
 } from '@openshaper/render2d/viewport';
-import { FROM_END } from '@openshaper/store/curves';
+import { FROM_END, type NotchEnd } from '@openshaper/store/curves';
 import { fmtLen, type LengthUnit } from '../lengths';
-import { placeOf, type BoardPoint } from './board-points';
+import { placeOf, samePoint, slopeWidth, type BoardPoint, type NotchPoint } from './board-points';
 import type { VolumeLine } from '../workers/nurbs-curves';
 import { outlineOf } from './engine';
 import {
@@ -29,26 +29,43 @@ import {
   type Tooth,
   type Underlay,
 } from './paper';
+import { FITS } from './section-view';
 
 export function outlineBounds(board: CurvesBoard): Bounds {
   const out = Math.max(...board.outline.points.map((p) => p.out));
   return { minX: 0, maxX: board.length, minY: -out, maxY: out };
 }
 
-/** The point under `at`, within `reach` px; the nearer of two. */
+/** The two widths of the slope into a notch, by name. */
+export const SLOPES = [
+  ['tips', 'Slope at the tips'],
+  ['middle', 'Slope in the middle'],
+] as const;
+
+/** The two handles of the line where the slope into a notch starts. */
+export const notchPoints = ({ holds }: NotchSlope): readonly NotchPoint[] =>
+  SLOPES.map(([end]) => ({ curve: 'notch', end, ...holds[end] }));
+
+/** Which of the slope's two widths have no room for all that was asked for. */
+export const cramped = ({ reach }: NotchSlope, board: CurvesBoard): readonly NotchEnd[] =>
+  SLOPES.map(([end]) => end).filter((end, i) => reach[i]! < FITS * slopeWidth(board, end));
+
+/** The point under `at`, within `reach` px, of the outline's own and `more`; the nearest. */
 export function outlinePointAt(
   board: CurvesBoard,
   vp: Viewport,
   at: ScreenPoint,
   reach: number,
+  more: readonly BoardPoint[] = [],
 ): BoardPoint | null {
   let found: BoardPoint | null = null;
   let least = reach;
-  board.outline.points.forEach((_, i) => {
-    const p = worldToScreen(vp, placeOf(board, { curve: 'outline', i }));
+  const own = board.outline.points.map((_, i): BoardPoint => ({ curve: 'outline', i }));
+  for (const point of [...own, ...more]) {
+    const p = worldToScreen(vp, placeOf(board, point));
     const off = Math.hypot(p.x - at.x, p.y - at.y);
-    if (off <= least) [found, least] = [{ curve: 'outline', i }, off];
-  });
+    if (off <= least) [found, least] = [point, off];
+  }
   return found;
 }
 
@@ -75,6 +92,10 @@ export interface OutlineScene {
   readonly editable: boolean;
   /** The curvature is drawn as a comb beside the line. */
   readonly comb: boolean;
+  /** The slope into the notch of the board that was drawn last. */
+  readonly slope?: NotchSlope | null | undefined;
+  /** Its two handles are drawn. */
+  readonly sloped?: boolean;
   /** Another board to compare with, its tail where this one's is. */
   readonly ghost?: CurvesBoard | undefined;
   /** A picture to trace over, under everything. */
@@ -134,6 +155,30 @@ function drawAlong(
   );
 }
 
+/**
+ * The line on the deck where the slope into a notch starts, on both sides, and where it has less room than was asked for
+ * the one that was: broken, for the handles are on it.
+ */
+function drawSlope(ctx: CanvasRenderingContext2D, { board, vp }: OutlineScene, slope: NotchSlope) {
+  const draw = (line: readonly number[], dash: number[]): void => {
+    ctx.beginPath();
+    for (const side of [1, -1])
+      trace(
+        ctx,
+        Array.from({ length: line.length / 2 }, (_, i) =>
+          worldToScreen(vp, { x: line[2 * i]!, y: side * line[2 * i + 1]! }),
+        ),
+      );
+    ctx.setLineDash(dash);
+    ctx.stroke();
+    ctx.setLineDash([]);
+  };
+  ctx.lineWidth = 1.25;
+  ctx.strokeStyle = INK.second;
+  draw(slope.line, []);
+  if (cramped(slope, board).length > 0) draw(slope.asked, [3, 4]);
+}
+
 /** The curvature comb of each smooth piece of the rail, on the outside of its bend (`combTeeth` of `side-view.ts`). */
 export function outlineTeeth(board: CurvesBoard, vp: Viewport): readonly (readonly Tooth[])[] {
   const size = COMB * board.length * board.length;
@@ -151,7 +196,8 @@ export function outlineTeeth(board: CurvesBoard, vp: Viewport): readonly (readon
 }
 
 export function drawOutlineView(ctx: CanvasRenderingContext2D, s: OutlineScene): void {
-  const { board, vp, width, height, chosen, units, editable, comb, ghost, picture, along } = s;
+  const { board, vp, width, height, chosen, units, editable, comb, ghost, picture, along, slope } =
+    s;
   const { length } = board;
   drawPaper(ctx, vp, width, height, picture);
   if (ghost) {
@@ -198,6 +244,7 @@ export function drawOutlineView(ctx: CanvasRenderingContext2D, s: OutlineScene):
     ctx.strokeStyle = colour;
     ctx.stroke();
   }
+  if (slope && board.notch) drawSlope(ctx, s, slope);
   if (along) {
     ctx.globalAlpha = s.stale ? 0.4 : 1;
     drawAlong(ctx, s, along);
@@ -212,5 +259,13 @@ export function drawOutlineView(ctx: CanvasRenderingContext2D, s: OutlineScene):
     drawHandle(ctx, p, on ? INK.chosen : INK.line, on);
     if (on && out > 0)
       drawNote(ctx, `Width ${fmtLen(2 * out, units)}`, { x: p.x, y: p.y - 13 }, width);
+  });
+  if (!slope || !board.notch || !s.sloped) return;
+  notchPoints(slope).forEach((point, i) => {
+    const on = samePoint(point, chosen);
+    const p = worldToScreen(vp, placeOf(board, point));
+    drawHandle(ctx, p, on ? INK.chosen : INK.second, on);
+    const said = `${SLOPES[i]![1]} ${fmtLen(slopeWidth(board, point.end), units)}`;
+    if (on) drawNote(ctx, said, { x: p.x, y: p.y - 13 }, width);
   });
 }
