@@ -146,15 +146,27 @@ Its fourth corner is today's, where the ring's foot heads at 45 degrees, or a ne
 
 **The mouth.** At a station s of the ring between a channel's two lips, the floor is carried straight on under the rail. Going up the rail's exact section from its foot, the mouth is where "floor less rail" comes down to nothing. 6 says when that happens once and only once. At the two lips the channel has no depth, so there the mouth is the ring's own foot.
 
-**The piece.** The same exact section, `section(s)` with its hard edge, from the deck's edge to the mouth, is laid out on the ring's own knots across (v from 1 to 3, the triple knot at 2). Let `len(s, v)` be the length along the section from the deck's edge to v, and s0 and s1 the stations of the two lips. Row v stands at the share
+**The piece.** The same exact section, `section(s)` with its hard edge, from the deck's edge to the mouth, is laid out on the ring's own knots across (v from 1 to 3, the triple knot at 2). Its rows are the ring's, drawn together toward the deck's edge by the share of the rail that is left there. Below the widest line the ring runs `r` times as fast as above it (0.07 to 0.25 on the starting boards), so the share is taken in an even parameter that runs through both quarters at one speed:
 
 ```
-a(s, v) = (1 - c) len(s0, v) / len(s0, 3) + c len(s1, v) / len(s1, 3),      c = (s - s0) / (s1 - s0)
+μ(v) = v  above the widest line,   2 + r (v - 2)  below it
+e(s) = (μ(mouth) - 1) / (1 + r)                         the share that is left: 1 at both lips
+row v stands on the ring where  μ = 1 + e (μ(v) - 1)
 ```
 
-of the length to the mouth. So at both lips the rows are the ring's own rows, and the piece's sides are **the ring's own columns, number for number**. Between them the rows close up toward the deck's edge as the mouth rises.
+So at both lips the rows are the ring's own rows, and the piece's sides are **the ring's own columns, number for number**. Between them the rows close up toward the deck's edge as the mouth rises.
 
-Everything else is as `panelOn` does it: a square system through exact values, the column beside each side in the ring's tangent plane, the row beside the deck's edge along the section's own slope there, both sides of the row v = 2 along one tangent, and spans halved until the piece is within the ring's limit. It reads the exact section and not the finished ring, so the board still has one definition.
+**Beside a lip** the piece has to lie in the ring's tangent plane, or the rail would have a crease there. How fast the rows close up is a straight line in v, so the slope of the piece along the board is
+
+```
+S_s + e' (v - 1) S_v   above the widest line,      S_s + e' (v - 2 + 1/r) S_v   below it
+```
+
+where S is the ring and e' follows from how fast the mouth climbs, in the ring's plane and the floor's. Both are cubics in v between two of the ring's knots, and their own slope is continuous there. A cubic spline on **double** knots holds such a slope exactly. So the plane is the ring's all along the side, to rounding, and not only as near as there are rows.
+
+**Between two faces of a channel** the mouth turns a corner, on the line where the wall meets the floor. The rows close up at one speed on the one side and at another on the other. What they have in common is one field of slopes, and what differs lies along the column itself: `S_s + e' · pull · S_v` again, with the same S_s for both. So the two pieces have one column and one plane there too.
+
+Everything else is as `panelOn` does it: a square system through exact values, the row beside the deck's edge along the section's own slope there, both sides of the row v = 2 along one tangent, and spans halved until the piece is within the ring's limit. It reads the exact section and not the finished ring, so the board still has one definition.
 
 **Over a flat, and everywhere else,** the rail is the finished ring itself, split exactly at the lips' stations. Its hard edge ends at one lip and goes on at the next.
 
@@ -162,7 +174,7 @@ Everything else is as `panelOn` does it: a square system through exact values, t
 
 | Place            | What holds                                                                                                                                                                                                                                                      |
 | ---------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Inside each face | Continuous curvature                                                                                                                                                                                                                                            |
+| Inside each face | Continuous curvature. A piece of rail over a channel has double knots across: beside its ends its tangent plane alone is continuous there, and it lies within 0.001 of a rail whose curvature is                                                                |
 | The front cut    | One curve. Tangent planes within 0.05 degrees. The exact shape has continuous curvature across it, since the depth starts from zero with its slope and its curvature                                                                                            |
 | Lips             | A designed crease. Its angle square to the lip is that of `depth · h · p' / width`: 40 degrees for an arc 2.4 wide and 0.5 deep. It grows from nothing at the front with h. Along itself a lip is as smooth as the bottom under it                              |
 | Stringer         | The centre strip is even and level across it, as the bottom is today. No lip may lie on it                                                                                                                                                                      |
@@ -184,7 +196,7 @@ Everything else is as `panelOn` does it: a square system through exact values, t
    (depth / width) · p' · cos θ  <  tan α
    ```
 
-   on the side of the channel that climbs toward the edge it leaves through: the inner side at the rail, the outer side at the wall of a notch. Straight out of a square tail θ is 90 degrees, and any wall does. On a soft rail α is 0, so nothing leaves at a slant: there the mouth would run out along the lip in a corner of no angle.
+   on the side of the channel that climbs toward the edge it leaves through: the inner side at the rail, the outer side at the wall of a notch. Straight out of a square tail θ is 90 degrees, and any wall does. On a soft rail α is 0, so nothing leaves at a slant: there the mouth would run out along the lip in a corner of no angle. It is checked beside every line, as the angle at which the rail goes up from the face there: at least 5 degrees. The pieces could be built down to half a degree (M), but less than 5 is no edge.
 
 4. One set of channels to a board, the same on both sides until two sides are built (`core-two-sides.md`).
 5. The bottom's formula is read out to the mouth, less than a tuck's width past the ring's foot. It is defined that far (rule 5: 1.4 of the line width).
@@ -220,20 +232,24 @@ What assumption 3 allows, from the rails measured at the six starting boards' ta
 
 Nothing is moved, shrunk or left out to make a set fit. As everywhere, the last good board stays on screen with one sentence.
 
-| When                                                                                                                   | Words                                                                                                                                                                 |
-| ---------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| The outer line lies outside the bottom where the set starts                                                            | "The channels are wider than the bottom where they start. Bring their outer line in, or start them nearer the middle."                                                |
-| Lines out of order, or the first nearer the stringer than 3 mm                                                         | "The channels' lines are out of order at the tail. The inner one lies between the stringer and the outer one, at least 3 mm out."                                     |
-| A channel narrower than 8 mm anywhere                                                                                  | "The channels are only 5 mm wide at the tail. They need at least 8 mm. Take fewer of them, or spread their lines."                                                    |
-| A flat between two of them narrower than 2 mm, and not none                                                            | "The flats between the channels are only 1 mm wide at the tail. They need at least 2 mm, or none at all."                                                             |
-| Comes in or closes over less than 5                                                                                    | "The channels come in too suddenly 40.0 cm from the tail. Give them at least 50 mm."                                                                                  |
-| No count from 1 to 4, a flat under 0, a wall or a floor under 0.1 of its channel, places out of order, a depth under 0 | One sentence each, as for the other contours (`checkChannels`)                                                                                                        |
-| Less foam over a floor than the least, on the deck or at its edge                                                      | Today's words, from the app and not from the engine: "It would leave 0.20 cm of foam 1.4 cm from the tail, and the least is 0.3 cm."                                  |
-| Assumption 3 broken, the edge being soft                                                                               | "The rail is soft where a channel leaves the board, 6.0 cm from the tail. Make its bottom edge hard there."                                                           |
-| Assumption 3 broken, the edge being hard                                                                               | "The side of a channel is as steep as the rail's edge where it leaves the board, 6.0 cm from the tail. Make the wall wider, the channels shallower, or turn them in." |
-| A line leaves the board and comes back in                                                                              | "A channel leaves the board 12.0 cm from the tail and comes back in. Move its line in there."                                                                         |
-| `fade` and `end` at the nose                                                                                           | "Channels can run off the tail, not the nose."                                                                                                                        |
-| Two sets on one side                                                                                                   | "A side has one set of channels. Change the one it has."                                                                                                              |
+| When                                                                                                                   | Words                                                                                                                                                                                                                      |
+| ---------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| The outer line lies outside the bottom where the set starts                                                            | "The channels are wider than the bottom where they start. Bring their outer line in, or start them nearer the middle."                                                                                                     |
+| Lines out of order, or the first nearer the stringer than 3 mm                                                         | "The channels' lines are out of order at the tail. The inner one lies between the stringer and the outer one, at least 3 mm out."                                                                                          |
+| A channel narrower than 8 mm anywhere                                                                                  | "The channels are only 5 mm wide at the tail. They need at least 8 mm. Take fewer of them, or spread their lines."                                                                                                         |
+| A flat between two of them narrower than 2 mm, and not none                                                            | "The flats between the channels are only 1 mm wide at the tail. They need at least 2 mm, or none at all."                                                                                                                  |
+| Comes in or closes over less than 5                                                                                    | "The channels come in too suddenly 40.0 cm from the tail. Give them at least 50 mm."                                                                                                                                       |
+| No count from 1 to 4, a flat under 0, a wall or a floor under 0.1 of its channel, places out of order, a depth under 0 | One sentence each, as for the other contours (`checkChannels`)                                                                                                                                                             |
+| Less foam over a floor than the least, on the deck or at its edge                                                      | Today's words, from the app and not from the engine: "It would leave 0.20 cm of foam 1.4 cm from the tail, and the least is 0.3 cm."                                                                                       |
+| Assumption 3 broken, the edge being soft                                                                               | "The rail is soft where a channel leaves the board, 6.0 cm from the tail. Make its bottom edge hard there."                                                                                                                |
+| Assumption 3 broken, the edge being hard                                                                               | "The side of a channel is as steep as the rail's edge where it leaves the board, 6.0 cm from the tail. Make the wall wider, the channels shallower, or turn them in."                                                      |
+| A steep and deep wall leaves nothing of the rail over it                                                               | "A channel takes all of the rail away 3.3 cm from the tail. Make the channels shallower there, or the board thicker."                                                                                                      |
+| A line leaves the board and comes back in                                                                              | "A channel leaves the board 12.0 cm from the tail and comes back in. Move its line in there."                                                                                                                              |
+| `fade` and `end` at the nose                                                                                           | "Channels can run off the tail, not the nose."                                                                                                                                                                             |
+| Two sets on one side                                                                                                   | "A side has one set of channels. Change the one it has."                                                                                                                                                                   |
+| No room for the cut in front of the set, or behind it                                                                  | "The channels start too near the end of the board. Start them nearer the middle." "The channels end too near the tail. Let them run off it, or end them further from it."                                                  |
+| A set that ends before the tail goes over the rail                                                                     | "The channels leave the board 67.9 cm from the tail, in front of where they end. Let them run off the tail, or bring their outer line in."                                                                                 |
+| The knots cannot follow it                                                                                             | "The channels change too suddenly 40.0 cm from the tail. Spread the change over a longer stretch." "The rail changes too suddenly over a channel 4.0 cm from the tail. Turn the channel's lines in, or make it shallower." |
 
 The least foam of 3 mm and the warning from 12 mm down are the owner's numbers for every contour (`core-design.md` 8), and a shaper can change both. The warning leaves out the rails, and with channels it leaves out the tail's edge too (O): a tail is 14 to 18 mm thick there, so it would show on every board. The 8, 3 and 2 mm are ours (O).
 
@@ -294,7 +310,7 @@ Estimated from `core-design.md` 3.4 (A). Four wedges, one half worked out, the o
 
 ## 12. The first test: can it be wrong?
 
-Two shapes in this note were not safe by an argument. Both were tried first, in throwaway scripts on the exact outlines and rails of the starting boards.
+Three things in this note were not safe by an argument. All were tried first, in throwaway scripts on the exact outlines and rails of the starting boards.
 
 - **The outer band's plan.** The six boards with the eight tails, four, six and eight channels, lines straight back, turned in, and along the rail: 366 bands, on a grid of 60 by 60. **None folds** (M). 197 leave behind today's corner; at their tightest place the Jacobian keeps 0.04 of its usual size. 169 leave through the rail in front of it, at 12 to 44 degrees, and keep 0.03.
 - **The rail over one channel**, on the Shortboard's tail, straight out and at 21 degrees. How many stations a face needs to be within 0.001 of the exact rail and of the mouth (M):
@@ -306,10 +322,11 @@ Two shapes in this note were not safe by an argument. Both were tried first, in 
 
   The hoped-for mark was 16. Only an arc half an inch deep misses it: it can be built and costs more.
 
-**The first test left** is the closed skin of one whole tail, still as throwaway code: the Shortboard's squash with four wedges, 5 mm deep.
+**The third test was the closed skin of one whole tail**, still as throwaway code: the Shortboard's squash with four wedges, 5 mm deep. The pass mark: every shared edge the same numbers in both faces, the joins that should be smooth within 0.05 degrees, and on a plank with a groove cut off its end the volume of the closed form.
 
-- **Pass mark:** every shared edge the same numbers in both faces; the joins that should be smooth within 0.05 degrees; and on a plank with a groove cut off its end the volume of the closed form.
-- **If the joins beside a lip's end miss their mark,** the piece over a channel (4.4) needs more rows beside its sides, and the note comes back before any code.
+- **It failed at first, beside the lips' ends.** An earlier 4.4 spread the rows by shares of the section's length. Beside a lip the slope of such a piece is a ratio of lengths times S_v, and that is no cubic in v. So no rows are enough: more of them only make the crease smaller.
+- **With the rows of 4.4 it holds** (M): 29 faces, the worst of 25 smooth joins at 0.04 degrees, the pieces beside a lip in the ring's plane to 1e-11 degrees, the skin closed to 3e-11, and the plank's volume as the closed form has it, nearer with every halving of the spans.
+- **The same on all six starting boards** with wedges, arcs and flat floors: 0.05 degrees at worst. A set half an inch deep is refused where a steep wall takes all of the rail away (8).
 
 ## 13. What real boards have
 

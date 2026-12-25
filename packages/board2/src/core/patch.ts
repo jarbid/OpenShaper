@@ -336,7 +336,7 @@ export function onKnots(c: ClampedCurve<3>, ks: readonly number[]): Float64Array
 
 /** Where a surface is off the exact shape by more than the budget. */
 export interface Asked {
-  /** The most it is off the exact heights, square to itself, cm. */
+  /** The most it is off, square to itself, cm. */
   readonly miss: number;
   /** The spans of its knots that ask to be halved, along the board and across it. */
   readonly along: Set<number>;
@@ -350,44 +350,26 @@ export function spanAt(k: readonly number[], t: number): number {
   return i;
 }
 
+/** The places a surface is compared at: its knots and half way between them. */
+export const withMiddles = (k: readonly number[]): Float64Array =>
+  Float64Array.from({ length: 2 * k.length - 1 }, (_, i) =>
+    i % 2 === 0 ? k[i / 2]! : 0.5 * (k[(i - 1) / 2]! + k[(i + 1) / 2]!),
+  );
+
 /**
- * Where `S` is off the exact heights at its knots and half way between them. Its ends are given curves. `lines`: which of
- * its sides, w = 0 and 1, go through the exact heights as it does itself. `even`: its second half is the mirror of the
- * first, and `across` numbers the spans of the first alone.
+ * Which spans are too wide, from how far a surface is `off` at the places U along and W across, row by row. Its first
+ * row and its last are given. `lines`: which of its two sides goes through the exact shape by itself, along the board;
+ * the others are given too. `even`: past the last place across it is the mirror.
  */
-export function offOf(
-  S: NurbsSurface,
-  height: HeightAt,
+export function wideSpans(
+  off: Float64Array,
+  U: Float64Array,
+  W: Float64Array,
   lines: readonly [boolean, boolean],
   even: boolean,
+  budget: number,
 ): Asked {
-  const withMiddles = (k: readonly number[]): Float64Array =>
-    Float64Array.from({ length: 2 * k.length - 1 }, (_, i) =>
-      i % 2 === 0 ? k[i / 2]! : 0.5 * (k[(i - 1) / 2]! + k[(i + 1) / 2]!),
-    );
-  const U = withMiddles(breaksOf(S.u as ClampedBasis));
-  const W = withMiddles(breaksOf(S.v as ClampedBasis).filter((w) => !even || w <= 0.5));
   const n = W.length;
-  const grid = new Float64Array(9 * U.length * n);
-  surfaceEvalGridInto(S, U, W, 1, grid, SCRATCH);
-  const h = new Float64Array(3);
-  const [from, to] = [lines[0] ? 0 : 1, even || lines[1] ? n : n - 1];
-  /** How far it is off, with its sign. */
-  const off = new Float64Array(U.length * n);
-  let miss = 0;
-  for (let i = 1; i < U.length - 1; i++)
-    for (let j = from; j < to; j++) {
-      const o = 9 * (i * n + j);
-      const d = grid.subarray(o, o + 9);
-      const nx = d[4]! * d[8]! - d[5]! * d[7]!;
-      const ny = d[5]! * d[6]! - d[3]! * d[8]!;
-      const nz = d[3]! * d[7]! - d[4]! * d[6]!;
-      height(d[0]!, d[1]!, h);
-      const by = ((d[2]! - h[0]!) * Math.abs(nz)) / Math.hypot(nx, ny, nz);
-      off[i * n + j] = by;
-      miss = Math.max(miss, Math.abs(by));
-    }
-  /** Past the stringer it is the mirror. */
   const offAt = (i: number, j: number): number => off[i * n + (j < n ? j : 2 * n - 2 - j)]!;
   /** The most it changes from place (i, j) to the next one either way: along the board, or across it. */
   const turn = (i: number, j: number, di: 0 | 1): number =>
@@ -399,14 +381,51 @@ export function offOf(
   };
   const along = new Set<number>();
   const across = new Set<number>();
-  // it goes through the exact heights at the stations both ways, so where the spans of one direction are too wide it
+  let miss = 0;
+  // it goes through the exact shape at the stations both ways, so where the spans of one direction are too wide it
   // goes up and down in that direction, and in the other it hardly changes
   for (let i = 1; i < U.length - 1; i++)
-    for (let j = from; j < to; j++) {
-      if (Math.abs(offAt(i, j)) <= CURVES_BUDGET.panel) continue;
-      const line = j === 0 || (j === n - 1 && !even);
-      if (line || turn(i, j, 1) >= turn(i, j, 0)) along.add(spanOf(U, i));
+    for (let j = 0; j < n; j++) {
+      const side = j === 0 ? 0 : j === n - 1 && !even ? 1 : null;
+      if (side !== null && !lines[side]) continue;
+      const by = Math.abs(offAt(i, j));
+      miss = Math.max(miss, by);
+      if (by <= budget) continue;
+      if (side !== null || turn(i, j, 1) >= turn(i, j, 0)) along.add(spanOf(U, i));
       else across.add(spanOf(W, j));
     }
   return { miss, along, across };
+}
+
+/**
+ * Where `S` is off the exact heights. Its ends are given curves. `lines`: which of its sides, w = 0 and 1, go through the
+ * exact heights as it does itself. `even`: its second half is the mirror of the first, and `across` numbers the spans of
+ * the first alone.
+ */
+export function offOf(
+  S: NurbsSurface,
+  height: HeightAt,
+  lines: readonly [boolean, boolean],
+  even: boolean,
+): Asked {
+  const U = withMiddles(breaksOf(S.u as ClampedBasis));
+  const W = withMiddles(breaksOf(S.v as ClampedBasis).filter((w) => !even || w <= 0.5));
+  const n = W.length;
+  const grid = new Float64Array(9 * U.length * n);
+  surfaceEvalGridInto(S, U, W, 1, grid, SCRATCH);
+  const h = new Float64Array(3);
+  const [from, to] = [lines[0] ? 0 : 1, even || lines[1] ? n : n - 1];
+  /** How far it is off, square to itself and with its sign. On a side that is given: nothing. */
+  const off = new Float64Array(U.length * n);
+  for (let i = 1; i < U.length - 1; i++)
+    for (let j = from; j < to; j++) {
+      const o = 9 * (i * n + j);
+      const d = grid.subarray(o, o + 9);
+      const nx = d[4]! * d[8]! - d[5]! * d[7]!;
+      const ny = d[5]! * d[6]! - d[3]! * d[8]!;
+      const nz = d[3]! * d[7]! - d[4]! * d[6]!;
+      height(d[0]!, d[1]!, h);
+      off[i * n + j] = ((d[2]! - h[0]!) * Math.abs(nz)) / Math.hypot(nx, ny, nz);
+    }
+  return wideSpans(off, U, W, lines, even, CURVES_BUDGET.panel);
 }

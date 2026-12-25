@@ -351,9 +351,10 @@ export const CURVES_LIMITS = {
   /**
    * Channels: at most `each` on a side. The first starts at least `stringer` from the stringer, and at both their ends
    * they are at least `wide`, with flats of at least `flat` between them if there are any, all cm. A wall, and the
-   * floor beside it, are each at least the share `face` of a channel's width.
+   * floor beside it, are each at least the share `face` of a channel's width. Where they run off the board the rail goes
+   * up from them at an angle of at least `rail`, degrees.
    */
-  channels: { each: 4, stringer: 0.3, wide: 0.8, flat: 0.2, face: 0.1 },
+  channels: { each: 4, stringer: 0.3, wide: 0.8, flat: 0.2, face: 0.1, rail: 5 },
 } as const;
 
 /**

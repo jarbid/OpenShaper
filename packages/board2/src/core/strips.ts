@@ -354,7 +354,8 @@ function knotsAcross(
   added: readonly number[],
   even: boolean,
 ): readonly number[] {
-  const all = together([0, 1, ...ends.flatMap((q) => breaksOf(q.curve.basis)), ...added]);
+  const own = even ? [0, 1, 0.5] : [0, 1];
+  const all = together([...own, ...ends.flatMap((q) => breaksOf(q.curve.basis)), ...added]);
   return even ? evenly(all) : all;
 }
 
