@@ -3,6 +3,7 @@ import { buildCurves, type CurvesBoard } from '@openshaper/board2/core';
 import { STARTERS } from '@openshaper/board2/starters';
 import { describe, expect, it } from 'vitest';
 import {
+  chooseWings,
   createCurvesStore,
   moveOutlinePoint,
   NOTCH_CHOICES,
@@ -49,6 +50,21 @@ describe('the edge of a cut tail', () => {
       expect(readNotch(pulled, reader)).toEqual({ id, usual: false });
       expect(setNotch(pulled, id, reader)).toEqual(next);
       expect(setNotchWidth(next, 'middle', next.notch!.reach[1])).toBe(next);
+    }
+  });
+
+  it.each([
+    ['a swallow', swallow],
+    ['a fish', fish],
+  ])('stays on %s that gets wings, and the board builds', (_, board) => {
+    for (const id of ['one', 'two'] as const) {
+      const winged = chooseWings(board, id, reader);
+      expect(winged).not.toBe(board);
+      expect(winged.notch).toEqual(board.notch);
+      expect(readNotch(winged, reader)).toEqual({ id: 'rolled', usual: true });
+      const r = buildCurves(winged);
+      expect(r.ok, r.ok ? '' : r.message).toBe(true);
+      expect(chooseWings(winged, 'none', reader).notch).toEqual(board.notch);
     }
   });
 

@@ -20,6 +20,14 @@ const WHOLE = [
 
 /** Files the older editor uses too. Before one is added here: who wrote it, and was it taken from BoardCAD? */
 const SHARED = [
+  'apps/web/src/is-tauri.ts',
+  'apps/web/src/slug.ts',
+  'apps/web/src/share-video/ShareVideoPanel.tsx',
+  'apps/web/src/share-video/reel-draw.ts',
+  'apps/web/src/share-video/reel-template.ts',
+  'apps/web/src/share-video/reel-video.ts',
+  'packages/render3d/src/reel-stage.tsx',
+  'packages/render3d/src/reel-surface.tsx',
   'apps/web/src/AnalysisLegend.tsx',
   'apps/web/src/LookMenu.tsx',
   'apps/web/src/PatchKey.tsx',

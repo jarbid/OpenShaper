@@ -9,7 +9,7 @@
  * (`t` seconds into the reel). Coordinates are always the real 1080×1920; the preview scales
  * the context instead.
  */
-import { REEL, REVEAL, reveal, rowReveal, type ReelSpecRow } from './reel-content';
+import { REEL, REVEAL, reveal, rowReveal, type ReelSpecRow } from './reel-template';
 
 const C = {
   bg: '#0A1424',

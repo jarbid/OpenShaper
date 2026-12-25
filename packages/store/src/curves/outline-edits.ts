@@ -23,6 +23,7 @@ import { APART, hold, type CurveReader } from './edits';
 import { findValue, FOUND } from './find';
 import { evenRail } from './rail-bends';
 import { keepCut } from './tail-edits';
+import { readWings, setWing } from './wing-edits';
 
 const withPoints = (board: CurvesBoard, points: readonly OutlinePoint[]): CurvesBoard => ({
   ...board,
@@ -67,16 +68,26 @@ function reachOf(outline: OutlineCurve, i: number, length: number) {
 
 /**
  * The board with point `i` of the outline at `[at, out]`, or as near as it may go. The two ends stay on the stringer: the
- * crotch of a notch slides along it.
+ * crotch of a notch slides along it. With `r`, a corner of a wing takes the whole wing along: along the board it is its
+ * place, and out it is its depth.
  */
 export function moveOutlinePoint(
   board: CurvesBoard,
   i: number,
   [at, out]: CurvePoint,
+  r?: CurveReader,
 ): CurvesBoard {
   const { points } = board.outline;
   const was = points[i];
   if (!was || !Number.isFinite(at) || !Number.isFinite(out)) return board;
+  const wings = r ? readWings(board) : [];
+  const k = wings.findIndex((w) => i === w.point || i === w.point + 1);
+  if (k >= 0) {
+    const wing = wings[k]!;
+    const deeper = i === wing.point ? was.out - out : out - was.out;
+    const to = { at: wing.at + (at - was.at) * board.length, depth: wing.depth + deeper };
+    return setWing(board, k, to, r!);
+  }
   const reach = reachOf(board.outline, i, board.length);
   const onStringer = i === 0 || i === points.length - 1;
   const to = { ...was, at: hold(at, reach.at), out: onStringer ? 0 : hold(out, reach.out) };

@@ -16,7 +16,7 @@ import type { BoardEnd } from '../rocker-numbers';
 import { BOTTOM_CHOICES, type BottomPresetId } from '../bottom-choices';
 import { DECK_CHOICES, type DeckPresetId } from '../deck-choices';
 import type { RailPresetId } from '../rail-choices';
-import { TAIL_CHOICES, type TailPresetId } from '../tail-choices';
+import { TAIL_CHOICES, type TailPresetId } from './tail-choices';
 import {
   addContour,
   contourName,
@@ -63,6 +63,8 @@ import {
   type SectionPart,
 } from './section-edits';
 import { setTail } from './tail-edits';
+import { chooseWings, setWing, type Wing } from './wing-edits';
+import { WING_CHOICES, type WingPresetId } from './wing-numbers';
 import { ROCKER_CHOICES, usualRocker, type RockerPresetId } from './rocker-list';
 import {
   addPoint,
@@ -126,6 +128,9 @@ export interface CurvesState extends HistoryFields<CurvesHistoryEntry> {
   chooseWidth(end: BoardEnd, id: WidthPresetId): void;
   /** One of the usual tails, decks, bottoms or rails. */
   chooseTail(id: TailPresetId): void;
+  chooseWings(id: WingPresetId): void;
+  /** Wing `i`'s place (cm from the tail), depth or roundness; the one nearest the tail is 0. */
+  setWing(i: number, to: Partial<Wing>): void;
   chooseDeck(id: DeckPresetId): void;
   chooseBottom(id: BottomPresetId): void;
   chooseRails(id: RailPresetId): void;
@@ -224,7 +229,7 @@ export function createCurvesStore(
       },
       addPoint: (at) => edit((b) => addPoint(b, at, reader), 'Add point'),
       removePoint: (i) => edit((b) => removePoint(b, i), 'Delete point'),
-      moveOutline: (i, to) => edit((b) => moveOutlinePoint(b, i, to), 'Move outline point'),
+      moveOutline: (i, to) => edit((b) => moveOutlinePoint(b, i, to, reader), 'Move outline point'),
       addOutlinePoint: (spot) => edit((b) => addOutlinePoint(b, spot), 'Add outline point'),
       removeOutlinePoint: (i) => edit((b) => removeOutlinePoint(b, i), 'Delete outline point'),
       setCorner: (i, radius) => edit((b) => setCorner(b, i, radius), 'Corner radius'),
@@ -244,6 +249,11 @@ export function createCurvesStore(
         const { label } = TAIL_CHOICES.find((c) => c.id === id)!;
         edit((b) => setTail(b, id, reader), `Tail: ${label}`);
       },
+      chooseWings: (id) => {
+        const { label } = WING_CHOICES.find((c) => c.id === id)!;
+        edit((b) => chooseWings(b, id, reader), `Wings: ${label}`);
+      },
+      setWing: (i, to) => edit((b) => setWing(b, i, to, reader), 'Change wing'),
       chooseDeck: (id) => {
         const { label } = DECK_CHOICES.find((c) => c.id === id)!;
         edit((b) => setDeck(b, id), `Deck: ${label}`);
