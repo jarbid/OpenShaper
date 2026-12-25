@@ -66,13 +66,19 @@ of its own. A program that keeps parts apart shows the file as an assembly of th
 
 ### Limits
 
-- **OpenCascade cannot offset or shell this solid**; FreeCAD is built on it. It gives up at once
-  (`BadNormalsOnGeometry`): at the four places where the deck's edge turns from the side of the board to its nose and
-  tail, and the same on the bottom, the two directions of the surface lie on one line, and it wants a normal from them.
-  The rail alone it refuses too (`C0Geometry`): its two halves, over and under the widest line, meet smoothly but at
-  different speeds. Neither shows in the shape, and only other surfaces would change it, not the way the file is written.
-  Its simpler way does give a solid 3 mm smaller, and calls it valid, but only by allowing gaps of 6 mm at the corners of
-  the tail and the nose. A cut and a section work. The older engine's solid cannot be offset or shelled there either.
+- **OpenCascade cannot offset or shell this solid**; FreeCAD is built on it. It gives up at once, for two reasons:
+  - At the four places where the deck's edge turns from the side of the board to its nose and tail, and the same on the
+    bottom, the two directions of the surface lie on one line, and it wants a normal from them
+    (`BadNormalsOnGeometry`). It does not show in the shape. Only other surfaces would change it, not the file.
+  - The rail's two halves, over and under the widest line, meet smoothly but at different speeds (`C0Geometry`). This one
+    the file could change: a rail face can be cut along its widest line with no fit. Cut there by hand, the rails of a
+    Mid length, a Shortboard and a Fish could be offset, 3 mm in and 1 mm out. It is not done, as the deck and the
+    bottom would still stop it.
+
+  What it would say after these two is not known. Its simpler way does give a solid 3 mm smaller, and calls it valid, but
+  only by allowing gaps of 5 to 6 mm at the corners of the tail and the nose, and on a round tail what it gives is of no
+  use at all. A cut and a section work. The older engine's solid cannot be offset or shelled there either.
+
 - **Not opened yet in Fusion 360, Rhino, SolidWorks or a CAM program.** The list under "What CI cannot prove" is the one to
   go through; number 4, offset and shell, is the one to watch.
 - No face has a side shrunk to a point, and none is a sliver. On the starting boards the smallest is a corner fillet of
