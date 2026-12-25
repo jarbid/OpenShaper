@@ -11,7 +11,8 @@ import {
   type CurvesStore,
   type RailNumber,
 } from '@openshaper/store/curves';
-import { cn } from '@openshaper/ui';
+import { Button, Checkbox, cn } from '@openshaper/ui';
+import { useState } from 'react';
 import { useStore } from 'zustand';
 import { FineTune } from '../components/fine-tune';
 import { NumField, type EditGroup } from '../components/num-field';
@@ -95,6 +96,39 @@ function Hardness({
   );
 }
 
+/** The rail copied off one board, to give to another place of it or to another board. */
+function CopyRail({ store, units, at }: { store: CurvesStore; units: LengthUnit; at: number }) {
+  const copied = useStore(store, (s) => s.copied);
+  const [withEdges, setWithEdges] = useState(true);
+  const { copyRail, pasteRail, pasteWholeRail } = store.getState();
+  return (
+    <section aria-label="Copy a rail" className="flex flex-col items-start gap-1.5">
+      <Button size="sm" variant="secondary" onClick={() => copyRail(at)}>
+        Copy this rail
+      </Button>
+      {copied && (
+        <>
+          <p className="text-xs text-muted-foreground" data-testid="rail-copied">
+            Rail of {copied.from}, {fmtLen(copied.x, units)} from the tail
+          </p>
+          <div className="flex flex-wrap gap-1.5">
+            <Button size="sm" variant="secondary" onClick={() => pasteRail(at)}>
+              Paste it here
+            </Button>
+            <Button size="sm" variant="secondary" onClick={() => pasteWholeRail(withEdges)}>
+              Paste the whole rail
+            </Button>
+          </div>
+          <label className="flex items-center gap-2 text-sm pointer-coarse:min-h-11">
+            <Checkbox checked={withEdges} onChange={(e) => setWithEdges(e.target.checked)} />
+            with its hard edges
+          </label>
+        </>
+      )}
+    </section>
+  );
+}
+
 export function RailsPanel({
   store,
   view,
@@ -141,6 +175,7 @@ export function RailsPanel({
         none="Rails of your own."
         onChoose={chooseRails}
       />
+      <CopyRail store={store} units={units} at={at} />
       <Hardness hard={hard} edit={edit} onSet={setEdgeHard} />
       {hard > 0 && (
         <>
