@@ -15,7 +15,6 @@ import {
   curveEvalInto,
   makeCurve,
   makeSurface,
-  normalizeDomain,
   prepareInterpolation,
   refineKnots,
   surfaceEvalGridInto,
@@ -67,7 +66,7 @@ export interface PlanRow {
 }
 
 /** One edge at each end of a direction, its controls on the net's own knots. */
-type Edges = readonly [Float64Array, Float64Array];
+export type Edges = readonly [Float64Array, Float64Array];
 
 /**
  * The plan between two sides (w = 0 and 1) and two ends (the first u and the last). A row runs evenly from side to
@@ -311,70 +310,27 @@ export function controlsOf(c: NurbsCurve<3>): Float64Array {
   return out;
 }
 
-/**
- * An end that goes over the stringer as one curve on w in [0, 1]: from the plus side to the stringer and on to its
- * mirror. `half` is a piece of the ring's edge, from the stringer out. The ring is level (x, z) and straight (y) at the
- * stringer, so the two halves meet there in one knot with continuous curvature.
- */
-export function overStringer(half: ClampedCurve<3>): ClampedCurve<3> {
-  const c = normalizeDomain(half);
-  const p = controlsOf(c);
-  const k = breaksOf(c.basis);
-  const n = c.basis.count;
-  const out = Array.from({ length: n - 2 }, (_, i) => [...p.subarray(3 * (i + 2), 3 * (i + 3))]);
-  // the control on the stringer: the first piece's, read between its first knot and that knot's mirror
-  const r = k[1]! / (k[2] ?? k[1]!);
-  const on = (a: number): number => p[3 + a]! - r * (p[6 + a]! - p[3 + a]!);
-  const inner = k.slice(1, -1);
-  return makeCurve({
-    dim: 3,
-    basis: clampedBasis(3, [
-      ...[0, 0, 0, 0],
-      ...[...inner].reverse().map((q) => 0.5 * (1 - q)),
-      0.5,
-      ...inner.map((q) => 0.5 * (1 + q)),
-      ...[1, 1, 1, 1],
-    ]),
-    points: [
-      ...[...out].reverse(),
-      [on(0), 0, on(2)],
-      ...out.map(([x, y, z]) => [x!, -y!, z!]),
-    ].flat(),
-  });
+/** These knots in order, without those that one before them is one with. */
+export function together(knots: readonly number[]): number[] {
+  const all: number[] = [];
+  for (const k of knots) if (sameKnot(all, k) === undefined) all.push(k);
+  return all.sort((a, b) => a - b);
 }
 
-/**
- * The knots across, 0 and 1 included: both ends' own, then the added ones where none is there already. `even`: the
- * second half is to be the mirror of the first.
- */
-export function acrossKnots(
-  ends: readonly ClampedCurve<3>[],
-  added: readonly number[],
-  even: boolean,
-): number[] {
-  const to = even ? 0.5 : 1;
-  const half = [0, to];
-  for (const w of [...ends.flatMap((c) => breaksOf(c.basis)), ...added])
-    if (w < to && sameKnot(half, w) === undefined) half.push(w);
-  half.sort((a, b) => a - b);
-  if (!even) return half;
-  return [
-    ...half,
-    ...half
-      .slice(0, -1)
-      .reverse()
-      .map((w) => 1 - w),
-  ];
+/** Knots across that are their own mirror: those up to the stringer, and again past it. */
+export function evenly(ws: readonly number[]): number[] {
+  const half = ws.filter((w) => w < 0.5);
+  return [...half, 0.5, ...[...half].reverse().map((w) => 1 - w)];
 }
 
-/** An end's controls on the knots `ws`, its own among them to rounding. */
-export function onKnots(c: ClampedCurve<3>, ws: readonly number[]): Float64Array {
+/** A curve's controls on the knots `ks`, its own among them to rounding. */
+export function onKnots(c: ClampedCurve<3>, ks: readonly number[]): Float64Array {
   const nearest = (k: number): number =>
-    ws.reduce((m, w) => (Math.abs(w - k) < Math.abs(m - k) ? w : m));
+    ks.reduce((m, q) => (Math.abs(q - k) < Math.abs(m - k) ? q : m));
   const knots = Array.from(c.basis.knots, nearest);
   const own = new Set(knots);
   const same = makeCurve({ dim: 3, basis: clampedBasis(3, knots), points: controlsOf(c) });
-  const more = ws.filter((w) => !own.has(w));
+  const more = ks.filter((q) => !own.has(q));
   return controlsOf(more.length > 0 ? refineKnots(same, more) : same);
 }
 

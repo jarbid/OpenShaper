@@ -35,17 +35,18 @@ import { breaksOf, ease, turnsOf } from './curve';
 import type { HeightAt } from './heights';
 import { addedOf, halve, sameKnot, spansOf } from './knots';
 import {
-  acrossKnots,
   controlsOf,
   mean,
   offOf,
+  evenly,
   onKnots,
-  overStringer,
   riseOn,
   spanAt,
   splinesOn,
   surfaceBetween,
+  together,
 } from './patch';
+import { endOf } from './panel';
 import type { Edge, PlanRow, Rise } from './patch';
 import { atLeast, placeOf, Refused } from './refuse';
 import { rootOf } from './root';
@@ -310,8 +311,10 @@ export function planStrips(
     };
   };
   const over = (cut: Cut): End => onCut(cut, cut.at[0]!, 1 - cut.at[0]!);
-  const overTail = (exit: number): End =>
-    endOn(overStringer(reverseCurve(subCurve(foot, exit, 1))), onRing(exit, 2 - exit));
+  const overTail = (exit: number): End => {
+    const half = reverseCurve(subCurve(foot, exit, 1));
+    return endOn(endOf([half, half], [1, 1]).edge, onRing(exit, 2 - exit));
+  };
 
   return {
     front,
@@ -343,6 +346,16 @@ export function planStrips(
       }),
     ],
   };
+}
+
+/** A strip's knots across: those of its two ends, and the added ones. `even`: its second half is the mirror of its first. */
+function knotsAcross(
+  ends: Planned['ends'],
+  added: readonly number[],
+  even: boolean,
+): readonly number[] {
+  const all = together([0, 1, ...ends.flatMap((q) => breaksOf(q.curve.basis)), ...added]);
+  return even ? evenly(all) : all;
 }
 
 /** The strips on these knots. */
@@ -387,11 +400,7 @@ export function stripsOn(plan: StripPlan, { along, across }: StripKnots): Strip[
   };
 
   return strips.map(({ face, height, ends }, i) => {
-    const ws = acrossKnots(
-      ends.map((q) => q.curve),
-      across[i] ?? [],
-      i === 0,
-    );
+    const ws = knotsAcross(ends, across[i] ?? [], i === 0);
     const [first, end] = ends.map(({ curve, rise }) => ({ points: onKnots(curve, ws), rise })) as [
       Edge,
       Edge,
@@ -466,13 +475,7 @@ export function chooseStrips(plan: StripPlan): {
   const last = plan.strips.length - 1;
   let rows = spansOf(breaksOf(plan.side.basis));
   let columns = plan.strips.map(({ ends }, i) =>
-    spansOf(
-      acrossKnots(
-        ends.map((q) => q.curve),
-        [],
-        i === 0,
-      ).filter((w) => i > 0 || w <= 0.5),
-    ),
+    spansOf(knotsAcross(ends, [], i === 0).filter((w) => i > 0 || w <= 0.5)),
   );
   const stuck = (x: number): Refused =>
     new Refused(

@@ -5,11 +5,24 @@ import type { NurbsSurface } from '@openshaper/geom';
 import { CLEAN_BUDGET } from './budget';
 import type { PanelOnRing } from './finish';
 
-/** Where the ring's s lands on a fill's edge: (u, w) on the plus side (w <= 1/2). */
-export function footOf(F: Pick<PanelOnRing, 'sN' | 'sT'>, s: number): readonly [number, number] {
-  if (s < F.sN) return [F.sN, (1 - s / F.sN) / 2];
-  if (s > F.sT) return [F.sT, (s - F.sT) / (2 * (1 - F.sT))];
-  return [s, 0];
+/**
+ * Where the ring's s lands on a panel's edge: (u, w), with w from 0 on the left side to 1 on the right one. On equal sides
+ * the right's ring is the left's, and the stringer is in the middle.
+ */
+export function footOf(
+  F: Pick<PanelOnRing, 'sN' | 'sT' | 'right'>,
+  s: number,
+  right = false,
+): readonly [number, number] {
+  const { sN, sT } = (right && F.right) || F;
+  const [nose, tail] = F.right?.stringer ?? [0.5, 0.5];
+  /** `share` of the way from this side's corner to the stringer. */
+  const across = (stringer: number, share: number): number =>
+    right ? 1 - (1 - stringer) * share : stringer * share;
+  if (s < sN) return [F.sN, across(nose, 1 - s / sN)];
+  if (s > sT) return [F.sT, across(tail, (s - sT) / (1 - sT))];
+  const u = right && F.right ? F.sN + ((s - sN) / (sT - sN)) * (F.sT - F.sN) : s;
+  return [u, right ? 1 : 0];
 }
 
 /** Samples per span of the ring's knots at which a seam's angle is read: between the collocation points as well as on them. */
@@ -20,7 +33,7 @@ export interface SeamSample {
   readonly s: number;
   /** The angle between the panel's tangent plane and the ring's. */
   readonly degrees: number;
-  /** Where, board cm (the plus side). */
+  /** Where, board cm. */
   readonly x: number;
   readonly y: number;
   readonly z: number;
@@ -49,12 +62,13 @@ function degreesBetween(a: Float64Array, b: Float64Array): number {
   return (Math.asin(Math.min(1, cross)) * 180) / Math.PI;
 }
 
-/** `F`'s angle to the ring along its foot, over s in [from, 1], outside `cornerZone` of its corners. */
-export function seamSamples(band: NurbsSurface, F: PanelOnRing, from = 0): SeamSample[] {
+/** `F`'s angle to a side's ring along its foot, outside `cornerZone` of its corners. */
+export function seamSamples(band: NurbsSurface, F: PanelOnRing, right = false): SeamSample[] {
   const sc = createScratch({ maxDegree: 3, maxDerivs: 1 });
   const a = new Float64Array(9);
   const b = new Float64Array(9);
-  const corners = [F.sN, F.sT].map((s) => {
+  const { sN, sT } = (right && F.right) || F;
+  const corners = [sN, sT].map((s) => {
     surfaceEvalInto(band, s, F.vFoot, 0, a, 0, sc);
     return [a[0]!, a[1]!] as const;
   });
@@ -63,12 +77,13 @@ export function seamSamples(band: NurbsSurface, F: PanelOnRing, from = 0): SeamS
   for (let k = 0; k + 1 < knots.length; k++) {
     for (let q = 0; q < SEAM_SAMPLES; q++) {
       const s = knots[k]! + ((knots[k + 1]! - knots[k]!) * (q + 0.5)) / SEAM_SAMPLES;
-      if (s < from) continue;
       surfaceEvalInto(band, s, F.vFoot, 1, a, 0, sc);
-      const [x, y, z] = [a[0]!, a[1]!, a[2]!];
-      if (corners.some((c) => Math.hypot(x - c[0], y - c[1]) < CLEAN_BUDGET.cornerZone)) continue;
-      surfaceEvalInto(F.surface, ...footOf(F, s), 1, b, 0, sc);
-      out.push({ s, degrees: degreesBetween(a, b), x, y, z });
+      if (corners.some((c) => Math.hypot(a[0]! - c[0], a[1]! - c[1]) < CLEAN_BUDGET.cornerZone))
+        continue;
+      // a ring's y points out from the stringer, on the right as well
+      if (right) for (const y of [1, 4, 7]) a[y] = -a[y]!;
+      surfaceEvalInto(F.surface, ...footOf(F, s, right), 1, b, 0, sc);
+      out.push({ s, degrees: degreesBetween(a, b), x: a[0]!, y: a[1]!, z: a[2]! });
     }
   }
   return out;
