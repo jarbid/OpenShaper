@@ -209,8 +209,9 @@ describe.each(STARTERS.map((s) => [s.name, s.board] as const))(
     it('starts straight, with a point on the way, and the board is as long as it was', () => {
       expect(readTail(own, reader)).toEqual({ id: 'own', usual: true });
       expect(own.length).toBe(starter.length);
-      const swallow = setTail(starter, 'swallow', reader).outline.points;
-      expect([points[0], ...points.slice(2)]).toEqual(swallow);
+      const [bottom, ...swallow] = setTail(starter, 'swallow', reader).outline.points;
+      expect(points[0]).toEqual({ ...bottom, corner: 2 });
+      expect(points.slice(2)).toEqual(swallow);
       expect(points[1]!.at).toBeCloseTo(points[0]!.at / 2, 12);
       expect(own.notch).toEqual(setTail(starter, 'swallow', reader).notch);
       const built = buildCurves(own);
@@ -219,9 +220,10 @@ describe.each(STARTERS.map((s) => [s.name, s.board] as const))(
 
     it('stays as it was drawn when it is chosen again, and any other tail takes its place', () => {
       const [, way] = points;
-      const to = [way!.at * 1.15, way!.out * 1.1] as const;
-      const drawn = moveOutlinePoint(own, 1, to, reader);
+      const drawn = moveOutlinePoint(own, 1, [way!.at * 1.15, way!.out * 1.1], reader);
       expect(drawn).not.toBe(own);
+      const built = buildCurves(drawn);
+      expect(built.ok ? null : built.message).toBeNull();
       expect(readTail(drawn, reader).id).toBe('own');
       expect(setTail(drawn, 'own', reader)).toBe(drawn);
       expect(readTail(setTail(drawn, 'fish', reader), reader)).toEqual({ id: 'fish', usual: true });

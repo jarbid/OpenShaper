@@ -40,7 +40,9 @@ tails.
 
 Both moons are a round scoop with a point on the way bulging past the straight line: 3 % of the length deep (half moon)
 and 2.2 % (crescent), ours. _Your own cut_ starts as a swallow's straight cut with a point on the way, and its points are
-pulled to any other shape. Its tips stay at the end of the board: a tip that ran along the outline would change the
+pulled to any other shape. Its bottom is rounded to 2 cm, for a corner needs an arc: with a swallow's 3 mm most pulls
+toward the nose were refused, with 2 cm few are (three starting boards, 35 places each: 17, 19 and 13 refused before, 5, 4
+and 6 now). Its tips stay at the end of the board: a tip that ran along the outline would change the
 length a shaper has typed. All three have a swallow's edge on the cut (`notch-numbers.ts`).
 
 ## Not built

@@ -28,6 +28,7 @@ import {
   HALF_MOON_DEEP,
   MOON,
   MOON_CHEEK,
+  OWN_CROTCH_RADIUS,
   PIN_BLUNT,
   ROUNDED_PIN,
   SAME_BLOCK,
@@ -228,7 +229,7 @@ function tailOn(f: Foot, id: TailPresetId, length: number): Tail | null {
     case 'own':
       // a swallow's straight cut with a point on the way, to pull it out of shape by
       return cut(
-        { at: SWALLOW_DEPTH, out: 0, corner: CROTCH_RADIUS },
+        { at: SWALLOW_DEPTH, out: 0, corner: OWN_CROTCH_RADIUS },
         { at: SWALLOW_DEPTH / 2, out: out / 2 },
         { at: 0, out, corner: TIP_RADIUS },
       );
