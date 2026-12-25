@@ -297,7 +297,7 @@ the two authoring routes share one code path.
 
 ## Importing Shape3D cut layers as a native tail
 
-`Sample board imports/carlos/Go_fish.s3dx` has the fish notch as `Calque_0`, `TypeCalque` 4.
+A real Shape3D fish has its notch as `Calque_0`, `TypeCalque` 4.
 Its `OtlExt` plan region is a 2-point cubic from (0, 14.85) to (10.795, 0) — in board
 coordinates with the tail at x = 0, that **is** our inner wall: tip at x = 0, half-width
 14.85 cm; notch bottom at x = 10.795, y = 0. So the conversion is step 2 of the authoring
