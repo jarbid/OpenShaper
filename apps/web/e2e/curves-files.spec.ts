@@ -58,6 +58,8 @@ test.describe('the files of the new engine', () => {
   test('saves a file, and opens it again as the same board', async ({ page }) => {
     const errors = trackErrors(page);
     await noPickers(page);
+    // listened for from the start: armed at the moment of a key press, the browser's chooser can be missed
+    page.on('filechooser', () => {});
     await open(page);
     await setLength(page, '2000');
     const mark = page.getByRole('img', { name: /Changed since/ });
