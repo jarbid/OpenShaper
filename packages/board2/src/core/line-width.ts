@@ -101,13 +101,20 @@ export function lineWidthOf(rails: readonly ClampedCurve<2>[]): LineWidth {
   };
 }
 
-/** The line width of two different sides: the mean of the two, so that both have the one deck and the one bottom. */
-export function meanWidth(left: LineWidth, right: LineWidth): LineWidth {
+/**
+ * The line width of two different sides. Where they are nearly as wide it is their mean. Where one has come to its end
+ * and the other has not, as a round tail beside half a fish, it is nearly the wider one's: the lines of the deck run down
+ * past the line width, and by the mean the tip of the fish would lie where they have met the bottom.
+ */
+export function widthOfTwo(left: LineWidth, right: LineWidth): LineWidth {
+  const { power } = CURVES.sides;
   const d = new Float64Array(2);
   return (x, out) => {
     left(x, out);
     right(x, d);
-    out[0] = 0.5 * (out[0]! + d[0]!);
-    out[1] = 0.5 * (out[1]! + d[1]!);
+    const [a, da, b, db] = [out[0]!, out[1]!, d[0]!, d[1]!];
+    const w = (0.5 * (a ** power + b ** power)) ** (1 / power);
+    out[0] = w;
+    out[1] = 0.5 * ((a / w) ** (power - 1) * da + (b / w) ** (power - 1) * db);
   };
 }

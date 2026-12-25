@@ -285,6 +285,12 @@ export const CURVES = {
    * slope grows by up to `grade` per cm, `opens` cm on from the tip, and where the cut is deepest it takes this `share`.
    */
   notch: { goes: 4, tuck: 0.05, opens: 8, grade: 0.6, share: 1 },
+  /**
+   * Two different sides (core-two-sides.md, 3.2 and 3.3). Their line widths are joined as
+   * `((left^power + right^power) / 2)^(1/power)`. The rail goes over from the one's to the other's in the last `over` cm
+   * before the stringer and the first beyond it, along the outline.
+   */
+  sides: { power: 8, over: 10 },
 } as const;
 
 /** How near the new engine's surface keeps to the exact shape of 2.1, square to itself (core-design.md, 3.1). */

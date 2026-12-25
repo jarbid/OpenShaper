@@ -4,7 +4,7 @@ import type { ClampedCurve } from '@openshaper/geom';
 import { clampedBasis } from '@openshaper/geom';
 import { describe, expect, it } from 'vitest';
 import { planThrough } from './curve';
-import { lineWidthOf, meanWidth } from './line-width';
+import { lineWidthOf, widthOfTwo } from './line-width';
 import { Refused } from './refuse';
 
 const ROUND = 1e-11;
@@ -124,16 +124,28 @@ describe('the line width', () => {
       expect(Math.abs((W(x + h)[0] - W(x - h)[0]) / (2 * h) - W(x)[1])).toBeLessThan(1e-7);
   });
 
-  it('is the mean of the two sides where they differ, with its slope', () => {
-    const [left, right] = [[line([180, 24], [0, 6])], [line([172, 20], [9, 20])]];
-    const both = meanWidth(lineWidthOf(left), lineWidthOf(right));
-    const d = new Float64Array(2);
-    for (const x of [-3, 20, 90, 180]) {
-      both(x, d);
-      [read(left)(x), read(right)(x)]
-        .reduce(([a, b], [p, q]) => [a + p / 2, b + q / 2], [0, 0])
-        .forEach((v, i) => expect(Math.abs(d[i]! - v)).toBeLessThanOrEqual(ROUND));
+  it('is that of either side where the two are equal, near their mean where they nearly are, and near the wider one', () => {
+    const of = (a: number, b: number): ((x: number) => [number, number]) => {
+      const both = widthOfTwo(
+        lineWidthOf([line([180, a], [0, a / 2])]),
+        lineWidthOf([line([180, b], [0, b / 2])]),
+      );
+      const d = new Float64Array(2);
+      return (x) => (both(x, d), [d[0]!, d[1]!]);
+    };
+    const one = read([line([180, 24], [0, 12])]);
+    for (const x of [-3, 40, 90, 180]) {
+      const [w, slope] = of(24, 24)(x);
+      expect(Math.abs(w - one(x)[0])).toBeLessThanOrEqual(ROUND);
+      expect(Math.abs(slope - one(x)[1])).toBeLessThanOrEqual(ROUND);
+      // to the second order it is the mean, and 7/2 of the square of half the difference more
+      expect(of(24 * 1.01, 24 * 0.99)(x)[0] / one(x)[0]).toBeCloseTo(1 + 3.5 * 0.01 ** 2, 6);
+      expect(of(24, 24 / 8)(x)[0] / one(x)[0]).toBeCloseTo(0.5 ** (1 / 8), 7);
     }
+    // its slope is its own
+    const [w, h] = [of(24, 15), 1e-3];
+    for (const x of [20, 90, 170])
+      expect(Math.abs(w(x)[1] - (w(x + h)[0] - w(x - h)[0]) / (2 * h))).toBeLessThan(1e-9);
   });
 
   it('refuses a rail that runs the wrong way', () => {
