@@ -38,7 +38,10 @@ export interface SeamReading {
 export interface PanelOnRing extends Pick<Heights, 'which' | 'surface' | 'sN' | 'sT' | 'vFoot'> {
   /** What is the right side's own on a board whose two sides differ: the corners' s on its own ring. */
   readonly right?: Pick<Heights, 'sN' | 'sT'> & {
-    /** Where the stringer lies on the nose's edge and on the tail's, from the left corner's 0 to the right one's 1. */
+    /**
+     * Where the two sides' rails meet on the nose's edge and on the tail's, from the left corner's 0 to the right one's 1.
+     * It is on the stringer if they cross it squarely, and beside it if they do so at a slant.
+     */
     readonly stringer: readonly [nose: number, tail: number];
   };
 }

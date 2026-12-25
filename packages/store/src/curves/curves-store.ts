@@ -56,6 +56,19 @@ import {
 } from './notch-edits';
 import { NOTCH_CHOICES, type NotchPresetId } from './notch-numbers';
 import { addRailPoint, moveRailPoint, removeRailPoint } from './rail-curve-edits';
+import {
+  CHANNEL_CHOICES,
+  moveChannelPoint,
+  setChannelCount,
+  setChannelFlat,
+  setChannelProfile,
+  setChannels,
+  setChannelWall,
+  type ChannelEnd,
+  type ChannelProfile,
+  type ChannelSide,
+} from './channel-edits';
+import type { ChannelPresetId } from './bottom-numbers';
 import { copyRail, pasteRailAt, pasteWholeRail, type CopiedRail } from './rail-copy';
 import {
   addEdge,
@@ -206,6 +219,14 @@ export interface CurvesState extends HistoryFields<CurvesHistoryEntry> {
   moveRailPoint(name: RailNumber, i: number, to: CurvePoint): void;
   addRailPoint(name: RailNumber, at: number): void;
   removeRailPoint(name: RailNumber, i: number): void;
+  /** A usual set of channels, or none. */
+  chooseChannels(id: ChannelPresetId): void;
+  /** The set that is contour `i`. */
+  setChannelCount(i: number, each: number): void;
+  moveChannelPoint(i: number, end: ChannelEnd, side: ChannelSide, out: number): void;
+  setChannelProfile(i: number, profile: ChannelProfile): void;
+  setChannelWall(i: number, wall: number): void;
+  setChannelFlat(i: number, cm: number): void;
   beginEdit(): void;
   endEdit(): void;
   undo(): void;
@@ -364,6 +385,20 @@ export function createCurvesStore(
       moveRailPoint: (name, i, to) => edit((b) => moveRailPoint(b, name, i, to), 'Move rail point'),
       addRailPoint: (name, at) => edit((b) => addRailPoint(b, name, at, reader), 'Add rail point'),
       removeRailPoint: (name, i) => edit((b) => removeRailPoint(b, name, i), 'Delete rail point'),
+      chooseChannels: (id) => {
+        const { label } = CHANNEL_CHOICES.find((c) => c.id === id)!;
+        edit((b) => setChannels(b, id, reader), `Channels: ${label}`);
+      },
+      setChannelCount: (i, each) =>
+        edit((b) => setChannelCount(b, i, each, reader), 'Channels: how many'),
+      moveChannelPoint: (i, end, side, out) =>
+        edit((b) => moveChannelPoint(b, i, end, side, out, reader), 'Move channel line'),
+      setChannelProfile: (i, profile) =>
+        edit((b) => setChannelProfile(b, i, profile, reader), 'Channels: shape'),
+      setChannelWall: (i, wall) =>
+        edit((b) => setChannelWall(b, i, wall, reader), 'Channels: wall'),
+      setChannelFlat: (i, cm) =>
+        edit((b) => setChannelFlat(b, i, cm, reader), 'Channels: flat between'),
       beginEdit: () => {
         if (!get().editing) origin = get().board;
         history.beginEdit();

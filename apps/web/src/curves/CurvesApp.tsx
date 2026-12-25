@@ -62,6 +62,7 @@ import {
 } from './board-points';
 import { boardHandles, grabHandle } from './board-handles';
 import { createDesk } from './board-desk';
+import { ConversionPanel } from './ConversionPanel';
 import { PictureFine, PicturePanel } from './PicturePanel';
 import { createPictures } from './picture-store';
 import { Traced } from './Traced';
@@ -468,6 +469,8 @@ export function CurvesApp({ spawn = spawnCurvesWorker }: CurvesAppProps) {
   }, []);
   // a board that came by a link is only looked at, until it is kept
   const visiting = useSyncExternalStore(desk.subscribe, () => desk.view().visiting);
+  // what opening an older board did to it takes the place of the step's tools until that has been read
+  const conversion = useSyncExternalStore(desk.subscribe, () => desk.view().report);
   const viewOnly = useViewOnlyLayout() || visiting;
   const fileCommands = useRef<() => Command[]>(null);
   const exportCommands = useRef<() => Command[]>(null);
@@ -932,7 +935,19 @@ export function CurvesApp({ spawn = spawnCurvesWorker }: CurvesAppProps) {
           }
           bottom={drawing}
         />
-        {!viewOnly && (
+        {conversion && (
+          <ConversionPanel
+            report={conversion}
+            board={asOpened}
+            units={units}
+            onKeep={desk.keepConverted}
+            onClose={() => {
+              desk.closeConverted();
+              opened();
+            }}
+          />
+        )}
+        {!viewOnly && !conversion && (
           <aside aria-label="Board panels" className="flex min-h-0 w-72 shrink-0 flex-col">
             <ToolPanel title={EDITORS[step].title}>
               {step === 'deck' ? (

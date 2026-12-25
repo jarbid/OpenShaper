@@ -36,7 +36,8 @@ export interface SheetBoard {
   }[];
   /** Cuts across: half of each, `[y, z, …]`, with the height of the bottom on the stringer there. */
   readonly cuts: readonly {
-    readonly label: string;
+    /** Its name, where it is and how wide. */
+    readonly label: readonly string[];
     readonly base: number;
     readonly line: readonly number[];
   }[];

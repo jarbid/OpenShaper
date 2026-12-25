@@ -5,7 +5,11 @@
  * the worker (`../workers/nurbs-curves.ts`). This and what imports it are loaded only with the new screen.
  */
 import { alongBoard, rangeOf, readerOf } from '@openshaper/board2/core/curve';
+import { CURVES_LIMITS } from '@openshaper/board2/clean/budget';
+import { channelsOf, outAt } from '@openshaper/board2/core/channels';
 import { contoursOf, liftOf } from '@openshaper/board2/core/heights';
+import { lineWidthOf } from '@openshaper/board2/core/line-width';
+import { planOf } from '@openshaper/board2/core/outline';
 import { readOutline, type OutlineReader } from '@openshaper/board2/core/outline-reader';
 import type { CurvePoints, CurvesBoard, OutlineCurve, Side } from '@openshaper/board2/core';
 import type { CurveReader, ReadCurve } from '@openshaper/store/curves';
@@ -50,6 +54,19 @@ export function readContours(board: CurvesBoard): (x: number, g: number) => numb
   return (x, g) => (read(x, g, out), out[0]!);
 }
 
+/** The width that the lines of the bottom are shares of: read by the edits and the drawing, once for an outline each. */
+const widths = new WeakMap<OutlineCurve, { length: number; at: (x: number) => number }>();
+const lineWidth = (of: OutlineCurve, length: number): ((x: number) => number) => {
+  let kept = widths.get(of);
+  if (kept?.length !== length) {
+    const read = lineWidthOf(planOf(of, length).rails);
+    const out = new Float64Array(3);
+    kept = { length, at: (x) => (read(x, out), out[0]!) };
+    widths.set(of, kept);
+  }
+  return kept.at;
+};
+
 /** What the store's edits ask of the engine. */
 export const READER: CurveReader = {
   read: readCurve,
@@ -59,6 +76,14 @@ export const READER: CurveReader = {
   },
   lift: liftOf,
   outline,
+  width: (of, length) => lineWidth(of, length),
+  outAt,
+  channelLimits: CURVES_LIMITS.channels,
+  channels: (set, of, length) =>
+    channelsOf(
+      { contours: [set], length },
+      (x, out) => ((out[0] = lineWidth(of, length)(x)), out),
+    )!,
 };
 
 /** The lowest height of a stored curve, wherever along the board it is. */

@@ -26,8 +26,12 @@ describe('findNurbsCodeLeaks', () => {
     }
   });
 
-  it("lets the new engine's exporter carry the code", () => {
-    for (const file of ['nurbs-curves-export-x.js', 'nurbs-curves-export-worker-x.js'])
+  it("lets the new engine's exporter and the converter of older boards carry the code", () => {
+    for (const file of [
+      'nurbs-curves-export-x.js',
+      'nurbs-curves-export-worker-x.js',
+      'old-boards-worker-x.js',
+    ])
       expect(findNurbsCodeLeaks([{ file, text: NURBS_CODE_MARKERS[0] }])).toEqual([]);
   });
 

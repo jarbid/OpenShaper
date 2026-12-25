@@ -136,7 +136,7 @@ function cutPiece({ label, base, line }: SheetBoard['cuts'][number]): Piece {
   p.line(line, 'cut');
   p.line([0, low - 0.4, 0, high + 0.4], 'stringer');
   p.line([0, base, wide, base], 'help');
-  p.text(0.2, high + 0.6, label, 9);
+  p.text(0.2, high + 0.6, label.join(' - '), 9);
   return { width: Math.max(wide + 2 * x0, 16), height: high - low + 1.9, ops: p.ops };
 }
 

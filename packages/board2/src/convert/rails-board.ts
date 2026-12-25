@@ -69,7 +69,7 @@ function leftOutOf({ symmetry, features }: RailsBoard): string[] {
   );
   return [
     ...(channels > 0 ? [`${channels} channels`] : []),
-    ...(symmetry === 'mirror' ? [] : ['the shape of the right side, which was its own']),
+    ...(symmetry === 'mirror' ? [] : ['the right side’s own shape']),
   ];
 }
 

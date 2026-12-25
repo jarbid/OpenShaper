@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
+import { crossSection, knot, splineFromKnots, vec2 } from '@openshaper/kernel';
 import { expect, it } from 'vitest';
 import { readKernel } from '../classic/old-board';
 import { CONVERSION_BUDGET } from '../clean/budget';
@@ -37,6 +38,56 @@ it('takes the concave and the tail edge that were drawn into a BoardCAD file out
   expect(report.points).toBeLessThan(36);
 });
 
+it('takes a line that was drawn between bottom and rail for a hard edge', () => {
+  const golden = GOLDENS[0]!.load();
+  const line = made(
+    readKernel({
+      ...golden,
+      crossSections: golden.crossSections.map(({ position, spline }) =>
+        crossSection(
+          position,
+          splineFromKnots(
+            spline.knots.map((k, i) => {
+              const out = k.tangentToNext;
+              // there the bottom ends level
+              return i === 1 ? { ...k, tangentToNext: vec2(out.x, out.y + (out.x - k.end.x) / 2) } : k; // prettier-ignore
+            }),
+          ),
+        ),
+      ),
+    }),
+  );
+  const [along, tail] = line.board.edges;
+  expect(tail).toMatchObject({ seam: 'bottom', hard: 1 });
+  expect(along).toMatchObject({ seam: 'bottom' });
+  expect(along!.hard).toBeGreaterThan(0.1);
+  expect(along!.places[1]).toBeLessThan(0.2);
+  expect(along!.places[2]).toBeGreaterThan(0.8);
+});
+
+it('opens what other programs write: a point twice, a tail a hair beside the stringer, a section with no width', () => {
+  const golden = GOLDENS[0]!.load();
+  const beside = vec2(0, 1e-6);
+  const [, ...sections] = golden.crossSections;
+  const flat = [0, 0.6].map((y) => vec2(0, y)).map((p) => knot(p, p, p, false, false));
+  const { board, report } = made(
+    readKernel({
+      ...golden,
+      outline: splineFromKnots([
+        knot(beside, beside, beside, false, false),
+        ...golden.outline.knots.map((k, i) => (i === 0 ? { ...k, end: beside } : k)),
+      ]),
+      crossSections: [
+        golden.crossSections[0]!,
+        crossSection(0.1, splineFromKnots(flat)),
+        ...sections,
+      ],
+    }),
+  );
+  expect(board.outline.points[0]).toEqual({ at: 0, out: 0 });
+  expect(report.flagged).toEqual([]);
+});
+
 it('keeps the notch of a swallow tail, and says how far a cut that was square is off with a rail', () => {
   const r = convert(readKernel(classicNotched(GOLDENS[0]!.load(), swallowBoard())));
   if (!r.ok) throw new Error(r.message);
@@ -53,7 +104,7 @@ it('keeps the notch of a swallow tail, and says how far a cut that was square is
 
 it('converts the left side of a board with two sides, and says what it left out', () => {
   const { report } = made(readRails(studyBoard('asymmetric')));
-  expect(report.leftOut).toEqual(['4 channels', 'the shape of the right side, which was its own']);
+  expect(report.leftOut).toEqual(['4 channels', 'the right side’s own shape']);
 });
 
 it("keeps the older editor's edge, records and fins, and the edge follows the fins if it did", () => {
