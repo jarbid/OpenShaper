@@ -3,10 +3,16 @@
  * The handles of a step on the board in 3D: the places its drawing lets a hand pull, on the lines of the board that is on
  * screen. The dots go along lines read off its triangles, and a pull is the drawing's own edit.
  */
-import type { CurvesBoard } from '@openshaper/board2/core';
+import type { CurvesBoard, HardEdge } from '@openshaper/board2/core';
 import type { BoardSurface } from '@openshaper/render3d/looks';
 import type { Outward, Pull, SurfaceHandle } from '@openshaper/render3d/surface-view';
-import { contoursIn, edgeOr, tailEdge, type CurvesStore } from '@openshaper/store/curves';
+import {
+  contoursIn,
+  edgeOr,
+  moreEdges,
+  tailEdge,
+  type CurvesStore,
+} from '@openshaper/store/curves';
 import { INK } from './paper';
 import { slideCut, tapeOf, type CutPart } from './section-view';
 import type { CutView } from './use-curves-surface';
@@ -32,14 +38,18 @@ export function stringerOf({ mesh }: BoardSurface, face: 1 | -1): Float32Array {
 }
 
 /**
- * The line where the bottom meets the rail on one side, 1 the left one, tail to nose: the tuck's band edge of the seams.
- * That runs from the nose and on round the tail's end or into a notch; the line stops where it turns.
+ * The line where the deck or the bottom meets the rail on one side, 1 the left one, tail to nose: that band edge of the
+ * seams. It runs from the nose and on round the tail's end or into a notch; the line stops where it turns.
  */
-export function edgeLineOf({ seams }: BoardSurface, side: 1 | -1): Float32Array {
+export function edgeLineOf(
+  { seams }: BoardSurface,
+  side: 1 | -1,
+  seam: HardEdge['seam'] = 'bottom',
+): Float32Array {
   if (!seams) return new Float32Array(0);
   // segments of two places each: the deck's edge then the tuck's, and of each the left side then the right
   const each = seams.bandEdges / 4;
-  const first = 2 * each + (side === 1 ? 0 : each);
+  const first = (seam === 'deck' ? 0 : 2 * each) + (side === 1 ? 0 : each);
   const at = (segment: number, end: 0 | 1): [number, number, number] => {
     const i = 6 * segment + 3 * end;
     return [seams.positions[i]!, seams.positions[i + 1]!, seams.positions[i + 2]!];
@@ -61,6 +71,8 @@ export function boardHandles(
   part: CutPart,
   /** The chosen contour of the bottom, by its number in the board's list. */
   contour: number,
+  /** The chosen one of the more hard lines, by its number among them. */
+  chosenLine = 0,
 ): SurfaceHandle[] {
   const { length } = board;
   const handles: SurfaceHandle[] = [];
@@ -81,6 +93,17 @@ export function boardHandles(
       const line = edgeLineOf(surface, side);
       dot('edge-fade', fade, line, DOWN);
       dot('edge-end', end, line, DOWN);
+    }
+  }
+  const more = part === 'rail' ? moreEdges(board)[chosenLine] : undefined;
+  if (more) {
+    const [start, full, fade, end] = more.places;
+    const face = more.seam === 'deck' ? UP : DOWN;
+    for (const side of [1, -1] as const) {
+      if (more.side && side !== (more.side === 'left' ? 1 : -1)) continue;
+      const line = edgeLineOf(surface, side, more.seam);
+      dot('line-tail', full === 0 ? 0 : start, line, face);
+      dot('line-nose', fade === 1 ? 1 : end, line, face);
     }
   }
   const c = part === 'bottom' ? contoursIn(board)[contour] : undefined;
@@ -116,6 +139,7 @@ export function grabHandle(
   part: CutPart,
   contour: number,
   onCut: (at: number) => void,
+  chosenLine = 0,
 ): Pull {
   if (id === 'cut') {
     const { board } = store.getState();
@@ -125,10 +149,12 @@ export function grabHandle(
   s.beginEdit();
   // what the pull does is settled here: one pulled back in from an end does not turn into another under the hand
   const move: Pull['move'] =
-    id === 'edge-fade' || id === 'edge-end'
-      ? (x) => s.moveEdge(id === 'edge-fade' ? 'fade' : 'end', x)
-      : id === 'tail' || id === 'nose'
-        ? (x) => s.moveContourEnd(contour, id, x)
-        : (x) => s.moveContour(contour, id as 'start' | 'full' | 'fade' | 'end', x);
+    id === 'line-tail' || id === 'line-nose'
+      ? (x) => s.pullMoreEdge(chosenLine, id === 'line-tail' ? 'tail' : 'nose', x)
+      : id === 'edge-fade' || id === 'edge-end'
+        ? (x) => s.moveEdge(id === 'edge-fade' ? 'fade' : 'end', x)
+        : id === 'tail' || id === 'nose'
+          ? (x) => s.moveContourEnd(contour, id, x)
+          : (x) => s.moveContour(contour, id as 'start' | 'full' | 'fade' | 'end', x);
   return { move, release: () => store.getState().editing && store.getState().endEdit() };
 }
