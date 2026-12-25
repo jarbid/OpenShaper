@@ -1,6 +1,12 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { expect, type ConsoleMessage, type Locator, type Page } from '@playwright/test';
+import {
+  expect,
+  type ConsoleMessage,
+  type FileChooser,
+  type Locator,
+  type Page,
+} from '@playwright/test';
 import { editorReady } from './helpers';
 
 /**
@@ -29,6 +35,17 @@ export function trackErrors(page: Page): string[] {
   });
   page.on('pageerror', (err) => errors.push(err.message));
   return errors;
+}
+
+/**
+ * The file chooser that `act` opens. The page answers a question first: on a busy machine a key overtakes the request
+ * to listen for a chooser, which then opens with nobody listening.
+ */
+export async function chooserOf(page: Page, act: () => Promise<unknown>): Promise<FileChooser> {
+  const chooser = page.waitForEvent('filechooser');
+  await page.evaluate(() => null);
+  await act();
+  return chooser;
 }
 
 export const menu = (page: Page, name: string) =>
