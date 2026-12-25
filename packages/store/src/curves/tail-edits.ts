@@ -7,13 +7,16 @@
  * its first choice reads the rail as the tail there was had bent it.
  */
 import type { CurvesBoard, OutlinePoint } from '@openshaper/board2/core';
-import type { TailPresetId } from '../tail-choices';
-import { TAIL_CHOICES } from '../tail-choices';
+import { TAIL_CHOICES, type TailPresetId } from './tail-choices';
 import type { CurveReader } from './edits';
 import { findPair, FOUND } from './find';
 import { FROM_END } from './outline-numbers';
 import { evenRail } from './rail-bends';
 import {
+  BAT_DEPTH,
+  BAT_NOTCH,
+  BAT_RADIUS,
+  BAT_RADIUS_SHARE,
   CROTCH_RADIUS,
   DIAMOND_POINT,
   FISH_CHEEK,
@@ -27,7 +30,7 @@ import {
   SWALLOW_DEPTH,
   TIP_RADIUS,
 } from './tail-numbers';
-import { readWings, setWings, withoutWings } from './wing-edits';
+import { railStart, readWings, setWings, withoutWings } from './wing-edits';
 
 /** A stored point this near the place a foot from the end, cm, gives way to one at it. */
 const CLEAR = 12;
@@ -194,6 +197,17 @@ function tailOn(f: Foot, id: TailPresetId, length: number): Tail | null {
         { at: 0, out, corner: TIP_RADIUS },
       );
     }
+    case 'bat':
+      // three points level with each other, and a shallow notch each side of the middle one
+      return cut(
+        { ...middle, corner: TIP_RADIUS },
+        {
+          at: BAT_DEPTH,
+          out: BAT_NOTCH * out,
+          corner: Math.min(BAT_RADIUS, BAT_RADIUS_SHARE * out),
+        },
+        { at: 0, out, corner: TIP_RADIUS },
+      );
     default:
       return closed(f, id, length);
   }
@@ -206,10 +220,12 @@ function withTail(board: CurvesBoard, id: TailPresetId, r: CurveReader): CurvesB
   const tail = foot && tailOn(foot, id, length);
   if (!foot || !tail) return null;
   const parts = railOn(outline);
+  // one piece of the cut up to each of its corners
+  const pieces = tail.points.filter((p, i) => i > 0 && p.corner !== undefined).length;
   return {
     ...board,
     outline: {
-      parts: tail.cut ? ['tail', ...parts] : parts,
+      parts: tail.cut ? [...Array<'tail'>(pieces).fill('tail'), ...parts] : parts,
       points: [...tail.points, { at: FROM_END / length, out: foot.out }, ...foot.ahead],
     },
   };
@@ -231,19 +247,21 @@ function kindOf(board: CurvesBoard, r: CurveReader): TailPresetId | null {
     };
     return far('rounded-pin') < far('round') ? 'rounded-pin' : 'round';
   }
-  const tip = points[tipOf(points)];
-  if (parts[0] !== 'tail' || parts[1] !== 'rail' || !tip) return null;
+  const tip = points[railStart(board)]!;
+  if (parts[0] === 'tail' && parts[1] === 'tail' && parts[2] === 'rail') {
+    const notch = points[1]!;
+    return notch.at > first.at && notch.at > tip.at ? 'bat' : null;
+  }
+  if (parts[0] !== 'tail' || parts[1] !== 'rail') return null;
   const deep = (first.at - tip.at) * length;
   if (Math.abs(deep) < STRAIGHT) return tip.corner! < SQUARE_BELOW ? 'square' : 'squash';
   if (deep < 0) return 'diamond';
   return deep < (SWALLOW_DEPTH * length + tip.out) / 2 ? 'swallow' : 'fish';
 }
 
-const tipOf = (points: readonly OutlinePoint[]): number =>
-  points.findIndex((p, i) => i > 0 && p.corner !== undefined);
 /** The stored points of a tail's cut edge, from the stringer to the corner the rail starts at. */
-const cutOf = ({ outline: { points, parts } }: CurvesBoard): readonly OutlinePoint[] =>
-  parts[0] === 'rail' ? points.slice(0, 1) : points.slice(0, 1 + tipOf(points));
+const cutOf = (board: CurvesBoard): readonly OutlinePoint[] =>
+  board.outline.points.slice(0, 1 + railStart(board));
 
 /** Whether two boards of one length have the same tail: its cut to `cut` cm, and how far out its rail is to `rail` cm. */
 function sameTail(a: CurvesBoard, b: CurvesBoard, r: CurveReader, cut: number, rail: number) {
@@ -292,8 +310,9 @@ export function setTail(winged: CurvesBoard, id: TailPresetId, r: CurveReader): 
  */
 export function keepCut(was: CurvesBoard, next: CurvesBoard): CurvesBoard {
   const { points, parts } = was.outline;
-  const i = tipOf(points);
-  if (next === was || parts[0] !== 'tail' || i < 0) return next;
+  const i = railStart(was);
+  // a fish's cut is one piece: the other cuts only stretch
+  if (next === was || parts[1] !== 'rail' || i === 0) return next;
   if (points[i]!.at !== 0 || !(points[i]!.out > 0)) return next;
   if (Math.abs(points[0]!.at * was.length - points[i]!.out) > SAME_CUT) return next;
   const by = next.outline.points[i]!.out / points[i]!.out;

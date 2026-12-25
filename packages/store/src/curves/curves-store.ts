@@ -16,7 +16,7 @@ import type { BoardEnd } from '../rocker-numbers';
 import { BOTTOM_CHOICES, type BottomPresetId } from '../bottom-choices';
 import { DECK_CHOICES, type DeckPresetId } from '../deck-choices';
 import type { RailPresetId } from '../rail-choices';
-import { TAIL_CHOICES, type TailPresetId } from '../tail-choices';
+import { TAIL_CHOICES, type TailPresetId } from './tail-choices';
 import {
   addContour,
   contourName,

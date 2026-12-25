@@ -46,6 +46,11 @@ test('wings: a usual pair, its numbers, a drag of its corner, and two pairs', as
   await expect(page.getByLabel('Rear wing depth')).toBeVisible();
   await expect(page.getByLabel('Front wing depth')).toBeVisible();
   await expect(page.getByTestId('curves-refusal')).toHaveText('');
+  // the bat tail, with the wings kept on it
+  await page.getByTestId('curves-tail-bat').click();
+  await expect(page.getByTestId('curves-tail-bat')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByTestId('curves-wings-two')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByTestId('curves-refusal')).toHaveText('');
   await page
     .getByRole('button', { name: 'Reject' })
     .click()

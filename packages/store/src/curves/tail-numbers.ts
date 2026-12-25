@@ -16,6 +16,16 @@ export const DIAMOND_POINT = 0.017;
 export const SWALLOW_DEPTH = 0.02;
 /** Where along a fish's cheek, as a share of the cut, it is halfway out: each cheek is one hollow curve. */
 export const FISH_CHEEK = 0.387;
+/**
+ * A bat tail's two notches: how deep, as a share of the board; how far out their bottoms are, as a share of the outer
+ * tips; and how round. Ours (docs/design/wings.md): no source gives numbers, and these are what the engine builds on
+ * every starting board.
+ */
+export const BAT_DEPTH = 0.012;
+export const BAT_NOTCH = 0.5;
+export const BAT_RADIUS = 4;
+/** On a narrow tail they are no rounder than this share of the half width between the tips. */
+export const BAT_RADIUS_SHARE = 0.4;
 /** A cut or a point this shallow is a tail straight across. */
 export const STRAIGHT = 0.5;
 

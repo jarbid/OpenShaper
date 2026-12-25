@@ -38,7 +38,7 @@ export interface FoundWing extends Wing {
 }
 
 /** Where the rail starts: the last point of the tail's cut, or the tail itself. */
-function railStart({ outline: { points, parts } }: CurvesBoard): number {
+export function railStart({ outline: { points, parts } }: CurvesBoard): number {
   let cuts = 0;
   while (parts[cuts] === 'tail') cuts++;
   if (cuts === 0) return 0;

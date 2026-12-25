@@ -61,7 +61,7 @@ export {
 } from './wing-edits';
 export { WING_CHOICES, WING_RANGE, type WingPresetId } from './wing-numbers';
 export { readTail, setTail, spoiltTails, type TailRead } from './tail-edits';
-export { TAIL_CHOICES, type TailPresetId } from '../tail-choices';
+export { TAIL_CHOICES, type TailPresetId } from './tail-choices';
 export { DECK_FALL, readDeck, setDeck, type DeckRead } from './deck-edits';
 export {
   finsOf,
