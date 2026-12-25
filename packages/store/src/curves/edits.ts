@@ -3,7 +3,13 @@
  * Edits of the board of curves (`CurvesBoard`), as pure functions: a board in, a board out, the same object where
  * nothing changes. What a curve is between its points is the engine's to say, so whoever edits hands its reader in.
  */
-import type { CurvePoint, CurvePoints, CurvesBoard, OutlineCurve } from '@openshaper/board2/core';
+import type {
+  CurvePoint,
+  CurvePoints,
+  CurvesBoard,
+  OutlineCurve,
+  Side,
+} from '@openshaper/board2/core';
 import type { OutlineReader } from '@openshaper/board2/core/outline-reader';
 import { findValue, FOUND } from './find';
 import { ROCKER_LEAST, ROCKER_SHARE, THICKNESS_RANGE, type BoardEnd } from '../rocker-numbers';
@@ -20,6 +26,8 @@ export interface CurveReader {
   readonly lift: (board: CurvesBoard) => (at: number) => number;
   /** The outline of a board of this length. */
   readonly outline: (outline: OutlineCurve, length: number) => OutlineReader;
+  /** The plain board whose both sides are this one. */
+  readonly sideOf: (board: CurvesBoard, side: Side) => CurvesBoard;
 }
 
 /** The least room a dragged point leaves its neighbours, cm. The engine needs far less; a finger does not. */

@@ -135,4 +135,5 @@ export {
   type ContourPlace,
   type ContourSize,
 } from './bottom-edits';
+export { type Sided, type SidedPart } from './side-edits';
 export { RESIZE_RANGE, resizeBoard, type Resize } from './resize-edits';

@@ -3,6 +3,7 @@
 import { alongBoard, rangeOf, readerOf } from '@openshaper/board2/core/curve';
 import { liftOf } from '@openshaper/board2/core/heights';
 import { readOutline } from '@openshaper/board2/core/outline-reader';
+import { sideOf } from '@openshaper/board2/core/sides';
 import type { CurveReader } from '../edits';
 
 export const reader: CurveReader = {
@@ -17,4 +18,5 @@ export const reader: CurveReader = {
   },
   lift: liftOf,
   outline: readOutline,
+  sideOf,
 };
