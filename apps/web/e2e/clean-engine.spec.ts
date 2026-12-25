@@ -24,8 +24,11 @@ import {
 const ready = (page: Page, engine: string) =>
   expect(badge(page)).toHaveAttribute('data-engine', engine, { timeout: 60_000 });
 
-/** How many colours there are in the board's own picture, with what is written over it hidden. */
-async function colours(page: Page): Promise<number> {
+/**
+ * The largest step in colour from one pixel to the next in the board's own picture, of 255, with what is written over
+ * it hidden. The studio's backdrop goes from shade to shade by one or two; a board has edges.
+ */
+async function sharpest(page: Page): Promise<number> {
   const box = await board3dBox(page);
   const over = await page.addStyleTag({
     content: '[data-testid=nurbs-layer],[data-testid=clean-empty]{visibility:hidden}',
@@ -43,10 +46,17 @@ async function colours(page: Page): Promise<number> {
     const bitmap = await createImageBitmap(
       await (await fetch(`data:image/png;base64,${data}`)).blob(),
     );
-    const c = new OffscreenCanvas(bitmap.width, bitmap.height).getContext('2d')!;
+    const { width, height } = bitmap;
+    const c = new OffscreenCanvas(width, height).getContext('2d')!;
     c.drawImage(bitmap, 0, 0);
-    return new Set(new Uint32Array(c.getImageData(0, 0, bitmap.width, bitmap.height).data.buffer))
-      .size;
+    const shades = c.getImageData(0, 0, width, height).data;
+    let most = 0;
+    for (let y = 1; y < height; y++)
+      for (let x = 1; x < width; x++)
+        for (let i = 4 * (y * width + x), end = i + 3; i < end; i++)
+          for (const beside of [i - 4, i - 4 * width])
+            most = Math.max(most, Math.abs(shades[i]! - shades[beside]!));
+    return most;
   }, png);
 }
 
@@ -105,11 +115,11 @@ test.describe('the new geometry engine’s preview', () => {
     await expect(list(page)).toBeVisible();
     await expect(page.getByTestId('clean-empty')).toContainText('asymmetric boards');
     await expect(badge(page)).toHaveAttribute('data-showing', 'none');
-    expect(await colours(page)).toBe(1); // the pane's background and nothing else
+    expect(await sharpest(page)).toBeLessThan(5); // the pane's backdrop and nothing else
 
     await page.getByRole('button', { name: 'Show it with the current engine' }).click();
     await ready(page, 'rails');
-    await expect.poll(() => colours(page)).toBeGreaterThan(1);
+    await expect.poll(() => sharpest(page)).toBeGreaterThan(20);
     expect(errors).toEqual([]);
   });
 
