@@ -35,7 +35,13 @@ export interface SeamReading {
 }
 
 /** The deck or the bottom on the ring: its surface, its corners' s on the ring, and the ring's v at its edge. */
-export type PanelOnRing = Pick<Heights, 'which' | 'surface' | 'sN' | 'sT' | 'vFoot'>;
+export interface PanelOnRing extends Pick<Heights, 'which' | 'surface' | 'sN' | 'sT' | 'vFoot'> {
+  /** What is the right side's own on a board whose two sides differ: the corners' s on its own ring. */
+  readonly right?: Pick<Heights, 'sN' | 'sT'> & {
+    /** Where the stringer lies on the nose's edge and on the tail's, from the left corner's 0 to the right one's 1. */
+    readonly stringer: readonly [nose: number, tail: number];
+  };
+}
 
 /** The rail ring and the two panels on it. The ring's s runs nose to tail on the plus side, its v from 1 to 3. */
 export interface RingAndPanels {
