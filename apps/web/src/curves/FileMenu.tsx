@@ -14,7 +14,7 @@ import {
   type Ref,
 } from 'react';
 import { localizeLengths, type LengthUnit } from '../lengths';
-import type { Command } from '../CommandPalette';
+import { menuCommand, type Command } from '../CommandPalette';
 import { MenuButton, MenuGroup, MenuItemRow, MenuSeparator } from '../menu-button';
 import { matches, OPEN_SHORTCUT, SAVE_SHORTCUT } from '../shortcut-keys';
 import type { Desk } from './board-desk';
@@ -86,24 +86,16 @@ export function FileMenu({
   );
 
   useImperativeHandle(offer, () => () => {
-    const command = (menu: string, name: string, run: () => void, shortcut?: string): Command => ({
-      id: `${menu}/${name}`,
-      label: `${menu}: ${name}`,
-      menu,
-      name,
-      run,
-      ...(shortcut && { shortcut }),
-    });
     return [
       ...STARTERS.map((s) =>
-        command('New board', s.name, () => void put(() => desk.openNew(s.name))),
+        menuCommand('New board', s.name, () => void put(() => desk.openNew(s.name))),
       ),
-      command('File', 'Open…', choose, OPEN_SHORTCUT.keys),
+      { ...menuCommand('File', 'Open…', choose), shortcut: OPEN_SHORTCUT.keys },
       ...(canSave
         ? [
-            command('File', 'Save', () => save(false), SAVE_SHORTCUT.keys),
-            command('File', 'Save a copy as…', () => save(true)),
-            command('File', 'Resize…', () => setResizing(true)),
+            { ...menuCommand('File', 'Save', () => save(false)), shortcut: SAVE_SHORTCUT.keys },
+            menuCommand('File', 'Save a copy as…', () => save(true)),
+            menuCommand('File', 'Resize…', () => setResizing(true)),
           ]
         : []),
     ];

@@ -4,7 +4,7 @@
  * the exports and the looks, and the Help menu. The menus say themselves what they offer.
  */
 import { useEffect, useState, type RefObject } from 'react';
-import { CommandPalette, type Command } from '../CommandPalette';
+import { CommandPalette, menuCommand, type Command } from '../CommandPalette';
 import { lookPatch, type LOOK_GROUPS } from '../look';
 import type { LookSettings } from '../look-settings';
 import { MenuButton, MenuItemRow, MenuSeparator } from '../menu-button';
@@ -29,14 +29,6 @@ const PAGES = [
     : []),
 ];
 
-const command = (menu: string, name: string, run: () => void): Command => ({
-  id: `${menu}/${name}`,
-  label: `${menu}: ${name}`,
-  menu,
-  name,
-  run,
-});
-
 export function Finding<Step extends string>({
   steps,
   onStep,
@@ -53,12 +45,12 @@ export function Finding<Step extends string>({
 }) {
   const [commands, setCommands] = useState<readonly Command[] | null>(null);
   const all = (): Command[] => [
-    ...steps.map(({ id, label }) => command('Steps', label, () => onStep(id))),
+    ...steps.map(({ id, label }) => menuCommand('Steps', label, () => onStep(id))),
     ...menus.flatMap((m) => m.current?.() ?? []),
     ...looks.flatMap((g) =>
-      g.looks.map((l) => command('Look', l.label, () => onLook(lookPatch(l)))),
+      g.looks.map((l) => menuCommand('Look', l.label, () => onLook(lookPatch(l)))),
     ),
-    ...PAGES.map((p) => command('Help', p.name, p.run)),
+    ...PAGES.map((p) => menuCommand('Help', p.name, p.run)),
   ];
 
   useEffect(() => {

@@ -25,6 +25,15 @@ export interface Command {
   run: () => void;
 }
 
+/** A command of the new screen, which has no menus written as data. */
+export const menuCommand = (menu: string, name: string, run: () => void): Command => ({
+  id: `${menu}/${name}`,
+  label: `${menu}: ${name}`,
+  menu,
+  name,
+  run,
+});
+
 /**
  * How well `c` matches the query's words, lower is better, or `null` for no match.
  *
