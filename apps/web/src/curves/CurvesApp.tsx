@@ -695,7 +695,7 @@ export function CurvesApp({ spawn = spawnCurvesWorker }: CurvesAppProps) {
           role="status"
           data-testid="curves-refusal"
           className={cn(
-            'absolute left-2 right-40 top-2 w-fit rounded-md border border-destructive bg-card px-3 py-1.5 text-sm shadow-sm',
+            'absolute left-2 right-52 top-2 w-fit rounded-md border border-destructive bg-card px-3 py-1.5 text-sm shadow-sm',
             !said && 'hidden',
           )}
         >
