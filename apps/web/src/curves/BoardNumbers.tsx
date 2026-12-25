@@ -5,10 +5,11 @@
  */
 import { cn, Select } from '@openshaper/ui';
 import { X } from 'lucide-react';
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState, useSyncExternalStore } from 'react';
 import { fmtVol, NO_VALUE, type LengthUnit } from '../lengths';
 import { isTextEntry } from '../shortcut-keys';
 import { pickFile } from './file-access';
+import { lookStore } from './paper';
 import { GROUPS, saysMore, sizeText, type Numbers, type Row } from './number-rows';
 import { FROM_FILE, type Compare } from './use-ghost';
 
@@ -65,6 +66,7 @@ export function BoardNumbers({
   const [open, setOpen] = useState(false);
   const input = useRef<HTMLInputElement>(null);
   const { choice, file, said } = compare;
+  const { ghost } = useSyncExternalStore(lookStore.subscribe, lookStore.get);
   const fromFile = () => {
     const picked = pickFile();
     if (!picked) return input.current?.click();
@@ -163,7 +165,11 @@ export function BoardNumbers({
                     This board
                   </th>
                   {/* the colour of its line on the drawing */}
-                  <th scope="col" className="pl-2 pt-1 text-right font-normal text-[#c4a7ff]">
+                  <th
+                    scope="col"
+                    className="pl-2 pt-1 text-right font-normal"
+                    style={{ color: ghost }}
+                  >
                     {otherName}
                   </th>
                 </tr>

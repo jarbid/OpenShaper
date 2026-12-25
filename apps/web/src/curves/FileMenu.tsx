@@ -13,6 +13,7 @@ import { matches, OPEN_SHORTCUT, SAVE_SHORTCUT } from '../shortcut-keys';
 import type { Desk } from './board-desk';
 import { STARTERS } from './engine';
 import { pickFile } from './file-access';
+import { LookDialog } from './LookDialog';
 import { ShareDialog } from './ShareDialog';
 
 const when = (at: number): string =>
@@ -39,6 +40,7 @@ export function FileMenu({
   const view = useSyncExternalStore(desk.subscribe, desk.view);
   const input = useRef<HTMLInputElement>(null);
   const [sharing, setSharing] = useState<CurvesBoard | null>(null);
+  const [colouring, setColouring] = useState(false);
 
   const put = useCallback(
     async (open: () => void | Promise<void>) => {
@@ -148,6 +150,9 @@ export function FileMenu({
         <MenuItemRow role="menuitem" onSelect={() => setSharing(desk.store.getState().board)}>
           Share as a link…
         </MenuItemRow>
+        <MenuItemRow role="menuitem" onSelect={() => setColouring(true)}>
+          Colours and grid…
+        </MenuItemRow>
         {view.recent.length > 0 && (
           <>
             <MenuSeparator />
@@ -200,6 +205,7 @@ export function FileMenu({
         </div>
       )}
       {sharing && <ShareDialog name={view.name} board={sharing} onClose={() => setSharing(null)} />}
+      {colouring && <LookDialog onClose={() => setColouring(false)} />}
       {view.notice && (
         <div role="alert" className="order-last flex basis-full items-center gap-2 px-1.5 text-sm">
           <span>{localizeLengths(view.notice, units)}</span>
