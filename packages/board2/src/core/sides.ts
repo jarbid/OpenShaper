@@ -5,6 +5,7 @@
  */
 import { CURVES } from '../clean/budget';
 import { ease } from './curve';
+import type { HeightAt } from './heights';
 import { isCut } from './notch';
 import type { SectionAt } from './ring';
 import type { RailAsked } from './section';
@@ -100,4 +101,12 @@ export const sharing =
     if (s !== 0 && s !== 1) return section(s);
     const q = other(s);
     return { ...q, ny: -q.ny };
+  };
+
+/** A panel's height as the right side reads it, whose y is outward too. */
+export const seenFromRight =
+  (height: HeightAt): HeightAt =>
+  (x, y, out) => {
+    height(x, -y, out);
+    out[2] = -out[2]!;
   };

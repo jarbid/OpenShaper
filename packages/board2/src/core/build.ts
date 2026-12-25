@@ -15,35 +15,38 @@ import type {
   BoardSurface,
   BuildReport,
   DrawnSurface,
+  HalfOfRing,
   PanelOnRing,
   RingAndPanels,
   Stage,
 } from '../clean/finish';
 import { alongBoard, breaksOf, readerOf } from './curve';
-import { edgeRuns, hardAt, ringWithEdges } from './edges';
+import { edgeRuns, hardAt, ringsWithEdges } from './edges';
 import type { EdgedRing, EdgeRuns } from './edges';
 import { foamOf } from './foam';
 import type { Thinnest } from './foam';
 import { heightsOf } from './heights';
 import type { HeightAt, PanelName } from './heights';
-import type { CurvesKnots } from './knots';
+import type { CurvesKnots, SideKnots } from './knots';
 import { jointsOf, shareAt } from './knots';
-import { lineWidthOf } from './line-width';
+import { lineWidthOf, widthOfTwo } from './line-width';
 import type { LineWidth } from './line-width';
 import { cutOf, fitsIn, gradeOn, notchOn } from './notch';
 import type { Cut, Fit, Notch } from './notch';
-import { planOf, planPoint, stretchesOf } from './outline';
+import { planOf, planPoint, plansOf, stretchesOf } from './outline';
 import type { Plan } from './outline';
 import { choosePanel, panelOn } from './panel';
+import type { ChosenPanel } from './panel';
 import { Refused } from './refuse';
 import type { CurvesRefusal } from './refuse';
-import { chooseRing, ringOn } from './ring';
+import { chooseRing, chooseRings, ringOn, ringsOn } from './ring';
 import type { SectionAt } from './ring';
-import { limitOf, roomAt, samplesOf } from './room';
+import { limitOf, limitsOf, roomAt, samplesOf } from './room';
 import type { OutlineSamples } from './room';
 import { ACROSS, railOf, sectionsOf } from './section';
 import type { RailAsked, RailPlace } from './section';
-import { differs } from './sides';
+import { differs, goingOver, seenFromRight, sharing, sideOf } from './sides';
+import type { OwnRail } from './sides';
 import type { CurvesBoard } from './types';
 import { checkBoard } from './validate';
 
@@ -84,12 +87,19 @@ export type CurvesResult<T = CurvesSurface> =
       readonly at?: number;
     };
 
-/** The exact shape a stored board describes, read at any place. */
-export interface Shape extends Footprint {
+/** The exact shape a stored board describes, read at any place: its left side's, whose mirror the right one is. */
+export interface Shape extends SideShape {
+  readonly width: LineWidth;
+  readonly heights: Readonly<Record<PanelName, HeightAt>>;
+  /** The right side's own, with its y outward, where the two differ. */
+  readonly right?: SideShape;
+}
+
+/** The outline and the rail of one side. */
+export interface SideShape extends Footprint {
   /** The places of the outline read so far. */
   readonly places: ReadonlyMap<number, RailPlace>;
   readonly section: SectionAt;
-  readonly heights: Readonly<Record<PanelName, HeightAt>>;
   readonly edges: EdgeRuns;
   readonly notch: Notch | null;
 }
@@ -98,7 +108,6 @@ export interface Shape extends Footprint {
 interface Footprint {
   readonly plan: Plan;
   readonly samples: OutlineSamples;
-  readonly width: LineWidth;
   /** The cut into the tail and what has room on it, if it has an edge of its own. */
   readonly cut: (Cut & { readonly fits: readonly Fit[] }) | null;
   /** Reads the outline at the share s of its length. */
@@ -127,27 +136,53 @@ const untimed: Stage = (_, f) => f();
 /** Whether two parts of boards are the same, number by number: a board that went to a worker is a copy. */
 const same = (a: unknown, b: unknown): boolean => JSON.stringify(a) === JSON.stringify(b);
 
-function footprintOf(board: CurvesBoard, stage: Stage): Footprint {
-  const plan = stage('outline', () => planOf(board.outline, board.length));
-  const width = stage('outline', () => lineWidthOf(plan.rails));
-  const samples = stage('room', () => samplesOf(plan));
-  const cut = board.notch ? cutOf(plan, samples) : null;
-  const room = stage('room', () =>
-    limitOf(samples, roomAt(samples), cut ? gradeOn(cut) : undefined),
+/** Of `sides`, the left and the right one where they differ, and the line width they share. */
+function footprintsOf(
+  sides: readonly CurvesBoard[],
+  stage: Stage,
+): { readonly prints: readonly Footprint[]; readonly width: LineWidth } {
+  const [left, right] = sides;
+  const { length } = left!;
+  const plans = stage('outline', () =>
+    right ? plansOf([left!.outline, right.outline], length) : [planOf(left!.outline, length)],
   );
-  const place = (s: number): RailPlace => {
-    const p = planPoint();
-    plan.at(s * plan.length, p);
-    return { ...p, room: room(s * plan.length) };
-  };
-  return {
-    plan,
-    samples,
-    width,
-    cut: cut && { ...cut, fits: fitsIn(cut, samples, room) },
-    place,
-  };
+  const width = stage('outline', () => {
+    const [own, other] = plans.map((plan) => lineWidthOf(plan.rails));
+    return other ? widthOfTwo(own!, other) : own!;
+  });
+  const all = stage('room', () => plans.map((plan) => samplesOf(plan)));
+  const halves = plans.map((plan, i) => {
+    const samples = all[i]!;
+    const cut = sides[i]!.notch ? cutOf(plan, samples) : null;
+    const room = stage('room', () => roomAt(samples, all[1 - i]));
+    return { plan, samples, cut, room, grade: cut ? gradeOn(cut) : undefined };
+  });
+  const [own, other] = halves;
+  const rooms = stage('room', () =>
+    other ? limitsOf(own!, other) : [limitOf(own!.samples, own!.room, own!.grade)],
+  );
+  // a cut has one pair of widths, so on both sides they go by the room of both
+  const fits = halves.flatMap(({ samples, cut }, i) =>
+    cut ? fitsIn(cut, samples, rooms[i]!) : [],
+  );
+  const prints = halves.map(({ plan, samples, cut }, i): Footprint => {
+    const room = rooms[i]!;
+    const place = (s: number): RailPlace => {
+      const p = planPoint();
+      plan.at(s * plan.length, p);
+      return { ...p, room: room(s * plan.length) };
+    };
+    return { plan, samples, cut: cut && { ...cut, fits }, place };
+  });
+  return { prints, width };
 }
+
+/** The outlines of a board's two sides, and whether its cut has an edge: what {@link footprintsOf} reads, but the length. */
+const outlinesOf = ({ outline, right, notch }: CurvesBoard): unknown => [
+  outline,
+  right?.outline,
+  !notch,
+];
 
 /** `last`: an earlier board and its shape. What follows from the outline is taken from it if that is the same. */
 export function shapeOf(
@@ -155,54 +190,114 @@ export function shapeOf(
   last?: Pick<CurvesDraft, 'board' | 'shape'>,
   stage: Stage = untimed,
 ): Shape {
+  const { length } = board;
+  const sides = differs(board) ? [sideOf(board, 'left'), sideOf(board, 'right')] : [board];
   const before =
     last &&
-    last.board.length === board.length &&
-    !last.board.notch === !board.notch &&
-    same(last.board.outline, board.outline)
+    last.board.length === length &&
+    !last.shape.right === !sides[1] &&
+    same(outlinesOf(last.board), outlinesOf(board))
       ? last.shape
       : undefined;
-  const { plan, samples, width, cut, place } = before ?? footprintOf(board, stage);
-  const places = once(place, before?.places);
+  const { prints, width } = before
+    ? { prints: before.right ? [before, before.right] : [before], width: before.width }
+    : footprintsOf(sides, stage);
   const heights = stage('outline', () => heightsOf(board, width));
-  const edges = edgeRuns(board.edges, board.length);
-  const rail = railOf(board.rail, board.length);
-  const notch = board.notch && cut ? notchOn(board.notch, cut, cut.fits, plan) : null;
-  const asked = (s: number, x: number): RailAsked => {
-    const there = {
-      ...rail(x),
-      share: CURVES.room.share,
-      hard: { deck: hardAt(edges.deck, x), bottom: hardAt(edges.bottom, x) },
+  const own = sides.map((side, i) => {
+    const { plan, samples, cut, place } = prints[i]!;
+    const places = once(place, (i === 0 ? before : before?.right)?.places);
+    const edges = edgeRuns(side.edges, length);
+    const rail = railOf(side.rail, length);
+    const notch = side.notch && cut ? notchOn(side.notch, cut, cut.fits, plan) : null;
+    const asked = (s: number, x: number): RailAsked => {
+      const there = {
+        ...rail(x),
+        share: CURVES.room.share,
+        hard: { deck: hardAt(edges.deck, x), bottom: hardAt(edges.bottom, x) },
+      };
+      return notch ? notch.on(s, there) : there;
     };
-    return notch ? notch.on(s, there) : there;
+    const print = { plan, samples, cut, place, places: places.all, edges, notch };
+    return { print, at: places.at, rail: { asked, length: plan.length } satisfies OwnRail };
+  });
+  const [left, right] = own;
+  if (!right) {
+    const section = once(sectionsOf({ place: left!.at, heights, rail: left!.rail.asked })).at;
+    return { ...left!.print, section, width, heights };
+  }
+  const section = once(
+    sectionsOf({ place: left!.at, heights, rail: goingOver(left!.rail, right.rail) }),
+  ).at;
+  const seen = { deck: seenFromRight(heights.deck), bottom: seenFromRight(heights.bottom) };
+  const other = once(
+    sectionsOf({ place: right.at, heights: seen, rail: goingOver(right.rail, left!.rail) }),
+  ).at;
+  return {
+    ...left!.print,
+    section,
+    width,
+    heights,
+    right: { ...right.print, section: sharing(other, section) },
   };
-  const section = once(sectionsOf({ place: places.at, heights, rail: asked })).at;
-  return { plan, samples, width, cut, place, places: places.all, section, heights, edges, notch };
 }
 
 type Built = Pick<CurvesDraft, 'parts' | 'knots'> & Pick<CurvesReport, 'miss'>;
 
 /** The ring as the panels meet it, and with its hard edges if it has any. */
-const ringPart = (smooth: NurbsSurface, { band }: EdgedRing): RingAndPanels['ring'] =>
+const ringPart = (smooth: NurbsSurface, { band }: EdgedRing): HalfOfRing =>
   band === smooth ? { band } : { band, smooth };
 
+/** The halves of the ring with their hard edges: the left one, and the right one where the two sides differ. */
+function ringParts(
+  shape: Shape,
+  smooth: readonly NurbsSurface[],
+  edges: readonly EdgedRing[],
+): Pick<RingAndPanels, 'ring' | 'right'> {
+  const [ring, right] = smooth.map((band, i) => ringPart(band, edges[i]!));
+  const length = shape.right && shape.right.plan.length / shape.plan.length;
+  return { ring: ring!, ...(right && { right: { ...right, length: length! } }) };
+}
+
+const sidesOf = (shape: Shape): readonly SideShape[] =>
+  shape.right ? [shape, shape.right] : [shape];
+
+/** What the places among a side's knots stand for. */
+const standingOn = ({ plan, notch }: SideShape): Pick<SideKnots, 'segments' | 'notch'> => ({
+  segments: plan.segments.length,
+  notch: notch !== null,
+});
+
 function chosen(shape: Shape, stage: Stage): Built {
-  const { plan, section, heights, notch } = shape;
-  const ring = stage('ring', () => chooseRing(plan, section, notch !== null));
-  const deck = stage('deck', () => choosePanel(ring, 'deck', heights.deck, plan));
-  const bottom = stage('bottom', () => choosePanel(ring, 'bottom', heights.bottom, plan));
-  const edges = stage('edges', () => ringWithEdges(ring.band, shape.edges, shape));
+  const { plan, heights, right } = shape;
+  const asked = sidesOf(shape).map((side) => ({ ...side, notch: side.notch !== null }));
+  const rings = stage('ring', () =>
+    right ? chooseRings(asked[0]!, asked[1]!) : [chooseRing(plan, shape.section, asked[0]!.notch)],
+  );
+  const other = right && { band: rings[1]!.band, plan: right.plan };
+  const panel = (which: PanelName): ChosenPanel =>
+    stage(which, () => choosePanel(rings[0]!, which, heights[which], plan, other));
+  const [deck, bottom] = [panel('deck'), panel('bottom')];
+  const smooth = rings.map((ring) => ring.band);
+  const edges = stage('edges', () =>
+    ringsWithEdges(sidesOf(shape).map((side, i) => ({ ...side, smooth: smooth[i]! }))),
+  );
+  const [own, others] = sidesOf(shape).map((side, i) => ({
+    ...standingOn(side),
+    ring: rings[i]!.knots,
+    edges: edges[i]!.knots,
+  }));
   return {
-    parts: { ring: ringPart(ring.band, edges), deck: deck.panel, bottom: bottom.panel },
-    knots: {
-      segments: plan.segments.length,
-      notch: shape.notch !== null,
-      ring: ring.knots,
-      deck: deck.knots,
-      bottom: bottom.knots,
-      edges: edges.knots,
+    parts: { ...ringParts(shape, smooth, edges), deck: deck.panel, bottom: bottom.panel },
+    knots: { ...own!, deck: deck.knots, bottom: bottom.knots, ...(others && { right: others }) },
+    miss: {
+      ring: Math.max(...rings.map((ring) => ring.miss)),
+      deck: deck.miss,
+      bottom: bottom.miss,
+      edges: {
+        cm: Math.max(...edges.map((q) => q.miss!.cm)),
+        degrees: Math.max(...edges.map((q) => q.miss!.degrees)),
+      },
     },
-    miss: { ring: ring.miss, deck: deck.miss, bottom: bottom.miss, edges: edges.miss! },
   };
 }
 
@@ -211,7 +306,7 @@ const CURVES_OF: Record<'rail' | PanelName, (b: CurvesBoard) => readonly unknown
   // the deck falls by shares of the thickness
   deck: (b) => [b.rocker, b.deck, b.deckLines],
   bottom: (b) => [b.rocker, b.bottomLines, b.contours],
-  rail: (b) => [b.rail, b.notch],
+  rail: (b) => [b.rail, b.right?.rail, b.notch],
 };
 
 /** Whether two rings have the same controls on a panel's edge and in the row beside it: all of a ring that it reads. */
@@ -224,6 +319,10 @@ function sameEdge(a: NurbsSurface, b: NurbsSurface, which: PanelName): boolean {
   return true;
 }
 
+/** Whether a side's places mean on `side` what they did where they were chosen. */
+const holds = (knots: SideKnots | undefined, side: SideShape | undefined): boolean =>
+  knots?.segments === side?.plan.segments.length && knots?.notch === (side && side.notch !== null);
+
 /** `last`: an earlier draft on the same knots, whose parts are taken over where all they are made from is the same. */
 function solved(
   board: CurvesBoard,
@@ -232,33 +331,55 @@ function solved(
   last: CurvesDraft | undefined,
   stage: Stage,
 ): Built {
-  const { plan, section, heights } = shape;
-  const before = last?.shape.plan === plan ? last : undefined;
+  const { plan, section, heights, right } = shape;
+  const before =
+    last?.shape.plan === plan && last.shape.right?.plan === right?.plan ? last : undefined;
   const still = (of: keyof typeof CURVES_OF): boolean =>
     before !== undefined && same(CURVES_OF[of](before.board), CURVES_OF[of](board));
   const unmoved = { deck: still('deck'), bottom: still('bottom') };
-  const was = before?.parts.ring.smooth ?? before?.parts.ring.band;
-  const joints = jointsOf(plan);
-  const shares = (places: readonly number[]): number[] => places.map((c) => shareAt(joints, c));
-  const smooth = stage('ring', () =>
-    was && unmoved.deck && unmoved.bottom && still('rail')
-      ? was
-      : ringOn(shares(knots.ring), section),
-  );
+  const was =
+    before &&
+    [before.parts.ring, before.parts.right].flatMap((q) => (q ? [q.smooth ?? q.band] : []));
+  const shares = (places: readonly number[], side: SideShape): number[] => {
+    const joints = jointsOf(side.plan);
+    return places.map((c) => shareAt(joints, c));
+  };
+  const smooth = stage('ring', () => {
+    if (was && unmoved.deck && unmoved.bottom && still('rail')) return was;
+    const own = shares(knots.ring, shape);
+    return right
+      ? ringsOn([own, shares(knots.right!.ring, right)], shape, right)
+      : [ringOn(own, section)];
+  });
+  const other = right && { band: smooth[1]!, length: right.plan.length };
   const panel = (which: PanelName): PanelOnRing =>
     stage(which, () =>
-      before && was && unmoved[which] && sameEdge(was, smooth, which)
+      before && was && unmoved[which] && was.every((q, i) => sameEdge(q, smooth[i]!, which))
         ? before.parts[which]
-        : panelOn(smooth, which, heights[which], plan.length, {
-            along: shares(knots[which].along),
-            across: knots[which].across,
-          }),
+        : panelOn(
+            smooth[0]!,
+            which,
+            heights[which],
+            plan.length,
+            { along: shares(knots[which].along, shape), across: knots[which].across },
+            other,
+          ),
     );
   const [deck, bottom] = [panel('deck'), panel('bottom')];
-  const edges = stage('edges', () => ringWithEdges(smooth, shape.edges, shape, knots.edges));
+  const held = [knots.edges, ...(knots.right ? [knots.right.edges] : [])];
+  const edges = stage('edges', () =>
+    ringsWithEdges(
+      sidesOf(shape).map((side, i) => ({ ...side, smooth: smooth[i]! })),
+      held,
+    ),
+  );
   return {
-    parts: { ring: ringPart(smooth, edges), deck, bottom },
-    knots: { ...knots, edges: edges.knots },
+    parts: { ...ringParts(shape, smooth, edges), deck, bottom },
+    knots: {
+      ...knots,
+      edges: edges[0]!.knots,
+      ...(knots.right && { right: { ...knots.right, edges: edges[1]!.knots } }),
+    },
     miss: null,
   };
 }
@@ -283,24 +404,26 @@ function drafted(
   stage: Stage,
 ): { readonly draft: CurvesDraft } & Pick<CurvesReport, 'miss'> {
   stage('checks', () => checkBoard(board));
-  if (differs(board)) throw new Refused('outline', 'Two different sides cannot be drawn yet.');
   const shape = shapeOf(board, last, stage);
-  const { plan, samples } = shape;
+  const { right } = shape;
   const { parts, knots, miss } =
-    held?.segments === plan.segments.length && held.notch === (shape.notch !== null)
+    held && holds(held, shape) && holds(held.right, right)
       ? solved(board, shape, held, last, stage)
       : chosen(shape, stage);
-  const stretches = stretchesOf(plan);
+  const stretches = stretchesOf(shape.plan);
+  const other = right && stretchesOf(right.plan);
+  const ends = sidesOf(shape).map(({ samples }) => samples.x);
   const draft = {
     board,
     knots,
     shape,
     parts,
     stretches,
-    faces: stage('faces', () => facesOf(parts, stretches)),
-    start: Math.min(...samples.x),
-    length: Math.max(...samples.x),
+    faces: stage('faces', () => facesOf(parts, stretches, other)),
+    start: Math.min(...ends.map((x) => Math.min(...x))),
+    length: Math.max(...ends.map((x) => Math.max(...x))),
     outline: placesOn(parts.ring.band),
+    ...(other && { right: { stretches: other, outline: placesOn(parts.right!.band) } }),
   };
   return { draft, miss };
 }

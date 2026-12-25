@@ -112,6 +112,15 @@ describe('a contour by itself', () => {
     for (const x of [-0.5, 0, 5]) expect(tail(x, 0)[0]).toBeCloseTo(0.4, 14);
   });
 
+  it('is on its own side only where it says so', () => {
+    const own = added([{ ...double(0.3), side: 'right' } as Contour], 100);
+    const both = added([double(0.3)], 100);
+    for (const g of [0.1, 0.4, 0.6]) {
+      expect(own(50, -g)).toEqual(both(50, g));
+      expect(own(50, g)).toEqual([0, 0, 0]);
+    }
+  });
+
   it('adds to the others where they lie over each other', () => {
     const parts = [concave(0.4), double(0.3), vee(0.5)];
     const each = parts.map((c) => added([c], 100));
@@ -259,6 +268,15 @@ describe('the foam left over a contour', () => {
     expect(least.x).toBeGreaterThan(0.29 * 180);
     expect(least.x).toBeLessThan(0.61 * 180);
     expect(inside).toEqual(least);
+  });
+
+  it('is read on the right too, where only that side is hollow', () => {
+    const { all: least } = thin([
+      { ...double(1, [0.2, 0.3, 0.6, 0.7]), side: 'right' } as Contour,
+    ])!;
+    expect(least.left).toBeGreaterThan(5 - 1e-9);
+    expect(least.left).toBeLessThan(5.05);
+    expect(least.y).toBeLessThan(-5);
   });
 
   it('is less by the rail over a vee, and read apart from it short of the rail', () => {

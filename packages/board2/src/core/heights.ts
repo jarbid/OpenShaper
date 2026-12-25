@@ -85,9 +85,10 @@ function profileOf(c: Contour): Profile {
   };
 }
 
-/** What the contours add to the bottom's height. */
+/** What the contours add to the bottom's height: at the share g of the line width out, which is less than 0 on the right. */
 export function contoursOf(contours: readonly Contour[], length: number): Across {
   const parts = contours.map((c) => ({
+    side: c.kind === 'double' ? c.side : undefined,
     depth: readerOf(alongBoard(c.depth, length)),
     run: runOf(c.places, length),
     profile: profileOf(c),
@@ -95,11 +96,12 @@ export function contoursOf(contours: readonly Contour[], length: number): Across
   const d = new Float64Array(3);
   return (x, g, out) => {
     out.fill(0, 0, 3);
-    for (const { depth, run, profile } of parts) {
+    for (const { side, depth, run, profile } of parts) {
+      if (side === (g < 0 ? 'left' : 'right')) continue;
       const [there, coming] = amountAt(run, x);
       if (there === 0) continue;
       depth(x, d);
-      const [p, across] = profile(g);
+      const [p, across] = profile(Math.abs(g));
       out[0] = out[0]! + d[0]! * there * p;
       out[1] = out[1]! + (d[1]! * there + d[0]! * coming) * p;
       out[2] = out[2]! + d[0]! * there * across;
@@ -144,7 +146,7 @@ export function heightsOf(
       foot!(x, r);
       across(x, g, f);
       if (!deck) {
-        contours(x, g, c);
+        contours(x, y < 0 ? -g : g, c);
         for (let i = 0; i < 3; i++) f[i] = f[i]! + c[i]!;
       }
       // what the lines say at y cm out, and not at a share, changes along the board with the line width too
