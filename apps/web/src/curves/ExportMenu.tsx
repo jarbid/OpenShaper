@@ -4,10 +4,11 @@
  * so the screen goes on; where there is no worker it is made on the page.
  */
 import { Button, Panel, PanelBody, PanelHeader, PanelTitle, Select } from '@openshaper/ui';
-import { lazy, Suspense, useState } from 'react';
+import { lazy, Suspense, useImperativeHandle, useState, type Ref } from 'react';
 import type { SheetPaper } from '@openshaper/export/sheets';
 import { Modal } from '../components/modal';
 import { localizeLengths, type LengthUnit } from '../lengths';
+import { menuCommand, type Command } from '../CommandPalette';
 import { MenuButton, MenuItemRow } from '../menu-button';
 import { FIRST_CHOICE, RailBandsDialog } from './RailBandsDialog';
 import { SpecDialog } from './SpecDialog';
@@ -27,6 +28,8 @@ const ENTRIES: readonly { kind: ExportKind; label: string; dialog?: boolean }[] 
   { kind: 'step', label: 'Solid for CAD and CNC (STEP)' },
   { kind: 'stl', label: 'Mesh for a 3D printer (STL)' },
 ];
+
+const SHARE_VIDEO = 'Share video…';
 
 async function make(job: ExportJob): Promise<ExportResult> {
   if (typeof Worker === 'undefined')
@@ -61,12 +64,15 @@ export function ExportMenu({
   units,
   video,
   canRename,
+  offer,
 }: {
   desk: Desk;
   units: LengthUnit;
   /** The board as it would be filmed now, or null: it is not all there yet. */
   video: FilmedBoard | null;
   canRename: boolean;
+  /** Gives the command palette what this menu offers. */
+  offer?: Ref<() => Command[]>;
 }) {
   const { store } = desk;
   // the board as it was when the video was asked for
@@ -95,6 +101,18 @@ export function ExportMenu({
     if (out.ok) save(out);
     else setRefused(out.message);
   };
+  const choose = ({ kind, dialog }: (typeof ENTRIES)[number]) =>
+    dialog ? setAsking(kind) : void run(kind);
+  useImperativeHandle(
+    offer,
+    () => () => [
+      ...ENTRIES.map((entry) => ({
+        ...menuCommand('Export', entry.label, () => choose(entry)),
+        disabled: busy,
+      })),
+      { ...menuCommand('Export', SHARE_VIDEO, () => setFilmed(video)), disabled: !video },
+    ],
+  );
 
   return (
     <>
@@ -104,14 +122,14 @@ export function ExportMenu({
         trigger={busy ? 'Making the file…' : 'Export'}
         data={{ 'data-testid': 'curves-export' }}
       >
-        {ENTRIES.map(({ kind, label, dialog }) => (
+        {ENTRIES.map((entry) => (
           <MenuItemRow
             role="menuitem"
-            key={kind}
-            onSelect={() => (dialog ? setAsking(kind) : void run(kind))}
+            key={entry.kind}
+            onSelect={() => choose(entry)}
             blocked={busy ? { short: 'busy', reason: 'A file is being made.' } : undefined}
           >
-            {label}
+            {entry.label}
           </MenuItemRow>
         ))}
         <MenuItemRow
@@ -121,7 +139,7 @@ export function ExportMenu({
             video ? undefined : { short: 'building', reason: 'The board is still being built.' }
           }
         >
-          Share video…
+          {SHARE_VIDEO}
         </MenuItemRow>
       </MenuButton>
       {refused !== null && (

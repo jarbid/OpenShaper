@@ -109,7 +109,7 @@ const scaled = (board: CurvesBoard, by: number): CurvesBoard =>
   );
 
 /** The board at a greatest width, every other width by the same share. */
-function atWidth(board: CurvesBoard, width: number, r: CurveReader): CurvesBoard {
+export function atWidth(board: CurvesBoard, width: number, r: CurveReader): CurvesBoard {
   // the curve through points twice as far out is not quite twice as wide: its points are spaced by their chords
   const by = findValue((k) => width - boardWidth(scaled(board, k), r), 1, 1 / boardWidth(board, r));
   return by === 1 ? board : scaled(board, by);

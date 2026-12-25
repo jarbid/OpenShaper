@@ -16,8 +16,9 @@ import {
 import type { Bounds, ScreenPoint, Viewport } from '@openshaper/render2d/viewport';
 import type { CurvesStore } from '@openshaper/store/curves';
 import { Button } from '@openshaper/ui';
-import { useEffect, useRef, type MouseEvent, type PointerEvent } from 'react';
+import { useEffect, useRef, useState, type MouseEvent, type PointerEvent } from 'react';
 import { useElementSize } from '../use-element-size';
+import { LifeSize } from './LifeSize';
 import { movePoint, placeOf, type BoardPoint } from './board-points';
 
 /** How near a pointer must be to a point to take it, px. */
@@ -86,6 +87,7 @@ export function CurveCanvas({
   } | null>(null);
   const gesture = useRef<Gesture | null>(null);
   const queued = useRef(0);
+  const [atLife, setAtLife] = useState(false);
 
   const fit = (): Viewport => fitToBounds(bounds(store.getState().board), width, height, PADDING);
   const viewport = (): Viewport => {
@@ -114,7 +116,9 @@ export function CurveCanvas({
     if (el.width !== w) el.width = w;
     if (el.height !== h) el.height = h;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    draw(ctx, viewport(), width, height);
+    const vp = viewport();
+    el.dataset.scale = String(vp.scale);
+    draw(ctx, vp, width, height);
   };
   const repaint = useRef(() => {
     cancelAnimationFrame(queued.current);
@@ -125,7 +129,10 @@ export function CurveCanvas({
     let { name } = store.getState();
     const stop = store.subscribe((s) => {
       // another board: seen whole, whatever was zoomed to on the last
-      if (s.name !== name) view.current = null;
+      if (s.name !== name) {
+        view.current = null;
+        setAtLife(false);
+      }
       name = s.name;
       repaint();
     });
@@ -136,6 +143,7 @@ export function CurveCanvas({
   }, [store, repaint]);
 
   const show = (vp: Viewport, fitted = false): void => {
+    setAtLife(false);
     view.current = { vp, width, height, length: store.getState().board.length, frame, fitted };
     repaint();
   };
@@ -239,6 +247,17 @@ export function CurveCanvas({
         <Button size="sm" variant="secondary" onClick={() => show(fit(), true)}>
           Fit
         </Button>
+        {/* a drawing that is only tapped on is a picture: it has no size in cm */}
+        {!onTap && (
+          <LifeSize
+            atLife={atLife}
+            onShow={(pxPerCm) => {
+              const vp = viewport();
+              show(zoomAt(vp, { x: width / 2, y: height / 2 }, pxPerCm / vp.scale));
+              setAtLife(true);
+            }}
+          />
+        )}
       </div>
     </div>
   );

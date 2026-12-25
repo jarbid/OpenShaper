@@ -4,13 +4,23 @@
  * file dropped on the window.
  */
 import { Button, Input } from '@openshaper/ui';
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useImperativeHandle,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type Ref,
+} from 'react';
 import { localizeLengths, type LengthUnit } from '../lengths';
+import { menuCommand, type Command } from '../CommandPalette';
 import { MenuButton, MenuGroup, MenuItemRow, MenuSeparator } from '../menu-button';
 import { matches, OPEN_SHORTCUT, SAVE_SHORTCUT } from '../shortcut-keys';
 import type { Desk } from './board-desk';
 import { STARTERS } from './engine';
 import { pickFile } from './file-access';
+import { ResizeDialog } from './ResizeDialog';
 
 const when = (at: number): string =>
   new Date(at).toLocaleString(undefined, {
@@ -26,6 +36,7 @@ export function FileMenu({
   canSave,
   onOpen,
   onTry,
+  offer,
 }: {
   desk: Desk;
   units: LengthUnit;
@@ -35,9 +46,12 @@ export function FileMenu({
   onOpen: () => void;
   /** Opens the tester's guide: here on a narrow screen, where the head has no room for its button. */
   onTry: () => void;
+  /** Gives the command palette what this menu offers. */
+  offer?: Ref<() => Command[]>;
 }) {
   const view = useSyncExternalStore(desk.subscribe, desk.view);
   const input = useRef<HTMLInputElement>(null);
+  const [resizing, setResizing] = useState(false);
 
   const put = useCallback(
     async (open: () => void | Promise<void>) => {
@@ -73,6 +87,37 @@ export function FileMenu({
     },
     [desk],
   );
+
+  useImperativeHandle(offer, () => () => {
+    return [
+      ...STARTERS.map((s) =>
+        menuCommand('New board', s.name, () => void put(() => desk.openNew(s.name))),
+      ),
+      ...view.recent.map((k) => ({
+        ...menuCommand('Recent boards', k.name, () => void put(() => desk.openRecent(k.id))),
+        id: k.id,
+      })),
+      { ...menuCommand('File', 'Open…', choose), shortcut: OPEN_SHORTCUT.keys },
+      ...(canSave
+        ? [
+            { ...menuCommand('File', 'Save', () => save(false)), shortcut: SAVE_SHORTCUT.keys },
+            menuCommand('File', 'Save a copy as…', () => save(true)),
+            {
+              ...menuCommand('File', 'Resize…', () => setResizing(true)),
+              keywords: [
+                'scale',
+                'dimensions',
+                'stretch',
+                'length',
+                'width',
+                'thickness',
+                'volume',
+              ],
+            },
+          ]
+        : []),
+    ];
+  });
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -140,6 +185,9 @@ export function FileMenu({
             <MenuItemRow role="menuitem" onSelect={() => save(true)}>
               Save a copy as…
             </MenuItemRow>
+            <MenuItemRow role="menuitem" onSelect={() => setResizing(true)}>
+              Resize…
+            </MenuItemRow>
           </>
         )}
         {view.recent.length > 0 && (
@@ -159,6 +207,9 @@ export function FileMenu({
           </>
         )}
       </MenuButton>
+      {resizing && (
+        <ResizeDialog store={desk.store} units={units} onClose={() => setResizing(false)} />
+      )}
       <input
         ref={input}
         type="file"

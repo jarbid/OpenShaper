@@ -70,6 +70,8 @@ import { DeckPanel } from './DeckPanel';
 import { ExportMenu } from './ExportMenu';
 import { spawnCurvesWorker, type SpawnCurvesWorker } from './drawer';
 import { FileMenu } from './FileMenu';
+import { Finding } from './Finding';
+import type { Command } from '../CommandPalette';
 import { FinsPanel } from './FinsPanel';
 import { FinsView } from './FinsView';
 import type { FilmedBoard } from './ShareVideo';
@@ -422,6 +424,8 @@ export function CurvesApp({ spawn = spawnCurvesWorker }: CurvesAppProps) {
     keepFoamLimits(next);
   }, []);
   const viewOnly = useViewOnlyLayout();
+  const fileCommands = useRef<() => Command[]>(null);
+  const exportCommands = useRef<() => Command[]>(null);
   const [pictures] = useState(() => createPictures());
   useEffect(() => {
     if (!viewOnly) void pictures.getState().load();
@@ -757,7 +761,7 @@ export function CurvesApp({ spawn = spawnCurvesWorker }: CurvesAppProps) {
           role="status"
           data-testid="curves-refusal"
           className={cn(
-            'absolute left-2 right-40 top-2 w-fit rounded-md border border-destructive bg-card px-3 py-1.5 text-sm shadow-sm',
+            'absolute left-2 right-52 top-2 w-fit rounded-md border border-destructive bg-card px-3 py-1.5 text-sm shadow-sm',
             !said && 'hidden',
           )}
         >
@@ -783,6 +787,7 @@ export function CurvesApp({ spawn = spawnCurvesWorker }: CurvesAppProps) {
           canSave={!viewOnly}
           onOpen={opened}
           onTry={() => setTrying(true)}
+          offer={fileCommands}
         />
         {!viewOnly && (
           <>
@@ -817,6 +822,7 @@ export function CurvesApp({ spawn = spawnCurvesWorker }: CurvesAppProps) {
           units={units}
           video={filmable(view, onScreen)}
           canRename={!viewOnly}
+          offer={exportCommands}
         />
         <UnitSelect value={unitKey} onChange={changeUnits} />
         <Button
@@ -828,6 +834,13 @@ export function CurvesApp({ spawn = spawnCurvesWorker }: CurvesAppProps) {
         >
           Try this version
         </Button>
+        <Finding
+          steps={HERE.filter((s) => isEditor(s.id))}
+          onStep={(id) => isEditor(id) && goTo(id)}
+          looks={LOOKS}
+          onLook={(patch) => setSettings((s) => ({ ...s, ...patch }))}
+          menus={[fileCommands, exportCommands]}
+        />
         <a
           href="/app"
           className="px-2 text-sm text-primary hover:underline pointer-coarse:min-h-11 pointer-coarse:content-center"
