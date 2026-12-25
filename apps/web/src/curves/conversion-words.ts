@@ -9,7 +9,7 @@ const FOUND = {
   concave: 'the concave',
   double: 'the double concave',
   channels: 'the channels',
-  edge: 'the hard edge at the tail',
+  edge: 'the hard edge',
 } as const;
 
 /** "a, b and c" */
@@ -18,7 +18,7 @@ const listed = (words: readonly string[]): string => new Intl.ListFormat('en-GB'
 /** `board` as it was converted. The first sentences are all that most will want to know. */
 export function conversionWords(
   { most, typical, bottom, thickness, litres, found, leftOut, flagged, points }: ConversionReport,
-  { length, fins }: CurvesBoard,
+  { length, fins, edges }: CurvesBoard,
   units: LengthUnit,
 ): { readonly short: readonly string[]; readonly details: readonly string[] } {
   // a number and its unit stay on one line
@@ -30,6 +30,7 @@ export function conversionWords(
     return cm < 1 ? `at the ${end}` : `${small(cm)} from the ${end}`;
   };
   const where = `on the ${most.part} ${place(most.x)}`;
+  const now = found.map((f) => (f === 'edge' && edges.length > 1 ? 'the hard edges' : FOUND[f]));
   const count = (fins?.fins ?? []).reduce((n, f) => n + (f.where === 'pair' ? 2 : 1), 0);
   return {
     short: [
@@ -45,9 +46,7 @@ export function conversionWords(
     ],
     details: [
       `Volume ${fmtVol(1000 * litres.before)} before, ${fmtVol(1000 * litres.after)} now. Thickness ${whole(fmtLen(thickness.before, units))} before, ${whole(fmtLen(thickness.after, units))} now.`,
-      ...(found.length > 0
-        ? [`You can change by itself now: ${listed(found.map((f) => FOUND[f]))}.`]
-        : []),
+      ...(now.length > 0 ? [`You can change by itself now: ${listed(now)}.`] : []),
       ...(count > 0 ? [`Its ${count === 1 ? 'fin' : `${count} fins`} came with it.`] : []),
       `Its curves have ${points} points, as few as keep it this near to the old board.`,
       'The old board is not changed. This one gets a file of its own when you save it.',

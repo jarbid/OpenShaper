@@ -32,7 +32,7 @@ it('says in the unit on screen how near the converted board is, and what it has 
     ],
     details: [
       'Volume 27.4L before, 27.5L now. Thickness 62.4 mm before, 62.5 mm now.',
-      'You can change by itself now: the concave and the hard edge at the tail.',
+      'You can change by itself now: the concave and the hard edge.',
       'Its 3 fins came with it.',
       'Its curves have 32 points, as few as keep it this near to the old board.',
       'The old board is not changed. This one gets a file of its own when you save it.',
