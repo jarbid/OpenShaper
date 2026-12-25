@@ -21,6 +21,7 @@ import { CurvatureSurface } from './CurvatureSurface';
 import { isExactAnalysis } from './analysis-modes';
 import { FinBodies, type FinShape } from './FinBodies';
 import type { SurfaceHandle } from './handles';
+import { LevelSurface, type Levels } from './LevelSurface';
 import {
   BACKGROUND,
   Lights,
@@ -51,6 +52,7 @@ import { CUBE_MARGIN, ViewCube } from './ViewCube';
 export type { BoardSide } from './view-directions';
 export type { Outward, SurfaceHandle } from './handles';
 export type { Pull } from './SurfaceHandles';
+export type { Levels } from './LevelSurface';
 
 /** What the app can ask of the view. */
 export interface SurfaceViewHandle {
@@ -88,6 +90,8 @@ export interface SurfaceViewProps {
   /** Dots on the board that are pulled along its lines, and the pull of one. */
   handles?: readonly SurfaceHandle[];
   onGrab?: ((id: string) => Pull) | undefined;
+  /** The steps of the level lines, where the look is that. */
+  levels?: Levels | undefined;
   ref?: Ref<SurfaceViewHandle>;
 }
 
@@ -229,6 +233,7 @@ function Surface({
   fins,
   finColor,
   onFinPick,
+  levels,
   handles,
   projection,
   report,
@@ -258,6 +263,8 @@ function Surface({
         ignoreCorner={CUBE_CORNER}
       />
     );
+  else if (analysis === 'levels' && surface.heights && levels)
+    body = <LevelSurface geometry={geometry} heights={surface.heights} levels={levels} />;
   else if (painted) body = <mesh geometry={geometry} material={painted} />;
   return (
     <>
