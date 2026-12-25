@@ -108,18 +108,16 @@ export function TesterGuide({
     <aside
       aria-label="Try this version"
       data-testid="tester-guide"
-      className="ph-no-capture flex min-h-0 w-80 shrink-0 flex-col max-lg:fixed max-lg:inset-y-0 max-lg:right-0 max-lg:z-30 max-lg:w-[min(20rem,92vw)] max-lg:p-2"
+      className="ph-no-capture flex min-h-0 w-72 shrink-0 xl:w-80 flex-col max-lg:fixed max-lg:inset-y-0 max-lg:right-0 max-lg:z-30 max-lg:w-[min(20rem,92vw)] max-lg:p-2"
     >
-      <ToolPanel title="Try this version">
-        <Button
-          size="sm"
-          variant="ghost"
-          aria-label="Close the guide"
-          className="-mt-1 self-end"
-          onClick={onClose}
-        >
-          <X aria-hidden className="size-4" />
-        </Button>
+      <ToolPanel
+        title="Try this version"
+        action={
+          <Button size="sm" variant="ghost" aria-label="Close the guide" onClick={onClose}>
+            <X aria-hidden className="size-4" />
+          </Button>
+        }
+      >
         <p className="text-sm">
           This is an early version. Try what you like of these. Tick what worked, write what didn’t.
           Nothing is sent: at the end you copy the report and send it to whoever invited you.
