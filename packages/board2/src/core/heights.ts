@@ -66,7 +66,10 @@ function bell(t: number): readonly [value: number, slope: number] {
   return [2 * rest ** 3, -6 * rest * rest];
 }
 
-function profileOf(c: Contour): Profile {
+/** A contour that is a term of the bottom's height. Channels have faces of their own (channels.ts). */
+type Term = Exclude<Contour, { readonly kind: 'channels' }>;
+
+function profileOf(c: Term): Profile {
   if (c.kind === 'vee') {
     // the bend of the keel has continuous curvature, and starts from the stringer's own height; 1 at the line width
     const { keel } = c;
@@ -85,13 +88,15 @@ function profileOf(c: Contour): Profile {
   };
 }
 
-/** What the contours add to the bottom's height. */
+/** What the contours add to the bottom's height, but for its channels: the rail stands on the bottom without them. */
 export function contoursOf(contours: readonly Contour[], length: number): Across {
-  const parts = contours.map((c) => ({
-    depth: readerOf(alongBoard(c.depth, length)),
-    run: runOf(c.places, length),
-    profile: profileOf(c),
-  }));
+  const parts = contours
+    .filter((c): c is Term => c.kind !== 'channels')
+    .map((c) => ({
+      depth: readerOf(alongBoard(c.depth, length)),
+      run: runOf(c.places, length),
+      profile: profileOf(c),
+    }));
   const d = new Float64Array(3);
   return (x, g, out) => {
     out.fill(0, 0, 3);

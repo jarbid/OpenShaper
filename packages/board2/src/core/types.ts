@@ -93,9 +93,12 @@ export interface NotchEdge {
   readonly upright: number;
 }
 
-/** What is cut into the bottom besides its own shape, or raised to the rails (section 2.1, rule 9). Several add up. */
+/**
+ * What is cut into the bottom besides its own shape, or raised to the rails (section 2.1, rules 9 and 11). Several add
+ * up. Channels have edges, and a board has one set of them.
+ */
 export type Contour = {
-  /** How deep it is where it is fully there, cm: a hollow in its middle, a vee at the rail. */
+  /** How deep it is where it is fully there, cm: a hollow in its middle, a vee at the rail, a channel at its deepest line. */
   readonly depth: CurvePoints;
   readonly places: Places;
 } & (
@@ -119,6 +122,22 @@ export type Contour = {
       readonly kind: 'vee';
       /** from a keel on the stringer that is rounded this far out. */
       readonly keel: number;
+    }
+  | {
+      /** Straight channels on each side of the stringer, side by side, */
+      readonly kind: 'channels';
+      /** this many. */
+      readonly each: number;
+      /** How far out the first one's inner edge and the last one's outer edge are where they start, */
+      readonly front: readonly [inner: number, outer: number];
+      /** and at their other end, or at the tail. Both as shares of the line width where they start. */
+      readonly back: readonly [inner: number, outer: number];
+      /** The flat between two of them, as a share of a channel's width. 0: they share an edge. */
+      readonly land: number;
+      /** Across it, a channel is a wedge with its steep wall toward the rail, an arc, or a flat floor between two walls. */
+      readonly profile: 'wedge' | 'round' | 'flat';
+      /** How wide a wall is, as a share of the channel's width. An arc has none. */
+      readonly wall: number;
     }
 );
 
