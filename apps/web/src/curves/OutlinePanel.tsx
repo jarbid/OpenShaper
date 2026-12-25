@@ -33,6 +33,7 @@ import { outlineOf, READER } from './engine';
 import { TAIL_PICTURES, WIDTH_PICTURES } from './outline-pictures';
 import { CombSwitch, Length, useEditGroup } from './panel-parts';
 import type { CurvesView } from './use-curves-surface';
+import { WingList, WingNumbers } from './WingsPanel';
 
 const TITLES: Readonly<Record<BoardEnd, string>> = { nose: 'Nose width', tail: 'Tail width' };
 const ENDS = ['nose', 'tail'] as const;
@@ -133,6 +134,7 @@ export function OutlinePanel({
   pictureFine?: ReactNode;
 }) {
   const board = useStore(store, (s) => s.board);
+  const settled = useSettled(store);
   const editing = useStore(store, (s) => s.editing);
   const edit = useEditGroup(store);
   const { length, outline } = board;
@@ -146,6 +148,7 @@ export function OutlinePanel({
         <WidthList key={end} store={store} end={end} />
       ))}
       <TailList store={store} />
+      <WingList store={store} board={settled} />
       <Length name="Length" value={length} units={units} edit={edit} onSet={setLength} />
       <Length name="Width" value={width} units={units} edit={edit} onSet={setWidth} />
       <div
@@ -185,6 +188,7 @@ export function OutlinePanel({
               onSet={(w) => setEndWidth(end, w / width)}
             />
           ))}
+          <WingNumbers store={store} units={units} />
           <SpecRow
             label="Widest"
             value={widestText((outlineOf(board).widest[0] - 0.5) * length, units)}
