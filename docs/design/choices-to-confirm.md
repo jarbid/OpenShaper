@@ -22,11 +22,13 @@ Small choices in the new editor that nobody decided yet: the ones below were mad
 - "Wide roll" is twice the usual width. How full the roll is (41%) and how much of the edge stays upright (15%) are ours.
 - A cut of less than 5 mm is no notch. A bat tail has no such edge: beside its points there is no room for one.
 
-## Wings and the bat tail
+## Wings and the newer tails
 
 - One pair of wings sits at 14.5% of the length from the tail, two pairs at 6.5% and 14%. Each cuts the rail in by 1.5% of the board's width. Its corners are rounded to 3 mm and its step runs 5 mm along the board.
 - A bat tail's two notches are 1.2% of the length deep, halfway between the middle and the tip, with straight sides. No source gives numbers for a bat tail, so these are ours.
 - The pictures in the lists show both deeper than they are.
+- A half moon is a round scoop 3% of the length deep, a crescent one of 2.2%. "Your own cut" starts as a straight cut 2% deep, with one point on each side to pull. No source gives numbers for these either.
+- Pulled by hand, the tips of a cut stay at the end of the board. The length changes only where you type it or resize.
 
 ## Size
 

@@ -43,10 +43,6 @@ export const HALF_MOON_DEEP = 0.026;
 export const CHEEK_HOLLOW = 0.45;
 export const CHEEK_ROUND = 0.65;
 export const MOON_CHEEK = 0.7;
-/** A cut drawn into a tail that closes on the stringer takes this share of the board off its end. Ours. */
-export const OWN_CUT_OFF = 0.03;
-/** A stored point of the rail no farther than this ahead of a pulled tip is cut away with what is behind it, cm. */
-export const TIP_CLEAR = 3;
 /** A cut or a point this shallow is a tail straight across. */
 export const STRAIGHT = 0.5;
 

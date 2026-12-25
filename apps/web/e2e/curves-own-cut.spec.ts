@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 
-test('your own cut: laid into the tail there is, and its tip pulled along the outline', async ({
+test('your own cut: laid into the tail, and pulled to another shape by its points', async ({
   page,
 }) => {
   test.setTimeout(150_000);
@@ -10,40 +10,38 @@ test('your own cut: laid into the tail there is, and its tip pulled along the ou
   await expect(page.getByTestId('curves-3d')).toHaveAttribute('data-drawn', 'true', {
     timeout: 90_000,
   });
-  await page.getByTestId('curves-tail-own').click();
-  await expect(page.getByTestId('curves-tail-own')).toHaveAttribute('aria-pressed', 'true');
+  const own = page.getByTestId('curves-tail-own');
+  await own.click();
+  await expect(own).toHaveAttribute('aria-pressed', 'true');
   await expect(page.getByTestId('curves-refusal')).toHaveText('');
 
-  // the squash's corner is the tip now, at the tail: pulled 5 cm up the board it takes the tail along
-  const view = (await page.getByTestId('outline-view').boundingBox())!;
-  const [length, width] = [180.34, 48.9];
-  const scale = Math.min((view.width - 72) / length, (view.height - 72) / width);
-  const out = await page.evaluate(async () => {
+  // the point on the way, halfway between the bottom of the cut and the tip
+  const outline = page.getByTestId('outline-view');
+  const view = (await outline.boundingBox())!;
+  const scale = Number(await outline.getAttribute('data-scale'));
+  const length = page.getByLabel('Length', { exact: true });
+  const cm = Number(await length.inputValue()) / 10;
+  const { at, out } = await page.evaluate(async () => {
     const [{ setTail }, { STARTERS }, { READER }] = await Promise.all([
       import('/@id/@openshaper/store/curves'),
       import('/@id/@openshaper/board2/starters'),
       import('/src/curves/engine.ts'),
     ]);
-    return setTail(STARTERS[0]!.board, 'own', READER).outline.points[2]!.out;
+    return setTail(STARTERS[0]!.board, 'own', READER).outline.points[1]!;
   });
-  const x = view.x + view.width / 2 - (length / 2) * scale;
+  const x = view.x + view.width / 2 + (at - 0.5) * cm * scale;
   const y = view.y + view.height / 2 - out * scale;
   await page.mouse.move(x, y);
   await page.mouse.down();
-  await page.mouse.move(x + 5 * scale, y, { steps: 6 });
+  await page.mouse.move(x + scale, y - scale, { steps: 6 });
   await page.mouse.up();
-  const shorter = page.getByLabel('Length', { exact: true });
-  await expect.poll(async () => Number(await shorter.inputValue())).toBeLessThan(1770);
+  await expect(page.getByRole('button', { name: 'Undo' })).toBeEnabled();
   await expect(page.getByTestId('curves-refusal')).toHaveText('');
+  // the board is as long as it was
+  await expect(length).toHaveValue('1803.4');
 
   await page.getByTestId('curves-tail-half-moon').click();
   await expect(page.getByTestId('curves-tail-half-moon')).toHaveAttribute('aria-pressed', 'true');
   await expect(page.getByTestId('curves-refusal')).toHaveText('');
-  await page
-    .getByRole('button', { name: 'Reject' })
-    .click()
-    .catch(() => {});
-  await page.waitForTimeout(500);
-  await page.screenshot({ path: test.info().outputPath('cut.png') });
   expect(errors).toEqual([]);
 });
