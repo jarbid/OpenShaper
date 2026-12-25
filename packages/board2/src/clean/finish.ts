@@ -28,7 +28,7 @@ export interface CleanFace {
 /** The largest tangent angle between a panel and the rail ring, away from the panels' four corners. Not a hard edge's own. */
 export interface SeamReading {
   readonly degrees: number;
-  /** Where, board cm (the plus side). */
+  /** Where, board cm. On equal sides, on the left. */
   readonly x: number;
   readonly y: number;
   readonly z: number;
@@ -43,13 +43,19 @@ export interface PanelOnRing extends Pick<Heights, 'which' | 'surface' | 'sN' | 
   };
 }
 
-/** The rail ring and the two panels on it. The ring's s runs nose to tail on the plus side, its v from 1 to 3. */
+/** A half of the rail ring: its s runs nose to tail, its v from 1 to 3, and its y outward, whichever side it is. */
+export interface HalfOfRing {
+  readonly band: NurbsSurface;
+  /** The same without its hard edges: what the panels join smoothly. Absent where it has none. */
+  readonly smooth?: NurbsSurface;
+}
+
+/** The rail ring and the two panels on it. */
 export interface RingAndPanels {
-  readonly ring: {
-    readonly band: NurbsSurface;
-    /** The ring without its hard edges: what the panels join smoothly. Absent where it has none. */
-    readonly smooth?: NurbsSurface;
-  };
+  /** The left half. On equal sides the right one is its mirror. */
+  readonly ring: HalfOfRing;
+  /** The right half where it differs, and how long its outline is, as a share of the left's. */
+  readonly right?: HalfOfRing & { readonly length: number };
   readonly deck: PanelOnRing;
   readonly bottom: PanelOnRing;
 }
@@ -57,6 +63,7 @@ export interface RingAndPanels {
 /** What is drawn of a board, whichever route built it. It may not be checked yet: a drag's steps are not. */
 export interface DrawnSurface {
   readonly parts: RingAndPanels;
+  /** The left outline's. */
   readonly stretches: readonly Stretch[];
   readonly faces: readonly CleanFace[];
   /**
@@ -65,8 +72,10 @@ export interface DrawnSurface {
    */
   readonly start: number;
   readonly length: number;
-  /** Places round the half outline (the ring's s), 0 and 1 among them, close enough to follow its turning. */
+  /** Places round the left half outline (the ring's s), 0 and 1 among them, close enough to follow its turning. */
   readonly outline: ArrayLike<number>;
+  /** The right outline's own, where it differs. */
+  readonly right?: Pick<DrawnSurface, 'stretches' | 'outline'>;
 }
 
 /** What is read of a built and checked board: sections, measures and files are made from nothing less. */
@@ -118,11 +127,12 @@ const midOf = (S: NurbsSurface): [number, number] => [
 ];
 
 /** The panels' worst angle to the ring along both feet. */
-function readSeams({ ring, deck, bottom }: RingAndPanels): SeamReading {
+function readSeams({ ring, right, deck, bottom }: RingAndPanels): SeamReading {
   let worst: SeamReading = { degrees: 0, x: 0, y: 0, z: 0 };
-  for (const F of [deck, bottom])
-    for (const { degrees, x, y, z } of seamSamples(ring.smooth ?? ring.band, F))
-      if (degrees > worst.degrees) worst = { degrees, x, y, z };
+  for (const half of right ? [ring, right] : [ring])
+    for (const F of [deck, bottom])
+      for (const { degrees, x, y, z } of seamSamples(half.smooth ?? half.band, F, half === right))
+        if (degrees > worst.degrees) worst = { degrees, x, y, z };
   return worst;
 }
 
@@ -132,10 +142,14 @@ function upOf({ surface }: PanelOnRing): 1 | -1 {
   return normalAlong(surface, u, w, [0, 0, 1]) > 0 ? 1 : -1;
 }
 
-/** The panels and the pieces of the rail ring as the shaper's faces, and which way each points. */
+/**
+ * The panels and the pieces of the rail ring as the shaper's faces, and which way each points. `stretches`: the left
+ * outline's, and the right one's where it differs.
+ */
 export function facesOf(
-  { ring, deck, bottom }: RingAndPanels,
+  { ring, right, deck, bottom }: RingAndPanels,
   stretches: readonly Stretch[],
+  other: readonly Stretch[] = stretches,
 ): CleanFace[] {
   const faces: CleanFace[] = [deck, bottom].map((F) => ({
     name: F.which,
@@ -145,12 +159,12 @@ export function facesOf(
   }));
   const [us, vs] = [0.5, 2];
   const plusOut = normalAlong(ring.band, us, vs, [0, 1, 0]) > 0;
-  for (const f of ringFaces(ring.band, stretches))
+  for (const f of ringFaces(ring.band, stretches, right && { ...right, stretches: other }))
     faces.push({
       name: f.name,
       kind: KIND[f.kind],
       surface: f.surface,
-      // a mirror turns the normal over, and the minus faces are mirrors
+      // each half has its y outward, so the right one's faces are mirrors, which turns the normal over
       outward: f.name.endsWith(' -') ? !plusOut : plusOut,
     });
   return faces;
@@ -162,25 +176,43 @@ export const controlsOf = (faces: readonly CleanFace[]): number =>
 
 const place = (x: number): string => `${x.toFixed(1)} cm from the tail`;
 
-/** `parts` checked for folds, and their joins read; `halfLength` is the half outline's length, cm. */
+/** The place of a surface at (u, v), board cm. */
+function pointOf(S: NurbsSurface, u: number, v: number): Float64Array {
+  const at = new Float64Array(3);
+  surfaceEvalInto(S, u, v, 0, at, 0, createScratch({ maxDegree: 3, maxDerivs: 0 }));
+  return at;
+}
+
+/** Past this many times as wide on one side of the stringer as on the other, a panel's rows turn back on the way across. */
+const LOPSIDED = 3;
+
+/** `parts` checked for folds, and their joins read; `halfLength` is the left half outline's length, cm. */
 export function checkParts(parts: RingAndPanels, halfLength: number, stage: Stage): Checked {
-  const { ring, deck, bottom } = parts;
-  const placeAt = (s: number): string => {
-    const at = new Float64Array(3);
-    surfaceEvalInto(ring.band, s, 2, 0, at, 0, createScratch({ maxDegree: 3, maxDerivs: 0 }));
-    return place(at[0]!);
-  };
-  const folded = (what: string, s: number): Checked => ({
+  const { ring, right, deck, bottom } = parts;
+  const folded = (what: string, x: number): Checked => ({
     ok: false,
-    message: `The ${what} folds over itself ${placeAt(s)}. A corner radius or a rail width there is too small for the outline.`,
+    message: `The ${what} folds over itself ${place(x)}. A corner radius or a rail width there is too small for the outline.`,
   });
+  const length = right ? 0.5 * (1 + right.length) * halfLength : halfLength;
   let cornerFlips = 0;
   for (const F of [deck, bottom]) {
-    const r = stage('fold check', () => fillFolds(F.surface, F.sN, F.sT, halfLength, upOf(F)));
+    const r = stage('fold check', () => fillFolds(F.surface, F.sN, F.sT, length, upOf(F)));
     cornerFlips += r.cornerFlips;
-    if (r.folds > 0) return folded(F.which, r.at);
+    if (r.folds === 0) continue;
+    const x = pointOf(ring.band, r.at, 2)[0]!;
+    const [left, other] = [pointOf(F.surface, r.at, 0)[1]!, -pointOf(F.surface, r.at, 1)[1]!];
+    if (Math.max(left, other) <= LOPSIDED * Math.min(left, other)) return folded(F.which, x);
+    const [wide, narrow] = left > other ? ['left', 'right'] : ['right', 'left'];
+    return {
+      ok: false,
+      message: `The ${wide} side is more than three times as wide as the ${narrow} ${place(x)}. Bring the two nearer to each other there.`,
+    };
   }
-  const railFold = stage('fold check', () => ringFold(ring.band));
-  if (!Number.isNaN(railFold)) return folded('rail', railFold);
+  for (const half of right ? [ring, right] : [ring]) {
+    const s = stage('fold check', () => ringFold(half.band));
+    if (Number.isNaN(s)) continue;
+    const which = right ? (half === right ? 'right rail' : 'left rail') : 'rail';
+    return folded(which, pointOf(half.band, s, 2)[0]!);
+  }
   return { ok: true, seam: stage('seam check', () => readSeams(parts)), cornerFlips };
 }
