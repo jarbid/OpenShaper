@@ -7,6 +7,8 @@ export const SQUASH_RADIUS = 3;
 export const TIP_RADIUS = 0.6;
 /** The bottom of a notch. */
 export const CROTCH_RADIUS = 0.3;
+/** The bottom of a cut of one's own: rounder, so that a pull may make the cut nearly straight across there. */
+export const OWN_CROTCH_RADIUS = 2;
 /** A tail straight across with corners sharper than this is a square and no squash. */
 export const SQUARE_BELOW = 1.5;
 

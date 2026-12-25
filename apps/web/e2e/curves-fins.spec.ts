@@ -98,3 +98,31 @@ test('fins: a usual setup, a drag that is one step, and a tap on a fin in 3D', a
   await expect(page.getByRole('region', { name: 'Chosen fin' })).toBeVisible();
   expect(errors).toEqual([]);
 });
+
+test('a fin of its own on each side: split, moved alone, and a pair again', async ({ page }) => {
+  test.setTimeout(120_000);
+  const errors = trackErrors(page);
+  await page.goto('/app?engine=curves');
+  await expect(page.getByTestId('curves-3d')).toHaveAttribute('data-drawn', 'true', {
+    timeout: 60_000,
+  });
+  await page.getByRole('button', { name: 'Reject' }).click();
+  await step(page, 'Fins').click();
+  await page.getByTestId('curves-fins-quad').click();
+
+  await page.mouse.click(...(await place(page, 33.6, 13.6)));
+  const same = page.getByLabel('The fin on the other side does the same');
+  await same.click();
+  await expect(same).not.toBeChecked();
+  await expect(page.getByText('This is the left fin, by itself.')).toBeVisible();
+  const was = await field(page, 'From the tail').inputValue();
+  await field(page, 'From the tail').fill('360');
+  await field(page, 'From the tail').press('Enter');
+
+  // the one across has stayed: kept, it is what the two have again
+  await same.click();
+  await page.getByRole('button', { name: 'Keep the right' }).click();
+  await expect(same).toBeChecked();
+  await expect(field(page, 'From the tail')).toHaveValue(was);
+  expect(errors).toEqual([]);
+});

@@ -7,7 +7,7 @@
 import { alongBoard, rangeOf, readerOf } from '@openshaper/board2/core/curve';
 import { contoursOf, liftOf } from '@openshaper/board2/core/heights';
 import { readOutline, type OutlineReader } from '@openshaper/board2/core/outline-reader';
-import type { CurvePoints, CurvesBoard, OutlineCurve } from '@openshaper/board2/core';
+import type { CurvePoints, CurvesBoard, OutlineCurve, Side } from '@openshaper/board2/core';
 import type { CurveReader, ReadCurve } from '@openshaper/store/curves';
 
 export {
@@ -40,8 +40,8 @@ const outline = (o: OutlineCurve, length: number): OutlineReader => {
   if (known?.length !== length) outlines.set(o, (known = { length, read: readOutline(o, length) }));
   return known.read;
 };
-export const outlineOf = (board: CurvesBoard): OutlineReader =>
-  outline(board.outline, board.length);
+export const outlineOf = (board: CurvesBoard, side: Side = 'left'): OutlineReader =>
+  outline((side === 'right' && board.right?.outline) || board.outline, board.length);
 
 /** What a board's contours add to its bottom, cm: `x` cm from the tail, at the share `g` of the line width from the stringer. */
 export function readContours(board: CurvesBoard): (x: number, g: number) => number {

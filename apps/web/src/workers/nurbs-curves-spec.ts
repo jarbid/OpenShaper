@@ -79,11 +79,11 @@ function finWords(board: CurvesBoard, len: (cm: number) => string): string[] {
   return [
     `${setup ? `${setup.label}, ` : ''}${named(FIN_SYSTEMS, fins.system)}. Places are of the back of each base.`,
     ...fins.fins.flatMap((fin) => [
-      `${named(FIN_BLADES, fin.blade)}${fin.where === 'pair' ? ', a pair' : ', centre'}: ${len(fin.at * length)} from the tail${
-        fin.where === 'pair' ? `, ${len(fin.inset)} in from the rail` : ''
+      `${named(FIN_BLADES, fin.blade)}${{ pair: ', a pair', centre: ', centre', left: ', left only', right: ', right only' }[fin.where]}: ${len(fin.at * length)} from the tail${
+        fin.where !== 'centre' ? `, ${len(fin.inset)} in from the rail` : ''
       }`,
       `    base ${len(fin.base)}, depth ${len(fin.depth)}${
-        fin.where === 'pair' ? `, toe ${fin.toe.toFixed(1)}°, cant ${fin.cant.toFixed(1)}°` : ''
+        fin.where !== 'centre' ? `, toe ${fin.toe.toFixed(1)}°, cant ${fin.cant.toFixed(1)}°` : ''
       }`,
     ]),
   ];

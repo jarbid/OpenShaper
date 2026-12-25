@@ -168,10 +168,11 @@ const Board = memo(function Board({
   }, [store, name]);
   const mark = useMemo(() => view.cut && tapeOf(view.cut), [view.cut]);
   const editing = useStore(store, (s) => s.editing);
-  const board = useStore(store, (s) => s.board);
+  // only a step that has handles hears of every move of a drag
+  const board = useStore(store, (s) => (part ? s.board : null));
   const handles = useMemo(
     () =>
-      part && view.surface
+      part && board && view.surface
         ? boardHandles(view.surface, board, view.cut, part, contour, line)
         : undefined,
     [view.surface, view.cut, board, part, contour, line],
