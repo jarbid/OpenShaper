@@ -22,8 +22,8 @@ import type { BoardEnd } from '../rocker-numbers';
 import { APART, hold, type CurveReader } from './edits';
 import { findValue, FOUND } from './find';
 import { evenRail } from './rail-bends';
-import { keepCut, pullTip } from './tail-edits';
-import { railStart, readWings, setWing } from './wing-edits';
+import { keepCut } from './tail-edits';
+import { readWings, setWing } from './wing-edits';
 
 const withPoints = (board: CurvesBoard, points: readonly OutlinePoint[]): CurvesBoard => ({
   ...board,
@@ -69,7 +69,7 @@ function reachOf(outline: OutlineCurve, i: number, length: number) {
 /**
  * The board with point `i` of the outline at `[at, out]`, or as near as it may go. The two ends stay on the stringer: the
  * crotch of a notch slides along it. With `r`, a corner of a wing takes the whole wing along: along the board it is its
- * place, and out it is its depth. With `r` too, the tip of a cut into the tail runs along the outline (`pullTip`).
+ * place, and out it is its depth.
  */
 export function moveOutlinePoint(
   board: CurvesBoard,
@@ -80,10 +80,6 @@ export function moveOutlinePoint(
   const { points } = board.outline;
   const was = points[i];
   if (!was || !Number.isFinite(at) || !Number.isFinite(out)) return board;
-  if (r && i > 0 && i === railStart(board)) {
-    const pulled = at === was.at ? null : pullTip(board, at * board.length, r);
-    if (pulled) return pulled;
-  }
   const wings = r ? readWings(board) : [];
   const k = wings.findIndex((w) => i === w.point || i === w.point + 1);
   if (k >= 0) {

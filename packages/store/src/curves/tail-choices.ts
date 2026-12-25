@@ -28,6 +28,6 @@ export const TAIL_CHOICES: readonly {
   {
     id: 'own',
     label: 'Your own cut',
-    note: 'Pull the tip along the outline, and the two points of the cut to the shape you want.',
+    note: 'A straight cut to start from. Pull its points to the shape you want.',
   },
 ];

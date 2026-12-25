@@ -7,6 +7,8 @@ export const SQUASH_RADIUS = 3;
 export const TIP_RADIUS = 0.6;
 /** The bottom of a notch. */
 export const CROTCH_RADIUS = 0.3;
+/** The bottom of a cut of one's own: rounder, so that a pull may make the cut nearly straight across there. */
+export const OWN_CROTCH_RADIUS = 2;
 /** A tail straight across with corners sharper than this is a square and no squash. */
 export const SQUARE_BELOW = 1.5;
 
@@ -43,10 +45,6 @@ export const HALF_MOON_DEEP = 0.026;
 export const CHEEK_HOLLOW = 0.45;
 export const CHEEK_ROUND = 0.65;
 export const MOON_CHEEK = 0.7;
-/** A cut drawn into a tail that closes on the stringer takes this share of the board off its end. Ours. */
-export const OWN_CUT_OFF = 0.03;
-/** A stored point of the rail no farther than this ahead of a pulled tip is cut away with what is behind it, cm. */
-export const TIP_CLEAR = 3;
 /** A cut or a point this shallow is a tail straight across. */
 export const STRAIGHT = 0.5;
 
