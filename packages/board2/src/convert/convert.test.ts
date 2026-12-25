@@ -53,7 +53,7 @@ it('keeps the notch of a swallow tail, and says how far a cut that was square is
 
 it('converts the left side of a board with two sides, and says what it left out', () => {
   const { report } = made(readRails(studyBoard('asymmetric')));
-  expect(report.leftOut).toEqual(['4 channels', 'the shape of the right side, which was its own']);
+  expect(report.leftOut).toEqual(['4 channels', 'the right side’s own shape']);
 });
 
 it("keeps the older editor's edge, records and fins, and the edge follows the fins if it did", () => {
