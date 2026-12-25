@@ -53,9 +53,12 @@ import {
   type NotchShape,
 } from './notch-edits';
 import { NOTCH_CHOICES, type NotchPresetId } from './notch-numbers';
+import { addRailPoint, moveRailPoint, removeRailPoint } from './rail-curve-edits';
+import { copyRail, pasteRailAt, pasteWholeRail, type CopiedRail } from './rail-copy';
 import { followFins, moveEdge, setEdgeHard, setRails, type EdgeEnd } from './rail-edits';
 import { RAIL_CHOICES } from './rail-numbers';
 import {
+  type RailNumber,
   addPlace,
   removePlace,
   setSectionValue,
@@ -165,6 +168,16 @@ export interface CurvesState extends HistoryFields<CurvesHistoryEntry> {
   setFinBlade(i: number, to: Parameters<typeof setFinBlade>[2]): void;
   /** The back of fin `i`'s base, cm from the tail, and how far in from the rail it is. */
   moveFin(i: number, x: number, inset: number): void;
+  /** The rail that was last copied; it is kept while other boards are opened. */
+  readonly copied: CopiedRail | null;
+  /** Takes the rail, with its numbers where the board is cut at `at`. */
+  copyRail(at: number): void;
+  pasteRail(at: number): void;
+  pasteWholeRail(withEdges: boolean): void;
+  /** One of the rail's numbers along the board, point by point. */
+  moveRailPoint(name: RailNumber, i: number, to: CurvePoint): void;
+  addRailPoint(name: RailNumber, at: number): void;
+  removeRailPoint(name: RailNumber, i: number): void;
   beginEdit(): void;
   endEdit(): void;
   undo(): void;
@@ -212,6 +225,7 @@ export function createCurvesStore(
       past: [],
       future: [],
       editing: false,
+      copied: null,
       open: (name, board) =>
         history.commit({ name, board, refusal: null, edited: null }, `Open ${name}`),
       moveRocker: (i, to) =>
@@ -298,6 +312,21 @@ export function createCurvesStore(
       setFin: (i, name, value) => edit((b) => setFinNumber(b, i, name, value, reader), 'Fin'),
       setFinBlade: (i, to) => edit((b) => setFinBlade(b, i, to, reader), 'Fin blade'),
       moveFin: (i, x, inset) => edit((b) => moveFin(b, i, x, inset, reader), 'Move fin'),
+      copyRail: (at) => {
+        const { name, board } = get();
+        set({ copied: copyRail(name, board, at, reader) });
+      },
+      pasteRail: (at) => {
+        const { copied } = get();
+        if (copied) edit((b) => pasteRailAt(b, copied, at, reader), 'Paste rail');
+      },
+      pasteWholeRail: (withEdges) => {
+        const { copied } = get();
+        if (copied) edit((b) => pasteWholeRail(b, copied, withEdges), 'Paste the whole rail');
+      },
+      moveRailPoint: (name, i, to) => edit((b) => moveRailPoint(b, name, i, to), 'Move rail point'),
+      addRailPoint: (name, at) => edit((b) => addRailPoint(b, name, at, reader), 'Add rail point'),
+      removeRailPoint: (name, i) => edit((b) => removeRailPoint(b, name, i), 'Delete rail point'),
       beginEdit: () => {
         if (!get().editing) origin = get().board;
         history.beginEdit();

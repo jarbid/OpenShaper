@@ -14,7 +14,7 @@ import { surfaceStatus } from '@openshaper/render3d/looks';
 import type { BoardSide, SurfaceViewHandle } from '@openshaper/render3d/surface-view';
 import type { CurvesBoard } from '@openshaper/board2/core';
 import type { OutlineSpot } from '@openshaper/board2/core/outline-reader';
-import { contourAt, contoursIn, type CurvesStore } from '@openshaper/store/curves';
+import { contourAt, contoursIn, type CurvesStore, type RailNumber } from '@openshaper/store/curves';
 import { Button, cn, Panel, PanelBody } from '@openshaper/ui';
 import { FlipHorizontal2, Redo2, TriangleAlert, Undo2 } from 'lucide-react';
 import {
@@ -47,16 +47,15 @@ import { LookMenu } from '../LookMenu';
 import { PatchKey } from '../PatchKey';
 import { readRaw, writeRaw } from '../persisted';
 import { EDIT_SHORTCUTS, isTextEntry, matches } from '../shortcut-keys';
-import { useIsDesktop, useViewOnlyLayout } from '../useMediaQuery';
+import { useIsDesktop, useMediaQuery, useViewOnlyLayout } from '../useMediaQuery';
 import { SplitPane } from '../workspace/SplitPane';
 import { STEPS, type StepId } from '../workspace/step-list';
 import { BoardNumbers, useOpenedNumbers, type Numbers } from './BoardNumbers';
 import {
   canRemove,
   countOf,
-  movePoint,
+  nudgePoint,
   onSide,
-  placeOf,
   removePoint,
   samePoint,
   type BoardPoint,
@@ -65,6 +64,7 @@ import { createDesk } from './board-desk';
 import { PictureFine, PicturePanel } from './PicturePanel';
 import { createPictures } from './picture-store';
 import { Traced } from './Traced';
+import { TesterGuide } from './TesterGuide';
 import { BottomPanel } from './BottomPanel';
 import { DeckPanel } from './DeckPanel';
 import { ExportMenu } from './ExportMenu';
@@ -83,8 +83,8 @@ import {
 import { notchPoints } from './outline-view';
 import { OutlinePanel } from './OutlinePanel';
 import { OutlineView } from './OutlineView';
-import { nudgeStep } from './panel-parts';
 import { PaneHeader, ToolPanel } from './parts';
+import { RailCurveView } from './RailCurveView';
 import { RailsPanel } from './RailsPanel';
 import { RockerPanel } from './RockerPanel';
 import { cutPoints, holdCut, slideCut, tapeOf, type CutPart } from './section-view';
@@ -411,6 +411,9 @@ export function CurvesApp({ spawn = spawnCurvesWorker }: CurvesAppProps) {
   // the bottom's own shape is under Fine tune, and is taken hold of only while that is open
   const [fine, setFine] = useState(false);
   const held = part !== 'bottom' || fine;
+  // the rail number drawn from tail to nose, which goes with the rails' Fine tune
+  const [railNumber, setRailNumber] = useState<RailNumber | null>(null);
+  const drawn = step === 'rails' && fine ? railNumber : null;
   const [limits, setLimits] = useState(readFoamLimits);
   const changeLimits = useCallback(({ warn, stop }: FoamLimits) => {
     const next = foamLimits(warn, stop);
@@ -425,6 +428,13 @@ export function CurvesApp({ spawn = spawnCurvesWorker }: CurvesAppProps) {
   }, [pictures, viewOnly]);
   const unpick = useCallback(() => setPick(null), []);
   const isDesktop = useIsDesktop();
+  // the tester's guide, which a tester's link has open
+  const [trying, setTrying] = useState(
+    () => new URLSearchParams(window.location.search).get('try') === '1',
+  );
+  const wide = useMediaQuery('(min-width: 1280px)', true);
+  // where it takes their room, the steps are the icons over the drawing
+  const listed = isDesktop && (wide || !trying);
   const curvature = BY_CURVATURE.has(settings.analysis);
   const [along, setAlong] = useState(false);
   const view = useCurvesSurface(
@@ -441,15 +451,17 @@ export function CurvesApp({ spawn = spawnCurvesWorker }: CurvesAppProps) {
   const openedNumbers = useOpenedNumbers(asOpened, view.numbers, view.numbersOf);
   const ghost = useGhost(store, compare, asOpened, part && cutAt, spawn);
   const known = pick && pick.of === count ? pick.point : null;
-  // a point of a cut goes where the cut goes, and one of a notch's slope where the notch goes
+  // a point of a cut goes where the cut goes, one of a notch's slope where the notch goes, and one of a rail's number is
+  // there while that number is drawn
   const chosen = useMemo(() => {
+    if (known?.curve === 'railNumber') return known.name === drawn ? known : null;
     if (known?.curve !== 'cut' && known?.curve !== 'notch') return known;
-    const drawn =
+    const points =
       known.curve === 'cut'
         ? cut && part && held && cutPoints(cut, part)
         : slope && fine && notchPoints(slope);
-    return (drawn || []).find((p) => samePoint(p, known)) ?? null;
-  }, [known, cut, part, held, slope, fine]);
+    return (points || []).find((p) => samePoint(p, known)) ?? null;
+  }, [known, cut, part, held, slope, fine, drawn]);
   const choose = useCallback(
     (point: BoardPoint | null) =>
       setPick(point && { point, of: countOf(store.getState().board, point) }),
@@ -478,6 +490,10 @@ export function CurvesApp({ spawn = spawnCurvesWorker }: CurvesAppProps) {
     removePoint(s, chosen);
     setPick(null);
   }, [store, chosen]);
+  const drawNumber = useCallback((name: RailNumber | null) => {
+    setRailNumber(name);
+    setPick(null);
+  }, []);
   const toContour = useCallback(
     (i: number) => {
       setContour(i);
@@ -558,16 +574,14 @@ export function CurvesApp({ spawn = spawnCurvesWorker }: CurvesAppProps) {
     const onKey = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement | null;
       const inField = target !== null && ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName);
-      const { board, undo, redo, editing, beginEdit } = store.getState();
+      const { undo, redo, editing, beginEdit } = store.getState();
       const arrow = ARROWS[e.key];
       if (arrow && chosen && !inField && !e.ctrlKey && !e.metaKey && !e.altKey) {
         e.preventDefault();
         if (editing && !nudging) return;
         if (!nudging) beginEdit();
         nudging = true;
-        const by = nudgeStep(units, e.shiftKey);
-        const { x, y } = placeOf(board, chosen);
-        movePoint(store.getState(), chosen, x + arrow[0] * by, y + arrow[1] * by);
+        nudgePoint(store.getState(), chosen, arrow, units, e.shiftKey);
         return;
       }
       const key = STEPS.find((s) => s.key === e.key)?.id;
@@ -611,7 +625,12 @@ export function CurvesApp({ spawn = spawnCurvesWorker }: CurvesAppProps) {
   const drawing = (
     <Panel className="flex h-full min-h-0 flex-col">
       <PaneHeader title={EDITORS[step].title}>
-        <span className="truncate text-xs text-muted-foreground max-sm:hidden">
+        <span
+          className={cn(
+            'truncate text-xs text-muted-foreground max-sm:hidden',
+            isDesktop && !listed && 'hidden',
+          )}
+        >
           {viewOnly ? EDITORS[step].way : `${EDITORS[step].hint} ${EDITORS[step].way}.`}
         </span>
         {thin && !viewOnly && (
@@ -627,7 +646,7 @@ export function CurvesApp({ spawn = spawnCurvesWorker }: CurvesAppProps) {
             Thin foam, {fmtLen(thin.left, units)}: show where
           </Button>
         )}
-        {!isDesktop && (
+        {!listed && (
           // on a narrow phone they share the width
           <div role="group" aria-label="Design steps" className="flex min-w-0 gap-0.5 sm:shrink-0">
             {HERE.filter((s) => isEditor(s.id)).map(({ id, label, icon: Icon }) => (
@@ -637,7 +656,10 @@ export function CurvesApp({ spawn = spawnCurvesWorker }: CurvesAppProps) {
                 variant={id === step ? 'secondary' : 'ghost'}
                 aria-label={label}
                 aria-pressed={id === step}
-                className="w-11 min-w-0 shrink px-0 pointer-coarse:min-w-0"
+                className={cn(
+                  'min-w-0 shrink px-0 pointer-coarse:min-w-0',
+                  isDesktop ? 'w-9' : 'w-11',
+                )}
                 onClick={() => goTo(id as EditorId)}
               >
                 <Icon aria-hidden />
@@ -648,20 +670,45 @@ export function CurvesApp({ spawn = spawnCurvesWorker }: CurvesAppProps) {
       </PaneHeader>
       <PanelBody className="relative min-h-0 flex-1 p-0">
         {part ? (
-          <SectionView
-            store={store}
-            units={units}
-            editable={!viewOnly}
-            part={part}
-            held={held}
-            contour={contour}
-            cut={cut}
-            at={cutAt}
-            chosen={chosen}
-            ghost={ghost?.cut}
-            onCut={setCutAt}
-            onChoose={choose}
-          />
+          <div
+            className={cn(
+              'grid h-full min-h-0',
+              drawn && 'grid-rows-2 md:grid-cols-2 md:grid-rows-1 xl:grid-cols-[2fr_3fr]',
+            )}
+          >
+            <div className="relative min-h-0 min-w-0">
+              <SectionView
+                store={store}
+                units={units}
+                editable={!viewOnly}
+                part={part}
+                held={held}
+                contour={contour}
+                cut={cut}
+                at={cutAt}
+                chosen={chosen}
+                ghost={ghost?.cut}
+                onCut={setCutAt}
+                onChoose={choose}
+              />
+            </div>
+            {drawn && (
+              <div className="relative min-h-0 min-w-0 border-border max-md:border-t md:border-l">
+                <RailCurveView
+                  key={drawn}
+                  store={store}
+                  name={drawn}
+                  units={units}
+                  editable={!viewOnly}
+                  chosen={chosen}
+                  at={cutAt}
+                  ghost={ghost?.board}
+                  onChoose={choose}
+                  onCut={setCutAt}
+                />
+              </div>
+            )}
+          </div>
         ) : step === 'fins' ? (
           <FinsView
             store={store}
@@ -730,7 +777,13 @@ export function CurvesApp({ spawn = spawnCurvesWorker }: CurvesAppProps) {
         >
           <Brandmark className="h-6 w-6" />
         </a>
-        <FileMenu desk={desk} units={units} canSave={!viewOnly} onOpen={opened} />
+        <FileMenu
+          desk={desk}
+          units={units}
+          canSave={!viewOnly}
+          onOpen={opened}
+          onTry={() => setTrying(true)}
+        />
         {!viewOnly && (
           <>
             <Button
@@ -766,6 +819,15 @@ export function CurvesApp({ spawn = spawnCurvesWorker }: CurvesAppProps) {
           canRename={!viewOnly}
         />
         <UnitSelect value={unitKey} onChange={changeUnits} />
+        <Button
+          size="sm"
+          variant="outline"
+          aria-pressed={trying}
+          className="max-sm:hidden"
+          onClick={() => setTrying((on) => !on)}
+        >
+          Try this version
+        </Button>
         <a
           href="/app"
           className="px-2 text-sm text-primary hover:underline pointer-coarse:min-h-11 pointer-coarse:content-center"
@@ -774,7 +836,7 @@ export function CurvesApp({ spawn = spawnCurvesWorker }: CurvesAppProps) {
         </a>
       </header>
       <main className="flex min-h-0 flex-1 gap-3 p-3">
-        {isDesktop && <Steps step={step} onStep={goTo} />}
+        {listed && <Steps step={step} onStep={goTo} />}
         <SplitPane
           className="min-h-0 min-w-0 flex-1"
           top={
@@ -855,6 +917,10 @@ export function CurvesApp({ spawn = spawnCurvesWorker }: CurvesAppProps) {
                     units={units}
                     at={cutAt}
                     onCut={setCutAt}
+                    drawn={drawn}
+                    onDraw={drawNumber}
+                    onFine={setFine}
+                    onRemove={remove}
                   />
                   <p className="text-xs text-muted-foreground">
                     The drawing is the rail at the orange line. Pull the top point for where it
@@ -923,6 +989,14 @@ export function CurvesApp({ spawn = spawnCurvesWorker }: CurvesAppProps) {
               <Speed store={store} last={view.times} spawn={spawn} />
             </ToolPanel>
           </aside>
+        )}
+        {trying && (
+          <TesterGuide
+            store={store}
+            lastDrag={view.times}
+            units={units.key}
+            onClose={() => setTrying(false)}
+          />
         )}
       </main>
     </div>

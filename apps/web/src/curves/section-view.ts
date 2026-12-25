@@ -122,7 +122,8 @@ export const apexText = (apex: number): string => {
   return `${100 - under}/${under}`;
 };
 
-const RAIL_NOTES: Readonly<Record<RailNumber, string>> = {
+/** The rail's numbers as they are said. */
+export const RAIL_WORDS: Readonly<Record<RailNumber, string>> = {
   band: 'Rail on the deck',
   hardness: 'Fullness on the deck',
   tuck: 'Tuck',
@@ -135,7 +136,7 @@ export function pointNote({ board }: CutView, { of, at }: CutPoint, units: Lengt
   const value = sectionValue(board, of, at, READER);
   if (of.part === 'rail') {
     const said = of.name === 'apex' ? apexText(value) : fmtLen(value, units);
-    return `${RAIL_NOTES[of.name]} ${said}`;
+    return `${RAIL_WORDS[of.name]} ${said}`;
   }
   const drop = of.part === 'deck' ? value * deckOverRocker(board, at) : -value;
   return `${fmtLen(Math.abs(drop), units)} ${drop < 0 ? 'over' : 'under'} the middle`;

@@ -22,8 +22,8 @@ export const fileNameOf = (name: string): string =>
   // characters a file's name cannot have
   `${name.replace(/[\\/:*?"<>|]+/g, '-').trim() || 'board'}.board.json`;
 
-function download(text: string, fileName: string): void {
-  const url = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
+export function download(text: string, fileName: string, type = 'application/json'): void {
+  const url = URL.createObjectURL(new Blob([text], { type }));
   const a = document.createElement('a');
   a.href = url;
   a.download = fileName;
