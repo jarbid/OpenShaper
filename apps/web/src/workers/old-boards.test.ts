@@ -144,4 +144,8 @@ it('says why it does not open a file', async () => {
   expect(await whyNot('a.board', '{"format":"openshaper","version":3}')).toContain('damaged');
   const locked = SHAPE3D.replace('</Board>', '<Protection>1</Protection></Board>');
   expect(await whyNot('a.s3dx', locked)).toContain('password-protected');
+  // it can be read, but a board without a single cut is none
+  expect(await whyNot('a.s3dx', SHAPE3D.replaceAll('Couples_', 'Cuts_'))).toContain(
+    'cannot make this board',
+  );
 });

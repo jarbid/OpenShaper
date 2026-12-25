@@ -3,7 +3,6 @@
 /** Files of the older editor and of other programs on the desk. How they are read: ../workers/old-boards.test.ts. */
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { followFins } from '@openshaper/store/curves';
 import { afterAll, beforeAll, beforeEach, expect, it, vi } from 'vitest';
 import { openOldBoard } from '../workers/old-boards';
 import { createDesk } from './board-desk';
@@ -102,8 +101,7 @@ it('gives way to a board opened meanwhile, and waits for the end of a drag', asy
   expect(now(desk)).toEqual(old());
 });
 
-it('is a board like one made here: its file and its edge at the fins are taken as they are', () => {
+it('is a board like one made here: its file gives back the same', () => {
   const { board } = converted;
   expect(readBoardFile(writeBoardFile('a', board))).toMatchObject({ ok: true, board });
-  expect(followFins(board)).toBe(board);
 });

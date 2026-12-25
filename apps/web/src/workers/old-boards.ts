@@ -18,6 +18,7 @@ import {
 import type { OldFileRead } from '../curves/old-files';
 
 const UNREADABLE = 'It is damaged, or it is not a surfboard.';
+const NOT_MADE = 'The new editor cannot make this board. The normal editor can still open it.';
 
 interface Read {
   readonly name: unknown;
@@ -84,19 +85,22 @@ const leftOutBy = ({ notes, guides, warnings = [] }: Read): string[] => [
 ];
 
 export async function openOldBoard(file: File): Promise<OldFileRead> {
+  // for what goes wrong without words of its own
+  let why = UNREADABLE;
   try {
     const kind = /\.(brd|s3dx?|srf)$/i.exec(file.name)?.[1]?.toLowerCase();
     const got = read(await file.arrayBuffer(), kind);
-    if (!got) return { ok: false, why: UNREADABLE };
+    if (!got) return { ok: false, why };
+    why = NOT_MADE;
     const made = convert(got.old);
     if (!made.ok) return { ok: false, why: made.message };
     const { board, report } = made;
     const leftOut = [...report.leftOut, ...leftOutBy(got)];
     return { ok: true, name: String(got.name ?? ''), board, report: { ...report, leftOut } };
   } catch (e) {
-    console.error('An older board could not be read.', e);
+    console.error('An older board could not be opened.', e);
     // the one refusal of the older readers that is in a shaper's words
     const locked = e instanceof Error && e.message.includes('password-protected');
-    return { ok: false, why: locked ? e.message : UNREADABLE };
+    return { ok: false, why: locked ? e.message : why };
   }
 }
