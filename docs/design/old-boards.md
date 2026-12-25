@@ -102,8 +102,8 @@ board is over 4 cm wide. Thickness is the finished one, over a hollow.
 
 ## 6. Left out, flagged, refused
 
-- Left out and said: channels; a right side that differs from the left (the left is taken); a side fin without its pair, and
-  fins that the new board cannot have.
+- Left out and said: channels; a right side that differs from the left (the left is taken); the 3D layers of a Shape3D
+  board, by what each is ("a hollow in the bottom"); a side fin without its pair, and fins that the new board cannot have.
 - Flagged, and opened all the same: a board that moved more than the limits, and a bottom more than 0.5 mm off.
 - Refused: a file that cannot be read, and a board that the new engine does not build, with the engine's own sentence, or
   that the normal editor can still open it.

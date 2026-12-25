@@ -44,10 +44,16 @@ const SHAPE3D = new TextDecoder().decode(
 );
 
 it('opens Shape3D files, new and old, and says what of them it leaves out', async () => {
-  const plug = `<Nb_Boxes>1</Nb_Boxes><Box_0><Box><Name>Plug 0</Name><Style>4</Style></Box></Box_0>`;
-  const { name, report } = await opened('a.s3dx', SHAPE3D.replace('</Board>', `${plug}</Board>`));
+  const more =
+    '<Calque3D><DeckBot>512</DeckBot><Actif>1</Actif></Calque3D>' +
+    '<Nb_Boxes>1</Nb_Boxes><Box_0><Box><Name>Plug 0</Name><Style>4</Style></Box></Box_0>';
+  const { name, report } = await opened('a.s3dx', SHAPE3D.replace('</Board>', `${more}</Board>`));
   expect(name).toBe('Synthetic Clean 6x22x2.75');
-  expect(report.leftOut).toEqual(['the leash plug', 'the names and notes in it']);
+  expect(report.leftOut).toEqual([
+    'a 3D layer on the deck',
+    'the leash plug',
+    'the names and notes in it',
+  ]);
 
   const older = SHAPE3D.replaceAll('curveDefTop2', 'Outline')
     .replaceAll('curveDefSide0', 'Bottom')
