@@ -95,6 +95,7 @@ export function surfaceFrom(mesh: CurvesMesh, centre: Centre): BoardSurface {
       creases: 0,
     },
     patch: mesh.patch,
+    heights: mesh.heights,
     seams: mesh.seams,
   };
 }

@@ -36,6 +36,7 @@ import type {
 } from '@openshaper/board2/core';
 import type { PatchSeams } from '@openshaper/render3d/patches';
 import { curvatureOf, type MeshCurvature } from './nurbs-curvature';
+import { levelHeights } from './nurbs-levels';
 import { patchesOfFaces, patchTable } from './patch-map';
 
 export interface CurvesStep {
@@ -92,6 +93,8 @@ export interface CurvesMesh {
   readonly curvature: MeshCurvature | null;
   /** The part of the board of every vertex. */
   readonly patch: Uint8Array;
+  /** How high each vertex is over the centre line, cm (`nurbs-levels.ts`). */
+  readonly heights: Float32Array;
   readonly seams: PatchSeams | null;
 }
 
@@ -208,7 +211,8 @@ export function createDraw(): (step: CurvesStep) => CurvesDrawn {
     });
     const { positions, normals, indices, seams } = m;
     const patch = patchesOfFaces(m.face, PATCHES);
-    const mesh = { positions, normals, indices, curvature: curvatureOf(m), patch, seams };
+    const heights = levelHeights(board, positions, m.face);
+    const mesh = { positions, normals, indices, curvature: curvatureOf(m), patch, heights, seams };
     const shape = shapeNumbers(c);
     // the volume takes longer than a step of a drag has
     const measured = built?.ok
@@ -243,7 +247,7 @@ export function createDraw(): (step: CurvesStep) => CurvesDrawn {
 export function buffersOf({ mesh, cut, fins }: CurvesDrawn): ArrayBuffer[] {
   const line = cut ? [cut.line] : [];
   if (!mesh) return line.map((a) => a.buffer as ArrayBuffer);
-  const { positions, normals, indices, patch, seams, curvature: c } = mesh;
+  const { positions, normals, indices, patch, heights, seams, curvature: c } = mesh;
   return [
     ...line,
     ...(fins?.bodies.flatMap((b) => [b.positions, b.indices]) ?? []),
@@ -251,6 +255,7 @@ export function buffersOf({ mesh, cut, fins }: CurvesDrawn): ArrayBuffer[] {
     normals,
     indices,
     patch,
+    heights,
     ...(seams ? [seams.positions] : []),
     ...(c ? [c.mean, c.gaussian, c.minRadius] : []),
   ].map((a) => a.buffer as ArrayBuffer);
