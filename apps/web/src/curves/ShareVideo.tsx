@@ -42,7 +42,7 @@ export default function ShareVideo({
   canRename: boolean;
   onClose: () => void;
 }) {
-  const [name, setName] = useState(() => desk.store.getState().name);
+  const [name, setName] = useState(() => desk.view().name);
   const [finColor, setFinColor] = useState(REEL_FIN_COLOR);
   const rows = useMemo(() => {
     const { length, width, middleThickness, volume } = filmed.numbers;
@@ -60,7 +60,7 @@ export default function ShareVideo({
   /** The name goes on the board when the field is left, and what was not taken goes back. */
   const take = () => {
     desk.rename(name);
-    setName(desk.store.getState().name);
+    setName(desk.view().name);
   };
 
   return (

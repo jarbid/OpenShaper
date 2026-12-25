@@ -70,7 +70,9 @@ export function ExportMenu({
   const [refused, setRefused] = useState<string | null>(null);
 
   const run = async (kind: ExportKind, choices: Partial<ExportJob> = {}) => {
-    const { board, name } = store.getState();
+    const { board } = store.getState();
+    // the desk's name: a board renamed since it was opened is exported under its new one
+    const { name } = desk.view();
     setBusy(true);
     setRefused(null);
     const out = await make({
