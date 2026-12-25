@@ -9,9 +9,13 @@ import {
   finsOf,
   sectionValue,
   type CurvesState,
+  type RailNumber,
   type SectionCurve,
 } from '@openshaper/store/curves';
+import type { LengthUnit } from '../lengths';
 import { outlineOf, READER } from './engine';
+import { nudgeStep, shareStep } from './panel-parts';
+import { isWidth, stretchOf } from './rail-curve-view';
 import { isInner, rockerIndex, type SidePoint } from './side-view';
 
 /** A point of a cut. It moves one way there, in proportion to what its curve says at the cut. */
@@ -36,9 +40,17 @@ export interface FinPoint {
   readonly side: 1 | -1;
 }
 
+/** A point of one of the rail's numbers from tail to nose. */
+export interface RailPoint {
+  readonly curve: 'railNumber';
+  readonly name: RailNumber;
+  readonly i: number;
+}
+
 /** A point of a curve, the first at the tail, or of a cut, or a fin. */
 export type BoardPoint =
   | SidePoint
+  | RailPoint
   | CutPoint
   | FinPoint
   | { readonly curve: 'outline'; readonly i: number };
@@ -53,15 +65,17 @@ export const onSide = (point: BoardPoint | null): SidePoint | null =>
   point?.curve === 'rocker' || point?.curve === 'deck' ? point : null;
 
 /** A point is known by its number, so it is the same one only while its curve has as many. */
-export function countOf(board: CurvesBoard, { curve }: BoardPoint): number {
-  if (curve === 'cut') return 1;
-  if (curve === 'fin') return finsOf(board).length;
-  return curve === 'outline' ? board.outline.points.length : board[curve].length;
+export function countOf(board: CurvesBoard, point: BoardPoint): number {
+  if (point.curve === 'cut') return 1;
+  if (point.curve === 'railNumber') return board.rail[point.name].length;
+  if (point.curve === 'fin') return finsOf(board).length;
+  return point.curve === 'outline' ? board.outline.points.length : board[point.curve].length;
 }
 
 /** Whether two are the same point; of a cut, wherever the board is cut. */
 export function samePoint(a: BoardPoint | null, b: BoardPoint | null): boolean {
   if (!a || !b || a.curve !== b.curve) return a === b;
+  if (a.curve === 'railNumber' && b.curve === 'railNumber') return a.name === b.name && a.i === b.i;
   if (a.curve !== 'cut' || b.curve !== 'cut') return 'i' in a && 'i' in b && a.i === b.i;
   if (a.of.part === 'rail' || b.of.part === 'rail')
     return a.of.part === 'rail' && b.of.part === 'rail' && a.of.name === b.of.name;
@@ -83,6 +97,10 @@ export function placeOf(
     const x = at * board.length;
     return { x, y: where === 'centre' ? 0 : point.side * (railOut(board, x) - inset) };
   }
+  if (point.curve === 'railNumber') {
+    const [at, value] = board.rail[point.name][point.i]!;
+    return { x: at * board.length, y: value * stretchOf(board.length, point.name) };
+  }
   if (point.curve === 'outline') {
     const { at, out } = board.outline.points[point.i]!;
     return { x: at * board.length, y: out };
@@ -95,19 +113,47 @@ export function movePoint(s: CurvesState, point: BoardPoint, x: number, y: numbe
   if (point.curve === 'cut') {
     const { of, at, way, from, per } = point;
     s.setSection(of, at, ((way === 'out' ? x : y) - from) / per);
+  } else if (point.curve === 'railNumber') {
+    const up = stretchOf(s.board.length, point.name);
+    s.moveRailPoint(point.name, point.i, [x / s.board.length, y / up]);
   } else if (point.curve === 'fin') s.moveFin(point.i, x, railOut(s.board, x) - point.side * y);
   else if (point.curve === 'rocker') s.moveRocker(point.i, [x / s.board.length, y]);
   else if (point.curve === 'deck') s.moveDeck(point.i, y);
   else s.moveOutline(point.i, [x / s.board.length, y]);
 }
 
+/**
+ * One arrow key's move: along the board by a length, and up by one too, but for a rail number, whose drawing is
+ * stretched: it steps by its own value.
+ */
+export function nudgePoint(
+  s: CurvesState,
+  point: BoardPoint,
+  [along, up]: readonly [number, number],
+  units: LengthUnit,
+  big: boolean,
+): void {
+  const by = nudgeStep(units, big);
+  if (point.curve !== 'railNumber') {
+    const { x, y } = placeOf(s.board, point);
+    movePoint(s, point, x + along * by, y + up * by);
+    return;
+  }
+  const [at, value] = s.board.rail[point.name][point.i]!;
+  const step = isWidth(point.name) ? by : shareStep(1, big);
+  s.moveRailPoint(point.name, point.i, [at + (along * by) / s.board.length, value + up * step]);
+}
+
 export function canRemove(board: CurvesBoard, point: BoardPoint): boolean {
   if (point.curve === 'cut' || point.curve === 'fin') return false;
+  if (point.curve === 'railNumber')
+    return point.i > 0 && point.i < board.rail[point.name].length - 1;
   return point.curve === 'outline' ? canRemoveOutlinePoint(board, point.i) : isInner(board, point);
 }
 
 export function removePoint(s: CurvesState, point: BoardPoint): void {
   if (point.curve === 'cut' || point.curve === 'fin') return;
-  if (point.curve === 'outline') s.removeOutlinePoint(point.i);
+  if (point.curve === 'railNumber') s.removeRailPoint(point.name, point.i);
+  else if (point.curve === 'outline') s.removeOutlinePoint(point.i);
   else s.removePoint(rockerIndex(s.board, point)!);
 }
