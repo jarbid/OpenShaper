@@ -70,6 +70,8 @@ import { DeckPanel } from './DeckPanel';
 import { ExportMenu } from './ExportMenu';
 import { spawnCurvesWorker, type SpawnCurvesWorker } from './drawer';
 import { FileMenu } from './FileMenu';
+import { Finding } from './Finding';
+import type { Command } from '../CommandPalette';
 import { FinsPanel } from './FinsPanel';
 import { FinsView } from './FinsView';
 import {
@@ -408,6 +410,8 @@ export function CurvesApp({ spawn = spawnCurvesWorker }: CurvesAppProps) {
     keepFoamLimits(next);
   }, []);
   const viewOnly = useViewOnlyLayout();
+  const fileCommands = useRef<() => Command[]>(null);
+  const exportCommands = useRef<() => Command[]>(null);
   const [pictures] = useState(() => createPictures());
   useEffect(() => {
     if (!viewOnly) void pictures.getState().load();
@@ -715,7 +719,13 @@ export function CurvesApp({ spawn = spawnCurvesWorker }: CurvesAppProps) {
         >
           <Brandmark className="h-6 w-6" />
         </a>
-        <FileMenu desk={desk} units={units} canSave={!viewOnly} onOpen={opened} />
+        <FileMenu
+          desk={desk}
+          units={units}
+          canSave={!viewOnly}
+          onOpen={opened}
+          offer={fileCommands}
+        />
         {!viewOnly && (
           <>
             <Button
@@ -744,8 +754,15 @@ export function CurvesApp({ spawn = spawnCurvesWorker }: CurvesAppProps) {
             ? 'Boards are kept in this browser.'
             : 'Kept in this browser. Save to a file to keep it safe.'}
         </p>
-        <ExportMenu store={store} units={units} />
+        <ExportMenu store={store} units={units} offer={exportCommands} />
         <UnitSelect value={unitKey} onChange={changeUnits} />
+        <Finding
+          steps={HERE.filter((s) => isEditor(s.id))}
+          onStep={(id) => isEditor(id) && goTo(id)}
+          looks={LOOKS}
+          onLook={(patch) => setSettings((s) => ({ ...s, ...patch }))}
+          menus={[fileCommands, exportCommands]}
+        />
         <a
           href="/app"
           className="px-2 text-sm text-primary hover:underline pointer-coarse:min-h-11 pointer-coarse:content-center"

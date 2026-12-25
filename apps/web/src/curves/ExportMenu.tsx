@@ -4,11 +4,12 @@
  * so the screen goes on; where there is no worker it is made on the page.
  */
 import { Button, Panel, PanelBody, PanelHeader, PanelTitle, Select } from '@openshaper/ui';
-import { useState } from 'react';
+import { useImperativeHandle, useState, type Ref } from 'react';
 import type { CurvesStore } from '@openshaper/store/curves';
 import type { SheetPaper } from '@openshaper/export/sheets';
 import { Modal } from '../components/modal';
 import { localizeLengths, type LengthUnit } from '../lengths';
+import type { Command } from '../CommandPalette';
 import { MenuButton, MenuItemRow } from '../menu-button';
 import { FIRST_CHOICE, RailBandsDialog } from './RailBandsDialog';
 import { SpecDialog } from './SpecDialog';
@@ -50,7 +51,16 @@ function save({ file, mime, data }: Extract<ExportResult, { ok: true }>): void {
   setTimeout(() => URL.revokeObjectURL(url), 60_000);
 }
 
-export function ExportMenu({ store, units }: { store: CurvesStore; units: LengthUnit }) {
+export function ExportMenu({
+  store,
+  units,
+  offer,
+}: {
+  store: CurvesStore;
+  units: LengthUnit;
+  /** Gives the command palette what this menu offers. */
+  offer?: Ref<() => Command[]>;
+}) {
   const [asking, setAsking] = useState<ExportKind | null>(null);
   const [bandsChoice, setBandsChoice] = useState(FIRST_CHOICE);
   const [busy, setBusy] = useState(false);
@@ -73,6 +83,20 @@ export function ExportMenu({ store, units }: { store: CurvesStore; units: Length
     if (out.ok) save(out);
     else setRefused(out.message);
   };
+  const choose = ({ kind, dialog }: (typeof ENTRIES)[number]) =>
+    dialog ? setAsking(kind) : void run(kind);
+  useImperativeHandle(
+    offer,
+    () => () =>
+      ENTRIES.map((entry) => ({
+        id: `Export/${entry.kind}`,
+        label: `Export: ${entry.label}`,
+        menu: 'Export',
+        name: entry.label,
+        disabled: busy,
+        run: () => choose(entry),
+      })),
+  );
 
   return (
     <>
@@ -82,14 +106,14 @@ export function ExportMenu({ store, units }: { store: CurvesStore; units: Length
         trigger={busy ? 'Making the file…' : 'Export'}
         data={{ 'data-testid': 'curves-export' }}
       >
-        {ENTRIES.map(({ kind, label, dialog }) => (
+        {ENTRIES.map((entry) => (
           <MenuItemRow
             role="menuitem"
-            key={kind}
-            onSelect={() => (dialog ? setAsking(kind) : void run(kind))}
+            key={entry.kind}
+            onSelect={() => choose(entry)}
             blocked={busy ? { short: 'busy', reason: 'A file is being made.' } : undefined}
           >
-            {label}
+            {entry.label}
           </MenuItemRow>
         ))}
       </MenuButton>

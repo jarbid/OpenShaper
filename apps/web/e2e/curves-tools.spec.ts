@@ -53,3 +53,30 @@ test('draws at life size once the screen is matched, and keeps the match', async
   await expect(dialog.getByLabel('Size of the box')).toHaveValue('50');
   expect(errors).toEqual([]);
 });
+
+test('finds a step, a starting board and a look by name, and links the help', async ({ page }) => {
+  const errors = trackErrors(page);
+  await open(page);
+  const run = async (words: string, name: string) => {
+    await page.keyboard.press('Control+k');
+    await page.getByLabel('Search commands').fill(words);
+    await expect(page.getByRole('option', { name })).toBeVisible();
+    await page.keyboard.press('Enter');
+  };
+  await run('rocker', 'Steps: Rocker and foil');
+  await expect(page.getByRole('button', { name: 'Rocker and foil' })).toHaveAttribute(
+    'aria-current',
+    'step',
+  );
+  await run('new fish', 'New board: Fish');
+  await expect(page.getByLabel('Board name')).toHaveValue('Fish');
+  await run('resize', 'File: Resize…');
+  await expect(page.getByRole('dialog', { name: 'Resize' })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Control+k');
+  await page.screenshot({ path: `${process.env.SHOTS ?? 'test-results'}/palette.png` });
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: 'Help' }).click();
+  await expect(page.getByRole('menuitem', { name: 'Keyboard shortcuts' })).toBeVisible();
+  expect(errors).toEqual([]);
+});

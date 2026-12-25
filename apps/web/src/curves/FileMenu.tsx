@@ -4,8 +4,17 @@
  * file dropped on the window.
  */
 import { Button, Input } from '@openshaper/ui';
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useImperativeHandle,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type Ref,
+} from 'react';
 import { localizeLengths, type LengthUnit } from '../lengths';
+import type { Command } from '../CommandPalette';
 import { MenuButton, MenuGroup, MenuItemRow, MenuSeparator } from '../menu-button';
 import { matches, OPEN_SHORTCUT, SAVE_SHORTCUT } from '../shortcut-keys';
 import type { Desk } from './board-desk';
@@ -26,6 +35,7 @@ export function FileMenu({
   units,
   canSave,
   onOpen,
+  offer,
 }: {
   desk: Desk;
   units: LengthUnit;
@@ -33,6 +43,8 @@ export function FileMenu({
   canSave: boolean;
   /** Another board is on the desk. */
   onOpen: () => void;
+  /** Gives the command palette what this menu offers. */
+  offer?: Ref<() => Command[]>;
 }) {
   const view = useSyncExternalStore(desk.subscribe, desk.view);
   const input = useRef<HTMLInputElement>(null);
@@ -72,6 +84,30 @@ export function FileMenu({
     },
     [desk],
   );
+
+  useImperativeHandle(offer, () => () => {
+    const command = (menu: string, name: string, run: () => void, shortcut?: string): Command => ({
+      id: `${menu}/${name}`,
+      label: `${menu}: ${name}`,
+      menu,
+      name,
+      run,
+      ...(shortcut && { shortcut }),
+    });
+    return [
+      ...STARTERS.map((s) =>
+        command('New board', s.name, () => void put(() => desk.openNew(s.name))),
+      ),
+      command('File', 'Open…', choose, OPEN_SHORTCUT.keys),
+      ...(canSave
+        ? [
+            command('File', 'Save', () => save(false), SAVE_SHORTCUT.keys),
+            command('File', 'Save a copy as…', () => save(true)),
+            command('File', 'Resize…', () => setResizing(true)),
+          ]
+        : []),
+    ];
+  });
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
