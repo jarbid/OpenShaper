@@ -6,7 +6,7 @@
 import type { CurvesBoard, Fin, FinSet } from '@openshaper/board2/core';
 import { hold, type CurveReader } from './edits';
 import { usualFins, type FinPresetId } from './fin-numbers';
-import { followFins } from './rail-edits';
+import { followFins } from './edge-edits';
 
 export type FinSystem = FinSet['system'];
 /** What a fin's numbers are called: `fromTail` is where the back of its base is, cm. */

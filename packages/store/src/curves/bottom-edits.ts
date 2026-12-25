@@ -7,6 +7,14 @@ import type { Contour, CurvesBoard, Places } from '@openshaper/board2/core';
 import { BOTTOM_CHOICES, type BottomPresetId } from '../bottom-choices';
 import { ADDED, evenDepth, FLAT_BASE, USUAL_BOTTOMS, type ContourKind } from './bottom-numbers';
 import { hold, type CurveReader } from './edits';
+import {
+  movePlace,
+  PLACE_NAMES,
+  pullEnd,
+  type PlaceName,
+  type PlaceRules,
+  type PlacesEnd,
+} from './places';
 
 export const contoursIn = ({ contours }: CurvesBoard): readonly Contour[] => contours ?? [];
 
@@ -101,9 +109,15 @@ const OFF_WITHIN = 4;
 const moved = (c: Contour, places: Places): Contour =>
   places.every((p, k) => p === c.places[k]) ? c : { ...c, places };
 
-/** The four places of a contour, tail to nose: where it begins, where it is fully there, where it starts to go and is gone. */
-export type ContourPlace = 'start' | 'full' | 'fade' | 'end';
-export const CONTOUR_PLACES: readonly ContourPlace[] = ['start', 'full', 'fade', 'end'];
+/** The four places of a contour: see `places.ts`. */
+export type ContourPlace = PlaceName;
+export const CONTOUR_PLACES = PLACE_NAMES;
+
+const placing = ({ length }: CurvesBoard): PlaceRules => ({
+  length,
+  least: LEAST_FADE,
+  room: [0, 1],
+});
 
 /**
  * The board with one of the places of contour `i` `x` cm from the tail, or as near as the others let it. Where it runs off
@@ -116,28 +130,11 @@ export function moveContour(
   x: number,
 ): CurvesBoard {
   if (!Number.isFinite(x)) return board;
-  return withContour(board, i, (c) => {
-    const [start, full, fade, end] = c.places;
-    if (which === 'start' || which === 'full' ? full === 0 : fade === 1) return c;
-    // one that is shorter already may stay so
-    const room = (had: number): number => Math.min(had, LEAST_FADE / board.length);
-    const [come, go] = [room(full - start), room(end - fade)];
-    const range = {
-      start: { min: 0, max: full - come },
-      full: { min: start + come, max: fade },
-      fade: { min: full, max: end - go },
-      end: { min: fade + go, max: 1 },
-    }[which];
-    const to = hold(x / board.length, range);
-    return moved(
-      c,
-      CONTOUR_PLACES.map((p, k) => (p === which ? to : c.places[k]!)) as unknown as Places,
-    );
-  });
+  return withContour(board, i, (c) => moved(c, movePlace(c.places, which, x, placing(board))));
 }
 
 /** The end of a contour nearer the tail, or the nose. */
-export type ContourEnd = 'tail' | 'nose';
+export type ContourEnd = PlacesEnd;
 
 /**
  * The board with an end of contour `i` pulled to `x` cm from the tail. It comes in or fades over as long as it did, or over
@@ -150,19 +147,8 @@ export function moveContourEnd(
   x: number,
 ): CurvesBoard {
   if (!Number.isFinite(x)) return board;
-  const { length } = board;
-  const least = LEAST_FADE / length;
-  return withContour(board, i, (c) => {
-    const [start, full, fade, end] = c.places;
-    if (which === 'nose') {
-      const to = hold(x / length, { min: Math.min(end, full + least), max: 1 });
-      return moved(c, [start, full, Math.max(full, to - (end - fade || USUAL_FADE)), to]);
-    }
-    if (x < OFF_WITHIN) return moved(c, [0, 0, fade, end]);
-    if (full === 0 && fade < least) return c;
-    const to = Math.min(x / length, Math.max(start, fade - least));
-    return moved(c, [to, Math.min(fade, to + (full - start || USUAL_FADE)), fade, end]);
-  });
+  const rules = { ...placing(board), usual: USUAL_FADE, off: { tail: OFF_WITHIN, nose: 0 } };
+  return withContour(board, i, (c) => moved(c, pullEnd(c.places, which, x, rules)));
 }
 
 /** Where one that fades out before the tail begins, as a share of the length. */
