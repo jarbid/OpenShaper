@@ -47,6 +47,19 @@ export {
   type WidthPresetId,
 } from './outline-numbers';
 export { railBends, SOFT_BUMP } from './rail-bends';
+export {
+  chooseWings,
+  readWingChoice,
+  readWings,
+  setWing,
+  setWings,
+  usualWings,
+  withoutWings,
+  type FoundWing,
+  type Wing,
+  type WingRead,
+} from './wing-edits';
+export { WING_CHOICES, WING_RANGE, type WingPresetId } from './wing-numbers';
 export { readTail, setTail, spoiltTails, type TailRead } from './tail-edits';
 export { TAIL_CHOICES, type TailPresetId } from '../tail-choices';
 export { DECK_FALL, readDeck, setDeck, type DeckRead } from './deck-edits';

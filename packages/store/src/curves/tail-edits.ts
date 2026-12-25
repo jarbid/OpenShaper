@@ -27,6 +27,7 @@ import {
   SWALLOW_DEPTH,
   TIP_RADIUS,
 } from './tail-numbers';
+import { readWings, setWings, withoutWings } from './wing-edits';
 
 /** A stored point this near the place a foot from the end, cm, gives way to one at it. */
 const CLEAR = 12;
@@ -266,17 +267,23 @@ export interface TailRead {
   readonly usual: boolean;
 }
 
-export function readTail(board: CurvesBoard, r: CurveReader): TailRead {
+export function readTail(winged: CurvesBoard, r: CurveReader): TailRead {
+  const board = withoutWings(winged);
   const id = kindOf(board, r);
   const drawn = id && withTail(board, id, r);
   return { id, usual: !!drawn && sameTail(board, drawn, r, SAME_CUT, SAME_BLOCK) };
 }
 
-/** The board with a usual tail. The board itself where it has just that already, or its rail cannot have it. */
-export function setTail(board: CurvesBoard, id: TailPresetId, r: CurveReader): CurvesBoard {
+/**
+ * The board with a usual tail, its wings kept. The board itself where it has just that already, or its rail cannot have
+ * it.
+ */
+export function setTail(winged: CurvesBoard, id: TailPresetId, r: CurveReader): CurvesBoard {
+  const board = withoutWings(winged);
   const next = withTail(board, id, r);
-  if (!next) return board;
-  return kindOf(board, r) === id && sameTail(board, next, r, FOUND, FOUND) ? board : next;
+  if (!next) return winged;
+  if (kindOf(board, r) === id && sameTail(board, next, r, FOUND, FOUND)) return winged;
+  return setWings(next, readWings(winged), r) ?? winged;
 }
 
 /**
@@ -302,7 +309,8 @@ export function keepCut(was: CurvesBoard, next: CurvesBoard): CurvesBoard {
 }
 
 /** The usual tails this board's rail cannot have, or only with a hollow or a lump in it. */
-export function spoiltTails(board: CurvesBoard, r: CurveReader): readonly TailPresetId[] {
+export function spoiltTails(winged: CurvesBoard, r: CurveReader): readonly TailPresetId[] {
+  const board = withoutWings(winged);
   return TAIL_CHOICES.map(({ id }) => id).filter((id) => {
     const next = withTail(board, id, r);
     return !next || !evenRail(next, r);
