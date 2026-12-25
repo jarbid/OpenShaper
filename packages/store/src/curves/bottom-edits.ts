@@ -34,10 +34,11 @@ const NOSE_FROM = 0.65;
 const isUnderNose = ({ kind, places }: Contour): boolean =>
   kind === 'concave' && (places[1] + places[2]) / 2 > NOSE_FROM;
 
-const NAMES: Readonly<Record<ContourKind, string>> = {
+const NAMES: Readonly<Record<Contour['kind'], string>> = {
   concave: 'Concave',
   double: 'Double concave',
   vee: 'Vee',
+  channels: 'Channels',
 };
 /** What a shaper calls it. */
 export const contourName = (c: Contour): string =>
@@ -239,7 +240,13 @@ const sameLaw = (a: Contour['depth'], b: Contour['depth'], within: number): bool
 
 function sameContour(a: Contour, b: Contour, { depth, share }: Within): boolean {
   const sizes = (c: Contour): readonly number[] =>
-    c.kind === 'concave' ? [c.out] : c.kind === 'double' ? [c.from, c.to] : [c.keel];
+    c.kind === 'concave'
+      ? [c.out]
+      : c.kind === 'double'
+        ? [c.from, c.to]
+        : c.kind === 'vee'
+          ? [c.keel]
+          : [c.each, ...c.front, ...c.back, c.land, c.wall];
   return (
     a.kind === b.kind &&
     sameLaw(a.depth, b.depth, depth) &&

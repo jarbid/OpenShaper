@@ -7,9 +7,10 @@
 import { makeCompatible, makeCurve } from '@openshaper/geom';
 import { CURVES, CURVES_LIMITS } from '../clean/budget';
 import { RAIL_LIMITS } from '../defaults';
+import { checkChannels } from './channels';
 import { alongBoard, rangeOf } from './curve';
 import { checkNotch } from './notch';
-import { atLeast, placeOf, Refused } from './refuse';
+import { atLeast, mm, placeOf, Refused } from './refuse';
 import type {
   Contour,
   CrossLine,
@@ -24,8 +25,6 @@ import type {
 
 const points = (message: string, at?: number): Refused => new Refused('points', message, at);
 const outline = (message: string, at?: number): Refused => new Refused('outline', message, at);
-
-const mm = (cm: number): string => `${(10 * cm).toFixed(0)} mm`;
 
 /** A curve along the board: from the tail to the nose, its points in order and not on top of each other. */
 function checkCurve(name: string, curve: CurvePoints, length: number): void {
@@ -140,16 +139,22 @@ function checkPlaces(places: Places, length: number, least: number, wrong: Wrong
     );
 }
 
-const CONTOUR: Record<Contour['kind'], string> = {
-  concave: 'concave',
-  double: 'double concave',
-  vee: 'vee',
-};
+const CONTOUR = { concave: 'concave', double: 'double concave', vee: 'vee' } as const;
 
-/** The contours of the bottom: each a depth, wide enough, with room to come in and fade. They may lie over each other. */
+/**
+ * The contours of the bottom: each a depth, wide enough, with room to come in and fade. They may lie over each other. Of
+ * channels there is one set.
+ */
 function checkContours(contours: readonly Contour[], length: number): void {
   const { fade, wide, keel } = CURVES_LIMITS.contour;
+  if (contours.filter((c) => c.kind === 'channels').length > 1)
+    throw new Refused('contours', 'A board has one set of channels. Change the one it has.');
   for (const c of contours) {
+    if (c.kind === 'channels') {
+      checkCurve("channels' depth", c.depth, length);
+      checkChannels(c, length);
+      continue;
+    }
     const wrong: Wrong = (message, at) =>
       new Refused('contours', `The ${CONTOUR[c.kind]} ${message}`, at && at * length);
     checkCurve(`${CONTOUR[c.kind]}'s depth`, c.depth, length);

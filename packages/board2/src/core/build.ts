@@ -19,6 +19,8 @@ import type {
   RingAndPanels,
   Stage,
 } from '../clean/finish';
+import { channelsOf } from './channels';
+import type { Channels } from './channels';
 import { alongBoard, breaksOf, readerOf } from './curve';
 import { edgeRuns, hardAt, ringWithEdges } from './edges';
 import type { EdgedRing, EdgeRuns } from './edges';
@@ -88,7 +90,9 @@ export interface Shape extends Footprint {
   /** The places of the outline read so far. */
   readonly places: ReadonlyMap<number, RailPlace>;
   readonly section: SectionAt;
+  /** The deck and the bottom, the bottom without its channels. */
   readonly heights: Readonly<Record<PanelName, HeightAt>>;
+  readonly channels: Channels | null;
   readonly edges: EdgeRuns;
   readonly notch: Notch | null;
 }
@@ -164,6 +168,7 @@ export function shapeOf(
   const { plan, samples, width, cut, place } = before ?? footprintOf(board, stage);
   const places = once(place, before?.places);
   const heights = stage('outline', () => heightsOf(board, width));
+  const channels = channelsOf(board, width);
   const edges = edgeRuns(board.edges, board.length);
   const rail = railOf(board.rail, board.length);
   const notch = board.notch && cut ? notchOn(board.notch, cut, cut.fits, plan) : null;
@@ -176,7 +181,10 @@ export function shapeOf(
     return notch ? notch.on(s, there) : there;
   };
   const section = once(sectionsOf({ place: places.at, heights, rail: asked })).at;
-  return { plan, samples, width, cut, place, places: places.all, section, heights, edges, notch };
+  return {
+    ...{ plan, samples, width, cut, place, places: places.all },
+    ...{ section, heights, channels, edges, notch },
+  };
 }
 
 type Built = Pick<CurvesDraft, 'parts' | 'knots'> & Pick<CurvesReport, 'miss'>;
@@ -283,6 +291,7 @@ function drafted(
 ): { readonly draft: CurvesDraft } & Pick<CurvesReport, 'miss'> {
   stage('checks', () => checkBoard(board));
   const shape = shapeOf(board, last, stage);
+  if (shape.channels) throw new Refused('contours', 'This version cannot build channels yet.');
   const { plan, samples } = shape;
   const { parts, knots, miss } =
     held?.segments === plan.segments.length && held.notch === (shape.notch !== null)
