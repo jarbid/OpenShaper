@@ -2,7 +2,11 @@
 /** The old outline as the new board's: a curve through the fewest points for each of its smooth pieces. */
 import { CONVERSION } from '../clean/budget';
 import { planThrough, readerOf } from '../core/curve';
+import { planOf } from '../core/outline';
+import { Refused } from '../core/refuse';
 import type { OutlineCurve, OutlinePart, OutlinePoint } from '../core/types';
+import { TRIM } from '../params';
+import { comesIn, setsOut, turnOf } from './chain-pieces';
 import type { OldBoard, XY } from './old-board';
 import { fewest } from './places';
 
@@ -90,7 +94,39 @@ function partsOf(pieces: readonly (readonly XY[])[]): OutlinePart[] {
   return rail.map((_, i) => (i < first ? 'tail' : i > last ? 'nose' : 'rail'));
 }
 
-export function outlineOf({ pieces, corners, length }: OldBoard): OutlineCurve {
+/** The outline with each radius that has no room made smaller until it has, as the older engine does. */
+function withRoom(outline: OutlineCurve, length: number): OutlineCurve {
+  try {
+    planOf(outline, length);
+    return outline;
+  } catch (e) {
+    const far = ({ at }: OutlinePoint): number => Math.abs(at * length - (e as Refused).at!);
+    const { least } = CONVERSION.corner;
+    const large = outline.points.filter((p) => (p.corner ?? 0) > least);
+    if (!(e instanceof Refused) || e.at === undefined || large.length === 0) throw e;
+    const it = large.reduce((a, b) => (far(b) < far(a) ? b : a));
+    const smaller = { ...it, corner: Math.max(least, it.corner! * TRIM.cornerShrink) };
+    return withRoom(
+      { ...outline, points: outline.points.map((p) => (p === it ? smaller : p)) },
+      length,
+    );
+  }
+}
+
+/** The radii of the corners, none too small to be built: where one hardly turns, a larger radius looks the same. */
+function radiiOf({ pieces, corners }: OldBoard): (number | null)[] {
+  const { least, arc } = CONVERSION.corner;
+  const ways = pieces.map((p) => [setsOut(p), comesIn(p)] as const);
+  return corners.map((radius, k) => {
+    if (radius === null) return null;
+    const turn = turnOf(ways[k - 1]?.[1] ?? [0, 1], ways[k]?.[0] ?? [0, -1]);
+    return Math.max(radius, least, arc / turn);
+  });
+}
+
+export function outlineOf(old: OldBoard): OutlineCurve {
+  const { pieces, length } = old;
+  const corners = radiiOf(old);
   const points: OutlinePoint[] = [];
   pieces.forEach((piece, k) => {
     const square = [
@@ -104,5 +140,5 @@ export function outlineOf({ pieces, corners, length }: OldBoard): OutlineCurve {
       points.push({ at: Number((x / length).toFixed(4)), out, ...(corner && { corner }) });
     });
   });
-  return { points, parts: partsOf(pieces) };
+  return withRoom({ points, parts: partsOf(pieces) }, length);
 }

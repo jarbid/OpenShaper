@@ -14,6 +14,8 @@ import type { Along, Miss } from './along';
 import type { OldSection, XY } from './old-board';
 
 type Numbers = OldSection['rail'];
+/** More than any rail is off, in what it may be. */
+const FAR = 1000;
 const NAMES = ['band', 'hardness', 'tuck', 'tuckShape', 'apex'] as const;
 const SIDES = ['deck', 'bottom'] as const;
 
@@ -63,9 +65,12 @@ function farFrom({ width, edge, corner, widest, rho }: Quarter, [x, z]: XY): num
 
 export function railCurvesOf(along: Along, edges: readonly HardEdge[]): RailCurves {
   const wanted = NAMES.map((name) => {
-    // a rail so thin that its curve would run under what one can be is kept just clear of that
-    const least = name === 'band' || name === 'tuck' ? CONVERSION.edge.thin : RAIL_LIMITS[name][0];
-    return along.sections.map((s) => Math.max(s.rail[name], least));
+    // kept just clear of what a rail can be, or its curve would run past that between two points
+    const [low, high] = RAIL_LIMITS[name];
+    const least =
+      name === 'band' || name === 'tuck' ? CONVERSION.edge.thin : low + CONVERSION.clear;
+    const most = high - CONVERSION.clear;
+    return along.sections.map((s) => Math.min(most, Math.max(least, s.rail[name])));
   });
   const runs = edgeRuns(edges, 1);
   const there = along.sections.flatMap((s, i) => {
@@ -86,13 +91,13 @@ export function railCurvesOf(along: Along, edges: readonly HardEdge[]): RailCurv
   });
   const area = there.flatMap((p) => p.places.map(() => p.area));
   const miss: Miss = (now, curves) => {
-    // a number that leaves its range between two points is no rail
-    const inside = curves.every((c, k) => {
+    // a number that leaves its range between two points is no rail: worse than any that does not, and the farther the worse
+    const past = curves.map((c, k) => {
       const [low, high] = RAIL_LIMITS[NAMES[k]!];
       const { least, most } = rangeOf(c);
-      return least[1] >= low && most[1] <= high;
+      return Math.max(low - least[1], most[1] - high);
     });
-    if (!inside) return Infinity;
+    if (Math.max(...past) > 0) return FAR * (1 + Math.max(...past));
     const [band, hardness, tuck, tuckShape, apex] = now;
     const off = there.flatMap(({ i, which, quarter, hard, places }) => {
       const smooth = quarter(which, {

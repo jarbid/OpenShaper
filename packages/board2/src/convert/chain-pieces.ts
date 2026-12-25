@@ -8,9 +8,28 @@ import type { XY } from './old-board';
 /** Points on each Bezier curve: enough that a straight line from one to the next is the curve. */
 const PER_CURVE = 400;
 
-/** The numbers of the knots it turns a corner at. */
-export const cornersOf = ({ knots }: Chain): number[] =>
-  knots.flatMap((k, i) => (i > 0 && i < knots.length - 1 && !k.smooth ? [i] : []));
+/** How much a line turns that goes the one way and then the other, radians. */
+export const turnOf = ([ax, ay]: XY, [bx, by]: XY): number =>
+  Math.abs(Math.atan2(ax * by - ay * bx, ax * bx + ay * by));
+
+/**
+ * The numbers of the knots it turns a corner at. What the file says of a knot does not count: a "smooth" one with its
+ * handles on it is as sharp as any, and a corner may hardly turn.
+ */
+export function cornersOf({ knots }: Chain): number[] {
+  /** The way from or to `p`, by the nearest of the points beside it that is not `p` itself. */
+  const way = (p: XY, beside: readonly XY[]): XY => {
+    const q = beside.find(([x, y]) => x !== p[0] || y !== p[1]) ?? p;
+    return [q[0] - p[0], q[1] - p[1]];
+  };
+  return knots.flatMap(({ p, in: before, out: after }, i) => {
+    const [prev, next] = [knots[i - 1], knots[i + 1]];
+    if (!prev || !next) return [];
+    const [x, y] = way(p, [before, prev.out, prev.p]);
+    const turn = turnOf([-x, -y], way(p, [after, next.in, next.p]));
+    return turn >= CONVERSION.corner.turn ? [i] : [];
+  });
+}
 
 /** Its pieces between those corners. */
 export function piecesOf(chain: Chain): XY[][] {

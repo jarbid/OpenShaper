@@ -326,8 +326,8 @@ export const CONVERSION = {
   piece: 0.04,
   /** The places along the board it is read at. */
   places: 200,
-  /** An end of the outline within this of square to the stringer crosses it squarely, radians (2 degrees). */
-  square: 0.035,
+  /** An end of the outline within this of square to the stringer crosses it squarely, radians (6 degrees). */
+  square: 0.1,
   /**
    * The shares of the line width that the lines beside the centre are at, as on the starting boards, and the shares of
    * the half width where the new deck and bottom meet the old ones: a little further out, so that the rail starts right.
@@ -336,9 +336,10 @@ export const CONVERSION = {
   meets: [0.55, 0.8, 0.95],
   /**
    * An outline that turns by more than `turn` at one point, radians, has a corner there. One without a radius of its own
-   * gets the usual one, or less where that cuts more than `cut` off it, cm, but not under the `least` that can be built.
+   * gets the usual one, or less where that cuts more than `cut` off it, cm, but not under the `least` that can be built;
+   * and any is large enough for an `arc` this long, cm.
    */
-  corner: { turn: 0.17, cut: 0.15, least: 0.2 },
+  corner: { turn: 0.17, cut: 0.15, least: 0.25, arc: 0.08 },
   /** How far inside its ends a kernel board is read, cm: its sections there are false ones. */
   inside: 0.02,
   /**
@@ -369,6 +370,8 @@ export const CONVERSION = {
    * over this many cm.
    */
   edge: { thin: 0.1, usual: 0.2, fade: 15, near: 1 },
+  /** How far a rail's hardness, shape and widest line are kept inside what they can be, as their own shares. */
+  clear: 0.02,
   /** How wide a stored vee's keel and a stored concave are as contours, in the older editor's own numbers for them. */
   records: { keel: 1.5, wide: 1.4 },
   /** The triangles' index, how far apart two boards are measured and the old one's own triangles, cm; how many places each is measured from. */

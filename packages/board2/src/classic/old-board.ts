@@ -13,8 +13,8 @@ import {
 import type { BezierBoard, Vec2 } from '@openshaper/kernel';
 import { CONVERSION } from '../clean/budget';
 import { leftHalf } from '../convert/apart';
-import { comesIn, isSquare, piecesOf, setsOut } from '../convert/chain-pieces';
-import type { OldBoard, OldSection, XY } from '../convert/old-board';
+import { comesIn, isSquare, piecesOf, setsOut, turnOf } from '../convert/chain-pieces';
+import type { OldBoard, OldSection } from '../convert/old-board';
 import { finsFrom } from '../convert/old-fins';
 import { TRIM } from '../params';
 import type { Chain } from '../types';
@@ -25,39 +25,18 @@ const SAMPLES = 1200;
 /** Half the stretch its outline's direction is read over, cm. */
 const BESIDE = 0.05;
 
-const turnOf = ([ax, ay]: XY, [bx, by]: XY): number =>
-  Math.abs(Math.atan2(ax * by - ay * bx, ax * bx + ay * by));
-
-/**
- * Its outline, with a corner where it turns by itself. What the file says of a knot does not count: a "smooth" one with
- * its handles on it is as sharp as any.
- */
-function outlineOf({ outline: { knots } }: BezierBoard): Chain {
-  const all = knots.map((k): readonly [XY, XY, XY] => [
-    [k.tangentToPrev.x, k.tangentToPrev.y],
-    [k.end.x, k.end.y],
-    [k.tangentToNext.x, k.tangentToNext.y],
-  ]);
-  /** The way from or to `p`, by the nearest of the points beside it that is not `p` itself. */
-  const way = (p: XY, beside: readonly XY[]): XY => {
-    const q = beside.find(([x, y]) => x !== p[0] || y !== p[1]) ?? p;
-    return [q[0] - p[0], q[1] - p[1]];
-  };
-  return {
-    knots: all.map(([before, p, after], i) => {
-      const [prev, next] = [all[i - 1], all[i + 1]];
-      const [x, y] = prev ? way(p, [before, prev[2], prev[1]]) : [0, 0];
-      const on = next ? way(p, [after, next[0], next[1]]) : ([0, 0] as const);
-      return { p, in: before, out: after, smooth: turnOf([-x, -y], on) < CONVERSION.corner.turn };
-    }),
-  };
-}
+const outlineOf = ({ outline: { knots } }: BezierBoard): Chain => ({
+  knots: knots.map(({ end, tangentToPrev, tangentToNext, continuous }) => ({
+    p: [end.x, end.y],
+    in: [tangentToPrev.x, tangentToPrev.y],
+    out: [tangentToNext.x, tangentToNext.y],
+    smooth: continuous,
+  })),
+});
 
 /** The radius of a corner that turns this much: the usual one, or less where that cuts off too much of it. */
-function radiusOf(turn: number, usual: number): number {
-  const { cut, least } = CONVERSION.corner;
-  return Math.max(least, Math.min(usual, cut / (1 / Math.cos(turn / 2) - 1)));
-}
+const radiusOf = (turn: number, usual: number): number =>
+  Math.min(usual, CONVERSION.corner.cut / (1 / Math.cos(turn / 2) - 1));
 
 export function readKernel(board: BezierBoard): OldBoard {
   const length = getLength(board);

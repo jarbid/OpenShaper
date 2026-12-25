@@ -81,6 +81,8 @@ export function readRails(board: RailsBoard): OldBoard {
   const section = sectionOf(left, 0, length, 'ignore');
   const along = railsAlong(rails.plus);
   const pieces = piecesOf(outline);
+  // there is a radius for each knot that is said to be a corner
+  const said = outline.knots.flatMap((k, i) => (k.smooth || i === 0 ? [] : [i]));
   const fins = board.fins
     ? finsFrom(board.fins as unknown as OldFinSet, length, section.width)
     : { leftOut: [] };
@@ -92,7 +94,7 @@ export function readRails(board: RailsBoard): OldBoard {
     pieces,
     corners: [
       isSquare(setsOut(pieces[0]!)) ? null : corners.tail,
-      ...cornersOf(outline).map((_, i) => corners.plus[i] ?? TRIM.radiusTail),
+      ...cornersOf(outline).map((i) => corners.plus[said.indexOf(i)] ?? TRIM.radiusTail),
       isSquare(comesIn(pieces.at(-1)!)) ? null : corners.nose,
     ],
     at(x) {

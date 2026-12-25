@@ -34,9 +34,10 @@ Every curve is the stored kind: a cubic spline with continuous curvature through
 the old board's own value at its place, and what is chosen is only where the points are.
 
 - **Outline.** One curve for each smooth piece, through points on the old outline, ends and corners among them, and one
-  at the widest place, which a shaper takes hold of first. An end that crosses the stringer squarely (within 2 degrees)
-  stays smooth there; any other end is a corner. A corner keeps the older editor's radius. A kernel board's corners are
-  sharp and need one: the usual radius, or less where that cuts more off than 1.5 mm, but at least 2 mm.
+  at the widest place, which a shaper takes hold of first. An end that crosses the stringer squarely (within 6 degrees)
+  stays smooth there; any other end is a corner, and so is a turn of 10 degrees or more elsewhere. A corner keeps the older
+  editor's radius, smaller where it has no room, as in that editor. A kernel board's corners are sharp and get the usual
+  radius, or less where that cuts more off than 1.5 mm. None is under 2.5 mm: a sharper one folds the rail on some boards.
 - **Rocker and deck.** The heights on the stringer, points at the same places, as the editor moves them together. The
   stored rocker is the bottom's line less what the contours lift at the stringer (a concave adds its full depth there).
 - **Lines beside the centre,** at 1/2, 3/4 and 9/10 of the line width as on the starting boards, the three of a panel with
@@ -125,19 +126,20 @@ in mm, _over the limit_ in italics. `N-`: the older editor's new boards, with it
 | funboard.brd               | 11 8 9 2 4  | 41  | 2.07/0.82    | _0.64_ | 47.51 → 47.55 | vee 2.8, double 1.3, edge                            | 2.2 |
 | longboard.brd              | 13 9 5 2 4  | 38  | 2.48/0.76    | _0.54_ | 66.38 → 66.23 | vee 3.4, edge                                        | 1.6 |
 | shortboard.brd             | 9 8 5 3 4   | 32  | 2.42/0.63    | 0.38   | 27.46 → 27.34 | concave 2.5, edge                                    | 1.8 |
-| clean-6x22x2-75.s3dx       | 3 14 14 3 2 | 44  | _4.95_/0.69  | _1.27_ | 20.23 → 20.26 | vee 8.3, edge                                        | 2.7 |
-| degenerate-section.s3dx    | 3 14 14 2 2 | 43  | _5.66_/0.98  | _0.94_ | 20.73 → 20.73 | vee 8.0, edge                                        | 2.2 |
-| fallback-outline-5x10.s3dx | 3 14 14 2 2 | 43  | _5.93_/0.80  | _0.91_ | 15.63 → 15.75 | vee 7.9, edge                                        | 2.0 |
-| rocker-absolute-deck.s3dx  | 7 5 4 2 2   | 26  | _6.39_/0.68  | _0.51_ | 26.33 → 26.38 | vee 4.9                                              | 1.2 |
-| rocker-thickness-deck.s3dx | 7 5 6 2 2   | 28  | _6.39_/0.70  | _0.51_ | 26.31 → 26.31 | vee 5.2                                              | 1.0 |
-| stringer-fold-a.s3dx       | 3 14 7 2 2  | 36  | _4.96_/0.59  | 0.50   | 19.83 → 19.91 | vee 9.2, edge                                        | 1.4 |
-| stringer-fold-b.s3dx       | 3 14 14 2 2 | 43  | _5.91_/0.97  | _1.00_ | 22.69 → 22.64 | vee 8.7, edge                                        | 2.0 |
+| clean-6x22x2-75.s3dx       | 3 14 14 3 2 | 44  | _6.16_/0.69  | _1.27_ | 20.23 → 20.26 | vee 8.3, edge                                        | 2.7 |
+| degenerate-section.s3dx    | 3 14 14 2 2 | 43  | _7.11_/0.97  | _0.94_ | 20.73 → 20.73 | vee 8.0, edge                                        | 2.2 |
+| fallback-outline-5x10.s3dx | 3 14 14 2 2 | 43  | _7.39_/0.80  | _0.91_ | 15.63 → 15.75 | vee 7.9, edge                                        | 2.0 |
+| rocker-absolute-deck.s3dx  | 7 5 4 2 2   | 26  | _7.94_/0.68  | _0.51_ | 26.33 → 26.38 | vee 4.9                                              | 1.2 |
+| rocker-thickness-deck.s3dx | 7 5 6 2 2   | 28  | _7.94_/0.70  | _0.51_ | 26.31 → 26.31 | vee 5.2                                              | 1.0 |
+| stringer-fold-a.s3dx       | 3 14 7 2 2  | 36  | _6.39_/0.60  | 0.50   | 19.83 → 19.91 | vee 9.2, edge                                        | 1.4 |
+| stringer-fold-b.s3dx       | 3 14 14 2 2 | 43  | _7.46_/0.96  | _1.00_ | 22.69 → 22.64 | vee 8.7, edge                                        | 2.0 |
 
 A bottom that is flagged is one that three lines and these shapes cannot follow: the best they reach is 0.5 to 0.9 mm, because
 it rises straight from the stringer (the longer boards) or rolls up late to the rail (fish, swallow, asymmetric). The seven
-Shape3D files are made up for the reader's tests, with needle-sharp ends: those lose 5 to 6 mm to the corner's radius.
+Shape3D files are made up for the reader's tests, with needle-sharp ends: those lose 6 to 8 mm to the corner's radius.
 
-40 boards changed as people change them (size, rail numbers, one more vee or hollow): all opened, 38 inside the limits.
+150 boards changed as people change them (size, rail numbers, sharper corners, one more vee or hollow): all but one opened,
+142 of them inside the limits. That one's deck and bottom already met at its rail.
 
 ## 8. What must stay of the older code
 
