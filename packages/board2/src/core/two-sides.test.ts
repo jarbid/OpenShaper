@@ -5,7 +5,7 @@ import { measureClean } from '../clean/measure';
 import { buildCurves, draftCurves } from './build';
 import type { CurvesDraft, CurvesSurface } from './build';
 import type { CurvesKnots } from './knots';
-import { box, plank, shortboard, swallow, winger } from './test-support/boards';
+import { box, halfSwallow, oneWing, plank, swallow } from './test-support/boards';
 import { skinOf } from './test-support/read';
 import type { CurvesBoard, OutlineCurve } from './types';
 
@@ -21,34 +21,19 @@ const numbersOf = ({ parts }: CurvesDraft): number[] =>
     ...s.cw,
   ]);
 
-// the arc in the middle has less to turn where only one side is cut, and so wants a larger radius
-const middle = { at: 4 / 188, out: 0, corner: 0.5 };
-const cut: CurvesBoard = {
-  ...swallow,
-  outline: { ...swallow.outline, points: [middle, ...swallow.outline.points.slice(1)] },
-};
-/** Half a round tail that ends where the swallow's cut is deepest, square to the stringer. */
-const round: OutlineCurve = {
-  points: [
-    middle,
-    { at: 0.045, out: 8 },
-    { at: 0.11, out: 14.8 },
-    ...shortboard.outline.points.slice(3),
-  ],
-  parts: ['rail'],
-};
+const { right: round, ...cut } = halfSwallow;
 const depth = [
   [0, 0.3],
   [1, 0.3],
 ] as const;
 const BOARDS = [
-  ['half a swallow beside half a round tail', { ...cut, right: { outline: round } }],
-  ['a squash with a wing on its right side', { ...shortboard, right: { outline: winger.outline } }],
+  ['half a swallow beside half a round tail', halfSwallow],
+  ['a squash with a wing on its right side', oneWing],
   [
     'a swallow with an edge of its own beside a round tail, a hard tail on the left and a hollow on the right',
     {
       ...cut,
-      right: { outline: round, rail: { ...swallow.rail, band: swallow.rail.tuck } },
+      right: { ...round, rail: { ...swallow.rail, band: swallow.rail.tuck } },
       notch: { reach: [1, 2], hardness: 0.41, line: 0, upright: 0.15 },
       edges: [{ seam: 'bottom', hard: 1, places: [0, 0, 0.16, 0.24], side: 'left' }],
       contours: [
@@ -122,8 +107,8 @@ describe('a board whose sides differ', () => {
 
   it('chooses its knots anew when the two sides begin to differ, and when they are the same again', () => {
     const plain = built(cut);
-    const uneven = draftCurves(BOARDS[0][1], plain);
-    expect(uneven.ok && numbersOf(uneven.value)).toEqual(numbersOf(built(BOARDS[0][1])));
+    const uneven = draftCurves(halfSwallow, plain);
+    expect(uneven.ok && numbersOf(uneven.value)).toEqual(numbersOf(built(halfSwallow)));
     const again = draftCurves(cut, uneven.ok ? uneven.value : undefined);
     expect(again.ok && again.value.parts).toEqual(plain.parts);
   });
@@ -137,8 +122,7 @@ describe('a board whose sides differ', () => {
       const r = buildCurves(board);
       return r.ok ? '' : r.message;
     };
-    const board = BOARDS[1][1];
-    expect(why({ ...board, right: { outline: tight(winger.outline) } })).toMatch(
+    expect(why({ ...oneWing, right: { outline: tight(oneWing.right.outline) } })).toMatch(
       /^On the right side, the radius of the corner/,
     );
     expect(why({ ...plank(), right: { outline: box(7, 5) } })).toMatch(

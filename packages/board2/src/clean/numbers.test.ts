@@ -2,13 +2,13 @@
 import { createScratch, surfaceEvalInto } from '@openshaper/geom';
 import { describe, expect, it } from 'vitest';
 import { buildCurves, draftCurves } from '../core/build';
-import { plank } from '../core/test-support/boards';
-import { alongBoard, rangeOf } from '../core/curve';
+import { box, halfSwallow, plank, slanted, swallow } from '../core/test-support/boards';
+import { alongBoard, rangeOf, readerOf } from '../core/curve';
 import type { CurvesBoard } from '../core/types';
 import { STARTERS } from '../starters';
 import { DRAWN } from '../study/test-support/starters';
 import { CURVES_BUDGET } from './budget';
-import { measuredNumbers, numbersAt, shapeNumbers } from './numbers';
+import { measuredNumbers, numbersAt, shapeNumbers, stringerOf } from './numbers';
 
 const built = (board: CurvesBoard) => {
   const r = buildCurves(board);
@@ -99,6 +99,44 @@ describe('a plank with a concave the whole length', () => {
 
   it('is as thin on the stringer as a calliper finds it', () => {
     expect(shapeNumbers(c).middleThickness).toBeCloseTo(6 - 0.4, 2);
+  });
+});
+
+describe('the numbers of a board whose sides differ', () => {
+  it('are those of both sides together', () => {
+    const c = built({ ...plank({ outline: box(24, 14) }), right: { outline: box(17, 9) } });
+    const n = shapeNumbers(c);
+    for (const width of [n.width, n.noseWidth, n.tailWidth]) expect(width).toBeCloseTo(41, 2);
+    expect(n.thickness).toBeCloseTo(6, 2);
+    const m = measuredNumbers(c);
+    expect([m.noseOnTable, m.tailOnTable]).toEqual([0, 0].map((v) => expect.closeTo(v, 2)));
+  });
+
+  it.each([
+    ['half a swallow beside half a round tail', halfSwallow],
+    ['a tail edge at a slant', slanted],
+  ])('have the stored thickness on the stringer up to the very ends, on %s', (_, board) => {
+    const c = built(board);
+    const [deck, bottom] = [c.parts.deck, c.parts.bottom].map(stringerOf);
+    const [from, to] = [Math.max(deck!.from, bottom!.from), Math.min(deck!.to, bottom!.to)];
+    const xs = Array.from({ length: 81 }, (_, i) => from + ((to - from) * (i + 0.5)) / 81);
+    const [high, low] = [board.deck, board.rocker].map((p) =>
+      readerOf(alongBoard(p, board.length)),
+    );
+    const [h, l] = [new Float64Array(3), new Float64Array(3)];
+    numbersAt(c, xs).forEach(({ thickness }, i) => {
+      high!(xs[i]!, h);
+      low!(xs[i]!, l);
+      expect(Math.abs(thickness! - h[0]! + l[0]!)).toBeLessThan(2 * CURVES_BUDGET.panel);
+    });
+  });
+
+  it('have one side alone where the other does not reach', () => {
+    const [left, both] = numbersAt(built(halfSwallow), [2, 6]);
+    const one = numbersAt(built(swallow), [2, 6]);
+    expect(left!.width).toBeCloseTo(one[0]!.width! / 2, 1);
+    expect(left!.thickness).toBeUndefined();
+    expect(both!.width).toBeGreaterThan(one[1]!.width! / 2);
   });
 });
 
