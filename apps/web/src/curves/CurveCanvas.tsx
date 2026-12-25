@@ -24,6 +24,8 @@ import { movePoint, placeOf, type BoardPoint } from './board-points';
 const REACH = { mouse: 12, touch: 24 } as const;
 const PADDING = 36;
 const ZOOM = 1.25;
+/** A pointer that moved less than this, px, was a tap and not a drag of the drawing. */
+const TAP = 6;
 
 interface Gesture {
   readonly id: number;
@@ -32,6 +34,7 @@ interface Gesture {
   /** From the pointer to the point, so that a point does not jump to the finger. */
   readonly off: ScreenPoint;
   at: ScreenPoint;
+  readonly from: ScreenPoint;
 }
 
 export interface CurveCanvasProps {
@@ -52,6 +55,8 @@ export interface CurveCanvasProps {
   /** A place that is on no point was clicked twice. */
   onAdd: (board: CurvesBoard, vp: Viewport, at: ScreenPoint, reach: number) => void;
   onChoose: (point: BoardPoint | null) => void;
+  /** With this the drawing is only tapped on: no point is taken hold of or added. The place is in the drawing's cm. */
+  onTap?: ((place: { x: number; y: number }, vp: Viewport) => void) | undefined;
 }
 
 export function CurveCanvas({
@@ -66,6 +71,7 @@ export function CurveCanvas({
   pointNow = (point) => point,
   onAdd,
   onChoose,
+  onTap,
 }: CurveCanvasProps) {
   const box = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -158,7 +164,7 @@ export function CurveCanvas({
     const at = place(e);
     const { board, beginEdit } = store.getState();
     const reach = e.pointerType === 'mouse' ? REACH.mouse : REACH.touch;
-    const point = editable ? pointAt(board, viewport(), at, reach) : null;
+    const point = editable && !onTap ? pointAt(board, viewport(), at, reach) : null;
     onChoose(point);
     let off = { x: 0, y: 0 };
     if (point) {
@@ -168,16 +174,18 @@ export function CurveCanvas({
       beginEdit();
     }
     e.currentTarget.setPointerCapture(e.pointerId);
-    gesture.current = { id: e.pointerId, point, off, at };
+    gesture.current = { id: e.pointerId, point, off, at, from: at };
   };
   const move = (e: PointerEvent<HTMLCanvasElement>) => {
     const g = gesture.current;
     const at = place(e);
     if (!g || g.id !== e.pointerId) {
       if (editable && e.pointerType === 'mouse')
-        e.currentTarget.style.cursor = pointAt(store.getState().board, viewport(), at, REACH.mouse)
-          ? 'pointer'
-          : 'grab';
+        e.currentTarget.style.cursor = onTap
+          ? 'crosshair'
+          : pointAt(store.getState().board, viewport(), at, REACH.mouse)
+            ? 'pointer'
+            : 'grab';
       return;
     }
     if (!g.point) {
@@ -193,7 +201,7 @@ export function CurveCanvas({
   const add = (e: MouseEvent<HTMLCanvasElement>) => {
     const { board } = store.getState();
     const at = place(e);
-    if (!editable || pointAt(board, viewport(), at, REACH.mouse)) return;
+    if (!editable || onTap || pointAt(board, viewport(), at, REACH.mouse)) return;
     onAdd(board, viewport(), at, REACH.mouse);
   };
   const end = (e: PointerEvent<HTMLCanvasElement>) => {
@@ -201,6 +209,9 @@ export function CurveCanvas({
     if (g?.id !== e.pointerId) return;
     gesture.current = null;
     if (g.point) store.getState().endEdit();
+    const at = place(e);
+    if (onTap && e.type === 'pointerup' && Math.hypot(at.x - g.from.x, at.y - g.from.y) < TAP)
+      onTap(screenToWorld(viewport(), at), viewport());
   };
 
   return (

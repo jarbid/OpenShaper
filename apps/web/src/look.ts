@@ -79,7 +79,10 @@ const HINTS: Readonly<Record<string, string>> = {
   'ghost-deviation': 'How far the board lies from the ghost: red for more foam, blue for less.',
   gloss: 'The board glassed, with a polished highlight.',
   foam: 'Raw foam: a flat, pale finish that shows the shape without reflections.',
-  matte: 'A satin finish: some sheen, no mirror reflections.',
+  matte: 'Sanded polyurethane: some sheen, no mirror reflections.',
+  timber: 'Planks of a hollow wood board. The board colour does not apply.',
+  clay: 'Modelling clay: one even, warm grey that shows the shape.',
+  matcap: 'Shaded by the direction of the surface alone, the same from every light.',
 };
 
 const hintFor = (id: string): string => HINTS[id] ?? '';
@@ -142,7 +145,7 @@ export const LOOK_GROUPS: readonly LookGroup[] = [
 /** Every look, in menu order. */
 export const LOOKS: readonly Look[] = LOOK_GROUPS.flatMap((g) => g.looks);
 
-/** The light the realistic looks and Patches are lit with: the three presets of the view. */
+/** The light the realistic looks and Patches are lit with: the presets of the view. */
 export const LIGHTS = LIGHTING_3D;
 
 /** The analysis modes a Shaping or Surface look claims; every other mode is drawn as a realistic look. */

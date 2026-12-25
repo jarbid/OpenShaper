@@ -56,7 +56,7 @@ const names = (items: HTMLElement[]) => items.map((i) => i.textContent);
 describe('the Look button', () => {
   it('says the look the settings show, and carries its id', () => {
     setup();
-    expect(lookButton().getAttribute('aria-label')).toBe('Look: Glassed gloss');
+    expect(lookButton().getAttribute('aria-label')).toBe('Look: Gloss polish');
     expect(lookButton().getAttribute('data-look')).toBe('gloss');
   });
 
@@ -68,7 +68,7 @@ describe('the Look button', () => {
       [{ analysis: 'none', material: 'foam' }, 'Raw foam', 'foam'],
       [
         { analysis: 'none', material: 'matte', lighting: 'neutral', mode: 'wireframe' },
-        'Matte',
+        'Sanded PU',
         'matte',
       ],
       // not a look the workspace offers: it reads as the realistic look of the material
@@ -114,12 +114,16 @@ describe('the Look menu', () => {
     // the realistic group holds the light as a group of its own, and the board colour
     const realistic = group('Realistic');
     expect(names(realistic.getAllByRole('menuitemradio'))).toEqual([
-      'Glassed gloss',
+      'Gloss polish',
+      'Sanded PU',
       'Raw foam',
-      'Matte',
+      'Timber (HWS)',
+      'Clay',
+      'Matcap',
       'Studio',
       'Shaping bay',
-      'Neutral',
+      'Studio soft',
+      'Sunset',
     ]);
     expect(realistic.getByRole('group', { name: 'Light' })).toBeTruthy();
     expect(realistic.getByRole('menuitem', { name: 'Board colour' })).toBeTruthy();

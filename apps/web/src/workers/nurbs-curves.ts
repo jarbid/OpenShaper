@@ -10,9 +10,11 @@ import {
   CLEAN_FACE,
   cutClean,
   DRAG_DISPLAY,
+  measureClean,
   measuredNumbers,
   meshClean,
   shapeNumbers,
+  volumeAlong,
 } from '@openshaper/board2/clean';
 import type { MeasuredNumbers, ShapeNumbers } from '@openshaper/board2/clean';
 import { buildCurves, draftCurves, lineWidthAt, railAt, standFins } from '@openshaper/board2/core';
@@ -38,6 +40,8 @@ export interface CurvesStep {
   readonly curvature?: boolean;
   /** Where the drawing on screen cuts the board, 0 at the tail to 1 at the nose. */
   readonly cut?: number;
+  /** The volume along the board is shown, of a board let go of. */
+  readonly along?: boolean;
 }
 
 /** The rail where a cut goes through it, and which points of the cut are on its three lines. */
@@ -61,6 +65,15 @@ export interface CurvesCut {
   readonly width: number;
   /** Null at the very ends, where the cut is all rail. */
   readonly rail: CutRail | null;
+}
+
+/** A board as it was checked. */
+type Checked = Parameters<typeof measureClean>[0];
+
+/** How much foam is where: `[x0, area0, …]` (`volumeAlong`), and where the centre of volume is, cm from the tail. */
+export interface VolumeLine {
+  readonly line: readonly number[];
+  readonly centreAt: number;
 }
 
 export interface CurvesMesh {
@@ -96,13 +109,28 @@ export interface CurvesDrawn {
   readonly foam: Thinnest | null;
   /** Null where none was asked for, or the board cannot be built. */
   readonly cut: CurvesCut | null;
+  /** Null where it was not asked for, or the board was not checked: the page keeps what it has. */
+  readonly along: VolumeLine | null;
   readonly solveMs: number;
   readonly meshMs: number;
 }
 
 const PATCHES = patchTable(CLEAN_FACE);
 /** An answer with nothing drawn or measured: the page keeps what it has. */
-const NONE = { mesh: null, fins: null, volume: null, shape: null, measured: null, foam: null };
+const NONE = {
+  mesh: null,
+  fins: null,
+  volume: null,
+  shape: null,
+  measured: null,
+  foam: null,
+  along: null,
+};
+
+const alongOf = (c: Checked): VolumeLine => ({
+  line: volumeAlong(c),
+  centreAt: measureClean(c).centreX,
+});
 
 function finsOn(c: CurvesDraft): CurvesFins {
   const { fins, warnings } = standFins(c);
@@ -143,14 +171,17 @@ export function createDraw(): (step: CurvesStep) => CurvesDrawn {
   let last: CurvesDraft | undefined;
   /** The board of `last` was let go of, and drawn in full. */
   let whole = false;
-  return ({ board, done, check = false, curvature = false, cut: at }) => {
+  /** `last` as it was checked, when it was let go of. */
+  let checked: Checked | undefined;
+  return ({ board, done, check = false, curvature = false, cut: at, along: asked = false }) => {
     const t0 = performance.now();
     const cut = (c: CurvesDraft): CurvesCut | null => (at === undefined ? null : cutOf(c, at));
     // the board is on screen as it is: only the cut moved
     if (done && whole && last && JSON.stringify(last.board) === JSON.stringify(board)) {
       const line = cut(last);
+      const along = asked && checked ? alongOf(checked) : null;
       const meshMs = performance.now() - t0;
-      return { ...NONE, refused: null, cut: line, solveMs: 0, meshMs };
+      return { ...NONE, refused: null, cut: line, along, solveMs: 0, meshMs };
     }
     const built = done || check ? buildCurves(board) : null;
     const r = built ?? draftCurves(board, last);
@@ -159,6 +190,7 @@ export function createDraw(): (step: CurvesStep) => CurvesDrawn {
     if (!r.ok) return { ...NONE, refused: r.message, cut: null, solveMs, meshMs: 0 };
     const c = (last = r.value);
     whole = done;
+    checked = done && built?.ok ? built.value : undefined;
     const m = meshClean(c, {
       curvature: done || curvature,
       ...(done ? {} : { detail: DRAG_DISPLAY }),
@@ -174,10 +206,23 @@ export function createDraw(): (step: CurvesStep) => CurvesDrawn {
     const volume = measured?.volume ?? null;
     const foam = built?.ok ? built.value.report.foam : null;
     const line = cut(c);
+    const along = asked && checked ? alongOf(checked) : null;
     const fins = finsOn(c);
     const meshMs = performance.now() - t1;
     const refused = null;
-    return { mesh, fins, refused, volume, shape, measured, foam, cut: line, solveMs, meshMs };
+    return {
+      mesh,
+      fins,
+      refused,
+      volume,
+      shape,
+      measured,
+      foam,
+      cut: line,
+      along,
+      solveMs,
+      meshMs,
+    };
   };
 }
 

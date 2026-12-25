@@ -435,3 +435,31 @@ The contributor's write-up, their Python reference, and the Greenlight cards are
 `reference/rail-bands/`, which is gitignored — third-party material, never committed.
 Only `analyze_section()` and its helpers were worth porting; the rest of that
 implementation is Python-ecosystem plumbing.
+
+## On the new engine
+
+`packages/board2/src/clean/bands.ts`. It is written afresh; the sections above say what a shaper needs and why, and
+hold. The section is the finished one (`section.ts`), so the hard edge, the tuck, the concaves and the vee are in it.
+Each place is one cross-section: the angles are measured across the board, and the slope of the rail along it is not
+taken into account.
+
+**Finding the tangent.** A flat at `angle` off the deck has the outward normal `n = (sin angle, cos angle)` in (out,
+up), one off the bottom `(sin angle, -cos angle)`. It is laid at `h = max n·p` over the whole half section: the
+outermost the board reaches that way. Where the section is round that is the tangent, on either of the rail's two
+quarters alike, and no search for a slope is needed. Nothing of the section can lie beyond it, so it cannot cut too
+deep. The section is read to within `BANDS.chord` (1 µm), which is the most a flat can be into the surface.
+
+- **Hard edge.** A whole range of angles lies on the edge itself; the flat goes through it. A tuck whose flat would take
+  less than `BANDS.nothing` (0.5 mm) off the blank's corner is not given: the edge is left square.
+- **Hollow bottom or deck.** The farthest point bridges a hollow, which the flats therefore leave alone. A mark up is
+  from the bottom of the blank: the lowest point of the outer 45 % of the half section (`BANDS.railPart`), where a
+  straight edge on the rail's side of the bottom rests.
+- **Near the ends.** Nothing is set out nearer to an end than asked (30 cm unless changed). Behind the notch of a
+  swallow each tip has two rails, and where the board is in several pieces across there is no one section; both kinds of
+  place are left out and named on the sheet.
+
+**Angles of least foam** are the shortest way over a half-degree grid (3° to 87°, at least 4° apart) from the side of
+the blank to its deck: the foam between two flats that follow each other depends on those two alone.
+
+**Marks by hand** are never moved. Where one cuts into the finished board, how far is `h - n·(a point of the cut)`,
+from the same `h`, and the sheet says so. They are as typed at the widest place and go with the thickness elsewhere.

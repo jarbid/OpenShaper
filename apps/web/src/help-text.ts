@@ -107,6 +107,13 @@ export const HELP_TEXT: Readonly<Record<string, HelpEntry>> = {
     keywords: ['link', 'url', 'send'],
     addedOn: '2026-09-19',
   },
+  'File/Share video…': {
+    description: 'Makes a 12-second video of this board rolling, to save or send.',
+    route: '/docs/files',
+    anchor: 'share',
+    keywords: ['mp4', 'reel', 'record'],
+    addedOn: '2026-12-24',
+  },
   [groupHelpId('File', 'Open recent')]: {
     description: 'Reopens a board you worked on recently, from this device’s storage.',
     route: '/docs/files',

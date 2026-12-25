@@ -33,7 +33,7 @@ function Body({ shape }: { shape: FinShape }) {
   }, [shape]);
   useEffect(() => () => geometry.dispose(), [geometry]);
   return (
-    <mesh geometry={geometry} userData={{ fin: shape.fin }}>
+    <mesh geometry={geometry} userData={{ fin: shape.fin }} castShadow>
       <meshStandardMaterial color={COLOR} roughness={0.45} flatShading />
     </mesh>
   );

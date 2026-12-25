@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 /**
- * The lines of a board for paper and for a cutter (docs/design/curves-exports.md), all read off its finished surface:
- * the outline from above, the deck and the bottom along the stringer, and cuts across. Every point is a point of the
- * surface, and the straight line between two of them is within `DRAWING.chord` of it.
+ * The lines of a board for paper and for a cutter (docs/design/curves-exports.md), read off its finished surface: the
+ * outline from above, the deck and the bottom along the stringer, and cuts across. Every point is a point of the
+ * surface, and the straight line between two of them is within `DRAWING.chord` of it. The rocker a blank is cut to is
+ * the board's own line, as near.
  */
 import {
   createScratch,
@@ -44,6 +45,11 @@ export interface BoardDrawing {
   /** The stringer from the side, `[x, z, …]` cm, tail to nose: the deck's line and the bottom's. */
   readonly deck: readonly number[];
   readonly bottom: readonly number[];
+  /**
+   * What the bottom of a blank is cut to before a concave is planed into it, `[x, z, …]` cm: the rocker line, square at
+   * the ends, where it goes straight up to the deck's line.
+   */
+  readonly rocker: readonly number[];
   /** The widest place of the outline. */
   readonly widest: { readonly x: number; readonly y: number };
   readonly cuts: readonly DrawnCut[];
@@ -71,6 +77,26 @@ function follow(curve: NurbsCurve, from: number, to: number, chord: number, out:
     out.points.push(d[0]!, d[1]!, d[2]!);
     out.at.push(t);
   }
+}
+
+/**
+ * A height over x as straight lines within `chord` of it, `[x, z, …]` from `a` to `b`: halved until it is near at the
+ * quarters and the middle. A cubic is off by a tenth more than that at most.
+ */
+function lineOf(height: (x: number) => number, a: number, b: number, chord: number): number[] {
+  const out = [a, height(a)];
+  const go = (from: number, to: number, halve: boolean): void => {
+    const [z, rise] = [height(from), height(to) - height(from)];
+    const off = (t: number) => Math.abs(height(from + t * (to - from)) - z - t * rise);
+    if (halve || Math.max(off(0.25), off(0.5), off(0.75)) > chord / 2) {
+      const middle = (from + to) / 2;
+      go(from, middle, false);
+      go(middle, to, false);
+    } else out.push(to, height(to));
+  };
+  // halved once whatever it reads, so that no line of points decides alone
+  go(a, b, true);
+  return out;
 }
 
 /** Two of a point's three numbers, a point after the other, leaving out one that repeats the one before. */
@@ -112,8 +138,8 @@ export function heightAt(line: readonly number[], x: number): number {
   return za + t * (zb - za);
 }
 
-/** The places to cut: the usual ones, or one every `every` cm from the tail. */
-function placesOf(length: number, widest: number, every: number | undefined) {
+/** The places to cut, tail to nose: the usual ones, or one every `every` cm from the tail. */
+export function placesOf(length: number, widest: number, every: number | undefined) {
   const asked =
     every === undefined
       ? [
@@ -159,6 +185,8 @@ export function drawBoard(c: BoardSurface, every?: number): BoardDrawing {
     return flat(line, 2);
   };
   const sides = { deck: side(deck, 1), bottom: side(bottom, 3) };
+  const ends = [sides.deck.slice(0, 2), sides.deck.slice(-2)] as const;
+  const rocker = lineOf(c.rocker, ends[0][0]!, ends[1][0]!, DRAWING.chord);
   const cuts: DrawnCut[] = [];
   const missed: { x: number; name: string }[] = [];
   for (const { x, name } of placesOf(c.length, widest.x, every)) {
@@ -173,5 +201,12 @@ export function drawBoard(c: BoardSurface, every?: number): BoardDrawing {
       missed.push({ x, name });
     }
   }
-  return { outline: flat(round, 1), ...sides, widest, cuts, missed };
+  return {
+    outline: flat(round, 1),
+    ...sides,
+    rocker: [...ends[0], ...rocker, ...ends[1]],
+    widest,
+    cuts,
+    missed,
+  };
 }

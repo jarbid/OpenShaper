@@ -9,9 +9,11 @@ export interface SheetBoard {
   readonly facts: readonly string[];
   /** The half outline, `[x, y, …]`, from the tail's end on the stringer to the nose's. */
   readonly outline: readonly number[];
-  /** The stringer from the side, `[x, z, …]`, tail to nose. */
+  /** The stringer from the side, `[x, z, …]`, tail to nose: the deck, and the rocker, what a blank is cut to. */
   readonly deck: readonly number[];
-  readonly bottom: readonly number[];
+  readonly rocker: readonly number[];
+  /** The finished bottom there, where a concave is planed into it; without one it is the rocker. */
+  readonly bottom?: readonly number[];
   /** Places named on the outline and the rocker: at each, the words under its line, a line each. */
   readonly stations: readonly {
     readonly x: number;

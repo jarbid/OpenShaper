@@ -8,7 +8,7 @@ import type { CurvesBoard, Thinnest } from '@openshaper/board2/core';
 import type { BoardSurface } from '@openshaper/render3d/looks';
 import type { CurvesStore } from '@openshaper/store/curves';
 import { useEffect, useRef, useState } from 'react';
-import type { CurvesCut, CurvesFins, CurvesMesh } from '../workers/nurbs-curves';
+import type { CurvesCut, CurvesFins, CurvesMesh, VolumeLine } from '../workers/nurbs-curves';
 import type { Numbers } from './BoardNumbers';
 import { createCurvesDrawer, type CurvesDrawer, type SpawnCurvesWorker } from './drawer';
 import { tooThin, type FoamLimits } from './foam-limits';
@@ -26,6 +26,8 @@ export interface CurvesView {
   readonly fins: CurvesFins | null;
   /** It cut across, where that was asked for. */
   readonly cut: CutView | null;
+  /** How much foam is where on the last board let go of, where that was asked for. */
+  readonly along: VolumeLine | null;
   /** Of the last board let go of: cm³, and its greatest width in cm. */
   readonly volume: number | null;
   readonly width: number | null;
@@ -46,6 +48,7 @@ const NOTHING: CurvesView = {
   surface: null,
   fins: null,
   cut: null,
+  along: null,
   volume: null,
   width: null,
   numbers: null,
@@ -107,11 +110,13 @@ export function useCurvesSurface(
   cutAt: number | null,
   limits: FoamLimits,
   spawn: SpawnCurvesWorker,
+  /** The volume along the board is shown. */
+  along = false,
 ): CurvesView {
   const [view, setView] = useState(NOTHING);
   // read when a board is sent: the last one let go of has its curvature already, whatever the look
-  const wanted = useRef({ curvature, cutAt, limits });
-  wanted.current = { curvature, cutAt, limits };
+  const wanted = useRef({ curvature, cutAt, limits, along });
+  wanted.current = { curvature, cutAt, limits, along };
   const sendAgain = useRef(() => {});
   useEffect(() => {
     const show = (next: Partial<CurvesView>): void => setView((v) => ({ ...v, ...next }));
@@ -124,13 +129,14 @@ export function useCurvesSurface(
     let before: Thinnest | null = null;
     const send = (check = false): void => {
       clearTimeout(pause);
-      const { curvature: painted, cutAt: at } = wanted.current;
+      const { curvature: painted, cutAt: at, along: shown } = wanted.current;
       drawer?.draw({
         board,
         done: !editing,
         curvature: painted,
         ...(check && { check }),
         ...(at !== null && { cut: at }),
+        ...(shown && { along: true }),
       });
       // a step of a drag is not checked: a board that would go back on letting go is told of while it is held
       if (editing && !check) pause = setTimeout(() => send(true), STILL);
@@ -138,7 +144,7 @@ export function useCurvesSurface(
     try {
       drawer = createCurvesDrawer(
         spawn,
-        ({ step, since, mesh, fins, refused, volume, shape, measured, foam, cut }) => {
+        ({ step, since, mesh, fins, refused, volume, shape, measured, foam, cut, along: line }) => {
           // the answer to a check may come when the hand has moved on
           if (!step.done && step.check && (step.board !== board || !editing)) return;
           // a drag's numbers lay over the last that were measured. A board that was only cut again is the one they are of
@@ -165,6 +171,7 @@ export function useCurvesSurface(
               requestAnimationFrame(() => ages.push(performance.now() - since));
             return;
           }
+          if (line && wanted.current.along) show({ along: line });
           const times = timesOf(ages);
           ages = [];
           show({
@@ -212,5 +219,12 @@ export function useCurvesSurface(
     if (cutAt !== null) sendAgain.current();
     else setView((v) => ({ ...v, cut: null }));
   }, [cutAt]);
+  const alongBefore = useRef(along);
+  useEffect(() => {
+    if (alongBefore.current === along) return;
+    alongBefore.current = along;
+    if (along) sendAgain.current();
+    else setView((v) => ({ ...v, along: null }));
+  }, [along]);
   return view;
 }

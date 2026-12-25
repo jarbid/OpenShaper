@@ -22,7 +22,7 @@ import {
   type CurvesStore,
 } from '@openshaper/store/curves';
 import { Button, cn } from '@openshaper/ui';
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import { useStore } from 'zustand';
 import { FineTune } from '../components/fine-tune';
 import { PickList } from '../components/pick-list';
@@ -112,6 +112,10 @@ export function OutlinePanel({
   onAdd,
   onRemove,
   onComb,
+  along,
+  onAlong,
+  picture,
+  pictureFine,
 }: {
   store: CurvesStore;
   view: CurvesView;
@@ -121,6 +125,12 @@ export function OutlinePanel({
   onAdd: (spot: OutlineSpot) => void;
   onRemove: () => void;
   onComb: (on: boolean) => void;
+  /** The volume along the board is shown over the outline. */
+  along: boolean;
+  onAlong: (on: boolean) => void;
+  /** The picture to trace over, and its part of Fine tune. */
+  picture?: ReactNode;
+  pictureFine?: ReactNode;
 }) {
   const board = useStore(store, (s) => s.board);
   const editing = useStore(store, (s) => s.editing);
@@ -144,6 +154,22 @@ export function OutlinePanel({
       >
         <SpecRow label="Volume" value={view.volume === null ? NO_VALUE : fmtVol(view.volume)} />
       </div>
+      <label className="flex items-center gap-2 text-sm pointer-coarse:min-h-11">
+        <input
+          type="checkbox"
+          checked={along}
+          onChange={(e) => onAlong(e.target.checked)}
+          className="accent-[var(--primary)]"
+        />
+        Show where the volume is
+      </label>
+      {along && (
+        <p className="text-xs text-muted-foreground">
+          The green line stands as high as the board has foam there. The mark on it is the middle of
+          the volume.
+        </p>
+      )}
+      {picture}
       <FineTune reveal={i === null ? null : `outline ${i}`}>
         <div className="flex flex-col gap-2">
           <p className="text-xs text-muted-foreground">
@@ -216,6 +242,7 @@ export function OutlinePanel({
             Add a point
           </Button>
           <CombSwitch on={comb} onChange={onComb} />
+          {pictureFine}
         </div>
       </FineTune>
     </>

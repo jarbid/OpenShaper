@@ -11,6 +11,7 @@ const LAYERS = {
   OUTLINE: 7,
   STRINGER: 1,
   ROCKER: 5,
+  BOTTOM: 2,
   DECK: 4,
   SECTIONS: 3,
   LABELS: 8,
@@ -74,7 +75,7 @@ export function templatesDxf(board: SheetBoard): string {
   out.push('0', 'ENDTAB', '0', 'ENDSEC', '0', 'SECTION', '2', 'ENTITIES');
 
   // the outline, both sides, closed: out along one and back along its mirror
-  const { outline, deck, bottom } = board;
+  const { outline, deck, rocker, bottom } = board;
   const round = [...outline];
   for (let i = outline.length - 4; i >= 2; i -= 2) round.push(outline[i]!, -outline[i + 1]!);
   polyline(round, 'OUTLINE', 0, 0, true);
@@ -89,11 +90,12 @@ export function templatesDxf(board: SheetBoard): string {
   const heights = (line: readonly number[]) =>
     line.filter((_, i) => i % 2 === 1).map((z) => 10 * z);
   const under = -wide - GAP - Math.max(...heights(deck));
-  polyline(bottom, 'ROCKER', 0, under);
+  polyline(rocker, 'ROCKER', 0, under);
+  if (bottom) polyline(bottom, 'BOTTOM', 0, under);
   polyline(deck, 'DECK', 0, under);
   label(0, under + Math.max(...heights(deck)) + 20, `${board.name} - rocker and deck`);
 
-  const floor = under + Math.min(...heights(bottom)) - GAP;
+  const floor = under + Math.min(...heights(rocker)) - GAP;
   const tallest = Math.max(0, ...board.cuts.map((c) => Math.max(...heights(c.line)) - 10 * c.base));
   let x = 0;
   for (const cut of board.cuts) {
