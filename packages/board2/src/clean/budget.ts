@@ -241,6 +241,32 @@ export const DRAG_DISPLAY: Detail = {
   curvature: false,
 };
 
+/** The same surface as a file of triangles for a printer (stl.ts). */
+export const STL_DETAIL = {
+  /**
+   * How far its straight lines along the board, and those across it, may lie from the surface, cm. The two together
+   * keep the triangles about as near as the lines for paper are, within 0.05 mm; `stl.test.ts` measures it.
+   */
+  near: DRAWING.chord / 2,
+  /** A line across the board nearer to the last than this share of the step that is right there is left out. */
+  crowd: 0.5,
+  /** Two lines along it are at least this share of the width apart: a few of the file's steps on a nose of 4 mm. */
+  apart: 5e-4,
+  curvature: false,
+} as const;
+
+/**
+ * The steps of that file's numbers, mm: the finest it can hold along a whole board, up to 4 m. Its format holds finer
+ * ones near the stringer, where they would tell apart what is in one place.
+ */
+export const STL_STEP = 2 ** -12;
+
+/**
+ * How far the body of a fin's pocket stands out of the bottom in a STEP file, cm. A CAD program cuts it out of the board
+ * cleanly only where its mouth is clear of the bottom: one that just touches it is a hard case for them.
+ */
+export const POCKET_OUT = 0.5;
+
 /**
  * How many points a section drawn to be edited has for each cell it goes through, by the net it is on: the rail, the deck
  * and the bottom (section.ts), whose hollows are drawn ten times too deep. The cells are a drag's; the points between are

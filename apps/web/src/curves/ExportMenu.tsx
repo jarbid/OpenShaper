@@ -20,6 +20,8 @@ const ENTRIES: readonly { kind: ExportKind; label: string; dialog?: boolean }[] 
   { kind: 'bands', label: 'Rail bands (PDF)…', dialog: true },
   { kind: 'spec', label: 'Spec sheet (PDF)…', dialog: true },
   { kind: 'dxf', label: 'Drawing for a cutter (DXF)' },
+  { kind: 'step', label: 'Solid for CAD and CNC (STEP)' },
+  { kind: 'stl', label: 'Mesh for a 3D printer (STL)' },
 ];
 
 async function make(job: ExportJob): Promise<ExportResult> {

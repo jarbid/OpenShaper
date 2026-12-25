@@ -15,6 +15,7 @@ import {
 import { DRAWING } from './budget';
 import type { BoardSurface } from './finish';
 import { traceClean } from './section';
+import { placesOn } from './places';
 
 const INCH = 2.54;
 /** The places a shaper usually reads, in from the tail and from the nose, inches. */
@@ -62,36 +63,19 @@ interface Line {
   readonly at: number[];
 }
 
-/**
- * A cubic from `from` to `to` (either way) as straight lines within `chord` of it. Between two knots its second
- * derivative is linear, so it is greatest at an end, and a step h leaves the line at most h² / 8 times that away.
- */
+/** A cubic from `from` to `to` (either way) as straight lines within `chord` of it. */
 function follow(curve: NurbsCurve, from: number, to: number, chord: number, out: Line): void {
-  if (curve.rational) throw new Error('follow: polynomial curves only');
-  const sc = createScratch({ maxDegree: 3, maxDerivs: 2 });
-  const d = new Float64Array(9);
+  const sc = createScratch({ maxDegree: 3, maxDerivs: 0 });
+  const d = new Float64Array(3);
   const [lo, hi] = [Math.min(from, to), Math.max(from, to)];
-  const ends = [...new Set([lo, hi, ...curve.basis.knots.filter((k) => k > lo && k < hi)])];
-  ends.sort((a, b) => (from < to ? a - b : b - a));
-  const second = (t: number): number[] => {
-    curveEvalInto(curve, t, 2, d, 0, sc);
-    return [d[6]!, d[7]!, d[8]!];
-  };
-  const put = (t: number): void => {
+  const inner = curve.basis.knots.filter((k) => k > lo && k < hi);
+  const places = placesOn([...new Set([lo, ...inner, hi])], [curve], chord);
+  if (from > to) places.reverse();
+  // a line that goes on has its first point already
+  for (const t of out.at.length === 0 ? places : places.slice(1)) {
     curveEvalInto(curve, t, 0, d, 0, sc);
     out.points.push(d[0]!, d[1]!, d[2]!);
     out.at.push(t);
-  };
-  if (out.at.length === 0) put(from);
-  for (let k = 1; k < ends.length; k++) {
-    const [a, b] = [ends[k - 1]!, ends[k]!];
-    const [p, q] = [second(a + (b - a) / 4), second(b - (b - a) / 4)];
-    const bend = Math.max(
-      Math.hypot(...p.map((v, i) => 1.5 * v - 0.5 * q[i]!)),
-      Math.hypot(...q.map((v, i) => 1.5 * v - 0.5 * p[i]!)),
-    );
-    const steps = Math.max(1, Math.ceil(Math.abs(b - a) * Math.sqrt(bend / (8 * chord))));
-    for (let j = 1; j <= steps; j++) put(j === steps ? b : a + ((b - a) * j) / steps);
   }
 }
 
