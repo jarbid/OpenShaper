@@ -5,11 +5,29 @@ import {
   type BoardMesh,
 } from '@openshaper/kernel';
 import { useEffect, useMemo } from 'react';
-import { BufferAttribute, BufferGeometry, DoubleSide } from 'three';
+import { BackSide, BufferAttribute, BufferGeometry, DoubleSide, MeshBasicMaterial } from 'three';
+import { ShadowRefresh } from './ShadowTools';
 import { useBoardOffset } from './use-board-offset';
 
 /** On-brand cyan-blue resin (the OpenShaper accent) so the blades read against the hull. */
 const FIN_COLOR = '#22D3EE';
+
+/**
+ * Selection outline: the fin again, back faces only, pushed outward along its normals.
+ * What shows past the real fin's silhouette is a crisp cyan rim — no wireframe, no
+ * second pass over the whole scene.
+ */
+const OUTLINE = (() => {
+  const m = new MeshBasicMaterial({ color: '#22D3EE', side: BackSide, toneMapped: false });
+  m.onBeforeCompile = (shader) => {
+    shader.vertexShader = shader.vertexShader.replace(
+      '#include <begin_vertex>',
+      '#include <begin_vertex>\n  transformed += normalize(normal) * 0.18;',
+    );
+  };
+  m.customProgramCacheKey = () => 'openshaper-fin-outline';
+  return m;
+})();
 
 /** Kernel mesh → BufferGeometry WITHOUT centering (fins are placed in board coords). */
 const rawGeometry = (mesh: BoardMesh): BufferGeometry => {
@@ -32,12 +50,15 @@ export function Fins3D({
   targetFaceSize,
   color = FIN_COLOR,
   surfaceCentre = null,
+  selectedIndex = null,
 }: {
   board: BezierBoard;
   targetFaceSize: number;
   color?: string;
   /** The centre of the live external surface the board is drawn as (see `useBoardOffset`). */
   surfaceCentre?: readonly [number, number, number] | null;
+  /** Index into the board's fins of the selected fin, which gets a glowing outline. */
+  selectedIndex?: number | null;
 }) {
   // Built from the board the hull was meshed from, not the live one: the hull waits
   // for the worker, and fins built synchronously used to run ahead of it mid-drag.
@@ -52,12 +73,29 @@ export function Fins3D({
   useEffect(() => () => geometries.forEach((g) => g.dispose()), [geometries]);
 
   if (!placed || geometries.length === 0) return null;
+  const blade = (
+    <meshPhysicalMaterial
+      color={color}
+      roughness={0.3}
+      metalness={0}
+      clearcoat={0.6}
+      clearcoatRoughness={0.2}
+      transparent
+      opacity={0.88}
+      side={DoubleSide}
+    />
+  );
   return (
     <group position={placed.offset}>
+      {/* New fin meshes land a commit after the hull's: refresh the static shadow map. */}
+      <ShadowRefresh on={[geometries]} />
       {geometries.map((g, i) => (
-        <mesh key={i} geometry={g} castShadow>
-          <meshStandardMaterial color={color} roughness={0.35} metalness={0.0} side={DoubleSide} />
-        </mesh>
+        <group key={i}>
+          <mesh geometry={g} castShadow>
+            {blade}
+          </mesh>
+          {i === selectedIndex && <mesh geometry={g} material={OUTLINE} renderOrder={4} />}
+        </group>
       ))}
     </group>
   );

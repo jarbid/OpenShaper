@@ -81,24 +81,48 @@ function greatest(f: (t: number) => number, a: number, b: number): number {
   let lo = Math.max(a, best - h);
   let hi = Math.min(b, best + h);
   const ratio = (Math.sqrt(5) - 1) / 2;
-  for (let i = 0; i < STEPS; i++) {
-    const l = hi - ratio * (hi - lo);
-    const r = lo + ratio * (hi - lo);
-    if (f(l) < f(r)) lo = l;
-    else hi = r;
-  }
+  let l = hi - ratio * (hi - lo);
+  let r = lo + ratio * (hi - lo);
+  let [atL, atR] = [f(l), f(r)];
+  for (let i = 0; i < STEPS; i++)
+    if (atL < atR) {
+      [lo, l, atL] = [l, r, atR];
+      r = lo + ratio * (hi - lo);
+      atR = f(r);
+    } else {
+      [hi, r, atR] = [r, l, atL];
+      l = hi - ratio * (hi - lo);
+      atL = f(l);
+    }
   return (lo + hi) / 2;
 }
 
-/** The u between `a` and `b` at which the line is at `x`; its ends lie on two sides of it. */
-function placeAt(at: (u: number) => Point, x: number, a: number, b: number): number {
-  const past = at(a)[0] > x;
+/**
+ * The u between `from` and `to` at which the line is at `x`; its ends lie on two sides of it. Each guess is where the
+ * chord between the two sides is at x, until none lies between them any more: along the stringer, where a panel runs
+ * evenly, that is the first. A side that stays twice counts half (the Illinois rule), so that both close in.
+ */
+function placeAt(at: (u: number) => Point, x: number, from: number, to: number): number {
+  let [a, b] = [from, to];
+  let [p, q] = [at(a)[0] - x, at(b)[0] - x];
+  let stayed = 0;
+  let m = a;
   for (let i = 0; i < STEPS; i++) {
-    const m = (a + b) / 2;
-    if (at(m)[0] > x === past) a = m;
-    else b = m;
+    m = a + (p / (p - q)) * (b - a);
+    if (!(m > a && m < b)) break;
+    const off = at(m)[0] - x;
+    if (off === 0) break;
+    if (off > 0 === p > 0) {
+      [a, p] = [m, off];
+      if (stayed === 1) q /= 2;
+      stayed = 1;
+    } else {
+      [b, q] = [m, off];
+      if (stayed === -1) p /= 2;
+      stayed = -1;
+    }
   }
-  return (a + b) / 2;
+  return Math.min(to, Math.max(from, m));
 }
 
 /** A panel's line on the stringer, its height read at x. */
@@ -109,7 +133,8 @@ function stringerOf(panel: DrawnSurface['parts']['deck']) {
   return { from, to, height: (x: number) => at(placeAt(at, x, a, b))[2] };
 }
 
-export function shapeNumbers(c: DrawnSurface): ShapeNumbers {
+/** The rail's widest line: its widest point, and the board's width at a place along it. */
+function widthsOf(c: DrawnSurface) {
   const apex = lineOf(c.parts.ring.band, 2);
   const [a, b] = apex.domain;
   const widest = apex.at(greatest((s) => apex.at(s)[1], a, b));
@@ -123,6 +148,42 @@ export function shapeNumbers(c: DrawnSurface): ShapeNumbers {
         most = Math.max(most, apex.at(placeAt(apex.at, x, line[i]!, line[i + 1]!))[1]);
     return 2 * most;
   };
+  return { widest, widthAt };
+}
+
+/** The lowest place of the stored rocker line, what a rocker is measured up from. */
+const lowestRocker = (c: BoardSurface): number =>
+  c.rocker(greatest((x) => -c.rocker(x), 0, c.length));
+
+/** What a shaper reads at a place along the board. */
+export interface PlaceNumbers {
+  /** Absent at the very ends, where the board is rounded off. */
+  readonly width?: number;
+  /** On the stringer; absent where there is none, at the ends and behind a notch. */
+  readonly thickness?: number;
+  /** How far the stored rocker line stands above its lowest place. */
+  readonly rocker: number;
+}
+
+/** The numbers at places `xs`, cm from the tail, read as the board's own are. */
+export function numbersAt(c: BoardSurface, xs: readonly number[]): PlaceNumbers[] {
+  const { widthAt } = widthsOf(c);
+  const deck = stringerOf(c.parts.deck);
+  const bottom = stringerOf(c.parts.bottom);
+  const lowest = lowestRocker(c);
+  return xs.map((x) => {
+    const inside = x > 0 && x < c.length;
+    const onStringer = x >= Math.max(deck.from, bottom.from) && x <= Math.min(deck.to, bottom.to);
+    return {
+      ...(inside && { width: widthAt(x) }),
+      ...(inside && onStringer && { thickness: deck.height(x) - bottom.height(x) }),
+      rocker: c.rocker(x) - lowest,
+    };
+  });
+}
+
+export function shapeNumbers(c: DrawnSurface): ShapeNumbers {
+  const { widest, widthAt } = widthsOf(c);
   const deck = stringerOf(c.parts.deck);
   const bottom = stringerOf(c.parts.bottom);
   const thick = (x: number): number => deck.height(x) - bottom.height(x);
@@ -152,7 +213,7 @@ function lowestOf(c: BoardSurface, detail: Detail): number {
 export function measuredNumbers(c: BoardSurface, detail: Detail = DISPLAY): MeasuredNumbers {
   const bottom = stringerOf(c.parts.bottom);
   const stringer = bottom.height(greatest((x) => -bottom.height(x), bottom.from, bottom.to));
-  const lowest = c.rocker(greatest((x) => -c.rocker(x), 0, c.length));
+  const lowest = lowestRocker(c);
   // to the very tips: the surface ends a few mm short, where they are rounded
   const [nose, tail] = [c.rocker(c.length), c.rocker(0)];
   // the stringer is part of the underside, and read exactly

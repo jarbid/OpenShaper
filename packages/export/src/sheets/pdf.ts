@@ -7,20 +7,13 @@ import { BRAND_LINE } from '../brand';
 import { PAPER_SIZES, POINTS_PER_CM, type PaperSize } from '../paper';
 import { buildPdf, esc, n, type PageDoc } from '../pdf-core';
 import type { SheetBoard } from './board';
+import { INCH, pen, ruler } from './pen';
 
 export type SheetPaper = 'a4' | 'letter';
 
 /** The page's white border, and what two neighbouring pages share, cm. */
 const PAGE_MARGIN = 1;
 const PAGE_OVERLAP = 1;
-
-/** A line: the one to cut along, the stringer, or one that only helps. */
-type Style = 'cut' | 'stringer' | 'help';
-const STYLES: Readonly<Record<Style, string>> = {
-  cut: '0 G 0.7 w [] 0 d',
-  stringer: '0 G 0.4 w [12 3 2 3] 0 d',
-  help: '0.55 G 0.4 w [3 2] 0 d',
-};
 
 /** A piece of a drawing, in cm from its bottom left corner. */
 interface Piece {
@@ -29,45 +22,6 @@ interface Piece {
   /** PDF operators, in points from the same corner. */
   readonly ops: readonly string[];
 }
-
-/** Draws in cm; (x0, y0) is where the drawing's own origin lies on the piece. */
-function pen(x0 = 0, y0 = 0) {
-  const ops: string[] = [];
-  const px = (x: number): string => n((x + x0) * POINTS_PER_CM);
-  const py = (y: number): string => n((y + y0) * POINTS_PER_CM);
-  return {
-    ops,
-    line(points: readonly number[], style: Style): void {
-      ops.push(STYLES[style], `${px(points[0]!)} ${py(points[1]!)} m`);
-      for (let i = 2; i < points.length; i += 2)
-        ops.push(`${px(points[i]!)} ${py(points[i + 1]!)} l`);
-      ops.push('S');
-    },
-    text(x: number, y: number, words: string, size = 8): void {
-      ops.push(`0 g BT /F1 ${size} Tf ${px(x)} ${py(y)} Td (${esc(words)}) Tj ET`);
-    },
-  };
-}
-
-/** A ruler to hold a tape to: `length` cm from (x, y), a tick every `step` cm, with the words for it under it. */
-function ruler(
-  p: ReturnType<typeof pen>,
-  x: number,
-  y: number,
-  length: number,
-  step: number,
-  words: string,
-) {
-  p.line([x, y, x + length, y], 'cut');
-  const ticks = Math.round(length / step);
-  for (let i = 0; i <= ticks; i++) {
-    const at = x + (length * i) / ticks;
-    p.line([at, y, at, y + (i === 0 || i === ticks ? 0.6 : 0.3)], 'cut');
-  }
-  p.text(x, y - 0.45, words);
-}
-
-const INCH = 2.54;
 
 /** The name, the numbers and the two rulers: what is read before anything is cut. */
 function head(board: SheetBoard): Piece {
@@ -137,14 +91,15 @@ function outlinePiece(board: SheetBoard): Piece {
 }
 
 function rockerPiece(board: SheetBoard): Piece {
-  const { deck, bottom } = board;
+  const { deck, rocker, bottom } = board;
   const length = most(deck, 0);
-  const level = least(bottom, 1);
+  const level = least(rocker, 1);
   const tall = most(deck, 1) - level;
   const [x0, under] = [1, 3.4];
   const p = pen(x0, under - level);
-  p.line(bottom, 'cut');
+  p.line(rocker, 'cut');
   p.line(deck, 'cut');
+  if (bottom) p.line(bottom, 'help');
   p.line([-0.5, level, length + 0.5, level], 'stringer');
   for (const { x, label } of board.marks) {
     p.line([x, level, x, level - 0.5], 'cut');
@@ -159,9 +114,16 @@ function rockerPiece(board: SheetBoard): Piece {
   p.text(
     length * 0.3,
     level + tall - 1.55,
-    'The dash-dot line is level, under the lowest point of the bottom.',
+    'The dash-dot line is level, under the lowest point of the rocker.',
     8,
   );
+  if (bottom)
+    p.text(
+      length * 0.3,
+      level + tall - 2,
+      'Cut the rocker first. Dashed: the finished bottom, once the concave is planed in; thicknesses are to there.',
+      8,
+    );
   return { width: length + 2 * x0, height: tall + under + 0.2, ops: p.ops };
 }
 
@@ -361,18 +323,19 @@ export function tiledTemplates(board: SheetBoard, paper: SheetPaper): Uint8Array
   const total = 1 + parts.reduce((sum, q) => sum + q.cols * q.rows, 0);
   const pages = [cover(board, parts, size, total)];
   for (const part of parts) pages.push(...pagesOf(part, pages.length + 1, total, board.name));
-  return buildPdf(pages);
+  return buildPdf(pages, 'WinAnsiEncoding');
 }
 
 /** The same on one page as long as it needs to be. */
 export function plotterTemplates(board: SheetBoard): Uint8Array {
   const all = stack([head(board), ...partsOf(board).map(([, make]) => make())], undefined, 2);
   const m = PAGE_MARGIN * POINTS_PER_CM;
-  return buildPdf([
+  const page = [
     {
       width: all.width * POINTS_PER_CM + 2 * m,
       height: all.height * POINTS_PER_CM + 2 * m,
       content: [`q 1 0 0 1 ${n(m)} ${n(m)} cm`, ...all.ops, 'Q', ''].join('\n'),
     },
-  ]);
+  ];
+  return buildPdf(page, 'WinAnsiEncoding');
 }

@@ -163,7 +163,7 @@ describe('on a portrait phone (390 x 844)', () => {
       .getAllByRole('menuitemradio')
       .map((r) => r.textContent);
     expect(looks).toEqual(expect.arrayContaining(['Patches', 'Zebra', 'Mean curvature', 'Slope']));
-    expect(looks).toEqual(expect.arrayContaining(['Glassed gloss', 'Raw foam', 'Matte']));
+    expect(looks).toEqual(expect.arrayContaining(['Gloss polish', 'Raw foam', 'Sanded PU']));
   });
 
   it('leaves the commands that edit out of the menus, and keeps the rest', async () => {

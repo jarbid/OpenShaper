@@ -65,3 +65,14 @@ it('hands every buffer over once, the cut’s too', () => {
   expect(buffersOf(cutOnly)).toEqual([cutOnly.cut!.line.buffer]);
   expect(buffersOf(draw({ board, done: true }))).toEqual([]);
 });
+
+it('says where the volume is when asked, of a board let go of, also without building it again', () => {
+  const draw = createDraw();
+  const plain = draw({ board, done: true });
+  expect(plain.along).toBeNull();
+  const asked = draw({ board: copy(board), done: true, along: true });
+  expect(asked.mesh).toBeNull();
+  expect(asked.along!.centreAt).toBe(plain.measured!.centreAt);
+  expect(asked.along!.line.length).toBeGreaterThan(20);
+  expect(draw({ board: widened(board, 1), done: false, along: true }).along).toBeNull();
+});

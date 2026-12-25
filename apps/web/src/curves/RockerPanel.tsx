@@ -15,6 +15,7 @@ import {
   type CurvesStore,
 } from '@openshaper/store/curves';
 import { Button, cn } from '@openshaper/ui';
+import type { ReactNode } from 'react';
 import { useStore } from 'zustand';
 import { FineTune } from '../components/fine-tune';
 import { PickList } from '../components/pick-list';
@@ -59,6 +60,8 @@ export function RockerPanel({
   onAdd,
   onRemove,
   onComb,
+  picture,
+  pictureFine,
 }: {
   store: CurvesStore;
   view: CurvesView;
@@ -68,6 +71,9 @@ export function RockerPanel({
   onAdd: (curve: SideCurve, at: number) => void;
   onRemove: () => void;
   onComb: (on: boolean) => void;
+  /** The picture to trace over, and its part of Fine tune. */
+  picture?: ReactNode;
+  pictureFine?: ReactNode;
 }) {
   const board = useStore(store, (s) => s.board);
   const editing = useStore(store, (s) => s.editing);
@@ -94,6 +100,7 @@ export function RockerPanel({
           <SpecRow label="Volume" value={view.volume === null ? NO_VALUE : fmtVol(view.volume)} />
         </div>
       </div>
+      {picture}
       <FineTune reveal={chosen && `${chosen.curve} ${chosen.i}`}>
         <div className="flex flex-col gap-2">
           {(['nose', 'tail'] as const).map((end) => (
@@ -159,6 +166,7 @@ export function RockerPanel({
             onChange={onComb}
             more="Choose a point on the deck to see the deck’s."
           />
+          {pictureFine}
         </div>
       </FineTune>
     </>

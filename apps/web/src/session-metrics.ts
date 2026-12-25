@@ -25,6 +25,7 @@ let exported = false;
 let saved = false;
 let imported = false;
 let templateUsed = false;
+let firstEditSent = false;
 const viewsUsed = new Set<string>();
 
 export function markView(view: string): void {
@@ -56,6 +57,7 @@ export function resetSessionMetrics(): void {
   saved = false;
   imported = false;
   templateUsed = false;
+  firstEditSent = false;
   viewsUsed.clear();
 }
 
@@ -95,4 +97,33 @@ export function installSessionSummary(getEditCount: () => number): () => void {
     window.removeEventListener('pagehide', onHide);
     installed = false;
   };
+}
+
+/**
+ * Send `first_edit` once per page load, the moment the undo history first holds a step.
+ *
+ * Exists because `session_summary` only leaves on `pagehide`, which browsers often skip
+ * for a tab that was backgrounded and then closed: in the first 60 days of data it
+ * reached about 5-8% of the sessions that demonstrably loaded a template or saved. A
+ * signal sent at the moment of the action does not depend on the page surviving, so
+ * "this visitor edited" and its retention are measurable from this event instead.
+ *
+ * Carries no properties. The listener unsubscribes itself on the first edit, so the drag
+ * path pays one cheap length check per store change until then and nothing after.
+ */
+export function watchFirstEdit(
+  subscribe: (listener: () => void) => () => void,
+  getEditCount: () => number,
+): () => void {
+  if (firstEditSent) return () => {};
+  // Assigned after the call because a store may notify before `subscribe` returns.
+  let unsubscribe: (() => void) | undefined = undefined;
+  const check = () => {
+    if (firstEditSent || getEditCount() === 0) return;
+    firstEditSent = true;
+    track('first_edit');
+    unsubscribe?.();
+  };
+  unsubscribe = subscribe(check);
+  return () => unsubscribe?.();
 }

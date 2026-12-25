@@ -2,9 +2,10 @@
 import type { BezierBoard } from '@openshaper/kernel';
 import { Line } from '@react-three/drei';
 import { useEffect, useMemo, useState } from 'react';
+import { DoubleSide } from 'three';
 import { apexGuideAsync } from './geometry';
 import { useBoardOffset } from './use-board-offset';
-import { activeGuideKey, guideLines, type GuideLine } from './guide-lines';
+import { activeGuideKey, guideLines, stationExtent, type GuideLine } from './guide-lines';
 
 /** Amber centreline, red stations, brand cyan for the station being edited. */
 const STRINGER_COLOR = '#F59E0B';
@@ -79,6 +80,15 @@ export function Guides3D({
     [lines, activeSectionX],
   );
 
+  const activeSection = useMemo(
+    () => (lines && activeKey ? (lines.sections.find((s) => s.key === activeKey) ?? null) : null),
+    [lines, activeKey],
+  );
+  const extent = useMemo(
+    () => (activeSection ? stationExtent(activeSection) : null),
+    [activeSection],
+  );
+
   if (!placed || (!lines && !apex)) return null;
 
   return (
@@ -110,6 +120,42 @@ export function Guides3D({
           {...OFFSET}
         />
       ))}
+      {showSections && activeSection && extent && (
+        <>
+          {/* A dim ghost of the active ring shows through the hull: where the cut is
+              even when the near side of the board hides it. */}
+          {activeSection.paths.map((points, i) => (
+            <Line
+              key={`ghost:${i}`}
+              points={points}
+              color={ACTIVE_COLOR}
+              lineWidth={1.5}
+              transparent
+              opacity={0.3}
+              depthTest={false}
+              renderOrder={5}
+            />
+          ))}
+          {/* Frosted cutting plane through the station, a little larger than the ring. */}
+          <mesh position={[extent.x, extent.yMid, extent.zMid]} rotation={[0, Math.PI / 2, 0]}>
+            <planeGeometry args={[extent.depth * 1.35, extent.width * 1.2]} />
+            <meshBasicMaterial
+              color={ACTIVE_COLOR}
+              transparent
+              opacity={0.08}
+              depthWrite={false}
+              side={DoubleSide}
+            />
+          </mesh>
+          <Line
+            points={planeFrame(extent)}
+            color={ACTIVE_COLOR}
+            lineWidth={1}
+            transparent
+            opacity={0.45}
+          />
+        </>
+      )}
     </group>
   );
 }
@@ -146,3 +192,18 @@ function useApexGuide(
   }, [board, targetFaceSize, wanted]);
   return wanted ? line : null;
 }
+
+type Extent = NonNullable<ReturnType<typeof stationExtent>>;
+
+/** The outline of the cutting plane, closed. */
+const planeFrame = (e: Extent): [number, number, number][] => {
+  const hy = (e.width * 1.2) / 2;
+  const hz = (e.depth * 1.35) / 2;
+  return [
+    [e.x, e.yMid - hy, e.zMid - hz],
+    [e.x, e.yMid + hy, e.zMid - hz],
+    [e.x, e.yMid + hy, e.zMid + hz],
+    [e.x, e.yMid - hy, e.zMid + hz],
+    [e.x, e.yMid - hy, e.zMid - hz],
+  ];
+};

@@ -59,10 +59,12 @@ import {
   placeOf,
   removePoint,
   samePoint,
-  stepOn,
   type BoardPoint,
 } from './board-points';
 import { createDesk } from './board-desk';
+import { PictureFine, PicturePanel } from './PicturePanel';
+import { createPictures } from './picture-store';
+import { Traced } from './Traced';
 import { BottomPanel } from './BottomPanel';
 import { DeckPanel } from './DeckPanel';
 import { ExportMenu } from './ExportMenu';
@@ -89,7 +91,7 @@ import { sideBounds, type SideCurve } from './side-view';
 import { SideView } from './SideView';
 import { timeThisComputer, type DragTimes } from './timed-drag';
 import { useCurvesSurface, type CurvesView } from './use-curves-surface';
-import { COMPARE_WITH, useGhost, type Ghost } from './use-ghost';
+import { COMPARE_WITH, useCompare, useGhost, type Compare, type Ghost } from './use-ghost';
 
 const SurfaceView = lazy(() => import('@openshaper/render3d/surface-view'));
 
@@ -114,7 +116,6 @@ const Board = memo(function Board({
   compare,
   ghost,
   side,
-  onCompare,
   onPick,
   onFinPick,
 }: {
@@ -124,11 +125,10 @@ const Board = memo(function Board({
   units: LengthUnit;
   /** The numbers of the board as it was opened. */
   opened: Numbers | null;
-  compare: string;
+  compare: Compare;
   ghost: Ghost | null;
   /** The side of the board to see, or null: as the person has it. */
   side: BoardSide | null;
-  onCompare: (name: string) => void;
   /** A part of the board was tapped, or a fin. */
   onPick: (pick: PatchPick | null) => void;
   onFinPick: (fin: number) => void;
@@ -188,8 +188,8 @@ const Board = memo(function Board({
         units={units}
         compare={compare}
         choices={COMPARE_WITH}
+        otherName={ghost?.name ?? ''}
         other={ghost?.numbers ?? null}
-        onCompare={onCompare}
       />
       {analysis === 'patches' ? (
         <PatchKey zones={ONE_RAIL} />
@@ -408,11 +408,24 @@ export function CurvesApp({ spawn = spawnCurvesWorker }: CurvesAppProps) {
     keepFoamLimits(next);
   }, []);
   const viewOnly = useViewOnlyLayout();
+  const [pictures] = useState(() => createPictures());
+  useEffect(() => {
+    if (!viewOnly) void pictures.getState().load();
+  }, [pictures, viewOnly]);
+  const unpick = useCallback(() => setPick(null), []);
   const isDesktop = useIsDesktop();
   const curvature = BY_CURVATURE.has(settings.analysis);
-  const view = useCurvesSurface(store, curvature, part && cutAt, limits, spawn);
+  const [along, setAlong] = useState(false);
+  const view = useCurvesSurface(
+    store,
+    curvature,
+    part && cutAt,
+    limits,
+    spawn,
+    along && step === 'outline',
+  );
   const { cut } = view;
-  const [compare, setCompare] = useState('');
+  const compare = useCompare();
   const asOpened = useSyncExternalStore(desk.subscribe, () => desk.view().opened);
   const openedNumbers = useOpenedNumbers(asOpened, view.numbers, view.numbersOf);
   const ghost = useGhost(store, compare, asOpened, part && cutAt, spawn);
@@ -539,7 +552,7 @@ export function CurvesApp({ spawn = spawnCurvesWorker }: CurvesAppProps) {
         if (editing && !nudging) return;
         if (!nudging) beginEdit();
         nudging = true;
-        const by = stepOn(chosen, nudgeStep(units, e.shiftKey));
+        const by = nudgeStep(units, e.shiftKey);
         const { x, y } = placeOf(board, chosen);
         movePoint(store.getState(), chosen, x + arrow[0] * by, y + arrow[1] * by);
         return;
@@ -645,27 +658,38 @@ export function CurvesApp({ spawn = spawnCurvesWorker }: CurvesAppProps) {
             onChoose={choose}
           />
         ) : step === 'outline' ? (
-          <OutlineView
-            store={store}
-            units={units}
-            editable={!viewOnly}
-            chosen={chosen}
-            comb={comb}
-            ghost={ghost?.board}
-            onChoose={choose}
-            onAdd={addSpot}
-          />
+          <Traced key="outline" view="outline" store={store} pictures={pictures} onPlacing={unpick}>
+            {(picture) => (
+              <OutlineView
+                store={store}
+                units={units}
+                editable={!viewOnly}
+                chosen={chosen}
+                comb={comb}
+                ghost={ghost?.board}
+                picture={viewOnly ? undefined : picture}
+                along={view.along}
+                onChoose={choose}
+                onAdd={addSpot}
+              />
+            )}
+          </Traced>
         ) : (
-          <SideView
-            store={store}
-            units={units}
-            editable={!viewOnly}
-            chosen={onSide(chosen)}
-            comb={comb ? (chosen?.curve === 'deck' ? 'deck' : 'rocker') : null}
-            ghost={ghost?.board}
-            onChoose={choose}
-            onAdd={add}
-          />
+          <Traced key="side" view="side" store={store} pictures={pictures} onPlacing={unpick}>
+            {(picture) => (
+              <SideView
+                store={store}
+                units={units}
+                editable={!viewOnly}
+                chosen={onSide(chosen)}
+                comb={comb ? (chosen?.curve === 'deck' ? 'deck' : 'rocker') : null}
+                ghost={ghost?.board}
+                picture={viewOnly ? undefined : picture}
+                onChoose={choose}
+                onAdd={add}
+              />
+            )}
+          </Traced>
         )}
         <p
           role="status"
@@ -754,7 +778,6 @@ export function CurvesApp({ spawn = spawnCurvesWorker }: CurvesAppProps) {
                   compare={compare}
                   ghost={ghost}
                   side={side}
-                  onCompare={setCompare}
                   onPick={tapped}
                   onFinPick={finTapped}
                 />
@@ -797,9 +820,10 @@ export function CurvesApp({ spawn = spawnCurvesWorker }: CurvesAppProps) {
                     onLimits={changeLimits}
                   />
                   <p className="text-xs text-muted-foreground">
-                    The drawing is the underside cut across at the orange line, its heights drawn
-                    ten times too big. The blue band on the small outline is the concave or vee you
-                    are on: pull its two handles to move its ends, or one of them off the tail.
+                    The drawing is the board cut across at the orange line, in its true shape. What
+                    the concaves and vees change is filled in, and measured where it is most. The
+                    blue band on the small outline is the one you are on: pull its two handles to
+                    move its ends, or one of them off the tail.
                   </p>
                 </>
               ) : step === 'rails' ? (
@@ -844,6 +868,10 @@ export function CurvesApp({ spawn = spawnCurvesWorker }: CurvesAppProps) {
                     onAdd={addSpot}
                     onRemove={remove}
                     onComb={setComb}
+                    along={along}
+                    onAlong={setAlong}
+                    picture={<PicturePanel view="outline" pictures={pictures} />}
+                    pictureFine={<PictureFine view="outline" pictures={pictures} units={units} />}
                   />
                   <p className="text-xs text-muted-foreground">
                     On the drawing, pull a point of the blue side: the other side does the same. The
@@ -861,6 +889,8 @@ export function CurvesApp({ spawn = spawnCurvesWorker }: CurvesAppProps) {
                     onAdd={add}
                     onRemove={remove}
                     onComb={setComb}
+                    picture={<PicturePanel view="side" pictures={pictures} />}
+                    pictureFine={<PictureFine view="side" pictures={pictures} units={units} />}
                   />
                   <p className="text-xs text-muted-foreground">
                     On the drawing, the blue line is the rocker: pull a point and the board bends,

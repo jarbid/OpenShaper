@@ -6,6 +6,7 @@ import {
   type ScreenPoint,
   type Viewport,
 } from '@openshaper/render2d/viewport';
+import type { Frame } from './picture-placing';
 
 export const INK = {
   paper: '#0A1424',
@@ -22,6 +23,10 @@ export const INK = {
   /** Another board, laid under this one to compare with. */
   ghost: 'rgba(196,167,255,0.75)',
   fill: 'rgba(34,211,238,0.08)',
+  /** How much foam is where along the board. */
+  foam: '#34D399',
+  /** What a concave takes out of the board, or a vee. */
+  hollow: 'rgba(34,211,238,0.5)',
 } as const;
 
 /** The grid's lines are at least this far apart, px. */
@@ -39,9 +44,11 @@ export function drawPaper(
   vp: Viewport,
   width: number,
   height: number,
+  picture?: Underlay,
 ): void {
   ctx.fillStyle = INK.paper;
   ctx.fillRect(0, 0, width, height);
+  if (picture) drawPicture(ctx, vp, picture);
   const step = gridStep(vp.scale);
   const [from, to] = [
     screenToWorld(vp, { x: 0, y: height }),
@@ -75,6 +82,29 @@ export function drawPaper(
   lines(INK.grid, between(from.x, to.x), between(from.y, to.y));
   // the tail, and the ground or the stringer
   lines(INK.axis, [0], [0]);
+}
+
+/** A picture under a drawing, where `frame` has it (`picture-placing.ts`). */
+export interface Underlay {
+  readonly image: CanvasImageSource & { readonly width: number };
+  readonly frame: Frame;
+  /** How strongly it shows, 0 to 1. */
+  readonly strength: number;
+}
+
+export function drawPicture(
+  ctx: CanvasRenderingContext2D,
+  vp: Viewport,
+  { image, frame, strength }: Underlay,
+): void {
+  const at = worldToScreen(vp, frame.at);
+  // one of the picture's own pixels, across and down, on the screen
+  const px = vp.scale / image.width;
+  ctx.save();
+  ctx.globalAlpha = strength;
+  ctx.transform(frame.u.x * px, -frame.u.y * px, frame.v.x * px, -frame.v.y * px, at.x, at.y);
+  ctx.drawImage(image, 0, 0);
+  ctx.restore();
 }
 
 /** A line through places on the screen, added to the path. */
@@ -124,15 +154,16 @@ export function drawHandle(
   ctx.stroke();
 }
 
-/** What the chosen point says, over or under it and inside a drawing `width` wide at either end of the board. */
+/** What a point says, over or under it and inside a drawing `width` wide at either end of the board. */
 export function drawNote(
   ctx: CanvasRenderingContext2D,
   text: string,
   { x, y }: ScreenPoint,
   width: number,
+  colour: string = INK.chosen,
 ): void {
   ctx.font = '12px system-ui, sans-serif';
   const w = ctx.measureText(text).width;
-  ctx.fillStyle = INK.chosen;
+  ctx.fillStyle = colour;
   ctx.fillText(text, Math.min(width - w - 8, Math.max(8, x - w / 2)), y);
 }

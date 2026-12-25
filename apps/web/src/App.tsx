@@ -17,7 +17,13 @@ import {
   type Spline,
 } from '@openshaper/kernel';
 import { reflectSpline, type EditorOverlays, type SimilarityParams } from '@openshaper/render2d';
-import type { AnalysisStatus, Board3DViewProps, ExternalSurface } from '@openshaper/render3d';
+import type {
+  AnalysisStatus,
+  Board3DViewProps,
+  CameraCommand,
+  CameraPresetId,
+  ExternalSurface,
+} from '@openshaper/render3d';
 import { minusHalf, selectSpecs } from '@openshaper/store';
 import { projectRails } from '@openshaper/store/rails';
 import { projectDoc } from '@openshaper/store/sections';
@@ -35,7 +41,7 @@ import {
   type MenuItem,
   type SheetSnap,
 } from '@openshaper/ui';
-import { Menu as MenuIcon, Share2, SlidersHorizontal } from 'lucide-react';
+import { Menu as MenuIcon, Share2, SlidersHorizontal, Video } from 'lucide-react';
 import {
   Fragment,
   lazy,
@@ -73,6 +79,7 @@ import { engineQuickJob, stepUnitOf } from './engine-export-job';
 import { CLEAN_NO_EXPORT, type ExportJob, type NurbsEngine } from './workers/nurbs-protocol';
 import {
   installSessionSummary,
+  watchFirstEdit,
   markExport,
   markImport,
   markSave,
@@ -109,6 +116,7 @@ import { ConstructionPanel } from './ConstructionPanel';
 import { SettingsDialog } from './SettingsDialog';
 import { ShareDialog } from './ShareDialog';
 import { NurbsOpenPrompt } from './NurbsOpenPrompt';
+import { ShareVideoDialog } from './ShareVideoDialog';
 import { SharedBoardPrompt } from './SharedBoardPrompt';
 import { clearSharedPayload, peekSharedPayload } from './share-bootstrap';
 import { shareLinkMessage } from './share-url';
@@ -857,6 +865,12 @@ function AppShell() {
   // nothing is added to the drag path. See session-metrics.ts for why this is
   // an aggregate rather than a per-action stream.
   useEffect(() => installSessionSummary(() => activeStore.getState().past.length), []);
+  // `first_edit` leaves at the moment of the first edit rather than on pagehide, so it
+  // survives the tab closing; see watchFirstEdit in session-metrics.ts.
+  useEffect(
+    () => watchFirstEdit(activeStore.subscribe, () => activeStore.getState().past.length),
+    [],
+  );
   const [resize, setResize] = useState<ResizeFields>({ l: '', w: '', t: '' });
   const [templateKind, setTemplateKind] = useState<'hws' | null>(null);
   const [paletteOpen, setPaletteOpen] = useState(false);
@@ -866,6 +880,7 @@ function AppShell() {
   const [stepDialogOpen, setStepDialogOpen] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
   const [galleryOpen, setGalleryOpen] = useState(false);
+  const [shareVideoOpen, setShareVideoOpen] = useState(false);
   const [stepSettings, setStepSettings] = useState<StepSettings>(() => loadStep());
   const [railBandsDialogOpen, setRailBandsDialogOpen] = useState(false);
   const [railBandsSettings, setRailBandsSettings] = useState<RailBandsSettings>(() =>
@@ -1045,6 +1060,19 @@ function AppShell() {
           }
         : undefined,
     [workspaceOn, clampedCs, sectionCount, asymmetric],
+  );
+
+  // Camera presets are commands, not settings: a fresh id each click, never persisted.
+  // `station` frames the active cross-section.
+  const [cameraCommand, setCameraCommand] = useState<CameraCommand | null>(null);
+  const flyCamera = useCallback(
+    (preset: CameraPresetId) =>
+      setCameraCommand((c) => ({
+        id: (c?.id ?? 0) + 1,
+        preset,
+        stationX: preset === 'station' ? activeSectionX : null,
+      })),
+    [activeSectionX],
   );
 
   // Real cross-sections (skip the nose/tail dummies) as pickable outline markers.
@@ -1924,6 +1952,12 @@ function AppShell() {
       disabled: !board,
       onSelect: () => setShareOpen(true),
     },
+    {
+      kind: 'action',
+      label: 'Share video…',
+      disabled: !board || !specs,
+      onSelect: () => setShareVideoOpen(true),
+    },
     { kind: 'separator' },
     // Open recent: one named entry per recorded board, newest first.
     ...(recentBoards.length > 0
@@ -2320,6 +2354,8 @@ function AppShell() {
       showStringer={view3d.showStringer}
       showSections={view3d.showSections}
       showApex={view3d.showApex}
+      showFins={view3d.showFins}
+      cameraCommand={cameraCommand}
       activeSectionX={activeSectionX}
       showRefPoints={refPointsShown}
       refTolerance={refTolerance}
@@ -2398,6 +2434,7 @@ function AppShell() {
               ghostUnavailable={ghostUnavailable}
               nurbsEngine={nurbsEngine}
               patches={patchesOffered}
+              onCameraPreset={flyCamera}
               compact
             />
           </ViewPaneHeader>
@@ -2680,6 +2717,23 @@ function AppShell() {
               <span className="hidden sm:inline">Share</span>
             </Button>
           </HelpTooltip>
+          {/* Not on a short landscape phone: the tab strip shares this row there and has no
+              room to spare (it is still in File → Share video…). */}
+          {!isShort && (
+            <Button
+              size="sm"
+              variant="secondary"
+              className="shrink-0"
+              disabled={!board || !specs}
+              title="Make a 12-second rolling-board video of this board"
+              aria-label="Share video"
+              onClick={() => setShareVideoOpen(true)}
+            >
+              <Video className="size-4" />
+              {/* Icon-only until there is room for the label. */}
+              <span className="hidden lg:inline">Share video</span>
+            </Button>
+          )}
           {!isShort && <div className="flex-1" />}
           {SUPPORT_URL && !isShort && (
             <a
@@ -2867,6 +2921,7 @@ function AppShell() {
                   ghostUnavailable={ghostUnavailable}
                   nurbsEngine={nurbsEngine}
                   patches={patchesOffered}
+                  onCameraPreset={flyCamera}
                 />
               </ViewPaneHeader>
               <PanelBody className="min-h-0 flex-1 p-0">{threeDPane}</PanelBody>
@@ -3047,6 +3102,21 @@ function AppShell() {
           }}
           onDownloadBoard={saveBoardFile}
           onClose={() => setShareOpen(false)}
+        />
+      )}
+
+      {shareVideoOpen && board && specs && (
+        <ShareVideoDialog
+          board={board}
+          specs={specs}
+          meta={meta}
+          setMeta={setMeta}
+          finColor={settings.finColor}
+          onDone={() => {
+            setShareVideoOpen(false);
+            showToast('Share video ready');
+          }}
+          onClose={() => setShareVideoOpen(false)}
         />
       )}
 

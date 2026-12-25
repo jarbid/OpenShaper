@@ -11,6 +11,9 @@
  * their depths sum to the local internal frame height, so the parts interlock
  * (egg-crate). The frame is inset from the board surface by the skin thickness so
  * the bent skins finish flush. Pure geometry in centimetres; no I/O.
+ *
+ * These templates need a complete overhaul, in a session of its own: see phase 5 of docs/ROADMAP.md. Nothing new is
+ * built on them until then.
  */
 import {
   boxSpan,

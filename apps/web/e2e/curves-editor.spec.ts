@@ -213,7 +213,7 @@ test.describe('the editors of the new engine', () => {
     await expect.poll(async () => (await board.screenshot()).equals(deck)).toBe(false);
     await page.getByTestId('curves-bottom-single').click();
     await expect(numbers(page)).toContainText(/Thinnest foam\d\d\.\d mm/);
-    await expect(page.getByTestId('cut-size')).toContainText('61.9 mm thick. Heights are drawn 10');
+    await expect(page.getByTestId('cut-size')).toHaveText(/mm wide, 61\.9 mm thick$/);
 
     const card = page.getByTestId('curves-contour-0');
     const handle = page.getByTestId('contour-tail');
@@ -242,6 +242,9 @@ test.describe('the editors of the new engine', () => {
     const board = async () => (await stored(page)).databases['bs.session/session'];
     await expect.poll(board, { timeout: 15_000 }).toHaveLength(1);
     await page.waitForTimeout(1500);
+    // and once more as its page goes, so it is read from a page of the site that has no editor
+    await page.goto('/robots.txt');
+    await page.waitForTimeout(500);
     const was = await stored(page);
     await page.goto('/app?engine=curves');
     await drawn(page);

@@ -11,7 +11,6 @@ import {
   readFins,
   type CurvesStore,
   type FinNumber,
-  type FinSystem,
 } from '@openshaper/store/curves';
 import { Select } from '@openshaper/ui';
 import { useStore } from 'zustand';
@@ -21,21 +20,10 @@ import { PickList } from '../components/pick-list';
 import { localizeLengths, type LengthUnit } from '../lengths';
 import type { BoardPoint } from './board-points';
 import { FIN_PICTURES } from './fin-pictures';
+import { FIN_BLADES, FIN_SYSTEMS } from './fin-words';
 import { Length, Named, useEditGroup } from './panel-parts';
 import type { CurvesView } from './use-curves-surface';
 
-const SYSTEMS: readonly [FinSystem, string][] = [
-  ['fcs-ii', 'FCS II'],
-  ['futures', 'Futures'],
-  ['fcs-x2', 'FCS (x2 plugs)'],
-  ['glass-on', 'Glassed on'],
-];
-const BLADES: readonly [Fin['blade'], string][] = [
-  ['side', 'Side fin'],
-  ['single', 'Single'],
-  ['noserider', 'Noserider'],
-  ['keel', 'Keel'],
-];
 const FOILS: readonly [Fin['foil'], string][] = [
   ['flat', 'Flat inside'],
   ['80/20', '80/20'],
@@ -149,7 +137,7 @@ export function FinsPanel({
         <Choice
           name="Fin system"
           value={board.fins?.system ?? FIRST_SYSTEM}
-          choices={SYSTEMS}
+          choices={FIN_SYSTEMS}
           onSet={chooseFinSystem}
         />
       )}
@@ -181,7 +169,7 @@ export function FinsPanel({
             <Choice
               name="Blade"
               value={f.blade}
-              choices={BLADES}
+              choices={FIN_BLADES}
               onSet={(blade) => setFinBlade(i, { blade })}
             />
             <Choice

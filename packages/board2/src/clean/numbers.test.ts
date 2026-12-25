@@ -8,7 +8,7 @@ import type { CurvesBoard } from '../core/types';
 import { STARTERS } from '../starters';
 import { DRAWN } from '../study/test-support/starters';
 import { CURVES_BUDGET } from './budget';
-import { measuredNumbers, shapeNumbers } from './numbers';
+import { measuredNumbers, numbersAt, shapeNumbers } from './numbers';
 
 const built = (board: CurvesBoard) => {
   const r = buildCurves(board);
@@ -27,6 +27,17 @@ describe('the numbers of a plank', () => {
     expect(n.tailWidth).toBeCloseTo(48, 2);
     expect(n.middleThickness).toBeCloseTo(6, 2);
     expect(n.thickness).toBeCloseTo(6, 2);
+  });
+
+  it('are read at a place as for the whole board', () => {
+    expect(numbersAt(c, [0, 60])).toEqual([
+      { rocker: expect.closeTo(0, 2) },
+      {
+        width: expect.closeTo(48, 2),
+        thickness: expect.closeTo(6, 2),
+        rocker: expect.closeTo(0, 2),
+      },
+    ]);
   });
 
   it('lie flat on a table, their centre in the middle', () => {

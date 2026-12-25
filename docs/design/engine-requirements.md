@@ -29,17 +29,20 @@ Status: current, 2026-12-23. It lists the work left and the order, which replace
 **Asymmetric boards**
 
 - These may differ by side: outline and tail, rails, bottom features and fins. Deck and rocker are shared (owner; settles D11 for the bottom).
+- The two sides are called left and right, as seen standing on the board and facing the nose (owner, 2026-12-24).
 
 **Bottom**
 
 - Each concave or vee either runs off the tail or fades before it. The shaper controls which, and the control and its effect are easy to see (owner). This replaces "zero at both ends, 10 cm from the tips" in `bottom-features-authoring.md` 2 for the tail end, so the term must be carried through the tail edge.
 - A channel leaves as a crisp cut on a straight path (owner; exit decisions 1, 3 and 9 of `convert-channel-exit.md`).
+- The steep side of a wedge channel is toward the rail (owner, 2026-12-24).
 - Thin foam: warn and show where, and stop at a minimum (owner: 3 mm). The warning starts at 12 mm. Both numbers can be changed.
 
 **Tail**
 
 - Wings: one pair, two or more pairs, one side only. Bat tail is its own shape in the picker (owner).
 - A notch has its own edge, which the shaper can edit. The deck runs down into the cut-out by a large fillet or chamfer, from about 10 mm to 100 mm or more; the bottom keeps a crisp edge. The size varies from the tips to the centre (owner). It must be limited by the width of the tips, where there is less room.
+- A new fish or swallow starts with that edge: 10 mm at the tips, and in the middle 40 mm on a fish and 20 mm on a swallow (owner, 2026-12-24).
 
 **Exports**
 
@@ -62,8 +65,9 @@ The old engine goes only after the new one does everything the app does today.
 4. **Exports and readers.** Done: the numbers and the comparison with another board, saving and opening, fins, PDF and DXF. Left: STL, and exact STEP with fin boxes.
 5. **Notch edge** with its deck fillet or chamfer. **Channels** with their exits. **Asymmetric boards** and a rail for each side.
 6. **Conversion of old boards** with the report.
-7. **Remove the old engine**, then the user docs.
-8. **New tools:** wings and bat tail; drawn tail cut; a hard edge line placed anywhere; rail copy and paste, a curve for each rail number, 3D blend handles; level lines and other views; Shape3D cut layers.
+7. **Remove the old engine**, then the user docs. What has to be there first, and what is taken out: `switch-over.md`.
+8. **The hollow wood templates**: a complete overhaul (owner, 2026-12-24), in a session and a branch of their own once the editor has settled. Not part of step 7.
+9. **New tools:** wings and bat tail; drawn tail cut; a hard edge line placed anywhere; rail copy and paste, a curve for each rail number, 3D blend handles; level lines and other views; Shape3D cut layers.
 
 ## 3. Still open
 
