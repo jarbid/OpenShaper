@@ -173,6 +173,18 @@ export const halfSwallow = {
   },
 } as const satisfies CurvesBoard;
 
+/** The squash with its tail edge at a slant, straight over the stringer: 3.8 cm further back on the left than on the right. */
+export const slanted: CurvesBoard = (() => {
+  const [left, right] = [0, 0.02].map((at): OutlineCurve => {
+    const [middle, corner, ...rest] = shortboard.outline.points;
+    return {
+      ...shortboard.outline,
+      points: [{ ...middle!, at: 0.01 }, { ...corner!, at }, ...rest],
+    };
+  });
+  return { ...shortboard, outline: left!, right: { outline: right! } };
+})();
+
 /** The squash with that wing on its right side alone. */
 export const oneWing = {
   ...shortboard,

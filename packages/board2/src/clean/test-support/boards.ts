@@ -10,6 +10,7 @@ import {
   oneWing,
   roundTail,
   shortboard,
+  slanted,
   swallow,
   winger,
 } from '../../core/test-support/boards';
@@ -79,6 +80,7 @@ export const BOARDS: readonly (readonly [string, CurvesBoard])[] = [
   ],
   ['half a swallow beside half a round tail', halfSwallow],
   ['half a squash beside half a round tail', halfSquash],
+  ['a tail edge at a slant', slanted],
   [
     'a wing and a hard edge on the right side alone',
     withEdge(oneWing, { ...fading, side: 'right' }),
