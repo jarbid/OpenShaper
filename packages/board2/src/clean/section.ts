@@ -325,8 +325,8 @@ function walk(c: DrawnSurface, x: number, detail: Detail) {
 
 const pathOf = (paths: readonly Path[], right: boolean): Path => (right && paths[1]) || paths[0]!;
 
-/** What a sheet's y is times to be outward on a side. */
-const outward = ({ panel }: Sheet, right: boolean): 1 | -1 => (right && panel ? -1 : 1);
+/** What a sheet's y is times to be outward on a side: at a slanted end one side's rail goes over the stringer. */
+const outward = (sheet: Sheet, right: boolean): 1 | -1 => (sheet.right === right ? 1 : -1);
 
 /**
  * The half section at x as a polyline `[y0, z0, y1, z1, ...]` from the bottom's stringer point round the rail to the

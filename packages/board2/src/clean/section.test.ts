@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 /** A cut across a board whose two sides differ. Boards with equal sides are cut in along.test.ts and core/build.test.ts. */
 import { describe, expect, it } from 'vitest';
-import { box, halfSwallow, plank } from '../core/test-support/boards';
-import type { OutlineCurve } from '../core/types';
+import { box, halfSwallow, plank, plankAtSlant } from '../core/test-support/boards';
 import { CURVES_BUDGET } from './budget';
 import { areaClean, cutClean, sectionClean, traceClean } from './section';
 import { built } from './test-support/boards';
@@ -29,23 +28,12 @@ describe('a cut across a board whose sides differ', () => {
   });
 
   it('finds the stringer on a tail that is cut at a slant: as a straight one, seen at an angle', () => {
-    const half = 24;
-    /** One side's outline: its end is `deep` cm from the tail at the stringer, and `out` cm at the corner. */
-    const side = (deep: number, out: number): OutlineCurve => ({
-      parts: ['tail', 'rail', 'nose'],
-      points: [
-        { at: deep / 180, out: 0 },
-        { at: out / 180, out: half, corner: 5 },
-        ...box(half, 5).points.slice(2),
-      ],
-    });
-    const slanted = built({ ...plank({ outline: side(6, 0) }), right: { outline: side(6, 12) } });
-    const straight = built(plank({ outline: side(0, 0) }));
+    const [slanted, straight] = [plankAtSlant(0, 6, 12), plankAtSlant(0, 0, 0)].map(built);
     for (const x of [6.2, 6.5, 7, 8, 9, 12]) {
-      const from = (x - 6) * Math.cos(Math.atan(6 / half));
+      const from = (x - 6) * Math.cos(Math.atan(6 / 24));
       const [asked, left, right] = [
-        sectionClean(straight, from),
-        ...[false, true].map((other) => sectionClean(slanted, x, other)),
+        sectionClean(straight!, from),
+        ...[false, true].map((other) => sectionClean(slanted!, x, other)),
       ].map((line) => [line[1]!, line.at(-1)!]);
       expect(right).toEqual(left);
       left!.forEach((z, i) =>
@@ -54,7 +42,7 @@ describe('a cut across a board whose sides differ', () => {
     }
   });
 
-  it.each([2, 10, 60, 180])(
+  it.each([2, 6, 10, 60, 180])(
     'is one closed line %s cm from the tail, and its area what the line holds',
     (x) => {
       const c = built(halfSwallow);
@@ -66,14 +54,23 @@ describe('a cut across a board whose sides differ', () => {
         expect(right).toEqual([]);
         return;
       }
-      // both halves start on the stringer at the bottom's one point and end there at the deck's
-      for (const side of [left!, right!]) expect([side[0], side.at(-2)]).toEqual([0, 0]);
+      // both halves start on the stringer at the bottom's one point and end there at the deck's, and none goes over it:
+      // 6 cm from the tail the right side's rail does, and what it has there is the left half's
+      for (const side of [left!, right!]) {
+        expect([side[0], side.at(-2)]).toEqual([0, 0]);
+        expect(Math.min(...side.filter((_, i) => i % 2 === 0))).toBe(0);
+      }
       expect([right![1], right!.at(-1)]).toEqual([left![1], left!.at(-1)]);
       const cut = cutClean(c, x);
-      for (const { line, marks } of [cut, cut.right!]) {
-        expect(marks.map((m) => m.row)).toEqual([3, 2, 1]);
+      // there the left half goes over all of the deck's edge
+      const near = [
+        [3, 2, 1, 1],
+        [3, 2],
+      ] as const;
+      [cut, cut.right!].forEach(({ line, marks }, side) => {
+        expect(marks.map((m) => m.row)).toEqual(x === 6 ? near[side] : [3, 2, 1]);
         expect(widest(line)).toBeCloseTo(line[2 * marks[1]!.i]!, 3);
-      }
+      });
       expect(sectionClean(c, x, true).slice(0, 2)).toEqual(right!.slice(0, 2));
     },
   );

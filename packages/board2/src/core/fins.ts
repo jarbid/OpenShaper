@@ -14,7 +14,8 @@ import type { CurvesDraft } from './build';
 import { bladeAt, FOIL, THICK } from './fin-blades';
 import { boxOutline, planFins, type BoxPlan, type FinPlan } from './fin-plan';
 import { readOutline } from './outline-reader';
-import type { Fin } from './types';
+import { sideOf } from './sides';
+import type { Fin, Side } from './types';
 
 type Vec3 = readonly [number, number, number];
 
@@ -42,7 +43,7 @@ export interface Standing {
 }
 
 const { fit, newtonMaxIter } = DEFAULT_TOLERANCES;
-/** The looks over half a bottom that start the search for a place on it. */
+/** The looks over half a bottom that start the search for a place on it, along the board and across. */
 const LOOKS = [32, 12] as const;
 /** As near as this to the place last found, cm, the search starts there. */
 const NEAR = 3;
@@ -57,15 +58,15 @@ interface Under {
 
 const looked = new WeakMap<NurbsSurface, Float64Array>();
 
-/** Reads the half of the bottom at y >= 0 (w up to a half), found by where a place is in plan. */
+/** Reads the half of the bottom at y >= 0 (w up to a half), or all of it if its sides differ, found by where a place is in plan. */
 function underBoard({ parts }: CurvesDraft): (x: number, y: number) => Under {
-  const S = parts.bottom.surface;
+  const { surface: S, right } = parts.bottom;
   const [u0, u1] = S.u.domain;
-  const [w0, w1] = [S.v.domain[0], (S.v.domain[0] + S.v.domain[1]) / 2];
+  const [w0, w1] = [S.v.domain[0], right ? S.v.domain[1] : (S.v.domain[0] + S.v.domain[1]) / 2];
   const sc = createScratch({ maxDegree: 3, maxDerivs: 1 });
   const d = new Float64Array(9);
   const read = (u: number, w: number): void => surfaceEvalInto(S, u, w, 1, d, 0, sc);
-  const [nu, nw] = LOOKS;
+  const [nu, nw] = [LOOKS[0], right ? 2 * LOOKS[1] : LOOKS[1]];
   const uOf = (i: number): number => u0 + ((u1 - u0) * i) / nu;
   const wOf = (j: number): number => w0 + ((w1 - w0) * j) / nw;
   let looks = looked.get(S);
@@ -87,6 +88,8 @@ function underBoard({ parts }: CurvesDraft): (x: number, y: number) => Under {
       for (let i = 0; i <= nu; i++)
         for (let j = 0; j <= nw; j++) {
           const o = 2 * (i * (nw + 1) + j);
+          // over the notch of a swallow the other side is as near
+          if (right && looks[o + 1]! * y < 0) continue;
           const off = (looks[o]! - x) ** 2 + (looks[o + 1]! - y) ** 2;
           if (off < best) [best, u, w] = [off, uOf(i), wOf(j)];
         }
@@ -118,6 +121,8 @@ function underBoard({ parts }: CurvesDraft): (x: number, y: number) => Under {
   };
 }
 
+/** On the other side of the stringer. */
+const over = ([x, y, z]: Vec3): Vec3 => [x, -y, z];
 const dot = (a: Vec3, b: Vec3): number => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 /** `v` made square to the unit vector `to`, and of length 1. */
 function squareTo(v: Vec3, to: Vec3): Vec3 {
@@ -164,8 +169,8 @@ function bodyOf(f: Fin, plan: FinPlan, under: (x: number, y: number) => Under): 
       const p: Vec3 = [0, 1, 2].map(
         (k) => back[k]! + s * chord[k]! + at.v * f.depth * down[k]! + thick * out[k]!,
       ) as unknown as Vec3;
-      // a centre fin's one face is a hair over the stringer, where the bottom is the same
-      return add(root ? [p[0], p[1], under(p[0], Math.abs(p[1])).z] : p);
+      // a centre fin's one face is a hair over the stringer
+      return add(root ? [p[0], p[1], under(p[0], p[1]).z] : p);
     };
     const left: number[] = [];
     const right: number[] = [];
@@ -228,43 +233,70 @@ function pocketOf(name: string, box: BoxPlan, plan: FinPlan, under: Under): Pock
   };
 }
 
-/** The fins of the board of a draft, standing on it. */
-export function standFins(c: CurvesDraft): Standing {
-  const { board } = c;
-  const set = board.fins;
-  if (!set || set.fins.length === 0) return { fins: [], warnings: [] };
-  const { length, outline } = board;
-  const read = readOutline(outline, length);
-  const plans = planFins(set, length, (share) => read.outAt(share));
-  const under = underBoard(c);
+/** One side of a board as its fins find it. What is on the right is seen as in a mirror, so `y` is outward on both. */
+interface Ground {
+  /** How far out the rail is at a share of the length. */
+  readonly outAt: (share: number) => number;
+  readonly under: (x: number, y: number) => Under;
+  /** The foam straight up, cm (docs/design/core-design.md, 8). */
+  readonly foam: (x: number, y: number) => number;
+  /** Why a place in plan is not on the bottom. */
+  readonly where: (x: number, y: number) => string;
+  /** The bodies of the fins on it, by their record. */
+  readonly bodies: Map<number, FinBody>;
+}
+
+function groundOf(c: CurvesDraft, side: Side, under: Ground['under']): Ground {
+  const { outline, length } = sideOf(c.board, side);
+  const { outAt } = readOutline(outline, length);
+  const { right, heights } = c.shape;
+  /** The board's own y: on equal sides all is read on the left one. */
+  const own = right ? (y: number) => (side === 'right' ? -y : y) : Math.abs;
+  const start = Math.min(...((side === 'right' && right) || c.shape).samples.x);
   // a swallow's notch: in from the tail tips to where the stringer ends
   const notch = outline.points[0]!.at * length;
   const tip = outline.points[1]!.out;
-
-  const warnings = new Map<number, FinWarning>();
-  /** Why a place in plan, on the left side, is not on the bottom. */
-  const where = (x: number, y: number): string => {
-    // nearer an end than the rail
-    const room = read.outAt(x / length) - y;
-    if (Math.min(x - c.start, c.length - x) < room && x >= notch) return 'the end of the board';
-    if (x < c.start || x > c.length) return 'the end of the board';
-    // nearer the wall of the notch than the rail
-    const wall = x < notch ? tip * (1 - x / notch) : -Infinity;
-    return y - wall < room ? 'the notch of the tail' : 'the rail';
-  };
   const [top, foot] = [new Float64Array(3), new Float64Array(3)];
-  /** The foam straight up, cm (docs/design/core-design.md, 8). */
-  const foam = (x: number, y: number): number => {
-    c.shape.heights.deck(x, y, top);
-    c.shape.heights.bottom(x, y, foot);
-    return top[0]! - foot[0]!;
+  return {
+    outAt,
+    under: (x, y) => {
+      const q = under(x, own(y));
+      return right && side === 'right' ? { ...q, up: over(q.up) } : q;
+    },
+    foam: (x, y) => {
+      heights.deck(x, own(y), top);
+      heights.bottom(x, own(y), foot);
+      return top[0]! - foot[0]!;
+    },
+    where: (x, y) => {
+      // nearer an end than the rail
+      const room = outAt(x / length) - Math.abs(y);
+      if (Math.min(x - start, c.length - x) < room && x >= notch) return 'the end of the board';
+      if (x < start || x > c.length) return 'the end of the board';
+      // nearer the wall of the notch than the rail
+      const wall = x < notch ? tip * (1 - x / notch) : -Infinity;
+      return Math.abs(y) - wall < room ? 'the notch of the tail' : 'the rail';
+    },
+    bodies: new Map(),
   };
-  // the right fin of a pair is the left one in a mirror
-  const bodies = new Map<number, FinBody>();
+}
+
+/** The fins of the board of a draft, standing on it. */
+export function standFins(c: CurvesDraft): Standing {
+  const set = c.board.fins;
+  if (!set || set.fins.length === 0) return { fins: [], warnings: [] };
+  const differ = c.shape.right !== undefined;
+  const read = underBoard(c);
+  const onLeft = groundOf(c, 'left', read);
+  const grounds = { left: onLeft, right: differ ? groundOf(c, 'right', read) : onLeft };
+  const plans = planFins(set, c.board.length, (share, side) => grounds[side].outAt(share));
+
+  const warnings: FinWarning[] = [];
   const fins = plans.map((plan): StandingFin => {
     const f = set.fins[plan.fin]!;
-    // the two sides stand on a bottom that is the same on both
+    // a fin on the right is worked out as one on the left, which on equal sides is the other of its pair
     const mirror = plan.side === -1;
+    const { under, foam, where, bodies } = grounds[mirror ? 'right' : 'left'];
     const left: FinPlan = mirror
       ? {
           ...plan,
@@ -273,21 +305,20 @@ export function standFins(c: CurvesDraft): Standing {
           boxes: plan.boxes.map((b) => ({ ...b, y: -b.y })),
         }
       : plan;
-    const one = f.where !== 'pair';
+    const one = f.where !== 'pair' || differ;
     const who = one ? plan.name : plan.name.replace(/ (left|right)/, '') + 's';
     // one thing to say of a fin: its box goes where its base goes
+    let said = false;
     const warn = (text: string): void => {
-      if (!warnings.has(plan.fin))
-        warnings.set(plan.fin, {
-          fin: plan.fin,
-          text: `The ${who}: ${one ? 'its' : 'their'} ${text}.`,
-        });
+      if (!said)
+        warnings.push({ fin: plan.fin, text: `The ${who}: ${one ? 'its' : 'their'} ${text}.` });
+      said = true;
     };
     const check = (what: string, x: number, y: number): void => {
-      if (under(x, Math.abs(y)).on) return;
+      if (under(x, y).on) return;
       const hangs =
         what === 'base' ? (one ? 'base hangs' : 'bases hang') : one ? 'box hangs' : 'boxes hang';
-      warn(`${hangs} over ${where(x, Math.abs(y))}`);
+      warn(`${hangs} over ${where(x, y)}`);
     };
     if (!mirror || one) {
       const [[bx, by], [fx, fy]] = [left.back, left.front];
@@ -295,7 +326,7 @@ export function standFins(c: CurvesDraft): Standing {
       for (const box of left.boxes)
         for (const [x, y] of boxOutline(box, left)) {
           check('box', x, y);
-          if (!(foam(x, Math.abs(y)) > box.depth))
+          if (!(foam(x, y) > box.depth))
             warn(`${one ? 'box is' : 'boxes are'} deeper than the board is thick there`);
         }
     }
@@ -305,10 +336,9 @@ export function standFins(c: CurvesDraft): Standing {
     const pockets = left.boxes.map((box, k) => {
       const label = left.boxes.length > 1 ? `${name}, ${k === 0 ? 'front' : 'back'}` : name;
       const p = pocketOf(label, box, left, under(box.x, Math.max(0, box.y)));
-      const over = ([x, y, z]: Vec3): Vec3 => [x, -y, z];
       return mirror ? { ...p, at: over(p.at), along: over(p.along), inward: over(p.inward) } : p;
     });
     return { ...plan, body: mirror ? mirrored(body) : body, pockets };
   });
-  return { fins, warnings: [...warnings.values()] };
+  return { fins, warnings };
 }

@@ -129,7 +129,7 @@ function placeAt(at: Line, x: number, from: number, to: number, axis: 0 | 1 = 0)
 }
 
 /** A panel's point on the stringer at a u: half way across, but beside the ends of a board whose sides differ. */
-function middleOf({ surface, right }: PanelOnRing) {
+export function middleOf({ surface, right }: PanelOnRing) {
   const { at: middle, domain } = lineOf(surface, 0.5);
   const at = (u: number): Point => {
     const p = middle(u);
@@ -147,6 +147,20 @@ export function stringerOf(panel: PanelOnRing) {
   const [from, to] = [at(a)[0], at(b)[0]].sort((p, q) => p - q) as [number, number];
   return { from, to, height: (x: number) => at(placeAt(at, x, a, b))[2] };
 }
+
+/**
+ * The point of a rail's row v on the stringer, at the nose (`end` 0) or the tail (1) of a board whose sides differ. Where
+ * the outline crosses the stringer at a slant the two sides' rails meet beside it, and one of them goes over it.
+ */
+export const rimOf =
+  (left: HalfOfRing, right: HalfOfRing, end: 0 | 1) =>
+  (v: number): Point => {
+    const [own, other] = [left, right].map(({ band }) => lineOf(band, v).at) as [Line, Line];
+    const p = own(end);
+    if (Math.abs(p[1]) < GUARD.onPlane) return p;
+    const over = p[1] < 0 ? own : other;
+    return over(end === 0 ? placeAt(over, 0, 0, 0.5, 1) : placeAt(over, 0, 0.5, 1, 1));
+  };
 
 /** The widest line of one side's rail: its widest point, and how far out it is at a place along the board. */
 function reachOf({ band }: HalfOfRing) {
@@ -167,7 +181,7 @@ function reachOf({ band }: HalfOfRing) {
 }
 
 /** The board's width at a place, both sides together, the greatest and where. */
-function widthsOf({ parts, start, length }: DrawnSurface) {
+export function widthsOf({ parts, start, length }: DrawnSurface) {
   const left = reachOf(parts.ring);
   if (!parts.right)
     return {

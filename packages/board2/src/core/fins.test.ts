@@ -6,6 +6,8 @@ import { buildCurves, draftCurves } from './build';
 import type { CurvesDraft } from './build';
 import { planFins } from './fin-plan';
 import { standFins, type FinBody, type StandingFin } from './fins';
+import { readOutline } from './outline-reader';
+import { halfSwallow } from './test-support/boards';
 import type { CurvePoints, CurvesBoard, Fin, FinSet } from './types';
 
 const starter = (name: string): CurvesBoard => STARTERS.find((s) => s.name === name)!.board;
@@ -69,9 +71,10 @@ const tipOf = ({ body }: StandingFin): [number, number, number] => {
   return [p[low]!, p[low + 1]!, p[low + 2]!];
 };
 
-/** The bottom's height at (x, y) as the surface's own section gives it. */
-function heightAt(c: CurvesDraft, x: number, y: number): number {
-  const { line } = cutClean(c, x);
+/** The bottom's height at (x, across) as the surface's own section gives it. */
+function heightAt(c: CurvesDraft, x: number, across: number): number {
+  const { line: left, right } = cutClean(c, x);
+  const [line, y] = right && across < 0 ? [right.line, -across] : [left, across];
   for (let i = 2; i < line.length; i += 2) {
     const [y0, z0, y1, z1] = [line[i - 2]!, line[i - 1]!, line[i]!, line[i + 1]!];
     if ((y0 - y) * (y1 - y) <= 0 && y1 !== y0) return z0 + ((y - y0) / (y1 - y0)) * (z1 - z0);
@@ -211,6 +214,53 @@ describe('standFins', () => {
       which === 'left' ? 20 : 17,
     );
     expect(plans.map((p) => p.back[1])).toEqual([16.8, -13.8, 0]);
+  });
+
+  it('stands each fin of a pair by itself where the sides of the board differ', () => {
+    const at = 26 / halfSwallow.length;
+    // a hollow under the right fin alone
+    const contours: CurvesBoard['contours'] = [
+      {
+        ...{ kind: 'double', from: 0.1, to: 0.95, depth: all(0.5), places: [0, 0, 0.3, 0.5] },
+        side: 'right',
+      },
+    ];
+    const c = drawn({ ...halfSwallow, contours, fins: set(side(at), centre(9 / 180)) });
+    const { fins, warnings } = standFins(c);
+    expect(warnings).toEqual([]);
+    const [left, right, middle] = fins as [StandingFin, StandingFin, StandingFin];
+    const own = [halfSwallow.outline, halfSwallow.right.outline].map((o) =>
+      readOutline(o, halfSwallow.length).outAt(at),
+    );
+    expect(left.back[1]).toBeCloseTo(own[0]! - 3.2, 10);
+    expect(right.back[1]).toBeCloseTo(3.2 - own[1]!, 10);
+    for (const { body, pockets } of [left, right, middle]) {
+      expect(closed(body).open).toBe(0);
+      expect(closed(body).volume).toBeGreaterThan(10);
+      const p = body.positions;
+      for (let i = 0; i < 24; i++) {
+        const [x, y, z] = [p[3 * i]!, p[3 * i + 1]!, p[3 * i + 2]!];
+        expect(Math.abs(z - heightAt(c, x, y))).toBeLessThan(0.02);
+      }
+      // the box is square to the bottom it is cut into
+      const { at: mouth, along, inward } = pockets[0]!;
+      for (const step of [-0.5, 0.5]) {
+        const [x, y] = [mouth[0] + step * along[0], mouth[1] + step * along[1]];
+        expect(Math.abs(mouth[2] + step * along[2] - heightAt(c, x, y))).toBeLessThan(0.02);
+      }
+      expect(inward[2]).toBeGreaterThan(0.9);
+    }
+    expect(right.pockets[0]!.at[2] - left.pockets[0]!.at[2]).toBeGreaterThan(0.1);
+  });
+
+  it('says of each fin of such a pair by itself what does not fit', () => {
+    const said = (cm: number) =>
+      standFins(drawn({ ...halfSwallow, fins: set(side(cm / halfSwallow.length)) })).warnings;
+    const right = { fin: 0, text: 'The side right fin: its base hangs over the end of the board.' };
+    // the left tail tip reaches 4 cm further back than the right half does
+    expect(said(2)).toEqual([right]);
+    const left = 'The side left fin: its base hangs over the notch of the tail.';
+    expect(said(1)).toEqual([{ fin: 0, text: left }, right]);
   });
 
   it('has no fins where the board has none', () => {
