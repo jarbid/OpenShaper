@@ -857,3 +857,19 @@ it('puts a hard line on the deck, pulls it round the tail and takes it off again
   expect(screen.queryByTestId('line-tail')).toBeNull();
   expect(screen.getByTestId('curves-refusal').textContent).toBe('');
 });
+
+it('greys out the hard edge under the tail while a line under the rail has its place, and says so', async () => {
+  await openCut('Rails');
+  fireEvent.click(screen.getByTestId('curves-rails-60-40-soft'));
+  fineTune();
+  const add = within(screen.getByRole('group', { name: 'Add a hard line' }));
+  fireEvent.click(add.getByRole('button', { name: 'Under the rail' }));
+  const edge = () => screen.getByRole<HTMLInputElement>('slider', { name: 'Hard edge' });
+  expect([edge().disabled, edge().getAttribute('aria-describedby')]).toEqual([false, null]);
+  type('Begins', '0');
+  expect(edge().disabled).toBe(true);
+  const note = document.getElementById(edge().getAttribute('aria-describedby')!);
+  expect(note?.textContent).toContain('takes this edge’s place');
+  type('Begins', '600');
+  expect(edge().disabled).toBe(false);
+});
