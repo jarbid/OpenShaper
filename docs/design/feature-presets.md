@@ -187,6 +187,8 @@ The setups, places, toe, cant and depths are the table's. What no source gives i
 | Middle               | 2.2               | 1.2                  | .5, .45                  | .4           |
 | Nose                 | 1.2               | 0.8                  | .5, .45                  | .4           |
 
+**More hard lines** (under Fine tune) go anywhere on the rail. Where the rail meets the deck, a hard line is a stepped or bevelled deck: more foam in the middle and a thinner rail, and how far in it runs is the rail's width on the deck. A line added to a deck that has none is gone 6 in from the tail and 12 in from the nose and fades over 6 in inside that, from a forum builder's stepped deck: "They blend together at about 1' from nose and 6\" from tail points" (excerpt, seen in a search result only: Swaylocks and Seabreeze refuse automated reading, so the post was not opened). A second one there, and one under the rail, takes the middle half of the largest free stretch, with fades of 15 cm or a quarter of it if that is less (O).
+
 **Not built yet:** "pinched" rails as a preset, because how thin a rail is comes from the deck: pick a domed deck.
 
 ## 8. Deck

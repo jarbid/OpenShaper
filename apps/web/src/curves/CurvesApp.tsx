@@ -14,7 +14,13 @@ import { surfaceStatus } from '@openshaper/render3d/looks';
 import type { BoardSide, SurfaceViewHandle } from '@openshaper/render3d/surface-view';
 import type { CurvesBoard } from '@openshaper/board2/core';
 import type { OutlineSpot } from '@openshaper/board2/core/outline-reader';
-import { contourAt, contoursIn, type CurvesStore, type RailNumber } from '@openshaper/store/curves';
+import {
+  contourAt,
+  contoursIn,
+  moreEdges,
+  type CurvesStore,
+  type RailNumber,
+} from '@openshaper/store/curves';
 import { Button, cn, Panel, PanelBody } from '@openshaper/ui';
 import { FlipHorizontal2, Redo2, TriangleAlert, Undo2 } from 'lucide-react';
 import {
@@ -127,6 +133,7 @@ const Board = memo(function Board({
   onFinPick,
   part,
   contour,
+  line,
   onCut,
 }: {
   store: CurvesStore;
@@ -145,6 +152,7 @@ const Board = memo(function Board({
   /** The step's part of the cut board, whose handles the board has; null where it has none, as on a phone. */
   part: CutPart | null;
   contour: number;
+  line: number;
   onCut: (at: number) => void;
 }) {
   const scene = useRef<SurfaceViewHandle>(null);
@@ -166,13 +174,13 @@ const Board = memo(function Board({
   const handles = useMemo(
     () =>
       part && board && view.surface
-        ? boardHandles(view.surface, board, view.cut, part, contour)
+        ? boardHandles(view.surface, board, view.cut, part, contour, line)
         : undefined,
-    [view.surface, view.cut, board, part, contour],
+    [view.surface, view.cut, board, part, contour, line],
   );
   const grab = useCallback(
-    (id: string) => grabHandle(store, id, part!, contour, onCut),
-    [store, part, contour, onCut],
+    (id: string) => grabHandle(store, id, part!, contour, onCut, line),
+    [store, part, contour, onCut, line],
   );
   useEffect(() => {
     if (side) scene.current?.show(side);
@@ -436,6 +444,10 @@ export function CurvesApp({ spawn = spawnCurvesWorker }: CurvesAppProps) {
   const [picked, setContour] = useState(0);
   const contours = useStore(store, (s) => contoursIn(s.board).length);
   const contour = Math.max(0, Math.min(picked, contours - 1));
+  // the hard line that is worked on, likewise
+  const [pickedLine, setLine] = useState(0);
+  const lines = useStore(store, (s) => moreEdges(s.board).length);
+  const line = Math.max(0, Math.min(pickedLine, lines - 1));
   // the bottom's own shape is under Fine tune, and is taken hold of only while that is open
   const [fine, setFine] = useState(false);
   const held = part !== 'bottom' || fine;
@@ -594,6 +606,7 @@ export function CurvesApp({ spawn = spawnCurvesWorker }: CurvesAppProps) {
   const opened = useCallback(() => {
     setPick(null);
     setContour(0);
+    setLine(0);
     setCutAt(step === 'bottom' ? cutOn(store.getState().board, 0, MIDDLE) : MIDDLE);
   }, [store, step]);
 
@@ -718,6 +731,7 @@ export function CurvesApp({ spawn = spawnCurvesWorker }: CurvesAppProps) {
                 part={part}
                 held={held}
                 contour={contour}
+                line={line}
                 cut={cut}
                 at={cutAt}
                 chosen={chosen}
@@ -909,6 +923,7 @@ export function CurvesApp({ spawn = spawnCurvesWorker }: CurvesAppProps) {
                   onFinPick={finTapped}
                   part={viewOnly ? null : part}
                   contour={contour}
+                  line={line}
                   onCut={setCutAt}
                 />
               </PanelBody>
@@ -977,6 +992,8 @@ export function CurvesApp({ spawn = spawnCurvesWorker }: CurvesAppProps) {
                     units={units}
                     at={cutAt}
                     onCut={setCutAt}
+                    line={line}
+                    onLine={setLine}
                     drawn={drawn}
                     onDraw={drawNumber}
                     onFine={setFine}
@@ -985,8 +1002,8 @@ export function CurvesApp({ spawn = spawnCurvesWorker }: CurvesAppProps) {
                   <p className="text-xs text-muted-foreground">
                     The drawing is the rail at the orange line. Pull the top point for where it
                     begins on the deck, the outer one for its widest point, the lower one for the
-                    tuck. The heavy line on the small outline is the hard edge: pull its two handles
-                    to fade it sooner or later.
+                    tuck. The heavy line from the tail on the small outline is its hard edge: pull
+                    the two handles to fade it sooner or later.
                   </p>
                 </>
               ) : step === 'fins' ? (

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 /** What the panels of the new screen's steps have in common. */
-import type { CurvesStore } from '@openshaper/store/curves';
+import type { CurvesStore, PlaceName } from '@openshaper/store/curves';
 import { useMemo, type ReactNode } from 'react';
 import { NumField, type EditGroup } from '../components/num-field';
 import {
@@ -129,6 +129,14 @@ export function CombSwitch({
     </>
   );
 }
+
+/** What the four places of a contour or of a hard line are called, tail to nose. */
+export const PLACE_WORDS: Readonly<Record<PlaceName, string>> = {
+  start: 'Begins',
+  full: 'Full from',
+  fade: 'Full to',
+  end: 'Gone by',
+};
 
 const SLIDER_KEYS = new Set([
   'ArrowLeft',

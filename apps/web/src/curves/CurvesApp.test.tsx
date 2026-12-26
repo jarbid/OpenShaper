@@ -815,3 +815,45 @@ it('says so when the engine does not start', async () => {
   render(<CurvesApp spawn={none} />);
   await screen.findByText(/did not start/);
 });
+
+it('puts a hard line on the deck, pulls it round the tail and takes it off again', async () => {
+  await openCut('Rails');
+  fineTune();
+  const add = within(screen.getByRole('group', { name: 'Add a hard line' }));
+  fireEvent.click(add.getByRole('button', { name: 'On the deck' }));
+  const card = within(screen.getByRole('region', { name: 'Line on the deck' }));
+  const read = (name: string) => Number(card.getByLabelText<HTMLInputElement>(name).value);
+  // the usual place: 6 inches in from the tail and 12 from the nose, with 6 inches of fade
+  expect([read('Begins'), read('Full from')]).toEqual([152.4, 304.8]);
+  expect(card.getByLabelText<HTMLInputElement>('Hardness').value).toBe('100');
+  // the cut in the middle is on the line, and shows its corner
+  await waitFor(() => expect(card.getByTestId('line-corner').textContent).toMatch(/turns \d+°/));
+  expect(screen.getByTestId('curves-rails-note').textContent).toContain('Not at');
+
+  const tail = screen.getByTestId('line-tail');
+  const to = (share: number) => ({
+    ...pointer,
+    clientX: parseFloat(tail.style.left),
+    clientY: parseFloat(tail.style.top) + share * 172,
+  });
+  const plan = screen.getByTestId('cut-plan');
+  fireEvent.pointerDown(plan, to(0));
+  fireEvent.pointerMove(plan, to(0.2));
+  fireEvent.pointerUp(plan, to(0.2));
+  // pulled to the tail it goes round it, and has no places there
+  expect(card.getByLabelText<HTMLInputElement>('Round the tail').checked).toBe(true);
+  expect(card.queryByLabelText('Begins')).toBeNull();
+  undo();
+  expect(read('Begins')).toBe(152.4);
+  fireEvent.click(card.getByLabelText('Round the nose'));
+  expect(card.queryByLabelText('Gone by')).toBeNull();
+  // a key leads it back from the nose
+  fireEvent.keyDown(screen.getByTestId('line-nose'), { key: 'ArrowDown' });
+  expect(card.getByLabelText<HTMLInputElement>('Round the nose').checked).toBe(false);
+
+  fireEvent.click(card.getByRole('button', { name: 'Delete this line' }));
+  expect(screen.queryByRole('region', { name: 'Line on the deck' })).toBeNull();
+  expect(screen.queryByTestId('edge-line-0')).toBeNull();
+  expect(screen.queryByTestId('line-tail')).toBeNull();
+  expect(screen.getByTestId('curves-refusal').textContent).toBe('');
+});

@@ -16,6 +16,11 @@ Small choices in the new editor that nobody decided yet: the ones below were mad
 - One vee serves both sides, also on a board with two different sides.
 - Where half a swallow meets half a round pin, the round half ends where the cut is deepest.
 
+## More hard lines
+
+- One added to a deck is fully hard, 6 in from the tail to 12 in from the nose. On a deck pulled to within 4 cm of an end it goes round it; under the rail only round the nose. It reads on a board as a soft bevel more than a step (about 15° where a rail is 5 cm wide on the deck).
+- With such lines the rails keep their name but are no longer "at the usual numbers"; choosing the rails again takes the lines off.
+
 ## The notch's edge
 
 - The slope into the notch can start from half a millimetre in from the cut. Where the width you ask for has no room, the slope is narrower and the drawing shows both lines. Room is short: 100 mm fits on none of the six starting boards, and the Fish takes 75.
