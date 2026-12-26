@@ -14,7 +14,8 @@ export type ComputedAnalysisMode = ExactAnalysisMode | DeviationAnalysisMode;
 /**
  * Surface-analysis overlay (replaces the shaded material). `patches` colours the board by its
  * parts (`patches.ts`); it is a lit look, not an analysis, and needs a surface that has patches
- * (the rails engine's): on any other it draws as `none`.
+ * (the rails engine's): on any other it draws as `none`. `levels` draws lines at equal steps of height over a surface
+ * that says how high it is over its board's centre line (`BoardSurface.heights`).
  */
 export type AnalysisMode =
   | 'none'
@@ -22,6 +23,7 @@ export type AnalysisMode =
   | 'curvature'
   | 'slope'
   | 'patches'
+  | 'levels'
   | ComputedAnalysisMode;
 
 export const isExactAnalysis = (mode: AnalysisMode): mode is ExactAnalysisMode =>

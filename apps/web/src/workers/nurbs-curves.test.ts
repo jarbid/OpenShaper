@@ -76,3 +76,10 @@ it('says where the volume is when asked, of a board let go of, also without buil
   expect(asked.along!.line.length).toBeGreaterThan(20);
   expect(draw({ board: widened(board, 1), done: false, along: true }).along).toBeNull();
 });
+
+it('works out the heights only for the look that draws by them, also of a board already drawn', () => {
+  const draw = createDraw();
+  expect(draw({ board, done: true }).mesh!.heights).toBeUndefined();
+  const { mesh } = draw({ board, done: true, heights: true });
+  expect(mesh!.heights).toHaveLength(mesh!.positions.length / 3);
+});
