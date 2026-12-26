@@ -3,11 +3,12 @@
  * What the stored numbers come to at a place on the board (docs/design/core-design.md, 2.1): read off the exact shape a
  * surface goes through, for a drawing that takes hold of them.
  */
-import type { CurvesDraft } from './build';
+import type { CurvesDraft, SideShape } from './build';
 import { alongBoard, readerOf } from './curve';
 import type { PanelName } from './heights';
 import { ACROSS } from './section';
-import type { NotchEdge } from './types';
+import { mix, otherAt, sideOf } from './sides';
+import type { CurvesBoard, NotchEdge, Side } from './types';
 
 /** The rail at one place of the outline. */
 export interface RailThere {
@@ -21,9 +22,9 @@ export interface RailThere {
   readonly angle: Readonly<Record<PanelName, number>>;
 }
 
-/** The rail at the share `s` of the half outline, from the nose. */
-export function railAt({ shape }: Pick<CurvesDraft, 'shape'>, s: number): RailThere {
-  const { controls, change } = shape.section(s);
+/** The rail at the share `s` of the half outline, from the nose; `right`: of the right one, where the two sides differ. */
+export function railAt({ shape }: Pick<CurvesDraft, 'shape'>, s: number, right = false): RailThere {
+  const { controls, change } = ((right && shape.right) || shape).section(s);
   const last = ACROSS.count - 1;
   /** A join: how far in it is, its panel's slope on the way out, and the angle its edge adds. */
   const join = (at: number, beside: number) => {
@@ -79,27 +80,64 @@ export interface NotchSlope {
   readonly holds: Readonly<Record<'tips' | 'middle', NotchHold>>;
 }
 
-/** The slope down into the notch, or null on a board whose notch has no edge of its own. */
-export function notchSlope({
-  board,
-  shape,
-  outline,
-}: Pick<CurvesDraft, 'board' | 'shape' | 'outline'>): NotchSlope | null {
-  const { notch, section } = shape;
+/** How far in a rail is asked to start on the deck: so many cm at widths of 0, and so much more for each cm of the two. */
+type Asked = Readonly<Record<'rail' | 'tips' | 'middle', number>>;
+
+/** That of a side by itself, at the share s of its outline and x. */
+function askedOn(
+  board: CurvesBoard,
+  side: Side,
+  { notch }: SideShape,
+): (s: number, x: number) => Asked {
+  const band = readerOf(alongBoard(sideOf(board, side).rail.band, board.length));
+  const d = new Float64Array(3);
+  return (s, x) => {
+    band(x, d);
+    const { rail, tips, middle } = notch?.shares(s) ?? { rail: 1, tips: 0, middle: 0 };
+    return { rail: rail * d[0]!, tips, middle };
+  };
+}
+
+/**
+ * The slope down into the notch, or null where the notch has no edge of its own; `right`: that of the right side, where
+ * the two differ. Its y is outward.
+ */
+export function notchSlope(
+  c: Pick<CurvesDraft, 'board' | 'shape' | 'outline' | 'right'>,
+  right = false,
+): NotchSlope | null {
+  const { board, shape } = c;
+  const on = (side: Side, half: SideShape, { outline }: Pick<CurvesDraft, 'outline'>) => ({
+    half,
+    outline,
+    asked: askedOn(board, side, half),
+  });
+  const sides = [
+    on('left', shape, c),
+    ...(shape.right ? [on('right', shape.right, c.right!)] : []),
+  ];
+  const [own, other] = right ? sides.reverse() : sides;
+  const { notch, section, plan } = own!.half;
   if (!board.notch || !notch) return null;
   const [tips, middle] = board.notch.reach;
-  const band = readerOf(alongBoard(board.rail.band, board.length));
-  const d = new Float64Array(3);
-  const places = Array.from(outline)
+  const askedAt = (s: number, x: number): Asked => {
+    const a = own!.asked(s, x);
+    if (!other) return a;
+    // near the stringer the other side has a say
+    const { t, there } = otherAt(s, plan.length, other.half.plan.length);
+    const b = other.asked(there, x);
+    const both = (of: keyof Asked): number => mix(a[of], b[of], t);
+    return { rail: both('rail'), tips: both('tips'), middle: both('middle') };
+  };
+  const places = Array.from(own!.outline)
     .filter((s) => s >= notch.tip[1])
     .map((s) => {
       const { x, y, nx, ny, controls } = section(s);
-      band(x, d);
-      const share = notch.shares(s);
-      return { x, y, nx, ny, width: controls[0]!, rail: share.rail * d[0]!, share };
+      const { rail, ...share } = askedAt(s, x);
+      return { x, y, nx, ny, width: controls[0]!, rail, share, most: notch.shares(s) };
     });
   const most = (of: 'tips' | 'middle') =>
-    places.reduce((a, b) => (b.share[of] > a.share[of] ? b : a));
+    places.reduce((a, b) => (b.most[of] > a.most[of] ? b : a));
   const hold = (of: 'tips' | 'middle', other: number): NotchHold => {
     const { x, y, nx, ny, rail, share } = most(of);
     const from = rail + other * share[of === 'tips' ? 'middle' : 'tips'];
