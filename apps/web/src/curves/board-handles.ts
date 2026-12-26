@@ -110,9 +110,10 @@ export function boardHandles(
   if (c) {
     const line = stringerOf(surface, -1);
     const [start, full, fade, end] = c.places;
-    // one that runs off an end has a dot there, to pull it back in by, as on the drawing
-    if (full === 0) dot('tail', 0, line, DOWN);
-    else {
+    // one that runs off an end has a dot there, to pull it back in by, as on the drawing: channels have none there
+    if (full === 0) {
+      if (c.kind !== 'channels') dot('tail', 0, line, DOWN);
+    } else {
       dot('start', start, line, DOWN);
       dot('full', full, line, DOWN);
     }

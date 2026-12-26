@@ -50,7 +50,7 @@ export function useCompare(): Compare {
     const read = async () => {
       const got = await file;
       if (!got) return;
-      const board = await readBoardFrom(got);
+      const board = await readBoardFrom(got, () => put({ said: 'Converting…' }));
       put(board.ok ? { choice: FROM_FILE, file: board } : { said: board.why });
     };
     read().catch(() => put({ said: 'The file could not be read.' }));

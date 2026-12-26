@@ -139,7 +139,7 @@ export function specOf(
     fins,
     cuts: DRAWN_CUTS.flatMap((wanted) => {
       const cut = cuts.find((q) => q.name.split(', ').includes(wanted));
-      return cut && !cut.tip ? [{ label: wanted, base: cut.base, line: cut.line }] : [];
+      return cut && !cut.tip ? [{ label: [wanted], base: cut.base, line: cut.line }] : [];
     }),
     numbers: GROUPS.map(({ title, rows }) => ({
       title,

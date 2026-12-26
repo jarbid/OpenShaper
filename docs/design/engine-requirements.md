@@ -57,14 +57,15 @@ Status: current, 2026-12-25. It lists the work left and the order, which replace
 
 The old engine goes only after the new one does everything the app does today.
 
-1. **Before others test.**
-   - Done: one rail along the whole board; all 90 tails swept build (`clean-ends.md` 3.1.1); six of the seven Shape3D test files open; the tester's guide with its task list and a report to copy ("Try this version", open at once with `?try=1`).
-   - Left: the seventh (`synthetic-degenerate-section`) has no section thick and wide enough for a rail, and is refused with that message; no real Shape3D board has been tried; seams above the 0.05 degree target on deep notches (up to 0.7), some diamonds and wide rails on the Swallow shortboard's tail.
+1. **Before others test.** Done.
+   - One rail along the whole board. Every usual tail on every starting board builds, 72 boards, and nothing that should be smooth turns by more than 0.05 degrees (the worst is 0.049, measured on 2026-12-25).
+   - The seven Shape3D test files open, and so do five real Shape3D boards and one real BoardCAD board (`old-boards.md` 7).
+   - The tester's guide with its task list and a report to copy ("Try this version", open at once with `?try=1`).
 2. **Core.** Done, as `core-design.md` has it (approved on 2026-12-23): the stored board, its surface, hard edges, and direct editing with no fit. Its screen (`/app?engine=curves`) shapes the outline and tail, the rocker, the deck, the bottom, the rails and the fins.
 3. **Concave and vee.** Done, with the run-off or fade control. The vee and the hollows drawn into an old board are taken out of it at import (step 6).
 4. **Exports and readers.** Done: the numbers and the comparison with another board, saving and opening, fins, PDF and DXF, STEP with the fin boxes and STL (`step-export.md`), the share video, a link to a board (`board-file.md`). Left: a check in a CAD program, a slicer and on paper, which is the owner's.
 5. **Notch edge** with its deck fillet or chamfer: done (`core-notch-edges.md`). Left: **channels** with their exits (`core-channels.md`), and **asymmetric boards** with a rail for each side (`core-two-sides.md`).
-6. **Conversion of old boards.** The engine's part is done (`old-boards.md`). Left: the screen that opens them and shows the report.
+6. **Conversion of old boards.** Done, with the report on the screen (`old-boards.md`). Left: Shape3D's cut layers; and the bottoms of the six real boards, 0.9 to 1.3 mm off a quarter of the way out where 0.5 mm is wanted.
 7. **Remove the old engine**, then the user docs. What has to be there first, and what is taken out: `switch-over.md`.
 8. **The hollow wood templates**: a complete overhaul (owner, 2026-12-24), in a session and a branch of their own once the editor has settled. Not part of step 7.
 9. **New tools.** Done: wings, one or two pairs, and the bat tail (`wings.md`); rail copy and paste; a curve for each rail number; resizing the whole board; life size on the screen; finding a command; the drawings' colours and grid; hard lines anywhere on the rail, also where it meets the deck. Left: wings on one side only, with step 5; drawn tail cut; 3D blend handles; level lines and other views; Shape3D cut layers.

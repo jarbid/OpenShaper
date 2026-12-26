@@ -81,9 +81,8 @@ test('pulls the hard edge and the cut on the board, and leaves the board still',
   expect(errors).toEqual([]);
 });
 
-test('pulls a place of the concave on the board; a tap still turns to a part and to a fin', async ({
-  page,
-}) => {
+// a tap on a fin is in curves-fins.spec.ts
+test('pulls a place of the concave on the board; a tap still turns to a part', async ({ page }) => {
   const errors = trackErrors(page);
   await open(page, 'Fish');
   await step(page, 'Bottom');
@@ -113,19 +112,5 @@ test('pulls a place of the concave on the board; a tap still turns to a part and
     'aria-current',
     'step',
   );
-
-  // and on a fin, to the fins: looked for along the tail, from below
-  await step(page, 'Outline and tail');
-  await page.getByRole('button', { name: 'Turn the board over' }).click();
-  const fins = page.getByRole('button', { name: 'Fins', exact: true });
-  let found = false;
-  for (let dy = 0.35; dy < 0.9 && !found; dy += 0.05)
-    for (let dx = 0.12; dx < 0.45 && !found; dx += 0.03) {
-      await page.mouse.click(at.x + dx * at.width, at.y + dy * at.height);
-      found = (await fins.getAttribute('aria-current')) === 'step';
-      if (!found && (await fins.getAttribute('aria-current')) !== 'step')
-        await step(page, 'Outline and tail');
-    }
-  expect(found).toBe(true);
   expect(errors).toEqual([]);
 });

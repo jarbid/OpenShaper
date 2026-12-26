@@ -16,7 +16,7 @@ import { Button, Checkbox, cn } from '@openshaper/ui';
 import { useStore } from 'zustand';
 import type { EditGroup } from '../components/num-field';
 import { NO_VALUE, type LengthUnit } from '../lengths';
-import { Hardness, Length, PLACE_WORDS } from './panel-parts';
+import { Length, PLACE_WORDS, Slider } from './panel-parts';
 import type { CutView } from './use-curves-surface';
 
 const SEAMS = [
@@ -77,11 +77,15 @@ function LineCard({
       )}
     >
       <h4 className="text-sm font-medium">{name}</h4>
-      <Hardness
-        label="Hardness"
-        hard={line.hard}
+      <Slider
+        name="Hardness"
+        value={Math.round(100 * line.hard)}
+        max={100}
+        step={1}
+        said={line.hard === 0 ? 'None' : `${Math.round(100 * line.hard)}%`}
+        spoken={line.hard === 0 ? 'None' : `${Math.round(100 * line.hard)} per cent`}
         edit={edit}
-        onSet={(hard) => setMoreEdgeHard(i, hard)}
+        onSet={(percent) => setMoreEdgeHard(i, percent / 100)}
       />
       {places.map((place) => (
         <Length

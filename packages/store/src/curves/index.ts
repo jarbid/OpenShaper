@@ -110,6 +110,17 @@ export {
   type SectionCurve,
   type SectionPart,
 } from './section-edits';
+export {
+  CHANNEL_CHOICES,
+  channelPoints,
+  channelsIn,
+  channelWidths,
+  readChannels,
+  readSet,
+  type ChannelProfile,
+  type ChannelSet,
+} from './channel-edits';
+export type { ChannelPresetId } from './bottom-numbers';
 export { SAME_HEIGHT, type BoardEnd } from '../rocker-numbers';
 export { nearestRocker, ROCKER_CHOICES, usualRocker, type RockerPresetId } from './rocker-list';
 export { BOTTOM_CHOICES, type BottomPresetId } from '../bottom-choices';

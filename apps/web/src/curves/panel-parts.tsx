@@ -149,34 +149,41 @@ const SLIDER_KEYS = new Set([
   'End',
 ]);
 
-/** How hard an edge is, by hand: one undo step from taking hold to letting go. */
-export function Hardness({
-  label,
-  hard,
+/** A number pulled along a line: one undo step from taking hold to letting go. */
+export function Slider({
+  name,
+  value,
+  max,
+  step,
+  said,
+  spoken = said,
   edit,
   onSet,
 }: {
-  label: string;
-  hard: number;
+  name: string;
+  value: number;
+  max: number;
+  step: number;
+  /** The number as it stands beside the name, and as it is read out. */
+  said: string;
+  spoken?: string;
   edit: EditGroup;
-  onSet: (hard: number) => void;
+  onSet: (value: number) => void;
 }) {
   return (
     <label className="flex flex-col gap-1 text-sm">
       <span className="flex justify-between">
-        {label}
-        <span className="text-muted-foreground tabular-nums">
-          {hard === 0 ? 'None' : `${Math.round(100 * hard)}%`}
-        </span>
+        {name}
+        <span className="text-muted-foreground tabular-nums">{said}</span>
       </span>
       <input
         type="range"
-        aria-label={label}
-        aria-valuetext={hard === 0 ? 'None' : `${Math.round(100 * hard)} per cent`}
+        aria-label={name}
+        aria-valuetext={spoken}
         min={0}
-        max={100}
-        step={1}
-        value={Math.round(100 * hard)}
+        max={max}
+        step={step}
+        value={value}
         onPointerDown={edit.begin}
         onPointerUp={edit.end}
         onPointerCancel={edit.end}
@@ -188,7 +195,7 @@ export function Hardness({
         }}
         onKeyUp={edit.end}
         onBlur={edit.end}
-        onChange={(e) => onSet(Number(e.target.value) / 100)}
+        onChange={(e) => onSet(Number(e.target.value))}
         className="h-5 w-full accent-[var(--primary)] pointer-coarse:h-11"
       />
     </label>

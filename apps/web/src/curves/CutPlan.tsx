@@ -3,10 +3,12 @@
  * Where the board is cut: the board from above beside the drawing of the cut, in its true proportions and nose up, with
  * the cut across it to slide along. A dot marks each place where the part has a shape of its own. For the rails it shows
  * the hard edge too, heavy where it is hard, with a handle where it begins to fade and one where it is gone. For the
- * bottom it shows the contours, and for the rails the more hard lines too, with a handle at either end of the chosen one.
+ * bottom it shows the contours, with a handle at either end of the chosen one, and for the rails the more hard lines too.
+ * With channels chosen it draws the tail half of the board, larger, and their two lines have a handle at both ends each.
  */
 import type { CurvesBoard } from '@openshaper/board2/core';
 import {
+  channelPoints,
   contourName,
   contoursIn,
   edgeOr,
@@ -23,7 +25,7 @@ import { fmtLen, type LengthUnit } from '../lengths';
 import { NUDGE } from '../shortcut-keys';
 import { ContourBands, railLine } from './ContourBands';
 import { EdgeLines, insetOf } from './edge-lines';
-import { outlineOf } from './engine';
+import { outlineOf, READER } from './engine';
 import { nudgeStep, useEditGroup } from './panel-parts';
 import { INK } from './paper';
 import { holdCut, slideCut, type CutPart } from './section-view';
@@ -43,16 +45,19 @@ interface Pull {
     | 'contour-tail'
     | 'contour-nose'
     | 'line-tail'
-    | 'line-nose';
+    | 'line-nose'
+    | `channel-${'front' | 'back'}-${'inner' | 'outer'}`;
   readonly name: string;
   /** Where it is, 0 to 1. */
   readonly at: number;
+  /** How far out from the stringer its dot lies, cm; without it, on the rail. */
+  readonly out?: number;
+  /** It is pulled across the board, not along it. */
+  readonly across?: boolean;
   /** All of what it belongs to is there from here on. */
   readonly full: boolean;
-  /** Puts it `x` cm from the tail. */
-  readonly put: (s: CurvesState, x: number) => void;
-  /** How far out it is, cm, where that is not on the outline. */
-  readonly out?: number;
+  /** Puts it `x` cm from the tail, or one that is pulled across, `y` cm out. */
+  readonly put: (s: CurvesState, x: number, y: number) => void;
   /** It is at an end of the board, or round it: the key that leads away brings it in as far as it needs to fade. */
   readonly open?: { readonly way: 1 | -1; readonly put: (s: CurvesState) => void };
 }
@@ -116,15 +121,31 @@ function pullsOf(board: CurvesBoard, part: CutPart, contour: number): readonly P
   if (!c) return [];
   const name = contourName(c).toLowerCase();
   const [start, full, , end] = c.places;
+  const across: Pull[] =
+    c.kind !== 'channels'
+      ? []
+      : channelPoints(board, contour, READER).map(({ end: at, side, x, out }) => ({
+          id: `channel-${at}-${side}`,
+          name: `The channels’ ${side} line ${at === 'front' ? 'where it starts' : x === 0 ? 'at the tail' : 'where it ends'}`,
+          at: x / board.length,
+          // a set of the right side alone has its points there
+          out: c.side === 'right' ? -out : out,
+          across: true,
+          full: false,
+          put: (s, _, y) => s.moveChannelPoint(contour, at, side, c.side === 'right' ? -y : y),
+        }));
+  const tail: Pull = {
+    id: 'contour-tail',
+    name: `Where the ${name} begins`,
+    at: start,
+    full: full === 0,
+    put: (s, x) => s.moveContourEnd(contour, 'tail', x),
+    ...(full === 0 && { open: { way: 1, put: (s) => s.setRunsOff(contour, false) } }),
+  };
   return [
-    {
-      id: 'contour-tail',
-      name: `Where the ${name} begins`,
-      at: start,
-      full: full === 0,
-      put: (s, x) => s.moveContourEnd(contour, 'tail', x),
-      ...(full === 0 && { open: { way: 1, put: (s) => s.setRunsOff(contour, false) } }),
-    },
+    ...across,
+    // channels that run off have their two points there, and the card's button brings them in
+    ...(c.kind === 'channels' && full === 0 ? [] : [tail]),
     {
       id: 'contour-nose',
       name: `Where the ${name} ends`,
@@ -134,6 +155,18 @@ function pullsOf(board: CurvesBoard, part: CutPart, contour: number): readonly P
     },
   ];
 }
+
+/** With channels chosen this much of the board is drawn, from the tail, or all of it where they reach further. */
+const TAIL_HALF = 0.5;
+
+/** How much of the board the small outline shows, as a share of its length. */
+function shownOf(board: CurvesBoard, part: CutPart, contour: number): number {
+  const c = part === 'bottom' ? contoursIn(board)[contour] : undefined;
+  return c?.kind === 'channels' && c.places[3] < TAIL_HALF - 0.05 ? TAIL_HALF : 1;
+}
+
+/** A pull across is by the arrow keys that go across. The left of the board is on the left. */
+const ACROSS: Readonly<Record<string, -1 | 1>> = { ArrowLeft: 1, ArrowRight: -1 };
 
 /** Up is to the nose. */
 const WAYS: Readonly<Record<string, -1 | 1>> = {
@@ -206,25 +239,29 @@ export const CutPlan = memo(function CutPlan({
     readonly id: number;
     /** What is pulled, or null: the cut is. */
     readonly what: Pull['id'] | null;
+    /** From the pointer to what it took, along the board as a share and across in cm. */
     readonly off: number;
+    readonly offOut: number;
   } | null>(null);
   const clip = useId();
   const { outline, length } = board;
   const read = outlineOf(board);
   const half = read.widest[1];
-  const scale = Math.max(
-    0.1,
-    Math.min((height - 2 * ROOM) / length, (most - 2 * ROOM) / (2 * half)),
-  );
+  // what is shown stays as it is while something is pulled: a drawing that changed its size would move under the hand
+  const editing = useStore(store, (s) => s.editing);
+  const shown = useRef(1);
+  if (!editing) shown.current = shownOf(board, part, contour);
+  const span = shown.current * length;
+  const scale = Math.max(0.1, Math.min((height - 2 * ROOM) / span, (most - 2 * ROOM) / (2 * half)));
   const width = 2 * (half * scale + ROOM);
   const paper: Paper = {
     scale,
-    at: (x, y) => [width / 2 - y * scale, height / 2 + (length / 2 - x) * scale],
+    at: (x, y) => [width / 2 - y * scale, height / 2 + (span / 2 - x) * scale],
   };
   const sides = useMemo(
     () => [sidePath(board, paper, 1), sidePath(board, paper, -1)],
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the paths follow the outline and its size alone
-    [outline, length, height, scale],
+    [outline, length, height, scale, span],
   );
   const rail = useMemo(
     () => (part === 'deck' ? [] : railLine(board, EVERY / scale)),
@@ -237,13 +274,15 @@ export const CutPlan = memo(function CutPlan({
   /** Where a handle is: on the left rail, or on its own line. */
   const handle = (p: Pull) => paper.at(p.at * length, p.out ?? read.outAt(p.at));
 
-  const put = (what: Pull['id'] | null, to: number): void => {
+  const put = (what: Pull['id'] | null, to: number, out = 0): void => {
     if (what === null) onCut(slideCut(board, part, to));
-    else pulls.find((p) => p.id === what)?.put(store.getState(), to * length);
+    else pulls.find((p) => p.id === what)?.put(store.getState(), to * length, out);
   };
   const share = (e: PointerEvent<HTMLElement>): number =>
-    0.5 +
-    (height / 2 - (e.clientY - e.currentTarget.getBoundingClientRect().top)) / (scale * length);
+    (span / 2 + (height / 2 - (e.clientY - e.currentTarget.getBoundingClientRect().top)) / scale) /
+    length;
+  const outOf = (e: PointerEvent<HTMLElement>): number =>
+    (width / 2 - (e.clientX - e.currentTarget.getBoundingClientRect().left)) / scale;
   const down = (e: PointerEvent<HTMLDivElement>) => {
     if (e.button !== 0 || !e.isPrimary || held.current) return;
     const r = e.currentTarget.getBoundingClientRect();
@@ -259,14 +298,19 @@ export const CutPlan = memo(function CutPlan({
     e.currentTarget.setPointerCapture(e.pointerId);
     // a handle does not jump to the finger; the cut does
     held.current = near
-      ? { id: e.pointerId, what: near.p.id, off: near.p.at - to }
-      : { id: e.pointerId, what: null, off: 0 };
+      ? {
+          id: e.pointerId,
+          what: near.p.id,
+          off: near.p.at - to,
+          offOut: (near.p.out ?? 0) - outOf(e),
+        }
+      : { id: e.pointerId, what: null, off: 0, offOut: 0 };
     if (near) edit.begin();
     else put(null, to);
   };
   const move = (e: PointerEvent<HTMLDivElement>) => {
     const h = held.current;
-    if (h?.id === e.pointerId) put(h.what, share(e) + h.off);
+    if (h?.id === e.pointerId) put(h.what, share(e) + h.off, outOf(e) + h.offOut);
   };
   const up = (e: PointerEvent<HTMLDivElement>) => {
     const h = held.current;
@@ -275,7 +319,7 @@ export const CutPlan = memo(function CutPlan({
     if (h.what) edit.end();
   };
   const key = (pull: Pull | null) => (e: KeyboardEvent) => {
-    const way = WAYS[e.key];
+    const way = (pull?.across ? ACROSS : WAYS)[e.key];
     if (!way) return;
     e.preventDefault();
     e.stopPropagation();
@@ -289,19 +333,24 @@ export const CutPlan = memo(function CutPlan({
       return;
     }
     edit.begin();
-    put(pull.id, pull.at + (way * nudgeStep(units, e.shiftKey)) / length);
+    const by = way * nudgeStep(units, e.shiftKey);
+    if (pull.across) put(pull.id, pull.at, pull.out! + by);
+    else put(pull.id, pull.at + by / length);
   };
   const slider = (pull: Pull | null) => {
-    const x = (pull?.at ?? at) * length;
+    const across = pull?.across ? pull.out : undefined;
+    const x = across ?? (pull?.at ?? at) * length;
     return {
       role: 'slider',
       tabIndex: 0,
       'aria-label': pull?.name ?? 'Where the board is cut',
-      'aria-orientation': 'vertical' as const,
+      'aria-orientation': (across === undefined ? 'vertical' : 'horizontal') as
+        | 'vertical'
+        | 'horizontal',
       'aria-valuemin': 0,
-      'aria-valuemax': Math.round(length),
+      'aria-valuemax': Math.round(across === undefined ? length : half),
       'aria-valuenow': Math.round(x),
-      'aria-valuetext': `${fmtLen(x, units)} from the tail`,
+      'aria-valuetext': `${fmtLen(x, units)} from ${across === undefined ? 'the tail' : 'the stringer'}`,
       onKeyDown: key(pull),
       ...(pull && { onKeyUp: edit.end, onBlur: edit.end }),
     };
@@ -314,7 +363,7 @@ export const CutPlan = memo(function CutPlan({
     <div
       data-testid="cut-plan"
       style={{ width }}
-      className="relative h-full shrink-0 cursor-ns-resize touch-none select-none border-r border-border"
+      className="relative h-full shrink-0 cursor-ns-resize touch-none select-none overflow-hidden border-r border-border"
       onPointerDown={down}
       onPointerMove={move}
       onPointerUp={up}

@@ -24,7 +24,7 @@ import type { BoardPoint } from './board-points';
 import { CutPlace } from './CutPlace';
 import { READER } from './engine';
 import { MoreEdges } from './MoreEdges';
-import { Hardness, Length, Named, Share, shareStep, useEditGroup } from './panel-parts';
+import { Length, Named, Share, shareStep, Slider, useEditGroup } from './panel-parts';
 import { isWidth } from './rail-curve-view';
 import { RAIL_PICTURES } from './section-pictures';
 import { apexText, FITS, RAIL_WORDS } from './section-view';
@@ -226,7 +226,16 @@ export function RailsPanel({
         onChoose={chooseRails}
       />
       <CopyRail store={store} units={units} at={at} />
-      <Hardness label="Hard edge" hard={hard} edit={edit} onSet={setEdgeHard} />
+      <Slider
+        name="Hard edge"
+        value={Math.round(100 * hard)}
+        max={100}
+        step={1}
+        said={hard === 0 ? 'None' : `${Math.round(100 * hard)}%`}
+        spoken={hard === 0 ? 'None' : `${Math.round(100 * hard)} per cent`}
+        edit={edit}
+        onSet={(percent) => setEdgeHard(percent / 100)}
+      />
       {hard > 0 && (
         <>
           <Length

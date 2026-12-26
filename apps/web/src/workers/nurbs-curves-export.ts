@@ -128,9 +128,12 @@ export function sheetOf(c: CurvesSurface, { board, name, units, every }: ExportJ
       label: `${(i + 1) * said} ${inches ? 'in' : 'cm'}`,
     })),
     cuts: cuts.map((cut) => ({
-      label: `${cut.name ? `${cut.name} - ` : ''}${len(cut.x)} from the tail - ${len(halfWidth(cut.line))} half width${
-        cut.tip ? ' - one tip of the tail' : ''
-      }`,
+      label: [
+        ...(cut.name ? [cut.name] : []),
+        `${len(cut.x)} from the tail`,
+        `${len(halfWidth(cut.line))} half width`,
+        ...(cut.tip ? ['one tip of the tail'] : []),
+      ],
       base: cut.base,
       line: cut.line,
     })),

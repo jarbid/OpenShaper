@@ -41,6 +41,21 @@ describe('the lines the handles go along', () => {
   });
 });
 
+describe('a set of channels chosen', () => {
+  it('has the dots of its card along the stringer, and none at the tail it runs off', () => {
+    const store = createCurvesStore({ name: 'Shortboard', board: starter('Shortboard') }, READER);
+    const surface = surfaceOf(store.getState().board);
+    store.getState().chooseChannels('four');
+    const { board } = store.getState();
+    const i = contoursIn(board).length - 1;
+    const dots = boardHandles(surface, board, null, 'bottom', i);
+    expect(dots.map((h) => [h.id, h.x / board.length])).toEqual([
+      ['fade', expect.closeTo(0.2, 9)],
+      ['end', expect.closeTo(0.35, 9)],
+    ]);
+  });
+});
+
 describe('a pull', () => {
   const concave = () => {
     const store = createCurvesStore({ name: 'Shortboard', board: starter('Shortboard') }, READER);

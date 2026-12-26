@@ -72,7 +72,7 @@ the two end tangents) and shape factor ρ = w / (1 + w): the curve passes throug
 ### The boards
 
 Fourteen boards, 65 stored stations: the eight Shape3D boards of
-`Sample board imports/carlos/` (third-party and gitignored — the study skips them when the
+`Sample board imports/` (third-party and gitignored — the study skips them when the
 folder is absent), the three golden `.brd` boards, and the package's swallow, fish and
 asymmetric test boards. All are read through `@openshaper/io` and converted with
 `convertClassic`, so what is measured is the section the designer drew.

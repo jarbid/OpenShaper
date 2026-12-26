@@ -8,7 +8,8 @@
  * rounding, and the ring's point is the one both use. Along the sides a panel's columns are the ring's
  * samples there. Along its nose and tail edges it has the ring's points as chains of their own
  * ({@link Panel.nose}, {@link Panel.tail}), each joined to the column next to it by one strip of triangles:
- * the deck and the bottom end at corners of their own, so no one set of rows would suit both.
+ * the deck and the bottom end at corners of their own, so no one set of rows would suit both. Where the two sides differ
+ * the same goes for the right side ({@link Panel.right}): its ring has columns of its own.
  *
  * **Parts.** Each vertex says which part of the board it is on, in the ids the Patches view uses. Where two
  * parts meet each has its own vertices (their positions are the same numbers); `same` names the one vertex
@@ -18,8 +19,9 @@ import { createScratch, isoCurve, surfaceEvalGridInto } from '@openshaper/geom';
 import type { NurbsCurve, NurbsSurface } from '@openshaper/geom';
 import { DISPLAY, GUARD } from './budget';
 import type { Detail, STL_DETAIL } from './budget';
-import type { CleanFaceKind, DrawnSurface, PanelOnRing } from './finish';
+import type { CleanFaceKind, DrawnSurface, HalfOfRing, PanelOnRing } from './finish';
 import { placesOn } from './places';
+import { footOf } from './seam';
 
 /** The parts' ids: the 3D view's Patches table reads them. A tuck's is its rail blend's plus `tuck`. */
 export const CLEAN_FACE = { deck: 0, bottom: 1, rail: 2, tail: 3, corner: 4, tuck: 3 } as const;
@@ -70,17 +72,23 @@ export interface Panel extends Net {
   readonly nose: readonly number[];
   /** The tail edge's, the same way. */
   readonly tail: readonly number[];
+  /** The right side's, from the nose edge's last to the tail edge's, where the sides differ: the grid stops one row short. */
+  readonly right?: readonly number[];
 }
 
-/** The plus half: the ring over s in [0, 1] and v in [1, 3], and each panel over its whole width. */
+/** Per panel, the vertex at a half ring's column `i`. */
+type EdgeVertices = Readonly<Record<'deck' | 'bottom', readonly number[]>>;
+
+/** The left half of the ring over s in [0, 1] and v in [1, 3], and each panel over its whole width. */
 export interface HalfNet {
   readonly ring: Net;
   readonly deck: Panel;
   readonly bottom: Panel;
   /** Index in the ring's `vs` of the apex. */
   readonly apexRow: number;
-  /** Per panel, the vertex at the ring's column `i`, on the plus side. */
-  readonly edge: Readonly<Record<'deck' | 'bottom', readonly number[]>>;
+  readonly edge: EdgeVertices;
+  /** The right half where it is not the left's mirror, its y outward and its rows the same. */
+  readonly right?: { readonly ring: Net; readonly edge: EdgeVertices };
 }
 
 /** Samples `surface` on the grid; `outward` says which way `Su x Sv` points. */
@@ -160,6 +168,22 @@ function append(a: Net, b: Net): Net {
 /** The ring's lines along the board that its columns are spaced for: the outline and the two panels' edges. */
 const LONG_LINES = [1, 2, 3] as const;
 
+/** A half of the ring with its outline's stretches and places. */
+interface Half extends Pick<DrawnSurface, 'stretches' | 'outline'> {
+  readonly ring: HalfOfRing;
+}
+
+/** The left half, and the right one where it is not its mirror. */
+const halvesOf = ({
+  parts: { ring, right },
+  stretches,
+  outline,
+  right: other,
+}: DrawnSurface): Half[] => [
+  { ring, stretches, outline },
+  ...(right && other ? [{ ring: right, ...other }] : []),
+];
+
 /** How many columns the ring has asked for from the nose to a place on it, read both ways. */
 interface Spacing {
   readonly needAt: (s: number) => number;
@@ -183,24 +207,16 @@ const between = (a: ArrayLike<number>, b: ArrayLike<number>): number =>
  * beside a pointed nose it runs straight while the panels' own edges are still turning. Nor does the rail itself
  * turn more along a hard edge, which may come in or fade within a cm.
  */
-function spacingOf(c: DrawnSurface, detail: Detail): Spacing {
-  const s = c.outline;
+function spacingOf({ ring, outline: s }: Half, detail: Detail): Spacing {
   const n = s.length;
   const d = new Float64Array(9 * n * LONG_LINES.length);
   const sc = createScratch({ maxDegree: 3, maxDerivs: 1 });
-  surfaceEvalGridInto(
-    c.parts.ring.band,
-    Float64Array.from(s),
-    Float64Array.from(LONG_LINES),
-    1,
-    d,
-    sc,
-  );
+  surfaceEvalGridInto(ring.band, Float64Array.from(s), Float64Array.from(LONG_LINES), 1, d, sc);
   const square = (o: number): number[] => {
     const [ux, uy, uz, vx, vy, vz] = d.subarray(o + 3, o + 9) as unknown as number[];
     return [uy! * vz! - uz! * vy!, uz! * vx! - ux! * vz!, ux! * vy! - uy! * vx!];
   };
-  const edges = c.parts.ring.smooth !== undefined;
+  const edges = ring.smooth !== undefined;
   const need = new Float64Array(n);
   for (let j = 1; j < n; j++) {
     let most = 0;
@@ -232,10 +248,10 @@ function spacingOf(c: DrawnSurface, detail: Detail): Spacing {
   return { needAt: (q) => read(s, need, q), sAt: (q) => read(need, s, q) };
 }
 
-/** The ring's columns from nose to tail (s), every joint of the parts and every one of `more` among them. */
-function columnsOf(c: DrawnSurface, more: readonly number[], detail: Detail): number[] {
-  const { needAt, sAt } = spacingOf(c, detail);
-  const inside = [...c.stretches.map((q) => q.s0), ...more].filter((q) => q > 0 && q < 1);
+/** A half's columns from nose to tail (s), every joint of the parts and every one of `more` among them. */
+function columnsOf(half: Half, more: readonly number[], detail: Detail): number[] {
+  const { needAt, sAt } = spacingOf(half, detail);
+  const inside = [...half.stretches.map((q) => q.s0), ...more].filter((q) => q > 0 && q < 1);
   const cuts = [...new Set([0, ...inside, 1])].sort((p, q) => p - q);
   const out = [0];
   for (let k = 1; k < cuts.length; k++) {
@@ -247,21 +263,52 @@ function columnsOf(c: DrawnSurface, more: readonly number[], detail: Detail): nu
   return out;
 }
 
-/** Where a board is sampled: the ring's columns (s) and rows (v), and the panels' rows from rail to stringer (w). */
+/** Where a board is sampled. */
 interface Places {
-  readonly s: readonly number[];
+  /** The columns (s) of each half of the ring: the left one, and the right one where it is not its mirror. */
+  readonly s: readonly (readonly number[])[];
+  /** The ring's rows (v). */
   readonly v: readonly number[];
+  /** The panels' rows (w), from the left side to the right one. */
   readonly w: readonly number[];
 }
 
-/** The ring's columns `s` on a panel's end edges as the panel's w, 0 at the corner and 1/2 on the stringer. */
-const onNose = (F: PanelOnRing, s: readonly number[]): number[] =>
-  s
-    .filter((q) => q <= F.sN)
-    .map((q) => (1 - q / F.sN) / 2)
-    .reverse();
-const onTail = (F: PanelOnRing, s: readonly number[]): number[] =>
-  s.filter((q) => q >= F.sT).map((q) => (q - F.sT) / (2 * (1 - F.sT)));
+/** Rows from the left side to the stringer, and their mirror. */
+const both = (w: readonly number[]): number[] => [
+  ...w,
+  ...w
+    .slice(0, -1)
+    .reverse()
+    .map((q) => 1 - q),
+];
+
+/** The columns of both halves on a panel's two end edges as the panel's w, from the left corner to the right one. */
+function onEnds(
+  F: PanelOnRing,
+  [left, right = left]: Places['s'],
+): {
+  readonly nose: readonly number[];
+  readonly tail: readonly number[];
+} {
+  const r = F.right ?? F;
+  const w = (s: number, other = false): number => footOf(F, s, other)[1];
+  return {
+    nose: [
+      ...left!
+        .filter((s) => s <= F.sN)
+        .map((s) => w(s))
+        .reverse(),
+      ...right!.filter((s) => s > 0 && s <= r.sN).map((s) => w(s, true)),
+    ],
+    tail: [
+      ...left!.filter((s) => s >= F.sT).map((s) => w(s)),
+      ...right!
+        .filter((s) => s < 1 && s >= r.sT)
+        .map((s) => w(s, true))
+        .reverse(),
+    ],
+  };
+}
 
 /** The numbers in order, each once. */
 const inOrder = (all: readonly number[]): number[] => [...new Set(all)].sort((a, b) => a - b);
@@ -276,10 +323,31 @@ function withRoom(kept: readonly number[], more: readonly number[], apart: numbe
 /** The places for the screen, which shows how far the outline turns; the rows are evenly spaced. */
 function placesToSee(c: DrawnSurface, detail: Detail): Places {
   const { deck, bottom } = c.parts;
-  const s = columnsOf(c, [deck.sN, bottom.sN, deck.sT, bottom.sT], detail);
-  const step = 0.5 / detail.acrossHalf;
-  const even = Array.from({ length: detail.acrossHalf - 1 }, (_, k) => (k + 1) * step);
-  const w = withRoom([...onNose(deck, s), ...onTail(deck, s)], even, DISPLAY.crowd * step);
+  const s = halvesOf(c).map((half, i) =>
+    columnsOf(
+      half,
+      [deck, bottom].flatMap((F) => {
+        const { sN, sT } = (i === 1 && F.right) || F;
+        return [sN, sT];
+      }),
+      detail,
+    ),
+  );
+  const half = detail.acrossHalf;
+  const step = 0.5 / half;
+  const evenly = (n: number): number[] => Array.from({ length: n - 1 }, (_, k) => (k + 1) * step);
+  const { nose, tail } = onEnds(deck, s);
+  const ends = [...nose, ...tail];
+  const apart = DISPLAY.crowd * step;
+  const w = deck.right
+    ? withRoom(ends, evenly(2 * half), apart)
+    : both(
+        withRoom(
+          ends.filter((q) => q <= 0.5),
+          evenly(half),
+          apart,
+        ),
+      );
   const v = [
     ...Array.from({ length: detail.bandRows }, (_, k) => 1 + k / detail.bandRows),
     ...Array.from({ length: detail.tuckRows + 1 }, (_, k) => 2 + k / detail.tuckRows),
@@ -297,32 +365,55 @@ function placesToSee(c: DrawnSurface, detail: Detail): Places {
  * tell. So where lines crowd only the one nearest to the tip stays, be it a corner's or a knot's.
  */
 function placesNear(c: DrawnSurface, { near, crowd, apart }: typeof STL_DETAIL): Places {
-  const { ring, deck, bottom } = c.parts;
+  const { deck, bottom } = c.parts;
+  const halves = halvesOf(c);
   const panels = [deck.surface, bottom.surface];
-  const all = [ring.band, ...panels];
-  const spans = inOrder([
-    ...c.stretches.map((q) => q.s0),
-    ...all.flatMap((S) => Array.from(S.u.knots)),
-  ]);
+  /** Each half's joints, its own knots, and what of the panels there is on it. */
+  const spans = halves.map(({ ring, stretches }, i) =>
+    inOrder([
+      ...stretches.map((q) => q.s0),
+      ...Array.from(ring.band.u.knots),
+      ...(i === 0
+        ? panels.flatMap((S) => Array.from(S.u.knots))
+        : [deck, bottom].flatMap((F) => [F.right!.sN, F.right!.sT])),
+    ]),
+  );
   // the lines across are looked at twice between every two knots
-  const quarters = spans
-    .slice(1)
-    .flatMap((b, k) => [(3 * spans[k]! + b) / 4, (spans[k]! + 3 * b) / 4]);
-  const across = (S: NurbsSurface): NurbsCurve[] => {
+  const quarters = spans.map((all) =>
+    all.slice(1).flatMap((b, k) => [(3 * all[k]! + b) / 4, (all[k]! + 3 * b) / 4]),
+  );
+  const across = (S: NurbsSurface, half = 0): NurbsCurve[] => {
     const [from, to] = S.u.domain;
-    return quarters.filter((s) => s > from && s < to).map((s) => isoCurve(S, 'u', s));
+    return quarters[half]!.filter((s) => s > from && s < to).map((s) => isoCurve(S, 'u', s));
   };
-  const v = placesOn(inOrder(Array.from(ring.band.v.knots)), across(ring.band), near);
-  const half = panels.flatMap((S) => Array.from(S.v.knots)).filter((w) => w < 0.5);
-  const w = placesOn(withRoom([0, 0.5], half, apart), panels.flatMap(across), near);
-  const along = [
-    ...v.map((row) => isoCurve(ring.band, 'v', row)),
-    ...panels.flatMap((S) => w.map((row) => isoCurve(S, 'v', row))),
-  ];
-  const middle = Math.floor(spans.length / 2);
-  const fromTip = (cuts: readonly number[]): number[] => placesOn(cuts, along, near, crowd);
-  const s = [...fromTip(spans.slice(0, middle + 1)), ...fromTip(spans.slice(middle).reverse())];
-  return { s: inOrder(s), v, w };
+  const v = placesOn(
+    inOrder(Array.from(halves[0]!.ring.band.v.knots)),
+    halves.flatMap(({ ring }, i) => across(ring.band, i)),
+    near,
+  );
+  const knots = panels.flatMap((S) => Array.from(S.v.knots));
+  const rows = (upTo: number): number[] =>
+    placesOn(
+      withRoom(
+        [0, upTo],
+        knots.filter((w) => w < upTo),
+        apart,
+      ),
+      panels.flatMap((S) => across(S)),
+      near,
+    );
+  const w = deck.right ? rows(1) : both(rows(0.5));
+  const s = halves.map(({ ring }, i) => {
+    const along = [
+      ...v.map((row) => isoCurve(ring.band, 'v', row)),
+      ...(i === 0 ? panels.flatMap((S) => w.map((row) => isoCurve(S, 'v', row))) : []),
+    ];
+    const all = spans[i]!;
+    const middle = Math.floor(all.length / 2);
+    const fromTip = (cuts: readonly number[]): number[] => placesOn(cuts, along, near, crowd);
+    return inOrder([...fromTip(all.slice(0, middle + 1)), ...fromTip(all.slice(middle).reverse())]);
+  });
+  return { s, v, w };
 }
 
 type AnyDetail = Detail | typeof STL_DETAIL;
@@ -339,79 +430,104 @@ export function halfNet(c: DrawnSurface, detail: AnyDetail = DISPLAY): HalfNet {
 }
 
 function netsOf(c: DrawnSurface, detail: AnyDetail): HalfNet {
-  const { ring, deck, bottom } = c.parts;
+  const { deck, bottom } = c.parts;
   const { curvature } = detail;
-  const { s, v, w: half } = 'near' in detail ? placesNear(c, detail) : placesToSee(c, detail);
-  const both = (w: readonly number[]): Float64Array =>
-    Float64Array.from([
-      ...w,
-      ...w
-        .slice(0, -1)
-        .reverse()
-        .map((q) => 1 - q),
-    ]);
-  const ws = both(half);
-  const nw = ws.length;
+  const { s, v, w } = 'near' in detail ? placesNear(c, detail) : placesToSee(c, detail);
   const vs = Float64Array.from(v);
+  const nv = vs.length;
   const outward = new Map(c.faces.map((f) => [f.surface, f.outward]));
   const ringOut = c.faces.find((f) => f.kind === 'rail')!.outward;
-  const ringNet = netOf(ring.band, Float64Array.from(s), vs, ringOut, curvature);
-  const nv = vs.length;
-  const panel = (F: PanelOnRing, col: number): { net: Panel; edge: number[] } => {
-    const us = Float64Array.from(s.filter((q) => q > F.sN && q < F.sT));
-    const noseW = both(onNose(F, s));
-    const tailW = both(onTail(F, s));
+  const rings = halvesOf(c).map(({ ring }, i) => ({
+    smooth: ring.smooth ?? ring.band,
+    places: s[i]!,
+    net: netOf(ring.band, Float64Array.from(s[i]!), vs, ringOut, curvature),
+  }));
+  const [left, right = left] = rings;
+  if (right !== left) {
+    // on the stringer both have the same points, to the last bit
+    const [tipL, tipR] = [left, right].map((q) => 3 * nv * (q!.places.length - 1));
+    for (let k = 0; k < 3 * nv; k++)
+      for (const [from, to] of [
+        [k, k],
+        [tipL! + k, tipR! + k],
+      ] as const)
+        right!.net.pos[to] = left!.net.pos[from]! * (k % 3 === 1 ? -1 : 1);
+  }
+  const panel = (F: PanelOnRing, col: number): { net: Panel; edges: readonly number[][] } => {
     const out = outward.get(F.surface)!;
+    const netAt = (u: readonly number[], rows: readonly number[]): Net =>
+      netOf(F.surface, Float64Array.from(u), Float64Array.from(rows), out, curvature);
+    const us = left!.places.filter((q) => q > F.sN && q < F.sT);
+    const ws = F.right ? w.slice(0, -1) : w;
+    const ends = onEnds(F, s);
+    /** The right side's own columns, by the panel's u. */
+    const across = right!.places
+      .filter((q) => F.right && q > F.right.sN && q < F.right.sT)
+      .map((q) => footOf(F, q, true)[0]);
     const net = [
-      netOf(F.surface, Float64Array.of(F.sN), noseW, out, curvature),
-      netOf(F.surface, Float64Array.of(F.sT), tailW, out, curvature),
-    ].reduce(append, netOf(F.surface, us, ws, out, curvature));
-    const nose = Array.from(noseW, (_, k) => us.length * nw + k);
-    const tail = Array.from(tailW, (_, k) => us.length * nw + nose.length + k);
-    // the panel's vertex at each of the ring's columns, and its mirror across the stringer
-    const first = (nose.length - 1) / 2;
-    const last = first + us.length + 1;
-    const pairs = s.map((_, i): [number, number] => {
-      if (i <= first) return [nose[first - i]!, nose[first + i]!];
-      if (i >= last) return [tail[i - last]!, tail[tail.length - 1 - (i - last)]!];
-      const k = (i - first - 1) * nw;
-      return [k, k + nw - 1];
+      netAt(us, ws),
+      netAt([F.sN], ends.nose),
+      netAt([F.sT], ends.tail),
+      ...(F.right ? [netAt(across, [1])] : []),
+    ].reduce(append);
+    const nw = ws.length;
+    let next = us.length * nw;
+    const [nose, tail, beside] = [ends.nose, ends.tail, across].map((q) => q.map(() => next++));
+    /** Per side, the columns of the panel's two corners. Where lines crowd, a file has none at the corner itself. */
+    const corners = [left!, right!].map(({ places }, side) => {
+      const { sN, sT } = (side === 1 && F.right) || F;
+      return [places.filter((q) => q <= sN).length - 1, places.filter((q) => q < sT).length];
     });
-    // the panel's edges are the ring's own points; at its corners, where it has no normal of its own, the ring's
-    // without hard edges
-    const corners = [first, last];
-    const atCorners = netOf(
-      ring.smooth ?? ring.band,
-      Float64Array.of(F.sN, F.sT),
-      Float64Array.of(F.vFoot),
-      ringOut,
-      curvature,
-    );
-    pairs.forEach((pair, i) => {
-      const from = i * nv + col;
-      const corner = corners.indexOf(i);
-      pair.forEach((to, side) => {
-        const m = side === 0 ? 1 : -1;
+    /** The stringer's vertex on the nose edge and on the tail edge. */
+    const middle = [corners[0]![0]!, left!.places.length - 1 - corners[0]![1]!];
+    // the panel's edges are the ring's own points, the right side's after the left's; at its corners, where it has no
+    // normal of its own, the ring's without hard edges
+    const edges = [left!, right!].map((ring, side) => {
+      const m = side === 0 ? 1 : -1;
+      const { sN, sT } = (side === 1 && F.right) || F;
+      const [first, last] = corners[side] as [number, number];
+      const tip = ring.places.length - 1;
+      /** The panel's vertex at the ring's column i. */
+      const edge = ring.places.map((_, i) => {
+        if (i <= first) return nose![middle[0]! - m * i]!;
+        if (i >= last) return tail![middle[1]! - m * (tip - i)]!;
+        const k = i - first - 1;
+        return side === 0 ? k * nw : F.right ? beside![k]! : k * nw + nw - 1;
+      });
+      edge.forEach((to, i) => {
         for (let q = 0; q < 3; q++)
-          net.pos[3 * to + q] = ringNet.pos[3 * from + q]! * (q === 1 ? m : 1);
-        if (corner < 0) return;
+          net.pos[3 * to + q] = ring.net.pos[3 * (i * nv + col) + q]! * (q === 1 ? m : 1);
+      });
+      const atCorners = netOf(
+        ring.smooth,
+        Float64Array.of(sN, sT),
+        Float64Array.of(F.vFoot),
+        ringOut,
+        curvature,
+      );
+      [first, last].forEach((i, corner) => {
+        const to = edge[i]!;
         for (let q = 0; q < 3; q++)
           net.nrm[3 * to + q] = atCorners.nrm[3 * corner + q]! * (q === 1 ? m : 1);
         if (!curvature) return;
         net.k1[to] = atCorners.k1[corner]!;
         net.k2[to] = atCorners.k2[corner]!;
       });
+      return edge;
     });
-    return { net: { ...net, nose, tail }, edge: pairs.map((q) => q[0]) };
+    const whole = F.right && [nose!.at(-1)!, ...beside!, tail!.at(-1)!];
+    return { net: { ...net, nose: nose!, tail: tail!, ...(whole && { right: whole }) }, edges };
   };
   const d = panel(deck, 0);
   const b = panel(bottom, nv - 1);
+  const edgeOf = (side: number): EdgeVertices => ({ deck: d.edges[side]!, bottom: b.edges[side]! });
   return {
-    ring: ringNet,
+    ring: left!.net,
     deck: d.net,
     bottom: b.net,
     apexRow: v.indexOf(2),
-    edge: { deck: d.edge, bottom: b.edge },
+    edge: edgeOf(0),
+    ...(right !== left && { right: { ring: right!.net, edge: edgeOf(1) } }),
   };
 }
 
@@ -473,33 +589,44 @@ export function trianglesOf(
 const trianglesFor = (count: number): Triangles => ({ of: new Uint32Array(3 * count), end: 0 });
 
 /**
- * A panel's triangles: its grid's, and the strips between its first column and its nose edge and between its
- * last and its tail edge. Both sides of a strip run from w = 0; the one whose next point comes first steps.
- * `half` stops at the stringer.
+ * A panel's triangles: its grid's, and the strips between its first column and its nose edge, between its last and its
+ * tail edge, and between its last row and a right side with columns of its own. Of the two sides of a strip, the one whose
+ * next point comes first steps. `half` stops at the stringer, where the two sides are alike.
  */
 export function panelTriangles(p: Panel, outward: boolean, half = false): Uint32Array {
   const nw = p.vs.length;
+  const nu = p.us.length;
   const upTo = (n: number): number => (half ? (n - 1) / 2 : n - 1);
   const nj = upTo(nw);
+  const beside = p.right ?? [];
   // a strip takes one triangle for every step on either side of it
   const to = trianglesFor(
-    2 * (p.us.length - 1) * nj + 2 * nj + upTo(p.nose.length) + upTo(p.tail.length),
+    2 * (nu - 1) * nj +
+      2 * nj +
+      upTo(p.nose.length) +
+      upTo(p.tail.length) +
+      (p.right ? nu + beside.length - 2 : 0),
   );
-  trianglesOf(p, outward, [0, nj], [0, p.us.length - 1], to);
-  const w = (k: number): number => p.par[2 * k + 1]!;
-  // `out`: whether the edge lies on the far side of the column in u, for an outward panel
-  const strip = (col: number, edge: readonly number[], out: boolean): void => {
-    const nk = upTo(edge.length);
-    for (let j = 0, k = 0; j < nj || k < nk; ) {
-      const a = col + j;
-      const b = edge[k]!;
-      const ahead = k === nk ? -1 : j === nj ? 1 : w(a + 1) - w(edge[k + 1]!);
-      if (j < nj && k < nk && Math.abs(ahead) < GUARD.sameRow) {
-        putCell(to, p.pos, a, b, edge[k + 1]!, a + 1, !out);
+  trianglesOf(p, outward, [0, nj], [0, nu - 1], to);
+  // `axis`: of the parameter that both run along. `out`: whether from `line` to `edge` and then along it is how an outward
+  // panel's triangles go round
+  const strip = (
+    line: readonly number[],
+    edge: readonly number[],
+    axis: 0 | 1,
+    out: boolean,
+  ): void => {
+    const at = (k: number): number => p.par[2 * k + axis]!;
+    const [nl, nk] = [line.length - 1, edge.length - 1];
+    for (let j = 0, k = 0; j < nl || k < nk; ) {
+      const [a, b] = [line[j]!, edge[k]!];
+      const ahead = k === nk ? -1 : j === nl ? 1 : at(line[j + 1]!) - at(edge[k + 1]!);
+      if (j < nl && k < nk && Math.abs(ahead) < GUARD.sameRow) {
+        putCell(to, p.pos, a, b, edge[k + 1]!, line[j + 1]!, !out);
         j++;
         k++;
       } else if (ahead < 0) {
-        put(to, a, b, a + 1, !out);
+        put(to, a, b, line[j + 1]!, !out);
         j++;
       } else {
         put(to, a, b, edge[k + 1]!, !out);
@@ -507,8 +634,16 @@ export function panelTriangles(p: Panel, outward: boolean, half = false): Uint32
       }
     }
   };
-  strip(0, p.nose, !outward);
-  strip((p.us.length - 1) * nw, p.tail, outward);
+  const column = (i: number): number[] => Array.from({ length: nj + 1 }, (_, j) => i * nw + j);
+  strip(column(0), p.nose.slice(0, upTo(p.nose.length) + 1), 1, !outward);
+  strip(column(nu - 1), p.tail.slice(0, upTo(p.tail.length) + 1), 1, outward);
+  if (p.right)
+    strip(
+      Array.from({ length: nu }, (_, i) => i * nw + nj),
+      beside,
+      0,
+      !outward,
+    );
   return to.of;
 }
 
@@ -528,8 +663,7 @@ export function meshClean(
   const net = halfNet(c, o.detail);
   const outwardOf = (kind: CleanFaceKind): boolean => c.faces.find((f) => f.kind === kind)!.outward;
 
-  const { ring } = net;
-  const nv = ring.vs.length;
+  const nv = net.ring.vs.length;
   const last = nv - 1;
   const ringOut = outwardOf('rail');
   const lines: { band: number[]; tuck: number[]; apex: number[]; cross: number[] } = {
@@ -538,20 +672,22 @@ export function meshClean(
     apex: [],
     cross: [],
   };
-  const segment = (to: number[], a: number, b: number, mirror: 1 | -1): void => {
-    for (const k of [a, b])
-      to.push(ring.pos[3 * k]!, mirror * ring.pos[3 * k + 1]!, ring.pos[3 * k + 2]!);
-  };
-  const colOf = (s: number): number => {
-    let best = 0;
-    ring.us.forEach((u, i) => {
-      if (Math.abs(u - s) < Math.abs(ring.us[best]! - s)) best = i;
-    });
-    return best;
-  };
   const pieces: MeshPiece[] = [];
   for (const mirror of [1, -1] as const) {
-    for (const st of c.stretches) {
+    const { ring } = (mirror === -1 && net.right) || net;
+    const { stretches } = (mirror === -1 && c.right) || c;
+    const segment = (to: number[], a: number, b: number): void => {
+      for (const k of [a, b])
+        to.push(ring.pos[3 * k]!, mirror * ring.pos[3 * k + 1]!, ring.pos[3 * k + 2]!);
+    };
+    const colOf = (s: number): number => {
+      let best = 0;
+      ring.us.forEach((u, i) => {
+        if (Math.abs(u - s) < Math.abs(ring.us[best]! - s)) best = i;
+      });
+      return best;
+    };
+    for (const st of stretches) {
       const part =
         RING_PART[st.kind === 'wall' ? 'tailEdge' : st.kind === 'crotch' ? 'corner' : st.kind];
       const cols = [colOf(st.s0), colOf(st.s1)] as const;
@@ -563,13 +699,12 @@ export function meshClean(
         pieces.push({ net: ring, triangles, part: id, mirror });
       }
       if (st.s0 > 0)
-        for (let j = 0; j < last; j++)
-          segment(lines.cross, cols[0] * nv + j, cols[0] * nv + j + 1, mirror);
+        for (let j = 0; j < last; j++) segment(lines.cross, cols[0] * nv + j, cols[0] * nv + j + 1);
     }
     for (let i = 0; i + 1 < ring.us.length; i++) {
-      segment(lines.band, i * nv, (i + 1) * nv, mirror);
-      segment(lines.tuck, i * nv + last, (i + 1) * nv + last, mirror);
-      segment(lines.apex, i * nv + net.apexRow, (i + 1) * nv + net.apexRow, mirror);
+      segment(lines.band, i * nv, (i + 1) * nv);
+      segment(lines.tuck, i * nv + last, (i + 1) * nv + last);
+      segment(lines.apex, i * nv + net.apexRow, (i + 1) * nv + net.apexRow);
     }
   }
   for (const which of ['deck', 'bottom'] as const)
