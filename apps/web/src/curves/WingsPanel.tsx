@@ -10,12 +10,12 @@ import {
   type CurvesStore,
 } from '@openshaper/store/curves';
 import { useMemo } from 'react';
-import { useStore } from 'zustand';
 import { PickList } from '../components/pick-list';
 import type { LengthUnit } from '../lengths';
 import { READER } from './engine';
 import { WING_PICTURES } from './outline-pictures';
 import { Length, useEditGroup } from './panel-parts';
+import { useHalf } from './half';
 
 export function WingList({ store, board }: { store: CurvesStore; board: CurvesBoard }) {
   const { id, usual } = useMemo(() => readWingChoice(board, READER), [board]);
@@ -50,7 +50,7 @@ export function WingList({ store, board }: { store: CurvesStore; board: CurvesBo
 const NAMES: readonly (readonly string[])[] = [[], ['Wing'], ['Rear wing', 'Front wing']];
 
 export function WingNumbers({ store, units }: { store: CurvesStore; units: LengthUnit }) {
-  const board = useStore(store, (s) => s.board);
+  const board = useHalf(store);
   const edit = useEditGroup(store);
   const { setWing } = store.getState();
   const wings = readWings(board);

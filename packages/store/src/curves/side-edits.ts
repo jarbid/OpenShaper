@@ -89,7 +89,10 @@ function begun(outline: OutlineCurve, start: number, length: number, r: CurveRea
       ...rest.slice(k + 1).filter((p) => p.at > at),
     ];
   }
-  return { ...outline, points: [{ ...first!, at: start }, ...between, last] };
+  // back at the tail there is no cut, and no arc of one on the stringer
+  const { corner: arc, ...point } = first!;
+  const middle = start === 0 || arc === undefined ? point : { ...point, corner: arc };
+  return { ...outline, points: [{ ...middle, at: start }, ...between, last] };
 }
 
 /** `outline` with the first and the last point of `of`: the two sides have those in common. */
@@ -170,15 +173,6 @@ export function bothSides(board: CurvesBoard, change: Change, r: CurveReader): C
   return { ...withSides(whole, left!, right!), ...(notch && { notch }) };
 }
 
-/** An outline that begins where the other side's cut was deepest, run out to the tail again. */
-function fromTheTail(outline: OutlineCurve): OutlineCurve {
-  const start = outline.points[0]!.at;
-  // a cut of its own has its tips behind where it begins
-  if (start === 0 || inward(outline)) return outline;
-  const points = outline.points.map((p) => ({ ...p, at: (p.at - start) / (1 - start) }));
-  return { ...outline, points };
-}
-
 /** One side's outline with its tail, or its rail with its hard edges, on the other side as well. */
 export function copySide(
   board: CurvesBoard,
@@ -190,7 +184,7 @@ export function copySide(
   const [left, right] = [r.sideOf(board, 'left'), r.sideOf(board, 'right')];
   const take = (half: CurvesBoard): CurvesBoard =>
     part === 'outline'
-      ? { ...half, outline: fromTheTail(source.outline) }
+      ? { ...half, outline: begun(source.outline, 0, source.length, r) }
       : { ...half, rail: source.rail, edges: source.edges };
   const next = withSides(board, take(left), take(right));
   return alike(next, board) ? board : next;

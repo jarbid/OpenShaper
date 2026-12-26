@@ -27,6 +27,8 @@ import { Length, Named, Share, shareStep, Slider, useEditGroup } from './panel-p
 import { isWidth } from './rail-curve-view';
 import { RAIL_PICTURES } from './section-pictures';
 import { apexText, FITS, RAIL_WORDS } from './section-view';
+import { useHalf } from './half';
+import { SideSwitch } from './SideSwitch';
 import type { CurvesView } from './use-curves-surface';
 
 /** "60/40" as the share of the way up that the rail is widest at; "60" alone is the same. */
@@ -92,7 +94,7 @@ function ChosenPoint({
   edit: EditGroup;
   onRemove: () => void;
 }) {
-  const board = useStore(store, (s) => s.board);
+  const board = useHalf(store);
   const point = board.rail[name][i];
   if (!point) return null;
   const [at, value] = point;
@@ -189,7 +191,7 @@ export function RailsPanel({
   onFine: (open: boolean) => void;
   onRemove: () => void;
 }) {
-  const board = useStore(store, (s) => s.board);
+  const board = useHalf(store);
   const editing = useStore(store, (s) => s.editing);
   const edit = useEditGroup(store);
   const { chooseRails, setSection, setEdgeHard, moveEdge } = store.getState();
@@ -208,6 +210,7 @@ export function RailsPanel({
   );
   return (
     <>
+      <SideSwitch store={store} part="rail" />
       <PickList
         label="Rails"
         testId="curves-rails"

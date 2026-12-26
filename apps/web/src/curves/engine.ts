@@ -10,7 +10,7 @@ import { channelsOf, outAt } from '@openshaper/board2/core/channels';
 import { contoursOf, liftOf } from '@openshaper/board2/core/heights';
 import { lineWidthOf } from '@openshaper/board2/core/line-width';
 import { planOf } from '@openshaper/board2/core/outline';
-import { sideOf } from '@openshaper/board2/core/sides';
+import { differs, sideOf } from '@openshaper/board2/core/sides';
 import { readOutline, type OutlineReader } from '@openshaper/board2/core/outline-reader';
 import type { CurvePoints, CurvesBoard, OutlineCurve, Side } from '@openshaper/board2/core';
 import type { CurveReader, ReadCurve } from '@openshaper/store/curves';
@@ -23,6 +23,7 @@ export {
   writeBoardFile,
 } from '@openshaper/board2/core/board-file';
 export { planFins } from '@openshaper/board2/core/fin-plan';
+export { differs };
 export { STARTERS } from '@openshaper/board2/starters';
 
 /** The value of a stored curve at a place along the board, 0 to 1. */
