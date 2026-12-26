@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-/** The hard edges of an old board, and the rail that is left where one was drawn as a rail that is hardly there. */
+/** The hard edges of an old board: on record, drawn into its sections, or drawn as a rail that is hardly there. */
 import { CONVERSION } from '../clean/budget';
 import type { PanelName } from '../core/heights';
 import { amountAt, runOf } from '../core/run';
@@ -11,13 +11,45 @@ import { quartersOf } from './rail';
 
 const { thin, usual, fade, near } = CONVERSION.edge;
 
-/** How hard the rail's join with a panel is, 0 to 1, by what the new engine makes of a hard one. */
-function hardOf(s: OldSection, seam: PanelName): number {
+/** The angle that the rail leaves a panel at, radians, and the one it would have if it were fully hard. */
+function anglesOf(s: OldSection, seam: PanelName): readonly [is: number, most: number] {
   const smooth = quartersOf(s)(seam, s.rail);
   const angleTo = (z: number): number => Math.atan((z - smooth.edge) / smooth.width);
   const own = angleTo(smooth.corner);
-  const hard = (angleTo(s.corner[seam]) - own) / (angleTo(hardened(smooth, 1).corner) - own);
-  return Math.min(1, Math.max(0, hard));
+  return [angleTo(s.corner[seam]) - own, angleTo(hardened(smooth, 1).corner) - own];
+}
+
+/** How hard that is to the new engine, 0 to 1. */
+function hardOf(s: OldSection, seam: PanelName): number {
+  const [is, most] = anglesOf(s, seam);
+  return Math.min(1, Math.max(0, is / most));
+}
+
+/**
+ * The edges that were drawn into the sections: where the rail leaves a panel at a corner for longer than an edge takes to
+ * fade. Two are one if they have no room to fade between them. `free`: where on the bottom the edge at the tail is gone.
+ */
+function drawnIn({ at, sections, length }: Along, free: number): OldBoard['edges'] {
+  const [long, room] = [fade / length, CONVERSION.room / length];
+  return (['bottom', 'deck'] as const).flatMap((seam) => {
+    const from = seam === 'bottom' ? free : 0;
+    const runs: [first: number, last: number][] = [];
+    sections.forEach((s, i) => {
+      const t = at[i]! < room ? 0 : at[i]! > 1 - room ? 1 : at[i]!;
+      if (from > 0 && t < from + room) return;
+      // a rail without any width has no angle
+      if (!(Math.abs(anglesOf(s, seam)[0]) >= CONVERSION.corner.turn)) return;
+      const run = runs.at(-1);
+      if (run && t - run[1] < 2 * long) run[1] = t;
+      else runs.push([t, t]);
+    });
+    return runs
+      .filter(([first, last]) => last - first > long)
+      .map(([first, last]) => ({
+        seam,
+        places: [Math.max(from, first - long), first, last, Math.min(1, last + long)] as const,
+      }));
+  });
 }
 
 /** Where a tail edge that follows the fins fades and ends, as the editor has it, or null where there is no pair of them. */
@@ -31,10 +63,19 @@ function behindFins({ fins, length }: OldBoard): readonly [fade: number, end: nu
 /** The hard edges, and the board's sections with the rail that is left beside them. */
 export function edgesOf(
   old: OldBoard,
-  { at, sections, length }: Along,
+  along: Along,
 ): { readonly edges: readonly HardEdge[]; readonly sections: readonly OldSection[] } {
+  const { at, sections, length } = along;
+  // a tuck of a millimetre at the tail is an edge that was drawn as a rail
+  const wider = (cm: number): number => sections.findIndex((s) => s.rail.tuck > cm);
+  const [first, last] = [wider(thin), wider(usual)];
+  const none = first >= 0 && at[first]! * length < CONVERSION.room;
+  const fades = first < 0 ? 1 : at[first]!;
+  const gone = last < 0 ? 1 : Math.min(1, Math.max(at[last]!, fades + CONVERSION.room / length));
+  const tail = !none && !old.edges.some((e) => e.seam === 'bottom' && e.places[0] < gone);
+  const others = old.edges.length > 0 ? old.edges : drawnIn(along, tail ? gone : 0);
   const inside = sections.flatMap((s, i) => (at[i]! > 0 && at[i]! < 1 ? [{ s, t: at[i]! }] : []));
-  const edges: HardEdge[] = old.edges.map(({ seam, places }) => {
+  const edges: HardEdge[] = others.map(({ seam, places }) => {
     const [, full, fades] = places;
     const off = (t: number): number => Math.max(full - t, t - fades, 0);
     const least = Math.min(...inside.map(({ t }) => off(t)));
@@ -42,14 +83,8 @@ export function edgesOf(
     const middle = (Math.min(...hard) + Math.max(...hard)) / 2;
     return { seam, hard: Number(middle.toFixed(2)), places };
   });
-  // a tuck of a millimetre at the tail is an edge that was drawn as a rail
-  const wider = (cm: number): number => sections.findIndex((s) => s.rail.tuck > cm);
-  const [first, last] = [wider(thin), wider(usual)];
-  const none = first >= 0 && at[first]! * length < CONVERSION.room;
-  const fades = first < 0 ? 1 : at[first]!;
-  const gone = last < 0 ? 1 : Math.min(1, Math.max(at[last]!, fades + CONVERSION.room / length));
   let beside = sections;
-  if (!none && !edges.some((e) => e.seam === 'bottom' && e.places[0] < gone)) {
+  if (tail) {
     edges.push({ seam: 'bottom', hard: 1, places: [0, 0, fades, gone] });
     // there the rail is the one from where that edge is gone, with the edge on it
     const { tuck, tuckShape } =

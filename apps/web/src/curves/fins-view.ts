@@ -22,8 +22,8 @@ export function finsBounds(board: CurvesBoard): Bounds {
 
 export const finPlans = (board: CurvesBoard): readonly FinPlan[] => {
   if (!board.fins) return [];
-  const read = outlineOf(board);
-  return planFins(board.fins, board.length, (at) => read.outAt(at));
+  const read = { left: outlineOf(board, 'left'), right: outlineOf(board, 'right') };
+  return planFins(board.fins, board.length, (at, side) => read[side].outAt(at));
 };
 
 /** How far `p` is from the line between `a` and `b`, px. */
@@ -118,7 +118,7 @@ export function drawFinsView(ctx: CanvasRenderingContext2D, s: FinsScene): void 
     if (held) {
       const f = board.fins!.fins[plan.fin]!;
       const from = `${fmtLen(f.at * board.length, units)} from the tail`;
-      const rail = f.where === 'pair' ? `, ${fmtLen(f.inset, units)} from the rail` : '';
+      const rail = f.where !== 'centre' ? `, ${fmtLen(f.inset, units)} from the rail` : '';
       note = { text: from + rail, at: { x: back.x, y: back.y - 14 } };
     }
   }

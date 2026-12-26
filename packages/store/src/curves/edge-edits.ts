@@ -50,7 +50,7 @@ function roomBeside(board: CurvesBoard, edge: HardEdge): [number, number] {
 /** Where the front fins end, cm from the tail: the front of the forwardmost pair's base. Null with no pair. */
 function frontFins({ fins, length }: CurvesBoard): number | null {
   const ends = (fins?.fins ?? [])
-    .filter((f) => f.where === 'pair')
+    .filter((f) => f.where !== 'centre')
     .map((f) => f.at * length + f.base);
   return ends.length ? Math.max(...ends) : null;
 }

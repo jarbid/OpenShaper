@@ -7,7 +7,7 @@
  * edit, and the edit leaves no step: `refuse` names the board it is about, so an answer that comes when another board
  * is already there changes nothing.
  */
-import type { CurvePoint, CurvesBoard, HardEdge } from '@openshaper/board2/core';
+import type { CurvePoint, CurvesBoard, HardEdge, Side } from '@openshaper/board2/core';
 import type { OutlineSpot } from '@openshaper/board2/core/outline-reader';
 import { createStore, type StoreApi } from 'zustand/vanilla';
 import { createHistory, type HistoryFields } from '../history';
@@ -35,16 +35,19 @@ import {
 import type { ContourKind } from './bottom-numbers';
 import { setDeck } from './deck-edits';
 import {
+  joinFin,
   moveFin,
   setFinBlade,
   setFinNumber,
   setFins,
   setFinSystem,
+  splitFin,
   type FinNumber,
   type FinSystem,
 } from './fin-edits';
 import { FIN_CHOICES, type FinPresetId } from './fin-numbers';
 import {
+  isCut,
   keepNotch,
   setNotch,
   setNotchShape,
@@ -54,6 +57,19 @@ import {
 } from './notch-edits';
 import { NOTCH_CHOICES, type NotchPresetId } from './notch-numbers';
 import { addRailPoint, moveRailPoint, removeRailPoint } from './rail-curve-edits';
+import {
+  CHANNEL_CHOICES,
+  moveChannelPoint,
+  setChannelCount,
+  setChannelFlat,
+  setChannelProfile,
+  setChannels,
+  setChannelWall,
+  type ChannelEnd,
+  type ChannelProfile,
+  type ChannelSide,
+} from './channel-edits';
+import type { ChannelPresetId } from './bottom-numbers';
 import { copyRail, pasteRailAt, pasteWholeRail, type CopiedRail } from './rail-copy';
 import {
   addEdge,
@@ -70,6 +86,15 @@ import {
 import type { PlaceName, PlacesEnd } from './places';
 import { setRails } from './rail-edits';
 import { RAIL_CHOICES } from './rail-numbers';
+import {
+  bothSides,
+  copySide,
+  makeSame,
+  onSide,
+  setContourSide,
+  type Sided,
+  type SidedPart,
+} from './side-edits';
 import {
   type RailNumber,
   addPlace,
@@ -94,6 +119,7 @@ import {
 } from './edits';
 import {
   addOutlinePoint,
+  boardWidth,
   moveOutlinePoint,
   removeOutlinePoint,
   setCorner,
@@ -191,6 +217,17 @@ export interface CurvesState extends HistoryFields<CurvesHistoryEntry> {
   setFinBlade(i: number, to: Parameters<typeof setFinBlade>[2]): void;
   /** The back of fin `i`'s base, cm from the tail, and how far in from the rail it is. */
   moveFin(i: number, x: number, inset: number): void;
+  /** The pair `i` as a left and a right fin, and a lone one as a pair again with the numbers of the side kept. */
+  splitFin(i: number): void;
+  joinFin(i: number, keep: Side): void;
+  /** The side the next edits of the outline, the rail and its edges are for. It is no part of the board. */
+  readonly side: Sided;
+  setSide(side: Sided): void;
+  /** One side's outline with its tail, or rail with its hard edges, on the other too; and all of one side on both. */
+  copySide(part: SidedPart, from: Side): void;
+  makeSame(keep: Side): void;
+  /** A double concave or channels on one side only, or on both. */
+  setContourSide(i: number, side: Side | undefined): void;
   /** The rail that was last copied; it is kept while other boards are opened. */
   readonly copied: CopiedRail | null;
   /** Takes the rail, with its numbers where the board is cut at `at`. */
@@ -201,6 +238,14 @@ export interface CurvesState extends HistoryFields<CurvesHistoryEntry> {
   moveRailPoint(name: RailNumber, i: number, to: CurvePoint): void;
   addRailPoint(name: RailNumber, at: number): void;
   removeRailPoint(name: RailNumber, i: number): void;
+  /** A usual set of channels, or none. */
+  chooseChannels(id: ChannelPresetId): void;
+  /** The set that is contour `i`. */
+  setChannelCount(i: number, each: number): void;
+  moveChannelPoint(i: number, end: ChannelEnd, side: ChannelSide, out: number): void;
+  setChannelProfile(i: number, profile: ChannelProfile): void;
+  setChannelWall(i: number, wall: number): void;
+  setChannelFlat(i: number, cm: number): void;
   beginEdit(): void;
   endEdit(): void;
   undo(): void;
@@ -236,6 +281,27 @@ export function createCurvesStore(
       const next = keepNotch(change((editing ? origin : null) ?? board));
       if (next !== board) history.commit({ board: next, refusal: null, edited: next }, label);
     };
+    /** An edit of the outline, the rail or the edges, for the side in hand. */
+    const sided = (change: (from: CurvesBoard) => CurvesBoard, label: string): void => {
+      let differ = false;
+      edit((from) => {
+        const next = onSide(from, get().side, change, reader);
+        differ = next === null;
+        return next ?? from;
+      }, label);
+      if (differ) set({ refusal: 'The two sides differ here: choose Left or Right.' });
+    };
+    /** An edit of the whole board that the two sides go through each by itself. */
+    const whole = (change: (from: CurvesBoard) => CurvesBoard, label: string): void =>
+      edit((from) => bothSides(from, change, reader), label);
+    /** The part of the board a line of a cut through it belongs to. */
+    const inPart = (part: SectionPart): typeof edit => (part === 'rail' ? sided : edit);
+    /** The edge of a cut is one for both: where only the right side is cut, it is that side's. */
+    const notched = (change: (from: CurvesBoard) => CurvesBoard, label: string): void => {
+      if (get().side === 'both' && get().board.right?.outline && !isCut(get().board))
+        edit((from) => onSide(from, 'right', change, reader)!, label);
+      else sided(change, label);
+    };
     /** An edit of contour `i`, by the name a shaper gives it. */
     const contour = (i: number, what: string, change: (b: CurvesBoard) => CurvesBoard): void => {
       const c = contoursIn(get().board)[i];
@@ -249,8 +315,20 @@ export function createCurvesStore(
       future: [],
       editing: false,
       copied: null,
-      open: (name, board) =>
-        history.commit({ name, board, refusal: null, edited: null }, `Open ${name}`),
+      side: 'both',
+      setSide: (side) => set({ side }),
+      copySide: (part, from) =>
+        edit(
+          (b) => copySide(b, part, from, reader),
+          `${part === 'outline' ? 'Outline' : 'Rails'}: the ${from} on both sides`,
+        ),
+      makeSame: (keep) => edit((b) => makeSame(b, keep, reader), `Both sides as the ${keep}`),
+      setContourSide: (i, side) =>
+        contour(i, side ? `${side} side` : 'both sides', (b) => setContourSide(b, i, side)),
+      open: (name, board) => {
+        set({ side: 'both' });
+        history.commit({ name, board, refusal: null, edited: null }, `Open ${name}`);
+      },
       moveRocker: (i, to) =>
         edit((b) => moveRockerPoint(b, i, to, reader.read), 'Move rocker point'),
       moveDeck: (i, height) => edit((b) => moveDeckPoint(b, i, height), 'Move deck point'),
@@ -266,32 +344,43 @@ export function createCurvesStore(
       },
       addPoint: (at) => edit((b) => addPoint(b, at, reader), 'Add point'),
       removePoint: (i) => edit((b) => removePoint(b, i), 'Delete point'),
-      moveOutline: (i, to) => edit((b) => moveOutlinePoint(b, i, to, reader), 'Move outline point'),
-      addOutlinePoint: (spot) => edit((b) => addOutlinePoint(b, spot), 'Add outline point'),
-      removeOutlinePoint: (i) => edit((b) => removeOutlinePoint(b, i), 'Delete outline point'),
-      setCorner: (i, radius) => edit((b) => setCorner(b, i, radius), 'Corner radius'),
+      moveOutline: (i, to) =>
+        sided((b) => moveOutlinePoint(b, i, to, reader), 'Move outline point'),
+      addOutlinePoint: (spot) => sided((b) => addOutlinePoint(b, spot), 'Add outline point'),
+      removeOutlinePoint: (i) => sided((b) => removeOutlinePoint(b, i), 'Delete outline point'),
+      setCorner: (i, radius) => sided((b) => setCorner(b, i, radius), 'Corner radius'),
       setLength: (length) =>
-        edit((b) => {
+        whole((b) => {
           const next = setLength(b, length, reader);
           // the fins keep their shares along the board, and an edge that follows them goes too
           return next === b ? b : followFins(next);
         }, 'Length'),
-      resize: (by) => edit((b) => resizeBoard(b, by, reader), 'Resize'),
-      setWidth: (width) => edit((b) => setWidth(b, width, reader), 'Width'),
-      setEndWidth: (end, share) => edit((b) => setEndWidth(b, end, share, reader), WIDTHS[end]),
+      resize: (by) => whole((b) => resizeBoard(b, by, reader), 'Resize'),
+      setWidth: (width) => {
+        const { board } = get();
+        const [left, right] = (['left', 'right'] as const).map((side) =>
+          boardWidth(reader.sideOf(board, side), reader),
+        );
+        const by = (2 * width) / (left! + right!);
+        // by the board's own width where the two are one, to the last digit
+        const to = (b: CurvesBoard): number =>
+          left === right ? width : boardWidth(b, reader) * by;
+        whole((b) => setWidth(b, to(b), reader), 'Width');
+      },
+      setEndWidth: (end, share) => sided((b) => setEndWidth(b, end, share, reader), WIDTHS[end]),
       chooseWidth: (end, id) => {
         const { label } = WIDTH_CHOICES[end].find((c) => c.id === id)!;
-        edit((b) => setEndWidth(b, end, END_WIDTH[id], reader), `${WIDTHS[end]}: ${label}`);
+        sided((b) => setEndWidth(b, end, END_WIDTH[id], reader), `${WIDTHS[end]}: ${label}`);
       },
       chooseTail: (id) => {
         const { label } = TAIL_CHOICES.find((c) => c.id === id)!;
-        edit((b) => setTail(b, id, reader), `Tail: ${label}`);
+        sided((b) => setTail(b, id, reader), `Tail: ${label}`);
       },
       chooseWings: (id) => {
         const { label } = WING_CHOICES.find((c) => c.id === id)!;
-        edit((b) => chooseWings(b, id, reader), `Wings: ${label}`);
+        sided((b) => chooseWings(b, id, reader), `Wings: ${label}`);
       },
-      setWing: (i, to) => edit((b) => setWing(b, i, to, reader), 'Change wing'),
+      setWing: (i, to) => sided((b) => setWing(b, i, to, reader), 'Change wing'),
       chooseDeck: (id) => {
         const { label } = DECK_CHOICES.find((c) => c.id === id)!;
         edit((b) => setDeck(b, id), `Deck: ${label}`);
@@ -302,20 +391,23 @@ export function createCurvesStore(
       },
       chooseRails: (id) => {
         const { label } = RAIL_CHOICES.find((c) => c.id === id)!;
-        edit((b) => setRails(b, id), `Rails: ${label}`);
+        sided((b) => setRails(b, id), `Rails: ${label}`);
       },
       chooseNotch: (id) => {
         const { label } = NOTCH_CHOICES.find((c) => c.id === id)!;
-        edit((b) => setNotch(b, id, reader), `Notch: ${label}`);
+        notched((b) => setNotch(b, id, reader), `Notch: ${label}`);
       },
-      setNotchWidth: (end, width) => edit((b) => setNotchWidth(b, end, width), 'Notch width'),
-      setNotchShape: (name, value) => edit((b) => setNotchShape(b, name, value), 'Notch shape'),
+      setNotchWidth: (end, width) => notched((b) => setNotchWidth(b, end, width), 'Notch width'),
+      setNotchShape: (name, value) => notched((b) => setNotchShape(b, name, value), 'Notch shape'),
       setSection: (curve, at, value) =>
-        edit((b) => setSectionValue(b, curve, at, value, reader), `${PARTS[curve.part]} shape`),
+        inPart(curve.part)(
+          (b) => setSectionValue(b, curve, at, value, reader),
+          `${PARTS[curve.part]} shape`,
+        ),
       addPlace: (part, at) =>
-        edit((b) => addPlace(b, part, at, reader), `${PARTS[part]}: add a place`),
+        inPart(part)((b) => addPlace(b, part, at, reader), `${PARTS[part]}: add a place`),
       removePlace: (part, at) =>
-        edit((b) => removePlace(b, part, at), `${PARTS[part]}: delete a place`),
+        inPart(part)((b) => removePlace(b, part, at), `${PARTS[part]}: delete a place`),
       setContourDepth: (i, depth) =>
         contour(i, 'depth', (b) => setContourDepth(b, i, depth, reader)),
       moveContour: (i, which, x) => contour(i, 'length', (b) => moveContour(b, i, which, x)),
@@ -326,9 +418,9 @@ export function createCurvesStore(
         contour(i, 'width', (b) => setContourSize(b, i, size, value)),
       addContour: (kind) => edit((b) => addContour(b, kind), 'Bottom: add a contour'),
       removeContour: (i) => contour(i, 'delete', (b) => removeContour(b, i)),
-      setEdgeHard: (hard) => edit((b) => setEdgeHard(b, hard), 'Hard edge'),
-      moveEdge: (which, x) => edit((b) => moveEdge(b, which, x), 'Hard edge length'),
-      addEdge: (seam) => edit((b) => addEdge(b, seam), 'Add a hard line'),
+      setEdgeHard: (hard) => sided((b) => setEdgeHard(b, hard), 'Hard edge'),
+      moveEdge: (which, x) => sided((b) => moveEdge(b, which, x), 'Hard edge length'),
+      addEdge: (seam) => sided((b) => addEdge(b, seam), 'Add a hard line'),
       removeMoreEdge: (i) => edit((b) => removeMoreEdge(b, i), 'Delete a hard line'),
       setMoreEdgeHard: (i, hard) => edit((b) => setMoreEdgeHard(b, i, hard), 'Hard line'),
       moveMoreEdge: (i, place, x) => edit((b) => moveMoreEdge(b, i, place, x), 'Hard line length'),
@@ -342,21 +434,39 @@ export function createCurvesStore(
       setFin: (i, name, value) => edit((b) => setFinNumber(b, i, name, value, reader), 'Fin'),
       setFinBlade: (i, to) => edit((b) => setFinBlade(b, i, to, reader), 'Fin blade'),
       moveFin: (i, x, inset) => edit((b) => moveFin(b, i, x, inset, reader), 'Move fin'),
+      splitFin: (i) => edit((b) => splitFin(b, i), 'Fins: one on each side'),
+      joinFin: (i, keep) => edit((b) => joinFin(b, i, keep), `Fins: a pair, as on the ${keep}`),
       copyRail: (at) => {
         const { name, board } = get();
-        set({ copied: copyRail(name, board, at, reader) });
+        const from = reader.sideOf(board, get().side === 'right' ? 'right' : 'left');
+        set({ copied: copyRail(name, from, at, reader) });
       },
       pasteRail: (at) => {
         const { copied } = get();
-        if (copied) edit((b) => pasteRailAt(b, copied, at, reader), 'Paste rail');
+        if (copied) sided((b) => pasteRailAt(b, copied, at, reader), 'Paste rail');
       },
       pasteWholeRail: (withEdges) => {
         const { copied } = get();
-        if (copied) edit((b) => pasteWholeRail(b, copied, withEdges), 'Paste the whole rail');
+        if (copied) sided((b) => pasteWholeRail(b, copied, withEdges), 'Paste the whole rail');
       },
-      moveRailPoint: (name, i, to) => edit((b) => moveRailPoint(b, name, i, to), 'Move rail point'),
-      addRailPoint: (name, at) => edit((b) => addRailPoint(b, name, at, reader), 'Add rail point'),
-      removeRailPoint: (name, i) => edit((b) => removeRailPoint(b, name, i), 'Delete rail point'),
+      moveRailPoint: (name, i, to) =>
+        sided((b) => moveRailPoint(b, name, i, to), 'Move rail point'),
+      addRailPoint: (name, at) => sided((b) => addRailPoint(b, name, at, reader), 'Add rail point'),
+      removeRailPoint: (name, i) => sided((b) => removeRailPoint(b, name, i), 'Delete rail point'),
+      chooseChannels: (id) => {
+        const { label } = CHANNEL_CHOICES.find((c) => c.id === id)!;
+        edit((b) => setChannels(b, id, reader), `Channels: ${label}`);
+      },
+      setChannelCount: (i, each) =>
+        edit((b) => setChannelCount(b, i, each, reader), 'Channels: how many'),
+      moveChannelPoint: (i, end, side, out) =>
+        edit((b) => moveChannelPoint(b, i, end, side, out, reader), 'Move channel line'),
+      setChannelProfile: (i, profile) =>
+        edit((b) => setChannelProfile(b, i, profile, reader), 'Channels: shape'),
+      setChannelWall: (i, wall) =>
+        edit((b) => setChannelWall(b, i, wall, reader), 'Channels: wall'),
+      setChannelFlat: (i, cm) =>
+        edit((b) => setChannelFlat(b, i, cm, reader), 'Channels: flat between'),
       beginEdit: () => {
         if (!get().editing) origin = get().board;
         history.beginEdit();

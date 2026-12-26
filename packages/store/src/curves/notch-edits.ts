@@ -81,6 +81,9 @@ export function setNotchShape(board: CurvesBoard, name: NotchShape, value: numbe
   return to === notch[name] ? board : { ...board, notch: { ...notch, [name]: to } };
 }
 
-/** The board as an edit left it, with no edge where there is no cut any more. */
-export const keepNotch = (board: CurvesBoard): CurvesBoard =>
-  board.notch && !isCut(board) ? withoutNotch(board) : board;
+/** The board as an edit left it, with no edge where neither side is cut any more. */
+export function keepNotch(board: CurvesBoard): CurvesBoard {
+  const other = board.right?.outline;
+  if (!board.notch || isCut(board) || (other && isCut({ ...board, outline: other }))) return board;
+  return withoutNotch(board);
+}
