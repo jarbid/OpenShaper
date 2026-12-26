@@ -249,6 +249,8 @@ function Surface({
     analysis === 'zebra' || analysis === 'curvature' || analysis === 'slope' ? analysis : null,
   );
   const [x, y, z] = surface.centre;
+  // until the heights of the lines have come the board is shown as it is
+  const unlevelled = analysis === 'levels' && !(surface.heights && levels);
   let body: ReactNode = null;
   if (isExactAnalysis(analysis)) body = <CurvatureSurface mesh={surface.mesh} mode={analysis} />;
   else if (analysis === 'patches')
@@ -268,7 +270,7 @@ function Surface({
   else if (painted) body = <mesh geometry={geometry} material={painted} />;
   return (
     <>
-      {analysis === 'none' && (
+      {(analysis === 'none' || unlevelled) && (
         <Finish
           geometry={geometry}
           material={material}
