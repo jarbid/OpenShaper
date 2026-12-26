@@ -185,6 +185,19 @@ export const slanted: CurvesBoard = (() => {
   return { ...shortboard, outline: left!, right: { outline: right! } };
 })();
 
+/** A flat plank whose tail edge runs straight over the stringer, so many cm from the tail at its left corner, on the stringer, and at its right corner. */
+export function plankAtSlant(left: number, middle: number, right: number): CurvesBoard {
+  const [own, other] = [left, right].map((out): OutlineCurve => {
+    const { points, ...rest } = box(24, 5);
+    const [, corner, ...more] = points;
+    return {
+      ...rest,
+      points: [{ at: middle / 180, out: 0 }, { ...corner!, at: out / 180 }, ...more],
+    };
+  });
+  return { ...plank({ outline: own! }), ...(left !== right && { right: { outline: other! } }) };
+}
+
 /** The squash with that wing on its right side alone. */
 export const oneWing = {
   ...shortboard,
