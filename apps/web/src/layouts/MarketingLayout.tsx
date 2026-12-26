@@ -229,6 +229,30 @@ export function MarketingLayout() {
                 </Link>
               </li>
               <li>
+                <Link
+                  to="/surfboard-templates"
+                  className="text-muted-foreground hover:text-foreground"
+                >
+                  Surfboard templates
+                </Link>
+              </li>
+              <li>
+                <Link
+                  to="/surfboard-fin-setups"
+                  className="text-muted-foreground hover:text-foreground"
+                >
+                  Fin setups explained
+                </Link>
+              </li>
+              <li>
+                <Link
+                  to="/surfboard-design-software"
+                  className="text-muted-foreground hover:text-foreground"
+                >
+                  Design software compared
+                </Link>
+              </li>
+              <li>
                 <Link to="/about" className="text-muted-foreground hover:text-foreground">
                   About the project
                 </Link>

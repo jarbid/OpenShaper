@@ -12,7 +12,9 @@
 import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { ArticleHero, Container, Toc } from '../../components/content';
+import { JsonLd } from '../../seo/JsonLd';
 import { Seo } from '../../seo/Seo';
+import { absUrl } from '../../seo/site';
 import { DOCS_ROUTES, type DocsRoute } from '../../docs/registry';
 
 /** Nav labels for the sibling list, in reading order. */
@@ -69,10 +71,30 @@ export function Terms({ children }: { children: ReactNode }) {
   return <dl className="mt-2">{children}</dl>;
 }
 
+/** Home › Documentation › page — the trail search results show under the title. */
+export function docsBreadcrumb(route: DocsRoute, title: string) {
+  const trail = [
+    { name: 'Home', path: '/' },
+    { name: 'Documentation', path: '/docs' },
+    ...(route === '/docs' ? [] : [{ name: title, path: route }]),
+  ];
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'BreadcrumbList',
+    itemListElement: trail.map((t, i) => ({
+      '@type': 'ListItem',
+      position: i + 1,
+      name: t.name,
+      item: absUrl(t.path),
+    })),
+  };
+}
+
 export function DocsPage({ route, title, lede, toc, children }: DocsPageProps) {
   return (
     <>
       <Seo title={title} description={lede} path={route} />
+      <JsonLd data={docsBreadcrumb(route, title)} />
       <ArticleHero eyebrow="Documentation" title={title} lede={lede} />
       <Container className="grid gap-12 py-12 lg:grid-cols-[16rem_minmax(0,1fr)]">
         <aside className="lg:sticky lg:top-24 lg:self-start">

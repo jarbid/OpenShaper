@@ -5,7 +5,16 @@ import { BoardOutline } from '../components/marks';
 import { Container, CtaBand, Eyebrow, Faq } from '../components/content';
 import { JsonLd } from '../seo/JsonLd';
 import { Seo } from '../seo/Seo';
-import { absUrl, GITHUB_URL, OG_IMAGE, SITE_NAME, SITE_TAGLINE } from '../seo/site';
+import {
+  absUrl,
+  AUTHOR_NAME,
+  DEFAULT_DESCRIPTION,
+  GITHUB_URL,
+  INSTAGRAM_URL,
+  OG_IMAGE,
+  SITE_NAME,
+  SITE_TAGLINE,
+} from '../seo/site';
 
 const FEATURES = [
   {
@@ -112,17 +121,35 @@ export default function Landing() {
             applicationSubCategory: 'Surfboard CAD',
             operatingSystem: 'Web, Windows, macOS, Linux',
             offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
-            url: absUrl('/'),
+            url: absUrl('/app'),
             image: absUrl(OG_IMAGE),
-            description: SITE_TAGLINE,
+            screenshot: absUrl(OG_IMAGE),
+            description: DEFAULT_DESCRIPTION,
             license: 'https://www.gnu.org/licenses/gpl-3.0.html',
             isAccessibleForFree: true,
+            // Named features give search engines and AI answer engines specific,
+            // quotable facts about what the app does. Keep in step with /docs.
+            featureList: [
+              'Outline, rocker and cross-section editing',
+              'Live volume, area and weight',
+              'Fin placement: single, twin, thruster, quad, 2+1 and 5-fin',
+              'Opens Shape3d (.s3dx, .s3d) and BoardCAD (.brd) files',
+              'STEP, STL and DXF export for CAD and CNC',
+              '1:1 printable PDF templates, tiled across home paper',
+              'Hollow wooden surfboard frame templates',
+              'Works offline; nothing is uploaded',
+            ],
+            softwareHelp: { '@type': 'CreativeWork', url: absUrl('/docs') },
+            codeRepository: GITHUB_URL,
+            author: { '@type': 'Person', name: AUTHOR_NAME, url: absUrl('/about') },
+            sameAs: [GITHUB_URL, INSTAGRAM_URL],
           },
           {
             '@context': 'https://schema.org',
             '@type': 'WebSite',
             name: SITE_NAME,
             url: absUrl('/'),
+            description: SITE_TAGLINE,
           },
         ]}
       />
