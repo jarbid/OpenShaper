@@ -58,9 +58,23 @@ export default {
     const canonical = canonicalRedirect(request, url);
     if (canonical) return canonical;
     const isProxied = url.pathname === PROXY_PREFIX || url.pathname.startsWith(`${PROXY_PREFIX}/`);
-    return isProxied ? proxy(request, url, ctx) : env.ASSETS.fetch(request);
+    if (isProxied) return proxy(request, url, ctx);
+    const page = await env.ASSETS.fetch(request);
+    return url.hostname === CANONICAL_HOST ? page : withNoindex(page);
   },
 };
+
+/**
+ * Preview deploys (`*.workers.dev` and any other host) serve a full copy of the
+ * site. Canonical tags already point at openshaper.com, but a crawler that finds
+ * a preview link can still index the copy, so non-production hosts say noindex
+ * at the HTTP level too. Production responses pass through untouched.
+ */
+function withNoindex(res: Response): Response {
+  const out = new Response(res.body, res);
+  out.headers.set('X-Robots-Tag', 'noindex');
+  return out;
+}
 
 /**
  * 301 to the canonical origin, or null if the request is already on it.

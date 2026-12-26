@@ -18,8 +18,9 @@ const page = (importer: () => Promise<{ default: React.ComponentType }>) => asyn
  *
  * - `RootLayout` is a pathless wrapper around every route below — it's the one
  *   site-wide mount point for analytics init and the consent banner.
- * - `/`, `/about`, `/privacy`, and the two guide pillars share the marketing
- *   layout and are fully prerendered to static HTML for SEO.
+ * - `/`, `/about`, `/privacy`, and the guide and tool pages share the marketing
+ *   layout and are fully prerendered to static HTML for SEO. Every one of them
+ *   must also be listed in `seo/sitemap-routes.ts` (a test enforces it).
  * - `/app` is the editor: a client-only island (see EditorPage) prerendered as a
  *   lightweight, `noindex` hydration shell.
  * - `errorElement` sits on both the root and `/app`: an error in the root's own
@@ -51,6 +52,18 @@ export const routes: RouteRecord[] = [
           {
             path: 'surfboard-volume-calculator',
             lazy: page(() => import('./pages/SurfboardVolumeCalculator')),
+          },
+          {
+            path: 'surfboard-templates',
+            lazy: page(() => import('./pages/SurfboardTemplates')),
+          },
+          {
+            path: 'surfboard-fin-setups',
+            lazy: page(() => import('./pages/SurfboardFinSetups')),
+          },
+          {
+            path: 'surfboard-design-software',
+            lazy: page(() => import('./pages/SurfboardDesignSoftware')),
           },
           {
             path: 'build-a-hollow-wooden-surfboard',
