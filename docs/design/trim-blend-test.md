@@ -181,4 +181,4 @@ TRIM_LAWS=1 pnpm --filter @openshaper/board2 exec vitest run src/railproto/conve
 
 The results are written to `TRIM_OUT` as `forward-fits.json`, `convert.txt` and
 `convert-laws.txt`. The eight Shape3D boards are third-party and not in the repository; the
-study skips them when `Sample board imports/carlos/` is absent.
+study skips them when `Sample board imports/` is absent.

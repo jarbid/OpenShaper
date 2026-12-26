@@ -10,8 +10,8 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { getLength, getMaxWidth, getThickness, getVolume } from '@openshaper/kernel';
-import { parseS3dx } from './s3d-reader';
+import { getLength, getMaxWidth, getThickness, getVolume, valueAt } from '@openshaper/kernel';
+import { parseS3dx, readS3dLayers } from './s3d-reader';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const fixture = (name: string): string => readFileSync(join(here, '__fixtures__', name), 'latin1');
@@ -42,6 +42,35 @@ describe('parseS3dx element choice (synthetic)', () => {
     const slice = block(clean, 'Couples_0');
     const layer = `<Calque3D><Number_of_slices>2</Number_of_slices>${slice}${rename(slice, 'Couples_0', 'Couples_1')}</Calque3D>`;
     expect(parseS3dx(clean.replace('<Board>', `<Board>\n${layer}`))).toEqual(parseS3dx(clean));
+  });
+
+  it('hands on the 3D layers that are switched on, and what it can read of them', () => {
+    const curve = (tag: string, ...points: (readonly [x: number, y: number, z: number])[]) => {
+      const list = ([[0, 0, 0], ...points] as const)
+        .map(([x, y, z]) => `<Point3d><x>${x}</x><y>${y}</y><z>${z}</z></Point3d>`)
+        .join('');
+      const polygon = `<Polygone3d><Nb_of_points>${points.length}</Nb_of_points>${list}</Polygone3d>`;
+      const lists = ['Control_points', 'Tangents_1', 'Tangents_2']
+        .map((name) => `<${name}>${polygon}</${name}>`)
+        .join('');
+      return `<${tag}><Bezier3d>${lists}</Bezier3d></${tag}>`;
+    };
+    const layer = (on: 0 | 1, face: 256 | 512, right: 0 | 1, curves: string) =>
+      `<Calque3D><DeckBot>${face}</DeckBot><LeftSide>1</LeftSide><RightSide>${right}</RightSide><Actif>${on}</Actif>${curves}</Calque3D>`;
+    const outer = curve('OtlExt', [0, 12, 0], [10, 0, 0]);
+    const layers =
+      layer(1, 512, 1, outer + curve('Side', [0, 0, 3], [10, 0, 5])) +
+      layer(0, 512, 1, outer) +
+      layer(1, 256, 0, outer + '<OtlInt><Bezier3d>?</Bezier3d></OtlInt>');
+    const file = clean.replace('</Board>', `${layers}</Board>`);
+    const [cut, other, ...rest] = readS3dLayers(file);
+    expect(rest).toEqual([]);
+    expect(cut).toMatchObject({ face: 'deck', sides: 'both' });
+    expect(valueAt(cut!.outer!, 5)).toBeCloseTo(6);
+    expect(valueAt(cut!.middle!, 5)).toBeCloseTo(4);
+    expect(other).toEqual({ face: 'bottom', sides: 'left', outer: cut!.outer });
+    expect(parseS3dx(file)).toEqual(parseS3dx(clean));
+    expect(readS3dLayers(clean)).toEqual([]);
   });
 
   it('prefers the absolute <StrDeck> over a curveDefSide4 that holds thickness', () => {

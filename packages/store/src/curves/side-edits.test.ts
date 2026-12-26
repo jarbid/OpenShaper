@@ -1,0 +1,153 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+import { buildCurves, differs, type CurvesBoard } from '@openshaper/board2/core';
+import { checkBoard } from '@openshaper/board2/core/validate';
+import { STARTERS } from '@openshaper/board2/starters';
+import { describe, expect, it } from 'vitest';
+import { createCurvesStore, type CurvesStore } from './curves-store';
+import { boardWidth } from './outline-edits';
+import { reader } from './test-support/reader';
+import { readTail } from './tail-edits';
+
+const shortboard = STARTERS.find((s) => s.name === 'Shortboard')!.board;
+const open = (board: CurvesBoard = shortboard): CurvesStore =>
+  createCurvesStore({ name: 'Test', board }, reader);
+const half = (s: CurvesStore, side: 'left' | 'right'): CurvesBoard =>
+  reader.sideOf(s.getState().board, side);
+const tail = (s: CurvesStore, side: 'left' | 'right'): string | null =>
+  readTail(half(s, side), reader).id;
+/** A store whose left side has a swallow, and the right the board's own squash. */
+const swallowLeft = (): CurvesStore => {
+  const s = open();
+  s.getState().setSide('left');
+  s.getState().chooseTail('swallow');
+  return s;
+};
+
+describe('an edit of one side', () => {
+  it('changes that side only, and is one step of undo', () => {
+    const s = swallowLeft();
+    const { board } = s.getState();
+    checkBoard(board);
+    expect(differs(board)).toBe(true);
+    expect(tail(s, 'left')).toBe('swallow');
+    expect(board.length).toBe(shortboard.length);
+    // the right begins where the cut is deepest, cut off there, and ahead of its corner it is as it was
+    const [right, was] = [half(s, 'right').outline.points, shortboard.outline.points];
+    expect(right[0]).toEqual(board.outline.points[0]);
+    expect(right[1]!.at).toBeCloseTo(was[1]!.at + right[0]!.at, 10);
+    expect(right.slice(2)).toEqual(was.slice(2));
+    expect(board.notch).toBeDefined();
+    s.getState().undo();
+    expect(s.getState().board).toBe(shortboard);
+  });
+
+  it('keeps the edge of a cut while either side is cut', () => {
+    const s = open();
+    s.getState().setSide('right');
+    s.getState().chooseTail('swallow');
+    expect(tail(s, 'right')).toBe('swallow');
+    expect(s.getState().board.notch).toBeDefined();
+    s.getState().chooseTail('squash');
+    expect(s.getState().board.notch).toBeUndefined();
+  });
+
+  it('leaves a board it changes nothing on as it was', () => {
+    const s = open();
+    s.getState().setSide('right');
+    s.getState().setCorner(1, shortboard.outline.points[1]!.corner!);
+    expect(s.getState().board).toBe(shortboard);
+    expect(s.getState().past).toHaveLength(0);
+  });
+
+  it('writes nothing twice: the same edit on the other side makes them one again', () => {
+    const s = open();
+    s.getState().setSide('left');
+    s.getState().chooseRails('boxy-hard');
+    s.getState().setSide('right');
+    s.getState().chooseRails('boxy-hard');
+    const { board } = s.getState();
+    expect(board.right).toBeUndefined();
+    expect(board.edges.every((e) => !('side' in e))).toBe(true);
+  });
+});
+
+describe('half a cut beside half a tail that is not', () => {
+  it('builds, with the arc in its middle no sharper than it can be there', () => {
+    for (const name of ['Shortboard', 'Fish'])
+      for (const id of ['swallow', 'fish'] as const) {
+        const s = open(STARTERS.find((q) => q.name === name)!.board);
+        s.getState().setSide('left');
+        s.getState().chooseTail('round');
+        s.getState().setSide('right');
+        s.getState().chooseTail(id);
+        const { board } = s.getState();
+        expect(board.outline.points[0]!.corner).toBeGreaterThanOrEqual(1.5);
+        const built = buildCurves(board);
+        expect(built.ok ? '' : built.message, `${name} ${id}`).toBe('');
+      }
+  });
+});
+
+describe('an edit for both', () => {
+  it('is made while the two are the same in what it changes, and says so where they are not', () => {
+    const s = swallowLeft();
+    s.getState().setSide('both');
+    s.getState().chooseRails('boxy-hard');
+    expect(s.getState().board.right?.rail).toBeUndefined();
+    const { board } = s.getState();
+    s.getState().setCorner(1, 2);
+    expect(s.getState().board).toBe(board);
+    expect(s.getState().refusal).toMatch(/choose Left or Right/);
+  });
+
+  it('of length and width takes each side through by itself', () => {
+    const s = swallowLeft();
+    const before = s.getState().board;
+    s.getState().setLength(before.length * 1.05);
+    checkBoard(s.getState().board);
+    expect(tail(s, 'left')).toBe('swallow');
+    const widths = (): number[] =>
+      (['left', 'right'] as const).map((side) => boardWidth(half(s, side), reader));
+    const [l, r] = widths();
+    s.getState().setWidth((l! + r!) / 2 + 2);
+    const [left, right] = widths();
+    expect((left! + right!) / 2).toBeCloseTo((l! + r!) / 2 + 2, 2);
+    expect(left! / right!).toBeCloseTo(l! / r!, 3);
+    checkBoard(s.getState().board);
+  });
+});
+
+describe('making the sides one again', () => {
+  it('copies one side to the other, a part at a time', () => {
+    const s = swallowLeft();
+    s.getState().setSide('right');
+    s.getState().chooseRails('boxy-hard');
+    s.getState().copySide('outline', 'left');
+    expect(tail(s, 'right')).toBe('swallow');
+    expect(s.getState().board.right?.rail).toBeDefined();
+    s.getState().copySide('rail', 'right');
+    expect(s.getState().board.right).toBeUndefined();
+  });
+
+  it('keeps the side asked for, and a side that began at the cut reaches the tail again', () => {
+    const s = swallowLeft();
+    s.getState().makeSame('right');
+    const { board } = s.getState();
+    checkBoard(board);
+    expect(differs(board)).toBe(false);
+    expect(board.outline.points[0]!.at).toBe(0);
+    expect(readTail(board, reader).id).toBe('squash');
+    expect(board.notch).toBeUndefined();
+  });
+
+  it('puts a double concave on one side and back', () => {
+    const s = open();
+    s.getState().chooseBottom('single-double');
+    const i = s.getState().board.contours!.findIndex((c) => c.kind === 'double');
+    s.getState().setContourSide(i, 'right');
+    checkBoard(s.getState().board);
+    expect(half(s, 'left').contours!.some((c) => c.kind === 'double')).toBe(false);
+    s.getState().makeSame('right');
+    expect(s.getState().board.contours![i]).not.toHaveProperty('side');
+  });
+});

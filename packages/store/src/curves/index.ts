@@ -68,7 +68,11 @@ export { DECK_FALL, readDeck, setDeck, type DeckRead } from './deck-edits';
 export {
   finsOf,
   FIRST_SYSTEM,
+  joinFin,
+  outlineOn,
+  partnerOf,
   readFins,
+  splitFin,
   setFins,
   type FinNumber,
   type FinSystem,
@@ -106,6 +110,17 @@ export {
   type SectionCurve,
   type SectionPart,
 } from './section-edits';
+export {
+  CHANNEL_CHOICES,
+  channelPoints,
+  channelsIn,
+  channelWidths,
+  readChannels,
+  readSet,
+  type ChannelProfile,
+  type ChannelSet,
+} from './channel-edits';
+export type { ChannelPresetId } from './bottom-numbers';
 export { SAME_HEIGHT, type BoardEnd } from '../rocker-numbers';
 export { nearestRocker, ROCKER_CHOICES, usualRocker, type RockerPresetId } from './rocker-list';
 export { BOTTOM_CHOICES, type BottomPresetId } from '../bottom-choices';
@@ -131,4 +146,5 @@ export {
   type ContourPlace,
   type ContourSize,
 } from './bottom-edits';
+export { type Sided, type SidedPart } from './side-edits';
 export { RESIZE_RANGE, resizeBoard, type Resize } from './resize-edits';

@@ -3,7 +3,7 @@ import { buildCurves, type CurvesBoard } from '@openshaper/board2/core';
 import { meshClean } from '@openshaper/board2/clean';
 import { STARTERS } from '@openshaper/board2/starters';
 import type { BoardSurface } from '@openshaper/render3d/looks';
-import { contoursIn, createCurvesStore } from '@openshaper/store/curves';
+import { contoursIn, createCurvesStore, moreEdges } from '@openshaper/store/curves';
 import { describe, expect, it } from 'vitest';
 import { boardHandles, edgeLineOf, grabHandle, stringerOf } from './board-handles';
 import { READER } from './engine';
@@ -41,6 +41,21 @@ describe('the lines the handles go along', () => {
   });
 });
 
+describe('a set of channels chosen', () => {
+  it('has the dots of its card along the stringer, and none at the tail it runs off', () => {
+    const store = createCurvesStore({ name: 'Shortboard', board: starter('Shortboard') }, READER);
+    const surface = surfaceOf(store.getState().board);
+    store.getState().chooseChannels('four');
+    const { board } = store.getState();
+    const i = contoursIn(board).length - 1;
+    const dots = boardHandles(surface, board, null, 'bottom', i);
+    expect(dots.map((h) => [h.id, h.x / board.length])).toEqual([
+      ['fade', expect.closeTo(0.2, 9)],
+      ['end', expect.closeTo(0.35, 9)],
+    ]);
+  });
+});
+
 describe('a pull', () => {
   const concave = () => {
     const store = createCurvesStore({ name: 'Shortboard', board: starter('Shortboard') }, READER);
@@ -62,6 +77,35 @@ describe('a pull', () => {
     pull.move(30);
     pull.release();
     expect(contoursIn(store.getState().board)[0]!.places[0] * was.length).toBeCloseTo(30, 6);
+    store.getState().undo();
+    expect(store.getState().board).toBe(was);
+  });
+});
+
+describe('a hard line’s dots', () => {
+  it('lie on the rail’s edge of its seam, and pull its ends as one step', () => {
+    const store = createCurvesStore({ name: 'Shortboard', board: starter('Shortboard') }, READER);
+    store.getState().addEdge('deck');
+    const was = store.getState().board;
+    const surface = surfaceOf(was);
+    const dots = boardHandles(surface, was, null, 'rail', 0, 0).filter((h) =>
+      h.id.startsWith('line-'),
+    );
+    expect(dots.map((h) => h.id).sort()).toEqual([
+      'line-nose',
+      'line-nose',
+      'line-tail',
+      'line-tail',
+    ]);
+    // the deck's edge lies over the tuck's
+    const height = (line: Float32Array) => line[3 * Math.floor(line.length / 6) + 2]!;
+    expect(height(dots[0]!.line)).toBeGreaterThan(height(edgeLineOf(surface, 1)));
+
+    const pull = grabHandle(store, 'line-nose', 'rail', 0, () => {}, 0);
+    pull.move(100);
+    pull.move(120);
+    pull.release();
+    expect(moreEdges(store.getState().board)[0]!.places[3] * was.length).toBeCloseTo(120, 6);
     store.getState().undo();
     expect(store.getState().board).toBe(was);
   });

@@ -46,12 +46,14 @@ function skinOf({ same, places }: ReturnType<typeof read>): { bad: number; euler
 
 /** How far the surface is from the planes of the triangles at their middles and at their sides' middles, cm. */
 function furthest(c: CurvesSurface): number {
-  const { ring, deck, bottom } = halfNet(c, STL_DETAIL);
+  const { ring, right, deck, bottom } = halfNet(c, STL_DETAIL);
   const sc = createScratch({ maxDegree: 3, maxDerivs: 1 });
   const p = new Float64Array(3);
   let most = 0;
   for (const [net, triangles] of [
-    [ring, trianglesOf(ring, true)],
+    ...[ring, ...(right ? [right.ring] : [])].map(
+      (half) => [half, trianglesOf(half, true)] as const,
+    ),
     [deck, panelTriangles(deck, true)],
     [bottom, panelTriangles(bottom, true)],
   ] as const)

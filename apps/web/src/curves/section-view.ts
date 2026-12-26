@@ -294,9 +294,7 @@ export function drawCut(ctx: CanvasRenderingContext2D, s: CutScene): void {
 const TAPE = { half: 0.2, off: 0.1 } as const;
 
 /** A tape round the board at the cut, for the 3D view: one ring, or one round each tip of the tail. */
-export function tapeOf(
-  cut: CutView,
-):
+export function tapeOf(cut: CutView):
   | (SurfaceMark & {
       /** The way out of the board at each corner of the strip. */ faces: Float32Array;
     })

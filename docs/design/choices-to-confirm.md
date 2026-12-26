@@ -16,6 +16,11 @@ Small choices in the new editor that nobody decided yet: the ones below were mad
 - One vee serves both sides, also on a board with two different sides.
 - Where half a swallow meets half a round pin, the round half ends where the cut is deepest.
 
+## More hard lines
+
+- One added to a deck is fully hard, 6 in from the tail to 12 in from the nose. On a deck pulled to within 4 cm of an end it goes round it; under the rail only round the nose. It reads on a board as a soft bevel more than a step (about 15° where a rail is 5 cm wide on the deck).
+- With such lines the rails keep their name but are no longer "at the usual numbers"; choosing the rails again takes the lines off.
+
 ## The notch's edge
 
 - The slope into the notch can start from half a millimetre in from the cut. Where the width you ask for has no room, the slope is narrower and the drawing shows both lines. Room is short: 100 mm fits on none of the six starting boards, and the Fish takes 75.
@@ -27,7 +32,7 @@ Small choices in the new editor that nobody decided yet: the ones below were mad
 - One pair of wings sits at 14.5% of the length from the tail, two pairs at 6.5% and 14%. Each cuts the rail in by 1.5% of the board's width. Its corners are rounded to 3 mm and its step runs 5 mm along the board.
 - A bat tail's two notches are 1.2% of the length deep, halfway between the middle and the tip, with straight sides. No source gives numbers for a bat tail, so these are ours.
 - The pictures in the lists show both deeper than they are.
-- A half moon is a round scoop 3% of the length deep, a crescent one of 2.2%. "Your own cut" starts as a straight cut 2% deep, with one point on each side to pull. No source gives numbers for these either.
+- A half moon is a round scoop 3% of the length deep, a crescent one of 2.2%. "Your own cut" starts as a straight cut 2% deep with a round bottom of 2 cm, and one point on each side to pull. No source gives numbers for these either.
 - Pulled by hand, the tips of a cut stay at the end of the board. The length changes only where you type it or resize.
 
 ## Size

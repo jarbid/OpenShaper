@@ -103,7 +103,8 @@ export function templatesDxf(board: SheetBoard): string {
     polyline(cut.line, 'SECTIONS', x, y);
     const z = heights(cut.line);
     line(x, y + Math.min(...z) - 10, x, y + Math.max(...z) + 10);
-    label(x, floor - tallest - 50, cut.label);
+    // in one line it would run into the next cut's
+    cut.label.forEach((words, i) => label(x, floor - tallest - 50 - 20 * i, words));
     let out = 0;
     for (let i = 0; i < cut.line.length; i += 2) out = Math.max(out, 10 * cut.line[i]!);
     x += Math.max(out, 300) + GAP;

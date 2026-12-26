@@ -80,7 +80,6 @@ export function finsFrom(
   const odd = Math.abs(left.length - right.length);
   return {
     ...(fins.length > 0 && { set: { system: old.system, fins } }),
-    leftOut:
-      odd === 0 ? [] : [`${odd} ${odd === 1 ? 'fin' : 'fins'} with none across the stringer`],
+    leftOut: odd === 0 ? [] : [`${odd} ${odd === 1 ? 'fin' : 'fins'} with none on the other side`],
   };
 }

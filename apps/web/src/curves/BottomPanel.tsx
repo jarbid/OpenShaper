@@ -27,10 +27,11 @@ import { SpecRow } from '../components/spec-row';
 import { fmtLen, fmtVol, NO_VALUE, type LengthUnit } from '../lengths';
 import type { BoardPoint } from './board-points';
 import { BOTTOM_PICTURES } from './bottom-pictures';
+import { ChannelList, ChannelNumbers, CHANNELS_IN_LIST, ChannelShape } from './ChannelsPanel';
 import { CutPlace } from './CutPlace';
 import { READER } from './engine';
 import type { FoamLimits } from './foam-limits';
-import { Length, Share, useEditGroup } from './panel-parts';
+import { Length, PLACE_WORDS, Share, useEditGroup } from './panel-parts';
 import type { CurvesView } from './use-curves-surface';
 
 /** The widths of each kind, as a shaper reads them off the board. */
@@ -46,13 +47,6 @@ const SIZES: Readonly<Record<Contour['kind'], readonly (readonly [ContourSize, s
 const sizeOf = (c: Contour, size: ContourSize): number =>
   (c as unknown as Readonly<Record<ContourSize, number>>)[size];
 
-/** What its four places are called, tail to nose. */
-const PLACES: Readonly<Record<ContourPlace, string>> = {
-  start: 'Begins',
-  full: 'Full from',
-  fade: 'Full to',
-  end: 'Gone by',
-};
 const ADD: Readonly<Record<ContourKind, string>> = {
   concave: 'Concave',
   double: 'Double concave',
@@ -97,13 +91,17 @@ function ContourCard({
       )}
     >
       <h3 className="text-sm font-medium">{name}</h3>
-      <Length
-        name="Depth"
-        value={contourDepth(c, board.length, READER)}
-        units={units}
-        edit={edit}
-        onSet={(depth) => setContourDepth(i, depth)}
-      />
+      {c.kind === 'channels' ? (
+        <ChannelNumbers store={store} i={i} units={units} edit={edit} />
+      ) : (
+        <Length
+          name="Depth"
+          value={contourDepth(c, board.length, READER)}
+          units={units}
+          edit={edit}
+          onSet={(depth) => setContourDepth(i, depth)}
+        />
+      )}
       {/* one under the nose is nowhere near the tail */}
       {c.places[0] < 0.5 && (
         <div role="group" aria-label={`${name}, at the tail`} className="grid grid-cols-2 gap-1">
@@ -162,8 +160,9 @@ export function BottomPanel({
   const contours = contoursIn(board);
   const c = contours[contour];
   const of = chosen?.curve === 'cut' && chosen.of.part === 'bottom' ? chosen.of.line : null;
-  const places = (Object.keys(PLACES) as ContourPlace[]).filter(
-    (_, k) => c && (k < 2 ? !runsOff(c) : c.places[2] < 1),
+  const places = (Object.keys(PLACE_WORDS) as ContourPlace[]).filter(
+    // of channels, the two places toward the nose are in the card
+    (_, k) => c && (k < 2 ? !runsOff(c) : c.kind !== 'channels' && c.places[2] < 1),
   );
   return (
     <>
@@ -181,6 +180,7 @@ export function BottomPanel({
           onContour(0);
         }}
       />
+      {CHANNELS_IN_LIST && <ChannelList store={store} onContour={onContour} />}
       {contours.map((_, i) => (
         <ContourCard
           key={i}
@@ -209,8 +209,8 @@ export function BottomPanel({
               {places.map((place) => (
                 <Length
                   key={place}
-                  name={PLACES[place]}
-                  value={c.places[Object.keys(PLACES).indexOf(place)]! * length}
+                  name={PLACE_WORDS[place]}
+                  value={c.places[Object.keys(PLACE_WORDS).indexOf(place)]! * length}
                   units={units}
                   edit={edit}
                   onSet={(x) => moveContour(contour, place, x)}
@@ -225,12 +225,18 @@ export function BottomPanel({
                   onSet={(share) => setContourSize(contour, size, share)}
                 />
               ))}
-              <p className="text-xs text-muted-foreground">
-                Places are from the tail. Widths are shares of the way from the middle of the board
-                to its rails.
-              </p>
+              {c.kind === 'channels' && (
+                <ChannelShape store={store} i={contour} units={units} edit={edit} />
+              )}
+              {c.kind !== 'channels' && (
+                <p className="text-xs text-muted-foreground">
+                  Places are from the tail. Widths are shares of the way from the middle of the
+                  board to its rails.
+                </p>
+              )}
               <Button size="sm" variant="secondary" onClick={() => removeContour(contour)}>
-                Delete this {contourName(c).toLowerCase()}
+                {c.kind === 'channels' ? 'Delete the' : 'Delete this'}{' '}
+                {contourName(c).toLowerCase()}
               </Button>
             </section>
           )}

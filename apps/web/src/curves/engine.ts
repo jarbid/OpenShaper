@@ -5,9 +5,14 @@
  * the worker (`../workers/nurbs-curves.ts`). This and what imports it are loaded only with the new screen.
  */
 import { alongBoard, rangeOf, readerOf } from '@openshaper/board2/core/curve';
+import { CURVES_LIMITS } from '@openshaper/board2/clean/budget';
+import { channelsOf, outAt } from '@openshaper/board2/core/channels';
 import { contoursOf, liftOf } from '@openshaper/board2/core/heights';
+import { lineWidthOf } from '@openshaper/board2/core/line-width';
+import { planOf } from '@openshaper/board2/core/outline';
+import { sideOf } from '@openshaper/board2/core/sides';
 import { readOutline, type OutlineReader } from '@openshaper/board2/core/outline-reader';
-import type { CurvePoints, CurvesBoard, OutlineCurve } from '@openshaper/board2/core';
+import type { CurvePoints, CurvesBoard, OutlineCurve, Side } from '@openshaper/board2/core';
 import type { CurveReader, ReadCurve } from '@openshaper/store/curves';
 
 export {
@@ -40,8 +45,8 @@ const outline = (o: OutlineCurve, length: number): OutlineReader => {
   if (known?.length !== length) outlines.set(o, (known = { length, read: readOutline(o, length) }));
   return known.read;
 };
-export const outlineOf = (board: CurvesBoard): OutlineReader =>
-  outline(board.outline, board.length);
+export const outlineOf = (board: CurvesBoard, side: Side = 'left'): OutlineReader =>
+  outline((side === 'right' && board.right?.outline) || board.outline, board.length);
 
 /** What a board's contours add to its bottom, cm: `x` cm from the tail, at the share `g` of the line width from the stringer. */
 export function readContours(board: CurvesBoard): (x: number, g: number) => number {
@@ -49,6 +54,19 @@ export function readContours(board: CurvesBoard): (x: number, g: number) => numb
   const out = new Float64Array(3);
   return (x, g) => (read(x, g, out), out[0]!);
 }
+
+/** The width that the lines of the bottom are shares of: read by the edits and the drawing, once for an outline each. */
+const widths = new WeakMap<OutlineCurve, { length: number; at: (x: number) => number }>();
+const lineWidth = (of: OutlineCurve, length: number): ((x: number) => number) => {
+  let kept = widths.get(of);
+  if (kept?.length !== length) {
+    const read = lineWidthOf(planOf(of, length).rails);
+    const out = new Float64Array(3);
+    kept = { length, at: (x) => (read(x, out), out[0]!) };
+    widths.set(of, kept);
+  }
+  return kept.at;
+};
 
 /** What the store's edits ask of the engine. */
 export const READER: CurveReader = {
@@ -59,6 +77,15 @@ export const READER: CurveReader = {
   },
   lift: liftOf,
   outline,
+  width: (of, length) => lineWidth(of, length),
+  outAt,
+  channelLimits: CURVES_LIMITS.channels,
+  channels: (set, of, length) =>
+    channelsOf(
+      { contours: [set], length },
+      (x, out) => ((out[0] = lineWidth(of, length)(x)), out),
+    )!,
+  sideOf,
 };
 
 /** The lowest height of a stored curve, wherever along the board it is. */

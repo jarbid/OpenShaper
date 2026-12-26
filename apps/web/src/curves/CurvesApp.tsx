@@ -14,7 +14,13 @@ import { surfaceStatus } from '@openshaper/render3d/looks';
 import type { BoardSide, SurfaceViewHandle } from '@openshaper/render3d/surface-view';
 import type { CurvesBoard } from '@openshaper/board2/core';
 import type { OutlineSpot } from '@openshaper/board2/core/outline-reader';
-import { contourAt, contoursIn, type CurvesStore, type RailNumber } from '@openshaper/store/curves';
+import {
+  contourAt,
+  contoursIn,
+  moreEdges,
+  type CurvesStore,
+  type RailNumber,
+} from '@openshaper/store/curves';
 import { Button, cn, Panel, PanelBody } from '@openshaper/ui';
 import { FlipHorizontal2, Redo2, TriangleAlert, Undo2 } from 'lucide-react';
 import {
@@ -62,6 +68,7 @@ import {
 } from './board-points';
 import { boardHandles, grabHandle } from './board-handles';
 import { createDesk } from './board-desk';
+import { ConversionPanel } from './ConversionPanel';
 import { PictureFine, PicturePanel } from './PicturePanel';
 import { createPictures } from './picture-store';
 import { Traced } from './Traced';
@@ -126,6 +133,7 @@ const Board = memo(function Board({
   onFinPick,
   part,
   contour,
+  line,
   onCut,
 }: {
   store: CurvesStore;
@@ -144,6 +152,7 @@ const Board = memo(function Board({
   /** The step's part of the cut board, whose handles the board has; null where it has none, as on a phone. */
   part: CutPart | null;
   contour: number;
+  line: number;
   onCut: (at: number) => void;
 }) {
   const scene = useRef<SurfaceViewHandle>(null);
@@ -160,15 +169,18 @@ const Board = memo(function Board({
   }, [store, name]);
   const mark = useMemo(() => view.cut && tapeOf(view.cut), [view.cut]);
   const editing = useStore(store, (s) => s.editing);
-  const board = useStore(store, (s) => s.board);
+  // only a step that has handles hears of every move of a drag
+  const board = useStore(store, (s) => (part ? s.board : null));
   const handles = useMemo(
     () =>
-      part && view.surface ? boardHandles(view.surface, board, view.cut, part, contour) : undefined,
-    [view.surface, view.cut, board, part, contour],
+      part && board && view.surface
+        ? boardHandles(view.surface, board, view.cut, part, contour, line)
+        : undefined,
+    [view.surface, view.cut, board, part, contour, line],
   );
   const grab = useCallback(
-    (id: string) => grabHandle(store, id, part!, contour, onCut),
-    [store, part, contour, onCut],
+    (id: string) => grabHandle(store, id, part!, contour, onCut, line),
+    [store, part, contour, onCut, line],
   );
   useEffect(() => {
     if (side) scene.current?.show(side);
@@ -218,7 +230,7 @@ const Board = memo(function Board({
         other={ghost?.numbers ?? null}
       />
       {analysis === 'patches' ? (
-        <PatchKey zones={ONE_RAIL} />
+        <PatchKey zones={ONE_RAIL} shares />
       ) : (
         <AnalysisLegend status={surfaceStatus(analysis, view.surface)} units={units} />
       )}
@@ -432,6 +444,10 @@ export function CurvesApp({ spawn = spawnCurvesWorker }: CurvesAppProps) {
   const [picked, setContour] = useState(0);
   const contours = useStore(store, (s) => contoursIn(s.board).length);
   const contour = Math.max(0, Math.min(picked, contours - 1));
+  // the hard line that is worked on, likewise
+  const [pickedLine, setLine] = useState(0);
+  const lines = useStore(store, (s) => moreEdges(s.board).length);
+  const line = Math.max(0, Math.min(pickedLine, lines - 1));
   // the bottom's own shape is under Fine tune, and is taken hold of only while that is open
   const [fine, setFine] = useState(false);
   const held = part !== 'bottom' || fine;
@@ -447,6 +463,8 @@ export function CurvesApp({ spawn = spawnCurvesWorker }: CurvesAppProps) {
   }, []);
   // a board that came by a link is only looked at, until it is kept
   const visiting = useSyncExternalStore(desk.subscribe, () => desk.view().visiting);
+  // what opening an older board did to it takes the place of the step's tools until that has been read
+  const conversion = useSyncExternalStore(desk.subscribe, () => desk.view().report);
   const viewOnly = useViewOnlyLayout() || visiting;
   const fileCommands = useRef<() => Command[]>(null);
   const exportCommands = useRef<() => Command[]>(null);
@@ -588,6 +606,7 @@ export function CurvesApp({ spawn = spawnCurvesWorker }: CurvesAppProps) {
   const opened = useCallback(() => {
     setPick(null);
     setContour(0);
+    setLine(0);
     setCutAt(step === 'bottom' ? cutOn(store.getState().board, 0, MIDDLE) : MIDDLE);
   }, [store, step]);
 
@@ -712,6 +731,7 @@ export function CurvesApp({ spawn = spawnCurvesWorker }: CurvesAppProps) {
                 part={part}
                 held={held}
                 contour={contour}
+                line={line}
                 cut={cut}
                 at={cutAt}
                 chosen={chosen}
@@ -903,6 +923,7 @@ export function CurvesApp({ spawn = spawnCurvesWorker }: CurvesAppProps) {
                   onFinPick={finTapped}
                   part={viewOnly ? null : part}
                   contour={contour}
+                  line={line}
                   onCut={setCutAt}
                 />
               </PanelBody>
@@ -910,7 +931,19 @@ export function CurvesApp({ spawn = spawnCurvesWorker }: CurvesAppProps) {
           }
           bottom={drawing}
         />
-        {!viewOnly && (
+        {conversion && (
+          <ConversionPanel
+            report={conversion}
+            board={asOpened}
+            units={units}
+            onKeep={desk.keepConverted}
+            onClose={() => {
+              desk.closeConverted();
+              opened();
+            }}
+          />
+        )}
+        {!viewOnly && !conversion && (
           <aside aria-label="Board panels" className="flex min-h-0 w-72 shrink-0 flex-col">
             <ToolPanel title={EDITORS[step].title}>
               {step === 'deck' ? (
@@ -959,6 +992,8 @@ export function CurvesApp({ spawn = spawnCurvesWorker }: CurvesAppProps) {
                     units={units}
                     at={cutAt}
                     onCut={setCutAt}
+                    line={line}
+                    onLine={setLine}
                     drawn={drawn}
                     onDraw={drawNumber}
                     onFine={setFine}
@@ -967,8 +1002,8 @@ export function CurvesApp({ spawn = spawnCurvesWorker }: CurvesAppProps) {
                   <p className="text-xs text-muted-foreground">
                     The drawing is the rail at the orange line. Pull the top point for where it
                     begins on the deck, the outer one for its widest point, the lower one for the
-                    tuck. The heavy line on the small outline is the hard edge: pull its two handles
-                    to fade it sooner or later.
+                    tuck. The heavy line from the tail on the small outline is its hard edge: pull
+                    the two handles to fade it sooner or later.
                   </p>
                 </>
               ) : step === 'fins' ? (

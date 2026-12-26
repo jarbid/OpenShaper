@@ -48,6 +48,7 @@ export const SectionView = memo(function SectionView({
   part,
   held = true,
   contour,
+  line,
   cut,
   at,
   chosen,
@@ -63,6 +64,8 @@ export const SectionView = memo(function SectionView({
   held?: boolean;
   /** The chosen contour of the bottom, by its number in the board's list. */
   contour?: number;
+  /** The chosen one of the more hard lines, by its number among them. */
+  line?: number;
   /** The last cut the engine made, or null before the first. */
   cut: CutView | null;
   /** Where the board is to be cut, 0 to 1. */
@@ -90,6 +93,7 @@ export const SectionView = memo(function SectionView({
         editable={editable}
         part={part}
         {...(contour !== undefined && { contour })}
+        {...(line !== undefined && { line })}
         at={at}
         height={height}
         most={PLAN * width}
