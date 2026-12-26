@@ -2,7 +2,8 @@
 /**
  * The board in level lines, as on a map: a line at every step of height, every so many of them stronger. Each side is
  * measured from its own centre line, at the same place along the board: the deck from the deck's on the stringer, the
- * bottom from the bottom's. Where the surface stands steep, on the rails, there are none. The lines are a few screen pixels wide at any zoom, and where they would crowd they fade out.
+ * bottom from the bottom's. Where the surface stands steep, on the rails, there are none. The lines are a few screen
+ * pixels wide at any zoom, and where they would crowd they fade out.
  */
 import { useThree } from '@react-three/fiber';
 import { useEffect, useMemo } from 'react';
