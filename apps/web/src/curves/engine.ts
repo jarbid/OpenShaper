@@ -10,6 +10,7 @@ import { channelsOf, outAt } from '@openshaper/board2/core/channels';
 import { contoursOf, liftOf } from '@openshaper/board2/core/heights';
 import { lineWidthOf } from '@openshaper/board2/core/line-width';
 import { planOf } from '@openshaper/board2/core/outline';
+import { sideOf } from '@openshaper/board2/core/sides';
 import { readOutline, type OutlineReader } from '@openshaper/board2/core/outline-reader';
 import type { CurvePoints, CurvesBoard, OutlineCurve, Side } from '@openshaper/board2/core';
 import type { CurveReader, ReadCurve } from '@openshaper/store/curves';
@@ -84,6 +85,7 @@ export const READER: CurveReader = {
       { contours: [set], length },
       (x, out) => ((out[0] = lineWidth(of, length)(x)), out),
     )!,
+  sideOf,
 };
 
 /** The lowest height of a stored curve, wherever along the board it is. */

@@ -7,6 +7,7 @@ import { channelsOf, outAt } from '@openshaper/board2/core/channels';
 import { lineWidthOf } from '@openshaper/board2/core/line-width';
 import { planOf } from '@openshaper/board2/core/outline';
 import { readOutline } from '@openshaper/board2/core/outline-reader';
+import { sideOf } from '@openshaper/board2/core/sides';
 import type { CurveReader } from '../edits';
 
 export const reader: CurveReader = {
@@ -21,6 +22,7 @@ export const reader: CurveReader = {
   },
   lift: liftOf,
   outline: readOutline,
+  sideOf,
   outAt,
   channelLimits: CURVES_LIMITS.channels,
   channels: (set, outline, length) =>
