@@ -1,19 +1,20 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { curveDomain, curvePoint, isoCurve, type NurbsCurve } from '@openshaper/geom';
 import { describe, expect, it } from 'vitest';
-import { buildCurves } from '../core/build';
 import { alongBoard, readerOf } from '../core/curve';
 import { liftOf } from '../core/heights';
+import { box, halfSwallow, plank, plankAtSlant } from '../core/test-support/boards';
 import { STARTERS } from '../starters';
 import { CURVES_BUDGET, DRAWING } from './budget';
 import { drawBoard, heightAt } from './drawing';
 import { measureClean } from './measure';
+import { stringerOf } from './numbers';
 import { traceClean } from './section';
+import { built } from './test-support/boards';
 
 const boards = STARTERS.map(({ name, board }) => {
-  const built = buildCurves(board);
-  if (!built.ok) throw new Error(`${name}: ${built.message}`);
-  return { name, board, c: built.value, drawing: drawBoard(built.value) };
+  const c = built(board);
+  return { name, board, c, drawing: drawBoard(c) };
 });
 
 /** How far (p, q) is from a polyline `[a, b, …]`. */
@@ -142,7 +143,7 @@ describe.each(boards)('the drawing of the $name', ({ board, c, drawing }) => {
 it('has a concave in the stringer’s line and in the cuts', () => {
   const depth = 0.4;
   const { board } = boards[0]!;
-  const built = buildCurves({
+  const c = built({
     ...board,
     contours: [
       {
@@ -154,8 +155,7 @@ it('has a concave in the stringer’s line and in the cuts', () => {
       },
     ],
   });
-  if (!built.ok) throw new Error(built.message);
-  const { bottom, cuts } = drawBoard(built.value);
+  const { bottom, cuts } = drawBoard(c);
   const read = readerOf(alongBoard(board.rocker, board.length));
   const z = new Float64Array(3);
   const at = cuts.filter((q) => q.x > 10 && q.x < 0.55 * board.length);
@@ -186,4 +186,79 @@ it('cuts one tip of the tail behind a notch, all round and on the surface', () =
     for (let i = 0; i < fine.length; i += 2)
       expect(off(line, fine[i]!, fine[i + 1]!)).toBeLessThan(DRAWING.chord + DRAWING.chord / 40);
   }
+});
+
+describe('the drawing of a board whose sides differ', () => {
+  /** What a half outline holds with the stringer, and how long it is. */
+  const held = (line: readonly number[]): readonly [area: number, length: number] => {
+    let [twice, round] = [0, 0];
+    for (let i = 2; i < line.length; i += 2) {
+      const [dx, dy] = [line[i]! - line[i - 2]!, line[i + 1]! - line[i - 1]!];
+      twice += dx * (line[i + 1]! + line[i - 1]!);
+      round += Math.hypot(dx, dy);
+    }
+    return [twice / 2, round];
+  };
+
+  it('has both outlines, both halves of each cut, and the widest place of the two together', () => {
+    const board = { ...plank({ outline: box(24, 14) }), right: { outline: box(17, 9) } };
+    const { outline, right, widest } = drawBoard(built(board));
+    const out = (line: readonly number[]) => Math.max(...line.filter((_, i) => i % 2 === 1));
+    expect([out(outline), out(right!)]).toEqual([expect.closeTo(24, 3), expect.closeTo(17, 3)]);
+    expect(widest.y).toBeCloseTo(20.5, 3);
+    const c = built(halfSwallow);
+    const drawing = drawBoard(c, 2);
+    const [left, own] = [drawing.outline, drawing.right!].map(held);
+    expect(Math.abs(left![0] + own![0] - measureClean(c).planArea)).toBeLessThan(
+      DRAWING.chord * (left![1] + own![1]),
+    );
+    expect(drawing.missed).toEqual([]);
+    // the right half begins 3.8 cm from the tail, where the cut in the left one is deepest
+    expect(drawing.cuts.filter((q) => q.tip).map((q) => q.x)).toEqual([2]);
+    for (const { x, line, right: other, tip } of drawing.cuts) {
+      expect(other!.length === 0).toBe(tip);
+      if (!tip) expect([line[0], line.at(-2), other![0], other!.at(-2)]).toEqual([0, 0, 0, 0]);
+      for (const [half, side] of [
+        [line, false],
+        [other!, true],
+      ] as const) {
+        const fine = traceClean(c, x, DRAWING.chord / 40, side);
+        for (let i = 0; i < fine.length; i += 2)
+          expect(off(half, fine[i]!, fine[i + 1]!)).toBeLessThan(1.1 * DRAWING.chord);
+      }
+    }
+  });
+
+  it('runs along the stringer round an end at a slant as round a straight one, seen at an angle', () => {
+    const [slanted, straight] = [plankAtSlant(0, 6, 12), plankAtSlant(0, 0, 0)].map((board) =>
+      drawBoard(built(board)),
+    );
+    const turned = Math.cos(Math.atan(6 / 24));
+    for (const which of ['deck', 'bottom'] as const) {
+      const line = slanted![which];
+      expect(line[0]).toBeCloseTo(6, 6);
+      for (let i = 0; line[i]! < 25; i += 2)
+        expect(off(straight![which], (line[i]! - 6) * turned, line[i + 1]!)).toBeLessThan(
+          DRAWING.chord + 2 * CURVES_BUDGET.ring,
+        );
+    }
+  });
+
+  it('runs along the stored deck and rocker on the stringer', () => {
+    const c = built(halfSwallow);
+    const drawing = drawBoard(c);
+    for (const which of ['deck', 'bottom'] as const) {
+      const { [which === 'deck' ? 'deck' : 'rocker']: stored, length } = halfSwallow;
+      const read = readerOf(alongBoard(stored, length));
+      const z = new Float64Array(3);
+      const { from, to } = stringerOf(c.parts[which]);
+      for (let i = 0; i <= 40; i++) {
+        const x = from + ((to - from) * i) / 40;
+        read(x, z);
+        expect(Math.abs(heightAt(drawing[which], x) - z[0]!)).toBeLessThan(
+          DRAWING.chord + CURVES_BUDGET.panel,
+        );
+      }
+    }
+  });
 });
