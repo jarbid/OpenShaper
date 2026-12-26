@@ -621,6 +621,7 @@ function BoardMesh({
           analysis === 'ghost-deviation' ||
           analysis === 'nurbs-deviation' ||
           analysis === 'patches' ||
+          analysis === 'levels' ||
           analysis === 'none'
         ? null
         : analysis;

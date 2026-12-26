@@ -14,7 +14,13 @@ import { surfaceStatus } from '@openshaper/render3d/looks';
 import type { BoardSide, SurfaceViewHandle } from '@openshaper/render3d/surface-view';
 import type { CurvesBoard } from '@openshaper/board2/core';
 import type { OutlineSpot } from '@openshaper/board2/core/outline-reader';
-import { contourAt, contoursIn, type CurvesStore, type RailNumber } from '@openshaper/store/curves';
+import {
+  contourAt,
+  contoursIn,
+  moreEdges,
+  type CurvesStore,
+  type RailNumber,
+} from '@openshaper/store/curves';
 import { Button, cn, Panel, PanelBody } from '@openshaper/ui';
 import { FlipHorizontal2, Redo2, TriangleAlert, Undo2 } from 'lucide-react';
 import {
@@ -41,7 +47,7 @@ import {
   NO_VALUE,
   type LengthUnit,
 } from '../lengths';
-import { LOOK_GROUPS, type LookAvailability } from '../look';
+import { LEVELS_LOOK, LOOK_GROUPS, type LookAvailability } from '../look';
 import { BOARD_COLOR, type LookSettings } from '../look-settings';
 import { LookMenu } from '../LookMenu';
 import { PatchKey } from '../PatchKey';
@@ -104,7 +110,13 @@ import { COMPARE_WITH, useCompare, useGhost, type Compare, type Ghost } from './
 const SurfaceView = lazy(() => import('@openshaper/render3d/surface-view'));
 
 /** Every look this surface has; there is no other board here to measure it against. */
-const LOOKS = LOOK_GROUPS.map((g) => ({ ...g, looks: g.looks.filter((l) => l.needs !== 'ghost') }));
+const LOOKS = LOOK_GROUPS.map((g) => ({
+  ...g,
+  looks: [
+    ...g.looks.filter((l) => l.needs !== 'ghost'),
+    ...(g.id === LEVELS_LOOK.group ? [LEVELS_LOOK] : []),
+  ],
+}));
 const ALL: LookAvailability = { exact: null, ghost: null, patches: true };
 /** The looks that paint by the surface's own curvature. */
 const BY_CURVATURE: ReadonlySet<LookSettings['analysis']> = new Set<ExactAnalysisMode>([
@@ -128,6 +140,7 @@ const Board = memo(function Board({
   onFinPick,
   part,
   contour,
+  line,
   onCut,
 }: {
   store: CurvesStore;
@@ -146,6 +159,7 @@ const Board = memo(function Board({
   /** The step's part of the cut board, whose handles the board has; null where it has none, as on a phone. */
   part: CutPart | null;
   contour: number;
+  line: number;
   onCut: (at: number) => void;
 }) {
   const scene = useRef<SurfaceViewHandle>(null);
@@ -167,13 +181,13 @@ const Board = memo(function Board({
   const handles = useMemo(
     () =>
       part && board && view.surface
-        ? boardHandles(view.surface, board, view.cut, part, contour)
+        ? boardHandles(view.surface, board, view.cut, part, contour, line)
         : undefined,
-    [view.surface, view.cut, board, part, contour],
+    [view.surface, view.cut, board, part, contour, line],
   );
   const grab = useCallback(
-    (id: string) => grabHandle(store, id, part!, contour, onCut),
-    [store, part, contour, onCut],
+    (id: string) => grabHandle(store, id, part!, contour, onCut, line),
+    [store, part, contour, onCut, line],
   );
   useEffect(() => {
     if (side) scene.current?.show(side);
@@ -189,6 +203,7 @@ const Board = memo(function Board({
           material={settings.material}
           color={settings.color}
           analysis={analysis}
+          levels={levelsIn(units)}
           onPatchPick={onPick}
           mark={mark}
           fins={view.fins?.bodies ?? null}
@@ -224,12 +239,23 @@ const Board = memo(function Board({
       />
       {analysis === 'patches' ? (
         <PatchKey zones={ONE_RAIL} shares />
+      ) : analysis === 'levels' ? (
+        <p className="pointer-events-none absolute bottom-2 left-2 rounded-md border border-border bg-card/90 px-2 py-1 text-xs">
+          {levelsKey(units)}
+        </p>
       ) : (
         <AnalysisLegend status={surfaceStatus(analysis, view.surface)} units={units} />
       )}
     </div>
   );
 });
+
+/** The level lines' step, and every how many is stronger: a millimetre and five, or a 32nd of an inch and four. */
+const inInches = (units: LengthUnit): boolean => units.key === 'in' || units.key === 'ftin';
+const levelsIn = (units: LengthUnit) =>
+  inInches(units) ? { step: 2.54 / 32, every: 4 } : { step: 0.1, every: 5 };
+const levelsKey = (units: LengthUnit): string =>
+  `${inInches(units) ? 'A line every 1/32″ of height, a stronger one every 1/8″' : 'A line every 1 mm of height, a stronger one every 5 mm'}, from the centre line.`;
 
 /** The steps here: the older editor's, but that the tail is part of the outline. */
 const HERE = STEPS.filter((s) => s.id !== 'tail').map((s) =>
@@ -437,6 +463,10 @@ export function CurvesApp({ spawn = spawnCurvesWorker }: CurvesAppProps) {
   const [picked, setContour] = useState(0);
   const contours = useStore(store, (s) => contoursIn(s.board).length);
   const contour = Math.max(0, Math.min(picked, contours - 1));
+  // the hard line that is worked on, likewise
+  const [pickedLine, setLine] = useState(0);
+  const lines = useStore(store, (s) => moreEdges(s.board).length);
+  const line = Math.max(0, Math.min(pickedLine, lines - 1));
   // the bottom's own shape is under Fine tune, and is taken hold of only while that is open
   const [fine, setFine] = useState(false);
   const held = part !== 'bottom' || fine;
@@ -479,6 +509,7 @@ export function CurvesApp({ spawn = spawnCurvesWorker }: CurvesAppProps) {
     limits,
     spawn,
     along && step === 'outline',
+    settings.analysis === 'levels',
   );
   const { cut, slope } = view;
   const compare = useCompare();
@@ -600,6 +631,7 @@ export function CurvesApp({ spawn = spawnCurvesWorker }: CurvesAppProps) {
   const opened = useCallback(() => {
     setPick(null);
     setContour(0);
+    setLine(0);
     setCutAt(step === 'bottom' ? cutOn(store.getState().board, 0, MIDDLE) : MIDDLE);
   }, [store, step]);
 
@@ -724,6 +756,7 @@ export function CurvesApp({ spawn = spawnCurvesWorker }: CurvesAppProps) {
                 part={part}
                 held={held}
                 contour={contour}
+                line={line}
                 cut={cut}
                 at={cutAt}
                 chosen={chosen}
@@ -915,6 +948,7 @@ export function CurvesApp({ spawn = spawnCurvesWorker }: CurvesAppProps) {
                   onFinPick={finTapped}
                   part={viewOnly ? null : part}
                   contour={contour}
+                  line={line}
                   onCut={setCutAt}
                 />
               </PanelBody>
@@ -983,6 +1017,8 @@ export function CurvesApp({ spawn = spawnCurvesWorker }: CurvesAppProps) {
                     units={units}
                     at={cutAt}
                     onCut={setCutAt}
+                    line={line}
+                    onLine={setLine}
                     drawn={drawn}
                     onDraw={drawNumber}
                     onFine={setFine}
@@ -991,8 +1027,8 @@ export function CurvesApp({ spawn = spawnCurvesWorker }: CurvesAppProps) {
                   <p className="text-xs text-muted-foreground">
                     The drawing is the rail at the orange line. Pull the top point for where it
                     begins on the deck, the outer one for its widest point, the lower one for the
-                    tuck. The heavy line on the small outline is the hard edge: pull its two handles
-                    to fade it sooner or later.
+                    tuck. The heavy line from the tail on the small outline is its hard edge: pull
+                    the two handles to fade it sooner or later.
                   </p>
                 </>
               ) : step === 'fins' ? (

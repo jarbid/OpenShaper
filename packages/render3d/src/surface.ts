@@ -16,6 +16,8 @@ export interface BoardSurface {
   /** The part of the board each vertex belongs to (`PATCH` of `patches.ts`). */
   readonly patch: Uint8Array;
   readonly seams: PatchSeams | null;
+  /** How high each vertex is over the centre line of its side at its place along the board, cm: for level lines. */
+  readonly heights?: Float32Array;
   /** What the view turns the board about. One for as long as a board is edited, so only what is dragged moves. */
   readonly centre: readonly [number, number, number];
 }

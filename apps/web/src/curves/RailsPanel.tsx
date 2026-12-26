@@ -23,6 +23,7 @@ import { fmtLen, fmtVol, NO_VALUE, type LengthUnit } from '../lengths';
 import type { BoardPoint } from './board-points';
 import { CutPlace } from './CutPlace';
 import { READER } from './engine';
+import { MoreEdges } from './MoreEdges';
 import { Length, Named, Share, shareStep, Slider, useEditGroup } from './panel-parts';
 import { isWidth } from './rail-curve-view';
 import { RAIL_PICTURES } from './section-pictures';
@@ -172,6 +173,8 @@ export function RailsPanel({
   units,
   at,
   onCut,
+  line,
+  onLine,
   drawn,
   onDraw,
   onFine,
@@ -184,6 +187,9 @@ export function RailsPanel({
   /** Where the board is cut, 0 to 1. */
   at: number;
   onCut: (at: number) => void;
+  /** The chosen one of the more hard lines, by its number among them. */
+  line: number;
+  onLine: (i: number) => void;
   /** The number that is drawn from tail to nose, or null. */
   drawn: RailNumber | null;
   onDraw: (name: RailNumber | null) => void;
@@ -319,6 +325,14 @@ export function RailsPanel({
             60/40 has 60% of the rail over its widest point and 40% under it. The rail begins on the
             deck, and the tuck under the board, this far in from the edge.
           </p>
+          <MoreEdges
+            store={store}
+            cut={view.cut}
+            line={line}
+            units={units}
+            edit={edit}
+            onLine={onLine}
+          />
         </div>
       </FineTune>
     </>

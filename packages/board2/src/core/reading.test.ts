@@ -11,7 +11,7 @@ import type { CurvesSurface } from './build';
 import { alongBoard, readerOf } from './curve';
 import { readOutline } from './outline-reader';
 import { lineWidthAt, notchSlope, railAt } from './reading';
-import { swallow } from './test-support/boards';
+import { halfSwallow, shortboard, swallow } from './test-support/boards';
 import { edgeAngles } from './test-support/read';
 import type { CurvePoints, CurvesBoard } from './types';
 
@@ -29,6 +29,10 @@ const valueAt = ({ board: b }: CurvesSurface, points: CurvePoints, x: number): n
   readerOf(alongBoard(points, b.length))(x, d);
   return d[0]!;
 };
+const all = (value: number): CurvePoints => [
+  [0, value],
+  [1, value],
+];
 const pointsOf = (line: readonly number[]): (readonly [number, number])[] =>
   Array.from({ length: line.length / 2 }, (_, i) => [line[2 * i]!, line[2 * i + 1]!] as const);
 
@@ -102,6 +106,19 @@ describe('what is read where a board is cut', () => {
       expect(there).toBeLessThanOrEqual(stored);
       expect(there).toBeGreaterThan(0.95 * stored);
     }
+  });
+
+  it('is each side’s own where they differ', () => {
+    const rail = { ...shortboard.rail, band: all(3), tuck: all(1.2) };
+    const uneven = built({ ...shortboard, right: { rail } });
+    const s = 0.5;
+    const [left, right] = [railAt(uneven, s), railAt(uneven, s, true)];
+    const { x } = uneven.shape.section(s);
+    for (const of of ['band', 'tuck'] as const) {
+      expect(left[of] / valueAt(uneven, shortboard.rail[of], x)).toBeCloseTo(1, 1);
+      expect(right[of] / rail[of][0]![1]).toBeCloseTo(1, 1);
+    }
+    expect(railAt(c, s, true)).toEqual(railAt(c, s));
   });
 
   it('is the angle of the hard edge, and none where there is none', () => {
@@ -199,6 +216,28 @@ describe('the slope down into a notch, from above', () => {
     expect(deepest).toBeLessThan(reach[1]);
     expect(line.at(-2)! - holds.middle.x).toBeCloseTo(deepest, 9);
     expect(asked.at(-2)! - holds.middle.x).toBeCloseTo(30, 9);
+  });
+
+  it('is that of the side which is cut where the two differ, and is followed there too', () => {
+    const notch = { reach: [1, 1.5], hardness: 0.41, line: 0, upright: 0.15 } as const;
+    const { outline, right, ...half } = halfSwallow;
+    const pair = [
+      { ...half, outline, right, notch },
+      { ...half, outline: right.outline, right: { outline }, notch },
+    ].map(built);
+    const [cut, turned] = [notchSlope(pair[0]!)!, notchSlope(pair[1]!, true)!];
+    expect([notchSlope(pair[0]!, true), notchSlope(pair[1]!)]).toEqual([null, null]);
+    pointsOf(cut.line).forEach((p, i) => {
+      const q = pointsOf(turned.line)[i]!;
+      expect(Math.hypot(p[0] - q[0], p[1] - q[1])).toBeLessThan(1e-9);
+    });
+    // on the stringer the slope starts where the mean of the cut's own width and the round side's rail has it
+    const { x, from, per } = cut.holds.middle;
+    const band = valueAt(pair[0]!, half.rail.band, x);
+    expect(per).toBeCloseTo(0.5, 9);
+    expect(from + per * 1.5).toBeCloseTo((1.5 + band) / 2, 9);
+    expect(cut.deepest / (from + per * 1.5)).toBeGreaterThan(0.9);
+    expect(cut.deepest).toBeLessThan(from + per * 1.5);
   });
 
   it('is none where the rail runs on round the cut', () => {

@@ -13,9 +13,10 @@ import {
   type NurbsCurve,
 } from '@openshaper/geom';
 import { DRAWING } from './budget';
-import type { BoardSurface } from './finish';
-import { traceClean } from './section';
+import type { BoardSurface, HalfOfRing, RingAndPanels } from './finish';
+import { middleOf, rimOf, widthsOf } from './numbers';
 import { placesOn } from './places';
+import { traceClean } from './section';
 
 const INCH = 2.54;
 /** The places a shaper usually reads, in from the tail and from the nose, inches. */
@@ -35,6 +36,8 @@ export interface DrawnCut {
    * is the loop round one tip of the tail.
    */
   readonly line: readonly number[];
+  /** The right half where the sides differ, y outward too. Where only one side reaches there the other's is empty. */
+  readonly right?: readonly number[];
   /** The cut is behind a notch: it goes round one tip and does not reach the stringer. */
   readonly tip: boolean;
 }
@@ -42,6 +45,8 @@ export interface DrawnCut {
 export interface BoardDrawing {
   /** The half outline from above, `[x, y, …]` cm: from the tail's end on the stringer, round, to the nose's. */
   readonly outline: readonly number[];
+  /** The right side's, where it differs, y outward too. */
+  readonly right?: readonly number[];
   /** The stringer from the side, `[x, z, …]` cm, tail to nose: the deck's line and the bottom's. */
   readonly deck: readonly number[];
   readonly bottom: readonly number[];
@@ -50,12 +55,17 @@ export interface BoardDrawing {
    * the ends, where it goes straight up to the deck's line.
    */
   readonly rocker: readonly number[];
-  /** The widest place of the outline. */
+  /** The widest place, and half the width there. */
   readonly widest: { readonly x: number; readonly y: number };
   readonly cuts: readonly DrawnCut[];
   /** Places that have no cut: the board is in more than one piece across there. */
   readonly missed: readonly { readonly x: number; readonly name: string }[];
 }
+
+/** Where the pieces of a basis meet. */
+const knotsOf = (basis: { readonly knots: ArrayLike<number> }): number[] => [
+  ...new Set(Array.from(basis.knots)),
+];
 
 /** A curve's points and the parameter of each, `[x, y, z]` a point. */
 interface Line {
@@ -80,22 +90,29 @@ function follow(curve: NurbsCurve, from: number, to: number, chord: number, out:
 }
 
 /**
- * A height over x as straight lines within `chord` of it, `[x, z, …]` from `a` to `b`: halved until it is near at the
- * quarters and the middle. A cubic is off by a tenth more than that at most.
+ * What `point` draws from the side through `places`, one after the other, as straight lines within `chord` of it,
+ * `[x, z, …]`: halved until it is near at the quarters and the middle. A cubic is off by a tenth more than that at most.
  */
-function lineOf(height: (x: number) => number, a: number, b: number, chord: number): number[] {
-  const out = [a, height(a)];
-  const go = (from: number, to: number, halve: boolean): void => {
-    const [z, rise] = [height(from), height(to) - height(from)];
-    const off = (t: number) => Math.abs(height(from + t * (to - from)) - z - t * rise);
-    if (halve || Math.max(off(0.25), off(0.5), off(0.75)) > chord / 2) {
+function lineOf(
+  point: (t: number) => readonly [x: number, y: number, z: number],
+  places: readonly number[],
+  chord: number,
+): number[] {
+  const [x0, , z0] = point(places[0]!);
+  const out = [x0, z0];
+  const go = (from: number, to: number): void => {
+    const [[x, , z], [nextX, , nextZ]] = [point(from), point(to)];
+    const off = (t: number): number => {
+      const p = point(from + t * (to - from));
+      return Math.hypot(p[0] - x - t * (nextX - x), p[2] - z - t * (nextZ - z));
+    };
+    if (Math.max(off(0.25), off(0.5), off(0.75)) > chord / 2) {
       const middle = (from + to) / 2;
-      go(from, middle, false);
-      go(middle, to, false);
-    } else out.push(to, height(to));
+      go(from, middle);
+      go(middle, to);
+    } else out.push(nextX, nextZ);
   };
-  // halved once whatever it reads, so that no line of points decides alone
-  go(a, b, true);
+  places.slice(1).forEach((to, i) => go(places[i]!, to));
   return out;
 }
 
@@ -164,45 +181,67 @@ export function placesOf(length: number, widest: number, every: number | undefin
   return places;
 }
 
+/** The stringer from the side: round the tail's end from the widest line, along a panel, round the nose's end. */
+function sideLine({ ring, right, ...panels }: RingAndPanels, which: 'deck' | 'bottom'): number[] {
+  const panel = panels[which];
+  const edge = which === 'deck' ? 1 : 3;
+  if (right) {
+    const rows = knotsOf(ring.band.v).filter((v) => (v - 2) * (v - edge) <= 0);
+    const inward = which === 'deck' ? rows.reverse() : rows;
+    return [
+      ...lineOf(rimOf(ring, right, 1), inward, DRAWING.chord),
+      ...lineOf(middleOf(panel).at, knotsOf(panel.surface.u).reverse(), DRAWING.chord),
+      ...lineOf(rimOf(ring, right, 0), inward.slice().reverse(), DRAWING.chord),
+    ];
+  }
+  const line: Line = { points: [], at: [] };
+  follow(isoCurve(ring.band, 'u', 1), 2, edge, DRAWING.chord, line);
+  const along = isoCurve(panel.surface, 'v', 0.5);
+  const [a, b] = curveDomain(along);
+  const rest: Line = { points: [], at: [] };
+  follow(along, b, a, DRAWING.chord, rest);
+  follow(isoCurve(ring.band, 'u', 0), edge, 2, DRAWING.chord, rest);
+  line.points.push(...rest.points);
+  return flat(line, 2);
+}
+
 /** The drawing of `c`; `every`: cuts that far apart, cm, in place of the usual ones. */
 export function drawBoard(c: BoardSurface, every?: number): BoardDrawing {
-  const { ring, deck, bottom } = c.parts;
-  // the ring's s runs from the nose to the tail; its row 2 is the rail's widest line
-  const apex = isoCurve(ring.band, 'v', 2);
-  const round: Line = { points: [], at: [] };
-  follow(apex, 1, 0, DRAWING.chord, round);
-  const widest = widestOf(apex, round);
-  // the stringer: round the tail's end, along the panel's middle row, round the nose's end
-  const side = (panel: typeof deck, edge: 1 | 3): number[] => {
+  const { ring, right } = c.parts;
+  /** One side's widest line from above, the ring's row 2: its s runs from the nose to the tail. */
+  const roundOf = ({ band }: HalfOfRing) => {
+    const apex = isoCurve(band, 'v', 2);
     const line: Line = { points: [], at: [] };
-    follow(isoCurve(ring.band, 'u', 1), 2, edge, DRAWING.chord, line);
-    const along = isoCurve(panel.surface, 'v', 0.5);
-    const [a, b] = curveDomain(along);
-    const rest: Line = { points: [], at: [] };
-    follow(along, b, a, DRAWING.chord, rest);
-    follow(isoCurve(ring.band, 'u', 0), edge, 2, DRAWING.chord, rest);
-    line.points.push(...rest.points);
-    return flat(line, 2);
+    follow(apex, 1, 0, DRAWING.chord, line);
+    return { outline: flat(line, 1), widest: () => widestOf(apex, line) };
   };
-  const sides = { deck: side(deck, 1), bottom: side(bottom, 3) };
+  const left = roundOf(ring);
+  const both = right && widthsOf(c);
+  const widest = both ? { x: both.widestAt, y: both.width / 2 } : left.widest();
+  const sides = { deck: sideLine(c.parts, 'deck'), bottom: sideLine(c.parts, 'bottom') };
   const ends = [sides.deck.slice(0, 2), sides.deck.slice(-2)] as const;
-  const rocker = lineOf(c.rocker, ends[0][0]!, ends[1][0]!, DRAWING.chord);
+  const [from, to] = [ends[0][0]!, ends[1][0]!];
+  // halved once whatever it reads, so that no line of points decides alone
+  const rocker = lineOf((x) => [x, 0, c.rocker(x)], [from, (from + to) / 2, to], DRAWING.chord);
   const cuts: DrawnCut[] = [];
   const missed: { x: number; name: string }[] = [];
   for (const { x, name } of placesOf(c.length, widest.x, every)) {
     try {
       const line = traceClean(c, x, DRAWING.chord);
-      const tip = line[0]! > DRAWING.chord;
+      const other = right && traceClean(c, x, DRAWING.chord, true);
+      const drawn = [line, other ?? []].filter((half) => half.length > 0);
+      const tip = drawn.every((half) => half[0]! > DRAWING.chord);
       const base = tip
-        ? Math.min(...line.filter((_, i) => i % 2 === 1))
+        ? Math.min(...drawn.flat().filter((_, i) => i % 2 === 1))
         : heightAt(sides.bottom, x);
-      cuts.push({ x, name, base, line, tip });
+      cuts.push({ x, name, base, line, ...(other && { right: other }), tip });
     } catch {
       missed.push({ x, name });
     }
   }
   return {
-    outline: flat(round, 1),
+    outline: left.outline,
+    ...(right && { right: roundOf(right).outline }),
     ...sides,
     rocker: [...ends[0], ...rocker, ...ends[1]],
     widest,

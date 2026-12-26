@@ -76,6 +76,8 @@ const HINTS: Readonly<Record<string, string>> = {
   curvature:
     'A quick view of how fast the surface turns from one pixel to the next. It changes with zoom and mesh quality.',
   slope: 'How far the surface faces away from straight up.',
+  levels:
+    'Lines at equal steps of height over the centre line, as on a map: a concave, a vee and the dome of the deck show by them.',
   'ghost-deviation': 'How far the board lies from the ghost: red for more foam, blue for less.',
   gloss: 'The board glassed, with a polished highlight.',
   foam: 'Raw foam: a flat, pale finish that shows the shape without reflections.',
@@ -148,9 +150,21 @@ export const LOOKS: readonly Look[] = LOOK_GROUPS.flatMap((g) => g.looks);
 /** The light the realistic looks and Patches are lit with: the presets of the view. */
 export const LIGHTS = LIGHTING_3D;
 
+/**
+ * Level lines, of the new screen alone, which adds it to its Surface group: today's editor has no heights to draw them by,
+ * so its menus and its tables do not have it.
+ */
+export const LEVELS_LOOK: Look = {
+  id: 'levels',
+  group: 'surface',
+  label: 'Level lines',
+  analysis: 'levels',
+  ...hintsFor('levels'),
+};
+
 /** The analysis modes a Shaping or Surface look claims; every other mode is drawn as a realistic look. */
 const CLAIMED: ReadonlySet<Analysis> = new Set(
-  LOOKS.filter((l) => l.group !== 'realistic').map((l) => l.analysis),
+  [...LOOKS.filter((l) => l.group !== 'realistic'), LEVELS_LOOK].map((l) => l.analysis),
 );
 
 /**
@@ -170,7 +184,7 @@ const FALLBACK: Look = REALISTIC[0]!;
  * that is not one of the view's reads as the first realistic look, so a corrupt object still draws.)
  */
 export const lookOf = (s: Pick<LookSettings, 'analysis' | 'material'>): Look =>
-  LOOKS.find((l) => lookApplies(l, s)) ?? FALLBACK;
+  [...LOOKS, LEVELS_LOOK].find((l) => lookApplies(l, s)) ?? FALLBACK;
 
 /** What changes in the settings to choose `look`: its analysis, and a realistic look's material. */
 export const lookPatch = (
