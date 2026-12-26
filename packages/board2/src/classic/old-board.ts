@@ -28,6 +28,8 @@ import { finsFrom } from '../convert/old-fins';
 import { TRIM } from '../params';
 import type { Chain } from '../types';
 import { panelCurve, sectionRail } from '../trim/station';
+import { namesOf } from './layers';
+import type { Layer } from './layers';
 
 /** Points on half a section. */
 const SAMPLES = 1200;
@@ -55,7 +57,8 @@ const withShape = (board: BezierBoard): BezierBoard => ({
   ),
 });
 
-export function readKernel(from: BezierBoard): OldBoard {
+/** `layers`: the 3D layers of a Shape3D board, which its own curves know nothing of. */
+export function readKernel(from: BezierBoard, layers: readonly Layer[] = []): OldBoard {
   const board = withShape(from);
   const length = getLength(board);
   // both of its ends on the stringer
@@ -113,7 +116,7 @@ export function readKernel(from: BezierBoard): OldBoard {
     contours: [],
     edges: [],
     ...(fins.set && { fins: fins.set }),
-    leftOut: fins.leftOut,
+    leftOut: [...namesOf(board, layers), ...fins.leftOut],
     surface() {
       const mesh = tessellateBoard(board, { targetFaceSize: CONVERSION.measure.face });
       const up = (p: number): number => mesh.normals[3 * p + 2]!;
