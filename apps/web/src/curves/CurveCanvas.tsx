@@ -18,6 +18,7 @@ import type { CurvesStore } from '@openshaper/store/curves';
 import { Button } from '@openshaper/ui';
 import { useEffect, useRef, useState, type MouseEvent, type PointerEvent } from 'react';
 import { useElementSize } from '../use-element-size';
+import { useIsCoarsePointer } from '../useMediaQuery';
 import { LifeSize } from './LifeSize';
 import { movePoint, placeOf, type BoardPoint } from './board-points';
 import { lookStore } from './paper';
@@ -25,6 +26,8 @@ import { lookStore } from './paper';
 /** How near a pointer must be to a point to take it, px. */
 const REACH = { mouse: 12, touch: 24 } as const;
 const PADDING = 36;
+/** What a fitted drawing leaves free above it, px: the buttons there are taller under a finger. */
+const ABOVE = { mouse: PADDING, touch: 52 } as const;
 const ZOOM = 1.25;
 /** A pointer that moved less than this, px, was a tap and not a drag of the drawing. */
 const TAP = 6;
@@ -90,7 +93,9 @@ export function CurveCanvas({
   const queued = useRef(0);
   const [atLife, setAtLife] = useState(false);
 
-  const fit = (): Viewport => fitToBounds(bounds(store.getState().board), width, height, PADDING);
+  const lower = ABOVE[useIsCoarsePointer() ? 'touch' : 'mouse'] - PADDING;
+  const fit = (): Viewport =>
+    pan(fitToBounds(bounds(store.getState().board), width, height - lower, PADDING), 0, lower);
   const viewport = (): Viewport => {
     const v = view.current;
     const { length } = store.getState().board;

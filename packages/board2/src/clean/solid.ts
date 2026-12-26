@@ -9,7 +9,8 @@
  * The rail's faces lie one after another round the board. Where one meets the next an edge runs across the rail, from
  * the deck to the bottom. Along the deck and along the bottom each has an edge with that panel, in two pieces or more
  * where one of the panel's four corners lies on it. A hard edge needs nothing of its own: it is the edge between the
- * rail and its panel, whose two faces meet there at an angle.
+ * rail and its panel, whose two faces meet there at an angle. Where the two sides differ each has faces of its own, and
+ * those that go over the stringer are half of the one and half of the other.
  */
 import {
   boundaryCurve,
@@ -44,10 +45,21 @@ function nameOf(f: CleanFace): string {
   return name[0]!.toUpperCase() + name.slice(1);
 }
 
-/** The panel's place at the ring's s. The left half's s goes on past the nose's 0 and the tail's 1 on the right. */
-function onPanel(F: PanelOnRing, s: number, right: boolean): Place {
-  const [u, w] = footOf(F, s < 0 ? -s : s > 1 ? 2 - s : s);
-  return right || s < 0 || s > 1 ? [u, 1 - w] : [u, w];
+/**
+ * The panel's place at a face's s, which is its own side's. The left one's goes on past the nose's 0 and the tail's 1
+ * over the right side, `scale` times as fast as that side's own ({@link joinMirror}).
+ */
+function onPanel(F: PanelOnRing, s: number, right: boolean, scale: number): Place {
+  if (s < 0) return footOf(F, -s / scale, true);
+  if (s > 1) return footOf(F, 1 - (s - 1) / scale, true);
+  return footOf(F, s, right);
+}
+
+/** A panel's four corners by the s of the faces on that side: the last two are the right side's, past the left's ends. */
+function cornersOf(F: PanelOnRing, right: boolean, scale: number): number[] {
+  const { sN, sT } = F.right ?? F;
+  const own = right ? { sN, sT } : F;
+  return [-scale * sN, own.sN, own.sT, 1 + scale * (1 - sT)];
 }
 
 /** The same way round, backwards. */
@@ -55,6 +67,7 @@ const backwards = (loop: readonly BrepCoedge[]): BrepCoedge[] =>
   [...loop].reverse().map((c) => ({ ...c, sense: !c.sense }));
 
 export function solidOf({ parts, faces }: Pick<BoardSurface, 'parts' | 'faces'>): Brep {
+  const scale = parts.right?.length ?? 1;
   const vertices: BrepVertex[] = [];
   const edges: BrepEdge[] = [];
   const endOf = (c: ClampedCurve<3>): number =>
@@ -93,7 +106,7 @@ export function solidOf({ parts, faces }: Pick<BoardSurface, 'parts' | 'faces'>)
     const [alongDeck, alongBottom] = panels.map(({ F, loop }) => {
       const deck = F.vFoot === v0;
       const vertexAt = (e: number): number => (deck ? edges[e]!.start : edges[e]!.end);
-      const corners = [-F.sN, F.sN, F.sT, 2 - F.sT].filter((s) => s > a && s < b);
+      const corners = cornersOf(F, right, scale).filter((s) => s > a && s < b);
       const own: BrepCoedge[] = [];
       const its: BrepCoedge[] = [];
       let rest = boundaryCurve(f.surface, deck ? 'v0' : 'v1') as ClampedCurve<3>;
@@ -104,7 +117,7 @@ export function solidOf({ parts, faces }: Pick<BoardSurface, 'parts' | 'faces'>)
         const end = to === b ? vertexAt(high) : endOf(curve);
         const edge = edges.push({ curve, start, end }) - 1;
         own.push(use(edge, [from, F.vFoot], [to, F.vFoot]));
-        its.push(use(edge, onPanel(F, from, right), onPanel(F, to, right)));
+        its.push(use(edge, onPanel(F, from, right, scale), onPanel(F, to, right, scale)));
         [from, start] = [to, end];
       }
       loop.push(...(right ? backwards(its) : its));

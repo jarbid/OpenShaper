@@ -157,19 +157,28 @@ const seenOn = (sheets: readonly Sheet[], from: number, uv: Place, to: number): 
   return from === to || !panel ? uv : footOf(panel, uv[0], sheets[from]!.right);
 };
 
-/** The point of a panel on the stringer at `X`, near a place of it. */
-function onStringer(surface: NurbsSurface, [u, w]: Place, X: number): { uv: Place; z: number } {
-  const sc = createScratch({ maxDegree: 3, maxDerivs: 1 });
-  const d = new Float64Array(9);
+/**
+ * Where `f` is 0 between 0 and 1, from its values there, one more than 0 and the other less. It is regula falsi with the
+ * Illinois step: the end that stays is halved, so neither can stall.
+ */
+function zeroOf(f: (t: number) => number, fl: number, fh: number): number {
+  let [lo, hi] = [0, 1];
+  let t = fl / (fl - fh);
   for (let r = 0; r < ROUNDS; r++) {
-    surfaceEvalInto(surface, u, w, 1, d, 0, sc);
-    const [dx, dy] = [d[0]! - X, d[1]!];
-    if (Math.max(Math.abs(dx), Math.abs(dy)) < GUARD.onPlane) break;
-    const whole = d[3]! * d[7]! - d[4]! * d[6]!;
-    u -= (dx * d[7]! - dy * d[6]!) / whole;
-    w -= (dy * d[3]! - dx * d[4]!) / whole;
+    const off = f(t);
+    if (Math.abs(off) < GUARD.onPlane || hi - lo < GUARD.onPlane) break;
+    if (off > 0 === fh > 0) {
+      hi = t;
+      fh = off;
+      fl /= 2;
+    } else {
+      lo = t;
+      fl = off;
+      fh /= 2;
+    }
+    t = lo + ((hi - lo) * fl) / (fl - fh);
   }
-  return { uv: [u, w], z: d[2]! };
+  return t;
 }
 
 /** The crossings of a plane through both sides, taken apart: the left side's and the right's, y outward, their ends on the stringer. */
@@ -186,6 +195,8 @@ function apart(
     sides[side].get(a)!.to.push({ key: b, k });
     sides[side].get(b)!.to.push({ key: a, k });
   };
+  const sc = createScratch({ maxDegree: 3, maxDerivs: 1 });
+  const d = new Float64Array(9);
   let next = Math.max(...crossings.keys()) + 1;
   for (const [a, p] of crossings)
     for (const { key: b, k } of p.to) {
@@ -199,9 +210,12 @@ function apart(
         continue;
       }
       const [m, n] = [p, q].map((e) => seenOn(sheets, e.k, e.uv, k));
-      const t = p.y / (p.y - q.y);
-      const near: Place = [m![0] + t * (n![0] - m![0]), m![1] + t * (n![1] - m![1])];
-      const end = { y: 0, k, ...onStringer(sheets[k]!.net.surface, near, X) };
+      const { net, right } = sheets[k]!;
+      /** The place on the plane beside the straight line between the two, its point in `d`. */
+      const at = (t: number): Place =>
+        onPlane(net.surface, m![0] + t * (n![0] - m![0]), m![1] + t * (n![1] - m![1]), X, d, sc);
+      const uv = at(zeroOf((t) => (at(t), right ? -d[1]! : d[1]!), p.y, q.y));
+      const end = { y: 0, z: d[2]!, k, uv };
       for (const [key, e] of [
         [a, p],
         [b, q],
@@ -258,12 +272,6 @@ function walk(c: DrawnSurface, x: number, detail: Detail) {
   const above = (v: number): boolean => h.x[v]! > X;
   const { sheets } = h;
   const two = sheets.some((q) => q.right);
-  /** Whether a vertex is where the two halves of the ring meet. */
-  const onStringerAt = (v: number): boolean => {
-    const { net } = sheets[0]!;
-    const s = net.par[2 * h.at[v]!]!;
-    return h.sheet[v] === 0 && (s === 0 || s === 1);
-  };
   const point = (a: number, b: number): Crossing => {
     // both ends on one sheet: a triangle of a panel may have ring vertices, whose edge is then the ring's own row
     const k = Math.max(h.sheet[a]!, h.sheet[b]!);
@@ -276,30 +284,15 @@ function walk(c: DrawnSurface, x: number, detail: Detail) {
     const A = uv(a);
     const B = uv(b);
     const S = sheets[k]!.net.surface;
-    let lo = 0;
-    let hi = 1;
-    let fl = h.x[a]! - X;
-    let fh = h.x[b]! - X;
-    let t = fl / (fl - fh);
-    for (let r = 0; r < ROUNDS; r++) {
-      surfaceEvalInto(S, A[0] + t * (B[0] - A[0]), A[1] + t * (B[1] - A[1]), 0, p, 0, sc);
-      const f = p[0]! - X;
-      if (Math.abs(f) < GUARD.onPlane || hi - lo < GUARD.onPlane) break;
-      // regula falsi with the Illinois step: the end that stays is halved, so neither can stall
-      if (f > 0 === fh > 0) {
-        hi = t;
-        fh = f;
-        fl /= 2;
-      } else {
-        lo = t;
-        fl = f;
-        fh /= 2;
-      }
-      t = lo + ((hi - lo) * fl) / (fl - fh);
-    }
+    const offAt = (q: number): number => {
+      surfaceEvalInto(S, A[0] + q * (B[0] - A[0]), A[1] + q * (B[1] - A[1]), 0, p, 0, sc);
+      return p[0]! - X;
+    };
+    const t = zeroOf(offAt, h.x[a]! - X, h.x[b]! - X);
     const y = sheets[k]!.right ? -p[1]! : p[1]!;
     return {
-      y: two && onStringerAt(a) && onStringerAt(b) ? 0 : y,
+      // where the sides' rails meet squarely they meet on the stringer, all but for rounding
+      y: two && Math.abs(y) < GUARD.onPlane ? 0 : y,
       z: p[2]!,
       k,
       uv: [A[0] + t * (B[0] - A[0]), A[1] + t * (B[1] - A[1])],

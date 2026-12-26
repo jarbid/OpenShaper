@@ -224,7 +224,7 @@ const near = (a: number, b: number, within: number): boolean => Math.abs(a - b) 
 const sameLaw = (a: Contour['depth'], b: Contour['depth'], within: number): boolean =>
   a.length === b.length && a.every(([at, d], k) => at === b[k]![0] && near(d, b[k]![1], within));
 
-function sameContour(a: Contour, b: Contour, { depth, share }: Within): boolean {
+export function sameContour(a: Contour, b: Contour, { depth, share }: Within): boolean {
   const sizes = (c: Contour): readonly number[] =>
     c.kind === 'concave'
       ? [c.out]
@@ -256,7 +256,9 @@ export interface BottomRead {
 }
 
 export function readBottom(board: CurvesBoard, r: Pick<CurveReader, 'read'>): BottomRead {
-  const all = contoursIn(board).filter((c) => contourDepth(c, board.length, r) > 0);
+  // a set of channels goes with any bottom, and is no part of which it is
+  const own = contoursIn(board).filter((c) => c.kind !== 'channels');
+  const all = own.filter((c) => contourDepth(c, board.length, r) > 0);
   const found = BOTTOM_CHOICES.find(({ id }) => {
     const usual = USUAL_BOTTOMS[id];
     return (
@@ -270,7 +272,7 @@ export function readBottom(board: CurvesBoard, r: Pick<CurveReader, 'read'>): Bo
     id: found.id,
     usual:
       flat &&
-      contoursIn(board).length === all.length &&
+      own.length === all.length &&
       USUAL_BOTTOMS[found.id].every((u) => all.some((c) => sameContour(c, u, SAME))),
   };
 }
@@ -278,9 +280,10 @@ export function readBottom(board: CurvesBoard, r: Pick<CurveReader, 'read'>): Bo
 /** The board with a usual bottom: its contours on a flat one. The board itself where it has just that already. */
 export function setBottom(board: CurvesBoard, id: BottomPresetId): CurvesBoard {
   const usual = USUAL_BOTTOMS[id];
-  const all = contoursIn(board);
+  const all = contoursIn(board).filter((c) => c.kind !== 'channels');
   const same =
     all.length === usual.length && all.every((c, k) => sameContour(c, usual[k]!, JUST_THAT));
   if (same && isFlat(board)) return board;
-  return withContours({ ...board, bottomLines: FLAT_BASE }, usual);
+  const channels = contoursIn(board).filter((c) => c.kind === 'channels');
+  return withContours({ ...board, bottomLines: FLAT_BASE }, [...usual, ...channels]);
 }

@@ -4,19 +4,13 @@ Status: a plan. The new editor is at `/app?engine=curves`; `/app` still opens to
 
 ## 1. What today's editor does and the new one does not yet
 
-In the order proposed for building it.
+| Feature                    | What it needs on the new engine                                                                                                                                                      |
+| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Channels                   | Their faces and their exits through the tail (`core-channels.md`), under way. The control is in the Bottom step's list                                                               |
+| A different left and right | The surface, its drawing and its cuts are built (`core-two-sides.md`). Left: files, numbers and paper for each side, and the switch _Both sides the same_ with _Left · Both · Right_ |
+| Shape3D's cut layers       | A fish notch or a channel that was cut out of a board there. Until then the report on such a board says that it was left out                                                         |
 
-| Feature                                               | What it needs on the new engine                                                                                                                                                                                          |
-| ----------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Old files (`.brd`, `.s3d`, `.s3dx`, `.srf`, `.board`) | Opened and converted once, with a report. Under way (`engine-requirements.md` 2, step 6). The boards that the browser still keeps from today's editor, the open one and the recent ones, go the same way                 |
-| Sharing a board as a link                             | The board's file text in the link itself, and nothing sent to a server. The rules of `share-link.md` stay: the link is cleared before anything is counted, and its size is limited. A board from a link opens to look at |
-| Resize                                                | Length, width and thickness together, or each by itself. The board is stored in shares of its length, so the shape goes with it                                                                                          |
-| Life-size on screen                                   | A zoom of 1:1                                                                                                                                                                                                            |
-| Settings                                              | The colours of the lines, of the board compared with, of the grid and of the fins; the grid on or off                                                                                                                    |
-| Finding things                                        | The command palette; links to the docs, the shortcuts, the about page and the support page                                                                                                                               |
-| Share video                                           | A rolling board as a short MP4 file, as `main` has it                                                                                                                                                                    |
-
-Built since this list was made: tracing over a picture, rail bands, the spec sheet, comparing with a file, the volume along the board, and the studio 3D view of `main` with its light, shadows and finishes.
+Built since this list was made: opening older files and the boards that the browser still keeps, with a report (`old-boards.md`); a board as a link; resizing; life size on the screen; the colours and the grid; finding a command; the share video; tracing over a picture; rail bands; the spec sheet; comparing with a file; the volume along the board; and the studio 3D view of `main` with its light, shadows and finishes.
 
 **Put off: the hollow wood templates.** They need a complete overhaul (owner, 2026-12-24), in a session and a branch of their own once the editor has settled. `packages/export/src/construction/` is not ported to the new engine, and nothing new is built on it.
 

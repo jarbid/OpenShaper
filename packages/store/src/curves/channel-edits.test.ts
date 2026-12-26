@@ -1,0 +1,138 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+import type { CurvesBoard } from '@openshaper/board2/core';
+import { channelsOf, checkChannels } from '@openshaper/board2/core/channels';
+import { lineWidthOf } from '@openshaper/board2/core/line-width';
+import { planOf } from '@openshaper/board2/core/outline';
+import { STARTERS } from '@openshaper/board2/starters';
+import { describe, expect, it } from 'vitest';
+import { contourName, moveContourEnd, readBottom, setBottom } from './bottom-edits';
+import {
+  channelPoints,
+  channelsIn,
+  channelWidths,
+  moveChannelPoint,
+  readChannels,
+  readSet,
+  setChannelCount,
+  setChannelFlat,
+  setChannelProfile,
+  setChannels,
+  setChannelWall,
+} from './channel-edits';
+import { reader } from './test-support/reader';
+
+const board = STARTERS.find((s) => s.name === 'Shortboard')!.board;
+/** The engine's own reading of the set, which refuses one it cannot cut. */
+const engine = (b: CurvesBoard) => {
+  checkChannels(set(b), b.length);
+  return channelsOf(b, lineWidthOf(planOf(b.outline, b.length).rails))!;
+};
+const set = (b: CurvesBoard) => channelsIn(b)!.set;
+const at = (b: CurvesBoard) => channelsIn(b)!.i;
+
+describe('the usual sets', () => {
+  it.each(STARTERS.map((s) => [s.name, s.board] as const))(
+    'are ones the engine takes on the %s, and are read as themselves',
+    (_, on) => {
+      for (const [id, each] of [
+        ['four', 2],
+        ['six', 3],
+        ['eight', 4],
+      ] as const) {
+        const next = setChannels(on, id, reader);
+        expect(set(next).each).toBe(each);
+        expect(() => engine(next)).not.toThrow();
+        expect(readChannels(next, reader)).toEqual({ id, usual: true });
+      }
+    },
+  );
+
+  it('begin 4 mm from the stringer and leave inside a squash’s corners', () => {
+    const next = setChannels(board, 'four', reader);
+    const [inner, outer, , backOuter] = channelPoints(next, at(next), reader);
+    expect([inner!.out, outer!.out]).toEqual([expect.closeTo(0.4, 9), expect.closeTo(6, 9)]);
+    expect(backOuter!.x).toBe(0);
+    expect(backOuter!.out).toBeLessThan(
+      reader.outline(board.outline, board.length).outAt(1 / board.length),
+    );
+    expect(channelWidths(next, at(next), reader)).toEqual({
+      wide: expect.closeTo(2.4, 9),
+      flat: expect.closeTo(0.8, 9),
+    });
+  });
+
+  it('go with a concave, which keeps them, and none takes them out', () => {
+    const next = setChannels(setBottom(board, 'single'), 'four', reader);
+    expect(readBottom(next, reader).id).toBe('single');
+    const vee = setBottom(next, 'vee');
+    expect(vee.contours!.map(contourName)).toEqual(['Vee', 'Channels']);
+    expect(set(vee)).toBe(set(next));
+    expect(setChannels(next, 'none', reader).contours).toHaveLength(1);
+    expect(setChannels(board, 'none', reader)).toBe(board);
+  });
+});
+
+describe('a set under a hand', () => {
+  const four = setChannels(board, 'four', reader);
+
+  it('holds a pulled point where the channels are still wide enough', () => {
+    for (const [end, side, out] of [
+      ['front', 'inner', -5],
+      ['front', 'outer', 0],
+      ['back', 'inner', 50],
+      ['back', 'outer', 0],
+    ] as const)
+      expect(() => engine(moveChannelPoint(four, at(four), end, side, out, reader))).not.toThrow();
+    const wider = moveChannelPoint(four, at(four), 'front', 'outer', 8, reader);
+    expect(channelPoints(wider, at(wider), reader)[1]!.out).toBeCloseTo(8, 9);
+  });
+
+  it('keeps its lines for another count and another flat, and its walls within a channel', () => {
+    const many = setChannelCount(four, at(four), 4, reader);
+    expect(set(many).each).toBe(4);
+    expect(() => engine(many)).not.toThrow();
+    const none = setChannelFlat(four, at(four), 0, reader);
+    expect(set(none).land).toBe(0);
+    expect(set(none).front).toEqual(set(four).front);
+    for (const cm of [0.05, 0.2, 1.5, 99]) {
+      const next = setChannelFlat(four, at(four), cm, reader);
+      expect(() => engine(next)).not.toThrow();
+      expect([set(next).front, set(next).back]).toEqual([set(four).front, set(four).back]);
+    }
+    // lines pulled together leave no room for a flat: they stay, and so does the set
+    const tight = moveChannelPoint(none, at(none), 'front', 'outer', 0, reader);
+    expect(setChannelFlat(tight, at(tight), 0.2, reader)).toBe(tight);
+    const flat = setChannelProfile(
+      setChannelWall(four, at(four), 0.8, reader),
+      at(four),
+      'flat',
+      reader,
+    );
+    expect(set(flat).wall).toBeCloseTo(0.45, 9);
+    expect(() => engine(flat)).not.toThrow();
+  });
+
+  it('keeps each set’s side, and says in the engine’s words why widths do not do', () => {
+    const two = {
+      ...four,
+      contours: (['left', 'right'] as const).map((side) => ({ ...set(four), side })),
+    };
+    const six = setChannels(two, 'six', reader);
+    expect(six.contours!.map((c) => c.kind === 'channels' && [c.each, c.side])).toEqual([
+      [3, 'left'],
+      [3, 'right'],
+    ]);
+    const one = setChannelCount(two, 1, 4, reader);
+    expect(one.contours![0]).toBe(two.contours[0]);
+    expect(one.contours![1]).toMatchObject({ each: 4, side: 'right' });
+    const thin = { ...set(four), front: [0.02, 0.03] as const };
+    expect(readSet(four, thin, reader).refused).toMatch(/channel/i);
+    expect(channelPoints({ ...four, contours: [thin] }, 0, reader)).toEqual([]);
+  });
+
+  it('takes its ends as every contour does', () => {
+    const later = moveContourEnd(four, channelsIn(four)!.i, 'nose', 80);
+    expect(set(later).places[3] * board.length).toBeCloseTo(80, 9);
+    expect(set(later).places[1]).toBe(0);
+  });
+});

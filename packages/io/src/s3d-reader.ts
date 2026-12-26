@@ -50,6 +50,7 @@ import {
   type FinSpec,
   type FinSystem,
   type Knot,
+  type Spline,
   type Vec2,
 } from '@openshaper/kernel';
 import { vec2 } from '@openshaper/kernel';
@@ -1153,6 +1154,57 @@ const parseShape3d = (text: string, opts: Shape3dOptions): ParsedS3d => {
     warnings,
   };
 };
+
+// ---------------------------------------------------------------------------
+// 3D layers
+// ---------------------------------------------------------------------------
+
+/** What `DeckBot` says of a layer on the deck. One on the bottom has 256. */
+const DECK_FACE = 512;
+
+/**
+ * A 3D layer: a stretch of the deck or of the bottom with a surface of its own, cut into the board or raised on it (the
+ * maker's manual, "The 3D Layers"). A Shape3d board has its swallow tail and its channels as such layers.
+ */
+export interface S3dLayer {
+  readonly face: 'deck' | 'bottom';
+  readonly sides: 'both' | 'left' | 'right';
+  /** Its outer edge from above: x along the board, y out from the stringer. */
+  readonly outer?: Spline;
+  /** Its inner edge, if it does not go in to the stringer. */
+  readonly inner?: Spline;
+  /** Its height on the stringer, if it goes in to it. */
+  readonly middle?: Spline;
+}
+
+/**
+ * The layers of a `.s3d` or `.s3dx` file that are switched on. `parseS3d` and `parseS3dx` give the board without them. What of
+ * a layer cannot be read is left out of it: that is no reason to refuse its board.
+ */
+export const readS3dLayers = (text: string): S3dLayer[] =>
+  getAllChildElements(stripComments(text), 'Calque3D')
+    .filter((xml) => num(xml, 'Actif') === 1)
+    .map((xml) => {
+      const curve = (tag: string, plane: number): Spline | undefined => {
+        const bezier = getChildElement(getChildElement(xml, tag) ?? '', 'Bezier3d');
+        try {
+          const knots = bezier === null ? [] : readBezierKnots(bezier, plane);
+          return knots.length < 2 ? undefined : splineFromKnots(knots);
+        } catch {
+          return undefined;
+        }
+      };
+      const [outer, inner] = [curve('OtlExt', PLANE_XY), curve('OtlInt', PLANE_XY)];
+      const middle = curve('Side', PLANE_XZ);
+      const [left, right] = ['LeftSide', 'RightSide'].map((tag) => num(xml, tag) !== 0);
+      return {
+        face: num(xml, 'DeckBot') === DECK_FACE ? 'deck' : 'bottom',
+        sides: left === right ? 'both' : left ? 'left' : 'right',
+        ...(outer && { outer }),
+        ...(inner && { inner }),
+        ...(middle && { middle }),
+      };
+    });
 
 // ---------------------------------------------------------------------------
 // Public readers

@@ -66,7 +66,8 @@ function sections(p: Pen, cuts: SheetSpec['cuts'], width: number, top: number): 
       cut.line.map((v, j) => (j % 2 === 0 ? middle - v * k : floor + (v - low) * k)),
       'cut',
     );
-    p.text(middle - 0.11 * cut.label.length, floor - 0.35, cut.label, 7);
+    const said = cut.label.join(' - ');
+    p.text(middle - 0.11 * said.length, floor - 0.35, said, 7);
     lowest = Math.min(lowest, floor - 0.35);
   });
   return lowest;

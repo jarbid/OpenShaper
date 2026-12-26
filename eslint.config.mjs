@@ -247,6 +247,8 @@ const NURBS_VIEWER_MODULES = [
   'apps/web/src/workers/nurbs-curves-bands.ts',
   'apps/web/src/workers/nurbs-curves-spec.ts',
   'apps/web/src/workers/nurbs-curves-export-worker.ts',
+  // older boards for the new screen, read and converted in a worker of their own
+  'apps/web/src/workers/old-boards.ts',
 ];
 
 const appConfigs = [
