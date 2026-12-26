@@ -2,7 +2,8 @@
 /**
  * The rail ring as the shaper's faces: rails, tail edge, corner fillets, nose fillet. The ring is one smooth
  * surface round the outline; its faces are exact pieces of it, cut at the outline's own joints. A piece that
- * holds a tip and is not rail is one face across the stringer, joined with the other side's.
+ * holds a tip and is not rail is one face across the stringer, joined with the other side's. Over a channel that runs off
+ * the board the rail has faces of its own, and the ring is cut beside them.
  */
 import { clampedBasis, splitSurface, surfaceFromHomogeneous } from '@openshaper/geom';
 import type { NurbsSurface } from '@openshaper/geom';
@@ -16,6 +17,12 @@ export interface Stretch {
   readonly kind: StretchKind;
   readonly s0: number;
   readonly s1: number;
+}
+
+/** A surface with the name of its face. */
+export interface NamedFace {
+  readonly name: string;
+  readonly surface: NurbsSurface;
 }
 
 /** A face of the ring: its name, its stretch and its surface (u its own, v in [1, 3]). */
@@ -98,21 +105,43 @@ interface Piece extends Stretch {
   readonly tip: 'start' | 'end' | null;
 }
 
-/** `band` cut in u at the stretches' joints. */
-function piecesOf(band: NurbsSurface, stretches: readonly Stretch[]): Piece[] {
+/** What is left of a stretch beside the faces `over` the ring, which run nose to tail. */
+function besides({ s0, s1, kind }: Stretch, over: readonly NamedFace[]): Stretch[] {
+  const left: Stretch[] = [];
+  let from = s0;
+  for (const { surface } of over) {
+    const [a, b] = surface.u.domain;
+    if (b <= from || a >= s1) continue;
+    if (a > from) left.push({ kind, s0: from, s1: a });
+    from = b;
+  }
+  if (from < s1) left.push({ kind, s0: from, s1 });
+  return left;
+}
+
+/** `band` cut in u at the stretches' joints, and beside the faces `over` it. */
+function piecesOf(
+  band: NurbsSurface,
+  stretches: readonly Stretch[],
+  over: readonly NamedFace[],
+): Piece[] {
+  const parts = stretches.flatMap((st) =>
+    besides(st, over).map((part) => ({ ...part, edge: st.kind === 'wall' && st.s1 === 1 })),
+  );
   const count = new Map<StretchKind, number>();
-  for (const st of stretches) count.set(st.kind, (count.get(st.kind) ?? 0) + 1);
+  for (const st of parts) count.set(st.kind, (count.get(st.kind) ?? 0) + 1);
   const seen = new Map<StretchKind, number>();
   let rest = band;
-  return stretches.map((st, k) => {
+  return parts.map(({ edge, ...st }) => {
+    if (st.s0 > rest.u.domain[0]) [, rest] = splitSurface(rest, 'u', st.s0);
     let surface = rest;
-    if (k < stretches.length - 1) [surface, rest] = splitSurface(rest, 'u', st.s1);
+    if (st.s1 < 1) [surface, rest] = splitSurface(rest, 'u', st.s1);
     const tip = st.kind === 'rail' ? null : st.s0 === 0 ? 'start' : st.s1 === 1 ? 'end' : null;
     // a kind met more than once on a half (a squash's two rails, say) is numbered nose to tail
     const m = (seen.get(st.kind) ?? 0) + 1;
     seen.set(st.kind, m);
-    const base = NAMES[st.kind] + (count.get(st.kind)! > 1 ? ` ${m}` : '');
-    const name = tip !== null && st.kind === 'wall' ? 'tail edge' : base;
+    const number = count.get(st.kind)! > 1 ? ` ${m}` : '';
+    const name = edge ? `tail edge${tip ? '' : number}` : NAMES[st.kind] + number;
     return { ...st, name, surface, tip };
   });
 }
@@ -120,15 +149,17 @@ function piecesOf(band: NurbsSurface, stretches: readonly Stretch[]): Piece[] {
 /**
  * The ring's faces: `band` cut in u at the stretches' joints, and the right half's in the same way. A stretch that holds
  * a tip (s = 0 or 1) and is not rail is one face across the stringer ({@link joinMirror}), if it is of the same kind on
- * both sides; every other stretch is a face of its own on each side.
+ * both sides; every other stretch is a face of its own on each side. The faces `over` the ring, on both sides, take its
+ * place between their own ends.
  */
 export function ringFaces(
   band: NurbsSurface,
   stretches: readonly Stretch[],
   right?: RightRing,
+  over: readonly NamedFace[] = [],
 ): RingFace[] {
-  const left = piecesOf(band, stretches);
-  const other = right ? piecesOf(right.band, right.stretches) : left;
+  const left = piecesOf(band, stretches, over);
+  const other = right ? piecesOf(right.band, right.stretches, []) : left;
   const meets = (P: Piece, all: readonly Piece[]): Piece | undefined =>
     P.tip === null ? undefined : all.find((q) => q.tip === P.tip && q.kind === P.kind);
   const minus = ({ tip: _, name, surface, ...st }: Piece): RingFace => ({

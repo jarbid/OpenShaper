@@ -49,6 +49,11 @@ export interface Channels {
   readonly deepest: HeightAt;
 }
 
+/** How a set is made up: its lines from the stringer out, with the faces between them, and whether it runs off the tail. */
+export const madeUp = ({ lines, faces, end }: Channels): string =>
+  lines.map((_, i) => faces.find((f) => f.inner === i)?.name ?? '').join('|') +
+  (end === null ? ' off' : '');
+
 /** The heights of a channel's face in the bottom that it is cut from. */
 export function faceIn(bottom: HeightAt, { depth }: Pick<ChannelFace, 'depth'>): HeightAt {
   const d = new Float64Array(3);
@@ -56,6 +61,22 @@ export function faceIn(bottom: HeightAt, { depth }: Pick<ChannelFace, 'depth'>):
     bottom(x, y, out);
     depth(x, y, d);
     for (let k = 0; k < 3; k++) out[k] = out[k]! + d[k]!;
+  };
+}
+
+/** Reads how deep a set is at (x, y), and its two slopes: nothing beside its channels. */
+export function depthOf({ lines, faces }: Channels): HeightAt {
+  return (x, y, out) => {
+    const across = Math.abs(y);
+    const face = faces.find(
+      ({ inner }) => outAt(lines[inner]!, x) <= across && across <= outAt(lines[inner + 1]!, x),
+    );
+    if (!face) {
+      out.fill(0);
+      return;
+    }
+    face.depth(x, across, out);
+    out[2] = out[2]! * Math.sign(y);
   };
 }
 

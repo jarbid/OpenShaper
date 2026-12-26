@@ -435,9 +435,10 @@ export const CURVES_LAYOUT = {
   section: 8,
   /**
    * The foam over a contour of the bottom is read where it takes more than `cut`, cm. Past `inside`, a share of the line
-   * width, a board is thin because it ends there.
+   * width, and nearer than `ends`, cm, to an end of the board or to where a channel runs off it, a board is thin because
+   * it ends there.
    */
-  foam: { cut: 0.05, inside: 0.8 },
+  foam: { cut: 0.05, inside: 0.8, ends: 3 },
   /** Places to a span of the ring's knots at which its turning is read, to space the drawing's columns. */
   places: 8,
   /** Even rows across each half of the deck and the bottom, before any is added. */

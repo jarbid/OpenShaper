@@ -233,9 +233,9 @@ export function fillFolds(
   return { folds, cornerFlips, at };
 }
 
-/** The fold test over the rail ring, v in [1, 3]: the first folded place's s, or NaN where there is none. */
+/** The fold test over the rail ring or a piece of it, v in [1, 3]: the first folded place's s, or NaN where there is none. */
 export function ringFold(band: NurbsSurface): number {
-  for (const us of openRuns(band, foldGrid(), {})) {
+  for (const us of openRuns(band, fillGrid(...band.u.domain), {})) {
     const [r] = foldScan(band, [{ name: 'ring', v0: 1, v1: 3, planSign: 0 }], us);
     if (r!.flips > 0) return r!.runs[0]![0];
   }

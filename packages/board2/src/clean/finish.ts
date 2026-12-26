@@ -8,11 +8,13 @@
  */
 import { createScratch, surfaceEvalInto } from '@openshaper/geom';
 import type { NurbsSurface } from '@openshaper/geom';
+import { mirrored } from './chain';
 import { ringFaces } from './faces';
-import type { Stretch, StretchKind } from './faces';
+import type { NamedFace, Stretch, StretchKind } from './faces';
 import { fillFolds, ringFold } from './folds';
 import type { Heights } from './heights';
-import { seamSamples } from './seam';
+import { joinSamples, seamSamples } from './seam';
+import type { Join } from './seam';
 
 /** What a face is to a shaper. A tail edge is a wall that runs across the stringer. */
 export type CleanFaceKind = 'deck' | 'bottom' | 'rail' | 'tailEdge' | 'corner' | 'nose';
@@ -48,6 +50,35 @@ export interface HalfOfRing {
   readonly band: NurbsSurface;
   /** The same without its hard edges: what the panels join smoothly. Absent where it has none. */
   readonly smooth?: NurbsSurface;
+  /**
+   * The rail over the channels that run off the board, nose to tail. Each has the ring's s and v, and takes its place
+   * between its own two s.
+   */
+  readonly over?: readonly NamedFace[];
+}
+
+/**
+ * A strip of a bottom with channels in it. Its u runs from the front of the set (0) to its other end (1), and its v from
+ * its outer side (0) to its inner one (1).
+ */
+export interface ChannelStrip extends NamedFace {
+  /** Its two sides' w on the bottom in front, */
+  readonly front: readonly [outer: number, inner: number];
+  /** and at its other end: s on the ring, or w on the bottom behind the set. */
+  readonly end: readonly [outer: number, inner: number];
+}
+
+/** The bottom of a board with channels, whose two sides are the same. */
+export interface ChannelledBottom {
+  /** What is left of the bottom in front of the set, and behind it if the set ends before the tail. */
+  readonly front: PanelOnRing;
+  readonly back: PanelOnRing | null;
+  /** From the one over the stringer to the one beside the rail. On the right side are the mirrors of all but the first. */
+  readonly strips: readonly ChannelStrip[];
+  /** The last one lies along the ring from the front of the set as far as this s. */
+  readonly corner: number;
+  /** Where all of these, the ring and the rail over the channels meet each other smoothly. */
+  readonly joins: readonly Join[];
 }
 
 /** The rail ring and the two panels on it. */
@@ -57,7 +88,10 @@ export interface RingAndPanels {
   /** The right half where it differs, and how long its outline is, as a share of the left's. */
   readonly right?: HalfOfRing & { readonly length: number };
   readonly deck: PanelOnRing;
+  /** The whole bottom without its channels. */
   readonly bottom: PanelOnRing;
+  /** Its channels, if it has any. */
+  readonly channels?: ChannelledBottom;
 }
 
 /** What is drawn of a board, whichever route built it. It may not be checked yet: a drag's steps are not. */
@@ -126,13 +160,14 @@ const midOf = (S: NurbsSurface): [number, number] => [
   0.25 * S.v.domain[0] + 0.75 * S.v.domain[1],
 ];
 
-/** The panels' worst angle to the ring along both feet. */
-function readSeams({ ring, right, deck, bottom }: RingAndPanels): SeamReading {
+/** The panels' worst angle to the ring along both feet, and that of the channels' parts to all they join smoothly. */
+function readSeams({ ring, right, deck, bottom, channels }: RingAndPanels): SeamReading {
+  const samples = (right ? [ring, right] : [ring]).flatMap((half) =>
+    [deck, bottom].flatMap((F) => seamSamples(half.smooth ?? half.band, F, half === right)),
+  );
   let worst: SeamReading = { degrees: 0, x: 0, y: 0, z: 0 };
-  for (const half of right ? [ring, right] : [ring])
-    for (const F of [deck, bottom])
-      for (const { degrees, x, y, z } of seamSamples(half.smooth ?? half.band, F, half === right))
-        if (degrees > worst.degrees) worst = { degrees, x, y, z };
+  for (const { degrees, x, y, z } of [...samples, ...(channels?.joins.flatMap(joinSamples) ?? [])])
+    if (degrees > worst.degrees) worst = { degrees, x, y, z };
   return worst;
 }
 
@@ -142,24 +177,42 @@ function upOf({ surface }: PanelOnRing): 1 | -1 {
   return normalAlong(surface, u, w, [0, 0, 1]) > 0 ? 1 : -1;
 }
 
+/** A face of the left side and its mirror on the right. */
+const pair = (
+  kind: CleanFaceKind,
+  { name, surface }: NamedFace,
+  outward: boolean,
+): readonly CleanFace[] => [
+  { name: `${name} +`, kind, surface, outward },
+  { name: `${name} -`, kind, surface: mirrored(surface), outward: !outward },
+];
+
 /**
  * The panels and the pieces of the rail ring as the shaper's faces, and which way each points. `stretches`: the left
  * outline's, and the right one's where it differs.
  */
 export function facesOf(
-  { ring, right, deck, bottom }: RingAndPanels,
+  { ring, right, deck, bottom, channels }: RingAndPanels,
   stretches: readonly Stretch[],
   other: readonly Stretch[] = stretches,
 ): CleanFace[] {
-  const faces: CleanFace[] = [deck, bottom].map((F) => ({
-    name: F.which,
+  const panels = [deck, channels?.front ?? bottom, ...(channels?.back ? [channels.back] : [])];
+  const faces: CleanFace[] = panels.map((F) => ({
+    name: F === channels?.back ? 'bottom behind the channels' : F.which,
     kind: F.which,
     surface: F.surface,
     outward: upOf(F) === (F.which === 'deck' ? 1 : -1),
   }));
+  // the strips' u and v go round as the bottom's do
+  const under = faces[1]!.outward;
+  const [middle, ...beside] = channels?.strips ?? [];
+  if (middle)
+    faces.push({ name: middle.name, kind: 'bottom', surface: middle.surface, outward: under });
+  faces.push(...beside.flatMap((strip) => pair('bottom', strip, under)));
   const [us, vs] = [0.5, 2];
   const plusOut = normalAlong(ring.band, us, vs, [0, 1, 0]) > 0;
-  for (const f of ringFaces(ring.band, stretches, right && { ...right, stretches: other }))
+  const halves = right && { ...right, stretches: other };
+  for (const f of ringFaces(ring.band, stretches, halves, ring.over))
     faces.push({
       name: f.name,
       kind: KIND[f.kind],
@@ -167,6 +220,7 @@ export function facesOf(
       // each half has its y outward, so the right one's faces are mirrors, which turns the normal over
       outward: f.name.endsWith(' -') ? !plusOut : plusOut,
     });
+  faces.push(...(ring.over ?? []).flatMap((piece) => pair('rail', piece, plusOut)));
   return faces;
 }
 
@@ -188,7 +242,7 @@ const LOPSIDED = 3;
 
 /** `parts` checked for folds, and their joins read; `halfLength` is the left half outline's length, cm. */
 export function checkParts(parts: RingAndPanels, halfLength: number, stage: Stage): Checked {
-  const { ring, right, deck, bottom } = parts;
+  const { ring, right, deck, bottom, channels } = parts;
   const folded = (what: string, x: number): Checked => ({
     ok: false,
     message: `The ${what} folds over itself ${place(x)}. A corner radius or a rail width there is too small for the outline.`,
@@ -213,6 +267,18 @@ export function checkParts(parts: RingAndPanels, halfLength: number, stage: Stag
     if (Number.isNaN(s)) continue;
     const which = right ? (half === right ? 'right rail' : 'left rail') : 'rail';
     return folded(which, pointOf(half.band, s, 2)[0]!);
+  }
+  for (const [i, { surface }] of (channels?.strips ?? []).entries()) {
+    // only the last one has a corner on the rail's edge
+    const last = i === channels!.strips.length - 1;
+    const long = last ? (channels!.corner - channels!.front.sT) * halfLength : Infinity;
+    const r = stage('fold check', () => fillFolds(surface, 0, 1, long, upOf(bottom)));
+    cornerFlips += r.cornerFlips;
+    if (r.folds > 0) return folded('bottom beside the channels', pointOf(surface, r.at, 0)[0]!);
+  }
+  for (const { surface } of ring.over ?? []) {
+    const s = stage('fold check', () => ringFold(surface));
+    if (!Number.isNaN(s)) return folded('rail over a channel', pointOf(surface, s, 2)[0]!);
   }
   return { ok: true, seam: stage('seam check', () => readSeams(parts)), cornerFlips };
 }

@@ -20,6 +20,7 @@ import type {
   RingAndPanels,
   Stage,
 } from '../clean/finish';
+import { channelParts } from './channel-parts';
 import { channelsOf } from './channels';
 import type { Channels } from './channels';
 import { alongBoard, breaksOf, readerOf } from './curve';
@@ -29,7 +30,7 @@ import { foamOf } from './foam';
 import type { Thinnest } from './foam';
 import { heightsOf } from './heights';
 import type { HeightAt, PanelName } from './heights';
-import type { CurvesKnots, SideKnots } from './knots';
+import type { ChannelKnots, CurvesKnots, SideKnots } from './knots';
 import { jointsOf, shareAt } from './knots';
 import { lineWidthOf, widthOfTwo } from './line-width';
 import type { LineWidth } from './line-width';
@@ -62,6 +63,7 @@ export interface CurvesReport extends BuildReport {
   readonly miss:
     | (Readonly<Record<'ring' | PanelName, number>> & {
         readonly edges: { readonly cm: number; readonly degrees: number };
+        readonly channels?: number;
       })
     | null;
 }
@@ -310,7 +312,8 @@ function chosen(shape: Shape, stage: Stage): Built {
 const CURVES_OF: Record<'rail' | PanelName, (b: CurvesBoard) => readonly unknown[]> = {
   // the deck falls by shares of the thickness
   deck: (b) => [b.rocker, b.deck, b.deckLines],
-  bottom: (b) => [b.rocker, b.bottomLines, b.contours],
+  // its channels are cut into it afterwards
+  bottom: (b) => [b.rocker, b.bottomLines, b.contours?.filter((c) => c.kind !== 'channels')],
   rail: (b) => [b.rail, b.right?.rail, b.notch],
 };
 
@@ -328,11 +331,14 @@ function sameEdge(a: NurbsSurface, b: NurbsSurface, which: PanelName): boolean {
 const holds = (knots: SideKnots | undefined, side: SideShape | undefined): boolean =>
   knots?.segments === side?.plan.segments.length && knots?.notch === (side && side.notch !== null);
 
-/** `last`: an earlier draft on the same knots, whose parts are taken over where all they are made from is the same. */
+/**
+ * `last`: an earlier draft on the same knots, whose parts are taken over where all they are made from is the same. The
+ * channels come after it ({@link channelled}).
+ */
 function solved(
   board: CurvesBoard,
   shape: Shape,
-  knots: CurvesKnots,
+  { channels: _, ...knots }: CurvesKnots,
   last: CurvesDraft | undefined,
   stage: Stage,
 ): Built {
@@ -389,6 +395,37 @@ function solved(
   };
 }
 
+/** A surface with the channels of its board cut in, if it has any. `held`: their knots of an earlier build. */
+function channelled(
+  { plan, section, heights, channels, right }: Shape,
+  { parts, knots, miss }: Built,
+  held: ChannelKnots | undefined,
+  stage: Stage,
+): Built {
+  if (!channels && !right?.channels) return { parts, knots, miss };
+  if (!channels || right)
+    throw new Refused(
+      'contours',
+      'This version cannot build channels on a board whose two sides differ yet.',
+    );
+  const { ring, bottom } = parts;
+  const { band, smooth = band } = ring;
+  const uncut = {
+    band,
+    section,
+    ring: smooth,
+    bottom,
+    height: heights.bottom,
+    length: plan.length,
+  };
+  const set = stage('channels', () => channelParts(uncut, channels, held));
+  return {
+    parts: { ...parts, ring: { ...ring, over: set.over }, channels: set.bottom },
+    knots: { ...knots, channels: set.knots },
+    miss: miss && { ...miss, ...(set.miss !== null && { channels: set.miss }) },
+  };
+}
+
 /** Places round the ring that follow all its turning: between two of its knots it is one cubic. */
 function placesOn(ring: NurbsSurface): number[] {
   const n = CURVES_LAYOUT.places;
@@ -410,13 +447,12 @@ function drafted(
 ): { readonly draft: CurvesDraft } & Pick<CurvesReport, 'miss'> {
   stage('checks', () => checkBoard(board));
   const shape = shapeOf(board, last, stage);
-  if (sidesOf(shape).some((side) => side.channels))
-    throw new Refused('contours', 'This version cannot build channels yet.');
   const { right } = shape;
-  const { parts, knots, miss } =
+  const uncut =
     held && holds(held, shape) && holds(held.right, right)
       ? solved(board, shape, held, last, stage)
       : chosen(shape, stage);
+  const { parts, knots, miss } = channelled(shape, uncut, held?.channels, stage);
   const stretches = stretchesOf(shape.plan);
   const other = right && stretchesOf(right.plan);
   const ends = sidesOf(shape).map(({ samples }) => samples.x);

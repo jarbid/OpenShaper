@@ -290,6 +290,23 @@ describe('the foam left over a contour', () => {
     expect(least.y).toBeGreaterThan(inside!.y);
   });
 
+  it('is not said to be thin at the board’s ends, where it is so without a contour', () => {
+    const tapered: CurvesBoard = {
+      ...plank(),
+      deck: [
+        [0, 6],
+        [0.8, 6],
+        [1, 0.8],
+      ],
+      contours: [concave(0.1, [0, 0, 1, 1])],
+    };
+    const { all: least, inside } = built(tapered).report.foam!;
+    expect(least.x).toBeGreaterThan(180 - 3);
+    expect(least.left).toBeLessThan(1.2);
+    expect(inside!.x).toBeLessThanOrEqual(180 - 3);
+    expect(inside!.left).toBeGreaterThan(1.2);
+  });
+
   it('is nothing to speak of on a board without contours, or with hardly any', () => {
     expect(thin([])).toBeNull();
     expect(thin([concave(0.04)])).toBeNull();

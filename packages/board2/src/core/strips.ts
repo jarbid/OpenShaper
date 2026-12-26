@@ -34,6 +34,7 @@ import type { ChannelFace, ChannelLine, Channels } from './channels';
 import { breaksOf, ease, turnsOf } from './curve';
 import type { HeightAt } from './heights';
 import { addedOf, halve, sameKnot, spansOf } from './knots';
+import type { StripKnots } from './knots';
 import {
   controlsOf,
   mean,
@@ -83,14 +84,10 @@ export interface RunOff {
   readonly mouths: readonly ClampedCurve<3>[];
 }
 
-/** The knots the strips have besides those of their edges: along the board all the same, and across each its own. */
-export interface StripKnots {
-  readonly along: readonly number[];
-  readonly across: readonly (readonly number[])[];
-}
-
 /** An end of a strip: its curve, from the line further out to the one nearer the stringer, and what lies beyond it. */
 interface End {
+  /** Where the two lines are: w on a cut, or s on the ring. */
+  readonly on: readonly [outer: number, inner: number];
   readonly curve: ClampedCurve<3>;
   readonly rise: Rise;
   /** The surface that goes on smoothly from here. `null`: past a mouth none does. */
@@ -283,13 +280,14 @@ export function planStrips(
   if (!(corner > front.u)) throw tooWide(pointOn(front.curve, 0)[0]);
 
   /** An end where the strip goes on smoothly as another surface. */
-  const endOn = (curve: ClampedCurve<3>, smooth: LineOn): End => ({
+  const endOn = (on: End['on'], curve: ClampedCurve<3>, smooth: LineOn): End => ({
+    on,
     curve,
     smooth,
     rise: (t, dx, dy) => riseOn(smooth.surface, ...smooth.at(t), dx, dy),
   });
   const onCut = ({ u, curve }: Cut, a: number, b: number): End =>
-    endOn(normalizeDomain(subCurve(curve, a, b)), {
+    endOn([a, b], normalizeDomain(subCurve(curve, a, b)), {
       surface: bottom.surface,
       at: (t) => [u, between(a, b, t)],
     });
@@ -298,10 +296,11 @@ export function planStrips(
     at: (t) => [between(a, b, t), bottom.vFoot],
   });
   const onFoot = (a: number, b: number): End =>
-    endOn(normalizeDomain(subCurve(foot, a, b)), onRing(a, b));
+    endOn([a, b], normalizeDomain(subCurve(foot, a, b)), onRing(a, b));
   const onMouth = (mouth: ClampedCurve<3>, floor: HeightAt): End => {
     const curve = normalizeDomain(mouth);
     return {
+      on: mouth.basis.domain,
       curve,
       smooth: null,
       rise: (t, dx, dy) => {
@@ -313,7 +312,7 @@ export function planStrips(
   const over = (cut: Cut): End => onCut(cut, cut.at[0]!, 1 - cut.at[0]!);
   const overTail = (exit: number): End => {
     const half = reverseCurve(subCurve(foot, exit, 1));
-    return endOn(endOf([half, half], [1, 1]).edge, onRing(exit, 2 - exit));
+    return endOn([exit, 2 - exit], endOf([half, half], [1, 1]).edge, onRing(exit, 2 - exit));
   };
 
   return {
@@ -330,18 +329,13 @@ export function planStrips(
         const f = faces.findIndex((q) => q.inner === i);
         const face = faces[f] ?? null;
         const floor = face ? faceIn(height, face) : height;
-        const [first, end] = [front, back].map(
-          (cut) => cut && onCut(cut, cut.at[i + 1] ?? 0, cut.at[i]!),
-        );
-        const { exits, mouths } = off ?? {};
+        const onBottom = (cut: Cut): End => onCut(cut, cut.at[i + 1] ?? 0, cut.at[i]!);
+        const onEdge = ({ exits, mouths }: RunOff): End =>
+          face ? onMouth(mouths[f]!, floor) : onFoot(exits[i + 1] ?? corner, exits[i]!);
         return {
           face,
           height: floor,
-          ends: [
-            first!,
-            end ??
-              (face ? onMouth(mouths![f]!, floor) : onFoot(exits![i + 1] ?? corner, exits![i]!)),
-          ],
+          ends: [onBottom(front), back ? onBottom(back) : onEdge(off!)],
         };
       }),
     ],

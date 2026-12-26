@@ -35,6 +35,7 @@ import type { Channels } from './channels';
 import { breaksOf } from './curve';
 import type { HeightAt } from './heights';
 import { addedOf, halve, sameKnot, spansOf } from './knots';
+import type { MouthKnots } from './knots';
 import { controlsOf, spanAt, splinesOn, wideSpans, withMiddles } from './patch';
 import { placeOf, Refused } from './refuse';
 import type { SectionAt } from './ring';
@@ -51,14 +52,6 @@ export interface Rail {
   readonly band: NurbsSurface;
   /** and its exact sections. */
   readonly section: SectionAt;
-}
-
-/** The knots that the pieces over one channel have besides the ring's own. */
-export interface MouthKnots {
-  /** Along each of them, from the channel's outer side to its inner one: shares of its way. */
-  readonly along: readonly (readonly number[])[];
-  /** Across all of them: the ring's v. */
-  readonly across: readonly number[];
 }
 
 /** One face of a channel under the rail. */
@@ -441,7 +434,7 @@ export function piecesOver(
 }
 
 /** Where a piece meets the ring's planes along the deck's edge, and where its two quarters meet each other. */
-function joinsOf(piece: NurbsSurface, band: NurbsSurface): Join[] {
+export function joinsOf(piece: NurbsSurface, band: NurbsSurface): Join[] {
   const knots = breaksOf(piece.u as ClampedBasis);
   const along = (surface: NurbsSurface, v: number) => ({
     surface,

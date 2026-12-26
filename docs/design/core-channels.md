@@ -251,7 +251,7 @@ Nothing is moved, shrunk or left out to make a set fit. As everywhere, the last 
 | A set that ends before the tail goes over the rail                                                                     | "The channels leave the board 67.9 cm from the tail, in front of where they end. Let them run off the tail, or bring their outer line in."                                                                                 |
 | The knots cannot follow it                                                                                             | "The channels change too suddenly 40.0 cm from the tail. Spread the change over a longer stretch." "The rail changes too suddenly over a channel 4.0 cm from the tail. Turn the channel's lines in, or make it shallower." |
 
-The least foam of 3 mm and the warning from 12 mm down are the owner's numbers for every contour (`core-design.md` 8), and a shaper can change both. The warning leaves out the rails, and with channels it leaves out the tail's edge too (O): a tail is 14 to 18 mm thick there, so it would show on every board. The 8, 3 and 2 mm are ours (O).
+The least foam of 3 mm and the warning from 12 mm down are the owner's numbers for every contour (`core-design.md` 8), and a shaper can change both. The warning leaves out the rails and the last 3 at both ends, and over a channel the last 3 before it runs off the board (O): a tail is 14 to 18 mm thick there, so it would show on every board. The 8, 3 and 2 mm are ours (O).
 
 ## 9. What changes in the code
 
