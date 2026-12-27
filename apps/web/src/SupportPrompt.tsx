@@ -13,9 +13,11 @@ import { SupportBar } from './components/SupportBar';
 import {
   answerSupportPrompt,
   isSupportPromptVisible,
+  previewSupportPrompt,
   subscribeSupportPrompt,
 } from './support-prompt';
 import { SUPPORT_URL } from './support';
+import { isSupportPreview } from './support-preview';
 
 /** Let the browser's own download indicator have the first moment. */
 export const ENTER_DELAY_MS = 900;
@@ -27,6 +29,8 @@ export function SupportPrompt() {
   const [entered, setEntered] = useState(false);
   const [held, setHeld] = useState(false);
   const root = useRef<HTMLElement>(null);
+
+  useEffect(() => previewSupportPrompt(), []);
 
   useEffect(() => {
     if (!visible) {
@@ -41,7 +45,8 @@ export function SupportPrompt() {
   // Paused while the pointer or keyboard focus is on the panel: someone reading
   // it, or about to press a button, must not have it vanish under them.
   useEffect(() => {
-    if (!entered || held) return;
+    // A preview stays up until it is closed, so it can be looked at properly.
+    if (!entered || held || isSupportPreview()) return;
     const t = setTimeout(() => answerSupportPrompt('timed_out'), AUTO_HIDE_MS);
     return () => clearTimeout(t);
   }, [entered, held]);

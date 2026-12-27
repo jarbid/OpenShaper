@@ -9,6 +9,7 @@
  */
 import { useEffect, useState } from 'react';
 import { SUPPORT_MONTHLY_GOAL, SUPPORT_STATS_PATH } from './support';
+import { isSupportPreview } from './support-preview';
 
 export interface SupportStats {
   /** `YYYY-MM`, UTC. */
@@ -70,7 +71,7 @@ export function useSupportStats(goal = SUPPORT_MONTHLY_GOAL): SupportStats | nul
   useEffect(() => {
     if (!(goal > 0)) return;
     let live = true;
-    pending ??= fetchSupportStats();
+    pending ??= isSupportPreview() ? Promise.resolve(previewStats(goal)) : fetchSupportStats();
     void pending.then((s) => {
       if (live) setStats(s);
     });
@@ -79,6 +80,12 @@ export function useSupportStats(goal = SUPPORT_MONTHLY_GOAL): SupportStats | nul
     };
   }, [goal]);
   return goal > 0 ? stats : null;
+}
+
+/** Made-up numbers for `?support=preview`: a bar a little over half full. */
+function previewStats(goal: number): SupportStats {
+  const month = new Date().toISOString().slice(0, 7);
+  return { month, total: Math.round(goal * 0.6), supporters: 3, currency: 'AUD' };
 }
 
 /** "$42" in the page's locale, whole units. Falls back to "42 AUD". */

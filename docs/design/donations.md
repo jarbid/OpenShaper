@@ -45,6 +45,14 @@ The bar hides itself whenever `SUPPORT_MONTHLY_GOAL` is 0 or the endpoint does n
 answer: forks, the dev server, the desktop app and the site before setup all show the
 plain ask with no bar.
 
+## Previewing
+
+Add `?support=preview` to a page to see both pieces with made-up numbers, before
+any setup and without exporting twice: `/app?support=preview` shows the panel with
+its bar, and `/about?support=preview` shows the bar on the About page. A preview
+stores nothing, sends nothing to analytics and stays up until it is closed. It works
+on the Cloudflare preview links on a pull request too.
+
 ## Turning the bar on
 
 Until these steps are done, merging changes nothing on the live site except the panel:

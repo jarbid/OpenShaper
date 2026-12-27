@@ -80,6 +80,34 @@ describe('the post-export support panel', () => {
   });
 });
 
+describe('?support=preview', () => {
+  beforeEach(() => {
+    localStorage.clear();
+    resetSupportPrompt();
+    resetSupportStatsCache();
+    window.history.replaceState({}, '', '/app?support=preview');
+  });
+  afterEach(() => {
+    window.history.replaceState({}, '', '/');
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+
+  it('shows the panel and a sample bar at once, and stores and sends nothing', async () => {
+    const fetch = vi.fn();
+    vi.stubGlobal('fetch', fetch);
+    const track = vi.spyOn(analytics, 'track').mockImplementation(() => {});
+    render(<SupportPrompt />);
+    expect(panel()).not.toBeNull();
+    expect(await screen.findByRole('progressbar')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'I already support' }));
+    expect(panel()).toBeNull();
+    expect(readState().supporter).toBe(false);
+    expect(fetch).not.toHaveBeenCalled();
+    expect(track).not.toHaveBeenCalled();
+  });
+});
+
 describe('the monthly support bar', () => {
   beforeEach(() => {
     resetSupportStatsCache();

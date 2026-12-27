@@ -22,6 +22,7 @@ import { track } from './analytics';
 import { getConsent } from './consent';
 import { readStored, writeStored } from './persisted';
 import { SUPPORT_URL } from './support';
+import { isSupportPreview } from './support-preview';
 
 const KEY = 'bs.supportPrompt';
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -80,6 +81,7 @@ export function afterExport(
 // --- the panel's visibility, shared between the export call sites and the panel
 
 let visible = false;
+let previewing = false;
 let exportsAtShow = 0;
 const listeners = new Set<() => void>();
 
@@ -114,11 +116,26 @@ export function noteExport(now = Date.now()): void {
   track('support_prompt', { action: 'shown', exports: state.exports });
 }
 
+/**
+ * Show the panel now, for `?support=preview` (see support-preview.ts). Answers
+ * to a preview are not stored or tracked.
+ */
+export function previewSupportPrompt(): void {
+  if (!SUPPORT_URL || !isSupportPreview() || visible) return;
+  previewing = true;
+  setVisible(true);
+}
+
 export type SupportPromptAnswer = 'clicked' | 'not_now' | 'supporter' | 'timed_out';
 
 /** Close the panel and remember the answer. */
 export function answerSupportPrompt(answer: SupportPromptAnswer, now = Date.now()): void {
   if (!visible) return;
+  if (previewing) {
+    previewing = false;
+    setVisible(false);
+    return;
+  }
   const state = readState();
   if (answer === 'supporter') state.supporter = true;
   if (answer === 'clicked' || answer === 'not_now') state.snoozedUntil = now + SNOOZE_DAYS * DAY_MS;
@@ -131,6 +148,7 @@ export function answerSupportPrompt(answer: SupportPromptAnswer, now = Date.now(
 /** Test seam. */
 export function resetSupportPrompt(): void {
   visible = false;
+  previewing = false;
   exportsAtShow = 0;
   listeners.clear();
 }
