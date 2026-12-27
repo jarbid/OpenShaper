@@ -26,7 +26,7 @@ export const SUPPORT_LABEL = '♥ Support';
  * 0 hides the bar everywhere. It also hides itself whenever the support stats
  * endpoint (worker/support.ts) is not set up or does not answer.
  */
-export const SUPPORT_MONTHLY_GOAL = 0;
+export const SUPPORT_MONTHLY_GOAL = 50;
 
 /** What the goal pays for, shown under the bar: "Covers hosting and domains". */
 export const SUPPORT_GOAL_COVERS = 'hosting and domains';
