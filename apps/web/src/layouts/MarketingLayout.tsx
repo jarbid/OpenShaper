@@ -230,6 +230,14 @@ export function MarketingLayout() {
               </li>
               <li>
                 <Link
+                  to="/how-to-shape-a-surfboard"
+                  className="text-muted-foreground hover:text-foreground"
+                >
+                  How to shape a surfboard
+                </Link>
+              </li>
+              <li>
+                <Link
                   to="/surfboard-templates"
                   className="text-muted-foreground hover:text-foreground"
                 >

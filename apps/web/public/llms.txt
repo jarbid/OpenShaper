@@ -19,6 +19,7 @@ Key facts:
 
 - [Surfboard volume calculator](https://openshaper.com/surfboard-volume-calculator): litres for your weight and ability, and volume estimated from length, width and thickness, with measured shape factors.
 - [Surfboard design guide](https://openshaper.com/surfboard-design-guide): outline, tail shapes, rocker, rails, foil, bottom contours, dimensions and fins.
+- [How to shape a surfboard](https://openshaper.com/how-to-shape-a-surfboard): step-by-step shaping of a foam blank, from milling and outline to rail bands and finish sanding, sourced from working shapers.
 - [Surfboard templates](https://openshaper.com/surfboard-templates): how to make and print a free full-size surfboard template to your own dimensions.
 - [Surfboard fin setups](https://openshaper.com/surfboard-fin-setups): thruster, quad, twin, 2+1, single and five-fin compared.
 - [Surfboard design software compared](https://openshaper.com/surfboard-design-software): OpenShaper, Shape3d X, AkuShaper and BoardCAD side by side.

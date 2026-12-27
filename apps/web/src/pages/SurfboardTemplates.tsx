@@ -270,6 +270,11 @@ export default function SurfboardTemplates() {
                 template flips about.
               </li>
             </ul>
+            <p>
+              With the template on the blank, the{' '}
+              <Link to="/how-to-shape-a-surfboard">surfboard shaping guide</Link> walks through
+              cutting the outline, setting the foil and banding the rails.
+            </p>
 
             <Faq items={FAQ} />
 

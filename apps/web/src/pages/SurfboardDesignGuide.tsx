@@ -141,7 +141,9 @@ export default function SurfboardDesignGuide() {
             <p>
               To shape one by hand you need the outline at full size: the{' '}
               <Link to="/surfboard-templates">surfboard templates guide</Link> shows how to print
-              one to your own dimensions.
+              one to your own dimensions, and{' '}
+              <Link to="/how-to-shape-a-surfboard">how to shape a surfboard</Link> takes it from
+              there to a finished blank.
             </p>
 
             <h2 id="tail">Tail shapes</h2>
@@ -224,7 +226,9 @@ export default function SurfboardDesignGuide() {
             <p>
               Most boards blend the two: softer and fuller through the nose for forgiveness, harder
               and lower toward the tail for drive and release. Thinner rails sink and grip in steep
-              waves; fuller rails plane and forgive.
+              waves; fuller rails plane and forgive. The shaping guide covers{' '}
+              <Link to="/how-to-shape-a-surfboard#rails">how rails are cut in bands</Link> and
+              blended by hand.
             </p>
 
             <h2 id="foil">Foil &amp; volume distribution</h2>

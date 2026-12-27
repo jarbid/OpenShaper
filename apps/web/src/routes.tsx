@@ -54,6 +54,10 @@ export const routes: RouteRecord[] = [
             lazy: page(() => import('./pages/SurfboardVolumeCalculator')),
           },
           {
+            path: 'how-to-shape-a-surfboard',
+            lazy: page(() => import('./pages/HowToShapeASurfboard')),
+          },
+          {
             path: 'surfboard-templates',
             lazy: page(() => import('./pages/SurfboardTemplates')),
           },

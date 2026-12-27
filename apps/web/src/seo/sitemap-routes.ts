@@ -24,6 +24,7 @@ export const CONTENT_ROUTES: SitemapRoute[] = [
   { path: '/', priority: '1.0', changefreq: 'weekly' },
   { path: '/surfboard-volume-calculator', priority: '0.9', changefreq: 'monthly' },
   { path: '/surfboard-design-guide', priority: '0.8', changefreq: 'monthly' },
+  { path: '/how-to-shape-a-surfboard', priority: '0.8', changefreq: 'monthly' },
   { path: '/surfboard-templates', priority: '0.8', changefreq: 'monthly' },
   { path: '/surfboard-fin-setups', priority: '0.8', changefreq: 'monthly' },
   { path: '/surfboard-design-software', priority: '0.8', changefreq: 'monthly' },
