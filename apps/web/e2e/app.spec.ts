@@ -34,7 +34,10 @@ test.describe('OpenShaper marketing', () => {
     await page.setViewportSize({ width: 375, height: 600 });
     await page.goto('/');
     const bar = page.getByRole('region', { name: 'Analytics consent' });
-    const cta = page.getByRole('main').getByRole('link', { name: 'Open the design app' }).first();
+    const cta = page
+      .getByRole('main')
+      .getByRole('link', { name: 'Start designing for free' })
+      .first();
     await expect(bar).toBeInViewport({ ratio: 1 });
     await expect(cta).toBeInViewport({ ratio: 1 });
     const ctaBox = (await cta.boundingBox())!;

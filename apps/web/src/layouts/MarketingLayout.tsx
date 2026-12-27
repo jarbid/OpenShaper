@@ -128,10 +128,15 @@ export function MarketingLayout() {
             >
               <InstagramIcon className="h-5 w-5" />
             </a>
+            {/* Quiet on the home page, where the hero button is the one to press; two
+                solid buttons on one phone screen split the choice. */}
             <Link
               to="/app"
               onClick={() => trackCta('header')}
-              className={cn(buttonVariants({ size: 'sm' }), 'shadow-sm')}
+              className={cn(
+                buttonVariants({ size: 'sm', variant: pathname === '/' ? 'outline' : 'default' }),
+                'shadow-sm',
+              )}
             >
               Open the app
             </Link>

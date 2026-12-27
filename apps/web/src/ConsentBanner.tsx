@@ -23,7 +23,7 @@
  * directly on top of it.
  */
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import { Button, cn } from '@openshaper/ui';
 import { getConsent, setConsent, subscribeConsent } from './consent';
 import { track, upgradeToFullTracking } from './analytics';
@@ -33,6 +33,7 @@ const FIRST_DELAY_MS = 2000;
 
 export function ConsentBanner() {
   const consent = useSyncExternalStore(subscribeConsent, getConsent, () => null);
+  const { pathname } = useLocation();
   const [visible, setVisible] = useState(() => {
     try {
       return sessionStorage.getItem(SEEN_KEY) === '1';
@@ -85,7 +86,7 @@ export function ConsentBanner() {
       <div className="mx-auto flex w-full max-w-6xl flex-col items-center gap-2 sm:flex-row sm:justify-between sm:gap-3">
         {/* The full message runs to five lines on a phone, and at that height the bar
             covered the bottom third of the first screen, which is where the landing
-            page's "Open the design app" button sat. Phones get the same choice in two
+            page's main button sat. Phones get the same choice in two
             lines; wider screens keep the original wording. */}
         <p className="text-xs text-muted-foreground sm:text-sm">
           <span className="sm:hidden">
@@ -114,8 +115,12 @@ export function ConsentBanner() {
           >
             Reject
           </Button>
+          {/* Outline rather than solid on the home page, so it doesn't look like a
+              second call to action next to the hero button. Everywhere else it stays
+              the primary style. */}
           <Button
             size="sm"
+            variant={pathname === '/' ? 'outline' : 'default'}
             onClick={() => {
               track('consent_banner', { action: 'accepted' });
               setConsent('accepted');
