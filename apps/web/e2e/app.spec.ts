@@ -24,6 +24,24 @@ test.describe('OpenShaper marketing', () => {
     await expect(page.getByRole('link', { name: 'Open the app' })).toHaveAttribute('href', '/app');
   });
 
+  // Most phone visitors who land on `/` leave from the first screen without scrolling.
+  // The main button used to sit below that screen, under the consent bar that slides in
+  // after two seconds. 600px tall is roughly what an in-app browser (Instagram, Reddit,
+  // Facebook) leaves for the page on a small phone.
+  test('on a phone, the main button is on the first screen and clear of the consent bar', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 375, height: 600 });
+    await page.goto('/');
+    const bar = page.getByRole('region', { name: 'Analytics consent' });
+    const cta = page.getByRole('main').getByRole('link', { name: 'Open the design app' }).first();
+    await expect(bar).toBeInViewport({ ratio: 1 });
+    await expect(cta).toBeInViewport({ ratio: 1 });
+    const ctaBox = (await cta.boundingBox())!;
+    const barBox = (await bar.boundingBox())!;
+    expect(ctaBox.y + ctaBox.height).toBeLessThanOrEqual(barBox.y);
+  });
+
   test('content pages load with their own headings', async ({ page }) => {
     await page.goto('/about');
     await expect(page.getByRole('heading', { level: 1 })).toContainText(/building things/i);

@@ -3,6 +3,7 @@ import type { CSSProperties } from 'react';
 import { Link } from 'react-router-dom';
 import { BoardOutline } from '../components/marks';
 import { Container, CtaBand, Eyebrow, Faq } from '../components/content';
+import { trackCta } from '../analytics';
 import { JsonLd } from '../seo/JsonLd';
 import { Seo } from '../seo/Seo';
 import {
@@ -164,10 +165,18 @@ export default function Landing() {
           01
         </span>
 
-        <Container className="grid gap-12 py-16 sm:py-24 lg:grid-cols-[1.08fr_0.92fr] lg:items-center">
-          <div className="stagger">
+        <Container className="grid gap-12 pb-14 pt-8 sm:py-24 lg:grid-cols-[1.08fr_0.92fr] lg:items-center">
+          {/* On a phone the button comes straight after the headline. Before this the
+              lede ran to seven lines and pushed it below the first screen, where the
+              consent bar then slides in over it: 31% of phone visitors who landed here
+              reached the editor against 55% on desktop (last 60 days to 27 Dec 2026),
+              and most left without scrolling. `order` only applies below `sm`, so the
+              desktop hero reads exactly as before. The stagger delays follow source
+              order, not visual order, which is fine: the button is still in the first
+              half-second. */}
+          <div className="stagger flex flex-col sm:block">
             <Eyebrow>Free, open-source surfboard CAD</Eyebrow>
-            <h1 className="font-display mt-6 text-[3.25rem] leading-[0.92] sm:text-[4.75rem]">
+            <h1 className="font-display mt-4 text-[2.75rem] leading-[0.92] sm:mt-6 sm:text-[4.75rem]">
               Design surfboards,
               <br />
               right in your{' '}
@@ -191,13 +200,17 @@ export default function Landing() {
               </span>
               .
             </h1>
-            <p className="mt-7 max-w-xl text-lg leading-relaxed text-muted-foreground">
+            <p className="order-4 mt-6 max-w-xl text-base leading-relaxed text-muted-foreground sm:order-none sm:mt-7 sm:text-lg">
               Draw outlines, rocker and cross-sections, watch volume and weight update as you go,
               and export files you can actually build from — STEP, STL, DXF and 1:1 printable PDF.
               Free and open-source. Nothing to install, nothing to sign up for.
             </p>
-            <div className="mt-9 flex flex-wrap items-center gap-3">
-              <Link to="/app" className={cn(buttonVariants({ size: 'lg' }), 'shadow-sm')}>
+            <div className="order-3 mt-6 flex flex-wrap items-center gap-3 sm:order-none sm:mt-9">
+              <Link
+                to="/app"
+                onClick={() => trackCta('hero')}
+                className={cn(buttonVariants({ size: 'lg' }), 'w-full shadow-sm sm:w-auto')}
+              >
                 Open the design app
               </Link>
               <a
@@ -209,7 +222,7 @@ export default function Landing() {
                 View source
               </a>
             </div>
-            <p className="font-mono-tech mt-6 text-xs tracking-wider text-muted-foreground">
+            <p className="font-mono-tech order-5 mt-6 text-xs tracking-wider text-muted-foreground sm:order-none">
               FREE · OPEN-SOURCE (GPL-3.0) · STEP · STL · DXF · 1:1 PDF
             </p>
           </div>

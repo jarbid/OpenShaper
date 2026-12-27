@@ -82,11 +82,21 @@ export function ConsentBanner() {
         visible ? 'translate-y-0 pointer-events-auto' : 'translate-y-full pointer-events-none',
       )}
     >
-      <div className="mx-auto flex w-full max-w-6xl flex-col items-center gap-3 sm:flex-row sm:justify-between">
-        <p className="text-sm text-muted-foreground">
-          Hi — I&apos;m building OpenShaper solo, and seeing how it&apos;s really used helps me know
-          what to build next. Accepting lets me see richer usage data to guide that; Reject keeps
-          things anonymous and aggregate-only, same as today.{' '}
+      <div className="mx-auto flex w-full max-w-6xl flex-col items-center gap-2 sm:flex-row sm:justify-between sm:gap-3">
+        {/* The full message runs to five lines on a phone, and at that height the bar
+            covered the bottom third of the first screen, which is where the landing
+            page's "Open the design app" button sat. Phones get the same choice in two
+            lines; wider screens keep the original wording. */}
+        <p className="text-xs text-muted-foreground sm:text-sm">
+          <span className="sm:hidden">
+            I&apos;m building OpenShaper solo. Accept to share richer usage data, or Reject to stay
+            anonymous.
+          </span>
+          <span className="hidden sm:inline">
+            Hi — I&apos;m building OpenShaper solo, and seeing how it&apos;s really used helps me
+            know what to build next. Accepting lets me see richer usage data to guide that; Reject
+            keeps things anonymous and aggregate-only, same as today.
+          </span>{' '}
           <Link to="/privacy" className="text-foreground underline underline-offset-2">
             Learn more
           </Link>

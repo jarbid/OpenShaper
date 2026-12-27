@@ -2,6 +2,7 @@ import { buttonVariants, cn } from '@openshaper/ui';
 import { useEffect } from 'react';
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
 import { Head } from 'vite-react-ssg';
+import { trackCta } from '../analytics';
 import { Brandmark, WaveLines } from '../components/marks';
 import { CoffeeIcon } from '../components/Support';
 import {
@@ -127,7 +128,11 @@ export function MarketingLayout() {
             >
               <InstagramIcon className="h-5 w-5" />
             </a>
-            <Link to="/app" className={cn(buttonVariants({ size: 'sm' }), 'shadow-sm')}>
+            <Link
+              to="/app"
+              onClick={() => trackCta('header')}
+              className={cn(buttonVariants({ size: 'sm' }), 'shadow-sm')}
+            >
               Open the app
             </Link>
           </div>
@@ -264,7 +269,11 @@ export function MarketingLayout() {
             <h3 className="label-tech mb-3">Project</h3>
             <ul className="space-y-2 text-sm">
               <li>
-                <Link to="/app" className="text-muted-foreground hover:text-foreground">
+                <Link
+                  to="/app"
+                  onClick={() => trackCta('footer')}
+                  className="text-muted-foreground hover:text-foreground"
+                >
                   Open the design app
                 </Link>
               </li>
