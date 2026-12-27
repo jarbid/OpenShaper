@@ -90,7 +90,10 @@ describe('the monthly support bar', () => {
 
   it('shows this month against the goal', async () => {
     const stats = { month: '2027-01', total: 30, supporters: 4, currency: 'USD' };
-    vi.stubGlobal('fetch', vi.fn(async () => Response.json(stats)));
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => Response.json(stats)),
+    );
     render(<SupportBar goal={60} covers="hosting" />);
     const bar = await screen.findByRole('progressbar');
     expect(bar.getAttribute('aria-valuenow')).toBe('50');
