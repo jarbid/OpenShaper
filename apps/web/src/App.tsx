@@ -58,7 +58,7 @@ import {
   type ExportFormat,
   toBoardMeta,
 } from './file-io';
-import { captureError, track } from './analytics';
+import { captureError, track, trackEditorReady } from './analytics';
 import {
   installSessionSummary,
   watchFirstEdit,
@@ -578,6 +578,9 @@ function AppShell() {
   // nothing is added to the drag path. See session-metrics.ts for why this is
   // an aggregate rather than a per-action stream.
   useEffect(() => installSessionSummary(() => boardStore.getState().past.length), []);
+  // `editor_ready` closes the landing → editor funnel that `cta_clicked` opens; see
+  // trackEditorReady in analytics.ts. Once per page load, guarded there.
+  useEffect(() => trackEditorReady(), []);
   // `first_edit` leaves at the moment of the first edit rather than on pagehide, so it
   // survives the tab closing; see watchFirstEdit in session-metrics.ts.
   useEffect(

@@ -3,6 +3,7 @@ import type { CSSProperties } from 'react';
 import { Link } from 'react-router-dom';
 import { BoardOutline } from '../components/marks';
 import { Container, CtaBand, Eyebrow, Faq } from '../components/content';
+import { trackCta } from '../analytics';
 import { JsonLd } from '../seo/JsonLd';
 import { Seo } from '../seo/Seo';
 import {
@@ -15,6 +16,24 @@ import {
   SITE_NAME,
   SITE_TAGLINE,
 } from '../seo/site';
+
+/** Right arrow for the hero button, drawn like the rest of the line-art icons. */
+function ArrowRight({ className }: { className?: string }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className={className}
+      aria-hidden="true"
+    >
+      <path d="M5 12h14M13 6l6 6-6 6" />
+    </svg>
+  );
+}
 
 const FEATURES = [
   {
@@ -164,10 +183,18 @@ export default function Landing() {
           01
         </span>
 
-        <Container className="grid gap-12 py-16 sm:py-24 lg:grid-cols-[1.08fr_0.92fr] lg:items-center">
-          <div className="stagger">
+        <Container className="grid gap-12 pb-14 pt-8 sm:py-24 lg:grid-cols-[1.08fr_0.92fr] lg:items-center">
+          {/* On a phone the button comes straight after the headline. Before this the
+              lede ran to seven lines and pushed it below the first screen, where the
+              consent bar then slides in over it: 31% of phone visitors who landed here
+              reached the editor against 55% on desktop (last 60 days to 27 Dec 2026),
+              and most left without scrolling. `order` only applies below `sm`, so the
+              desktop hero reads exactly as before. The stagger delays follow source
+              order, not visual order, which is fine: the button is still in the first
+              half-second. */}
+          <div className="stagger flex flex-col sm:block">
             <Eyebrow>Free, open-source surfboard CAD</Eyebrow>
-            <h1 className="font-display mt-6 text-[3.25rem] leading-[0.92] sm:text-[4.75rem]">
+            <h1 className="font-display mt-4 text-[2.75rem] leading-[0.92] sm:mt-6 sm:text-[4.75rem]">
               Design surfboards,
               <br />
               right in your{' '}
@@ -191,31 +218,64 @@ export default function Landing() {
               </span>
               .
             </h1>
-            <p className="mt-7 max-w-xl text-lg leading-relaxed text-muted-foreground">
-              Draw outlines, rocker and cross-sections, watch volume and weight update as you go,
-              and export files you can actually build from — STEP, STL, DXF and 1:1 printable PDF.
-              Free and open-source. Nothing to install, nothing to sign up for.
-            </p>
-            <div className="mt-9 flex flex-wrap items-center gap-3">
-              <Link to="/app" className={cn(buttonVariants({ size: 'lg' }), 'shadow-sm')}>
-                Open the design app
+            <div className="order-3 mt-6 flex flex-wrap items-center gap-3 sm:order-none sm:mt-9">
+              <Link
+                to="/app"
+                onClick={() => trackCta('hero')}
+                className={cn(
+                  buttonVariants({ size: 'lg' }),
+                  'group w-full shadow-lg shadow-primary/25 transition active:scale-[0.98] sm:w-auto',
+                )}
+              >
+                Start designing for free
+                <ArrowRight className="transition-transform group-hover:translate-x-0.5" />
               </Link>
               <a
                 href={GITHUB_URL}
                 target="_blank"
                 rel="noopener noreferrer"
-                className={cn(buttonVariants({ variant: 'outline', size: 'lg' }))}
+                className={cn(
+                  buttonVariants({ variant: 'outline', size: 'lg' }),
+                  'hidden sm:inline-flex',
+                )}
               >
                 View source
               </a>
+              {/* The doubts a first-time visitor has at the moment of tapping, answered
+                  where they decide rather than further down the page. */}
+              <p className="w-full text-sm text-muted-foreground">
+                No sign-up · nothing to install · works on your phone
+              </p>
             </div>
-            <p className="font-mono-tech mt-6 text-xs tracking-wider text-muted-foreground">
+            {/* Phones only: the board the button opens, on the first screen. The full
+                "instrument" panel below is hidden on phones instead, so the board is
+                shown once rather than twice. */}
+            <div className="order-4 mt-6 sm:hidden" aria-hidden>
+              <BoardOutline className="h-auto w-full text-primary" animate fit />
+              <p className="fig-label mt-3">FIG.01 — SHORTBOARD 5′8″ · 28.4 L</p>
+            </div>
+            <p className="order-5 mt-6 max-w-xl text-base leading-relaxed text-muted-foreground sm:order-none sm:mt-7 sm:text-lg">
+              Draw outlines, rocker and cross-sections, watch volume and weight update as you go,
+              and export files you can actually build from — STEP, STL, DXF and 1:1 printable PDF.
+              Free and open-source. Nothing to install, nothing to sign up for.
+            </p>
+            {/* On a phone "View source" is a text link, so it doesn't compete with the
+                main button as a second box. */}
+            <a
+              href={GITHUB_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="order-6 mt-4 text-sm font-medium text-primary underline underline-offset-4 sm:hidden"
+            >
+              View the source on GitHub
+            </a>
+            <p className="font-mono-tech order-7 mt-6 text-xs tracking-wider text-muted-foreground sm:order-none">
               FREE · OPEN-SOURCE (GPL-3.0) · STEP · STL · DXF · 1:1 PDF
             </p>
           </div>
 
           {/* Hero blueprint "instrument" panel */}
-          <div className="reveal" style={{ animationDelay: '0.5s' }}>
+          <div className="reveal hidden sm:block" style={{ animationDelay: '0.5s' }}>
             <div className="glow-ocean crop-frame relative rounded-xl border border-border bg-card/85 p-6 backdrop-blur-sm sm:p-7">
               <div className="flex items-center justify-between">
                 <span className="fig-label">FIG.01 — SHORTBOARD 5′8″</span>
