@@ -9,6 +9,7 @@ import { buttonVariants, cn } from '@openshaper/ui';
 import type { ReactNode } from 'react';
 import { GITHUB_URL } from '../seo/site';
 import { SUPPORT_URL } from '../support';
+import { SupportBar } from './SupportBar';
 
 /** Thin line-art coffee mug with steam — echoes the CAD construction-line motif. */
 export function CoffeeIcon({ className }: { className?: string }) {
@@ -90,6 +91,7 @@ export function SupportCallout() {
             time or helped you shape something, a coffee keeps the project moving. Completely
             optional, genuinely appreciated.
           </p>
+          <SupportBar className="mt-5 max-w-md" />
           <div className="mt-6 flex flex-wrap items-center gap-3">
             <CoffeeButton className="shadow-sm" />
             <a

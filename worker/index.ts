@@ -13,7 +13,12 @@
  * site's behaviour (including 404s for unknown paths) is unchanged.
  *
  * See docs/design/analytics.md.
+ *
+ * It also serves the two small `/api/support/*` routes behind the in-app support
+ * bar (see support.ts and docs/design/donations.md).
  */
+import { handleSupport, isSupportPath } from './support';
+import type { SupportEnv } from './support';
 
 /** PostHog US cloud: ingestion API. */
 const API_HOST = 'us.i.posthog.com';
@@ -40,7 +45,7 @@ const PROXY_PREFIX = '/edge';
  */
 const CANONICAL_HOST = 'openshaper.com';
 
-interface Env {
+interface Env extends SupportEnv {
   /** Static-assets binding — the prerendered site in apps/web/dist. */
   ASSETS: { fetch: (request: Request) => Promise<Response> };
 }
@@ -59,6 +64,7 @@ export default {
     if (canonical) return canonical;
     const isProxied = url.pathname === PROXY_PREFIX || url.pathname.startsWith(`${PROXY_PREFIX}/`);
     if (isProxied) return proxy(request, url, ctx);
+    if (isSupportPath(url.pathname)) return handleSupport(request, url, env);
     const page = await env.ASSETS.fetch(request);
     return url.hostname === CANONICAL_HOST ? page : withNoindex(page);
   },

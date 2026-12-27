@@ -15,3 +15,26 @@ export const SUPPORT_URL = BMC_HANDLE ? `https://www.buymeacoffee.com/${BMC_HAND
 
 /** Toolbar label for the donation link. */
 export const SUPPORT_LABEL = '♥ Support';
+
+/**
+ * Monthly support goal, in the currency your Buy Me a Coffee page is set to.
+ *
+ * Tie it to something real and reachable — the running costs it pays for (see
+ * SUPPORT_GOAL_COVERS) — so a visitor can see it fill. A bar stuck near empty
+ * puts people off; start small and raise it once it fills.
+ *
+ * 0 hides the bar everywhere. It also hides itself whenever the support stats
+ * endpoint (worker/support.ts) is not set up or does not answer.
+ */
+export const SUPPORT_MONTHLY_GOAL = 50;
+
+/** What the goal pays for, shown under the bar: "Covers hosting and domains". */
+export const SUPPORT_GOAL_COVERS = 'hosting and domains';
+
+/**
+ * Same-origin endpoint served by the site's Worker once its SUPPORT_KV binding
+ * exists (see docs/design/donations.md). Relative on purpose: previews and the
+ * production site each read their own Worker, and a dev server simply 404s,
+ * which hides the bar.
+ */
+export const SUPPORT_STATS_PATH = '/api/support/stats';
