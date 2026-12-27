@@ -1,4 +1,4 @@
-import { existsSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
@@ -6,6 +6,7 @@ import { defineConfig } from 'vite';
 import { VitePWA } from 'vite-plugin-pwa';
 import { SITEMAP_ROUTES } from './src/seo/sitemap-routes';
 import { assertEditorPrecache, rewriteAppShellUrl } from './tools/precache-guard';
+import { assertSeo } from './tools/seo-guard';
 
 const SITE_URL = (process.env.VITE_SITE_URL ?? 'https://openshaper.com').replace(/\/+$/, '');
 
@@ -133,6 +134,18 @@ export default defineConfig({
     // `...-undefined.json` (404) behind a fast CDN — a race that passes locally
     // but crashes in production.
     formatting: 'none',
-    onFinished: (outDir: string) => writeSitemap(outDir),
+    onFinished: (outDir: string) => {
+      writeSitemap(outDir);
+      // Fails the build if any sitemap page lost its title, description, single
+      // <h1>, self-canonical or structured data. See tools/seo-guard.ts.
+      assertSeo(
+        SITEMAP_ROUTES.map((r) => r.path),
+        SITE_URL,
+        (path) => {
+          const file = join(outDir, path === '/' ? 'index.html' : `${path.slice(1)}/index.html`);
+          return existsSync(file) ? readFileSync(file, 'utf8') : null;
+        },
+      );
+    },
   },
 });

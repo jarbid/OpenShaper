@@ -1,7 +1,9 @@
 import { useSyncExternalStore } from 'react';
 import { Button } from '@openshaper/ui';
 import { ArticleHero, Container, CtaBand } from '../components/content';
+import { JsonLd } from '../seo/JsonLd';
 import { Seo } from '../seo/Seo';
+import { absUrl } from '../seo/site';
 import { getConsent, setConsent, subscribeConsent } from '../consent';
 import { downgradeFromFullTracking, upgradeToFullTracking } from '../analytics';
 
@@ -52,6 +54,16 @@ export default function Privacy() {
         title="Privacy & analytics"
         path="/privacy"
         description="What OpenShaper tracks, why, and how to change your choice — anonymous by default, full tracking only with your consent."
+      />
+      <JsonLd
+        data={{
+          '@context': 'https://schema.org',
+          '@type': 'BreadcrumbList',
+          itemListElement: [
+            { '@type': 'ListItem', position: 1, name: 'Home', item: absUrl('/') },
+            { '@type': 'ListItem', position: 2, name: 'Privacy', item: absUrl('/privacy') },
+          ],
+        }}
       />
 
       <ArticleHero
