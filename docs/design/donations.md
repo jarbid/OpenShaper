@@ -70,7 +70,7 @@ the support routes answer 404/503 and the bar stays hidden.
    pasting the `id`. Optionally set `SUPPORT_CURRENCY` under `[vars]` to the currency
    of your Buy Me a Coffee page, so the bar is right before the first gift arrives.
 
-3. **Add the webhook in Buy Me a Coffee**: Settings, then Webhooks, then a new webhook
+3. **Add the webhook in Buy Me a Coffee**: Integrations, then Create webhook,
    with the URL `https://openshaper.com/api/support/webhook`. Tick the donation,
    membership and monthly support events. Copy its signing secret.
 
