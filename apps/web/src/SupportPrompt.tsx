@@ -65,7 +65,10 @@ export function SupportPrompt() {
         if (!root.current?.contains(e.relatedTarget as Node | null)) setHeld(false);
       }}
       className={cn(
-        'fixed inset-x-3 bottom-[calc(var(--os-sheet-inset)+1rem)] z-[45] rounded-xl border border-border bg-card p-4 text-card-foreground shadow-lg',
+        // Phones: full width above the bottom sheet, scrolling inside itself if a
+        // landscape screen is too short. z-[46] keeps it whole over the consent bar,
+        // which it only ever meets in a preview.
+        'fixed inset-x-3 bottom-[calc(var(--os-sheet-inset)+1rem)] z-[46] max-h-[calc(100dvh-2rem)] overflow-y-auto rounded-xl border border-border bg-card p-4 text-card-foreground shadow-lg',
         'sm:inset-x-auto sm:right-4 sm:w-[22rem]',
         'transition-[transform,opacity] duration-300 ease-out motion-reduce:transition-none',
         entered ? 'translate-y-0 opacity-100' : 'pointer-events-none translate-y-4 opacity-0',
@@ -110,7 +113,7 @@ export function SupportPrompt() {
         </Button>
         <button
           type="button"
-          className="ml-auto text-xs text-muted-foreground underline-offset-2 hover:underline"
+          className="ml-auto px-1 text-xs text-muted-foreground underline-offset-2 hover:underline pointer-coarse:min-h-11"
           onClick={() => answerSupportPrompt('supporter')}
         >
           I already support
