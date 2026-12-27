@@ -523,6 +523,7 @@ Three rules govern every event:
 | `landscape_hint`          | `action` (`shown` \| `dismissed`)                                                                                        | Whether the cheapest phone win is one anybody takes                        |
 | `pwa_installed`           | —                                                                                                                        | The install conversion; fires online, so unlike offline usage it sends     |
 | `first_edit`              | —                                                                                                                        | Sent at the first edit, so it survives a closed tab; see below             |
+| `support_prompt`          | `action` (`shown` \| `clicked` \| `not_now` \| `supporter` \| `timed_out`), `exports`                                    | Whether the post-export ask earns support or just gets closed              |
 | `session_summary`         | `edits`, `views_used`, `view_count`, `exported`, `saved`, `imported`, `template_used`, `duration_s`                      | Session depth without a per-action stream                                  |
 
 ### Share links carry nothing but the fact that one happened

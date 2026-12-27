@@ -107,6 +107,7 @@ import sampleBrd from './sample-board.brd?raw';
 import { boardStore } from './store';
 import { loadRefTolerance, saveRefTolerance } from './ref-tolerance';
 import { SUPPORT_URL } from './support';
+import { SupportPrompt } from './SupportPrompt';
 import { BOARD_TEMPLATES } from './templates';
 import { clampSectionIndex, nearestMidpointSection } from './section-index';
 import { VIEW_KEYS } from './shortcuts';
@@ -1800,6 +1801,7 @@ function AppShell() {
       )}
 
       {toast && <Toast onClick={() => setToast(null)}>{toast}</Toast>}
+      <SupportPrompt />
 
       {pendingImport && (
         <ImportWarningsDialog

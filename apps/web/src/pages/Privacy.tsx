@@ -90,6 +90,13 @@ export default function Privacy() {
             our own code it came from, never anything from a board you opened. It never leaves this
             anonymous mode on its own.
           </p>
+          <p>
+            After a few exports the editor may ask, once in a while, whether you&apos;d like to
+            support the project. To know when to ask, it keeps a count of your exports and your
+            answer in this browser&apos;s localStorage, which stays on your device. We only count
+            that the ask was shown and what was pressed. The monthly support total it may show is
+            the same public number for everyone.
+          </p>
 
           <h2>Full tracking, only if you accept</h2>
           <p>

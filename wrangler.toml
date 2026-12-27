@@ -32,3 +32,14 @@ directory = "apps/web/dist"
 # analytics into two pages for what's really one route. drop-trailing-slash
 # flips the redirect direction to match the canonical form used everywhere else.
 html_handling = "drop-trailing-slash"
+
+# Monthly support bar (worker/support.ts, docs/design/donations.md). Commented out
+# until the namespace exists: a binding with a made-up id would fail every deploy.
+# Without it the /api/support routes answer 404/503 and the in-app bar stays hidden.
+#
+# [[kv_namespaces]]
+# binding = "SUPPORT_KV"
+# id = "<id from: npx wrangler kv namespace create SUPPORT_KV>"
+#
+# [vars]
+# SUPPORT_CURRENCY = "AUD"
