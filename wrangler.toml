@@ -33,13 +33,11 @@ directory = "apps/web/dist"
 # flips the redirect direction to match the canonical form used everywhere else.
 html_handling = "drop-trailing-slash"
 
-# Monthly support bar (worker/support.ts, docs/design/donations.md). Commented out
-# until the namespace exists: a binding with a made-up id would fail every deploy.
-# Without it the /api/support routes answer 404/503 and the in-app bar stays hidden.
-#
-# [[kv_namespaces]]
-# binding = "SUPPORT_KV"
-# id = "<id from: npx wrangler kv namespace create SUPPORT_KV>"
-#
-# [vars]
-# SUPPORT_CURRENCY = "AUD"
+# Monthly support bar (worker/support.ts, docs/design/donations.md). The webhook
+# answers 503 until the BMC_WEBHOOK_SECRET secret is set on the Worker.
+[[kv_namespaces]]
+binding = "SUPPORT_KV"
+id = "30a059a9a9344057ab6ced2316ce2319"
+
+[vars]
+SUPPORT_CURRENCY = "AUD"
