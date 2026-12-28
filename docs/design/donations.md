@@ -70,9 +70,13 @@ the support routes answer 404/503 and the bar stays hidden.
    pasting the `id`. Optionally set `SUPPORT_CURRENCY` under `[vars]` to the currency
    of your Buy Me a Coffee page, so the bar is right before the first gift arrives.
 
-3. **Add the webhook in Buy Me a Coffee**: Integrations, then Create webhook,
-   with the URL `https://openshaper.com/api/support/webhook`. Tick the donation,
-   membership and monthly support events. Copy its signing secret.
+3. **Add the webhook in Buy Me a Coffee**: Integrations, then Create webhook, with
+   the URL `https://<worker>.<subdomain>.workers.dev/api/support/webhook`. Use the
+   Worker's own workers.dev address (Workers & Pages, the Worker, Settings, Domains &
+   Routes; turn workers.dev on if it is off), not the site's domain: Cloudflare's bot
+   check on the domain answers a server-to-server POST with a 403 challenge page
+   before the Worker sees it. Tick the donation, membership and monthly support
+   events. Copy its signing secret.
 
 4. **Store the secret** on the Worker (never in the repo):
 
