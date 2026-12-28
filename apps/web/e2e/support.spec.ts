@@ -55,7 +55,7 @@ for (const [label, viewport] of [
 
     test('the monthly bar fits the About page', async ({ page }) => {
       await page.goto('/about?support=preview');
-      const bar = page.getByRole('progressbar', { name: "This month's support" });
+      const bar = page.getByRole('progressbar', { name: 'Monthly costs covered' });
       await bar.scrollIntoViewIfNeeded();
       await expect(bar).toBeVisible();
       // The About page's sections rise into place on load; measure once they land.

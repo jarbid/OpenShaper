@@ -1,5 +1,6 @@
 /**
- * "This month's support" progress bar.
+ * "Monthly costs covered" progress bar: how much of the month's running and
+ * development costs supporters have covered so far.
  *
  * Reads the public monthly total from the site's Worker and shows it against
  * SUPPORT_MONTHLY_GOAL. Renders nothing until both exist, so a fork, a dev
@@ -33,13 +34,14 @@ export function SupportBar({
     <div className={cn('text-xs text-muted-foreground', className)}>
       <div className="flex items-baseline justify-between gap-3">
         <span>
-          <span className="font-medium text-foreground">{raised}</span> of {target} this month
+          <span className="font-medium text-foreground">{raised}</span> of {target} monthly costs
+          covered
         </span>
         {stats.supporters > 0 && <span className="shrink-0">{supporters}</span>}
       </div>
       <div
         role="progressbar"
-        aria-label="This month's support"
+        aria-label="Monthly costs covered"
         aria-valuemin={0}
         aria-valuemax={100}
         aria-valuenow={pct}
@@ -50,7 +52,11 @@ export function SupportBar({
           style={{ width: `${pct}%` }}
         />
       </div>
-      <p className="mt-1.5">{reached ? 'Covered this month. Thank you!' : `Covers ${covers}.`}</p>
+      <p className="mt-1.5">
+        {reached
+          ? "This month's costs are covered. Thank you!"
+          : `My goal: ${target} a month to cover ${covers}.`}
+      </p>
     </div>
   );
 }

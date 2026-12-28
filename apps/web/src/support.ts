@@ -28,8 +28,8 @@ export const SUPPORT_LABEL = '♥ Support';
  */
 export const SUPPORT_MONTHLY_GOAL = 50;
 
-/** What the goal pays for, shown under the bar: "Covers hosting and domains". */
-export const SUPPORT_GOAL_COVERS = 'hosting and domains';
+/** What the goal pays for, shown under the bar: "My goal: … a month to cover <this>." */
+export const SUPPORT_GOAL_COVERS = 'running and developing openshaper.com';
 
 /**
  * Same-origin endpoint served by the site's Worker once its SUPPORT_KV binding

@@ -90,13 +90,18 @@ function previewStats(goal: number): SupportStats {
 
 /** "$42" in the page's locale, whole units. Falls back to "42 AUD". */
 export function formatMoney(amount: number, currency: string): string {
-  try {
-    return new Intl.NumberFormat(undefined, {
-      style: 'currency',
-      currency,
-      maximumFractionDigits: 0,
-    }).format(amount);
-  } catch {
-    return `${Math.round(amount)} ${currency}`;
+  // A plain sign ("$50"), not one that names the currency ("A$50").
+  for (const currencyDisplay of ['narrowSymbol', 'symbol'] as const) {
+    try {
+      return new Intl.NumberFormat(undefined, {
+        style: 'currency',
+        currency,
+        currencyDisplay,
+        maximumFractionDigits: 0,
+      }).format(amount);
+    } catch {
+      // Older browsers lack narrowSymbol; try the next display.
+    }
   }
+  return `${Math.round(amount)} ${currency}`;
 }

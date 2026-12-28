@@ -5,7 +5,7 @@ import { SupportBar } from './components/SupportBar';
 import { setConsent } from './consent';
 import { AUTO_HIDE_MS, ENTER_DELAY_MS, SupportPrompt } from './SupportPrompt';
 import { noteExport, readState, resetSupportPrompt } from './support-prompt';
-import { parseSupportStats, resetSupportStatsCache } from './support-stats';
+import { formatMoney, parseSupportStats, resetSupportStatsCache } from './support-stats';
 
 const panel = () => screen.queryByRole('complementary', { name: 'Support OpenShaper' });
 
@@ -126,7 +126,13 @@ describe('the monthly support bar', () => {
     const bar = await screen.findByRole('progressbar');
     expect(bar.getAttribute('aria-valuenow')).toBe('50');
     expect(screen.getByText(/4 supporters/)).toBeTruthy();
-    expect(screen.getByText('Covers hosting.')).toBeTruthy();
+    expect(screen.getByText(/of .*60 monthly costs/)).toBeTruthy();
+    expect(screen.getByText(/a month to cover hosting\.$/)).toBeTruthy();
+  });
+
+  it('shows amounts with a plain sign, not the currency code', () => {
+    expect(formatMoney(50, 'AUD')).toBe('$50');
+    expect(formatMoney(50, 'AUD')).not.toContain('A$');
   });
 
   it('hides itself when the endpoint is not there', async () => {
