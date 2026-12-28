@@ -126,7 +126,8 @@ describe('the monthly support bar', () => {
     const bar = await screen.findByRole('progressbar');
     expect(bar.getAttribute('aria-valuenow')).toBe('50');
     expect(screen.getByText(/4 supporters/)).toBeTruthy();
-    expect(screen.getByText('Covers hosting.')).toBeTruthy();
+    expect(screen.getByText(/of .*60 monthly costs/)).toBeTruthy();
+    expect(screen.getByText(/a month to cover hosting\.$/)).toBeTruthy();
   });
 
   it('hides itself when the endpoint is not there', async () => {
