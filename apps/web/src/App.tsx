@@ -608,6 +608,14 @@ function AppShell() {
     saveSettings(s);
     setSettings(s);
   };
+  // The sidebar's comb size slider: stable for the memo'd Sidebar, saved as it moves.
+  const setCombScale = useCallback((combScale: number) => {
+    setSettings((prev) => {
+      const next = { ...prev, combScale };
+      saveSettings(next);
+      return next;
+    });
+  }, []);
   // Mirror the persisted "resize cross-sections to rocker/deck" preference into the store
   // (legacy JC-4-y): when off, a curve edit no longer reshapes the cross-sections.
   useEffect(() => {
@@ -769,6 +777,7 @@ function AppShell() {
     return {
       grid: overlayToggles.grid,
       curvatureComb: overlayToggles.comb,
+      combScale: settings.combScale,
       tunni: overlayToggles.tunni,
       verticalMarkers: verticalMarkers.length ? verticalMarkers : undefined,
       // Cross-pane "sliding location": the hovered board-x as a solid-inside / dashed
@@ -1524,6 +1533,8 @@ function AppShell() {
       onLoadTrace={openTracePicker}
       overlayToggles={overlayToggles}
       setOverlay={setOverlay}
+      combScale={settings.combScale}
+      setCombScale={setCombScale}
       ghost={!!ghost}
       ghostSpecs={ghostSpecs}
       sidebar={sidebar}

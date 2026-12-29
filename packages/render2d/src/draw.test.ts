@@ -21,6 +21,7 @@ import {
   clear,
   defaultStyle,
   drawControlPoints,
+  COMB_STEP_COLOR,
   drawCurvatureComb,
   drawFinsPlan,
   drawGrid,
@@ -401,34 +402,59 @@ function makeRecordingCtx() {
   const moves: { x: number; y: number }[] = [];
   const lines: { x: number; y: number }[] = [];
   const rings: { x: number; y: number }[] = [];
-  const ops: { op: 'M' | 'L'; x: number; y: number }[] = [];
+  const ops: { op: 'M' | 'L'; x: number; y: number; style: string }[] = [];
+  /** Each path as stroked or filled: its points and the style it was drawn with. */
+  const paths: { kind: 'stroke' | 'fill'; style: string; pts: { x: number; y: number }[] }[] = [];
+  let current: { x: number; y: number }[] = [];
   const ctx = {
     strokeStyle: '',
     fillStyle: '',
     lineWidth: 0,
+    lineCap: 'butt',
+    lineJoin: 'miter',
     globalAlpha: 1,
     save: vi.fn(),
     restore: vi.fn(),
-    beginPath: vi.fn(),
+    beginPath: vi.fn(() => {
+      current = [];
+    }),
+    closePath: vi.fn(),
     moveTo: vi.fn((x: number, y: number) => {
       moves.push({ x, y });
-      ops.push({ op: 'M', x, y });
+      ops.push({ op: 'M', x, y, style: String(ctx.strokeStyle) });
+      current.push({ x, y });
     }),
     lineTo: vi.fn((x: number, y: number) => {
       lines.push({ x, y });
-      ops.push({ op: 'L', x, y });
+      ops.push({ op: 'L', x, y, style: String(ctx.strokeStyle) });
+      current.push({ x, y });
     }),
     arc: vi.fn((x: number, y: number) => rings.push({ x, y })),
-    stroke: vi.fn(),
-  } as unknown as CanvasRenderingContext2D;
-  /** Quills in draw order: a moveTo followed by exactly one lineTo (envelopes run on). */
+    stroke: vi.fn(() =>
+      paths.push({ kind: 'stroke', style: String(ctx.strokeStyle), pts: current }),
+    ),
+    fill: vi.fn(() => paths.push({ kind: 'fill', style: String(ctx.fillStyle), pts: current })),
+  } as unknown as CanvasRenderingContext2D & { strokeStyle: string; fillStyle: string };
+  /**
+   * Quills in draw order: a moveTo followed by exactly one lineTo (envelopes and the
+   * comb's filled area run on), in the comb's colour (step marks are amber).
+   */
   const quills = () =>
     ops.flatMap((o, i) =>
-      o.op === 'M' && ops[i + 1]?.op === 'L' && ops[i + 2]?.op !== 'L'
+      o.op === 'M' &&
+      o.style !== COMB_STEP_COLOR &&
+      ops[i + 1]?.op === 'L' &&
+      ops[i + 2]?.op !== 'L'
         ? [{ base: o, tip: ops[i + 1]! }]
         : [],
     );
-  return { ctx, moves, lines, rings, quills };
+  /** Amber step marks, each as its two ends. */
+  const steps = () =>
+    paths
+      .filter((p) => p.kind === 'stroke' && p.style === COMB_STEP_COLOR)
+      .map((p) => ({ a: p.pts[0]!, z: p.pts[1]! }));
+  const fills = () => paths.filter((p) => p.kind === 'fill');
+  return { ctx, moves, lines, rings, quills, steps, fills };
 }
 
 /** Quill lengths in px: the first `count` moveTo/lineTo pairs are the quills. */
@@ -562,6 +588,96 @@ describe('drawCurvatureComb', () => {
     // Drawn beside the curvier arc, the flatter curve's quills are shorter than alone.
     const sum = (xs: number[]) => xs.reduce((a, b) => a + b, 0);
     expect(sum(quillLengths(paired, 22))).toBeLessThan(sum(quillLengths(alone, 22)) * 0.8);
+  });
+
+  it('fills the area between each curve and its envelope', () => {
+    const r = makeRecordingCtx();
+    drawCurvatureComb(r.ctx, [arc()], VP, '#38BDF8', 10);
+    const fills = r.fills();
+    // One closed shape per run: out along the curve, back along the tips.
+    expect(fills).toHaveLength(1);
+    expect(fills[0]!.pts).toHaveLength(2 * 22);
+    const first = worldToScreen(VP, vec2(0, 0));
+    expect(fills[0]!.pts[0]!.x).toBeCloseTo(first.x, 6);
+    expect(fills[0]!.pts[0]!.y).toBeCloseTo(first.y, 6);
+  });
+
+  // Tangent-continuous at (30, 10); the leaving handle's length sets whether the
+  // curvature steps there (see the kernel's curvatureSteps tests for the closed form).
+  const bump = (nextLen: number, nextAngleDeg = 0) => {
+    const a = (nextAngleDeg * Math.PI) / 180;
+    return splineFromKnots([
+      knot(vec2(0, 0), vec2(0, 0), vec2(10, 0)),
+      knot(
+        vec2(30, 10),
+        vec2(20, 10),
+        vec2(30 + nextLen * Math.cos(a), 10 + nextLen * Math.sin(a)),
+      ),
+      knot(vec2(60, 0), vec2(50, 0), vec2(60, 0)),
+    ]);
+  };
+
+  it('marks a curvature step at a smooth point with a bar across the envelope', () => {
+    const r = makeRecordingCtx();
+    drawCurvatureComb(r.ctx, [bump(20)], VP, '#38BDF8', 12);
+    const steps = r.steps();
+    expect(steps).toHaveLength(1);
+    const knotAt = worldToScreen(VP, vec2(30, 10));
+    // The bar stands on the knot's normal (screen-vertical here), off the curve.
+    expect(steps[0]!.a.x).toBeCloseTo(knotAt.x, 6);
+    expect(steps[0]!.z.x).toBeCloseTo(knotAt.x, 6);
+    // It reaches out to the farther tip, starts at the nearer one (or clear of the
+    // control point drawn there), and is never shorter than 7 px.
+    const tipsAtKnot = r
+      .quills()
+      .filter((q) => Math.abs(q.base.x - knotAt.x) < 1e-6 && Math.abs(q.base.y - knotAt.y) < 1e-6)
+      .map((q) => Math.abs(q.tip.y - knotAt.y))
+      .sort((a, b) => a - b);
+    expect(tipsAtKnot).toHaveLength(2);
+    const ends = [steps[0]!.a.y, steps[0]!.z.y]
+      .map((y) => Math.abs(y - knotAt.y))
+      .sort((a, b) => a - b);
+    expect(ends[0]).toBeCloseTo(Math.max(tipsAtKnot[0]!, 6), 6);
+    expect(ends[1]).toBeCloseTo(Math.max(tipsAtKnot[1]!, ends[0]! + 7), 6);
+    // Outside the curve, on the comb's side (the arc bulges up: smaller screen y).
+    expect(steps[0]!.a.y).toBeLessThan(knotAt.y);
+  });
+
+  it('leaves curvature-continuous points and real corners unmarked', () => {
+    const g2 = makeRecordingCtx();
+    drawCurvatureComb(g2.ctx, [bump(10)], VP, '#38BDF8', 12);
+    expect(g2.steps()).toHaveLength(0);
+    const corner = makeRecordingCtx();
+    drawCurvatureComb(corner.ctx, [bump(20, -15)], VP, '#38BDF8', 12);
+    expect(corner.steps()).toHaveLength(0);
+  });
+
+  it('scales every quill with the comb size control, within its range', () => {
+    const at = (scale: number) => {
+      const r = makeRecordingCtx();
+      drawCurvatureComb(r.ctx, [arc()], VP, '#38BDF8', 10, scale);
+      return r.quills().map((q) => Math.hypot(q.tip.x - q.base.x, q.tip.y - q.base.y));
+    };
+    const one = at(1);
+    const two = at(2);
+    one.forEach((l, i) => expect(two[i]!).toBeCloseTo(2 * l, 6));
+    // Clamped to the control's range.
+    at(100).forEach((l, i) => expect(l).toBeCloseTo(4 * one[i]!, 6));
+  });
+
+  it("spaces quills by each segment's on-screen length", () => {
+    // A long gentle segment then a short tight one: the long one gets more quills.
+    const s = splineFromKnots([
+      knot(vec2(0, 0), vec2(0, 0), vec2(40, 4)),
+      knot(vec2(120, 6), vec2(90, 6), vec2(125, 6)),
+      knot(vec2(130, 2), vec2(130, 5), vec2(130, 2)),
+    ]);
+    const r = makeRecordingCtx();
+    drawCurvatureComb(r.ctx, [s], { scale: 4, originX: 0, originY: 0 });
+    const q = r.quills();
+    const longSeg = q.filter((x) => x.base.x < 120 * 4 - 1e-6).length;
+    const shortSeg = q.length - longSeg;
+    expect(longSeg).toBeGreaterThan(3 * shortSeg);
   });
 
   it('adapts sample count to on-screen length (more quills when zoomed in)', () => {

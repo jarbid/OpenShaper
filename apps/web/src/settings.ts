@@ -1,6 +1,6 @@
 /**
  * Editor visual settings: curve colors, ghost color, grid color, 3D fin
- * color, control-point size, and curve stroke thickness. Persisted as a single
+ * color, control-point size, curve stroke thickness and curvature comb size. Persisted as a single
  * versioned JSON blob in localStorage under 'bs.settings'.
  */
 import { readStored, writeStored } from './persisted';
@@ -37,6 +37,8 @@ export interface EditorSettings {
    * profile and a curve edit leaves them alone (legacy `adjustCrossectionThickness`).
    */
   adjustCrossSectionThickness: boolean;
+  /** Curvature comb quill length, as a multiple of the default (the sidebar's Comb size). */
+  combScale: number;
 }
 
 /**
@@ -62,6 +64,7 @@ export const DEFAULT_SETTINGS: EditorSettings = {
   curveThickness: 1,
   // Slave cross-sections to the rocker/deck/outline by default (today's behavior).
   adjustCrossSectionThickness: true,
+  combScale: 1,
 };
 
 /**

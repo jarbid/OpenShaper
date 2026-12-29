@@ -10,7 +10,7 @@
  * of the board for the whole curve: a deck comb that dived through the foam at the nose
  * kick reads as nonsense to a shaper. The sign change is marked as an inflection instead.
  */
-import { curvature, value, xDeriv, yDeriv } from './bezier-curve';
+import { curvature, value, xDeriv, yDeriv, type Coeffs } from './bezier-curve';
 import type { Spline } from './bezier-spline';
 import type { Vec2 } from './vec2';
 
@@ -26,16 +26,29 @@ export interface CombSample {
 }
 
 /**
- * `samplesPerSegment + 1` samples per segment, grouped into runs the envelope may join.
+ * `samplesPerSegment + 1` samples per segment (one count for every segment, or one per
+ * segment so quills can be spaced by each segment's length), grouped into runs the envelope may join.
  * A sample whose curvature is undefined — a zero-length segment such as the deck's
  * nose and tail dummies, or a collapsed handle at a segment's end — is dropped and
  * breaks the run, rather than poisoning everything drawn from it with NaN.
  */
-export const curvatureCombRuns = (s: Spline, samplesPerSegment: number): CombSample[][] => {
+export const curvatureCombRuns = (
+  s: Spline,
+  samplesPerSegment: number | readonly number[],
+): CombSample[][] => {
   const runs: CombSample[][] = [];
   let run: CombSample[] = [];
-  const n = Math.max(1, Math.floor(samplesPerSegment));
+  const countOf = (segment: number): number =>
+    Math.max(
+      1,
+      Math.floor(
+        typeof samplesPerSegment === 'number'
+          ? samplesPerSegment
+          : (samplesPerSegment[segment] ?? 1),
+      ),
+    );
   s.coeffs.forEach((c, segment) => {
+    const n = countOf(segment);
     for (let i = 0; i <= n; i++) {
       const t = i / n;
       const dx = xDeriv(c, t);
@@ -146,6 +159,114 @@ export const curvatureInflections = (
       }
       last = s;
     }
+  }
+  return out;
+};
+
+/** Curvature on each side of a knot, where the curve is defined there. */
+export interface KnotCurvature {
+  /** Signed curvature at the end of the segment arriving at the knot. */
+  before?: number;
+  /** Signed curvature at the start of the segment leaving the knot. */
+  after?: number;
+}
+
+const endCurvature = (c: Coeffs | undefined, t: 0 | 1): number | undefined => {
+  if (!c) return undefined;
+  const k = curvature(c, t);
+  return Number.isFinite(k) ? k : undefined;
+};
+
+/**
+ * Signed curvature either side of knot `index`: `before` at t = 1 of the segment that
+ * arrives, `after` at t = 0 of the one that leaves. A side is omitted at the spline's
+ * ends and where the curvature is undefined (a zero-length segment, or a handle
+ * collapsed onto the point, whose first derivative vanishes there).
+ */
+export const knotCurvature = (s: Spline, index: number): KnotCurvature => {
+  const before = index > 0 ? endCurvature(s.coeffs[index - 1], 1) : undefined;
+  const after = endCurvature(s.coeffs[index], 0);
+  return {
+    ...(before !== undefined ? { before } : {}),
+    ...(after !== undefined ? { after } : {}),
+  };
+};
+
+/**
+ * Relative size of a curvature step: |a − b| / max(|a|, |b|), 0 when both are 0. 0 is
+ * curvature-continuous (G2), 1 means one side is straight, up to 2 for equal and
+ * opposite (an S-bend's turn falling exactly on the knot).
+ */
+export const curvatureJump = (a: number, b: number): number => {
+  const m = Math.max(Math.abs(a), Math.abs(b));
+  return m > 0 ? Math.abs(a - b) / m : 0;
+};
+
+/**
+ * Curvature (1 / cm) below which a board curve counts as near-straight for step marks: a
+ * 10 m bend radius, flatter than the middle of any rocker's bottom. A step between two
+ * bends this gentle is invisible on the board, however large their ratio.
+ */
+export const NEAR_STRAIGHT_CURVATURE = 1e-3;
+
+/** Directions differing by less than this (radians) count as one tangent (G1). */
+export const TANGENT_CONTINUITY_ANGLE = (1 * Math.PI) / 180;
+
+export interface CurvatureStep {
+  /** Index of the knot. */
+  index: number;
+  /** The knot's position. */
+  p: Vec2;
+  /** Unit left normal of the curve leaving the knot (as `CombSample.normal`). */
+  normal: Vec2;
+  /** Signed curvature arriving (t = 1 of the previous segment). */
+  before: number;
+  /** Signed curvature leaving (t = 0 of the next segment). */
+  after: number;
+  /** `curvatureJump(before, after)`. */
+  jump: number;
+}
+
+/**
+ * Interior knots where the curve is tangent-continuous (G1) but its curvature steps
+ * (not G2): the hard or flat spot a comb shows as a break in its envelope, and that a
+ * shaper feels under a sanding block. A geometric test, not the knot's smooth/corner
+ * flag: a real corner (tangents more than `TANGENT_CONTINUITY_ANGLE` apart) is a
+ * deliberate break and is not reported; a point flagged corner whose handles happen to
+ * line up is smooth to the hand, so its step is.
+ *
+ * Reported when the relative step is at least `minRelative` and the tighter side bends
+ * more than `minCurvature` (1 / world units). The second keeps near-straight runs quiet,
+ * where any ratio of two tiny curvatures is large: pass `NEAR_STRAIGHT_CURVATURE` for a
+ * board's curves. A knot with an undefined side (an end, a zero-length dummy, a
+ * collapsed handle) is skipped.
+ */
+export const curvatureSteps = (s: Spline, minRelative = 0.1, minCurvature = 0): CurvatureStep[] => {
+  const out: CurvatureStep[] = [];
+  const cosLimit = Math.cos(TANGENT_CONTINUITY_ANGLE);
+  for (let index = 1; index < s.knots.length - 1; index++) {
+    const a = s.coeffs[index - 1]!;
+    const b = s.coeffs[index]!;
+    const { before, after } = knotCurvature(s, index);
+    if (before === undefined || after === undefined) continue;
+    const ax = xDeriv(a, 1),
+      ay = yDeriv(a, 1),
+      bx = xDeriv(b, 0),
+      by = yDeriv(b, 0);
+    const la = Math.hypot(ax, ay),
+      lb = Math.hypot(bx, by);
+    if (!(la > 0 && lb > 0)) continue;
+    if ((ax * bx + ay * by) / (la * lb) < cosLimit) continue;
+    const jump = curvatureJump(before, after);
+    if (jump < minRelative || Math.max(Math.abs(before), Math.abs(after)) < minCurvature) continue;
+    out.push({
+      index,
+      p: value(b, 0),
+      normal: { x: -by / lb, y: bx / lb },
+      before,
+      after,
+      jump,
+    });
   }
   return out;
 };
