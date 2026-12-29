@@ -104,3 +104,51 @@ Each builds on the stored lock.
 4. **Shape3d tangent types on import.** Map `.s3d` "fixed angle", horizontal and
    vertical tangents to locks; `s3d-reader.ts` reads only the corner/smooth flag today.
 5. **Hide control points** while a key is held, to judge a curve without its handles.
+
+## 6. The curvature comb
+
+The comb is the fairness check the rest of this note leans on (§2, Class-A CAD), so it
+has to answer one question at a glance: _where is this curve not fair?_ The analysis is
+in `packages/kernel/src/curvature-comb.ts`, the drawing in
+`packages/render2d/src/draw.ts` (`drawCurvatureComb`).
+
+What it draws, and why:
+
+- **A shape, not a hairbrush.** Quills are faint; the envelope is a solid line and the
+  area between curve and envelope is lightly filled. A flat spot reads as a pinch in the
+  shape and a bump as a swell, which thin quills alone hid, above all on a phone.
+- **Curvature steps at points.** `curvatureSteps` reports interior knots where the curve
+  is tangent-continuous (G1, tangents within `TANGENT_CONTINUITY_ANGLE` = 1°) but the
+  curvature either side differs: κ⁻ at t = 1 of the arriving segment against κ⁺ at
+  t = 0 of the leaving one, sized as |κ⁻ − κ⁺| / max(|κ⁻|, |κ⁺|). The test is
+  geometric, not the knot's smooth/corner flag: a real corner is meant and stays
+  unmarked, while a point flagged corner whose handles line up is smooth to the hand.
+  A side whose curvature is undefined (a zero-length dummy segment, a handle collapsed
+  onto the point) is skipped. The comb draws an amber bar across the envelope's step when
+  the step is at least 10% _and_ at least 10% of the pane's reference curvature; the
+  second floor keeps near-straight runs quiet, where any ratio of two tiny curvatures is
+  large. The bundled boards break G2 at most smooth points, so these marks are expected
+  there; they are the places a fairing pass starts.
+- **The number behind the bar.** The sidebar's Control point section shows the bend
+  radius either side of the selected point and the step as a percentage (amber at 10%,
+  "Matched (G2)" under 1%), live while a handle is dragged. For a cubic,
+  κ⁺ = (2/3)·(P1 − P0) × (P2 − P1) / |P1 − P0|³, so with the handle's direction fixed
+  κ⁺ ∝ 1/h²: lengthening the leaving handle flattens that side, which is how a shaper
+  closes the step by hand.
+- **Even spacing.** Each segment gets a quill about every 7 screen pixels of its own
+  length (4–40 per segment, 400 a pane at most), instead of one count for every segment,
+  which crowded short tail segments and left long rail segments sparse.
+- **Comb size.** A slider (¼× to 4× in steps of √2, saved with the editor settings as
+  `combScale`) scales every quill, since one default cannot suit both a gentle rocker and
+  a tight rail apex.
+
+Unchanged: one scale per pane (the arc-length-weighted 95th percentile of |κ|, capped at
+3×), the comb on the outside of the board, and rings at inflections.
+
+Follow-ups this enables:
+
+1. **Match curvature** at a point: solve one handle length (κ ∝ 1/h²) so the step closes,
+   a local edit that leaves the tangent direction alone. A precursor to the auto points
+   of §5.
+2. **Comb while dragging**: the comb live near the dragged point only, for a quick check
+   without turning the overlay on.

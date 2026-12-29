@@ -157,6 +157,16 @@ export default function DocsEditing() {
           Press <code>{shortcutKeys('delete-point')}</code> to remove the selected point. The curve
           re-fits through the remaining points.
         </p>
+        <p id="curvature-at-a-point">
+          The Control point section of the sidebar also shows how the curve bends at the selected
+          point: the bend radius arriving (←) and leaving (→), and, at a smooth point, the{' '}
+          <strong>curvature step</strong> between them as a percentage. A step of more than 10% is
+          shown in amber, matching the bar the <Link to="/docs/specs#overlays">curvature comb</Link>{' '}
+          draws there. To fair it, drag the length of one of the point&apos;s handles (or of the
+          neighbouring points&apos; handles) and watch the step fall; under 1% reads as matched
+          (G2), as smooth as a curve gets. A corner point shows no step, because the break there is
+          meant.
+        </p>
       </Section>
 
       <Section id="locks" title="Locking handle angles">
