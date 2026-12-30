@@ -11,7 +11,7 @@ import {
 import { describe, expect, it } from 'vitest';
 import { lengthUnitByKey } from '../lengths';
 import { createDraw } from '../workers/nurbs-curves';
-import { movePoint, placeOf, samePoint, type CutPoint } from './board-points';
+import { countOf, movePoint, placeOf, samePoint, type CutPoint } from './board-points';
 import { READER, STARTERS } from './engine';
 import { parseApex } from './RailsPanel';
 import {
@@ -284,6 +284,14 @@ it('says where a point is as a shaper would', () => {
   expect(rail).toEqual(['Rail on the deck 22.0 mm', 'Widest point 60/40', 'Tuck 12.0 mm']);
   const [first] = cutPoints(cut, 'bottom');
   expect(pointNote(cut, first!, mm)).toBe('0.0 mm under the middle');
+});
+
+it('counts a point of a line among the lines of its part, which another deck can have more or fewer of', () => {
+  const board = starter('Shortboard');
+  const cut = cutOf(board, 0.5);
+  const [deck, rail] = PARTS.map((part) => cutPoints(cut, part)[0]!);
+  const fewer = { ...board, deckLines: board.deckLines.slice(1) };
+  expect([deck!, rail!].map((p) => [countOf(board, p), countOf(fewer, p)])).toEqual([[3, 2], [1, 1]]); // prettier-ignore
 });
 
 it('reads and writes a widest point as 60/40', () => {

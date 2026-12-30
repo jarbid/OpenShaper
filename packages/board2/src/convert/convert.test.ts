@@ -104,18 +104,16 @@ it('opens a board whose drawn nose turns out again just before its end', () => {
   expect(tip!.out).toBe(0);
 });
 
-it('keeps the notch of a swallow tail, and says how far a cut that was square is off with a rail', () => {
-  const r = convert(readKernel(classicNotched(GOLDENS[0]!.load(), swallowBoard())));
-  if (!r.ok) throw new Error(r.message);
-  const { board, report } = r;
+it('keeps the notch of a swallow tail, cut as square as it was', () => {
+  const { board, report } = made(readKernel(classicNotched(GOLDENS[0]!.load(), swallowBoard())));
   const [crotch, tip] = board.outline.points;
   expect(crotch).toMatchObject({ out: 0 });
   expect(crotch!.at).toBeGreaterThan(0.01);
   expect(board.outline.parts[0]).toBe('tail');
   expect(tip!.at).toBeLessThan(crotch!.at);
-  expect(report.typical).toBeLessThan(CONVERSION_BUDGET.typicalDeviation);
-  expect(report.most.x).toBeLessThan(crotch!.at * board.length);
-  expect(report.flagged).toEqual(['board']);
+  expect(board.notch).toEqual(CONVERSION.notch);
+  expect(report.found).toContain('notch');
+  expect(report.flagged).toEqual([]);
 });
 
 it('makes a swallow tail of a cut through the tail that a Shape3D file has beside its outline', () => {
