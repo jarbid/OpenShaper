@@ -8,6 +8,10 @@ the two pieces that ask for support inside the app, and how to turn the second o
 
 `apps/web/src/support-prompt.ts` (rules) and `apps/web/src/SupportPrompt.tsx` (panel).
 
+The panel is shared with the email updates ask: an export shows one or the other,
+they take turns, and any ask holds both off for 14 days. See
+[newsletter.md](newsletter.md).
+
 - It appears after the download has started, never before or instead of it. Every
   export path already calls `markExport()`, which now also calls `noteExport()`.
 - Not on a first export. From the second export on.

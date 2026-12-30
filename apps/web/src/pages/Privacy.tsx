@@ -3,7 +3,7 @@ import { Button } from '@openshaper/ui';
 import { ArticleHero, Container, CtaBand } from '../components/content';
 import { JsonLd } from '../seo/JsonLd';
 import { Seo } from '../seo/Seo';
-import { absUrl } from '../seo/site';
+import { CONTACT_EMAIL, CONTACT_MAILTO, absUrl } from '../seo/site';
 import { getConsent, setConsent, subscribeConsent } from '../consent';
 import { downgradeFromFullTracking, upgradeToFullTracking } from '../analytics';
 
@@ -98,6 +98,23 @@ export default function Privacy() {
             the same public number for everyone.
           </p>
 
+          <h2>Email updates, only if you sign up</h2>
+          <p>
+            You can sign up for an email about what&apos;s new in OpenShaper, about once a month,
+            from the footer, the What&apos;s new page or the editor. Nothing is sent until you click
+            the link in the confirmation email, and every email has an unsubscribe link. Your
+            address goes from the form to our email provider, Kit, and is used for these updates
+            only: it is never sold or shared, and it is never sent to our analytics, which only
+            counts that a sign-up form was shown or sent. After a sign-up, this browser remembers in
+            localStorage that you signed up, so it stops asking. To be removed, use the unsubscribe
+            link or write to <a href={CONTACT_MAILTO}>{CONTACT_EMAIL}</a>.
+          </p>
+          <p>
+            The editor may sometimes offer the updates instead of the support ask after an export.
+            The two take turns and share the same limit, so you won&apos;t see both, or either one
+            more than once every couple of weeks.
+          </p>
+
           <h2>Full tracking, only if you accept</h2>
           <p>
             If you accept via the banner (or the button below), your browser gets a persistent id (a
@@ -112,6 +129,15 @@ export default function Privacy() {
             short in-app survey, like what you&apos;re building or what&apos;s missing. There are no
             accounts, so an in-app survey is the only way to ask. Answers are yours to give: every
             survey can be dismissed, and dismissing one doesn&apos;t bring it back.
+          </p>
+          <p>
+            A survey may end with an optional question asking for your email, in case you&apos;d
+            like to try new features early or have a quick chat. Leave it blank and nothing in your
+            answers identifies you. If you fill it in, it is kept with your survey answers in our
+            analytics provider and used only to get back to you about OpenShaper. It is never added
+            to a mailing list or shared. The same survey is sometimes posted as a link, for example
+            on surfing forums, and answers given there are kept the same way. To have an email you
+            left removed, write to <a href={CONTACT_MAILTO}>{CONTACT_EMAIL}</a>.
           </p>
 
           <h2>Rejecting is a real choice</h2>

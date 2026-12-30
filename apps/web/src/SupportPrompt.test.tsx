@@ -3,8 +3,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as analytics from './analytics';
 import { SupportBar } from './components/SupportBar';
 import { setConsent } from './consent';
-import { AUTO_HIDE_MS, ENTER_DELAY_MS, SupportPrompt } from './SupportPrompt';
-import { noteExport, readState, resetSupportPrompt } from './support-prompt';
+import { AUTO_HIDE_MS, ENTER_DELAY_MS, SUBSCRIBED_HIDE_MS, SupportPrompt } from './SupportPrompt';
+import { resetNewsletter } from './newsletter';
+import { INITIAL_STATE, noteExport, readState, resetSupportPrompt } from './support-prompt';
 import { formatMoney, parseSupportStats, resetSupportStatsCache } from './support-stats';
 
 const panel = () => screen.queryByRole('complementary', { name: 'Support OpenShaper' });
@@ -77,6 +78,68 @@ describe('the post-export support panel', () => {
     fireEvent.pointerLeave(panel()!);
     act(() => vi.advanceTimersByTime(AUTO_HIDE_MS));
     expect(panel()).toBeNull();
+  });
+});
+
+describe('the post-export updates ask', () => {
+  const updates = () => screen.queryByRole('complementary', { name: 'Get OpenShaper updates' });
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    localStorage.clear();
+    resetSupportPrompt();
+    resetNewsletter(true);
+    setConsent('accepted');
+    vi.spyOn(analytics, 'track').mockImplementation(() => {});
+    // Someone who already supports gets the updates ask instead.
+    localStorage.setItem(
+      'bs.supportPrompt',
+      JSON.stringify({ ...INITIAL_STATE, exports: 1, supporter: true }),
+    );
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+    resetNewsletter();
+  });
+
+  it('offers an email field, and says how often and how to leave', () => {
+    render(<SupportPrompt />);
+    act(() => noteExport());
+    expect(updates()).not.toBeNull();
+    expect(screen.getByLabelText('Email address')).toBeTruthy();
+    expect(updates()?.textContent).toMatch(/once a month/i);
+    expect(updates()?.textContent).toMatch(/unsubscribe/i);
+  });
+
+  it('signs up, says to check the inbox, then leaves by itself', async () => {
+    // A plain object, not a Response: reading a real body can wait on timers,
+    // which are fake here.
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => ({ ok: true, json: async () => ({ ok: true }) })),
+    );
+    render(<SupportPrompt />);
+    act(() => noteExport());
+    fireEvent.change(screen.getByLabelText('Email address'), {
+      target: { value: 'shaper@example.com' },
+    });
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Get updates' }));
+      for (let i = 0; i < 10; i++) await Promise.resolve();
+    });
+    expect(screen.getByRole('status').textContent).toMatch(/check your inbox/i);
+    act(() => vi.advanceTimersByTime(SUBSCRIBED_HIDE_MS));
+    expect(updates()).toBeNull();
+  });
+
+  it('"Not now" closes it', () => {
+    render(<SupportPrompt />);
+    act(() => noteExport());
+    fireEvent.click(screen.getByRole('button', { name: 'Not now' }));
+    expect(updates()).toBeNull();
+    expect(readState().updatesSnoozedUntil).toBeGreaterThan(Date.now());
   });
 });
 

@@ -18,7 +18,7 @@ const page = (importer: () => Promise<{ default: React.ComponentType }>) => asyn
  *
  * - `RootLayout` is a pathless wrapper around every route below — it's the one
  *   site-wide mount point for analytics init and the consent banner.
- * - `/`, `/about`, `/privacy`, and the guide and tool pages share the marketing
+ * - `/`, `/about`, `/privacy`, `/changelog`, and the guide and tool pages share the marketing
  *   layout and are fully prerendered to static HTML for SEO. Every one of them
  *   must also be listed in `seo/sitemap-routes.ts` (a test enforces it).
  * - `/app` is the editor: a client-only island (see EditorPage) prerendered as a
@@ -41,6 +41,7 @@ export const routes: RouteRecord[] = [
           { index: true, lazy: page(() => import('./pages/Landing')) },
           { path: 'about', lazy: page(() => import('./pages/About')) },
           { path: 'privacy', lazy: page(() => import('./pages/Privacy')) },
+          { path: 'changelog', lazy: page(() => import('./pages/Changelog')) },
           {
             path: 'surfboard-design-guide',
             lazy: page(() => import('./pages/SurfboardDesignGuide')),

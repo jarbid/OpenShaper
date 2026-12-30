@@ -108,6 +108,8 @@ import { boardStore } from './store';
 import { loadRefTolerance, saveRefTolerance } from './ref-tolerance';
 import { SUPPORT_URL } from './support';
 import { SupportPrompt } from './SupportPrompt';
+import { WhatsNewDialog } from './WhatsNewDialog';
+import { useWhatsNewBadge } from './whats-new';
 import { BOARD_TEMPLATES } from './templates';
 import { clampSectionIndex, nearestMidpointSection } from './section-index';
 import { VIEW_KEYS } from './shortcuts';
@@ -597,6 +599,16 @@ function AppShell() {
   const [stepDialogOpen, setStepDialogOpen] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
   const [shareVideoOpen, setShareVideoOpen] = useState(false);
+  const [whatsNewOpen, setWhatsNewOpen] = useState(false);
+  const [newsUnseen, markNewsSeen] = useWhatsNewBadge();
+  const openWhatsNew = useCallback(
+    (via: 'menu' | 'badge') => {
+      setWhatsNewOpen(true);
+      markNewsSeen();
+      track('whats_new', { action: 'opened', via });
+    },
+    [markNewsSeen],
+  );
   const [stepSettings, setStepSettings] = useState<StepSettings>(() => loadStep());
   const [railBandsDialogOpen, setRailBandsDialogOpen] = useState(false);
   const [railBandsSettings, setRailBandsSettings] = useState<RailBandsSettings>(() =>
@@ -1385,6 +1397,11 @@ function AppShell() {
   const helpMenu: MenuItem[] = [
     {
       kind: 'action',
+      label: newsUnseen ? 'What’s new •' : 'What’s new',
+      onSelect: () => openWhatsNew('menu'),
+    },
+    {
+      kind: 'action',
       label: 'Documentation',
       onSelect: () => {
         window.location.href = '/docs';
@@ -1644,6 +1661,20 @@ function AppShell() {
             </Button>
           )}
           {!isShort && <div className="flex-1" />}
+          {/* Only while something has shipped since this browser last looked, so it
+              never sits in the toolbar for good. Help → What's new is always there. */}
+          {newsUnseen && !isShort && (
+            <Button
+              size="sm"
+              variant="ghost"
+              className="hidden shrink-0 sm:inline-flex"
+              title="See what has changed in OpenShaper"
+              onClick={() => openWhatsNew('badge')}
+            >
+              <span aria-hidden="true" className="size-2 rounded-full bg-primary" />
+              What’s new
+            </Button>
+          )}
           {SUPPORT_URL && !isShort && (
             <a
               href={SUPPORT_URL}
@@ -1851,6 +1882,8 @@ function AppShell() {
           onClose={() => setPaletteOpen(false)}
         />
       )}
+
+      {whatsNewOpen && <WhatsNewDialog onClose={() => setWhatsNewOpen(false)} />}
 
       {settingsOpen && (
         <SettingsDialog
