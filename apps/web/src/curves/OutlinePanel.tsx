@@ -16,8 +16,9 @@ import {
   NOTCH_CHOICES,
   placeForOutlinePoint,
   readNotch,
-  readTail,
+  readSideTail,
   SAME_WIDTH,
+  sideAlone,
   spoiltTails,
   spoiltWidths,
   TAIL_CHOICES,
@@ -34,7 +35,7 @@ import { SpecRow } from '../components/spec-row';
 import { fmtLen, fmtVol, NO_VALUE, type LengthUnit } from '../lengths';
 import { slopeWidth, type BoardPoint } from './board-points';
 import { outlineOf, READER } from './engine';
-import { useHalf, useHalfOf } from './half';
+import { shownSide, useHalf } from './half';
 import { SideSwitch } from './SideSwitch';
 import { TAIL_PICTURES, WIDTH_PICTURES } from './outline-pictures';
 import { cramped, SLOPES } from './outline-view';
@@ -47,17 +48,26 @@ const TITLES: Readonly<Record<BoardEnd, string>> = { nose: 'Nose width', tail: '
 const ENDS = ['nose', 'tail'] as const;
 
 /** The board when no hand is on it: trying every choice takes too long for each move of a drag, so what is offered waits. */
-function useSettled(store: CurvesStore): CurvesBoard {
+function useStill(store: CurvesStore): CurvesBoard {
   const board = useStore(store, (s) => s.board);
   const editing = useStore(store, (s) => s.editing);
-  const [settled, setSettled] = useState(board);
-  if (!editing && settled !== board) setSettled(board);
-  return useHalfOf(store, settled);
+  const [still, setStill] = useState(board);
+  if (!editing && still !== board) setStill(board);
+  return still;
+}
+
+/** That board as the side in hand would be alone, which is what a choice is made to. */
+function useSettled(store: CurvesStore): CurvesBoard {
+  const board = useStill(store);
+  const side = useStore(store, (s) => s.side);
+  return useMemo(() => sideAlone(board, shownSide(side), READER), [board, side]);
 }
 
 function TailList({ store }: { store: CurvesStore }) {
+  const whole = useStill(store);
+  const side = useStore(store, (s) => s.side);
   const board = useSettled(store);
-  const { id, usual } = useMemo(() => readTail(board, READER), [board]);
+  const { id, usual } = useMemo(() => readSideTail(whole, side, READER), [whole, side]);
   const spoilt = useMemo(() => spoiltTails(board, READER), [board]);
   return (
     <section className="flex flex-col gap-1.5">

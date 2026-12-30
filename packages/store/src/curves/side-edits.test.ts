@@ -8,7 +8,9 @@ import { createCurvesStore, type CurvesStore } from './curves-store';
 import { boardWidth, endWidth, spoiltWidths, totalWidth } from './outline-edits';
 import { END_WIDTH } from './outline-numbers';
 import { moreEdges, tailEdge } from './edge-edits';
+import { TAIL_CHOICES } from './tail-choices';
 import { reader } from './test-support/reader';
+import { readSideTail } from './side-edits';
 import { readTail, spoiltTails } from './tail-edits';
 
 const shortboard = STARTERS.find((s) => s.name === 'Shortboard')!.board;
@@ -17,7 +19,7 @@ const open = (board: CurvesBoard = shortboard): CurvesStore =>
 const half = (s: CurvesStore, side: 'left' | 'right'): CurvesBoard =>
   reader.sideOf(s.getState().board, side);
 const tail = (s: CurvesStore, side: 'left' | 'right'): string | null =>
-  readTail(half(s, side), reader).id;
+  readSideTail(s.getState().board, side, reader).id;
 /** A store whose left side has a swallow, and the right the board's own squash. */
 const swallowLeft = (): CurvesStore => {
   const s = open();
@@ -167,6 +169,41 @@ describe('a tail beside a swallow', () => {
     s.getState().chooseTail(id);
     checkBoard(s.getState().board);
     expect(tail(s, 'right')).toBe(id);
+  });
+
+  it('is as usual as it can be there, until its corner is moved', () => {
+    const usual = (s: CurvesStore): boolean =>
+      readSideTail(s.getState().board, 'right', reader).usual;
+    for (const { id } of TAIL_CHOICES.filter((c) => c.id !== 'own')) {
+      const s = swallowLeft();
+      s.getState().setSide('right');
+      s.getState().chooseTail(id);
+      expect([id, tail(s, 'right'), usual(s)]).toEqual([id, id, true]);
+    }
+    const s = swallowLeft();
+    s.getState().setSide('right');
+    s.getState().chooseTail('squash');
+    s.getState().setCorner(1, 6);
+    expect([tail(s, 'right'), usual(s)]).toEqual(['squash', false]);
+  });
+
+  it('keeps the kind of cut it had when the notch they share moves', () => {
+    const s = open();
+    s.getState().chooseTail('fish');
+    const was = half(s, 'right').outline.points;
+    s.getState().setSide('left');
+    s.getState().chooseTail('swallow');
+    checkBoard(s.getState().board);
+    const { points } = half(s, 'right').outline;
+    const by = points[0]!.at / was[0]!.at;
+    expect(by).toBeLessThan(0.7);
+    // every point of the cut as much shallower as the notch, and no further in or out
+    const tip = was.findIndex((p) => p.at === 0);
+    for (let i = 1; i <= tip; i++) {
+      expect(points[i]!.at).toBeCloseTo(was[i]!.at * by, 12);
+      expect(points[i]!.out).toBe(was[i]!.out);
+    }
+    expect(points.slice(tip)).toEqual(was.slice(tip));
   });
 });
 

@@ -7,6 +7,9 @@
 import type { Contour, CurvesBoard, OtherSide, OutlineCurve, Side } from '@openshaper/board2/core';
 import type { CurveReader } from './edits';
 import { isCut } from './notch-edits';
+import type { TailPresetId } from './tail-choices';
+import { readTail, readTailBeside, setTail, type TailRead } from './tail-edits';
+import { railStart } from './wing-edits';
 
 /** Which side an edit is for. */
 export type Sided = Side | 'both';
@@ -66,14 +69,28 @@ const RADIUS_BESIDE_UNCUT = 1.5;
 /** A tail with its tips behind the point on the stringer where the outline begins: a swallow, a fish, a bat. */
 const inward = ({ points }: OutlineCurve): boolean => points.some((p) => p.at < points[0]!.at);
 
+/** A cut that goes as far as `start` on the stringer: every point of it as much deeper or shallower as that one. */
+function cutTo(outline: OutlineCurve, start: number): OutlineCurve {
+  const { points } = outline;
+  const tip = railStart({ outline });
+  const from = points[tip]!.at;
+  const by = (start - from) / (points[0]!.at - from);
+  return {
+    ...outline,
+    points: points.map((p, i) => (i < tip ? { ...p, at: from + (p.at - from) * by } : p)),
+  };
+}
+
 /**
- * A side that is not cut, begun at the share `start` of the length: beside a cut side it begins where that is cut deepest,
- * and is cut off there, its tail's corner coming forward by as much.
+ * A side beside a cut that goes as far as the share `start` of the length, which is where both begin. A side that is not
+ * cut is cut off there, its tail's corner coming forward by as much; one with a cut of its own keeps its kind of cut.
  */
 function begun(outline: OutlineCurve, start: number, length: number, r: CurveReader): OutlineCurve {
   const [first, ...rest] = outline.points;
   const by = start - first!.at;
-  if (by === 0 || inward(outline)) return outline;
+  if (by === 0) return outline;
+  // alone it is as it stands
+  if (inward(outline)) return start === 0 ? outline : cutTo(outline, start);
   const last = rest.pop()!;
   // what is cut across the tail is the pieces before the rail, up to the corner where the rail begins
   const corners = rest.filter((p) => p.corner !== undefined);
@@ -101,10 +118,20 @@ function ending(outline: OutlineCurve, of: OutlineCurve): OutlineCurve {
   return alike(points, outline.points) ? outline : { ...outline, points };
 }
 
-/** `change` made to one side. It is made to that side as it would be alone, reaching the tail. */
+/**
+ * The plain board one side is, as it would be alone: beside a cut its outline begins at the notch, and here at the tail.
+ * An edit of the side is made to this, so what the side has and could have is read from this too.
+ */
+export function sideAlone(board: CurvesBoard, side: Side, r: CurveReader): CurvesBoard {
+  const half = r.sideOf(board, side);
+  const outline = begun(half.outline, 0, half.length, r);
+  return outline === half.outline ? half : { ...half, outline };
+}
+
+/** `change` made to one side, as it would be alone. */
 function oneSide(board: CurvesBoard, side: Side, change: Change, r: CurveReader): CurvesBoard {
   const half = r.sideOf(board, side);
-  const alone = { ...half, outline: begun(half.outline, 0, half.length, r) };
+  const alone = sideAlone(board, side, r);
   const next = change(alone);
   if (next === alone) return board;
   const sideAcross = r.sideOf(board, across(side));
@@ -205,4 +232,18 @@ export function setContourSide(board: CurvesBoard, i: number, side: Side | undef
   const { side: _, ...both } = was;
   const next = side ? { ...both, side } : both;
   return { ...board, contours: board.contours!.map((c, k) => (k === i ? next : c)) };
+}
+
+/** What the tail of a side is, and whether it is the usual one: beside another tail, as usual as it can be there. */
+export function readSideTail(board: CurvesBoard, side: Sided, r: CurveReader): TailRead {
+  if (side === 'both' || !board.right?.outline) return readTail(r.sideOf(board, 'left'), r);
+  const uncut =
+    !inward(r.sideOf(board, side).outline) && inward(r.sideOf(board, across(side)).outline);
+  const choose = (id: TailPresetId): CurvesBoard =>
+    sideAlone(
+      oneSide(board, side, (alone) => setTail(alone, id, r), r),
+      side,
+      r,
+    );
+  return readTailBeside(sideAlone(board, side, r), uncut, choose, r);
 }

@@ -137,15 +137,15 @@ The heights are solved as today, over the whole width instead of over one half.
 
 ## 4. Continuity, and the special places
 
-| Place           | What holds                                                                                                                                                                                       |
-| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Stringer        | Deck and bottom are inside one surface, level across it, continuous curvature. The same with a double concave or channels on one side only                                                       |
-| Nose and tail   | The outline, the ring and its hard edge go over the stringer with continuous curvature, square or at a slant. The rail numbers are smooth there with their first two derivatives                 |
-| Tips beside it  | A tail whose furthest point is not on the stringer is one of the two halves being longer. Nothing special happens there                                                                          |
-| Notch           | Its deepest place on the stringer is shared. The two walls and tips may differ. A deepest point beside the stringer is one more point of that side's outline                                     |
-| Widest line     | Each side's own outline, upright, as today                                                                                                                                                       |
-| Panel's corners | Four, each at 180 degrees as now, no longer opposite each other. The joins are judged from 1 off each                                                                                            |
-| Faces           | A nose, or a tail edge or a crotch that both sides have, is one face over the stringer. Two tails of different kinds end in two faces that meet on the stringer, with a smooth line between them |
+| Place           | What holds                                                                                                                                                                                                                                                                        |
+| --------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Stringer        | Deck and bottom are inside one surface, level across it, continuous curvature. The same with a double concave or channels on one side only                                                                                                                                        |
+| Nose and tail   | The outline, the ring and its hard edge go over the stringer with continuous curvature, square or at a slant. The rail numbers are smooth there with their first two derivatives                                                                                                  |
+| Tips beside it  | A tail whose furthest point is not on the stringer is one of the two halves being longer. Nothing special happens there                                                                                                                                                           |
+| Notch           | Its deepest place on the stringer is shared. The two walls and tips may differ. A tail picked for one side sets it for both, and the other side's cut becomes as much deeper or shallower all along. A deepest point beside the stringer is one more point of that side's outline |
+| Widest line     | Each side's own outline, upright, as today                                                                                                                                                                                                                                        |
+| Panel's corners | Four, each at 180 degrees as now, no longer opposite each other. The joins are judged from 1 off each                                                                                                                                                                             |
+| Faces           | A nose, or a tail edge or a crotch that both sides have, is one face over the stringer. Two tails of different kinds end in two faces that meet on the stringer, with a smooth line between them                                                                                  |
 
 ## 5. Assumptions and known failure modes
 

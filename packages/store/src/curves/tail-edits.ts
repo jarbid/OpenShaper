@@ -263,14 +263,15 @@ function withTail(board: CurvesBoard, id: TailPresetId, r: CurveReader): CurvesB
   };
 }
 
-/** What the tail is, as the list names it, by its corners and its cut alone; null where it is none of them. */
-function kindOf(board: CurvesBoard, r: CurveReader): TailPresetId | null {
+/**
+ * What the tail is, as the list names it, by its corners and its cut alone; null where it is none of them. `beside`: the
+ * other side is cut, which has taken a pin's point off this one.
+ */
+function kindOf(board: CurvesBoard, r: CurveReader, beside = false): TailPresetId | null {
   const { length, outline } = board;
   const { points, parts } = outline;
   const first = points[0]!;
   if (parts[0] === 'rail') {
-    // a pin's point is at the tail: an arc further forward may be the one a cut on the other side has there
-    const beside = first.at > 0;
     if (first.corner !== undefined && !beside) return 'pin';
     // round, or nearer to a pin: by the width halfway to the foot
     const half = (b: CurvesBoard): number =>
@@ -305,7 +306,13 @@ const cutOf = (board: CurvesBoard): readonly OutlinePoint[] =>
   board.outline.points.slice(0, 1 + railStart(board));
 
 /** Whether two boards of one length have the same tail: its cut to `cut` cm, and how far out its rail is to `rail` cm. */
-function sameTail(a: CurvesBoard, b: CurvesBoard, r: CurveReader, cut: number, rail: number) {
+function sameTail(
+  a: CurvesBoard,
+  b: CurvesBoard,
+  r: CurveReader,
+  cut = SAME_CUT,
+  rail = SAME_BLOCK,
+): boolean {
   const [p, q] = [cutOf(a), cutOf(b)];
   const near = (u: OutlinePoint, v: OutlinePoint): boolean =>
     Math.abs(u.at - v.at) * a.length <= cut + Math.abs(u.out - v.out) &&
@@ -332,7 +339,23 @@ export function readTail(winged: CurvesBoard, r: CurveReader): TailRead {
   // a cut of one's own has no usual numbers
   if (id === 'own') return { id, usual: true };
   const drawn = id && withTail(board, id, r);
-  return { id, usual: !!drawn && sameTail(board, drawn, r, SAME_CUT, SAME_BLOCK) };
+  return { id, usual: !!drawn && sameTail(board, drawn, r) };
+}
+
+/**
+ * The tail of one side beside another, `side` as it would be alone. The two share the point on the stringer, so a side can
+ * seldom have a tail's own numbers: they are as usual where `choose`, the choice made again, leaves them as they are.
+ */
+export function readTailBeside(
+  side: CurvesBoard,
+  uncut: boolean,
+  choose: (id: TailPresetId) => CurvesBoard,
+  r: CurveReader,
+): TailRead {
+  const board = withoutWings(side);
+  const id = kindOf(board, r, uncut);
+  const usual = id === 'own' || (!!id && sameTail(board, withoutWings(choose(id)), r));
+  return { id, usual };
 }
 
 /**
