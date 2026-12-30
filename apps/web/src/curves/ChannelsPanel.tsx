@@ -25,11 +25,8 @@ import { CHANNEL_PICTURES } from './channel-pictures';
 import { READER } from './engine';
 import { Length, Named, Share, Slider } from './panel-parts';
 
-/**
- * Whether the list of sets is shown in the Bottom step. Not until the engine builds a board with channels; one that is
- * opened from a file has its card either way.
- */
-export const CHANNELS_IN_LIST = false;
+/** Whether the list of sets is shown in the Bottom step. A board that has a set has its card either way. */
+export const CHANNELS_IN_LIST = true;
 
 /** The deepest the slider goes, cm: half an inch, the deepest that is made. */
 const DEEPEST = 1.27;
