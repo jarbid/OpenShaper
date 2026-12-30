@@ -79,6 +79,9 @@ test('wings: a pair more, and a wing on one side only', async ({ page }) => {
   await page.getByRole('button', { name: 'Add a pair of wings' }).click();
   await expect(page.getByLabel('Middle wing depth')).toBeVisible();
   await expect(page.getByTestId('curves-refusal')).toHaveText('');
+  await page.getByRole('button', { name: 'Take the front pair off' }).click();
+  await expect(page.getByLabel('Middle wing depth')).toHaveCount(0);
+  await expect(page.getByTestId('curves-wings-two')).toHaveAttribute('aria-pressed', 'true');
 
   // one side only: the left gets a wing of its own, the right keeps its one
   await page.getByTestId('curves-wings-one').click();
@@ -88,6 +91,9 @@ test('wings: a pair more, and a wing on one side only', async ({ page }) => {
   await expect(page.getByTestId('curves-refusal')).toHaveText('');
   await page.waitForTimeout(2500);
   await page.screenshot({ path: test.info().outputPath('wing-one-side.png') });
+  await page.getByRole('button', { name: 'Take the front wing off' }).click();
+  await expect(page.getByLabel('Front wing depth')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Add a wing on this side' }).click();
   await page.getByRole('button', { name: 'Right', exact: true }).click();
   await expect(page.getByLabel('Wing depth', { exact: true })).toBeVisible();
   await expect(page.getByLabel('Front wing depth')).toHaveCount(0);
