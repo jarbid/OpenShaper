@@ -27,7 +27,8 @@ an STL file, for printers and mesh programs. The code is in `packages/board2/src
 - **One solid for the board**, named after it.
 - **A name on every face**: Deck, Bottom, Rail left, Rail right, and where the board has them Nose fillet, Tail edge,
   Corner fillet, Notch wall and Crotch fillet. Left and right are those of someone on the board who looks to the nose. Two
-  corners on a side are numbered from the nose. 4 faces on a mid length, 16 on a squash with wings.
+  corners on a side are numbered from the nose. 4 faces on a mid length, 16 on a squash with wings. Channels add faces of
+  their own, named too (`core-channels.md` 10): 31 on a shortboard with four wedges.
 - **A plain body beside it for each fin box**, or two where a box is cut as two: slots with square ends, or round plugs.
   They are the fins' own (`standFins`, `core/fins.ts`), named after them: "Side left fin box, front". No maker publishes
   the sizes, so check them with a box in the hand before you cut (`feature-presets.md`, 5). The board itself is whole. A
@@ -64,6 +65,9 @@ of its own. A program that keeps parts apart shows the file as an assembly of th
 - By hand too, the fin boxes cut out of the board in OpenCascade: the starting boards with their own, and 26 more pairs of
   a board and a set-up. Always one valid solid, less just what the boxes have inside the board.
 
+- Three boards with channels have joined these tests since: wedges that run off a squash tail, round grooves off a swallow's
+  walls, and flat floors that end before the tail.
+
 ### Limits
 
 - **OpenCascade cannot offset or shell this solid**; FreeCAD is built on it. It gives up at once, for two reasons:
@@ -83,7 +87,8 @@ of its own. A program that keeps parts apart shows the file as an assembly of th
   go through; number 4, offset and shell, is the one to watch.
 - No face has a side shrunk to a point, and none is a sliver. On the starting boards the smallest is a corner fillet of
   39 mm², on the Fish, and the shortest edge is 0.5 mm, a piece of such a fillet's border. With corners as small as the
-  engine takes it is 12 mm² and 0.14 mm. A program that joins what is nearer than that needs a finer setting.
+  engine takes it is 12 mm² and 0.14 mm. A channel's lip can leave the board closer beside such a corner than that: 0.05 mm
+  on a shortboard with four wedges. A program that joins what is nearer than that needs a finer setting.
 - A deck's corner that falls on the joint of two rail faces, within 0.00001 mm, would make an edge too short to write, and
   the file is refused. It takes a rare chance: about one board in 100,000.
 - The fin boxes' walls and floors are written as B-splines too. A program that looks for "holes" may not see them as such.

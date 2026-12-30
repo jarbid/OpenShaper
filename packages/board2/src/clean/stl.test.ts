@@ -78,7 +78,10 @@ function furthest(c: CurvesSurface): number {
         const [s, r] = [0, 1].map((k) =>
           share.reduce((sum, q, i) => sum + q * own.par[2 * v[i]! + k]!, 0),
         );
-        surfaceEvalInto(own.surface, s!, r!, 0, p, 0, sc);
+        // the rail over a channel takes the ring's place
+        const over = own === net.ring ? c.parts.ring.over : undefined;
+        const there = over?.find(({ surface: { u } }) => s! >= u.domain[0] && s! <= u.domain[1]);
+        surfaceEvalInto((there ?? own).surface, s!, r!, 0, p, 0, sc);
         const off = n.reduce((sum, q, k) => sum + (q / long) * (p[k]! - a![k]!), 0);
         most = Math.max(most, Math.abs(off));
       }

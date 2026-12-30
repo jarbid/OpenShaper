@@ -14,6 +14,7 @@ import {
   swallow,
   winger,
 } from '../../core/test-support/boards';
+import type { ChannelSet } from '../../core/channels';
 import type { CurvesBoard, HardEdge, Places } from '../../core/types';
 import { STARTERS } from '../../starters';
 
@@ -50,6 +51,11 @@ const offTheTail = (depth: number, fade: number, end: number) => ({
   places: [0, 0, fade, end] as Places,
 });
 
+const grooves: ChannelSet = {
+  ...{ kind: 'channels', each: 2, front: [0.05, 0.6], back: [0.05, 0.5], land: 0.25 },
+  ...{ profile: 'wedge', wall: 0.2, ...offTheTail(0.5, 0.2, 0.35) },
+};
+
 /** The tail ends as an edge on the left and in the rail on the right. */
 export const halfSquash: CurvesBoard = { ...shortboard, right: { outline: roundTail.outline } };
 
@@ -75,6 +81,26 @@ export const BOARDS: readonly (readonly [string, CurvesBoard])[] = [
         { kind: 'concave', out: 0.9, ...offTheTail(0.4, 0.55, 0.8) },
         { kind: 'double', from: 0.05, to: 0.75, ...offTheTail(0.3, 0.25, 0.45) },
         { kind: 'vee', keel: 0.3, ...offTheTail(0.5, 0.2, 0.4) },
+      ],
+    },
+  ],
+  [
+    'two wedges on each side that run off the tail and the sides',
+    { ...withEdge(shortboard, fading), contours: [grooves] },
+  ],
+  [
+    'round grooves that run off the walls of a swallow tail',
+    { ...withEdge(swallow, fading), contours: [{ ...grooves, profile: 'round' }] },
+  ],
+  [
+    'flat grooves that share their lips and end before the tail',
+    {
+      ...shortboard,
+      contours: [
+        {
+          ...{ ...grooves, profile: 'flat', each: 3, land: 0 },
+          ...{ front: [0.05, 0.5], back: [0.05, 0.4], places: [0.12, 0.17, 0.3, 0.4] },
+        },
       ],
     },
   ],

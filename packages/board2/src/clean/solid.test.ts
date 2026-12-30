@@ -39,9 +39,10 @@ describe('the board as one solid', () => {
       expect(report.maxEdgeGap).toBeLessThan(1e-11);
       expect(report.maxVertexGap).toBeLessThan(1e-11);
       expect(solid.faces.every((f, i) => f.surface === surface.faces[i]!.surface)).toBe(true);
-      // the shortest edges are pieces of the smallest corner fillets, a third of a millimetre and more
+      // the shortest edges are pieces of the smallest corner fillets, a third of a millimetre and more. A channel's lip
+      // may come to lie close beside the end of one
       const lengths = solid.edges.map((e) => curveLength(e.curve).value);
-      expect(Math.min(...lengths)).toBeGreaterThan(0.03);
+      expect(Math.min(...lengths)).toBeGreaterThan(surface.parts.channels ? 0.001 : 0.03);
     });
 
   it('has a sharp edge where the rail is hard, and none once it has faded out', () => {
@@ -69,6 +70,22 @@ describe('the board as one solid', () => {
       'Crotch fillet',
     ]);
     expect(solidOf(built(shortboard)).faces.at(-1)!.label).toBe('Tail edge');
+    const grooved = BOARDS.find(([name]) => name.startsWith('two wedges'))![1];
+    const labels = solidOf(built(grooved)).faces.map((f) => f.label!);
+    expect(new Set(labels).size).toBe(labels.length);
+    const own = labels.filter((q) => q.endsWith(' left') && /[Cc]hannel|strip|Flat/.test(q));
+    expect(own).toEqual([
+      'Channel 1 floor left',
+      'Channel 1 outer wall left',
+      'Flat 1 left',
+      'Channel 2 floor left',
+      'Channel 2 outer wall left',
+      'Outer strip left',
+      'Rail over channel 2 outer wall left',
+      'Rail over channel 2 floor left',
+      'Rail over channel 1 outer wall left',
+      'Rail over channel 1 floor left',
+    ]);
     expect(solidOf(built(halfSquash)).faces.map((f) => f.label)).toEqual([
       'Deck',
       'Bottom',
