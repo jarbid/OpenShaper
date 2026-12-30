@@ -37,7 +37,7 @@ it('takes the concave and the tail edge that were drawn into a BoardCAD file out
   expect(report.flagged).toEqual([]);
   expect(report.leftOut).toEqual([]);
   expect(report.points).toBeLessThan(36);
-  expect(board.deckLines).toHaveLength(3);
+  expect([board.deckLines, board.bottomLines].map((l) => l.length)).toEqual([3, 3]);
 });
 
 it('takes a line that was drawn between bottom and rail for a hard edge', () => {
@@ -126,6 +126,13 @@ it('gives a deck that is raised over its middle one more line, and no other deck
   });
   const { board } = made(readKernel({ ...shortboard, crossSections: raised }));
   expect(board.deckLines.map((l) => l.share)).toEqual([0.25, 0.5, 0.75, 0.9]);
+});
+
+it('gives a bottom that three lines cannot follow one more, and has it within half a millimetre then', () => {
+  const { board, report } = made(readKernel(GOLDENS[2]!.load()));
+  expect(board.bottomLines.map((l) => l.share)).toEqual([0.15, 0.5, 0.75, 0.9]);
+  expect(report.bottom.cm).toBeLessThanOrEqual(CONVERSION_BUDGET.bottom);
+  expect(report.flagged).toEqual([]);
 });
 
 it('keeps the notch of a swallow tail, cut as square as it was', () => {
