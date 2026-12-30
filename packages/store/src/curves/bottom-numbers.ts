@@ -99,4 +99,6 @@ export const USUAL_CHANNELS = {
   inside: 0.5,
   cornersAt: 1,
   narrow: 0.9,
+  /** How far the first one's edge stays off a centre fin's box, cm, so that the box is not cut across. Ours. */
+  box: 0.3,
 } as const;

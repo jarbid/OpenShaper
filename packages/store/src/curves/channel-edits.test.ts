@@ -19,6 +19,7 @@ import {
   setChannels,
   setChannelWall,
 } from './channel-edits';
+import { createCurvesStore } from './curves-store';
 import { reader } from './test-support/reader';
 
 const board = STARTERS.find((s) => s.name === 'Shortboard')!.board;
@@ -48,7 +49,8 @@ describe('the usual sets', () => {
   );
 
   it('begin 4 mm from the stringer and leave inside a squash’s corners', () => {
-    const next = setChannels(board, 'four', reader);
+    const { fins: _, ...bare } = board;
+    const next = setChannels(bare, 'four', reader);
     const [inner, outer, , backOuter] = channelPoints(next, at(next), reader);
     expect([inner!.out, outer!.out]).toEqual([expect.closeTo(0.4, 9), expect.closeTo(6, 9)]);
     expect(backOuter!.x).toBe(0);
@@ -59,6 +61,42 @@ describe('the usual sets', () => {
       wide: expect.closeTo(2.4, 9),
       flat: expect.closeTo(0.8, 9),
     });
+  });
+
+  it('begin 3 mm off the box of a centre fin, all the way to the tail', () => {
+    const next = setChannels(board, 'four', reader);
+    const [inner, outer, back] = channelPoints(next, at(next), reader);
+    // half of a box 0.31 inches wide, and 3 mm
+    const off = (0.31 * 2.54) / 2 + 0.3;
+    expect([inner!.out, outer!.out, back!.out]).toEqual(
+      [off, off + 5.6, off].map((cm) => expect.closeTo(cm, 9)),
+    );
+  });
+
+  it('follow the fins and the width in the same step, unless changed by hand', () => {
+    const store = createCurvesStore({ name: '', board }, reader);
+    const state = () => store.getState();
+    const usual = () => readChannels(state().board, reader).usual;
+    state().chooseChannels('eight');
+    const chosen = state().board;
+    for (const change of [
+      // a single fin's long box is the same in every system
+      () => state().chooseFinSystem('fcs-x2'),
+      () => state().chooseFins('single'),
+      () => state().setWidth(52),
+      () => state().resize({ length: 200, width: 55, thickness: 6.5 }),
+    ]) {
+      const was = set(state().board);
+      change();
+      expect(set(state().board)).not.toEqual(was);
+      expect(usual()).toBe(true);
+    }
+    for (let i = 0; i < 4; i++) state().undo();
+    expect(state().board).toBe(chosen);
+    state().moveChannelPoint(at(chosen), 'front', 'outer', 9);
+    const own = set(state().board);
+    state().chooseFins('single');
+    expect(set(state().board)).toBe(own);
   });
 
   it('go with a concave, which keeps them, and none takes them out', () => {

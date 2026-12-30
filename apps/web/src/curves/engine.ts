@@ -7,6 +7,7 @@
 import { alongBoard, rangeOf, readerOf } from '@openshaper/board2/core/curve';
 import { CURVES_LIMITS } from '@openshaper/board2/clean/budget';
 import { channelsOf, depthOf, outAt } from '@openshaper/board2/core/channels';
+import { planFins } from '@openshaper/board2/core/fin-plan';
 import { contoursOf, liftOf } from '@openshaper/board2/core/heights';
 import { lineWidthOf } from '@openshaper/board2/core/line-width';
 import { planOf } from '@openshaper/board2/core/outline';
@@ -22,7 +23,7 @@ export {
   TOO_BIG,
   writeBoardFile,
 } from '@openshaper/board2/core/board-file';
-export { planFins } from '@openshaper/board2/core/fin-plan';
+export { planFins };
 export { differs };
 export { STARTERS } from '@openshaper/board2/starters';
 
@@ -81,6 +82,7 @@ export const READER: CurveReader = {
   width: (of, length) => lineWidth(of, length),
   outAt,
   channelLimits: CURVES_LIMITS.channels,
+  planFins,
   channels: (set, of, length) =>
     channelsOf(
       { contours: [set], length },

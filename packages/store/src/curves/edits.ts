@@ -3,6 +3,7 @@
  * Edits of the board of curves (`CurvesBoard`), as pure functions: a board in, a board out, the same object where
  * nothing changes. What a curve is between its points is the engine's to say, so whoever edits hands its reader in.
  */
+import type { planFins } from '@openshaper/board2/core/fin-plan';
 import type { ChannelLine, Channels, ChannelSet } from '@openshaper/board2/core/channels';
 import type {
   CurvePoint,
@@ -39,6 +40,8 @@ export interface CurveReader {
     readonly flat: number;
     readonly face: number;
   };
+  /** The fins and their boxes in plan: the sizes of the boxes are the engine's. */
+  readonly planFins: typeof planFins;
   /** The outline of a board of this length. */
   readonly outline: (outline: OutlineCurve, length: number) => OutlineReader;
   /** The plain board whose both sides are this one. */
