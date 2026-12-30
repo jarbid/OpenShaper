@@ -8,6 +8,7 @@ import type { LengthUnit } from '../lengths';
 import type { BoardPoint } from './board-points';
 import { CurveCanvas, type CurveCanvasProps } from './CurveCanvas';
 import { drawRailCurve, railBounds, railLineAt, railPointAt } from './rail-curve-view';
+import { halfOf } from './half';
 import { holdCut, RAIL_WORDS } from './section-view';
 
 export const RailCurveView = memo(function RailCurveView({
@@ -32,10 +33,12 @@ export const RailCurveView = memo(function RailCurveView({
   onChoose: (point: BoardPoint | null) => void;
   onCut: (at: number) => void;
 }) {
+  const side = useStore(store, (s) => s.side);
+  const held = useCallback((board: CurvesBoard) => halfOf(board, side), [side]);
   const own = chosen?.curve === 'railNumber' && chosen.name === name ? chosen.i : null;
   // the cut goes where the chosen point is, when it is chosen and when it moves; a hand may slide it away after
   const place = useStore(store, (s) =>
-    own === null ? null : (s.board.rail[name][own]?.[0] ?? null),
+    own === null ? null : (halfOf(s.board, s.side).rail[name][own]?.[0] ?? null),
   );
   useEffect(() => {
     if (place !== null) onCut(holdCut(store.getState().board, place));
@@ -43,7 +46,7 @@ export const RailCurveView = memo(function RailCurveView({
   const draw = useCallback<CurveCanvasProps['draw']>(
     (ctx, vp, width, height) =>
       drawRailCurve(ctx, {
-        board: store.getState().board,
+        board: held(store.getState().board),
         name,
         vp,
         width,
@@ -52,9 +55,9 @@ export const RailCurveView = memo(function RailCurveView({
         editable,
         chosen: own,
         at,
-        ghost,
+        ghost: ghost && held(ghost),
       }),
-    [store, name, units, editable, own, at, ghost],
+    [store, held, name, units, editable, own, at, ghost],
   );
   return (
     <CurveCanvas
@@ -62,7 +65,8 @@ export const RailCurveView = memo(function RailCurveView({
       label={`${RAIL_WORDS[name]} from tail to nose`}
       testId="rail-curve"
       editable={editable}
-      bounds={railBounds}
+      held={held}
+      bounds={(board) => railBounds(held(board))}
       draw={draw}
       pointAt={(board, vp, where, reach) => {
         const i = railPointAt(board, name, vp, where, reach);
@@ -72,7 +76,7 @@ export const RailCurveView = memo(function RailCurveView({
         const share = railLineAt(board, name, vp, where, reach);
         if (share === null) return;
         store.getState().addRailPoint(name, share);
-        const i = store.getState().board.rail[name].findIndex((p) => p[0] === share);
+        const i = held(store.getState().board).rail[name].findIndex((p) => p[0] === share);
         if (i >= 0) onChoose({ curve: 'railNumber', name, i });
       }}
       onChoose={onChoose}

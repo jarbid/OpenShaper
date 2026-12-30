@@ -17,6 +17,7 @@ import { useStore } from 'zustand';
 import type { EditGroup } from '../components/num-field';
 import { NO_VALUE, type LengthUnit } from '../lengths';
 import { Length, PLACE_WORDS, Slider } from './panel-parts';
+import { useHalfOf } from './half';
 import type { CutView } from './use-curves-surface';
 
 const SEAMS = [
@@ -57,7 +58,7 @@ function LineCard({
   const board = useStore(store, (s) => s.board);
   const lines = moreEdges(board);
   const line = lines[i]!;
-  const name = lineName(lines, i);
+  const name = `${lineName(lines, i)}${line.side ? `, ${line.side} side` : ''}`;
   const { setMoreEdgeHard, moveMoreEdge, removeMoreEdge, roundEnd: round } = store.getState();
   const [start, full, fade, end] = line.places;
   const is: Readonly<Record<PlacesEnd, boolean>> = { tail: full === 0, nose: fade === 1 };
@@ -138,6 +139,8 @@ export function MoreEdges({
 }) {
   const board = useStore(store, (s) => s.board);
   const lines = moreEdges(board);
+  // where there is room is asked of the side in hand
+  const half = useHalfOf(store, board);
   const { addEdge } = store.getState();
   return (
     <section aria-label="More hard lines" className="flex flex-col gap-2">
@@ -164,10 +167,17 @@ export function MoreEdges({
             key={seam}
             size="sm"
             variant="outline"
-            disabled={!roomForEdge(board, seam)}
+            disabled={!roomForEdge(half, seam)}
             onClick={() => {
               addEdge(seam);
-              onLine(lines.length);
+              const was = new Set(lines.map((l) => JSON.stringify(l)));
+              const next = moreEdges(store.getState().board);
+              onLine(
+                Math.max(
+                  0,
+                  next.findIndex((l) => !was.has(JSON.stringify(l))),
+                ),
+              );
             }}
           >
             {label}

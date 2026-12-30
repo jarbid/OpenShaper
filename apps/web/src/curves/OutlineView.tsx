@@ -30,6 +30,7 @@ export const OutlineView = memo(function OutlineView({
   picture,
   along,
   slope,
+  slopeAcross,
   sloped,
   onChoose,
   onAdd,
@@ -44,6 +45,8 @@ export const OutlineView = memo(function OutlineView({
   along?: VolumeLine | null | undefined;
   /** The slope into the notch of the board that was drawn last, and whether it is taken hold of here. */
   slope: NotchSlope | null;
+  /** The other side's, where the two are shaped by themselves. */
+  slopeAcross?: NotchSlope | null | undefined;
   sloped: boolean;
   onChoose: (point: BoardPoint | null) => void;
   onAdd: (spot: OutlineSpot) => void;
@@ -71,10 +74,26 @@ export const OutlineView = memo(function OutlineView({
         picture,
         along,
         slope,
+        slopeAcross,
         sloped,
         stale: store.getState().editing,
       }),
-    [store, held, side, flip, chosen, units, editable, comb, ghost, picture, along, slope, sloped],
+    [
+      store,
+      held,
+      side,
+      flip,
+      chosen,
+      units,
+      editable,
+      comb,
+      ghost,
+      picture,
+      along,
+      slope,
+      slopeAcross,
+      sloped,
+    ],
   );
   return (
     <CurveCanvas
@@ -85,7 +104,7 @@ export const OutlineView = memo(function OutlineView({
       bounds={outlineBounds}
       draw={draw}
       held={held}
-      flip={flip}
+      {...(flip && { flip: 'y' as const })}
       pointAt={(board, vp, at, reach) =>
         outlinePointAt(
           board,

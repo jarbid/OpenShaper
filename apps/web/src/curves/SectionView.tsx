@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 /** The board cut across, beside the small outline that says where: what is done to one side is done to the other. */
+import { worldToScreen, type ScreenPoint, type Viewport } from '@openshaper/render2d/viewport';
 import type { CurvesStore } from '@openshaper/store/curves';
 import { memo, useCallback, useMemo, useRef } from 'react';
 import { fmtLen, type LengthUnit } from '../lengths';
@@ -29,13 +30,20 @@ const NO_POINTS: readonly CutPoint[] = [];
 const PLAN = 0.35;
 const NOTHING = (): void => undefined;
 
+/** A place on the screen mirrored about the stringer: the right rail is pulled where the left one's numbers are. */
+const mirroredAt = (vp: Viewport, at: ScreenPoint): ScreenPoint => ({
+  x: 2 * worldToScreen(vp, { x: 0, y: 0 }).x - at.x,
+  y: at.y,
+});
+
 /** What the drawing is of, in a line under it. */
 function sizeOf(cut: CutView | null, units: LengthUnit): string {
   if (!cut) return 'Cutting the board…';
-  if (cut.line.length === 0) return 'The tail is in several pieces here. Slide the cut a little.';
+  if (cut.line.length === 0 && !cut.across?.line.length)
+    return 'The tail is in several pieces here. Slide the cut a little.';
   const [from, wide, thick] = [
     cut.at * cut.board.length,
-    2 * halfWidthAt(cut),
+    halfWidthAt(cut) + halfWidthAt(cut.across ?? cut),
     thicknessAt(cut.board, cut.at),
   ].map((cm) => fmtLen(cm, units));
   return `${from} from the tail: ${wide} wide, ${thick} thick`;
@@ -111,7 +119,10 @@ export const SectionView = memo(function SectionView({
             bounds={() => cutBounds(cut, part)}
             frame={cutFrame(cut, part)}
             draw={draw}
-            pointAt={(...where) => cutPointAt(points, ...where)}
+            {...(cut.mirrored && { flip: 'x' as const })}
+            pointAt={(board, vp, at, reach) =>
+              cutPointAt(points, board, vp, cut.mirrored ? mirroredAt(vp, at) : at, reach)
+            }
             pointNow={(held) => points.find((p) => samePoint(p, held)) ?? held}
             onAdd={NOTHING}
             onChoose={onChoose}

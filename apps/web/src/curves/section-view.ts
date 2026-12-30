@@ -2,7 +2,7 @@
 /**
  * The board cut across, as pure functions: the points on it to take hold of, what a pointer is on, the drawing, and the
  * tape that marks the cut on the board in 3D. The line is the engine's own section of the surface. Heights are over the
- * rocker there. One side is drawn to be edited, the other is its mirror.
+ * rocker there. One side is drawn to be edited, the other is its mirror, or where the sides differ the other side.
  */
 import type { CurvesBoard } from '@openshaper/board2/core';
 import {
@@ -50,7 +50,7 @@ export function slideCut(board: CurvesBoard, part: CutPart, at: number): number 
 /** How high the rocker is at the cut, cm. */
 const footOf = ({ board, at }: CutView): number => readCurve(board.rocker, board.length)(at);
 
-/** How far out the board reaches at the cut, cm. */
+/** How far out its half reaches at the cut, cm. */
 export const halfWidthAt = ({ line }: CutView): number =>
   line.reduce((most, v, i) => (i % 2 === 0 ? Math.max(most, v) : most), 0);
 
@@ -155,15 +155,15 @@ export function cutBounds(cut: CutView, part: CutPart): Bounds {
     const out = line[2 * rail.widest]!;
     const middle = (rail.low + rail.high) / 2 - footOf(cut);
     const reach = (RAIL_WINDOW.high * thickest) / 2;
-    return {
-      minX: -out - RAIL_WINDOW.out,
-      maxX: -out + RAIL_WINDOW.in,
-      minY: middle - reach,
-      maxY: middle + reach,
-    };
+    const [near, far] = [-out - RAIL_WINDOW.out, -out + RAIL_WINDOW.in];
+    // the right rail is on the right
+    const [minX, maxX] = cut.mirrored ? [-far, -near] : [near, far];
+    return { minX, maxX, minY: middle - reach, maxY: middle + reach };
   }
   const half = boardWidth(board, READER) / 2;
-  return { minX: -half, maxX: half, minY: 0, maxY: thickest };
+  const other = cut.across ? boardWidth(cut.across.board, READER) / 2 : half;
+  const [left, right] = cut.mirrored ? [other, half] : [half, other];
+  return { minX: -left, maxX: right, minY: 0, maxY: thickest };
 }
 
 /** What the drawing is fitted for: the rail is somewhere else in every cut. */
@@ -216,23 +216,28 @@ export function drawCut(ctx: CanvasRenderingContext2D, s: CutScene): void {
   const { cut, part, points, vp, width, height, chosen, units, editable, ghost } = s;
   const { board, rail } = cut;
   drawPaper(ctx, vp, width, height);
-  const on = (foot: number, sign: 1 | -1, y: number, z: number): ScreenPoint =>
+  // the half in hand is on the left (1) or the right (-1) of the drawing
+  const hand = cut.mirrored ? -1 : 1;
+  const on = (foot: number, sign: number, y: number, z: number): ScreenPoint =>
     // seen from the tail, so the board's left, where y is plus, is on the left
     worldToScreen(vp, { x: -sign * y, y: z - foot });
-  // both halves of a cut, each board's rocker at the same height
-  const halves = (of: CutView): [ScreenPoint[], ScreenPoint[]] => {
+  // one half of a cut, each board's rocker at the same height
+  const halfAt = (of: CutView, sign: number): ScreenPoint[] => {
     const foot = footOf(of);
-    const at = (sign: 1 | -1): ScreenPoint[] =>
-      Array.from({ length: of.line.length / 2 }, (_, i) =>
-        on(foot, sign, of.line[2 * i]!, of.line[2 * i + 1]!),
-      );
-    return [at(1), at(-1)];
+    return Array.from({ length: of.line.length / 2 }, (_, i) =>
+      on(foot, sign, of.line[2 * i]!, of.line[2 * i + 1]!),
+    );
   };
+  // both halves: the one in hand, and across the stringer from it its mirror or the other side
+  const halves = (of: CutView): [ScreenPoint[], ScreenPoint[]] => [
+    halfAt(of, hand),
+    halfAt(of.across ?? of, -hand),
+  ];
   if (ghost) for (const half of halves(ghost)) drawGhost(ctx, half);
-  if (cut.line.length === 0) return;
   const [side, mirror] = halves(cut);
+  if (side.length === 0 && mirror.length === 0) return;
   ctx.beginPath();
-  if (isTip(cut)) {
+  if (isTip(cut) || isTip(cut.across ?? cut)) {
     trace(ctx, side);
     trace(ctx, mirror);
   } else trace(ctx, [...side, ...[...mirror].reverse()]);
@@ -246,30 +251,33 @@ export function drawCut(ctx: CanvasRenderingContext2D, s: CutScene): void {
     ctx.lineWidth = wide;
     ctx.stroke();
   };
-  const hollow = part === 'bottom' ? hollowAt(cut) : null;
-  if (hollow) {
-    const { own, most } = hollow;
-    for (const [sign, half] of [
-      [1, side],
-      [-1, mirror],
+  if (part === 'bottom')
+    for (const [of, sign, half] of [
+      [cut, hand, side],
+      [cut.across ?? cut, -hand, mirror],
     ] as const) {
-      const flat = own.map(([y, z]) => on(footOf(cut), sign, y, z));
+      const hollow = hollowAt(of);
+      if (!hollow) continue;
+      const { own, most } = hollow;
+      const flat = own.map(([y, z]) => on(footOf(of), sign, y, z));
       ctx.beginPath();
       trace(ctx, [...flat, ...half.slice(0, own.length).reverse()]);
       ctx.fillStyle = INK.hollow;
       ctx.fill();
       stroke(flat, INK.base, 1);
+      // its depth is said once, on the side in hand
+      if (of !== cut) continue;
+      const [i, depth] = most;
+      drawNote(
+        ctx,
+        fmtLen(depth, units),
+        under(on(footOf(of), sign, ...own[i]!), half[i]!),
+        width,
+        INK.line,
+      );
     }
-    const [i, depth] = most;
-    drawNote(
-      ctx,
-      fmtLen(depth, units),
-      under(on(footOf(cut), 1, ...own[i]!), side[i]!),
-      width,
-      INK.line,
-    );
-  }
-  stroke(mirror, INK.second, 2);
+  // with one side in hand the other is thin
+  stroke(mirror, INK.second, cut.across ? 1 : 2);
   stroke(side, INK.second, 2);
   // the part that is shaped here
   if (rail) {
@@ -279,12 +287,13 @@ export function drawCut(ctx: CanvasRenderingContext2D, s: CutScene): void {
       bottom: [0, rail.bottomEdge] as const,
     }[part];
     // thinner where it runs beside another line, a few mm off
-    stroke(side.slice(from, to + 1), INK.line, hollow ? 1.5 : 3);
+    stroke(side.slice(from, to + 1), INK.line, part === 'bottom' && hollowAt(cut) ? 1.5 : 3);
   }
   if (!editable) return;
   for (const point of points) {
     const on = samePoint(chosen, point);
-    const p = worldToScreen(vp, placeOf(board, point));
+    const at = placeOf(board, point);
+    const p = worldToScreen(vp, { x: hand * at.x, y: at.y });
     drawHandle(ctx, p, on ? INK.chosen : INK.line, on);
     if (on) drawNote(ctx, pointNote(cut, point, units), { x: p.x, y: p.y - 13 }, width);
   }
@@ -299,14 +308,22 @@ export function tapeOf(cut: CutView):
       /** The way out of the board at each corner of the strip. */ faces: Float32Array;
     })
   | null {
-  const { board, at, line } = cut;
-  const n = line.length / 2;
-  if (n < 3) return null;
+  const { board, at } = cut;
+  // the two halves by the sides they are on
+  const [left, right] = cut.mirrored ? [cut.across!, cut] : [cut, cut.across ?? cut];
+  if (left.line.length < 6 && right.line.length < 6) return null;
   const x = at * board.length;
-  const side = Array.from({ length: n }, (_, i) => [line[2 * i]!, line[2 * i + 1]!] as const);
-  const other = side.map(([y, z]) => [-y, z] as const).reverse();
+  const half = ({ line }: CutView, sign: 1 | -1) =>
+    Array.from(
+      { length: line.length / 2 },
+      (_, i) => [sign * line[2 * i]!, line[2 * i + 1]!] as const,
+    );
+  const [side, other] = [half(left, 1), half(right, -1).reverse()];
   // every ring goes the same way round, and its first place is not there twice
-  const rings = isTip(cut) ? [side.slice(1), other.slice(1)] : [[...side, ...other.slice(1, -1)]];
+  const rings =
+    isTip(left) || isTip(right)
+      ? [side.slice(1), other.slice(1)].filter((ring) => ring.length > 0)
+      : [[...side, ...other.slice(1, -1)]];
   const positions: number[] = [];
   const faces: number[] = [];
   const indices: number[] = [];

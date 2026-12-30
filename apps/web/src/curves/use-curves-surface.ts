@@ -12,11 +12,17 @@ import type { CurvesCut, CurvesFins, CurvesMesh, VolumeLine } from '../workers/n
 import type { Numbers } from './BoardNumbers';
 import { createCurvesDrawer, type CurvesDrawer, type SpawnCurvesWorker } from './drawer';
 import { tooThin, type FoamLimits } from './foam-limits';
+import { boardWidth } from '@openshaper/store/curves';
+import { READER } from './engine';
 import { timesOf, type DragTimes } from './timed-drag';
 
 /** A board cut across, and the board it is of. */
 export interface CutView extends CurvesCut {
   readonly board: CurvesBoard;
+  /** Of a board whose sides differ, seen for the side in hand (`cutFor`): the half across the stringer from it, and */
+  readonly across?: CutView;
+  /** that this one, the right, is drawn mirrored. */
+  readonly mirrored?: boolean;
 }
 
 export interface CurvesView {
@@ -26,6 +32,7 @@ export interface CurvesView {
   readonly fins: CurvesFins | null;
   /** The slope into its notch, where that has an edge of its own. */
   readonly slope: NotchSlope | null;
+  readonly slopeRight?: NotchSlope | null | undefined;
   /** It cut across, where that was asked for. */
   readonly cut: CutView | null;
   /** How much foam is where on the last board let go of, where that was asked for. */
@@ -157,6 +164,7 @@ export function useCurvesSurface(
           mesh,
           fins,
           slope,
+          slopeRight,
           refused,
           volume,
           shape,
@@ -184,7 +192,7 @@ export function useCurvesSurface(
             show({
               refused: refused === null ? thin : `This cannot be built. ${refused}`,
               ...seen,
-              ...(surface && { surface, fins, slope }),
+              ...(surface && { surface, fins, slope, slopeRight }),
               ...(volume !== null && { volume, foam }),
             });
             if (surface && !step.check)
@@ -197,7 +205,7 @@ export function useCurvesSurface(
           show({
             refused: null,
             ...seen,
-            ...(mesh && { surface, fins, slope, volume, foam, width: widthOf(mesh) }),
+            ...(mesh && { surface, fins, slope, slopeRight, volume, foam, width: step.board.right?.outline ? boardWidth(step.board, READER) : widthOf(mesh) }),
             ...(times && { times }),
           });
           if (refused !== null) store.getState().refuse(step.board, refused);

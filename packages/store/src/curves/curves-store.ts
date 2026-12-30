@@ -420,7 +420,9 @@ export function createCurvesStore(
       removeContour: (i) => contour(i, 'delete', (b) => removeContour(b, i)),
       setEdgeHard: (hard) => sided((b) => setEdgeHard(b, hard), 'Hard edge'),
       moveEdge: (which, x) => sided((b) => moveEdge(b, which, x), 'Hard edge length'),
-      addEdge: (seam) => sided((b) => addEdge(b, seam), 'Add a hard line'),
+      // for both, it is a new line of both, whatever the lines beside it
+      addEdge: (seam) =>
+        (get().side === 'both' ? edit : sided)((b) => addEdge(b, seam), 'Add a hard line'),
       removeMoreEdge: (i) => edit((b) => removeMoreEdge(b, i), 'Delete a hard line'),
       setMoreEdgeHard: (i, hard) => edit((b) => setMoreEdgeHard(b, i, hard), 'Hard line'),
       moveMoreEdge: (i, place, x) => edit((b) => moveMoreEdge(b, i, place, x), 'Hard line length'),

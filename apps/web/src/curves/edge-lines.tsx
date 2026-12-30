@@ -17,17 +17,23 @@ export function insetOf(board: CurvesBoard, seam: HardEdge['seam']): (at: number
 
 export function EdgeLines({
   board,
+  halves,
+  hand,
   rail,
   paper,
   chosen,
 }: {
   board: CurvesBoard;
+  /** Each side's own board, the left first, and the one in hand. */
+  halves: readonly [CurvesBoard, CurvesBoard];
+  hand: CurvesBoard;
   rail: RailLine;
   paper: Paper;
   chosen: number;
 }) {
   return moreEdges(board).map((edge, i) => {
-    const inset = insetOf(board, edge.seam);
+    const of = edge.side ? halves[edge.side === 'left' ? 0 : 1] : hand;
+    const inset = insetOf(of, edge.seam);
     const [start, full, fade, end] = edge.places;
     // one that goes round the tail runs across it, as far in as beside it
     const across = inset(0) / board.length;

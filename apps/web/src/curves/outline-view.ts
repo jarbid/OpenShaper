@@ -99,6 +99,8 @@ export interface OutlineScene {
   readonly comb: boolean;
   /** The slope into the notch of the board that was drawn last. */
   readonly slope?: NotchSlope | null | undefined;
+  /** The other side's, null where that is not cut; left out where the two are the same. */
+  readonly slopeAcross?: NotchSlope | null | undefined;
   /** Its two handles are drawn. */
   readonly sloped?: boolean;
   /** Another board to compare with, its tail where this one's is. */
@@ -164,24 +166,31 @@ function drawAlong(
  * The line on the deck where the slope into a notch starts, on both sides, and where it has less room than was asked for
  * the one that was: broken, for the handles are on it.
  */
-function drawSlope(ctx: CanvasRenderingContext2D, { board, vp }: OutlineScene, slope: NotchSlope) {
-  const draw = (line: readonly number[], dash: number[]): void => {
+function drawSlope(
+  ctx: CanvasRenderingContext2D,
+  { board, vp, side, slope, slopeAcross }: OutlineScene,
+) {
+  const up = side === 'right' ? -1 : 1;
+  const draw = (of: NotchSlope | null | undefined, sign: number, asked: boolean): void => {
+    if (!of || (asked && cramped(of, board).length === 0)) return;
+    const line = asked ? of.asked : of.line;
     ctx.beginPath();
-    for (const side of [1, -1])
-      trace(
-        ctx,
-        Array.from({ length: line.length / 2 }, (_, i) =>
-          worldToScreen(vp, { x: line[2 * i]!, y: side * line[2 * i + 1]! }),
-        ),
-      );
-    ctx.setLineDash(dash);
+    trace(
+      ctx,
+      Array.from({ length: line.length / 2 }, (_, i) =>
+        worldToScreen(vp, { x: line[2 * i]!, y: sign * line[2 * i + 1]! }),
+      ),
+    );
+    ctx.setLineDash(asked ? [3, 4] : []);
     ctx.stroke();
     ctx.setLineDash([]);
   };
   ctx.lineWidth = 1.25;
   ctx.strokeStyle = INK.second;
-  draw(slope.line, []);
-  if (cramped(slope, board).length > 0) draw(slope.asked, [3, 4]);
+  for (const asked of [false, true]) {
+    draw(slope, up, asked);
+    draw(slopeAcross === undefined ? slope : slopeAcross, -up, asked);
+  }
 }
 
 /** The curvature comb of each smooth piece of the rail, on the outside of its bend (`combTeeth` of `side-view.ts`). */
@@ -206,11 +215,16 @@ export function drawOutlineView(ctx: CanvasRenderingContext2D, s: OutlineScene):
   const { length } = board;
   drawPaper(ctx, vp, width, height, picture);
   if (ghost) {
-    const other = outlineOf(ghost).line(EVERY / vp.scale);
-    for (const sign of [1, -1])
+    // its left above the stringer and its right under it, as this board's
+    for (const [of, sign] of [
+      ['left', 1],
+      ['right', -1],
+    ] as const)
       drawGhost(
         ctx,
-        other.map(({ x, y }) => worldToScreen(vp, { x, y: sign * y })),
+        outlineOf(ghost, of)
+          .line(EVERY / vp.scale)
+          .map(({ x, y }) => worldToScreen(vp, { x, y: sign * y })),
       );
   }
   const read = outlineOf(board);
@@ -270,7 +284,7 @@ export function drawOutlineView(ctx: CanvasRenderingContext2D, s: OutlineScene):
       const at = worldToScreen(vp, { x: length / 2, y: (sign * read.widest[1]) / 2 });
       drawNote(ctx, name, at, width, INK.second);
     }
-  if (slope && board.notch) drawSlope(ctx, s, slope);
+  if (board.notch) drawSlope(ctx, s);
   if (along) {
     ctx.globalAlpha = s.stale ? 0.4 : 1;
     drawAlong(ctx, s, along);
@@ -283,8 +297,12 @@ export function drawOutlineView(ctx: CanvasRenderingContext2D, s: OutlineScene):
     const on = chosen?.curve === 'outline' && chosen.i === i;
     const p = inHand(worldToScreen(vp, placeOf(board, point)));
     drawHandle(ctx, p, on ? INK.chosen : INK.line, on);
-    if (on && out > 0)
-      drawNote(ctx, `Width ${fmtLen(2 * out, units)}`, { x: p.x, y: p.y - 13 }, width);
+    if (on && out > 0) {
+      // where each side has its own outline, this one reaches so far
+      const said = s.other && s.other.outline !== board.outline ? 'From the stringer' : 'Width';
+      const far = said === 'Width' ? 2 * out : out;
+      drawNote(ctx, `${said} ${fmtLen(far, units)}`, { x: p.x, y: p.y - 13 }, width);
+    }
   });
   if (!slope || !board.notch || !s.sloped) return;
   notchPoints(slope).forEach((point, i) => {

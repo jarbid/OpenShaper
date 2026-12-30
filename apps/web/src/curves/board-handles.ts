@@ -73,6 +73,10 @@ export function boardHandles(
   contour: number,
   /** The chosen one of the more hard lines, by its number among them. */
   chosenLine = 0,
+  /** Where the sides differ, the one the tail edge's handles are on: 1 the left one. */
+  only?: 1 | -1,
+  /** The board with the lines of both sides, which the more hard lines are numbered on. */
+  all = board,
 ): SurfaceHandle[] {
   const { length } = board;
   const handles: SurfaceHandle[] = [];
@@ -89,13 +93,13 @@ export function boardHandles(
   };
   if (part === 'rail' && (tailEdge(board)?.hard ?? 0) > 0) {
     const [, , fade, end] = edgeOr(board).places;
-    for (const side of [1, -1] as const) {
+    for (const side of only ? [only] : ([1, -1] as const)) {
       const line = edgeLineOf(surface, side);
       dot('edge-fade', fade, line, DOWN);
       dot('edge-end', end, line, DOWN);
     }
   }
-  const more = part === 'rail' ? moreEdges(board)[chosenLine] : undefined;
+  const more = part === 'rail' ? moreEdges(all)[chosenLine] : undefined;
   if (more) {
     const [start, full, fade, end] = more.places;
     const face = more.seam === 'deck' ? UP : DOWN;

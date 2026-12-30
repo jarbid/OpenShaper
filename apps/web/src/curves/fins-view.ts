@@ -16,7 +16,8 @@ import { outlineOf, planFins } from './engine';
 import { drawNote, drawPaper, INK, trace } from './paper';
 
 export function finsBounds(board: CurvesBoard): Bounds {
-  const out = Math.max(...board.outline.points.map((p) => p.out));
+  const points = [...board.outline.points, ...(board.right?.outline?.points ?? [])];
+  const out = Math.max(...points.map((p) => p.out));
   return { minX: 0, maxX: board.length / 2, minY: -out, maxY: out };
 }
 
@@ -71,7 +72,9 @@ export function drawFinsView(ctx: CanvasRenderingContext2D, s: FinsScene): void 
   drawPaper(ctx, vp, width, height);
   const line = outlineOf(board).line(EVERY / vp.scale);
   const side = line.map((p) => worldToScreen(vp, p));
-  const mirror = line.map(({ x, y }) => worldToScreen(vp, { x, y: -y }));
+  const mirror = outlineOf(board, 'right')
+    .line(EVERY / vp.scale)
+    .map(({ x, y }) => worldToScreen(vp, { x, y: -y }));
   ctx.beginPath();
   trace(ctx, [...side, ...mirror.reverse()]);
   ctx.closePath();
