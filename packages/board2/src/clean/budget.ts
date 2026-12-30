@@ -389,8 +389,11 @@ export const CONVERSION = {
   meets: [0.55, 0.8, 0.95],
   /** Where one more line is, inside of these, on a deck or a bottom that is off with them. A deck meets the old one there. */
   more: { deck: 0.25, bottom: 0.15 },
-  /** The four lines of a bottom are found within `near` of the best there are, as a share of their limits, in at most this many passes. */
-  best: { near: 0.02, passes: 100 },
+  /**
+   * The four lines of a bottom are found within `near` of the best there are, as a share of their limits, in at most this many
+   * passes. Where the best is over the limits, or only just inside, their points have to come within `over` times it.
+   */
+  best: { near: 0.02, passes: 100, over: 1.1 },
   /**
    * An outline that turns by more than `turn` at one point, radians, has a corner there. One without a radius of its own
    * gets the usual one, or less where that cuts more than `cut` off it, cm, but not under the `least` that can be built;
