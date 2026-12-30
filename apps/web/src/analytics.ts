@@ -20,7 +20,9 @@
 
  *
  * Configured via `VITE_POSTHOG_KEY` / `VITE_POSTHOG_HOST` (see `.env.example`); with
- * no key set (local clones, forks, PR previews) every call below is a no-op.
+ * no key set (local clones, forks) every call below is a no-op. With a key, only
+ * openshaper.com sends anything: preview deploys and localhost stay silent unless
+ * `?analytics=1` opts the browser in (see `shouldSendAnalytics`).
  */
 import posthog from 'posthog-js';
 import type { PostHogConfig } from 'posthog-js';
@@ -43,6 +45,34 @@ type CookielessConfig = Partial<PostHogConfig> & { cookieless_mode: 'always' | '
 let enabled = false;
 
 const INTERNAL_KEY = 'bs.internal';
+const ANALYTICS_DEBUG_KEY = 'bs.analytics-debug';
+
+/** The only host whose visits count. `www.` is redirected here by the Worker. */
+export const PRODUCTION_HOST = 'openshaper.com';
+
+/**
+ * Reads a `?<param>=1` / `?<param>=0` switch and remembers it in this browser.
+ *
+ * `1` stores the flag, `0` clears it, anything else leaves the stored value
+ * alone. Returns whether the flag is now on.
+ */
+function resolvePersistentFlag(param: string, storageKey: string): boolean {
+  let flag: string | null = null;
+  try {
+    flag = new URLSearchParams(window.location.search).get(param);
+  } catch {
+    // Malformed query string — fall through to whatever is already stored.
+  }
+  try {
+    if (flag === '1') localStorage.setItem(storageKey, '1');
+    else if (flag === '0') localStorage.removeItem(storageKey);
+    return localStorage.getItem(storageKey) === '1';
+  } catch {
+    // localStorage unavailable (private browsing, quota). Honour the URL flag
+    // for this page load only.
+    return flag === '1';
+  }
+}
 
 /**
  * Marks this browser as my own traffic, so it can be filtered out of every
@@ -59,21 +89,30 @@ const INTERNAL_KEY = 'bs.internal';
  * storage rule: a single boolean, in my own browser, holding no visitor data.
  */
 export function resolveInternalTraffic(): boolean {
-  let flag: string | null = null;
-  try {
-    flag = new URLSearchParams(window.location.search).get('internal');
-  } catch {
-    // Malformed query string — fall through to whatever is already stored.
-  }
-  try {
-    if (flag === '1') localStorage.setItem(INTERNAL_KEY, '1');
-    else if (flag === '0') localStorage.removeItem(INTERNAL_KEY);
-    return localStorage.getItem(INTERNAL_KEY) === '1';
-  } catch {
-    // localStorage unavailable (private browsing, quota). Honour the URL flag
-    // for this page load rather than silently mixing the traffic back in.
-    return flag === '1';
-  }
+  return resolvePersistentFlag('internal', INTERNAL_KEY);
+}
+
+/**
+ * Opt-in for sending analytics from a host other than production — a preview
+ * deploy or `localhost` — when debugging the analytics themselves. Visit
+ * `?analytics=1` once per browser to turn it on, `?analytics=0` to turn it off.
+ * Everything sent this way is tagged `internal_traffic`, so it never reaches
+ * the dashboards.
+ */
+export function resolveAnalyticsDebug(): boolean {
+  return resolvePersistentFlag('analytics', ANALYTICS_DEBUG_KEY);
+}
+
+/**
+ * Whether this page may send analytics at all.
+ *
+ * Preview deploys (`<branch>-openshaper.*.workers.dev`) are built with the same
+ * PostHog key as production, so before this gate every preview check — mine and
+ * Cloudflare's — was counted as a real visitor, untagged. Only production
+ * counts; anywhere else needs the explicit debug opt-in.
+ */
+export function shouldSendAnalytics(hostname: string, debugOptIn: boolean): boolean {
+  return hostname === PRODUCTION_HOST || debugOptIn;
 }
 
 /** How the app is being presented: its own installed window, or a browser tab. */
@@ -145,6 +184,9 @@ export function initAnalytics(): void {
   if (navigator.webdriver) return;
   const key = import.meta.env.VITE_POSTHOG_KEY;
   if (!key) return;
+  // Previews and local builds share production's key; keep them out of the data.
+  const onProduction = window.location.hostname === PRODUCTION_HOST;
+  if (!shouldSendAnalytics(window.location.hostname, resolveAnalyticsDebug())) return;
   // Production points this at the same-origin proxy (`/edge`, see
   // worker/index.ts) so ad-blockers don't drop events before they leave the
   // browser. The fallback is the direct host, which is what local dev and any
@@ -241,8 +283,9 @@ export function initAnalytics(): void {
   if (getConsent() !== 'accepted') posthog.opt_out_capturing();
   // Tag my own traffic so dashboards can exclude it. Registered rather than
   // opting out entirely, so it stays inspectable in isolation instead of
-  // vanishing.
-  if (resolveInternalTraffic()) posthog.register({ internal_traffic: true });
+  // vanishing. Anything sent from off production (the debug opt-in) is mine
+  // by definition, so it is tagged too.
+  if (resolveInternalTraffic() || !onProduction) posthog.register({ internal_traffic: true });
   // Segments every event by installed-app vs browser tab.
   posthog.register({ display_mode: resolveDisplayMode() });
   // The moment of conversion. Fires while online, so unlike anything captured
