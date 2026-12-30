@@ -82,6 +82,23 @@ What it means:
 - A router with a template rides on the bottom and follows these curves; a CNC machine cutting this body does not.
   Floors that follow the bottom would cure it. That is not done: it is to be decided with a box in the hand.
 
+## Channels under the boxes
+
+Tried on 30 December 2026: the six starting boards with their own tails, every fin setup, every system, with no, four,
+six and eight channels. Without channels the boxes warn as before. With them these usual sets lie across a box, and the
+board says so. Where a system is named, only that one warns; otherwise every system with boxes does.
+
+| Board      | Four                 | Six                                     | Eight                                             |
+| ---------- | -------------------- | --------------------------------------- | ------------------------------------------------- |
+| Shortboard | 5-fin; quad (Fusion) | 5-fin; quad                             | 5-fin; quad; keel twin                            |
+| Mid length | 5-fin; quad (Fusion) | 5-fin; quad; keel twin (FCS II, Fusion) | 5-fin; quad; keel twin; thruster (FCS II, Fusion) |
+| Longboard  | none                 | 5-fin (Fusion)                          | 5-fin; quad (FCS II, Fusion)                      |
+| Groveler   | none                 | 5-fin (FCS II, Fusion)                  | 5-fin; quad                                       |
+| Fish       | none                 | none                                    | 5-fin; quad (Fusion)                              |
+
+The Mini Simmons warns with none. With other tails, eight channels also lie across the Groveler's rear boxes (every tail
+but the diamond) and the Shortboard's side boxes (round, rounded pin and pin). The usual sets are left as they are.
+
 ## Where a box lies along its fin
 
 The shaper's dot is the back of the fin's base. FCS draws its fins with their tabs and that dot at true size [15], and says
