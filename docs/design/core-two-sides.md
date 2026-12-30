@@ -40,7 +40,7 @@ A list of records does not need a second list. A record that is on one side only
 - `Contour` gets the same, in the kinds that come to nothing on the stringer: `double`, and `channels` when they are built (then a board has one set to a side). A single concave lies across the stringer and a vee turns on it, so both belong to both sides.
 - `Fin.where` gets two more words, `'left'` and `'right'`, for a fin that stands alone. A pair stays one record: on a board with two outlines each of its fins stands as far in from its own side's rail, at the same place along the board.
 
-A notch's edge (`core-notch-edges.md`) is one record for the whole cut, and stays one. It does nothing on a side that is not cut.
+A notch's edge (`core-notch-edges.md`) is one record for the whole cut, and stays one. A side that is not cut has none of its own: it only takes part in the cut side's within 10 of the stringer (3.3).
 
 **In a file.** In `core/board-file.ts`:
 
@@ -90,8 +90,10 @@ Each side's five numbers and its hard edges are read at x from its own curves. R
 
 ```
 t = up((10 - d) / 20)                          0 at 10 and further in, 1/2 on the stringer
-every number = (1 - t) · own + t · the other side's at the same distance
+every number = (1 - t) · own(x) + t · the other side's(x)
 ```
+
+The other side's numbers are read at the same x. Only the edge of a notch goes by the place on the outline, and is read on the other side at the same distance d.
 
 On the stringer both sides get the mean of the two, to the last bit. A side whose tail is cut does the same: its rail goes over within 10 of the stringer and not only behind its corner, as this note had it first. This is not only for looks: with each side's own rail right up to the stringer the deck's edge has a step there, and 8 of 90 decks folded; with the change none does (M). The room of rule 6 is worked out over the whole closed line, once.
 
@@ -127,7 +129,7 @@ Each stays **one** surface from rail to rail. Four things change in `panelOn`:
 
    `off` is how far an end edge lies off the straight line between its corners. `rest` is what the middle column, w = 1/2, still needs to run evenly in x from the middle of the one end to the middle of the other, as today, **and to lie on y = 0**. On equal sides nothing is needed in y, and this is today's plan.
 
-So the stringer is the middle column, and the stored centre lines come back on it as they do today, but for the stretch at each end over which the end's own shape is eased out (6, or three times its depth). There the stringer is a line beside the middle column if the two sides of the end differ. The height on it is within the panel's limit of 0.02 mm (M: 0.01 at most on 26 pairs of tails). Whatever reads the stringer there looks for y = 0 across the row.
+So the stringer is the middle column, and the stored centre lines come back on it as they do today, but for the stretch at each end over which the end's own shape is eased out (6, or three times its depth). There the stringer is a line beside the middle column if the two sides of the end differ. The height on it is within the panel's limit of 0.02 mm (M: 0.01 mm at most on 26 pairs of tails). Whatever reads the stringer there looks for y = 0 across the row.
 
 The heights are solved as today, over the whole width instead of over one half.
 
@@ -195,11 +197,12 @@ The fins ask for the outline of their own side, and are looked for over the whol
 
 - **What to read.** `drawBoard(c)`: `outline` and `right`, and in each cut `line` and `right`. `right` is only there where the sides differ. `planBands(c, ask, right)` gives one side's flats. `planFins` asks for the outline of a side.
 - **Two outline templates, LEFT and RIGHT,** each as it lies on the deck with the nose to the right: the left one above its stringer line, the right one below, and on both "This side up". A template that is turned over is the other side's shape, which is wrong here. Each has its own half widths and the fins of its side, and both the centre fin.
-- **At the tail both have a mark on the stringer line where the outlines cross it,** and it is where to lay them together. The tail's furthest point can lie beside the stringer: the tip of the half swallow reaches 3.4 further than the crossing (M). So the ticks count from x = 0 on both, and a board's length is `shapeNumbers`' and not the outline's last point.
+- **At the tail both have a mark on the stringer line where the outlines cross it,** and it is where to lay them together. The tail's furthest point can lie beside the stringer: the tip of the half swallow reaches 3.4 further than the crossing (M). So the ticks count from x = 0 on both, and a board's length is `shapeNumbers`', because the nose's furthest point can lie beside the stringer too.
 - **The crossing may be at a slant.** There each template ends in an angle that is not square, and the saw line goes on from the one into the other. So the end is cut once the two are laid together, not half by half.
 - **Cuts whole:** the left line up and the right one back, one closed line, seen from the tail with left on the left. Where only one side reaches a place, behind a crotch, the other's line is empty, and what is drawn is the loop round that tip.
 - **DXF:** the outline out along `outline` and back along `right` with its y turned over, the two shared points once. The cuts as above.
 - **Rail bands a side at a time,** a sheet for each, marked. The places along the board are the same for both. `skipped` says where a side does not reach.
+- **What reads only the left half until then:** `nurbs-curves-export.ts` (`sheetOf`, and `finsOf`, which leaves out the side it is asked for), `nurbs-curves-spec.ts` (the spec sheet's outline and its cuts), `nurbs-curves-bands.ts` (the plan over the table needs the outline of its own side), and what they fill in `packages/export/src/sheets/`. `curves-exports.md` still says that the two sides never differ.
 - **Words:** "52.1 wide, left 26.4, right 25.7". A board whose sides are equal keeps the paper it has.
 
 ## 8. What is refused, and in which words
@@ -227,7 +230,7 @@ Where the plan is tightest, beside a corner of a panel, its Jacobian is 0.10 to 
 
 **What the finished engine gives** (M):
 
-- **Equal sides stay as they were.** 344 boards (the six starting boards with eight tails and six rails, 25 of them with a notch's own edge, five test boards with four sets of hard edges) and the drags of 44 of them, 520 surfaces in all: the ring, the panels, the faces, their knots and their joins are the same bits as before anything of this note was built. So are 240 cuts, volumes, drawings and files of 12 boards.
+- **Equal sides stay as they were.** 344 boards (the six starting boards, with eight tails and six rails each, and with a swallow's and a fish's own edge; five test boards with four sets of hard edges) and the drags of 44 of them, 520 surfaces in all: the ring, the panels, the faces, their knots and their joins are the same bits as at `6851ad4`, before anything of this note was built. So are 240 meshes, cuts, volumes, drawings and files of 12 boards, against `ae69c2f`, before the panels and all that hangs on the surface.
 - **Two sides written the same** give the board with equal sides: controls within 1e-11, volume and areas within 1e-9.
 - **Half of each of two flat planks** has the mean of their volumes and areas within 1e-5.
 - **Half a swallow beside half a round tail,** plain and with an edge, a hard tail and a hollow on one side each, and a squash with a wing on its right side: one closed skin inside every limit that goes for equal sides.
