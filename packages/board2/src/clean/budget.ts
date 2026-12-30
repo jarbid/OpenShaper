@@ -367,6 +367,8 @@ export const CURVES_LIMITS = {
 export const CONVERSION = {
   /** How near the outline, the rocker and the deck's centre line are kept to the old board's, cm. */
   kept: 0.08,
+  /** A fin on the left and one on the right are a pair where their numbers are this near, cm or degrees: as the fins' panel has it. */
+  pair: 0.05,
   /** How far off the deck, the bottom and the rail may be: anywhere, and over 95% of them, cm. */
   surface: { most: 0.2, typical: 0.07 },
   /** The least room between two points of a curve, cm, and the most points on one. */

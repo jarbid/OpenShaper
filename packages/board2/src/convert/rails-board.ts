@@ -83,9 +83,7 @@ export function readRails(board: RailsBoard): OldBoard {
   const pieces = piecesOf(outline);
   // there is a radius for each knot that is said to be a corner
   const said = outline.knots.flatMap((k, i) => (k.smooth || i === 0 ? [] : [i]));
-  const fins = board.fins
-    ? finsFrom(board.fins as unknown as OldFinSet, length, section.width)
-    : { leftOut: [] };
+  const fins = board.fins && finsFrom(board.fins as unknown as OldFinSet, length, section.width);
   const d = new Float64Array(3);
   const records = features.filter(isRecord);
   const lifted = reliefOf(records);
@@ -145,8 +143,8 @@ export function readRails(board: RailsBoard): OldBoard {
     },
     contours: records.flatMap((f) => contourOf(f, length)),
     edges: edgesOf(rails.plus, length),
-    ...(fins.set && { fins: fins.set }),
-    leftOut: [...leftOutOf(board), ...fins.leftOut],
+    ...(fins && { fins }),
+    leftOut: leftOutOf(board),
     surface() {
       const built = buildRails(left);
       if (!built.ok) throw new Error(built.issues.map((i) => i.message).join(' '));
