@@ -166,7 +166,21 @@ where S is the ring and e' follows from how fast the mouth climbs, in the ring's
 
 **Between two faces of a channel** the mouth turns a corner, on the line where the wall meets the floor. The rows close up at one speed on the one side and at another on the other. What they have in common is one field of slopes, and what differs lies along the column itself: `S_s + e' · pull · S_v` again, with the same S_s for both. So the two pieces have one column and one plane there too.
 
-Everything else is as `panelOn` does it: a square system through exact values, the row beside the deck's edge along the section's own slope there, both sides of the row v = 2 along one tangent, and spans halved until the piece is within the ring's limit. It reads the exact section and not the finished ring, so the board still has one definition.
+**At the deck's edge** (v = 1) the piece goes on from the finished ring S, and takes two things from it:
+
+```
+place   P(s, 1)   = S(s, 1)            the ring's own edge, number for number
+slope   P_v(s, 1) = e(s) · S_v(s, 1)   e: the share that is left, for the rows are drawn together by it
+```
+
+- **Why the ring's slope and not the exact section's.** The ring is a fit. It goes through the exact sections at its stations, and between them its plane at the deck's edge leans up to 0.16 degrees away from the section's own slope (M, 122 boards). The deck is joined to the ring's plane. A piece that starts along the exact section keeps that angle however many knots it gets, and the limit is 0.05. It was built so at first, and refused sets for no reason that a shaper could mend.
+- **How smooth that seam is.** At every station, and at both ends of a piece with its change along the board too, the plane is the ring's to rounding. Between stations e · S_v is no cubic, so a spline through it leaves an angle that goes down with the fourth power of the span: 0.02 degrees at most (M). It is measured, and spans are halved, as before.
+- **Not the curvature.** The deck and the rail share a plane there and not their curvature (5), so there is none to hand on. From its next row on the piece has the exact section's.
+- **The two sides of a piece stay as they are.** At a lip the column was the ring's already, slope and all. Between two faces both pieces have the one column, now with the ring's slope at its top, and the one field of slopes `S_s + e' · pull · S_v`. At the deck's edge that field turns by `(e S_v)_s`, which is what the first slopes do along the board, so the corners fit.
+- **What stays exact:** every row from the next one down, the tangent at the widest line, and the mouth.
+- **How far off that puts the piece.** Beside the deck's edge it is off the exact section by what the ring is off there, and by its slope: over a first span h at most `4/27 · h` times the angle, 0.0006 for h = 1.5 and 0.16 degrees. Together they have to be within the ring's 0.001 at the places where that is checked, which are the knots and half way between them, and rows are added where they are not. Between those places a piece is up to 0.0015 off, as it was before and as the ring is, and 0.002 in one place beside a bevelled notch (M; 8 says why).
+
+Everything else is as `panelOn` does it: a square system through exact values, both sides of the row v = 2 along one tangent, and spans halved until the piece is within the ring's limit. But for that one edge it reads the exact section and not the finished ring, so the board still has one definition.
 
 **Over a flat, and everywhere else,** the rail is the finished ring itself, split exactly at the lips' stations. Its hard edge ends at one lip and goes on at the next.
 
@@ -180,6 +194,7 @@ Everything else is as `panelOn` does it: a square system through exact values, t
 | Stringer         | The centre strip is even and level across it, as the bottom is today. No lip may lie on it                                                                                                                                                                      |
 | Tuck             | Over a flat it is the ring's own. Over a channel its lower part is gone, up to the mouth                                                                                                                                                                        |
 | Hard edge        | Ends where a lip leaves and starts again at the next. Between them the mouth is the edge: a true corner between the floor and the rail, as sharp as the two make it                                                                                             |
+| Deck's edge      | Over a channel as beside it: the ring's place, and its plane within 0.05 degrees (4.4)                                                                                                                                                                          |
 | Widest line      | Stays where it is, upright. A deep channel's mouth passes above it: then it ends at the mouth and goes on past the channel. Half an inch does that on every tail (M, 7)                                                                                         |
 | Tail             | On a square or a squash the grooves leave straight back. On a round tail, a pin, a wing or the walls of a notch they leave at a slant, still straight: nothing bends toward the edge. On the stringer the centre strip ends on the foot round the tip, as today |
 | A lip's end      | Four faces meet there: the flat, the channel, and the rail over each. The point lies on the ring's foot                                                                                                                                                         |
@@ -253,26 +268,28 @@ Nothing is moved, shrunk or left out to make a set fit. As everywhere, the last 
 
 The least foam of 3 mm and the warning from 12 mm down are the owner's numbers for every contour (`core-design.md` 8), and a shaper can change both. The warning leaves out the rails and the last 3 at both ends, and over a channel the last 3 before it runs off the board (O): a tail is 14 to 18 mm thick there, so it would show on every board. The 8, 3 and 2 mm are ours (O).
 
-**Tried by hand** (2026-12-30), on the Shortboard and the Fish with the tails, wings, notch edges and sets of the app's own lists:
+**Tried by hand** (2026-12-30), with the tails, wings, notch edges and sets of the app's own lists:
 
-- **The usual four, six and eight** build on all eleven tails, with one and two wings, and beside a rolled and a wide notch edge. Six and eight straight back build too, the outermost out through the rail in front of a squash's corner. OpenCascade read 30 of these files, among them a round tail, a pin, wings and notch edges, each as one valid solid with as many faces and edges as were written.
+- **The usual four, six and eight** on all six starting boards, each with the eleven tails, one and two wings, and a rolled, a wide and a bevelled notch edge: 335 of 342 build. Six and eight straight back build on the Shortboard and the Fish too, the outermost out through the rail in front of a squash's corner.
+- **Two straight back on boards with wings**, further out from board to board: 41 of 48 build, among them some whose outer line leaves on the curve of the wing itself.
 - **Refused, and a shaper would expect it to work:**
 
-  | What                                                                       | Words                                                                      | What helps                                                                                          |
-  | -------------------------------------------------------------------------- | -------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
-  | Six or eight beside a bevelled notch edge, on the Shortboard's narrow tail | "The rail changes too suddenly over a channel 0.3 cm from the tail. ..."   | Turning the lines in, by a tenth on a swallow and a third on a fish. Making them shallower does not |
-  | A channel out through a wing, or close behind it                           | The same, "21.9 cm from the tail"                                          | Another place for the line. Few work                                                                |
-  | Half an inch deep off the tail, on some tails                              | "A channel takes all of the rail away 0.7 cm from the tail. ..."           | Less depth at the tail. It goes on a wide tail; else four go to 10 or 11 mm and six to 8 to 10      |
-  | Flat floors 5 mm deep on a pin, with the usual wall                        | "The side of a channel is as steep as the rail's edge where it leaves ..." | A wall of 0.25 of the channel in place of 0.2                                                       |
+  | What                                                                                                                                     | Words                                                                         | What helps                                                                                     |
+  | ---------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
+  | Beside a bevelled notch edge: six on the Shortboard's fish, six and eight on the Mid length's swallow and fish, eight on the Longboard's | "The rail changes too suddenly over a channel 0.4 cm from the tail. ..."      | Another notch edge, or four channels                                                           |
+  | A channel out just behind a wing                                                                                                         | "The bottom beside the channels folds over itself 26.4 cm from the tail. ..." | The line a centimetre further out or in                                                        |
+  | Half an inch deep off the tail, on some tails                                                                                            | "A channel takes all of the rail away 0.7 cm from the tail. ..."              | Less depth at the tail. It goes on a wide tail; else four go to 10 or 11 mm and six to 8 to 10 |
+  | Flat floors 5 mm deep on a pin, with the usual wall                                                                                      | "The side of a channel is as steep as the rail's edge where it leaves ..."    | A wall of 0.25 of the channel in place of 0.2                                                  |
 
-- **Why the first two are refused:** the rail over a channel starts at the deck's edge with the slope of the exact section, and the finished rail beside it is up to 0.18 degrees off that there, by its own fit. The limit is 0.05, and more knots do not bring the two together. If the piece took its first slope from the finished rail, as a trial did, most of these would build. That moves every board with channels a little, so it is not done yet.
+- **Why beside a bevelled notch:** there the finished rail itself is up to 0.0017 off its exact section at the deck's edge, between two of the places where it is checked. The rail over a channel starts on it (4.4), so there it cannot be within 0.001, and rows that are added show it more and not less. The cure is to check the ring at more places. That puts knots into boards without channels too, so it is not done here.
+- **Why behind a wing:** the band between the last line and the rail (4.3) begins in front of the wing and has to go round its corner.
 
 ## 9. What is built, and where
 
 All of the table is built. **Not built:**
 
 - **Channels on a board whose two sides differ**, or a set on one side alone. The record holds them, and the engine refuses: "This version cannot build channels on a board whose two sides differ yet."
-- **A channel out through a wing**, as on some of the boards in 13. It is refused in most places (8, "Tried by hand").
+- **What 8 lists as refused, and a shaper would expect:** some sets beside a bevelled notch, a channel out just behind a wing, and half an inch of depth on narrow tails.
 - The small outline on the spec sheet does not draw the channels. Its words name them.
 
 | File                                  | What it does                                                                                                                                                                                                         |

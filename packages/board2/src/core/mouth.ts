@@ -327,13 +327,17 @@ export function piecesOver(
   const curveOf = (points: Float64Array): ClampedCurve<3> =>
     makeCurve({ dim: 3, basis: rows.basis, points });
 
-  /** The rail at s above its mouth, from the ring's own edge on. */
+  /** The rail at s above its mouth. At the deck's edge it has the ring's own place and slope, for what lies there joins the ring. */
   const columnAt = (s: number, open: Open): ClampedCurve<3> => {
     const read = drawn(open);
     return curveOf(
       rows.through((v, low, out) => {
-        read(v, low, out);
-        if (v === 1) out.set(at(s, 1, false).subarray(0, 3));
+        if (v > 1) return read(v, low, out);
+        const d = at(s, 1, false);
+        for (let a = 0; a < 3; a++) {
+          out[a] = d[a]!;
+          out[3 + a] = open.left * d[6 + a]!;
+        }
       }),
     );
   };
