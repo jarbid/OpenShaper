@@ -37,6 +37,7 @@ it('takes the concave and the tail edge that were drawn into a BoardCAD file out
   expect(report.flagged).toEqual([]);
   expect(report.leftOut).toEqual([]);
   expect(report.points).toBeLessThan(36);
+  expect(board.deckLines).toHaveLength(3);
 });
 
 it('takes a line that was drawn between bottom and rail for a hard edge', () => {
@@ -102,6 +103,29 @@ it('opens a board whose drawn nose turns out again just before its end', () => {
   expect(end.y - nose!.out).toBeGreaterThan(0.02);
   expect(end.y - nose!.out).toBeLessThan(0.1);
   expect(tip!.out).toBe(0);
+});
+
+it('gives a deck that is raised over its middle one more line, and no other deck', () => {
+  const shortboard = GOLDENS[0]!.load();
+  const raised = shortboard.crossSections.map((section) => {
+    const { knots } = section.spline;
+    const wide = Math.max(...knots.map((k) => k.end.x));
+    if (wide < 3) return section;
+    const z = knots.at(-1)!.end.y;
+    const level = (y: number, up: number, near: number, far: number) =>
+      knot(
+        vec2(y * wide, z + up),
+        vec2(far * wide, z + up),
+        vec2(near * wide, z + up),
+        true,
+        false,
+      );
+    const beside = level(0.35, 0, 0.25, 0.5);
+    const middle = level(0, 0.9, -0.12, 0.12);
+    return crossSection(section.position, splineFromKnots([...knots.slice(0, -1), beside, middle]));
+  });
+  const { board } = made(readKernel({ ...shortboard, crossSections: raised }));
+  expect(board.deckLines.map((l) => l.share)).toEqual([0.25, 0.5, 0.75, 0.9]);
 });
 
 it('keeps the notch of a swallow tail, cut as square as it was', () => {

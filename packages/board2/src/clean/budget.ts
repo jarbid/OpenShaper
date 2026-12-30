@@ -387,6 +387,8 @@ export const CONVERSION = {
    */
   lines: [0.5, 0.75, 0.9],
   meets: [0.55, 0.8, 0.95],
+  /** Where one more line is, inside of these, on a deck that is off with them. It meets the old deck there. */
+  more: 0.25,
   /**
    * An outline that turns by more than `turn` at one point, radians, has a corner there. One without a radius of its own
    * gets the usual one, or less where that cuts more than `cut` off it, cm, but not under the `least` that can be built;
