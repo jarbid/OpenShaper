@@ -296,6 +296,12 @@ With n channels a side, each of k faces across (arc 1, wedge 2, flat floor 3), t
 
 The mesh for STL and for the screen is closed for the same reason: every shared edge is sampled once.
 
+Every face has a name in the STEP file: "Channel 1 floor left", "Channel 1 outer wall left", "Flat 1 left", "Outer strip left", "Centre strip", "Rail over channel 1 floor left" and so on, channel 1 being the one nearest to the stringer. Where a set ends before the tail, what is behind it is "Bottom behind the channels".
+
+The walls of a channel twist from its ends to its middle while hardly bending, so spacing by bend alone left a triangle of the STL file 0.12 mm off. Their rows go by the twist as well (`rowsForTwist` in `clean/places.ts`), and the file keeps its 0.05 mm.
+
+**Checked** on the six starting boards, each with four wedges, eight round grooves and six flat floors that run off the tail: OpenCascade finds one valid solid each time, with as many faces, edges and corners as were written, and has no gap to close. The STL file of these, and of sets that end before the tail, that are narrow, shallow or eight wedges, 42 in all, is one closed skin.
+
 ## 11. What a step of a drag costs
 
 Estimated from `core-design.md` 3.4 (A). Four wedges, one half worked out, the other mirrored.
