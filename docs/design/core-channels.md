@@ -226,7 +226,7 @@ What assumption 3 allows, from the rails measured at the six starting boards' ta
 - **Thin slivers.** Lines that come together at a pin make strips of a few millimetres. A channel has a least width at both ends.
 - **Knots.** Every mouth asks for its own stations, a deep arc for the most (12). The front of a set with a short fade asks for more.
 - **A fin over a lip.** A fin stands on what is under it: the floor of a channel, a flat, a wall, or the bottom in front of the set (`core/fins.ts`). Its box goes in from there, and the foam for it counts from there. A box across a lip or the foot of a wall has nothing flat to lie on, and gets a warning: "The side fins: their boxes lie across the edge of a channel." A fin whose base only crosses an edge gets none. The blade stands on the straight line between the two ends of its base, so over a deep channel the middle of its root can hang free or sink in.
-- **What is drawn for paper and for a cutter** (`clean/drawing.ts`) reads the board cut across and its outline. The cut now has corners at the lips, and the lips belong on the paper too.
+- **What is drawn for paper and for a cutter** (`clean/drawing.ts`). A cut across has a corner at each lip. On the outline each lip is a line, from where the set starts to where the lip ends at the board's edge: dashed on the paper templates, and on a layer `CHANNELS` in the DXF. A board without channels has the files it had, without that layer.
 
 ## 8. What is refused, and in which words
 

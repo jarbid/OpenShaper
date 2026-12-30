@@ -2,6 +2,7 @@
 import { writeFileSync } from 'node:fs';
 import { shapeNumbers } from '@openshaper/board2/clean';
 import { buildCurves } from '@openshaper/board2/core';
+import type { Contour } from '@openshaper/board2/core';
 import { box, halfSwallow, plank } from '../../../../packages/board2/src/core/test-support/boards';
 import { STARTERS } from '@openshaper/board2/starters';
 import { rockerRise } from '@openshaper/store/curves';
@@ -66,6 +67,32 @@ it('draws each fin’s base and box: both sides in the DXF on a layer of their o
   expect(sheetOf(built.value, fitted).fins.map((f) => f.side)).toEqual([1, -1, 0]);
   const paper = (j: ExportJob): string => made({ ...j, kind: 'pdf', onePage: true }).text;
   expect(paper(fitted).length).toBeGreaterThan(paper(plain).length);
+});
+
+it('draws the edges of the channels: on both sides in the DXF on a layer of their own, on the left half on paper', () => {
+  const plain = job('Shortboard', { kind: 'dxf' });
+  const set: Contour = {
+    ...{ kind: 'channels', each: 2, profile: 'wedge', wall: 0.2, land: 0.25 },
+    ...{ front: [0.05, 0.6], back: [0.05, 0.5], places: [0, 0, 0.2, 0.35] },
+    depth: [
+      [0, 0.5],
+      [1, 0.5],
+    ],
+  };
+  const contours = [...plain.board.contours!, set];
+  const cut = { ...plain, board: { ...plain.board, contours } };
+  const found = polylines(made(cut).text).filter((p) => p.layer === 'CHANNELS');
+  expect(found).toHaveLength(8);
+  for (let i = 0; i < 8; i += 2)
+    expect(found[i + 1]!.points).toEqual(found[i]!.points.map(([x, y]) => [x, -y]));
+  // they begin where the set does
+  for (const { points } of found)
+    expect(points[1]![0]).toBeCloseTo(10 * 0.35 * cut.board.length, 3);
+  expect(made(plain).text).not.toContain('CHANNELS');
+
+  const paper = (j: ExportJob): string => made({ ...j, kind: 'pdf' }).text;
+  expect(paper(cut)).toContain('Edges of the channels');
+  expect(paper(plain)).not.toContain('Edges of the channels');
 });
 
 const names = STARTERS.map((s) => s.name);
