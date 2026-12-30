@@ -58,7 +58,7 @@ function LineCard({
   const board = useStore(store, (s) => s.board);
   const lines = moreEdges(board);
   const line = lines[i]!;
-  const name = `${lineName(lines, i)}${line.side ? `, ${line.side} side` : ''}`;
+  const name = lineName(lines, i);
   const { setMoreEdgeHard, moveMoreEdge, removeMoreEdge, roundEnd: round } = store.getState();
   const [start, full, fade, end] = line.places;
   const is: Readonly<Record<PlacesEnd, boolean>> = { tail: full === 0, nose: fade === 1 };

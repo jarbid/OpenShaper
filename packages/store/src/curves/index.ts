@@ -53,6 +53,7 @@ export {
   chooseWings,
   readWingChoice,
   readWings,
+  removeWing,
   setWing,
   setWings,
   usualWings,

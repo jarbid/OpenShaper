@@ -11,6 +11,7 @@ import {
   readTail,
   readWingChoice,
   readWings,
+  removeWing,
   setLength,
   setTail,
   setWing,
@@ -120,6 +121,12 @@ describe('a pair more', () => {
     expect(buildCurves(three).ok).toBe(true);
     expectSame(withoutWings(three), board);
     expect(readWingChoice(three, reader).id).toBeNull();
+  });
+
+  it('comes off again, the others as they were', () => {
+    const two = chooseWings(board, 'two', reader);
+    expectSame(removeWing(addWing(two, reader), reader), two);
+    expect(removeWing(board, reader)).toBe(board);
   });
 
   it('is the usual one on a board that has none, and stops where there is no room', () => {
