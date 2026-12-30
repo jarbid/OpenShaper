@@ -69,6 +69,17 @@ export function channelLines(
     );
 }
 
+/** The edges on both sides of a board, each side's from its own board, the left one first. */
+export const channelEdges = (
+  halves: readonly [CurvesBoard, CurvesBoard],
+  set: ChannelSet,
+): ReturnType<typeof channelLines> =>
+  ([1, -1] as const).flatMap((side) =>
+    channelLines(halves[side === 1 ? 0 : 1], set).filter(
+      (line) => Math.sign(line.at(-1)![1]) === side,
+    ),
+  );
+
 export function ContourBands({
   board,
   halves,
@@ -127,20 +138,14 @@ export function ContourBands({
           ))}
         </linearGradient>
         {c.kind === 'channels' &&
-          ([1, -1] as const)
-            .flatMap((side) =>
-              channelLines(halves[side === 1 ? 0 : 1], c).filter(
-                (line) => Math.sign(line.at(-1)![1]) === side,
-              ),
-            )
-            .map((line, k) => (
-              <path
-                key={k}
-                d={`M${line.map(([x, out]) => paper.at(x, out).join(' ')).join('L')}`}
-                stroke={`url(#${id}-${i})`}
-                strokeWidth={i === chosen ? 1.5 : 1}
-              />
-            ))}
+          channelEdges(halves, c).map((line, k) => (
+            <path
+              key={k}
+              d={`M${line.map(([x, out]) => paper.at(x, out).join(' ')).join('L')}`}
+              stroke={`url(#${id}-${i})`}
+              strokeWidth={i === chosen ? 1.5 : 1}
+            />
+          ))}
         {bandsOf(c)
           .filter(([a, b]) => only * (a + b) >= 0)
           .map(([a, b]) => (

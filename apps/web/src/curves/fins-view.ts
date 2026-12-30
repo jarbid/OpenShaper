@@ -10,9 +10,12 @@ import {
   type ScreenPoint,
   type Viewport,
 } from '@openshaper/render2d/viewport';
+import { contoursIn } from '@openshaper/store/curves';
 import { fmtLen, type LengthUnit } from '../lengths';
 import type { BoardPoint, FinPoint } from './board-points';
+import { channelEdges } from './ContourBands';
 import { outlineOf, planFins } from './engine';
+import { halfOf } from './half';
 import { drawNote, drawPaper, INK, trace } from './paper';
 
 export function finsBounds(board: CurvesBoard): Bounds {
@@ -83,6 +86,23 @@ export function drawFinsView(ctx: CanvasRenderingContext2D, s: FinsScene): void 
   ctx.lineWidth = 2;
   ctx.strokeStyle = INK.second;
   ctx.stroke();
+
+  // the channels' edges under the fins, so that it is seen where a box is clear of them
+  ctx.save();
+  ctx.clip();
+  ctx.beginPath();
+  const halves = [halfOf(board, 'left'), halfOf(board, 'right')] as const;
+  for (const set of contoursIn(board))
+    if (set.kind === 'channels')
+      for (const edge of channelEdges(halves, set))
+        trace(
+          ctx,
+          edge.map((p) => onScreen(vp, p)),
+        );
+  ctx.lineWidth = 1;
+  ctx.strokeStyle = INK.base;
+  ctx.stroke();
+  ctx.restore();
 
   const i = chosen?.curve === 'fin' ? chosen.i : null;
   let note: { readonly text: string; readonly at: ScreenPoint } | null = null;
