@@ -55,3 +55,14 @@ export function ruler(
   }
   p.text(x, y - 0.45, words);
 }
+
+/**
+ * A cut across with both its halves, `[y, z, …]` y outward, as one line seen from the tail: up the left one, which lies
+ * to the left, and back down the right. Where only one side reaches the place, that side's line is all of it.
+ */
+export function whole(left: readonly number[], right: readonly number[]): number[] {
+  const out = left.map((v, i) => (i % 2 ? v : -v));
+  for (let i = right.length - 2; i >= 0; i -= 2) out.push(right[i]!, right[i + 1]!);
+  if (left.length && right.length) out.push(out[0]!, out[1]!);
+  return out;
+}

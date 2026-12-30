@@ -18,6 +18,8 @@ export interface SheetSpec {
   /** Who shaped it, for whom and when, as far as that is said; and a note. */
   readonly said: readonly string[];
   readonly outline: readonly number[];
+  /** The right side's, where it differs. */
+  readonly right?: readonly number[];
   readonly deck: readonly number[];
   readonly bottom: readonly number[];
   readonly fins: SheetBoard['fins'];
