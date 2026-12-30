@@ -446,13 +446,13 @@ describe('handles that overlap in x (the curve is a function of x, the control p
   });
 });
 
-describe('what real Shape3D boards need (a diamond-twin nose, a line at the tip)', () => {
+describe('what real Shape3D boards need (a nose turned out by a hair, a line at the tip)', () => {
   const base = GOLDENS[0]!.load();
 
   it('keeps an outline whose last handle is under the stringer while the curve is not: the segment is split, nothing moves', () => {
     const last = base.outline.knots.length - 2; // the nose knot; the golden ends with a point at the stringer after it
     const k = base.outline.knots[last]!;
-    // like the diamond twin's nose: the last knot (0.68 wide) has a handle at y = -1.1, and the knot
+    // like a real diamond tail's nose: the last knot (0.68 wide) has a handle at y = -1.1, and the knot
     // before it reaches out level at its own half-width, so the curve itself stays above the stringer
     const prev = base.outline.knots[last - 1]!;
     const nose = splineFromKnots(

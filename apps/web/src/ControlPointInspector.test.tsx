@@ -910,3 +910,59 @@ describe('<SelectedPointEditor /> keyboard modes: Shift, hold R, hold T', () => 
     expect(labels(store)).toEqual(['Rotate handle', 'Set handle length']);
   });
 });
+
+describe('<ControlPointInspector /> curvature readout', () => {
+  // Tangent-continuous at (30, 10); the leaving handle's length sets the step there:
+  // 10 matches both sides (G2), 20 steps the curvature by 75% (see the kernel's
+  // curvatureSteps tests for the closed form).
+  const withOutline = (nextLen: number, nextAngleDeg = 0): BezierBoard => {
+    const a = (nextAngleDeg * Math.PI) / 180;
+    const base = makeBoard();
+    const outline = splineFromKnots([
+      knot(vec2(0, 0), vec2(0, 0), vec2(10, 0)),
+      knot(
+        vec2(30, 10),
+        vec2(20, 10),
+        vec2(30 + nextLen * Math.cos(a), 10 + nextLen * Math.sin(a)),
+      ),
+      knot(vec2(60, 0), vec2(50, 0), vec2(60, 0)),
+    ]);
+    return { ...base, outline };
+  };
+  const show = (b: BezierBoard, index = 1) => {
+    const store = createBoardStore();
+    act(() => {
+      store.getState().load(b);
+      store.getState().select({ target: { kind: 'outline' }, index });
+    });
+    render(<ControlPointInspector store={store} units={DEFAULT_LENGTH_UNIT} />);
+  };
+
+  it('shows the bend radius either side and flags a curvature step in amber', () => {
+    show(withOutline(20));
+    const readout = screen.getByLabelText('Curvature at this point');
+    expect(readout.textContent).toMatch(/Bend radius/);
+    expect(readout.textContent).toMatch(/←.*·.*→/);
+    const step = screen.getByText('Curvature step 75%');
+    expect(step.getAttribute('style')).toMatch(/color/);
+  });
+
+  it('reads a matched point as G2', () => {
+    show(withOutline(10));
+    expect(screen.getByText('Matched (G2)')).toBeTruthy();
+    expect(screen.queryByText(/Curvature step/)).toBeNull();
+  });
+
+  it('shows no step at a real corner', () => {
+    show(withOutline(20, -15));
+    expect(screen.getByText('Corner')).toBeTruthy();
+    expect(screen.queryByText(/Curvature step/)).toBeNull();
+  });
+
+  it('shows one radius at an end point', () => {
+    show(withOutline(20), 2);
+    const readout = screen.getByLabelText('Curvature at this point');
+    expect(readout.textContent).not.toMatch(/←/);
+    expect(readout.textContent).not.toMatch(/step|G2|Corner/);
+  });
+});

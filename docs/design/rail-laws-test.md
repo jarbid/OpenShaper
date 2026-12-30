@@ -24,7 +24,7 @@ and 0.34 mm.**
 
 Three qualifications, none fatal, all to be designed for rather than discovered later:
 
-- **One board in fourteen will not take a law.** The Diamond Twin's best five-control-point
+- **One board in fourteen will not take a law.** Board D's best five-control-point
   law leaves a worst station of **0.65 mm — over the tolerance** — with every station
   blendable and no excuse available. It is also the board with the worst per-station fit
   (0.40 mm): its rail changes along its length faster than five control points follow. More
@@ -122,7 +122,7 @@ of the prototype that ran in the package suite. It went with the prototype and i
 - The nearest-point search marched from the previous sample's answer, which is the natural
   thing to do when two ordered arcs nearly coincide. It is wrong on a section with a hard
   rail edge: the distance along the curve has several local minima there and a hill climb
-  stops at the first. On one dense station of the diamond twin it read **15.40 mm** where the
+  stops at the first. On one dense station of Board D it read **15.40 mm** where the
   true distance is **0.23 mm**.
 - The conic was sampled evenly in its rational parameter. A conic's speed varies by about the
   square of its weight, so at ρ = 0.95 the chords differ hundreds-fold end to end and the
@@ -148,36 +148,36 @@ section gives.
 
 The designers' own data. 64 of the 65 usable stations fit; the one exception is noted below.
 
-| board                               | n   | max mm | RMS mm | ≤0.5 mm | blend span mm (bottom / deck) | ρ (bottom / deck) |
-| ----------------------------------- | --- | ------ | ------ | ------- | ----------------------------- | ----------------- |
-| 5.10 × 19.8 × 2.6 MLC               | 4   | 0.04   | 0.01   | 100%    | 10.6 / 28.5                   | 0.45 / 0.51       |
-| 5.8 × 20 × 2.6 Trusther White Tiger | 3   | 0.03   | 0.01   | 100%    | 10.0 / 21.2                   | 0.78 / 0.52       |
-| 6.0 × 22 × 2.75 Master Trusther 3   | 5   | 0.11   | 0.02   | 100%    | 11.8 / 29.4                   | 0.53 / 0.50       |
-| 6.11 × 21.3 × 2.8 Diamond Twin      | 3   | 0.15   | 0.05   | 100%    | 11.6 / 21.0                   | 0.33 / 0.53       |
-| Go fish                             | 6   | 0.20   | 0.04   | 100%    | 15.1 / 31.6                   | 0.53 / 0.54       |
-| gremilin56                          | 4   | 0.23   | 0.05   | 100%    | 12.1 / 28.2                   | 0.56 / 0.52       |
-| hyptocrypto                         | 3   | 0.22   | 0.06   | 100%    | 15.9 / 32.6                   | 0.46 / 0.52       |
-| long classico 9'6"                  | 5   | 0.08   | 0.02   | 100%    | 12.3 / 19.8                   | 0.49 / 0.50       |
-| shortboard (golden)                 | 4   | 0.02   | 0.01   | 100%    | 12.6 / 17.3                   | 0.46 / 0.52       |
-| funboard (golden)                   | 5   | 0.12   | 0.02   | 100%    | 11.2 / 17.9                   | 0.58 / 0.53       |
-| longboard (golden)                  | 5   | 0.13   | 0.02   | 100%    | 10.9 / 18.7                   | 0.61 / 0.52       |
-| swallow                             | 6   | 0.10   | 0.04   | 100%    | 15.0 / 20.8                   | 0.54 / 0.52       |
-| fish                                | 6   | 0.11   | 0.04   | 100%    | 14.5 / 19.8                   | 0.54 / 0.52       |
-| asymmetric                          | 5   | 0.10   | 0.04   | 100%    | 13.0 / 18.5                   | 0.55 / 0.53       |
+| board               | n   | max mm | RMS mm | ≤0.5 mm | blend span mm (bottom / deck) | ρ (bottom / deck) |
+| ------------------- | --- | ------ | ------ | ------- | ----------------------------- | ----------------- |
+| Board A             | 4   | 0.04   | 0.01   | 100%    | 10.6 / 28.5                   | 0.45 / 0.51       |
+| Board B             | 3   | 0.03   | 0.01   | 100%    | 10.0 / 21.2                   | 0.78 / 0.52       |
+| Board C             | 5   | 0.11   | 0.02   | 100%    | 11.8 / 29.4                   | 0.53 / 0.50       |
+| Board D             | 3   | 0.15   | 0.05   | 100%    | 11.6 / 21.0                   | 0.33 / 0.53       |
+| Board E             | 6   | 0.20   | 0.04   | 100%    | 15.1 / 31.6                   | 0.53 / 0.54       |
+| Board F             | 4   | 0.23   | 0.05   | 100%    | 12.1 / 28.2                   | 0.56 / 0.52       |
+| Board G             | 3   | 0.22   | 0.06   | 100%    | 15.9 / 32.6                   | 0.46 / 0.52       |
+| Board H             | 5   | 0.08   | 0.02   | 100%    | 12.3 / 19.8                   | 0.49 / 0.50       |
+| shortboard (golden) | 4   | 0.02   | 0.01   | 100%    | 12.6 / 17.3                   | 0.46 / 0.52       |
+| funboard (golden)   | 5   | 0.12   | 0.02   | 100%    | 11.2 / 17.9                   | 0.58 / 0.53       |
+| longboard (golden)  | 5   | 0.13   | 0.02   | 100%    | 10.9 / 18.7                   | 0.61 / 0.52       |
+| swallow             | 6   | 0.10   | 0.04   | 100%    | 15.0 / 20.8                   | 0.54 / 0.52       |
+| fish                | 6   | 0.11   | 0.04   | 100%    | 14.5 / 19.8                   | 0.54 / 0.52       |
+| asymmetric          | 5   | 0.10   | 0.04   | 100%    | 13.0 / 18.5                   | 0.55 / 0.53       |
 
 **Overall, n = 64: median 0.02 mm, p90 0.11 mm, max 0.23 mm. Every station within 0.5 mm;
 every station within a quarter of it.**
 
 The worst stations are worth naming because they have one thing in common.
 
-| board             | x cm | x/L  | max mm | half   | turn° | ρ     | span mm | W cm | T cm |
-| ----------------- | ---- | ---- | ------ | ------ | ----- | ----- | ------- | ---- | ---- |
-| gremilin56        | 29.0 | 0.18 | 0.23   | bottom | 70.0  | 0.286 | 12.0    | 19.9 | 4.41 |
-| hyptocrypto       | 32.1 | 0.18 | 0.22   | bottom | 70.0  | 0.393 | 13.4    | 20.1 | 5.29 |
-| Go fish           | 29.3 | 0.17 | 0.20   | bottom | 70.0  | 0.340 | 13.6    | 20.4 | 5.53 |
-| 6.11 Diamond Twin | 0.5  | 0.00 | 0.15   | deck   | 70.0  | 0.510 | 11.5    | 3.5  | 2.09 |
-| longboard         | 1.0  | 0.00 | 0.13   | deck   | 70.0  | 0.649 | 11.8    | 6.4  | 1.59 |
-| funboard          | 1.0  | 0.00 | 0.12   | deck   | 70.0  | 0.697 | 8.9     | 3.9  | 1.37 |
+| board     | x cm | x/L  | max mm | half   | turn° | ρ     | span mm | W cm | T cm |
+| --------- | ---- | ---- | ------ | ------ | ----- | ----- | ------- | ---- | ---- |
+| Board F   | 29.0 | 0.18 | 0.23   | bottom | 70.0  | 0.286 | 12.0    | 19.9 | 4.41 |
+| Board G   | 32.1 | 0.18 | 0.22   | bottom | 70.0  | 0.393 | 13.4    | 20.1 | 5.29 |
+| Board E   | 29.3 | 0.17 | 0.20   | bottom | 70.0  | 0.340 | 13.6    | 20.4 | 5.53 |
+| Board D   | 0.5  | 0.00 | 0.15   | deck   | 70.0  | 0.510 | 11.5    | 3.5  | 2.09 |
+| longboard | 1.0  | 0.00 | 0.13   | deck   | 70.0  | 0.649 | 11.8    | 6.4  | 1.59 |
+| funboard  | 1.0  | 0.00 | 0.12   | deck   | 70.0  | 0.697 | 8.9     | 3.9  | 1.37 |
 
 Two families. The top three are the **bottom tuck at x/L ≈ 0.18**, a fifth of the way up
 from the tail, where the rail is going hard and the tuck is both tight and low-ρ (0.29–0.39,
@@ -187,7 +187,7 @@ a flat ellipse). The rest are the **last station before the tip**, where the boa
 Every one of these sits at turn = 70.0°, the floor. That is the fit telling us something,
 and the pinned ladder below says what.
 
-**The one station with no blend** is the 5.10 MLC at x = 8.4 cm (x/L = 0.05), and it fails on
+**The one station with no blend** is Board A at x = 8.4 cm (x/L = 0.05), and it fails on
 the **bottom**. The board is 24 mm thick and 103 mm wide there, and the apex sits 2.2 mm off
 the bottom — 9% of the thickness. The whole bottom half is 2 mm tall, so the tangent point at
 70° of turn is 0.02 mm from the apex, and over that distance the near-horizontal panel tangent
@@ -202,25 +202,25 @@ The as-built section at 41 stations per board — 574 asked for, **551 fitted, m
 median 0.04 mm, every one within 0.5 mm**. Freeing the tangent point buys the free fit a
 larger blend than the stored stations chose (bottom 14–20 mm, deck 22–50 mm).
 
-| board                         | n   | no blend | max mm   | RMS mm | ≤0.5 mm | ρ (bottom / deck) |
-| ----------------------------- | --- | -------- | -------- | ------ | ------- | ----------------- |
-| 5.10 × 19.8 MLC               | 39  | 2        | 0.15     | 0.03   | 100%    | 0.43 / 0.52       |
-| 5.8 × 20 Trusther White Tiger | 23  | **18**   | 0.10     | 0.02   | 100%    | 0.33 / 0.51       |
-| 6.0 × 22 Master Trusther 3    | 41  | –        | 0.12     | 0.03   | 100%    | 0.40 / 0.49       |
-| 6.11 × 21.3 Diamond Twin      | 41  | –        | **0.40** | 0.11   | 100%    | 0.29 / 0.51       |
-| Go fish                       | 38  | 3        | 0.18     | 0.03   | 100%    | 0.38 / 0.53       |
-| gremilin56                    | 41  | –        | 0.11     | 0.02   | 100%    | 0.39 / 0.52       |
-| hyptocrypto                   | 41  | –        | 0.17     | 0.03   | 100%    | 0.46 / 0.52       |
-| long classico 9'6"            | 41  | –        | 0.11     | 0.02   | 100%    | 0.47 / 0.50       |
-| shortboard                    | 41  | –        | 0.09     | 0.02   | 100%    | 0.49 / 0.52       |
-| funboard                      | 41  | –        | 0.15     | 0.02   | 100%    | 0.50 / 0.50       |
-| longboard                     | 41  | –        | 0.13     | 0.02   | 100%    | 0.55 / 0.50       |
-| swallow                       | 41  | –        | 0.16     | 0.06   | 100%    | 0.56 / 0.53       |
-| fish                          | 41  | –        | 0.11     | 0.05   | 100%    | 0.55 / 0.53       |
-| asymmetric                    | 41  | –        | 0.10     | 0.05   | 100%    | 0.56 / 0.53       |
+| board      | n   | no blend | max mm   | RMS mm | ≤0.5 mm | ρ (bottom / deck) |
+| ---------- | --- | -------- | -------- | ------ | ------- | ----------------- |
+| Board A    | 39  | 2        | 0.15     | 0.03   | 100%    | 0.43 / 0.52       |
+| Board B    | 23  | **18**   | 0.10     | 0.02   | 100%    | 0.33 / 0.51       |
+| Board C    | 41  | –        | 0.12     | 0.03   | 100%    | 0.40 / 0.49       |
+| Board D    | 41  | –        | **0.40** | 0.11   | 100%    | 0.29 / 0.51       |
+| Board E    | 38  | 3        | 0.18     | 0.03   | 100%    | 0.38 / 0.53       |
+| Board F    | 41  | –        | 0.11     | 0.02   | 100%    | 0.39 / 0.52       |
+| Board G    | 41  | –        | 0.17     | 0.03   | 100%    | 0.46 / 0.52       |
+| Board H    | 41  | –        | 0.11     | 0.02   | 100%    | 0.47 / 0.50       |
+| shortboard | 41  | –        | 0.09     | 0.02   | 100%    | 0.49 / 0.52       |
+| funboard   | 41  | –        | 0.15     | 0.02   | 100%    | 0.50 / 0.50       |
+| longboard  | 41  | –        | 0.13     | 0.02   | 100%    | 0.55 / 0.50       |
+| swallow    | 41  | –        | 0.16     | 0.06   | 100%    | 0.56 / 0.53       |
+| fish       | 41  | –        | 0.11     | 0.05   | 100%    | 0.55 / 0.53       |
+| asymmetric | 41  | –        | 0.10     | 0.05   | 100%    | 0.56 / 0.53       |
 
 The 23 stations with no blend are the model's real gap, and they are not spread evenly: 18
-of them are one board, the 5.8 Trusther, over x = 19 to 55 cm (x/L 0.11 to 0.32). They are
+of them are one board, Board B, over x = 19 to 55 cm (x/L 0.11 to 0.32). They are
 the same geometry as the stored station above — a thin section whose apex sits near the
 bottom, so the bottom half is a couple of millimetres tall and the two end tangents diverge
 across it. **4% of the dense set is outside the model, not badly fitted by it.**
@@ -258,12 +258,12 @@ with `cases.measure.test.ts` and the drawing script. Each shows the whole half-s
 true aspect, the rail region enlarged, and the deviation along the blend — the deviation
 panel spans exactly the blend, tangent point to tangent point, and nothing beyond it.
 
-| file                     | station                  | what it shows                                                                                                |
-| ------------------------ | ------------------------ | ------------------------------------------------------------------------------------------------------------ |
-| `rail-fit-good.png`      | shortboard, x/L = 0.49   | the ordinary case: **0.02 mm**, the residual a flat line across the whole blend                              |
-| `rail-fit-worst.png`     | gremilin56, x/L = 0.18   | the worst stored station: **0.23 mm**, a single smooth lobe on the bottom side — a shape mismatch, not noise |
-| `rail-fit-tail.png`      | Diamond Twin, x/L = 0.18 | where rails go hard: **0.23 mm**, the tuck at ρ = 0.240 and a turn of 88°                                    |
-| `rail-fit-one-conic.png` | Go fish, x/L = 0.17      | the conic pair at **0.20 mm** against a single conic at **2.84 mm**, visibly bowed off the rail              |
+| file                     | station                | what it shows                                                                                                |
+| ------------------------ | ---------------------- | ------------------------------------------------------------------------------------------------------------ |
+| `rail-fit-good.png`      | shortboard, x/L = 0.49 | the ordinary case: **0.02 mm**, the residual a flat line across the whole blend                              |
+| `rail-fit-worst.png`     | Board F, x/L = 0.18    | the worst stored station: **0.23 mm**, a single smooth lobe on the bottom side — a shape mismatch, not noise |
+| `rail-fit-tail.png`      | Board D, x/L = 0.18    | where rails go hard: **0.23 mm**, the tuck at ρ = 0.240 and a turn of 88°                                    |
+| `rail-fit-one-conic.png` | Board E, x/L = 0.17    | the conic pair at **0.20 mm** against a single conic at **2.84 mm**, visibly bowed off the rail              |
 
 All four were regenerated after the arc-length sampling fix, so the set is one vintage. The
 header figure of each is the two-sided deviation the tables report; the panel's "worst here"
@@ -290,7 +290,7 @@ The text plots make it plain. Each row is one parameter across 41 stations, tail
 left, darker meaning larger:
 
 ```
-gremilin56
+Board F
   rhoB    0.050 .. 0.520  |.     .:-==+*%%%%%@@@@@@@@@@@@@@@@@@@@@@@|  rough 0.016
   rhoD    0.502 .. 0.562  |--*@+=-:::-----=======+----::...         |  rough 0.052
   turnB  70.000 .. 88.000 |@@@@@@    @@@ **++++==#                  |  rough 0.243
@@ -343,22 +343,22 @@ question an engine would actually solve. This is the **worst station on each boa
 distribution over stations, so it is not comparable with the table above row for row; the
 right comparison is board against board, and it wins every one.
 
-| board                         | n   | per-station free fit | k = 3      | k = 4      | k = 5      | law through parameters, k = 5 |
-| ----------------------------- | --- | -------------------- | ---------- | ---------- | ---------- | ----------------------------- |
-| 5.10 × 19.8 MLC               | 39  | 0.15                 | 0.28 + 1 ✗ | 0.26 + 1 ✗ | 0.24 + 1 ✗ | no law found                  |
-| 5.8 × 20 Trusther White Tiger | 23  | 0.10                 | 0.20 + 1 ✗ | 0.10 + 1 ✗ | 0.10 + 1 ✗ | no law found                  |
-| 6.0 × 22 Master Trusther 3    | 41  | 0.12                 | 0.34       | 0.28       | **0.26**   | 0.51                          |
-| 6.11 × 21.3 Diamond Twin      | 41  | 0.40                 | 0.89       | 1.12       | **0.65**   | no law found                  |
-| Go fish                       | 38  | 0.18                 | 0.25       | 0.24       | **0.24**   | 0.43                          |
-| gremilin56                    | 41  | 0.11                 | 0.29       | 0.29       | 0.34       | 0.39                          |
-| hyptocrypto                   | 41  | 0.17                 | 0.31       | 0.30       | **0.30**   | 0.60                          |
-| long classico 9'6"            | 41  | 0.11                 | 0.22       | 0.33       | **0.21**   | 0.35                          |
-| shortboard                    | 41  | 0.09                 | 0.23       | 0.32       | **0.20**   | 0.27                          |
-| funboard                      | 41  | 0.15                 | 0.41       | 0.35       | **0.31**   | 0.89                          |
-| longboard                     | 41  | 0.13                 | 0.33       | 0.28       | 0.32       | 0.37                          |
-| swallow                       | 41  | 0.16                 | 0.16       | 0.16       | **0.12**   | 0.20                          |
-| fish                          | 41  | 0.11                 | 0.14       | 0.14       | **0.12**   | 0.20                          |
-| asymmetric                    | 41  | 0.10                 | 0.15       | 0.15       | **0.12**   | 0.19                          |
+| board      | n   | per-station free fit | k = 3      | k = 4      | k = 5      | law through parameters, k = 5 |
+| ---------- | --- | -------------------- | ---------- | ---------- | ---------- | ----------------------------- |
+| Board A    | 39  | 0.15                 | 0.28 + 1 ✗ | 0.26 + 1 ✗ | 0.24 + 1 ✗ | no law found                  |
+| Board B    | 23  | 0.10                 | 0.20 + 1 ✗ | 0.10 + 1 ✗ | 0.10 + 1 ✗ | no law found                  |
+| Board C    | 41  | 0.12                 | 0.34       | 0.28       | **0.26**   | 0.51                          |
+| Board D    | 41  | 0.40                 | 0.89       | 1.12       | **0.65**   | no law found                  |
+| Board E    | 38  | 0.18                 | 0.25       | 0.24       | **0.24**   | 0.43                          |
+| Board F    | 41  | 0.11                 | 0.29       | 0.29       | 0.34       | 0.39                          |
+| Board G    | 41  | 0.17                 | 0.31       | 0.30       | **0.30**   | 0.60                          |
+| Board H    | 41  | 0.11                 | 0.22       | 0.33       | **0.21**   | 0.35                          |
+| shortboard | 41  | 0.09                 | 0.23       | 0.32       | **0.20**   | 0.27                          |
+| funboard   | 41  | 0.15                 | 0.41       | 0.35       | **0.31**   | 0.89                          |
+| longboard  | 41  | 0.13                 | 0.33       | 0.28       | 0.32       | 0.37                          |
+| swallow    | 41  | 0.16                 | 0.16       | 0.16       | **0.12**   | 0.20                          |
+| fish       | 41  | 0.11                 | 0.14       | 0.14       | **0.12**   | 0.20                          |
+| asymmetric | 41  | 0.10                 | 0.15       | 0.15       | **0.12**   | 0.19                          |
 
 All in mm. "✗" is a station where the law's own values ask for a blend that does not exist;
 the mm figure beside it is the worst of the rest. The search is coordinate descent from two
@@ -368,24 +368,24 @@ that order could do — the conservative direction.
 **Of the fourteen boards, twelve have a k = 5 law whose worst station is between 0.12 and
 0.34 mm**, against a per-station free fit of 0.09 to 0.18 mm. Solving for the law directly
 rather than through the parameters roughly halves its cost — funboard 0.89 → 0.31,
-hyptocrypto 0.60 → 0.30, Master Trusther 0.51 → 0.26 — and recovers three boards the
+Board G 0.60 → 0.30, Board C 0.51 → 0.26 — and recovers three boards the
 pessimistic fit could not fit a law to at all. That is the measure of how much of the
 per-station scatter was slack: a law aimed at the sections sails through noise the
 parameters were full of.
 
 Two boards do not come clean, and both deserve naming rather than averaging away:
 
-- **The Diamond Twin is the one genuine law failure: 0.65 mm at k = 5, over the 0.5 mm
+- **Board D is the one genuine law failure: 0.65 mm at k = 5, over the 0.5 mm
   tolerance**, with every station blendable and no excuse available. It is also the board
   with the worst per-station fit (0.40 mm), so the law is not the whole story there; it is a
   board whose rail changes faster along its length than five control points can follow.
-- **The 5.10 MLC and the 5.8 Trusther each keep one station no law value can blend.** These
+- **Board A and Board B each keep one station no law value can blend.** These
   are the thin-wedge sections of the previous section, the ones outside the model altogether.
   The law is not at fault and a fallback would carry them.
 
 On the stored stations alone, where the law has nearly as many degrees of freedom as there
 are data points, the law is essentially free on half the boards and costs up to 1.08 mm on
-`gremilin56` at k = 3 — which is the three-point-law artefact, not a result. It is recorded
+`Board F` at k = 3 — which is the three-point-law artefact, not a result. It is recorded
 for completeness and should not be read as the law's cost.
 
 ## The two open questions
@@ -410,7 +410,7 @@ curve puts it, and on these boards that is up to 7.7 mm from where the board's o
 the widest point is. The outline is the one curve in a board a shaper measures with a tape.
 A rail model that moves it is not a rail model.
 
-The picture is `rail-fit-one-conic.png` (listed above): on Go fish at x/L = 0.17 the single conic
+The picture is `rail-fit-one-conic.png` (listed above): on Board E at x/L = 0.17 the single conic
 bows **2.84 mm** outboard of the rail while the conic pair sits on it to 0.20 mm.
 
 ### Does a fifth parameter earn its place?
@@ -521,7 +521,7 @@ parabola, which is what a hard tail rail is.
   panel, not a measurement. The pinned ladder shows what the choice costs, but no board's
   actual panel geometry was examined to confirm the number.
 - **Laws of more than five control points.** The ladder stops at k = 5, so the one board that
-  exceeds the tolerance under a law (the Diamond Twin, 0.65 mm) was never offered a richer
+  exceeds the tolerance under a law (Board D, 0.65 mm) was never offered a richer
   one. Whether six or eight control points would bring it inside 0.5 mm, and what that would
   cost the other thirteen, is unmeasured — as is whether an extra station would do it instead.
 - **How good the best law really is.** The law coefficients are found by coordinate descent
@@ -560,7 +560,7 @@ pair cannot describe are exactly the ones where the panel has to take over.
 Before building, three measurements this study did not make are worth a day each: whether a
 surface swept from these laws is smooth **along** the board (everything here is per-station);
 what the residual does to volume; and whether a richer law — six or eight control points, or
-one more station — brings the Diamond Twin inside the tolerance. That last one decides
+one more station — brings Board D inside the tolerance. That last one decides
 whether the law order is a fixed property of the format or something the document carries
 per board, which is a format decision and therefore cheaper to settle before the first file
 is written than after.

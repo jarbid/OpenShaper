@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 /** An outline of Bezier curves as smooth pieces, each closely spaced points of the curves themselves. */
 import { chainEval, compileChain } from '../chain';
-import { CONVERSION } from '../clean/budget';
+import { CONVERSION, CURVES_LIMITS } from '../clean/budget';
 import type { Chain, ChainKnot } from '../types';
 import type { XY } from './old-board';
 
@@ -45,18 +45,32 @@ export function onceEach({ knots }: Chain): Chain {
   return { knots: once };
 }
 
-/** Its pieces between those corners. */
+/** Whether a piece has no room for two points: its ends are nearer than the engine lets them be. */
+const isTooShort = (piece: readonly XY[]): boolean => {
+  const [dx, dy] = setsOut([piece[0]!, piece.at(-1)!]);
+  return Math.hypot(dx, dy) < CURVES_LIMITS.spacing;
+};
+
+/** Its pieces between those corners. One that is too short is left out, and the one beside it goes on over it. */
 export function piecesOf(chain: Chain): XY[][] {
   const c = compileChain(chain);
   const cuts = [0, ...cornersOf(chain), c.segments];
   const d = new Float64Array(2);
-  return cuts.slice(1).map((to, k) => {
+  const pieces = cuts.slice(1).map((to, k) => {
     const n = PER_CURVE * (to - cuts[k]!);
     return Array.from({ length: n + 1 }, (_, i): XY => {
       chainEval(c, cuts[k]! + (i / n) * (to - cuts[k]!), 0, d, 0);
       return [d[0]!, d[1]!];
     });
   });
+  return pieces.reduce<XY[][]>((kept, piece) => {
+    const before = kept.at(-1);
+    if (!before || !(isTooShort(before) || isTooShort(piece))) return [...kept, piece];
+    const over = isTooShort(piece)
+      ? [...before.slice(0, -1), piece.at(-1)!]
+      : [before[0]!, ...piece.slice(1)];
+    return [...kept.slice(0, -1), over];
+  }, []);
 }
 
 /** The way a piece sets out from its start, and the way it comes in at its end. */
@@ -64,17 +78,33 @@ export const setsOut = ([a, b]: readonly XY[]): XY => [b![0] - a![0], b![1] - a!
 export const comesIn = (piece: readonly XY[]): XY => setsOut(piece.slice(-2));
 
 /**
- * A piece whose end may be beside the stringer, run on to it: straight across, which is a piece of its own where it turns a
- * corner. Where there is no room for one, its end comes in to the stringer instead.
+ * A piece whose end turns out from the stringer again, by less than the engine lets two points be apart: without that bit, its
+ * last centimetre moved along to end as far along as it did.
  */
-export function toStringer(piece: readonly XY[]): (readonly XY[])[] {
+function withoutCurl(piece: readonly XY[]): readonly XY[] {
+  let i = piece.length - 1;
+  while (i > 1 && piece[i - 1]![1] < piece[i]![1]) i--;
+  const [along, out] = setsOut([piece[i]!, piece.at(-1)!]);
+  if (out === 0 || out >= CURVES_LIMITS.spacing || Math.abs(along) >= CONVERSION.ends) return piece;
+  const last = piece[i]![0];
+  const from = (x: number): number => Math.max(0, 1 - Math.abs(last - x) / CONVERSION.ends);
+  return piece.slice(0, i + 1).map(([x, y]) => [x + along * from(x), y]);
+}
+
+/**
+ * A piece that is to end on the stringer, and may end beside it: run on straight across, which is a piece of its own where it
+ * turns a corner. Where there is no room for one, its end comes in to the stringer instead.
+ */
+export function toStringer(drawn: readonly XY[]): (readonly XY[])[] {
+  const piece = withoutCurl(drawn);
   const [x, y] = piece.at(-1)!;
   const { turn: corner, least, arc } = CONVERSION.corner;
   const turn = turnOf(comesIn(piece), [0, -1]);
   if (y > CONVERSION.same && turn < corner) return [[...piece, [x, 0]]];
   if (y > Math.max(least, arc / turn) * Math.tan(turn / 2) + arc) return [piece, [[x, y], [x, 0]]]; // prettier-ignore
   const from = (px: number): number => Math.max(0, 1 - Math.abs(x - px) / CONVERSION.ends);
-  return [piece.map(([px, py]) => [px, py - y * from(px)])];
+  // a place that is nearer to the stringer than its end was comes in to it and not past it
+  return [piece.map(([px, py]) => [px, py - Math.min(py, y) * from(px)])];
 }
 
 /** Whether an outline that goes this way at the stringer crosses it squarely. */

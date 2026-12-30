@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { expect, it } from 'vitest';
-import { CONVERSION } from '../clean/budget';
+import { CONVERSION, CURVES_LIMITS } from '../clean/budget';
 import { planOf, planPoint } from '../core/outline';
 import type { OldBoard, XY } from './old-board';
 import { outlineOf } from './plan';
@@ -23,6 +23,18 @@ it('keeps an ellipse by few points, near enough between them too', () => {
     const off = (u * u + v * v - 1) / (2 * Math.hypot(u / 90, v / WIDE));
     expect(Math.abs(off)).toBeLessThan(1.1 * CONVERSION.kept);
   }
+});
+
+it('keeps its points apart where the old line turns at once', () => {
+  // a hook of half a millimetre, 1 cm before the nose
+  const hook = [[0, 0], [0.05, 0], [0.05, 0.05], [0, 0.05], [0, 0.02]]; // prettier-ignore
+  const side = along.map((u): XY => [90 + 90 * u, WIDE * Math.sqrt(1 - u * u)]);
+  const i = side.findIndex(([x]) => x > LENGTH - 1);
+  const [x, y] = side[i]!;
+  const drawn = [...side.slice(0, i), ...hook.map(([a, b]): XY => [x + a!, y + b!]), ...side.slice(i + 1)]; // prettier-ignore
+  const { points } = outlineOf({ length: LENGTH, pieces: [drawn], corners: [null, null] } as unknown as OldBoard); // prettier-ignore
+  const gaps = points.slice(1).map((p, k) => Math.hypot((p.at - points[k]!.at) * LENGTH, p.out - points[k]!.out)); // prettier-ignore
+  expect(Math.min(...gaps)).toBeGreaterThan(CURVES_LIMITS.spacing);
 });
 
 it('makes a radius smaller that has no room on a narrow nose', () => {

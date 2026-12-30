@@ -36,6 +36,8 @@ export interface SheetBandPlace {
 
 export interface SheetBands {
   readonly name: string;
+  /** Which side's rail, where the two differ. */
+  readonly side?: 'Left' | 'Right';
   /** How the set was made, a line each. */
   readonly facts: readonly string[];
   /** What to watch out for, printed in red. */

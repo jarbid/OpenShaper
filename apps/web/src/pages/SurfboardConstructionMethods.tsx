@@ -62,10 +62,10 @@ export default function SurfboardConstructionMethods() {
   return (
     <>
       <Seo
-        title="Surfboard Construction Methods Compared: PU, EPS, Hollow Wood & More"
+        title="Surfboard Construction Methods: Epoxy vs PU vs Wood"
         path="/surfboard-construction-methods"
         type="article"
-        description="Compare surfboard construction methods — PU/polyester, EPS/epoxy, hollow wooden, chambered wood, compsand and 3D-printed cores — by weight, feel, durability, cost and how to build each."
+        description="Epoxy vs polyester and beyond: surfboard construction methods compared, from PU and EPS to hollow wood and compsand, by weight, feel, durability and cost."
       />
       <JsonLd
         data={[
@@ -79,7 +79,7 @@ export default function SurfboardConstructionMethods() {
             author: { '@type': 'Person', name: AUTHOR_NAME, url: absUrl('/about') },
             publisher: { '@type': 'Organization', name: SITE_NAME },
             datePublished: '2026-06-02',
-            dateModified: '2026-07-09',
+            dateModified: '2026-12-27',
             mainEntityOfPage: absUrl('/surfboard-construction-methods'),
           },
           {

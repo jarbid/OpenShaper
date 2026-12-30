@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 /** The old outline as the new board's: a curve through the fewest points for each of its smooth pieces. */
-import { CONVERSION } from '../clean/budget';
+import { CONVERSION, CURVES_LIMITS } from '../clean/budget';
 import { planThrough, readerOf } from '../core/curve';
 import { planOf } from '../core/outline';
 import { Refused } from '../core/refuse';
@@ -43,21 +43,40 @@ function placesOn(piece: readonly XY[]): number[] {
   );
 }
 
+/**
+ * The ends of a piece and those of its points that may be the new one's: any two have more than the room the engine asks for
+ * between them, so whichever are taken do.
+ */
+function withSpace(piece: readonly XY[]): XY[] {
+  const some = [piece[0]!, piece.at(-1)!];
+  for (const p of piece)
+    if (some.every((q) => between(p, q) >= 2 * CURVES_LIMITS.spacing)) some.splice(-1, 0, p);
+  return some;
+}
+
 /** The points of one piece. `square`: whether it crosses the stringer squarely at its first and its last point. */
 function pointsOn(piece: readonly XY[], square: readonly [boolean, boolean], length: number): XY[] {
-  const at = placesOn(piece);
+  const some = withSpace(piece);
+  const at = placesOn(some);
   const round = (v: number, digits: number): number => Number(v.toFixed(digits));
-  const pointAt = (p: number): XY => {
-    const i = at.findIndex((a) => a >= p);
-    const [x, y] = piece[i < 0 ? piece.length - 1 : i]!;
-    return [round(x / length, 4) * length, round(y, 3)];
+  /** The points at these places, each another one: where it turns at once, several places are at one point. */
+  const pointsAt = (places: readonly number[]): XY[] => {
+    const last = places.length - 1;
+    let k = -1;
+    return places.map((p, i) => {
+      const there = at.findIndex((a) => a >= p);
+      const free = some.length - 1 - (last - i);
+      k = Math.max(k + 1, Math.min(there < 0 ? free : there, free));
+      const [x, y] = some[k]!;
+      return [round(x / length, 4) * length, round(y, 3)];
+    });
   };
-  const widest = piece.reduce((k, p, i) => (p[1] > piece[k]![1] ? i : k), 0);
-  const inside = widest > 0 && widest < piece.length - 1;
+  const widest = some.reduce((k, p, i) => (p[1] > some[k]![1] ? i : k), 0);
+  const inside = widest > 0 && widest < some.length - 1;
   const d = new Float64Array(6);
   const places = fewest({
     miss: (places) => {
-      const curve = planThrough(places.map(pointAt), square);
+      const curve = planThrough(pointsAt(places), square);
       const read = readerOf(curve);
       const end = curve.basis.domain[1];
       let i = 1;
@@ -78,10 +97,10 @@ function pointsOn(piece: readonly XY[], square: readonly [boolean, boolean], len
     },
     kept: CONVERSION.kept,
     apart: CONVERSION.piece,
-    most: CONVERSION.most,
+    most: Math.min(CONVERSION.most, some.length),
     ...(inside && { fixed: round(at[widest]!, 4) }),
   });
-  return places.map(pointAt);
+  return pointsAt(places);
 }
 
 /** What the pieces are to a shaper: a piece that runs more across the board than along it is an end's own edge. */

@@ -12,11 +12,10 @@ import { describe, expect, it } from 'vitest';
 import { buildBoard } from '../surface';
 import { convertClassic } from './index';
 
-const dir = join(
-  dirname(fileURLToPath(import.meta.url)),
-  '../../../../Sample board imports/carlos',
-);
-const files = existsSync(dir) ? readdirSync(dir).filter((f) => f.endsWith('.s3dx')) : [];
+const dir = join(dirname(fileURLToPath(import.meta.url)), '../../../../Sample board imports');
+const files = (
+  existsSync(dir) ? readdirSync(dir, { recursive: true, encoding: 'utf8' }) : []
+).filter((f) => f.endsWith('.s3dx'));
 
 describe.skipIf(files.length === 0)('Shape3D boards convert to the section model', () => {
   it.each(files)('%s converts and builds', (file) => {

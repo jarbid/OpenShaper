@@ -366,7 +366,7 @@ breaks it, so the rule would have failed on the corpus rather than on an edge ca
   p95 budget is end to end in the browser; option B's 131 ms mesh on the shortboard exceeds
   the budget by so much that a browser run would not change the verdict, but option D's
   "wash" verdict rests on Node medians inside a ±30 % noise band.
-- **Volume, area, curvature and zebra** under either candidate map; the Go fish's own outline
+- **Volume, area, curvature and zebra** under either candidate map; Board E's own outline
   (the file is gitignored third-party data and its outline is not yet read as a notched tail);
   DXF and PDF, which draw the document's outline chains and so cannot change; the web app,
   the e2e suites and the benchmarks (out of budget by instruction).

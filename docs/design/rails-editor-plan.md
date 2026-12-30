@@ -454,7 +454,7 @@ From the engine and the mesh:
   `u = y / w(x)` through a 0.1 cm table where `w` is steep): it shades as a bright line along
   the tail edge. Near-hard edges with a band of 0.7 mm or less turn their normal 40° in 0.03 mm
   between the first two strip rows (88 strip triangles on the fish).
-- The Diamond Twin's panel has a feature narrower than any grid (5.8 mm off at every grid).
+- Board D's panel has a feature narrower than any grid (5.8 mm off at every grid).
 
 A rails board is bounded (the checks in `checkBoard`, the reader's counts and the mesh's
 budget): no number that is not finite, nothing beyond 1,000 cm of the origin, a length of
@@ -484,7 +484,7 @@ From STEP:
   of 5%), and a panel solve is held to 4e9 multiply-adds (about 2.5 s), because a net that
   grows across the board costs far more than its control count says; the budget is 20,000
   controls (the largest board that fits needs 12,300). Next to a real step the direction rule
-  can still split the wrong way and the work cap is what ends it. The Diamond Twin sample has
+  can still split the wrong way and the work cap is what ends it. Board D sample has
   not been run with this fit; the app's STEP export does not yet word a stall (`stepFitMessage`
   is typechecked, not exercised).
 - Files are 1 to 5 times the old exporter's size and take 0.8 to 4 s on standard boards; the

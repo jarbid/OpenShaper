@@ -2,6 +2,7 @@
 import { writeFileSync } from 'node:fs';
 import { shapeNumbers } from '@openshaper/board2/clean';
 import { buildCurves } from '@openshaper/board2/core';
+import { box, halfSwallow, plank } from '../../../../packages/board2/src/core/test-support/boards';
 import { STARTERS } from '@openshaper/board2/starters';
 import { rockerRise } from '@openshaper/store/curves';
 import { describe, expect, it } from 'vitest';
@@ -177,7 +178,7 @@ it('writes the rail bands with the marks of the picture in them', () => {
     ...job('Shortboard', { kind: 'bands' }),
     bands: { bands: 3, by: 'least' as const, tuck: 30, ends: 30 },
   };
-  const look = lookAtBands({ ...asked, kind: 'bands-look' });
+  const look = lookAtBands({ ...asked, kind: 'bands-look', side: 'Left' });
   if (!look.ok || !look.widest) throw new Error('no picture');
   expect(look.widest.flats.map((f) => f.band)).toEqual([1, 2, 3, 0]);
   const { file, text: pdf } = made(asked);
@@ -220,4 +221,91 @@ it('says why a board that cannot be built gives no file', () => {
   const out = makeExport(job(names[0]!, { board }));
   expect(out.ok).toBe(false);
   expect(!out.ok && out.message.length).toBeGreaterThan(10);
+});
+
+describe('a board whose two sides differ: half a swallow beside half a round tail', () => {
+  const half = (kind: ExportJob['kind'], more: Partial<ExportJob> = {}): ExportJob => ({
+    ...job('Shortboard', { kind, ...more }),
+    board: halfSwallow,
+    name: 'Half',
+  });
+  const built = buildCurves(halfSwallow);
+  if (!built.ok) throw new Error(built.message);
+  const sheet = sheetOf(built.value, half('pdf'));
+  const widest = (line: readonly number[]) => Math.max(...line.filter((_, i) => i % 2 === 1));
+
+  it('has an outline template for each side, and words for both', () => {
+    expect(sheet.right!.outline).not.toEqual(sheet.outline);
+    const [, both, left, right] = / ([\d.]+) mm wide, left ([\d.]+) mm, right ([\d.]+) mm/.exec(
+      sheet.facts[0]!,
+    )!;
+    expect(Number(left) + Number(right)).toBeCloseTo(Number(both), 0);
+    const text = made(half('pdf', { onePage: true })).text;
+    for (const said of ['(LEFT)', '(RIGHT)', 'outline, LEFT half', 'outline, RIGHT half'])
+      expect(text).toContain(said);
+    expect(text.split('together at this mark')).toHaveLength(3);
+    expect(text).not.toContain('NaN');
+  });
+
+  it('draws both sides in the DXF, and each cut whole with left on the left', () => {
+    const found = polylines(made(half('dxf')).text);
+    const y = found.find((p) => p.layer === 'OUTLINE')!.points.map((p) => p[1]);
+    expect(Math.max(...y)).toBeCloseTo(10 * widest(sheet.outline), 3);
+    expect(Math.min(...y)).toBeCloseTo(-10 * widest(sheet.right!.outline), 3);
+    const cuts = found.filter((p) => p.layer === 'SECTIONS');
+    expect(cuts).toHaveLength(sheet.cuts.length);
+    sheet.cuts.forEach((cut, i) => {
+      const xs = cuts[i]!.points.map((p) => p[0]);
+      const out = (line: readonly number[]) =>
+        10 * Math.max(0, ...line.filter((_, k) => k % 2 === 0));
+      expect(Math.max(...xs) - Math.min(...xs)).toBeGreaterThan(
+        out(cut.line) + out(cut.right!) - 1,
+      );
+    });
+  });
+
+  it('writes the spec sheet and both sides’ rail bands, one after the other', () => {
+    const words = { shaper: '', customer: '', note: '', date: '' };
+    expect(made(half('spec', { spec: words })).text).toMatch(/wide, left [\d.]+ mm, right/);
+    const bands = { bands: 3, by: 'least' as const, tuck: 30, ends: 30 };
+    const text = made(half('bands', { bands })).text;
+    expect(text.indexOf('LEFT side - rail bands')).toBeGreaterThan(0);
+    expect(text.indexOf('RIGHT side - rail bands')).toBeGreaterThan(
+      text.indexOf('LEFT side - rail bands'),
+    );
+    const board = { ...plank({ outline: box(24, 14) }), right: { outline: box(17, 9) } };
+    const look = (side: 'Left' | 'Right') => {
+      const out = lookAtBands({
+        kind: 'bands-look',
+        board,
+        name: 'x',
+        units: 'mm',
+        bands,
+        side,
+      });
+      if (!out.ok) throw new Error(out.message);
+      return out;
+    };
+    expect(look('Left').sides).toBe(true);
+    expect(look('Left').widest!.side).toBeCloseTo(24, 1);
+    expect(look('Right').widest!.side).toBeCloseTo(17, 1);
+  });
+
+  it('draws the one tip there is behind the crotch, and nothing of the side that does not reach', () => {
+    const every = { every: 1.5 };
+    const { cuts } = sheetOf(built.value, half('pdf', every));
+    expect(cuts.some((c) => c.line.length === 0 || c.right!.length === 0)).toBe(true);
+    for (const kind of ['pdf', 'dxf'] as const)
+      expect(made(half(kind, every)).text).not.toMatch(/NaN|Infinity/);
+  });
+
+  it('gives a fin of one side alone to that side’s template', () => {
+    const { board } = job('Shortboard');
+    const fins = { ...board.fins!, fins: [{ ...board.fins!.fins[0]!, where: 'right' as const }] };
+    const one = buildCurves({ ...board, fins });
+    if (!one.ok) throw new Error(one.message);
+    const drawn = sheetOf(one.value, { ...job('Shortboard'), board: { ...board, fins } });
+    expect(drawn.right!.outline).toEqual(drawn.outline);
+    expect(drawn.fins.map((f) => f.side)).toEqual([-1]);
+  });
 });

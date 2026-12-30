@@ -54,6 +54,7 @@ import {
 } from 'react';
 import { BoardShapeSection, boardShapeSummary } from './BoardShapeSection';
 import { BottomFeaturesSection, bottomFeaturesSummary } from './BottomFeaturesSection';
+import { COMB_SCALE_MAX, COMB_SCALE_MIN } from '@openshaper/render2d';
 import { ControlPointInspector } from './ControlPointInspector';
 import { CoffeeIcon } from './components/Support';
 import { SUPPORT_URL } from './support';
@@ -195,6 +196,9 @@ export interface SidebarProps {
   overlayToggles: OverlayToggles;
   /** Turn one overlay on or off (reported as `overlay_toggled`). */
   setOverlay: (key: keyof OverlayToggles, enabled: boolean) => void;
+  /** Curvature comb quill length, as a multiple of the default. */
+  combScale: number;
+  setCombScale: (scale: number) => void;
 
   ghost: boolean;
   ghostSpecs: BoardSpecs | null;
@@ -253,6 +257,8 @@ export const Sidebar = memo(function Sidebar({
   onLoadTrace,
   overlayToggles,
   setOverlay,
+  combScale,
+  setCombScale,
   ghost,
   ghostSpecs,
   sidebar,
@@ -323,7 +329,14 @@ export const Sidebar = memo(function Sidebar({
         }
       : {}),
     controlPoint: <ControlPointInspector store={activeStore} units={units} />,
-    analysis: <AnalysisSection overlayToggles={overlayToggles} setOverlay={setOverlay} />,
+    analysis: (
+      <AnalysisSection
+        overlayToggles={overlayToggles}
+        setOverlay={setOverlay}
+        combScale={combScale}
+        setCombScale={setCombScale}
+      />
+    ),
     boardInfo: <BoardInfoSection meta={meta} setMeta={setMeta} />,
     fins: <FinPanel store={activeStore} units={units} />,
     weight: (
@@ -1186,27 +1199,61 @@ const OVERLAYS: readonly { key: keyof OverlayToggles; label: string }[] = [
   { key: 'apex', label: 'Apex height' },
 ];
 
+/** The comb size slider moves by √2 (half a doubling): ¼× to 4×, 1× in the middle. */
+const COMB_SIZE_STEPS = 2 * Math.log2(COMB_SCALE_MAX);
+const combStepOf = (scale: number): number => Math.round(2 * Math.log2(scale || 1));
+const combScaleOf = (step: number): number =>
+  Math.min(COMB_SCALE_MAX, Math.max(COMB_SCALE_MIN, 2 ** (step / 2)));
+const fmtCombScale = (scale: number): string => `${Number(scale.toFixed(2))}×`;
+
 function AnalysisSection({
   overlayToggles,
   setOverlay,
+  combScale,
+  setCombScale,
 }: {
   overlayToggles: OverlayToggles;
   setOverlay: (key: keyof OverlayToggles, enabled: boolean) => void;
+  combScale: number;
+  setCombScale: (scale: number) => void;
 }) {
   return (
     <div className="space-y-1 text-sm">
       {OVERLAYS.map(({ key, label }) => (
-        <OverlayToggle
-          key={key}
-          label={label}
-          checked={overlayToggles[key]}
-          onChange={(v) => setOverlay(key, v)}
-        />
+        <div key={key}>
+          <OverlayToggle
+            label={label}
+            checked={overlayToggles[key]}
+            onChange={(v) => setOverlay(key, v)}
+          />
+          {key === 'comb' && overlayToggles.comb && (
+            <label className="flex items-center gap-2 pl-6 pointer-coarse:min-h-11">
+              <span className="w-16 text-xs text-muted-foreground">Comb size</span>
+              <input
+                type="range"
+                min={-COMB_SIZE_STEPS}
+                max={COMB_SIZE_STEPS}
+                step={1}
+                value={combStepOf(combScale)}
+                onChange={(e) => setCombScale(combScaleOf(Number(e.target.value)))}
+                onDoubleClick={() => setCombScale(1)}
+                aria-label="Comb size"
+                aria-valuetext={fmtCombScale(combScale)}
+                title="Quill length. Double-click to reset."
+                className="min-w-0 flex-1"
+              />
+              <span className="w-10 text-right text-xs tabular-nums text-muted-foreground">
+                {fmtCombScale(combScale)}
+              </span>
+            </label>
+          )}
+        </div>
       ))}
       <p className="pt-1 text-xs text-muted-foreground">
         Grid &amp; guides and the comb show in every 2D pane (the comb on the edited curves, ringing
-        inflections); CoM &amp; volume distribution on the outline and rocker; the apex height,
-        dashed, on the rocker. The apex line on the 3D hull is the 3D view&rsquo;s Apex button.
+        inflections, with an amber bar where the curvature jumps at a point); CoM &amp; volume
+        distribution on the outline and rocker; the apex height, dashed, on the rocker. The apex
+        line on the 3D hull is the 3D view&rsquo;s Apex button.
       </p>
     </div>
   );

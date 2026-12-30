@@ -6,6 +6,7 @@
  * (further down) read third-party designs from `Sample board imports/`, which is
  * gitignored and never committed, so they skip when the folder is absent.
  */
+import { createHash } from 'node:crypto';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -142,46 +143,55 @@ describe('parseS3dx fin boxes (synthetic)', () => {
 // Real boards, against the figures Shape3D stores in the same file.
 // ---------------------------------------------------------------------------
 
-const carlos = join(here, '../../../Sample board imports/carlos');
-const haveBoards = existsSync(carlos);
-const boards = haveBoards ? readdirSync(carlos).filter((f) => f.endsWith('.s3dx')) : [];
+const folder = join(here, '../../../Sample board imports');
+const keyOf = (text: string): string =>
+  createHash('sha256').update(text, 'latin1').digest('hex').slice(0, 8);
+const files = new Map(
+  (existsSync(folder) ? readdirSync(folder, { recursive: true, encoding: 'utf8' }) : [])
+    .filter((file) => file.endsWith('.s3dx'))
+    .map((file) => readFileSync(join(folder, file), 'latin1'))
+    .map((text) => [keyOf(text), text] as const),
+);
 
 /**
- * Per board: how far (fraction) our volume may sit from Shape3D's own, and the number of
- * fins imported. The tolerance is 1% except where the board is known to differ:
- *  - Go fish: Shape3D's thickness and volume include its 'canaleta fish' bottom-channel
- *    3D layer, which we do not import (thickness is therefore not compared either).
- *  - Diamond twin, long classico, Master Trusther: Shape3D blends the slices along its
- *    rail and apex guide curves; we blend them by the outline, which costs more the
- *    further apart the slices are (94 to 108 cm on the diamond twin).
+ * Per board, by the start of its file's SHA-256 (the boards are other people's: nothing here names them): how far
+ * (fraction) our volume may sit from Shape3D's own, and the number of fins imported. The tolerance is 1% except where
+ * the board is known to differ:
+ *  - Board E: Shape3D's thickness and volume include its bottom channels, a 3D layer, which we do not import
+ *    (thickness is therefore not compared either).
+ *  - Boards C, D and H: Shape3D blends the slices along its rail and apex guide curves; we blend them by the outline,
+ *    which costs more the further apart the slices are (94 to 108 cm on Board D).
  */
-const EXPECTED: Record<string, { volumeTol: number; fins: number; skipThickness?: boolean }> = {
-  '5.10_x_19.8_x_2.6_MLC_4.3_NR_VOL_31.7_L': { volumeTol: 0.01, fins: 0 },
-  '5.8_x_20_x_2.6_TRUSTHER_5_FIN_WHITE_TIGER': { volumeTol: 0.01, fins: 3 },
-  '6.0_x_22_x_2.75_MASTER_TRUSTHER_3': { volumeTol: 0.015, fins: 0 },
-  '6.11_x_21.3_x_2.8_DIAMOND_TWIN': { volumeTol: 0.07, fins: 2 },
-  Go_fish: { volumeTol: 0.08, fins: 2, skipThickness: true },
-  gremilin56: { volumeTol: 0.01, fins: 5 },
-  hyptocrypto: { volumeTol: 0.01, fins: 5 },
-  long_classico96: { volumeTol: 0.025, fins: 1 },
+const EXPECTED: Record<
+  string,
+  { board: string; volumeTol: number; fins: number; skipThickness?: boolean }
+> = {
+  '78a02588': { board: 'A', volumeTol: 0.01, fins: 0 },
+  e4359c2b: { board: 'B', volumeTol: 0.01, fins: 3 },
+  '955d0c3d': { board: 'C', volumeTol: 0.015, fins: 0 },
+  fb22de10: { board: 'D', volumeTol: 0.07, fins: 2 },
+  '75acf231': { board: 'E', volumeTol: 0.08, fins: 2, skipThickness: true },
+  de5ca559: { board: 'F', volumeTol: 0.01, fins: 5 },
+  '4cacb094': { board: 'G', volumeTol: 0.01, fins: 5 },
+  c3a37ab1: { board: 'H', volumeTol: 0.025, fins: 1 },
 };
 
-describe.skipIf(!haveBoards)('real Shape3D boards match their own stored figures', () => {
-  it('finds the eight boards', () => expect(boards).toHaveLength(8));
-
-  it.each(Object.keys(EXPECTED))('%s: length, width, thickness, volume and fins', (name) => {
-    const text = readFileSync(join(carlos, `${name}.s3dx`), 'latin1');
-    const stored = (tag: string): number =>
-      Number(new RegExp(`<Board>[\\s\\S]*?<${tag}>([-\\d.]+)<`).exec(text)![1]);
-    const want = EXPECTED[name]!;
-    const { board } = parseS3dx(text);
-    const near = (got: number, ref: number, tol: number): void =>
-      expect(Math.abs(got - ref) / ref).toBeLessThanOrEqual(tol);
-    near(getLength(board), stored('Length'), 0.01);
-    near(getMaxWidth(board), stored('Width'), 0.01);
-    if (!want.skipThickness) near(getThickness(board), stored('Thickness'), 0.01);
-    // Shape3D's Volume divided by 10 is litres; the kernel's volume is in cm3.
-    near(getVolume(board, { sectionSplits: 100 }), stored('Volume') * 100, want.volumeTol);
-    expect(board.fins.fins).toHaveLength(want.fins);
-  });
+describe.skipIf(files.size === 0)('real Shape3D boards match their own stored figures', () => {
+  it.each(Object.entries(EXPECTED).map(([key, want]) => ({ key, ...want })))(
+    'board $board: length, width, thickness, volume and fins',
+    ({ key, ...want }) => {
+      const text = files.get(key)!;
+      const stored = (tag: string): number =>
+        Number(new RegExp(`<Board>[\\s\\S]*?<${tag}>([-\\d.]+)<`).exec(text)![1]);
+      const { board } = parseS3dx(text);
+      const near = (got: number, ref: number, tol: number): void =>
+        expect(Math.abs(got - ref) / ref).toBeLessThanOrEqual(tol);
+      near(getLength(board), stored('Length'), 0.01);
+      near(getMaxWidth(board), stored('Width'), 0.01);
+      if (!want.skipThickness) near(getThickness(board), stored('Thickness'), 0.01);
+      // Shape3D's Volume divided by 10 is litres; the kernel's volume is in cm3.
+      near(getVolume(board, { sectionSplits: 100 }), stored('Volume') * 100, want.volumeTol);
+      expect(board.fins.fins).toHaveLength(want.fins);
+    },
+  );
 });

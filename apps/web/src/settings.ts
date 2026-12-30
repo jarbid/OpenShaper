@@ -1,6 +1,6 @@
 /**
  * Editor settings: curve colors, ghost color, grid color, 3D fin color,
- * control-point size, curve stroke thickness, editing behaviour and tips.
+ * control-point size, curve stroke thickness, curvature comb size, editing behaviour and tips.
  * Persisted as a single versioned JSON blob in localStorage under 'bs.settings'.
  */
 import { readStored, writeStored } from './persisted';
@@ -62,6 +62,8 @@ export interface EditorSettings {
    * board's STEP export always uses the sections engine. It means nothing with the NURBS engine off.
    */
   surfaceEngine: 'sections' | 'rails';
+  /** Curvature comb quill length, as a multiple of the default (the sidebar's Comb size). */
+  combScale: number;
 }
 
 /**
@@ -93,6 +95,7 @@ export const DEFAULT_SETTINGS: EditorSettings = {
   // The classic editor is these two switched off, in Settings.
   nurbsEngine: true,
   surfaceEngine: 'rails',
+  combScale: 1,
 };
 
 /** The settings version that made the NURBS and rails engines the default editor (see `migrateSettings`). */

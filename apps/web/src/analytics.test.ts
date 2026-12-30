@@ -267,3 +267,65 @@ describe('captureError', () => {
     expect(posthog.captureException).not.toHaveBeenCalled();
   });
 });
+
+/**
+ * `cta_clicked` → `editor_ready` is the only direct measure of the landing → editor
+ * step, which is where most phone visitors are lost. A second `editor_ready` per page
+ * load would inflate the success side of that funnel, and a lost `via_cta` would make
+ * a direct `/app` visit indistinguishable from someone who came through the site.
+ */
+describe('landing → editor funnel events', () => {
+  beforeEach(() => {
+    vi.resetModules();
+    localStorage.clear();
+    window.history.replaceState({}, '', '/');
+    vi.stubEnv('VITEST', '');
+    vi.stubEnv('VITE_POSTHOG_KEY', 'phc_test');
+  });
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.clearAllMocks();
+  });
+
+  const load = async () => {
+    const posthog = (await import('posthog-js')).default;
+    const analytics = await import('./analytics');
+    analytics.initAnalytics();
+    return { posthog, ...analytics };
+  };
+
+  it('records which link was tapped, with the pathname only', async () => {
+    window.history.replaceState({}, '', '/?utm_source=test');
+    const { posthog, trackCta } = await load();
+    trackCta('hero');
+    expect(posthog.capture).toHaveBeenCalledWith('cta_clicked', { cta: 'hero', page: '/' });
+  });
+
+  it('marks an editor reached from a link as via_cta', async () => {
+    const { posthog, trackCta, trackEditorReady } = await load();
+    trackCta('header');
+    trackEditorReady();
+    expect(posthog.capture).toHaveBeenCalledWith(
+      'editor_ready',
+      expect.objectContaining({ via_cta: true, ms_since_cta: expect.any(Number) }),
+    );
+  });
+
+  it('marks a direct /app visit as not via_cta', async () => {
+    const { posthog, trackEditorReady } = await load();
+    trackEditorReady();
+    expect(posthog.capture).toHaveBeenCalledWith(
+      'editor_ready',
+      expect.objectContaining({ via_cta: false, ms_since_cta: null }),
+    );
+  });
+
+  it('sends editor_ready once per page load', async () => {
+    const { posthog, trackEditorReady } = await load();
+    trackEditorReady();
+    trackEditorReady();
+    const sent = vi.mocked(posthog.capture).mock.calls.filter(([e]) => e === 'editor_ready');
+    expect(sent).toHaveLength(1);
+  });
+});
