@@ -67,6 +67,7 @@ function boardFrom(old: OldBoard, along: Along): CurvesBoard {
     ...(contours.length > 0 && { contours }),
     rail: railCurvesOf({ ...along, sections: beside }, edges),
     edges,
+    ...(old.notch && { notch: old.notch }),
     ...(old.fins && { fins: old.fins }),
   };
 }
@@ -129,6 +130,11 @@ export type Converted =
   | { readonly ok: false; readonly message: string };
 
 export function convert(old: OldBoard): Converted {
+  const made = asIs(old);
+  return !made.ok && old.uncut ? convert(old.uncut()) : made;
+}
+
+function asIs(old: OldBoard): Converted {
   const along = readAlong(old);
   let board: CurvesBoard;
   try {
@@ -171,6 +177,7 @@ export function convert(old: OldBoard): Converted {
       found: [
         ...new Set(drawn.map((c) => c.kind)),
         ...(board.edges.length > old.edges.length ? (['edge'] as const) : []),
+        ...(old.notch ? (['notch'] as const) : []),
       ],
       leftOut: old.leftOut,
       flagged: [

@@ -10,6 +10,7 @@ const FOUND = {
   double: 'the double concave',
   channels: 'the channels',
   edge: 'the hard edge',
+  notch: 'the notch in the tail',
 } as const;
 
 /** "a, b and c" */
