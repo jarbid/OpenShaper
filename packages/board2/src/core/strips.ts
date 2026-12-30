@@ -179,10 +179,8 @@ function cutAt(
     const { curve, at } = crossLine(bottom, u, outer);
     const [inner, out] = [at[0]!, at[1]!];
     const points = Float64Array.from({ length: curve.basis.count }, (_, k) => curve.cw[4 * k]!);
-    const turns = turnsOf(makeCurve({ dim: 1, basis: curve.basis, points }));
-    const xs = [out, ...turns.filter((w) => w > out && w < inner), inner].map(
-      (w) => pointOn(curve, w)[0],
-    );
+    const turns = turnsOf(makeCurve({ dim: 1, basis: curve.basis, points }), 0, [out, inner]);
+    const xs = [out, ...turns, inner].map((w) => pointOn(curve, w)[0]);
     return side === 'in front' ? Math.min(...xs) - x : x - Math.max(...xs);
   };
   const [first, last] = [clear(from), clear(bottom.sT)];
@@ -209,7 +207,7 @@ export function crossingsOf(
     return d[0]!;
   };
   // between two of its turns it only rises or only falls
-  const at = [from, ...turnsOf(off).filter((s) => s > from && s < to), to];
+  const at = [from, ...turnsOf(off, 0, [from, to]), to];
   return at
     .slice(1)
     .flatMap((b, k) =>
