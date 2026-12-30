@@ -44,14 +44,16 @@ test('the drawing’s hint and the thin foam warning are whole', async ({ page }
   const header = page.getByRole('heading', { name: 'Rocker and foil' }).first().locator('..');
   /** Nothing in the drawing's head sticks out of it, or is cut short. */
   const whole = async (at: string) => {
-    for (const width of [1440, 1100]) {
+    for (const width of [1440, 1100, 768]) {
       await page.setViewportSize({ width, height: 900 });
-      const cut = await header.evaluate((head) =>
-        [head, ...head.querySelectorAll<HTMLElement>('*')]
-          .filter((e) => e.clientWidth > 0 && e.scrollWidth > e.clientWidth)
-          .map((e) => e.textContent),
-      );
-      expect(cut, `${at} at ${width}`).toEqual([]);
+      // the layout follows the width a render later
+      const cut = () =>
+        header.evaluate((head) =>
+          [head, ...head.querySelectorAll<HTMLElement>('*')]
+            .filter((e) => e.clientWidth > 0 && e.scrollWidth > e.clientWidth)
+            .map((e) => `${e.scrollWidth - e.clientWidth} px: ${e.textContent}`),
+        );
+      await expect.poll(cut, { message: `${at} at ${width}` }).toEqual([]);
       expect((await header.boundingBox())!.height, `${at} at ${width}`).toBeLessThan(60);
       await page.screenshot({ path: test.info().outputPath(`${at}-${width}.png`) });
     }
@@ -62,7 +64,23 @@ test('the drawing’s hint and the thin foam warning are whole', async ({ page }
   await whole('hint');
   await guide.click();
   await whole('hint-guide');
-  await guide.click();
+  // at 768 the guide lies over the head, so it is closed by its own button
+  await page.getByRole('button', { name: 'Close the guide' }).click();
+
+  // every step's hint
+  await page.setViewportSize({ width: 1440, height: 900 });
+  for (const name of ['Outline and tail', 'Deck', 'Bottom', 'Rails', 'Fins']) {
+    await page.getByRole('button', { name, exact: true }).click();
+    for (const width of [1440, 1100]) {
+      await page.setViewportSize({ width, height: 900 });
+      const head = page.getByRole('heading', { name, exact: true }).first().locator('..');
+      const sizes = await head.evaluate((e) => [e.scrollWidth - e.clientWidth, e.clientHeight]);
+      expect(sizes[0], `${name} at ${width}`).toBeLessThanOrEqual(0);
+      expect(sizes[1], `${name} at ${width}`).toBeLessThan(60);
+    }
+  }
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.getByRole('button', { name: 'Rocker and foil' }).click();
 
   await page.getByLabel('Thickness', { exact: true }).fill('0.4');
   await page.getByLabel('Thickness', { exact: true }).press('Enter');
@@ -80,14 +98,27 @@ test('only the chosen step is filled, wherever the pointer rests', async ({ page
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/app?engine=curves');
   const rails = page.getByRole('button', { name: 'Rails' });
+  const chosen = page.locator('[aria-current="step"]');
   await page.getByRole('button', { name: 'Fins' }).click();
-  // the menu's "Open…" lies over the step list: once it has gone, the pointer is on "Rails"
-  const at = (await rails.boundingBox())!;
-  await page.mouse.move(at.x + 100, at.y + at.height - 8);
+  // the menu's "Groveler" lies over "Rails", where the pointer is left when the menu has gone
+  await page.getByRole('button', { name: 'File', exact: true }).click();
+  const item = (await page.getByRole('menuitem', { name: 'Groveler' }).boundingBox())!;
+  await page.mouse.click(item.x + 100, item.y + item.height - 8);
+  await expect(page.getByRole('menuitem')).toHaveCount(0);
+  await expect.poll(() => rails.evaluate((e) => e.matches(':hover'))).toBe(true);
   await expect(rails).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
   await expect(rails).not.toHaveCSS('box-shadow', 'none');
-  await expect(page.locator('[aria-current="step"]')).toHaveText('Fins');
+  await expect(chosen).toHaveText('Fins');
   await page.screenshot({ path: test.info().outputPath('resting.png') });
+
+  // a turn of the board in 3D leaves no step marked but the chosen one
+  const view = (await page.getByTestId('curves-3d').boundingBox())!;
+  await page.mouse.move(view.x + 40, view.y + view.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(view.x + 140, view.y + view.height / 2 + 30, { steps: 8 });
+  await page.mouse.up();
+  await expect(page.locator('nav button:hover')).toHaveCount(0);
+  await expect(chosen).toHaveText('Fins');
 });
 
 test('on a phone the guide is closed, and says where to do the tasks', async ({ page }) => {

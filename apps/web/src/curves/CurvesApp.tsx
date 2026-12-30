@@ -727,12 +727,12 @@ export function CurvesApp({ spawn = spawnCurvesWorker }: CurvesAppProps) {
   const warned = thin !== null && !viewOnly;
   const drawing = (
     <Panel className="flex h-full min-h-0 flex-col">
-      {/* a warning takes the hint's place; with the step icons there too, both wrap */}
+      {/* the hint gives way to a warning, and to the step icons where the board is edited */}
       <PaneHeader title={EDITORS[step].title} wraps={warned && !listed}>
         <span
           className={cn(
             'text-right text-xs text-muted-foreground max-sm:hidden',
-            (warned || (isDesktop && !listed)) && 'hidden',
+            (warned || (!listed && (isDesktop || !viewOnly))) && 'hidden',
           )}
         >
           {viewOnly ? EDITORS[step].way : `${EDITORS[step].hint} ${EDITORS[step].way}.`}
@@ -755,7 +755,11 @@ export function CurvesApp({ spawn = spawnCurvesWorker }: CurvesAppProps) {
         )}
         {!listed && (
           // on a narrow phone they share the width
-          <div role="group" aria-label="Design steps" className="flex min-w-0 gap-0.5 sm:shrink-0">
+          <div
+            role="group"
+            aria-label="Design steps"
+            className={cn('flex min-w-0 gap-0.5', !warned && 'sm:shrink-0')}
+          >
             {HERE.filter((s) => isEditor(s.id)).map(({ id, label, icon: Icon }) => (
               <Button
                 key={id}
