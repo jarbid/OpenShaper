@@ -12,6 +12,8 @@ import type { CurvesCut, CurvesFins, CurvesMesh, VolumeLine } from '../workers/n
 import type { Numbers } from './BoardNumbers';
 import { createCurvesDrawer, type CurvesDrawer, type SpawnCurvesWorker } from './drawer';
 import { tooThin, type FoamLimits } from './foam-limits';
+import { totalWidth } from '@openshaper/store/curves';
+import { READER } from './engine';
 import { timesOf, type DragTimes } from './timed-drag';
 
 /** A board cut across, and the board it is of. */
@@ -106,13 +108,9 @@ export function surfaceFrom(mesh: CurvesMesh, centre: Centre): BoardSurface {
 }
 
 const widthOf = ({ positions }: CurvesMesh): number => {
-  // each side's own greatest, as the width that is set
-  let [most, least] = [0, 0];
-  for (let i = 1; i < positions.length; i += 3) {
-    most = Math.max(most, positions[i]!);
-    least = Math.min(least, positions[i]!);
-  }
-  return most - least;
+  let most = 0;
+  for (let i = 1; i < positions.length; i += 3) most = Math.max(most, positions[i]!);
+  return 2 * most;
 };
 
 export function useCurvesSurface(
@@ -207,7 +205,17 @@ export function useCurvesSurface(
           show({
             refused: null,
             ...seen,
-            ...(mesh && { surface, fins, slope, slopeRight, volume, foam, width: widthOf(mesh) }),
+            ...(mesh && {
+              surface,
+              fins,
+              slope,
+              slopeRight,
+              volume,
+              foam,
+              width: step.board.right?.outline
+                ? totalWidth(step.board, READER).width
+                : widthOf(mesh),
+            }),
             ...(times && { times }),
           });
           if (refused !== null) store.getState().refuse(step.board, refused);

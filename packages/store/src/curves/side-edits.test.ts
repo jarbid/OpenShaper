@@ -1,13 +1,15 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { buildCurves, differs, type CurvesBoard } from '@openshaper/board2/core';
 import { checkBoard } from '@openshaper/board2/core/validate';
+import { shapeNumbers } from '@openshaper/board2/clean';
 import { STARTERS } from '@openshaper/board2/starters';
 import { describe, expect, it } from 'vitest';
 import { createCurvesStore, type CurvesStore } from './curves-store';
-import { boardWidth } from './outline-edits';
+import { boardWidth, endWidth, spoiltWidths, totalWidth } from './outline-edits';
+import { END_WIDTH } from './outline-numbers';
 import { moreEdges, tailEdge } from './edge-edits';
 import { reader } from './test-support/reader';
-import { readTail } from './tail-edits';
+import { readTail, spoiltTails } from './tail-edits';
 
 const shortboard = STARTERS.find((s) => s.name === 'Shortboard')!.board;
 const open = (board: CurvesBoard = shortboard): CurvesStore =>
@@ -192,5 +194,50 @@ describe('hard lines of a board with two rails', () => {
     expect(lines).toHaveLength(1);
     expect(lines[0]!.side).toBeUndefined();
     checkBoard(s.getState().board);
+  });
+});
+
+describe('the width of a board with two outlines', () => {
+  /** The right side widest well behind where the left one is. */
+  const apart = (): CurvesStore => {
+    const s = open();
+    s.getState().setSide('right');
+    const { points } = half(s, 'right').outline;
+    const i = points.findIndex((p) => p.at > 0.1 && p.at < 0.3);
+    s.getState().moveOutline(i, [points[i]!.at, points[i]!.out * 1.12]);
+    return s;
+  };
+  const card = (board: CurvesBoard): number => {
+    const built = buildCurves(board);
+    if (!built.ok) throw new Error(built.message);
+    return shapeNumbers(built.value).width;
+  };
+
+  it('is what the surface measures, and a typed width is read back', () => {
+    const s = apart();
+    const { board } = s.getState();
+    const [left, right] = (['left', 'right'] as const).map((side) =>
+      boardWidth(half(s, side), reader),
+    );
+    expect(totalWidth(board, reader).width).toBeLessThan((left! + right!) / 2 - 0.02);
+    expect(totalWidth(board, reader).width).toBeCloseTo(card(board), 2);
+    s.getState().setWidth(52);
+    expect(totalWidth(s.getState().board, reader).width).toBeCloseTo(52, 1);
+    expect(card(s.getState().board)).toBeCloseTo(52, 1);
+  });
+});
+
+describe('what is offered for the half beside a cut', () => {
+  it('greys no width or tail for a flaw that half has already', () => {
+    const s = swallowLeft();
+    s.getState().setSide('right');
+    s.getState().chooseTail('round');
+    const right = half(s, 'right');
+    for (const end of ['nose', 'tail'] as const)
+      expect(spoiltWidths(right, end, reader)).toEqual([]);
+    expect(spoiltTails(right, reader)).not.toContain('squash');
+    // and a width offered there is had
+    s.getState().chooseWidth('nose', 'medium');
+    expect(endWidth(half(s, 'right'), 'nose', reader)).toBeCloseTo(END_WIDTH.medium, 3);
   });
 });
