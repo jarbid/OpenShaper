@@ -154,6 +154,20 @@ describe('standFins', () => {
     expect(bare.fins.map((f) => f.mouths.indices.length)).toEqual([0, 0, 0]);
   });
 
+  it('ends the face of a box where the bottom does, on a fin moved past the tail', () => {
+    const at0: FinSet = {
+      system: 'futures',
+      fins: thruster.fins.map((f) => (f.where === 'pair' ? { ...f, at: 0, inset: 3 } : f)),
+    };
+    const c = drawn({ ...shortboard, fins: at0 });
+    const [left] = standFins(c).fins;
+    const highest = (p: Float32Array): number => Math.max(...p.filter((_, i) => i % 3 === 2));
+    // the flange starts behind the tail: what is left of its face lies no higher than the bottom at the very end
+    expect(Math.min(...left!.mouths.positions.filter((_, i) => i % 3 === 0))).toBeGreaterThan(0);
+    expect(left!.mouths.indices.length).toBeGreaterThan(30);
+    expect(highest(left!.mouths.positions)).toBeLessThan(heightAt(c, 0.01, 4));
+  });
+
   it('hangs a fin straight down by its depth under a flat bottom', () => {
     const flat: CurvesBoard = {
       ...shortboard,

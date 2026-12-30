@@ -294,7 +294,10 @@ function marksOf(plan: FinPlan, under: (x: number, y: number) => Under): Omit<Sh
   const mouths: MarkMesh = { positions: [], indices: [] };
   const slots: MarkMesh = { positions: [], indices: [] };
   // a centre fin's box is half over the stringer: on equal sides the bottom is read on one
-  const zAt = (x: number, y: number): number => under(x, y).z;
+  const zAt = (x: number, y: number): number | undefined => {
+    const there = under(x, y);
+    return there.on ? there.z : undefined;
+  };
   for (const box of plan.boxes) {
     addMark(mouths, box.layers[0]!.figure, 0, box, plan, zAt, BOX_MARK.proud);
     for (const s of box.slots)
