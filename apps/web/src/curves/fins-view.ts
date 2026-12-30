@@ -69,6 +69,8 @@ export interface FinsScene {
 const EVERY = 3;
 /** How far the drawn edge of a box may lie off its arcs, px. */
 const EDGE_OFF = 0.25;
+/** How much of a box's ink its slots have. */
+const SLOT_INK = 0.55;
 /** A base is drawn about as thick as a blade, cm. */
 const BLADE = 0.7;
 
@@ -119,23 +121,23 @@ export function drawFinsView(ctx: CanvasRenderingContext2D, s: FinsScene): void 
     ctx.stroke();
     ctx.lineCap = 'butt';
 
-    // the boxes over the bases, so that both are seen
+    // the boxes over the bases, so that both are seen: each hole, and fainter the slots in it
     ctx.lineWidth = 1;
     ctx.strokeStyle = '#FFFFFF';
     const chord = EDGE_OFF / vp.scale;
-    for (const box of plan.boxes) {
-      const hole = boxOutline(box.layers[0]!.figure, box, plan, { chord });
-      const slots = box.slots.map((s) =>
-        boxOutline(s.figure, box, plan, { along: s.along, chord }),
+    const stroke = (outline: readonly (readonly [number, number])[]): void => {
+      ctx.beginPath();
+      trace(
+        ctx,
+        [...outline, outline[0]!].map((p) => onScreen(vp, p)),
       );
-      for (const outline of [hole, ...slots]) {
-        ctx.beginPath();
-        trace(
-          ctx,
-          [...outline, outline[0]!].map((p) => onScreen(vp, p)),
-        );
-        ctx.stroke();
-      }
+      ctx.stroke();
+    };
+    for (const box of plan.boxes) {
+      stroke(boxOutline(box.layers[0]!.figure, box, plan, { chord }));
+      ctx.globalAlpha = SLOT_INK;
+      for (const s of box.slots) stroke(boxOutline(s.figure, box, plan, { along: s.along, chord }));
+      ctx.globalAlpha = 1;
     }
 
     const held = chosen?.curve === 'fin' && on && (plan.side === chosen.side || plan.side === 0);
