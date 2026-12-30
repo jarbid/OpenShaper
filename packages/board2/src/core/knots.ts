@@ -39,9 +39,34 @@ export interface SideKnots {
   readonly edges: Readonly<Record<'deck' | 'bottom', EdgeKnots>>;
 }
 
+/** The knots the strips of a bottom with channels have besides those of their edges. */
+export interface StripKnots {
+  /** Along the board all have the same, */
+  readonly along: readonly number[];
+  /** and across each its own. */
+  readonly across: readonly (readonly number[])[];
+}
+
+/** The knots that the pieces of the rail over one channel have besides the ring's own. */
+export interface MouthKnots {
+  /** Along each of them, from the channel's outer side to its inner one: shares of its way. */
+  readonly along: readonly (readonly number[])[];
+  /** Across all of them: the ring's v. */
+  readonly across: readonly number[];
+}
+
+export interface ChannelKnots {
+  /** How the set they were chosen for is made up. On another they mean nothing. */
+  readonly of: string;
+  readonly strips: StripKnots;
+  /** One for each channel. `null`: the set ends before the tail. */
+  readonly mouths: readonly MouthKnots[] | null;
+}
+
 export interface CurvesKnots extends SideKnots {
   readonly deck: PanelKnots;
   readonly bottom: PanelKnots;
+  readonly channels?: ChannelKnots;
   /** The right side's own, where the two differ. */
   readonly right?: SideKnots;
 }
