@@ -55,19 +55,23 @@ some boards (below): a point has the old board's own value at its place, and wha
   not go through the old one at fixed places, but is as near to it as four lines can be:
   - _Solved_ at each place along the board: the four values with which the greatest of `|new - old| / limit` is least. The
     panel is the sum of four fixed curves across, one for each line; the shapes of the contours are taken off the old one. It
-    is compared at 20 even places from the stringer to where the old rail starts, limit 0.45 mm, and once read straight on to
-    the outline, limit 0.8 mm, or a quarter of the rail's height there where that is less.
+    is compared at 20 places from the stringer to where the old rail starts, limit 0.45 mm, and once read straight on to the
+    outline, limit 0.8 mm, or a quarter of the rail's height there where that is less. The 20 stand closer together towards
+    the rail: with even ones up to 0.2 mm more hid between the last two.
   - _Why the outline too:_ the rail hangs on the panel there, and may be 2 mm off by itself. By plain least squares the inside
     gets nearer at the rail's cost: one board's rail was then 3.8 mm off instead of 2.7.
   - _How:_ `minimaxFit` of the geometry package, least squares by Householder QR over and over, a place counting more the
     farther it is off. It also gives a bound that no four values can get under, and stops within 1/50 of the limit of that.
   - _Continuity_ is that of any lines: curvature across and along, level at the stringer. The values of neighbouring places are
     not tied to each other. They are only what is aimed at: the lines go through the fewest of them that keep the panel within
-    the limits at every place, or the best 14 if none do. In the last 2 cm of an end they keep their value.
+    the limits at every place, or within 1.1 times what the values themselves reach where that is more. In the last 2 cm of an
+    end they keep their value.
   - _Assumed:_ the compared places tell the four curves apart. On the real boards the condition number is 1.6 to 95, mostly 2,
     and it takes 1 to 28 passes. Where QR finds them dependent, or the engine refuses the board, the bottom keeps its three
     lines and its flag.
-  - _How it fails:_ where a vee, a concave and a double change over at once 14 points cannot follow; and in the last 2 cm.
+  - _How it fails:_ four lines are not enough either (at best 1.3 and 1.4 times the limits on two of these boards), or 14
+    points cannot follow them where a vee, a concave and a double change over at once; and in the last 2 cm. The line stays
+    wherever the bottom gets nearer with it, also where the rail moves more for it: up to 0.3 mm more on these boards.
 - **Rail.** The five numbers at places they share. They mean nearly the same in both engines: the older rail is a conic
   from the panel to the widest line, the new one a cubic that at 1/2 is that conic. The new one also has the same
   curvature on both sides of the widest line, stands square to the outline and narrows smoothly where the outline turns,
@@ -120,8 +124,8 @@ The new half and the old one, each as triangles. From the points of the new surf
 points to the new ones, over the whole half, so that neither can hide what the other lacks. The most is the largest of all;
 typical is the larger of the two 95th percentiles by area. The points measured from are the meshes' own, not the places the
 curves were read at. Channels and a right side of its own are taken off the old board first, as the report says. The
-bottom's own shape is its height over the stringer, compared out to where the rail starts on either board, wherever the
-board is over 4 cm wide. Thickness is the finished one, over a hollow.
+bottom's own shape is its height over the stringer, compared at 50 places out to where the rail starts on either board, wherever
+the board is over 4 cm wide; they are not the places its lines were found at, and 97 of them find at most 0.02 mm more. Thickness is the finished one, over a hollow.
 
 ## 6. Left out, flagged, refused
 
@@ -138,40 +142,44 @@ in mm, _over the limit_ in italics. `N-`: the older editor's new boards, with it
 
 | Board                              | Points                  | All      | Most/typical                | Bottom         | Litres                         | Found, mm                                                                | s           |
 | ---------------------------------- | ----------------------- | -------- | --------------------------- | -------------- | ------------------------------ | ------------------------------------------------------------------------ | ----------- |
-| asymmetric                         | 11 6 5 13 3             | 38       | 1.59/0.58                   | 0.45           | 26.92 → 26.89                  | left out: 4 channels, the right side                                     | 3.8         |
-| fish                               | 15 6 5 13 3             | 44       | 2.11/0.62                   | 0.44           | 28.46 → 28.50                  | concave 3.5                                                              | 4.0         |
+| asymmetric                         | 11 6 5 12 3             | 37       | 1.59/0.58                   | 0.45           | 26.92 → 26.89                  | left out: 4 channels, the right side                                     | 4.6         |
+| fish                               | 15 6 5 14 3             | 45       | 2.10/0.64                   | 0.36           | 28.46 → 28.51                  | concave 3.5                                                              | 5.4         |
 | fish-shortboard                    | 12 8 5 2 3              | 33       | 1.87/0.54                   | 0.40           | 28.02 → 27.99                  | concave 2.6                                                              | 1.5         |
-| funboard                           | 11 8 7 7 3              | 43       | 2.26/0.71                   | 0.44           | 47.46 → 47.54                  | vee 2.9, double 1.3, edge                                                | 3.1         |
-| longboard                          | 14 9 8 7 4              | 45       | 1.98/0.60                   | 0.48           | 66.32 → 66.31                  | vee 3.6, edge                                                            | 2.5         |
-| shortboard, mirror                 | 11 8 5 3 3              | 33       | 2.11/0.62                   | 0.36           | 27.38 → 27.28                  | concave 2.6, edge                                                        | 1.5         |
-| swallow                            | 16 6 5 12 3             | 46       | 2.40/0.65                   | 0.47           | 28.86 → 28.88                  | vee 2.0, double 3.0                                                      | 3.6         |
+| funboard                           | 11 8 7 7 3              | 43       | 2.30/0.71                   | 0.45           | 47.46 → 47.52                  | vee 2.9, double 1.3, edge                                                | 3.5         |
+| longboard                          | 14 9 8 8 4              | 46       | 1.98/0.58                   | 0.46           | 66.32 → 66.34                  | vee 3.6, edge                                                            | 3.0         |
+| shortboard, mirror                 | 11 8 5 3 3              | 33       | 2.11/0.62                   | 0.39           | 27.38 → 27.28                  | concave 2.6, edge                                                        | 1.5         |
+| swallow                            | 16 6 5 12 3             | 46       | 2.39/0.65                   | 0.42           | 28.86 → 28.89                  | vee 2.0, double 3.0                                                      | 4.1         |
 | swallow-shortboard                 | 10 8 5 2 3              | 31       | 1.96/0.51                   | 0.39           | 27.68 → 27.64                  | concave 2.6                                                              | 1.1         |
 | N-fish-shortboard                  | 12 6 5 3 6              | 38       | 2.51/0.70                   | 0.45           | 28.76 → 28.78                  | concave 2.4, vee 5.0, edge, twins                                        | 1.5         |
-| N-funboard                         | 11 9 5 8 8              | 52       | 2.18/0.62                   | 0.44           | 48.34 → 48.24                  | vee 2.7, double 1.4, concave 3.0, vee 5.0, edge, 2+1                     | 3.8         |
-| N-longboard                        | 15 8 5 14 10            | 64       | 2.00/0.67                   | _0.63_         | 67.49 → 67.45                  | vee 3.9, concave 3.0, vee 5.0, edge, 2+1                                 | 5.8         |
+| N-funboard                         | 11 9 5 8 8              | 52       | 2.18/0.62                   | 0.45           | 48.34 → 48.24                  | vee 2.7, double 1.4, concave 3.0, vee 5.0, edge, 2+1                     | 5.2         |
+| N-longboard                        | 15 8 5 6 10             | 56       | 1.93/0.71                   | _0.70_         | 67.49 → 67.46                  | vee 3.9, concave 3.0, vee 5.0, edge, 2+1                                 | 6.5         |
 | N-shortboard                       | 10 8 5 3 8              | 42       | 2.18/0.50                   | 0.36           | 27.82 → 27.80                  | concaves 2.6 and 3.0, double 3.0, edge, thruster                         | 1.6         |
 | N-swallow-shortboard               | 10 7 4 3 8              | 39       | 2.04/0.53                   | 0.44           | 27.66 → 27.66                  | concaves 2.6 and 3.0, double 3.0, edge, thruster                         | 1.9         |
-| funboard.brd                       | 11 8 7 8 4              | 45       | 2.06/0.79                   | 0.44           | 47.51 → 47.61                  | vee 2.8, double 1.3, edge                                                | 3.7         |
-| longboard.brd                      | 14 9 5 6 4              | 43       | 2.13/0.63                   | 0.45           | 66.38 → 66.28                  | vee 3.4, edge                                                            | 2.3         |
+| funboard.brd                       | 11 8 7 8 4              | 45       | 2.06/0.79                   | 0.45           | 47.51 → 47.62                  | vee 2.8, double 1.3, edge                                                | 4.8         |
+| longboard.brd                      | 14 9 5 9 4              | 46       | 2.13/0.60                   | 0.48           | 66.38 → 66.30                  | vee 3.4, edge                                                            | 3.4         |
 | shortboard.brd                     | 11 8 5 3 4              | 34       | 1.85/0.60                   | 0.39           | 27.46 → 27.33                  | concave 2.5, edge                                                        | 1.7         |
 | seven made-up `.s3dx`              | 3-7 5-14 4-14 2-3 2     | 26 to 44 | _6.16 to 7.94_/0.60 to 0.97 | 0.50 to _1.27_ | 15.63 → 15.75 to 26.33 → 26.38 | vee 4.9 to 9.2, edge                                                     | 0.9 to 7.0  |
-| three `.brd` made fish and swallow | 16 8-9 4-6 3-8 3-4      | 39 to 48 | 2.20 to _3.96_/0.60 to 0.83 | 0.40 to 0.48   | 28.92 → 28.81 to 58.50 → 58.44 | concaves 2.5, vees 2.8 to 3.4, doubles 1.3, edge, notch                  | 2.2 to 5.8  |
-| one real BoardCAD board            | 11 8 5 11 3             | 38       | 2.55/0.76                   | 0.45           | 47.95 → 47.92                  | edge at the tail, and one from there to the nose                         | 5.4         |
-| eight real Shape3D boards          | 9-13 8-11 5-14 5-14 3-7 | 47 to 71 | 1.82 to _3.12_/0.58 to 0.95 | 0.45 to _0.88_ | 29.66 → 29.63 to 80.29 → 80.10 | vees 0.4 to 5.3, concaves 2.6 to 5.2, doubles 1.0 to 2.2, edges, a notch | 3.9 to 10.2 |
+| three `.brd` made fish and swallow | 16 8-9 4-6 3-8 3-4      | 39 to 48 | 2.20 to _3.96_/0.60 to 0.85 | 0.40 to 0.45   | 28.92 → 28.81 to 58.50 → 58.46 | concaves 2.5, vees 2.8 to 3.4, doubles 1.3, edge, notch                  | 1.8 to 4.3  |
+| one real BoardCAD board            | 11 8 5 11 3             | 38       | 2.56/0.76                   | 0.45           | 47.95 → 47.90                  | edge at the tail, and one from there to the nose                         | 5.7         |
+| eight real Shape3D boards          | 9-13 8-11 5-14 5-14 3-7 | 47 to 71 | 1.82 to _3.12_/0.58 to 0.94 | 0.45 to _0.83_ | 29.66 → 29.62 to 80.29 → 80.13 | vees 0.4 to 5.3, concaves 2.6 to 5.2, doubles 1.0 to 2.2, edges, a notch | 4.6 to 11.6 |
 
 With three lines all nine real boards were flagged for their bottom, up to 1.3 mm off a quarter of the way out, and 9 of the 16
-at the top. With four these are left: two real boards that 14 points cannot follow (0.51 and 0.88), one that is 0.71 off only
-2 mm from its tail, N-longboard, and the made-up files, which a fourth line does not help. It costs between 6 points fewer and
-12 more, and 1 to 5 seconds. The lines stay about as calm along the board as four that go through the old bottom at fixed
-places: on the nine real boards the greatest second difference over 2 cm is the same or up to 0.04 mm more, and its sign
-changes 63 times instead of 49. One real board has a deck that is raised in its middle and gets one more line there: 1.32 mm typical was too
-much, now it is 0.74. The made-up files have needle-sharp ends, which lose 6 to 8 mm to the corner's radius.
+at the top. With four these are left: one real board (0.83), one that is 0.71 off only 2 mm from its tail, N-longboard, and the
+made-up files, which a fourth line does not help. It costs between 6 points fewer and 11 more, and 1 to 6 seconds. Along the
+board the lines are nearly as calm as four that go through the old bottom at fixed places: on the nine real boards the
+greatest second difference over 2 cm is the same or up to 0.04 mm more, and its sign changes 55 times instead of 49.
 
-150 boards changed as people change them (size, rail numbers, sharper corners, one more vee or hollow): all but one opened,
-142 of them inside the limits. That one's deck and bottom already met at its rail.
+One real board has a deck that is raised in its middle and gets one more line there: 1.32 mm typical was too much, now it is
+0.74. The made-up files have needle-sharp ends, which lose 6 to 8 mm to the corner's radius.
+
+150 boards changed as people change them (size, rail numbers, sharper corners, one more vee or hollow), before there was a
+fourth line: all but one opened, 142 of them inside the limits. That one's deck and bottom already met at its rail. 51 more
+since then, the three `.brd` in other widths and thicknesses, half of them with a bottom that bends 4 mm more beside the
+stringer: all opened, 47 inside the limits. Those bends are more than four lines can follow, and are flagged.
 
 ## 8. What must stay of the older code
 
 `packages/io`'s readers; the kernel's board, loft and mesh; in `packages/board2/src`: `convert/`, `classic/old-board.ts`,
-`doc.ts`, `doc-shape.ts`, `features.ts`, `freeze.ts`, `issues.ts`, and of `trim/`: `convert`, `curvature`, `doc`, `loft`,
-`native`, `relief`, `same`, `seams`, `solid` and `station`, with what `clean/` and `core/` use of it.
+`classic/layers.ts`, `doc.ts`, `doc-shape.ts`, `features.ts`, `freeze.ts`, `issues.ts`, and of `trim/`: `convert`,
+`curvature`, `doc`, `loft`, `native`, `relief`, `same`, `seams`, `solid` and `station`, with what `clean/` and `core/` use
+of it.
