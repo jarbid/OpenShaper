@@ -167,11 +167,15 @@ With three lines all nine real boards were flagged for their bottom, up to 1.3 m
 at the top. With four these are left: one real board (0.83), one that is 0.71 off only 2 mm from its tail, N-longboard, and the
 made-up files, which a fourth line does not help. It costs between 6 points fewer and 11 more, and 1 to 6 seconds. Along the
 board the lines are nearly as calm as four that go through the old bottom at fixed places: on the nine real boards the
-greatest second difference over 2 cm is the same or up to 0.04 mm more, and its sign changes 55 times instead of 49. One real board has a deck that is raised in its middle and gets one more line there: 1.32 mm typical was too
-much, now it is 0.74. The made-up files have needle-sharp ends, which lose 6 to 8 mm to the corner's radius.
+greatest second difference over 2 cm is the same or up to 0.04 mm more, and its sign changes 55 times instead of 49.
 
-150 boards changed as people change them (size, rail numbers, sharper corners, one more vee or hollow): all but one opened,
-142 of them inside the limits. That one's deck and bottom already met at its rail.
+One real board has a deck that is raised in its middle and gets one more line there: 1.32 mm typical was too much, now it is
+0.74. The made-up files have needle-sharp ends, which lose 6 to 8 mm to the corner's radius.
+
+150 boards changed as people change them (size, rail numbers, sharper corners, one more vee or hollow), before there was a
+fourth line: all but one opened, 142 of them inside the limits. That one's deck and bottom already met at its rail. 51 more
+since then, the three `.brd` in other widths and thicknesses, half of them with a bottom that bends 4 mm more beside the
+stringer: all opened, 47 inside the limits. Those bends are more than four lines can follow, and are flagged.
 
 ## 8. What must stay of the older code
 
