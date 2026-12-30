@@ -17,6 +17,7 @@ import type { CurvesView } from './use-curves-surface';
 
 /** The share of the way out to the rail as it is said. */
 const AWAY: Readonly<Record<number, string>> = {
+  0.25: 'Near the middle',
   0.5: 'Half way out',
   0.75: 'Three quarters out',
   0.9: 'Beside the rail',
