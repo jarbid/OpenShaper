@@ -76,6 +76,12 @@ describe('status', () => {
     expect(configuredProvider(BUTTONDOWN)).toBe('buttondown');
     expect(configuredProvider({ NEWSLETTER_PROVIDER: 'kit', NEWSLETTER_FORM_ID: '1' })).toBeNull();
   });
+
+  it('stays off while paused, and comes back when the pause is lifted', async () => {
+    expect(configuredProvider({ ...KIT, NEWSLETTER_PAUSED: 'true' })).toBeNull();
+    expect((await status({ ...KIT, NEWSLETTER_PAUSED: 'true' })).enabled).toBe(false);
+    expect(configuredProvider({ ...KIT, NEWSLETTER_PAUSED: 'false' })).toBe('kit');
+  });
 });
 
 describe('subscribe', () => {
