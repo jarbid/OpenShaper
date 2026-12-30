@@ -204,6 +204,8 @@ export type {
 } from './fit/interpolate';
 export { approximateCurve, approximateSurface } from './fit/approximate';
 export type { CurveConstraint, CurveFit, SurfaceConstraint, SurfaceFit } from './fit/approximate';
+export { minimaxFit } from './fit/minimax';
+export type { MinimaxFit } from './fit/minimax';
 export { skinCurves } from './fit/skin';
 export type { SkinResult } from './fit/skin';
 

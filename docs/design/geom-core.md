@@ -182,7 +182,7 @@ packages/geom/
     primitives.ts         exact lines, circles, conics, planes, revolutions, spheres, tori …
     linalg/               internal: dense.ts (Cholesky, pivoted LDLᵀ, Householder QR),
                           banded.ts (banded LU for A9.1), rcm.ts, envelope.ts
-    fit/                  param.ts, interpolate.ts, approximate.ts, skin.ts,
+    fit/                  param.ts, interpolate.ts, approximate.ts, minimax.ts, skin.ts,
                           assemble.ts (internal: collocation rows, Gram matrices)
     solver/               dof.ts (DOF map), fairness.ts (energies), solver.ts
     project.ts            closest point on curve / surface / trimmed surface, batches
@@ -1403,6 +1403,21 @@ export function skinCurves(
     readonly tol?: Partial<Tolerances>;
   },
 ): SkinResult;
+/** The least greatest error of a small dense linear model: min over x of max_k |A_k x − b_k|. */
+export interface MinimaxFit {
+  readonly x: Float64Array;
+  readonly maxError: number;
+  readonly bound: number; // no other x has a greatest error under this
+}
+export function minimaxFit(
+  rows: ArrayLike<number>, // A, row after row
+  targets: ArrayLike<number>,
+  opts: {
+    readonly tolerance: number; // on maxError − bound
+    readonly maxPasses: number;
+    readonly tol?: Partial<Tolerances>;
+  },
+): Result<MinimaxFit>;
 ```
 
 Notes (A2, as built):
@@ -1430,6 +1445,13 @@ Notes (A2, as built):
   The periodic analogue `τ_j = ū(h·(j + (p − 1)/2))` is shifted by `τ_0` with the
   parameters (as `interpolatePeriodic`); the `(p − 1)/2` offset is what keeps an
   even degree's knots off the data sites when `count` equals the number of points.
+- **Least greatest error** (`minimaxFit`, for the bottoms of old boards) is Lawson's
+  iteration on `householderLsq`: each row's weight is multiplied by its error, and
+  the weighted least squares are solved again. Every pass is judged by its errors
+  on the rows as given, and its own weights give the lower bound, so the result
+  says how far from the best it can be. A pass that QR finds rank deficient
+  (`pivotRel`) ends it: with the best so far and `not-converged`, or
+  `singular-system` if it was the first.
 - **End points.** §9.4.1 fixes `P_0 = Q_0` and `P_n = Q_m` and fits only the
   interior control points. `approximateCurve` fits every control point, so a
   clamped result need not pass through the first and last data points (it is the
