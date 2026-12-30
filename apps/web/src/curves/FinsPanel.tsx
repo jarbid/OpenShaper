@@ -22,7 +22,8 @@ import { PickList } from '../components/pick-list';
 import { localizeLengths, type LengthUnit } from '../lengths';
 import type { BoardPoint, FinPoint } from './board-points';
 import { FIN_PICTURES } from './fin-pictures';
-import { FIN_BLADES, FIN_SYSTEMS } from './fin-words';
+import { boxSays, FIN_BLADES, FIN_SYSTEMS, LONG_BOXES } from './fin-words';
+import { finPlans } from './fins-view';
 import { Length, Named, useEditGroup } from './panel-parts';
 import type { CurvesView } from './use-curves-surface';
 
@@ -155,11 +156,16 @@ export function FinsPanel({
 }) {
   const board = useStore(store, (s) => s.board);
   const edit = useEditGroup(store);
-  const { chooseFins, chooseFinSystem, setFin, setFinBlade } = store.getState();
+  const { chooseFins, chooseFinSystem, chooseLongBox, setFin, setFinBlade } = store.getState();
   const { id, usual } = readFins(board);
   const fins = finsOf(board);
   const i = chosen?.curve === 'fin' ? chosen.i : null;
   const f = i === null ? undefined : fins[i];
+  const size =
+    i !== null && f ? boxSays(finPlans(board).find((p) => p.fin === i)!.boxes, units) : null;
+  const long =
+    board.fins?.system !== 'glass-on' &&
+    fins.some((q) => q.blade === 'single' || q.blade === 'noserider');
   const length = (name: string, value: number, number: FinNumber) => (
     <Length
       name={name}
@@ -208,6 +214,14 @@ export function FinsPanel({
         </ul>
       )}
       <FineTune reveal={i === null ? null : `fin ${i}`}>
+        {long && (
+          <Choice
+            name="Long box"
+            value={board.fins?.longBox ?? ''}
+            choices={LONG_BOXES}
+            onSet={(to) => chooseLongBox(to || undefined)}
+          />
+        )}
         {f && i !== null ? (
           <section aria-label="Chosen fin" className="flex flex-col gap-2">
             {f.where !== 'centre' && (
@@ -232,6 +246,7 @@ export function FinsPanel({
               choices={FOILS}
               onSet={(foil) => setFinBlade(i, { foil })}
             />
+            {size && <p className="text-xs text-muted-foreground">{size}</p>}
           </section>
         ) : (
           <p className="text-xs text-muted-foreground">

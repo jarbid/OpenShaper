@@ -79,6 +79,7 @@ export {
   setFins,
   type FinNumber,
   type FinSystem,
+  type LongBox,
 } from './fin-edits';
 export { FIN_CHOICES, type FinPresetId } from './fin-numbers';
 export { DECK_CHOICES, type DeckPresetId } from '../deck-choices';

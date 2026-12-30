@@ -41,9 +41,11 @@ import {
   setFinNumber,
   setFins,
   setFinSystem,
+  setLongBox,
   splitFin,
   type FinNumber,
   type FinSystem,
+  type LongBox,
 } from './fin-edits';
 import { FIN_CHOICES, type FinPresetId } from './fin-numbers';
 import {
@@ -218,6 +220,8 @@ export interface CurvesState extends HistoryFields<CurvesHistoryEntry> {
   /** One of the usual fin setups, and what holds the fins. */
   chooseFins(id: FinPresetId): void;
   chooseFinSystem(system: FinSystem): void;
+  /** The long box of a single fin or a noserider; without one, the usual. */
+  chooseLongBox(longBox?: LongBox): void;
   /** One number, or the blade and foil, of fin `i`; of both sides of a pair. */
   setFin(i: number, name: FinNumber, value: number): void;
   setFinBlade(i: number, to: Parameters<typeof setFinBlade>[2]): void;
@@ -465,6 +469,11 @@ export function createCurvesStore(
         edit(
           follow((b) => setFinSystem(b, system)),
           'Fin system',
+        ),
+      chooseLongBox: (longBox) =>
+        edit(
+          follow((b) => setLongBox(b, longBox)),
+          'Long box',
         ),
       setFin: (i, name, value) =>
         edit(
