@@ -335,6 +335,10 @@ const SHAPED_AT: Readonly<Partial<Record<PatchName, EditorId>>> = {
   corner: 'outline',
 };
 
+/** A step that is not the chosen one, under the pointer: outlined, so that only the chosen one is filled. */
+const UNCHOSEN =
+  'hover:bg-transparent hover:text-inherit hover:ring-1 hover:ring-inset hover:ring-border';
+
 /** The steps of a board, in the order it is shaped: the ones that have an editor here, and the ones to come. */
 function Steps({ step, onStep }: { step: EditorId; onStep: (id: EditorId) => void }) {
   return (
@@ -353,7 +357,7 @@ function Steps({ step, onStep }: { step: EditorId; onStep: (id: EditorId) => voi
             aria-current={here ? 'step' : undefined}
             disabled={!ready}
             onClick={() => ready && onStep(id)}
-            className="h-11 w-full shrink-0 justify-start px-2 text-sm"
+            className={cn('h-11 w-full shrink-0 justify-start px-2 text-sm', !here && UNCHOSEN)}
           >
             <Icon aria-hidden />
             <span className="flex min-w-0 flex-col items-start leading-tight">
@@ -497,7 +501,8 @@ export function CurvesApp({ spawn = spawnCurvesWorker }: CurvesAppProps) {
   const visiting = useSyncExternalStore(desk.subscribe, () => desk.view().visiting);
   // what opening an older board did to it takes the place of the step's tools until that has been read
   const conversion = useSyncExternalStore(desk.subscribe, () => desk.view().report);
-  const viewOnly = useViewOnlyLayout() || visiting;
+  const phone = useViewOnlyLayout();
+  const viewOnly = phone || visiting;
   const fileCommands = useRef<() => Command[]>(null);
   const exportCommands = useRef<() => Command[]>(null);
   const [pictures] = useState(() => createPictures());
@@ -506,9 +511,9 @@ export function CurvesApp({ spawn = spawnCurvesWorker }: CurvesAppProps) {
   }, [pictures, viewOnly]);
   const unpick = useCallback(() => setPick(null), []);
   const isDesktop = useIsDesktop();
-  // the tester's guide, which a tester's link has open
+  // the tester's guide, which a tester's link has open, but not on a phone
   const [trying, setTrying] = useState(
-    () => new URLSearchParams(window.location.search).get('try') === '1',
+    () => !phone && new URLSearchParams(window.location.search).get('try') === '1',
   );
   const wide = useMediaQuery('(min-width: 1280px)', true);
   // where it takes their room, the steps are the icons over the drawing
@@ -719,24 +724,29 @@ export function CurvesApp({ spawn = spawnCurvesWorker }: CurvesAppProps) {
       ? `Your last change was taken back. ${localizeLengths(refusal, units)}`
       : null;
 
+  const warned = thin !== null && !viewOnly;
   const drawing = (
     <Panel className="flex h-full min-h-0 flex-col">
-      <PaneHeader title={EDITORS[step].title}>
+      {/* a warning takes the hint's place; with the step icons there too, both wrap */}
+      <PaneHeader title={EDITORS[step].title} wraps={warned && !listed}>
         <span
           className={cn(
-            'truncate text-xs text-muted-foreground max-sm:hidden',
-            isDesktop && !listed && 'hidden',
+            'text-right text-xs text-muted-foreground max-sm:hidden',
+            (warned || (isDesktop && !listed)) && 'hidden',
           )}
         >
           {viewOnly ? EDITORS[step].way : `${EDITORS[step].hint} ${EDITORS[step].way}.`}
         </span>
-        {thin && !viewOnly && (
+        {warned && (
           <Button
             size="sm"
             variant="outline"
             data-testid="thin-foam"
             title={`${fmtLen(thin.x, units)} from the tail. The limit is under Bottom, in Fine tune.`}
-            className="shrink-0 border-destructive"
+            className={cn(
+              'border-destructive',
+              listed ? 'shrink-0' : 'h-auto min-w-0 shrink whitespace-normal py-1 text-left',
+            )}
             onClick={() => showThin(thin.x)}
           >
             <TriangleAlert aria-hidden className="size-4 text-destructive" />
@@ -756,6 +766,7 @@ export function CurvesApp({ spawn = spawnCurvesWorker }: CurvesAppProps) {
                 className={cn(
                   'min-w-0 shrink px-0 pointer-coarse:min-w-0',
                   isDesktop ? 'w-9' : 'w-11',
+                  id !== step && UNCHOSEN,
                 )}
                 onClick={() => goTo(id as EditorId)}
               >

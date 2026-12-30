@@ -4,10 +4,19 @@ import { Panel, PanelBody, PanelHeader, PanelTitle } from '@openshaper/ui';
 import type { ReactNode } from 'react';
 
 /** What a pane shows, at the left, and what it offers, at the right. */
-export function PaneHeader({ title, children }: { title: string; children?: ReactNode }) {
+export function PaneHeader({
+  title,
+  wraps = false,
+  children,
+}: {
+  title: string;
+  /** The name may take two lines, to leave room for what is beside it. */
+  wraps?: boolean;
+  children?: ReactNode;
+}) {
   return (
     <PanelHeader className="flex min-h-14 items-center justify-between gap-3 px-2">
-      <PanelTitle className="shrink-0">{title}</PanelTitle>
+      <PanelTitle className={wraps ? 'min-w-0' : 'shrink-0'}>{title}</PanelTitle>
       {children}
     </PanelHeader>
   );
