@@ -20,7 +20,7 @@ import {
   readFins,
 } from '@openshaper/store/curves';
 import { READER } from '../curves/engine';
-import { FIN_BLADES, FIN_SYSTEMS } from '../curves/fin-words';
+import { FIN_BLADES, FIN_SYSTEMS, LONG_BOXES, takesLongBox } from '../curves/fin-words';
 import { GROUPS, saysMore, sizeText, type Numbers } from '../curves/number-rows';
 import { fmtLen, fmtVol, lengthUnitByKey, type LengthUnit, type LengthUnitKey } from '../lengths';
 
@@ -107,7 +107,7 @@ function finWords(board: CurvesBoard, len: (cm: number) => string): string[] {
       }`,
       `    base ${len(fin.base)}, depth ${len(fin.depth)}${
         fin.where !== 'centre' ? `, toe ${fin.toe.toFixed(1)}°, cant ${fin.cant.toFixed(1)}°` : ''
-      }`,
+      }${takesLongBox(fins, fin) ? `, long box ${named(LONG_BOXES, fins.longBox ?? '')}` : ''}`,
     ]),
   ];
 }

@@ -224,6 +224,18 @@ it('writes the spec sheet on one page with the numbers of the card', () => {
   expect(text.split(`(${escaped(fmtLen(card.noseWidth, inches))})`).length).toBeGreaterThan(2);
 });
 
+it('names the long box of a fin that takes one, and of no other', () => {
+  const spec = { shaper: '', customer: '', note: '', date: '' };
+  const longboard = job('Longboard', { kind: 'spec', spec });
+  const fins = { ...longboard.board.fins!, longBox: 'futures-10.75' as const };
+  // the paper has its own letter for a half
+  expect(made(longboard).text).toMatch(/long box US 10/);
+  expect(made({ ...longboard, board: { ...longboard.board, fins } }).text).toMatch(
+    /long box Futures 10/,
+  );
+  expect(made(job('Shortboard', { kind: 'spec', spec })).text).not.toContain('long box');
+});
+
 it('does not call a bellied bottom flat', () => {
   const flat = job('Longboard', {
     kind: 'spec',

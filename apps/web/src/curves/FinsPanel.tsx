@@ -22,7 +22,7 @@ import { PickList } from '../components/pick-list';
 import { localizeLengths, type LengthUnit } from '../lengths';
 import type { BoardPoint, FinPoint } from './board-points';
 import { FIN_PICTURES } from './fin-pictures';
-import { boxSays, FIN_BLADES, FIN_SYSTEMS, LONG_BOXES } from './fin-words';
+import { boxSays, FIN_BLADES, FIN_SYSTEMS, LONG_BOXES, takesLongBox } from './fin-words';
 import { finPlans } from './fins-view';
 import { Length, Named, useEditGroup } from './panel-parts';
 import type { CurvesView } from './use-curves-surface';
@@ -163,9 +163,7 @@ export function FinsPanel({
   const f = i === null ? undefined : fins[i];
   const size =
     i !== null && f ? boxSays(finPlans(board).find((p) => p.fin === i)!.boxes, units) : null;
-  const long =
-    board.fins?.system !== 'glass-on' &&
-    fins.some((q) => q.blade === 'single' || q.blade === 'noserider');
+  const long = fins.some((q) => takesLongBox(board.fins!, q));
   const length = (name: string, value: number, number: FinNumber) => (
     <Length
       name={name}

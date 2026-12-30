@@ -358,8 +358,16 @@ Four wedges, one half worked out, the other mirrored, against the same board wit
 - Before and after differ by two pieces of needless work, and by no bit in 936 digests of boards with and without channels: how a solve copies its values (`prepareInterpolation`, every board gains), and turns of a curve looked for where nobody asked (`turnsOf`).
 - So channels add about 7 to 8 to a step that moves the whole board. It was estimated at 3 to 7. The strips take about 4 parts in 10 of the time the channels do, the rail over them another 3 to 4, finding where the lines leave the board 1, and the cut in front half of that (M, a profile of the Shortboard). No single piece is large.
 - **The fins** follow every step. Finding the bottom under them through the strips adds 0.1 to 0.4 to the 0.6 to 0.9 they take (M, the six starting boards, half of 100 steps). A place is looked for on the bottom as before, and then on the one strip it lies on.
-- **In a browser, not measured on a quiet machine yet.** With other work beside it, four boards (`curves-drag.mjs --channels`): half of the steps within 15 for a channel's depth, 21 to 28 for the rail, an edge or a line, 29 to 30 for the rocker and the outline, and 1 in 100 over 70. Without channels, a minute later, half within 7 to 12 and 1 in 100 over 19 to 38.
-- **Against the owner's mark** (at most 30 at the 99th percentile), expected on a quiet machine, an estimate: a channel's depth is inside it, at 13 to 15 for half of the steps. The rocker and the outline take 18 to 22 for half of them. That is longer than a frame, so a step often waits for the one before it, and the slowest 1 in 100 will be over 30. The rail and the deck are near the mark and may fall on either side of it.
+- **In a browser, on a quiet machine** (M, 2026-12-30, `curves-drag.mjs`: four boards, a move a frame; from the move of the pointer to the triangles on the page, ms; the same fixed work took 8.5 to 8.9 beside the channels; a few short commands ran beside the last two sets). Without channels every drag is inside the owner's mark (at most 30 at the 99th percentile). With them none is, though the hand still sees 55 boards a second: a step takes nearly a frame, so it often waits for the one before it.
+
+| Dragged               | Half, no channels | 99 % | Half, four wedges | 99 % | Half, two sides | 99 % |
+| --------------------- | ----------------- | ---- | ----------------- | ---- | --------------- | ---- |
+| All drags             | 8.8               | 23.0 | 18.6              | 45.4 | 30.4            | 51.3 |
+| The outline           | 12.0              | 28.2 | 26.3              | 58.6 | 38.9            | 57.3 |
+| The lift of the tail  | 8.9               | 22.5 | 21.1              | 45.2 | 33.0            | 53.3 |
+| The rail's width      | 9.2               | 19.9 | 20.6              | 47.8 | 31.5            | 58.5 |
+| A channel's depth     |                   |      | 11.8              | 35.9 |                 |      |
+| Boards shown a second | 61                |      | 55                |      | 43              |      |
 
 The way to win it back is the waiting described in `core-design.md` 3.4, not a coarser channel.
 

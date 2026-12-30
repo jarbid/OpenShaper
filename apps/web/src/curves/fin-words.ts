@@ -18,12 +18,16 @@ export const FIN_BLADES: readonly (readonly [Fin['blade'], string])[] = [
 ];
 /** The long boxes of a single fin or a noserider, the usual one first; it is stored as no pick at all. */
 export const LONG_BOXES: readonly (readonly ['' | NonNullable<FinSet['longBox']>, string])[] = [
-  ['', 'US 10½ in (usual)'],
+  ['', 'US 10½ in'],
   ['us-8.5', 'US 8½ in'],
   ['fcs-10', 'FCS 10 in'],
-  ['futures-10.75', 'Futures 1-Shot 10¾ in'],
-  ['futures-8', 'Futures 1-Shot 8 in'],
+  ['futures-10.75', 'Futures 10¾ in'],
+  ['futures-8', 'Futures 8 in'],
 ];
+
+/** Whether a fin takes a long box, whatever the system of the others. */
+export const takesLongBox = ({ system }: FinSet, { blade }: Pick<Fin, 'blade'>): boolean =>
+  system !== 'glass-on' && (blade === 'single' || blade === 'noserider');
 
 /** The size of what is routed for one fin, in a line. */
 export function boxSays(boxes: FinPlan['boxes'], units: LengthUnit): string | null {
