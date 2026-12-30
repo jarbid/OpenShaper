@@ -27,6 +27,10 @@ const titleOf = (band: number): string => (band === 0 ? 'Tuck' : `Band ${band}`)
 
 type Pen = ReturnType<typeof pen>;
 
+/** The board's name, and the side of it where the sheets are of one. */
+const titled = ({ name, side }: SheetBands): string =>
+  side ? `${name}, ${side.toUpperCase()} side` : name;
+
 /** The bands of the set, in the order of the table's columns: as cut, the tuck last. */
 function columnsOf({ places }: SheetBands): number[] {
   const all = new Set(places.flatMap((p) => p.flats.map((f) => f.band)));
@@ -38,7 +42,9 @@ function plan(p: Pen, set: SheetBands, x: number, y: number, w: number, h: numbe
   const length = set.outline[set.outline.length - 2]!;
   const half = Math.max(...set.outline.filter((_, i) => i % 2 === 1));
   const k = Math.min(w / length, h / half);
-  const at = (px: number, py: number): number[] => [x + px * k, y + py * k];
+  // seen from above: a right side of its own lies below its stringer
+  const turned = set.side === 'Right';
+  const at = (px: number, py: number): number[] => [x + px * k, y + (turned ? half - py : py) * k];
   p.line(
     set.outline.flatMap((v, i, a) => (i % 2 ? [] : at(v, a[i + 1]!))),
     'cut',
@@ -55,6 +61,7 @@ function plan(p: Pen, set: SheetBands, x: number, y: number, w: number, h: numbe
     });
     if (marks.length >= 4) p.line(marks, 'cut', colourOf(band));
   }
+  if (set.side) p.text(x + length * k * 0.45, y - 0.9, `${set.side.toUpperCase()} side`, 12);
   p.text(x, y - 0.9, 'Tail');
   p.text(x + length * k - 0.7, y - 0.9, 'Nose');
 }
@@ -101,7 +108,7 @@ function table(p: Pen, set: SheetBands, rows: readonly number[], y: number): voi
 function overview(set: SheetBands, width: number, height: number): Pen[] {
   const head = pen();
   const top = height - 0.6;
-  head.text(0, top, `${set.name} - rail bands`, 16);
+  head.text(0, top, `${titled(set)} - rail bands`, 16);
   const said = [
     ...set.facts.map((words) => ({ words, colour: undefined })),
     ...set.warnings.map((words) => ({ words, colour: '0.8 0.05 0.05' as const })),
@@ -165,7 +172,7 @@ function sectionPage(set: SheetBands, i: number, width: number, height: number):
   const above = flats.filter((f) => f.band > 0).length * STEP + 0.9;
   // the words and the rulers stand at the page's left and bottom, whatever the section's shape
   const page = pen();
-  const title = `${set.name} - rail bands - ${letter(i)}  ${place.title.join(' - ')}`;
+  const title = `${titled(set)} - rail bands - ${letter(i)}  ${place.title.join(' - ')}`;
   page.text(0, height - 0.5, title, 12);
   page.text(0, height - 1, 'Full size: print at 100% and check the rulers with a tape.', 8);
   // the flats in two columns, the notes under them
@@ -241,19 +248,23 @@ function drawFlat(p: Pen, { band, from, to }: SheetFlat, cut: number): void {
     if (y >= cut) p.line([y - 0.08, z - 0.08, y + 0.08, z + 0.08], 'cut', colourOf(band));
 }
 
-/** The sheets of a set of rail bands, landscape. */
-export function bandsPdf(set: SheetBands, paper: SheetPaper): Uint8Array {
+/** The sheets of a set of rail bands, landscape; of two sides, one set after the other. */
+export function bandsPdf(sets: SheetBands | readonly SheetBands[], paper: SheetPaper): Uint8Array {
   const size = PAPER_SIZES.find((q) => q.id === paper)!;
   const [w, h] = [size.hPt, size.wPt];
   const [width, height] = [w / POINTS_PER_CM - 2 * MARGIN, h / POINTS_PER_CM - 2 * MARGIN];
-  const sheets = [
-    ...overview(set, width, height),
-    ...set.places.map((_, i) => sectionPage(set, i, width, height)),
-  ];
+  const sheets = [sets]
+    .flat()
+    .flatMap((set) =>
+      [
+        ...overview(set, width, height),
+        ...set.places.map((_, i) => sectionPage(set, i, width, height)),
+      ].map((p) => ({ set, p })),
+    );
   const m = n(MARGIN * POINTS_PER_CM);
-  const pages: PageDoc[] = sheets.map((p, i) => {
+  const pages: PageDoc[] = sheets.map(({ set, p }, i) => {
     const foot = pen();
-    foot.text(0, -0.5, `${set.name} - page ${i + 1} of ${sheets.length}`, 7);
+    foot.text(0, -0.5, `${titled(set)} - page ${i + 1} of ${sheets.length}`, 7);
     foot.text(width - 7, -0.5, BRAND_LINE, 7);
     return {
       width: w,

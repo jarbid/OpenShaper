@@ -7,7 +7,7 @@ import { BRAND_LINE } from '../brand';
 import { PAPER_SIZES, POINTS_PER_CM, type PaperSize } from '../paper';
 import { buildPdf, esc, n, type PageDoc } from '../pdf-core';
 import type { SheetBoard } from './board';
-import { INCH, pen, ruler } from './pen';
+import { INCH, pen, ruler, whole } from './pen';
 
 export type SheetPaper = 'a4' | 'letter';
 
@@ -63,27 +63,55 @@ function stations(board: SheetBoard): (SheetBoard['stations'][number] & { row: n
   });
 }
 
-function outlinePiece(board: SheetBoard): Piece {
-  const { outline } = board;
+/** A board whose sides differ as two halves to draw one at a time. */
+type Side = 'Left' | 'Right';
+
+/**
+ * The half outline with its stringer. It is drawn as it lies on the deck with the printed side up and the nose to the
+ * right: the left half above its stringer, a right half of its own below it (`side`). Without `side` the one half
+ * serves for both.
+ */
+function outlinePiece(board: SheetBoard, side?: Side): Piece {
+  const { outline, stations: places } = (side === 'Right' && board.right) || board;
+  const out = side === 'Right' ? -1 : 1;
   const length = most(outline, 0);
-  const [x0, y0] = [1, 1.8];
-  const p = pen(x0, y0);
-  p.line(outline, 'cut');
-  p.line([-0.5, 0, length + 0.5, 0], 'stringer');
-  p.text(length / 2, -0.4, 'Stringer');
-  for (const { x, label } of board.marks) {
-    p.line([x, 0, x, -0.8], 'cut');
-    p.text(x + 0.1, -1.1, label, 7);
-  }
-  for (const s of stations(board)) {
-    p.line([s.x, 0, s.x, s.half], 'help');
-    s.outline.forEach((words, i) => p.text(s.x + 0.15, 1.9 + 1.2 * s.row - 0.45 * i, words, 7));
-  }
   const top = most(outline, 1);
-  p.text(length * 0.225, top * 0.55, `${board.name} - outline, half, from the stringer`, 14);
-  board.facts.forEach((fact, i) => p.text(length * 0.225, top * 0.55 - 0.7 - 0.55 * i, fact, 10));
-  // the half that is drawn is the left one
-  for (const fin of board.fins.filter((f) => f.side !== -1)) {
+  const [x0, y0] = [1, 1.8];
+  const p = pen(x0, out > 0 ? y0 : top + 0.8);
+  /** `y` out from the stringer, for words that stand on their line: below the stringer they hang from it. */
+  const words = (x: number, y: number, said: string, size: number) =>
+    p.text(x, out > 0 ? y : -y - size / 40, said, size);
+  const turned = (points: readonly number[]) => points.map((v, i) => (i % 2 ? out * v : v));
+  p.line(turned(outline), 'cut');
+  p.line([-0.5, 0, length + 0.5, 0], 'stringer');
+  p.text(length / 2, out > 0 ? -0.4 : 0.15, 'Stringer');
+  for (const { x, label } of board.marks) {
+    p.line([x, 0, x, -0.8 * out], 'cut');
+    p.text(x + 0.1, out > 0 ? -1.1 : 0.9, label, 7);
+  }
+  for (const s of stations({ ...board, stations: places }).filter((q) => q.outline.length > 0)) {
+    p.line([s.x, 0, s.x, out * s.half], 'help');
+    // the first line is the upper one on both sides of the stringer
+    s.outline.forEach((said, i) =>
+      words(s.x + 0.15, (out > 0 ? 1.9 - 0.45 * i : 0.8 + 0.45 * i) + 1.2 * s.row, said, 7),
+    );
+  }
+  const title = side ? `${side.toUpperCase()} half` : 'half';
+  // the first line read is the upper one, whichever side of the stringer the block is on
+  const head = out > 0 ? top * 0.55 : -top * 0.55 + 0.7 + 0.55 * board.facts.length;
+  p.text(length * 0.225, head, `${board.name} - outline, ${title}, from the stringer`, 14);
+  board.facts.forEach((fact, i) => p.text(length * 0.225, head - 0.7 - 0.55 * i, fact, 10));
+  if (side) {
+    // where the outlines cross the stringer at the tail, which need not be the tail's furthest point
+    const at = outline[0]!;
+    p.line([at, -0.6, at, 0.6], 'cut');
+    words(at + 0.3, 0.75, 'Lay LEFT and RIGHT together at this mark, then cut the end', 7);
+    const big = out * top * 0.45;
+    p.text(length * 0.66, big, side.toUpperCase(), 64);
+    p.text(length * 0.66, big - 0.8, 'This side up, on the deck', 10);
+  }
+  // the half that is drawn is the left one, unless it is said to be the right
+  for (const fin of board.fins.filter((f) => f.side !== -out)) {
     p.line(fin.base, 'cut');
     for (const box of fin.boxes) p.line([...box, box[0]!, box[1]!], 'help');
   }
@@ -127,17 +155,24 @@ function rockerPiece(board: SheetBoard): Piece {
   return { width: length + 2 * x0, height: tall + under + 0.2, ops: p.ops };
 }
 
-function cutPiece({ label, base, line }: SheetBoard['cuts'][number]): Piece {
-  const [low, high] = [Math.min(base, least(line, 1)), most(line, 1)];
-  const wide = most(line, 0);
+/**
+ * Half a cut; where the sides differ the whole of it, one line, seen from the tail: the left half to the left of the
+ * stringer.
+ */
+function cutPiece({ label, base, line, right }: SheetBoard['cuts'][number]): Piece {
+  const all = right ? [...line, ...right] : line;
+  const [low, high] = [Math.min(base, least(all, 1)), most(all, 1)];
+  const [before, after] = right
+    ? [Math.max(0, most(line, 0)), Math.max(0, most(right, 0))]
+    : [0, most(line, 0)];
   // little beside it: a half board is nearly as wide as a sheet
   const x0 = 0.3;
-  const p = pen(x0, 0.7 - low);
-  p.line(line, 'cut');
+  const p = pen(x0 + before, 0.7 - low);
+  p.line(right ? whole(line, right) : line, 'cut');
   p.line([0, low - 0.4, 0, high + 0.4], 'stringer');
-  p.line([0, base, wide, base], 'help');
-  p.text(0.2, high + 0.6, label.join(' - '), 9);
-  return { width: Math.max(wide + 2 * x0, 16), height: high - low + 1.9, ops: p.ops };
+  p.line([-before, base, after, base], 'help');
+  p.text(0.2 - before, high + 0.6, label.join(' - '), 9);
+  return { width: Math.max(before + after + 2 * x0, 16), height: high - low + 1.9, ops: p.ops };
 }
 
 /**
@@ -307,10 +342,11 @@ function cover(
 
 /** The drawings of a set, in the order they are printed. */
 function partsOf(board: SheetBoard): [string, (rows?: { step: number; live: number }) => Piece][] {
-  const parts: ReturnType<typeof partsOf> = [
-    ['Outline', () => outlinePiece(board)],
-    ['Rocker and deck', () => rockerPiece(board)],
-  ];
+  const two = ['Left', 'Right'] as const;
+  const parts: ReturnType<typeof partsOf> = board.right
+    ? two.map((side) => [`Outline, ${side}`, () => outlinePiece(board, side)])
+    : [['Outline', () => outlinePiece(board)]];
+  parts.push(['Rocker and deck', () => rockerPiece(board)]);
   if (board.cuts.length > 0)
     parts.push(['Cross-sections', (rows) => stack(board.cuts.map(cutPiece), rows)]);
   return parts;

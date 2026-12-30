@@ -6,7 +6,7 @@
 import { BRAND_LINE } from '../brand';
 import { PAPER_SIZES, POINTS_PER_CM } from '../paper';
 import { buildPdf, n } from '../pdf-core';
-import { pen } from './pen';
+import { pen, whole } from './pen';
 import type { SheetPaper } from './pdf';
 import type { SheetSpec } from './spec';
 
@@ -30,11 +30,16 @@ const placed = (points: readonly number[], k: number, x: number, y: number, flip
 /** The whole outline with its fins, and the side under it; returns how far down they came. */
 function drawings(p: Pen, sheet: SheetSpec, width: number, top: number): number {
   const length = Math.max(...along(sheet.outline, 0), ...along(sheet.deck, 0));
-  const half = Math.max(...along(sheet.outline, 1));
+  const other = sheet.right ?? sheet.outline;
+  const half = Math.max(...along(sheet.outline, 1), ...along(other, 1));
   const k = width / length;
   const middle = top - half * k;
   p.line(placed(sheet.outline, k, 0, middle), 'cut');
-  p.line(placed(sheet.outline, k, 0, middle, -1), 'cut');
+  p.line(placed(other, k, 0, middle, -1), 'cut');
+  if (sheet.right) {
+    p.text(length * k * 0.5, middle + 0.2, 'Left', 8);
+    p.text(length * k * 0.5, middle - 0.45, 'Right', 8);
+  }
   p.line([0, middle, length * k, middle], 'stringer');
   for (const fin of sheet.fins) p.line(placed(fin.base, k, 0, middle), 'cut');
   const under = middle - half * k - 0.5;
@@ -53,21 +58,28 @@ function drawings(p: Pen, sheet: SheetSpec, width: number, top: number): number 
 function sections(p: Pen, cuts: SheetSpec['cuts'], width: number, top: number): number {
   if (cuts.length === 0) return top;
   const box = width / cuts.length;
-  const half = Math.max(...cuts.flatMap((c) => along(c.line, 0)));
+  const half = Math.max(...cuts.flatMap((c) => [...along(c.line, 0), ...along(c.right ?? [], 0)]));
   const k = (box - 0.6) / (2 * half);
   let lowest = top;
   cuts.forEach((cut, i) => {
-    const zs = along(cut.line, 1);
+    const zs = [...along(cut.line, 1), ...along(cut.right ?? [], 1)];
     const [low, high] = [Math.min(cut.base, ...zs), Math.max(...zs)];
     const middle = box * (i + 0.5);
     const floor = top - (high - low) * k;
-    p.line(placed(cut.line, k, middle, floor - low * k), 'cut');
-    p.line(
-      cut.line.map((v, j) => (j % 2 === 0 ? middle - v * k : floor + (v - low) * k)),
-      'cut',
-    );
+    const across = (line: readonly number[]) =>
+      line.map((v, j) => (j % 2 === 0 ? middle + v * k : floor + (v - low) * k));
+    if (cut.right) p.line(across(whole(cut.line, cut.right)), 'cut');
+    else {
+      p.line(placed(cut.line, k, middle, floor - low * k), 'cut');
+      p.line(across(cut.line.map((v, j) => (j % 2 === 0 ? -v : v))), 'cut');
+    }
     const said = cut.label.join(' - ');
     p.text(middle - 0.11 * said.length, floor - 0.35, said, 7);
+    if (cut.right) {
+      p.text(middle - 1.1, floor - 0.75, 'Left', 7);
+      p.text(middle + 0.5, floor - 0.75, 'Right', 7);
+      lowest = Math.min(lowest, floor - 0.75);
+    }
     lowest = Math.min(lowest, floor - 0.35);
   });
   return lowest;
