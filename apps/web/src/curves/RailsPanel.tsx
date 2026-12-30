@@ -9,11 +9,12 @@ import {
   RAIL_NUMBERS,
   readRails,
   sectionValue,
+  setEdgeHard as withEdgeHard,
   type CurvesStore,
   type RailNumber,
 } from '@openshaper/store/curves';
 import { Button, Checkbox, cn, Select } from '@openshaper/ui';
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { useStore } from 'zustand';
 import { FineTune } from '../components/fine-tune';
 import { NumField, type EditGroup } from '../components/num-field';
@@ -204,6 +205,9 @@ export function RailsPanel({
   const { hard, places } = edgeOr(board);
   const [, , fade, end] = places;
   const corner = view.cut?.rail?.angle.bottom ?? null;
+  // a line under the rail that starts at the tail leaves the edge there no room
+  const taken = hard === 0 && withEdgeHard(board, 1) === board;
+  const takenNote = useId();
   const value = (name: RailNumber): number =>
     sectionValue(board, { part: 'rail', name }, at, READER);
   const set = (name: RailNumber) => (to: number) => setSection({ part: 'rail', name }, at, to);
@@ -235,7 +239,15 @@ export function RailsPanel({
         spoken={hard === 0 ? 'None' : `${Math.round(100 * hard)} per cent`}
         edit={edit}
         onSet={(percent) => setEdgeHard(percent / 100)}
+        disabled={taken}
+        describedBy={taken ? takenNote : undefined}
       />
+      {taken && (
+        <p id={takenNote} className="text-xs text-muted-foreground">
+          The line under the rail starts at the tail and takes this edge’s place. Let it begin
+          further forward to have both.
+        </p>
+      )}
       {hard > 0 && (
         <>
           <Length
