@@ -12,6 +12,6 @@ export default defineConfig({
     // and the fitting, solver and quadrature suites to come are seconds of real
     // geometry each under that load. Vitest 5 fails a synchronous test that
     // overruns its timeout, so the budget is stated here.
-    testTimeout: 20_000,
+    testTimeout: 60_000,
   },
 });
