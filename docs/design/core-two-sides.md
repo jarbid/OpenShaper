@@ -263,6 +263,17 @@ The heights are solved as today, over the whole width instead of over one half.
 
 The drawing for a cutter and `sheets/board.ts` give every fin its side already.
 
+**The paper.** The engine hands over each half with its y outward, and the two always meet: both outlines have the same first and last point on the stringer, and so have both halves of a cut (M: 0 on the 96 cuts of half a swallow beside half a round pin).
+
+- **What to read.** `drawBoard(c)`: `outline` and `right`, and in each cut `line` and `right`. `right` is only there where the sides differ. `planBands(c, ask, right)` gives one side's flats. `planFins` asks for the outline of a side.
+- **Two outline templates, LEFT and RIGHT,** each as it lies on the deck with the nose to the right: the left one above its stringer line, the right one below, and on both "This side up". A template that is turned over is the other side's shape, which is wrong here. Each has its own half widths and the fins of its side, and both the centre fin.
+- **At the tail both have a mark on the stringer line where the outlines cross it,** and it is where to lay them together. The tail's furthest point can lie beside the stringer: the tip of the half swallow reaches 3.4 further than the crossing (M). So the ticks count from the tail's tip on both, and a board's length is `shapeNumbers`' and not the outline's last point.
+- **The crossing may be at a slant.** There each template ends in an angle that is not square, and the saw line goes on from the one into the other. So the end is cut once the two are laid together, not half by half.
+- **Cuts whole:** the left line up and the right one back, one closed line, seen from the tail with left on the left. Where only one side reaches a place, behind a crotch, the other's line is empty, and what is drawn is the loop round that tip.
+- **DXF:** the outline out along `outline` and back along `right` with its y turned over, the two shared points once. The cuts as above.
+- **Rail bands a side at a time,** a sheet for each, marked. The places along the board are the same for both. `skipped` says where a side does not reach.
+- **Words:** "52.1 wide, left 26.4, right 25.7". A board whose sides are equal keeps the paper it has.
+
 **When this is built,** `core-design.md` changes with it: rule 2 ("crosses the stringer squarely") and the nose and the tail in 3.2.
 
 ## 8. What is refused, and in which words
