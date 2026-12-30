@@ -1,4 +1,4 @@
-# Choices made without asking (current, 2026-12-25)
+# Choices made without asking (current, 2026-12-30)
 
 Small choices in the new editor that nobody decided yet: the ones below were made on the way, so that the work could go on. Each stands until the owner says otherwise. **Answer only what you would change.** What was asked and answered is in `engine-requirements.md` 1 and is not repeated here.
 
@@ -31,9 +31,18 @@ Small choices in the new editor that nobody decided yet: the ones below were mad
 
 - One pair of wings sits at 14.5% of the length from the tail, two pairs at 6.5% and 14%. Each cuts the rail in by 1.5% of the board's width. Its corners are rounded to 3 mm and its step runs 5 mm along the board.
 - A bat tail's two notches are 1.2% of the length deep, halfway between the middle and the tip, with straight sides. No source gives numbers for a bat tail, so these are ours.
+- One pair of wings more, under Fine tune, stands ahead of the others: as near the wide point, in proportion, as the foremost pair stands to it from the one behind.
 - The pictures in the lists show both deeper than they are.
 - A half moon is a round scoop 3% of the length deep, a crescent one of 2.2%. "Your own cut" starts as a straight cut 2% deep with a round bottom of 2 cm, and one point on each side to pull. No source gives numbers for these either.
 - Pulled by hand, the tips of a cut stay at the end of the board. The length changes only where you type it or resize.
+
+## Two different sides
+
+- The width of the board is left plus right, and the widest place is where that sum is greatest.
+- The rails change over from one side's to the other's within 10 cm of the stringer, at the nose and at the tail.
+- Where one side has ended, the deck and the bottom go by the width of the other.
+- The rail bands of both sides stand at the same places.
+- Each fin of a pair is named, and warned of, by itself.
 
 ## Size
 
@@ -67,6 +76,7 @@ Small choices in the new editor that nobody decided yet: the ones below were mad
 - The templates are half boards, from the stringer out. The paper follows the units: A4 for metric, US Letter for inches.
 - Templates give the usual places, 6, 12 and 24 in from the ends, with the middle and the widest one.
 - The rocker template is cut to the rocker as typed. The finished bottom is a dashed line beside it where there is a concave.
+- The edges of channels are dashed lines on the outline, and a layer of their own in the DXF. A hard edge is not drawn on either.
 - Rail bands start with three bands, the least foam left on, and a tuck of 30 degrees. A mark up the rail counts from the lowest place of the outer part of the bottom. Marks in inches are rounded to 1/16.
 - The spec sheet keeps the shaper's name in this browser. The customer's name and the note are asked each time, and nothing of it goes into the board's file.
 
@@ -84,4 +94,7 @@ Small choices in the new editor that nobody decided yet: the ones below were mad
 
 ## Old boards
 
+- A tail that was cut into the board with a cut layer in Shape3D, and the swallow of a BoardCAD board, keep a square cut. The usual rolled edge is one click away.
+- A deck that is higher off the stringer than three lines can follow gets a fourth. It is called "Near the middle".
+- Hollows and channels that were cut out of a board with a cut layer are left out, and the report names them.
 - A dome taken from an old board follows the rule above, so some old boards need a few more points than they would otherwise. They stay within the limits that were agreed.
