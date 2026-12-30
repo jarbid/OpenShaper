@@ -166,8 +166,10 @@ export interface Fin {
 
 export interface FinSet {
   /** What holds them, which says what is routed into the board. */
-  readonly system: 'glass-on' | 'fcs-ii' | 'fcs-x2' | 'futures';
+  readonly system: 'glass-on' | 'fcs-ii' | 'fcs-fusion' | 'fcs-x2' | 'futures';
   readonly fins: readonly Fin[];
+  /** The long box of a single fin or a noserider. Without it the usual one, a US box of 10 1/2 inches. */
+  readonly longBox?: 'us-8.5' | 'fcs-10' | 'futures-10.75' | 'futures-8';
 }
 
 /** What the right side has of its own. What is not here is the left side's, mirrored (docs/design/core-two-sides.md). */

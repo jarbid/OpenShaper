@@ -9,10 +9,15 @@ import { stepOf } from './step';
 const built = buildCurves(shortboard);
 if (!built.ok) throw new Error(built.message);
 const box: Pocket = {
-  ...{ name: 'Rear fin box', shape: 'slot', length: 17, width: 1.3, depth: 2 },
+  name: 'Rear fin box',
   ...{ at: [20, 0, 1], along: [1, 0, 0], inward: [0, 0, 1] },
+  layers: [{ figure: { length: 17, width: 1.3, corner: 0.65 }, depth: 2 }],
 };
-const plug: Pocket = { ...box, name: 'Leash plug', shape: 'plug', length: 3, width: 3 };
+const plug: Pocket = {
+  ...box,
+  name: 'Leash plug',
+  layers: [{ figure: { length: 3, width: 3, corner: 1.5 }, depth: 2 }],
+};
 const text = stepOf(built.value, {
   name: "Jo's 6'2",
   date: '2026-01-02T03:04:05',
@@ -29,11 +34,13 @@ it('has the board and each pocket as a part and a solid with its name, no two th
 });
 
 it('has a name on every face', () => {
-  const slot = ['Mouth', 'Floor', 'Wall', 'Wall', 'Wall', 'Wall'];
+  // two sides and two quarters at each end; the round one is four quarters
+  const slot = ['Mouth', 'Floor', ...Array<string>(6).fill('Wall')];
+  const round = ['Mouth', 'Floor', ...Array<string>(4).fill('Wall')];
   expect(namesOn('ADVANCED_FACE')).toEqual([
     ...['Deck', 'Bottom', 'Nose fillet', 'Rail left', 'Rail right'],
     ...['Corner fillet left', 'Corner fillet right', 'Tail edge'],
-    ...[...slot, ...slot, 'Mouth', 'Floor', 'Wall'],
+    ...[...slot, ...slot, ...round],
   ]);
 });
 

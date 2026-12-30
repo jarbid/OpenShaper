@@ -67,8 +67,8 @@ describe('the usual sets', () => {
   it('begin 3 mm off the box of a centre fin, all the way to the tail', () => {
     const next = setChannels(board, 'four', reader);
     const [inner, outer, back] = channelPoints(next, at(next), reader);
-    // half of a box 0.31 inches wide, and 3 mm
-    const off = (0.31 * 2.54) / 2 + 0.3;
+    // half of the FCS II box, 37.5 mm wide, and 3 mm
+    const off = 3.75 / 2 + 0.3;
     expect([inner!.out, outer!.out, back!.out]).toEqual(
       [off, off + 5.6, off].map((cm) => expect.closeTo(cm, 9)),
     );

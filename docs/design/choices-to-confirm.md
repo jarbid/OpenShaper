@@ -42,8 +42,9 @@ Small choices in the new editor that nobody decided yet: the ones below were mad
 - They start at 35% of the length from the tail and are at full depth from 20% back.
 - They run out through the tail on every tail, round tails and pins too, and turn in so that the outermost leaves inside a tail's corners. "Fades out" is one click away.
 - The first edge stays 3 mm off the box of a centre fin, or 4 mm off the stringer where there is none.
-- A set from the list is laid anew when the tail, the fins or the size is changed. One that was changed by hand stays as it is, and the board warns where a box lies across an edge. With six or eight channels and four or five fins the rear boxes can lie across an edge (28 of 1,728 sets of board, tail, fins and system that were tried): the board says so, and the channels are not made narrower for it.
+- A set from the list is laid anew when the tail, the fins or the size is changed. One that was changed by hand stays as it is, and the board warns where a box lies across an edge.
 - They cannot be put on a board with two different sides yet, and the screen says so.
+- Since the boxes have their real widths, some usual sets lie across the rear or side boxes and the board warns: with four, six or eight channels on quads and five-fins (Shortboard and Mid length already with four), with six or eight under keel twins, and with eight under some side fins (the list: fin-boxes.md, "Channels under the boxes"). If you want, the set can be made to lie inside the rear boxes, as it already keeps off the centre box.
 
 ## Two different sides
 
@@ -69,7 +70,8 @@ Small choices in the new editor that nobody decided yet: the ones below were mad
 ## Fins
 
 - The hard edge follows the front pair until its ends are dragged. With one fin or none it stays put.
-- The boxes: FCS and FCS II are ¾ in deep, a long box is 1 in wide and 1 in deep, and a single fin gets a 10½ in long box unless it is glassed on. These sizes come from today's editor and are not confirmed by a maker's page: **check them against a box in the hand before a board is cut.**
+- The boxes are the holes of fin-boxes.md: FCS II, FCS Fusion, FCS X-2 plugs, Futures (flange and body) and the long boxes (US 10½ in unless another is picked). Lengths and widths are mostly printed by a maker or a shop; the waists, the Futures slots and the Futures place along the fin are measured off drawings and photos or modelled. **Check one against a box in the hand before a board is cut.** The holes have no room for glue.
+- Each hole has a flat mouth and floor. The bottom is curved, so a Futures flange (2 mm) runs out by up to 0.1 mm at one end on the Shortboard.
 - Base lengths of 6½ in for a keel and 7 in for a single fin, and four shapes of blade, are ours.
 - A new length moves the fins with it. A new tail does not.
 

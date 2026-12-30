@@ -9,6 +9,8 @@ import { usualFins, type FinPresetId } from './fin-numbers';
 import { followFins } from './edge-edits';
 
 export type FinSystem = FinSet['system'];
+/** A long box that is not the usual one. */
+export type LongBox = NonNullable<FinSet['longBox']>;
 /** What a fin's numbers are called: `fromTail` is where the back of its base is, cm. */
 export type FinNumber = 'fromTail' | 'inset' | 'base' | 'depth' | 'sweep' | 'toe' | 'cant';
 
@@ -23,7 +25,7 @@ export const finsOf = (board: CurvesBoard): readonly Fin[] => board.fins?.fins ?
 const withFins = (board: CurvesBoard, fins: readonly Fin[]): CurvesBoard =>
   followFins({
     ...board,
-    fins: { system: board.fins?.system ?? FIRST_SYSTEM, fins },
+    fins: { ...board.fins, system: board.fins?.system ?? FIRST_SYSTEM, fins },
   });
 
 const same = (a: Fin, b: Fin, length: number): boolean =>
@@ -100,7 +102,14 @@ export function setFins(board: CurvesBoard, id: FinPresetId): CurvesBoard {
 export function setFinSystem(board: CurvesBoard, system: FinSystem): CurvesBoard {
   return board.fins?.system === system
     ? board
-    : { ...board, fins: { system, fins: finsOf(board) } };
+    : { ...board, fins: { ...board.fins, system, fins: finsOf(board) } };
+}
+
+/** Which long box a single fin or a noserider takes; without one, the usual, of which nothing is kept. */
+export function setLongBox(board: CurvesBoard, longBox?: LongBox): CurvesBoard {
+  if (!board.fins || board.fins.longBox === longBox) return board;
+  const { system, fins } = board.fins;
+  return { ...board, fins: { system, fins, ...(longBox && { longBox }) } };
 }
 
 /** The pair `i` as a fin on the left and one on the right, with the same numbers. */

@@ -29,11 +29,12 @@ an STL file, for printers and mesh programs. The code is in `packages/board2/src
   Corner fillet, Notch wall and Crotch fillet. Left and right are those of someone on the board who looks to the nose. Two
   corners on a side are numbered from the nose. 4 faces on a mid length, 16 on a squash with wings. Channels add faces of
   their own, named too (`core-channels.md` 10): 31 on a shortboard with four wedges.
-- **A plain body beside it for each fin box**, or two where a box is cut as two: slots with square ends, or round plugs.
-  They are the fins' own (`standFins`, `core/fins.ts`), named after them: "Side left fin box, front". No maker publishes
-  the sizes, so check them with a box in the hand before you cut (`feature-presets.md`, 5). The board itself is whole. A
-  body stands 5 mm out of the bottom (`POCKET_OUT`), and its floor is where the box's is. With the mouth on the bottom
-  itself, OpenCascade cut the boxes out of three boards of five wrongly.
+- **A plain body beside it for each fin box**, or two for an FCS X-2 fin (its two round plugs). Each is the hole of the
+  real box (`fin-boxes.md`): its outline is straight lines and true arcs, and a box with a flange has a second, narrower
+  step under a flat ledge. They are the fins' own (`standFins`, `core/fins.ts`), named after them: "Side left fin box".
+  Some sizes are scaled off drawings and photos, so check them with a box in the hand before you cut. The board itself is
+  whole. A body stands 5 mm out of the bottom (`POCKET_OUT`), and each floor is where the box's is. With the mouth on the
+  bottom itself, OpenCascade cut the boxes out of three boards of five wrongly.
 - In the header the board's name, the date it was given and "OpenShaper"; no person.
 
 The file of a starting board, with its fin boxes, is 0.5 to 1.1 MB. It takes 0.2 to 0.4 s, its check included.
@@ -64,6 +65,14 @@ of its own. A program that keeps parts apart shows the file as an assembly of th
   engine takes them it finds one valid solid too, with every face and that tolerance.
 - By hand too, the fin boxes cut out of the board in OpenCascade: the starting boards with their own, and 26 more pairs of
   a board and a set-up. Always one valid solid, less just what the boxes have inside the board.
+- With the real holes (30 December 2026), by hand again: the six starting boards, each with the boxes of FCS II, FCS
+  Fusion, FCS X-2 and Futures as a quad, FCS II and Futures as a thruster, and the five long boxes. All 66 cuts give one
+  valid solid. What each box shares with the board is within 0.5 % of its depth over the bottom added up column by column.
+  The volume of the whole board before the cut, less that after it, differs from the share by up to 3 cm³. That is not
+  foam left behind: on the Fish, where it is largest, what the cut board still shares with each hole is 0 (US 10½ in,
+  1-Shot 8 in, FCS 10 in and a Futures thruster).
+  `step.occt.test.ts` keeps one such cut, on a board with a flat bottom, where the share is
+  known from the boxes alone.
 
 - Three boards with channels have joined these tests since: wedges that run off a squash tail, round grooves off a swallow's
   walls, and flat floors that end before the tail.

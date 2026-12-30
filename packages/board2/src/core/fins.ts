@@ -1,20 +1,23 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 /**
  * The fins as they stand on a board: each pair as two, with the height of the bottom under it read off the board's own
- * finished bottom, its channels cut in, its blade as a thin closed body, the pockets of its box, and what to say of a fin
- * that does not fit. It reads a board that is only drafted too, so the fins follow a drag.
+ * finished bottom, its channels cut in, its blade as a thin closed body, the pockets of its box and their mouths as faces
+ * on the bottom, and what to say of a fin that does not fit. It reads a board that is only drafted too, so the fins follow a drag.
  *
  * The blade stands on the straight line between the two ends of its base, square to it, leant out by its cant; the row at
  * its root is then taken down or up onto the bottom, so it sits on a vee or a concave as it is.
  */
 import { createScratch, DEFAULT_TOLERANCES, surfaceEvalInto } from '@openshaper/geom';
 import type { NurbsSurface } from '@openshaper/geom';
+import { BOX_MARK, BOX_OUTLINE } from '../clean/budget';
 import type { PanelOnRing } from '../clean/finish';
 import type { Pocket } from '../clean/pocket';
 import type { CurvesDraft } from './build';
 import { depthOf, outAt } from './channels';
 import type { Channels } from './channels';
 import { bladeAt, FOIL, THICK } from './fin-blades';
+import type { Figure } from './fin-boxes';
+import { addMark, type MarkMesh } from './fin-marks';
 import { boxOutline, planFins, type BoxPlan, type FinPlan } from './fin-plan';
 import { readOutline } from './outline-reader';
 import { sideOf } from './sides';
@@ -31,6 +34,9 @@ export interface FinBody {
 
 export interface StandingFin extends FinPlan {
   readonly body: FinBody;
+  /** Its boxes' mouths and their slots, as faces on the bottom: for the 3D view. */
+  readonly mouths: FinBody;
+  readonly slots: FinBody;
   readonly pockets: readonly Pocket[];
 }
 
@@ -277,11 +283,31 @@ function pocketOf(name: string, box: BoxPlan, plan: FinPlan, under: Under): Pock
     at: [box.x, box.y, under.z],
     along: squareTo([fx - bx, fy - by, 0], under.up),
     inward: under.up,
-    shape: box.shape,
-    length: box.length,
-    width: box.width,
-    depth: box.depth,
+    layers: box.layers,
   };
+}
+
+type Shown = Pick<StandingFin, 'body' | 'mouths' | 'slots'>;
+
+/** The faces of a fin's boxes on the bottom. */
+function marksOf(plan: FinPlan, under: (x: number, y: number) => Under): Omit<Shown, 'body'> {
+  const mouths: MarkMesh = { positions: [], indices: [] };
+  const slots: MarkMesh = { positions: [], indices: [] };
+  // a centre fin's box is half over the stringer: on equal sides the bottom is read on one
+  const zAt = (x: number, y: number): number | undefined => {
+    const there = under(x, y);
+    return there.on ? there.z : undefined;
+  };
+  for (const box of plan.boxes) {
+    addMark(mouths, box.layers[0]!.figure, 0, box, plan, zAt, BOX_MARK.proud);
+    for (const s of box.slots)
+      addMark(slots, s.figure, s.along, box, plan, zAt, 2 * BOX_MARK.proud);
+  }
+  const body = ({ positions, indices }: MarkMesh): FinBody => ({
+    positions: Float32Array.from(positions),
+    indices: Uint32Array.from(indices),
+  });
+  return { mouths: body(mouths), slots: body(slots) };
 }
 
 /** One side of a board as its fins find it. What is on the right is seen as in a mirror, so `y` is outward on both. */
@@ -293,8 +319,8 @@ interface Ground {
   readonly foam: (x: number, y: number) => number;
   /** Why a place in plan is not on the bottom. */
   readonly where: (x: number, y: number) => string;
-  /** The bodies of the fins on it, by their record. */
-  readonly bodies: Map<number, FinBody>;
+  /** The bodies of the fins on it and of their boxes, by their record. */
+  readonly bodies: Map<number, Shown>;
 }
 
 function groundOf(c: CurvesDraft, side: Side, under: Ground['under']): Ground {
@@ -398,27 +424,34 @@ export function standFins(c: CurvesDraft): Standing {
       const [[bx, by], [fx, fy]] = [left.back, left.front];
       for (const s of [0, 0.5, 1]) check('base', bx + s * (fx - bx), by + s * (fy - by));
       const { channels } = c.shape;
-      const mouths = left.boxes.map((box) => boxOutline(box, left));
+      const traced = (figure: Figure, box: BoxPlan) =>
+        boxOutline(figure, box, left, { chord: BOX_OUTLINE.checked, step: BOX_OUTLINE.step });
+      const mouths = left.boxes.map((box) => traced(box.layers[0]!.figure, box));
       if (channels && mouths.some((mouth) => acrossLine(channels, mouth))) {
         for (const [x, y] of mouths.flat()) check('box', x, y);
         warn(`${one ? 'box lies' : 'boxes lie'} across the edge of a channel`);
       }
+      // the first step of a hole is its widest, and says whether it hangs over; each has its own depth to fit
+      for (const [x, y] of mouths.flat()) check('box', x, y);
       for (const [k, box] of left.boxes.entries())
-        for (const [x, y] of mouths[k]!) {
-          check('box', x, y);
-          if (!(foam(x, y) > box.depth))
-            warn(`${one ? 'box is' : 'boxes are'} deeper than the board is thick there`);
-        }
+        for (const [n, { figure, depth }] of box.layers.entries())
+          for (const [x, y] of n === 0 ? mouths[k]! : traced(figure, box))
+            if (!(foam(x, y) > depth))
+              warn(`${one ? 'box is' : 'boxes are'} deeper than the board is thick there`);
     }
-    let body = bodies.get(plan.fin);
-    if (!body) bodies.set(plan.fin, (body = bodyOf(f, left, under)));
+    let shown = bodies.get(plan.fin);
+    if (!shown)
+      bodies.set(plan.fin, (shown = { body: bodyOf(f, left, under), ...marksOf(left, under) }));
     const name = boxName(plan.name);
     const pockets = left.boxes.map((box, k) => {
       const label = left.boxes.length > 1 ? `${name}, ${k === 0 ? 'front' : 'back'}` : name;
       const p = pocketOf(label, box, left, under(box.x, Math.max(0, box.y)));
       return mirror ? { ...p, at: over(p.at), along: over(p.along), inward: over(p.inward) } : p;
     });
-    return { ...plan, body: mirror ? mirrored(body) : body, pockets };
+    const { body, mouths, slots } = shown;
+    return mirror
+      ? { ...plan, body: mirrored(body), mouths: mirrored(mouths), slots: mirrored(slots), pockets }
+      : { ...plan, body, mouths, slots, pockets };
   });
   return { fins, warnings };
 }

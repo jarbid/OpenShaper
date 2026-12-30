@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import type { CurvesBoard, Fin } from '@openshaper/board2/core';
+import { readBoardFile, writeBoardFile } from '@openshaper/board2/core/board-file';
 import { STARTERS } from '@openshaper/board2/starters';
 import { describe, expect, it } from 'vitest';
 import {
@@ -11,6 +12,7 @@ import {
   setFinNumber,
   setFins,
   setFinSystem,
+  setLongBox,
   splitFin,
 } from './fin-edits';
 import { FIN_CHOICES, type FinPresetId } from './fin-numbers';
@@ -31,6 +33,16 @@ describe('the fin setups', () => {
     expect(thruster.fins!.system).toBe('fcs-ii');
     for (const { id } of FIN_CHOICES)
       expect(readFins(setFins(starter('Longboard'), id)), id).toEqual({ id, usual: true });
+  });
+
+  it('keeps the long box that was picked through fins, setups, systems and the file', () => {
+    const picked = setLongBox(setFins(starter('Longboard'), 'single'), 'futures-8');
+    const later = setFinSystem(setFins(moveFin(picked, 0, 30, 0, reader), '2+1'), 'futures');
+    expect(later.fins!.longBox).toBe('futures-8');
+    const read = readBoardFile(writeBoardFile('Board', later));
+    expect(read.ok && read.board).toEqual(later);
+    // the usual box again leaves nothing of the pick
+    expect('longBox' in setLongBox(later).fins!).toBe(false);
   });
 
   it('moves a centre fin forward for a notch, and never leaves it over the cut', () => {

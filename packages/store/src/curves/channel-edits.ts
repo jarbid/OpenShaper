@@ -61,7 +61,7 @@ function offBoxes({ fins, length }: CurvesBoard, r: Usual): number {
   if (!fins) return 0;
   // the centre fin stands on the stringer, whatever the outline
   const boxes = r.planFins(fins, length, () => 0).flatMap((f) => (f.side === 0 ? f.boxes : []));
-  return Math.max(0, ...boxes.map((b) => b.width / 2 + USUAL_CHANNELS.box));
+  return Math.max(0, ...boxes.map((b) => b.layers[0]!.figure.width / 2 + USUAL_CHANNELS.box));
 }
 
 /** How far apart the two lines are at least, cm: every channel and flat wide enough between them. */

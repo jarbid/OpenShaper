@@ -2,21 +2,15 @@
 /**
  * Where each fin and its box lie on a board, seen from below as from above: all that needs no surface, so that a drawing
  * can follow a hand. `fins.ts` stands the same fins on the surface.
- *
- * The sizes of the boxes are cm. Nothing here is a maker's drawing: a box is its plan length and width and its depth, and
- * which of these a maker confirms is said in docs/design/feature-presets.md 5.
  */
-import type { Fin, FinSet, Side } from './types';
+import { BOX_OUTLINE } from '../clean/budget';
+import { boxesOf, figurePieces, type Box, type Figure } from './fin-boxes';
+import type { FinSet, Side } from './types';
 
-/** One straight-sided pocket in plan, as `Pocket` has it in space. */
-export interface BoxPlan {
-  readonly shape: 'slot' | 'plug';
-  /** The middle of it, board cm. */
+/** One hole in plan: its middle, board cm, and what is in it (`fin-boxes.ts`). */
+export interface BoxPlan extends Omit<Box, 'along'> {
   readonly x: number;
   readonly y: number;
-  readonly length: number;
-  readonly width: number;
-  readonly depth: number;
 }
 
 /** A fin as it lies on the board; a pair is two of these. */
@@ -31,52 +25,6 @@ export interface FinPlan {
   readonly back: readonly [x: number, y: number];
   readonly front: readonly [x: number, y: number];
   readonly boxes: readonly BoxPlan[];
-}
-
-const INCH = 2.54;
-
-/** A box's pockets from the middle of the fin's base, positive to the nose. */
-interface Cut {
-  readonly shape: BoxPlan['shape'];
-  readonly along: number;
-  readonly length: number;
-  readonly width: number;
-}
-
-const slot = (along: number, length: number, width: number): Cut => ({
-  shape: 'slot',
-  along: along * INCH,
-  length: length * INCH,
-  width: width * INCH,
-});
-const plug = (along: number, across: number): Cut => ({
-  shape: 'plug',
-  along: along * INCH,
-  length: across * INCH,
-  width: across * INCH,
-});
-
-const SHORT_BOXES: Readonly<Record<FinSet['system'], readonly Cut[]>> = {
-  'glass-on': [],
-  futures: [slot(0, 4.5, 0.3125)],
-  'fcs-ii': [slot(1, 1.5, 0.31), slot(-1.1, 0.85, 0.31)],
-  'fcs-x2': [plug(1.5, 0.625), plug(-1.5, 0.625)],
-};
-
-/** A single fin's long box, which every system takes: its length is a source's, its width and depth are our own. */
-const LONG_BOX = { length: 10.5, width: 1, depth: 1 } as const;
-/** How deep a box is cut, inches: Futures has a deep box for the rail fins and a shallow one for the centre and the rears. */
-const DEPTH = { deep: 0.75, shallow: 0.5 } as const;
-
-const isLong = (f: Fin): boolean => f.blade === 'single' || f.blade === 'noserider';
-
-/** The pockets of one fin: their places along its base from the middle of it, and their sizes. */
-function cutsOf(set: FinSet, f: Fin, shallow: boolean): readonly (Cut & { depth: number })[] {
-  if (set.system === 'glass-on') return [];
-  if (isLong(f))
-    return [{ ...slot(0, LONG_BOX.length, LONG_BOX.width), depth: LONG_BOX.depth * INCH }];
-  const depth = (set.system === 'futures' && shallow ? DEPTH.shallow : DEPTH.deep) * INCH;
-  return SHORT_BOXES[set.system].map((c) => ({ ...c, depth }));
 }
 
 const SIDES = ['left', 'right'] as const;
@@ -95,13 +43,10 @@ export function planFins(
     const f = set.fins[fin]!;
     const x = f.at * length;
     const [dx, dy] = [Math.cos(toe), -Math.sin(toe)];
-    const boxes = cutsOf(set, f, shallow).map(({ along, shape, ...size }) => ({
-      shape,
+    const boxes = boxesOf(set, f, shallow).map(({ along, ...box }) => ({
+      ...box,
       x: x + (f.base / 2 + along) * dx,
       y: out + (f.base / 2 + along) * dy,
-      length: size.length,
-      width: size.width,
-      depth: size.depth,
     }));
     const front = [x + f.base * dx, out + f.base * dy] as const;
     return { fin, side: 1 as const, name, back: [x, out] as const, front, boxes };
@@ -131,25 +76,34 @@ export function planFins(
   });
 }
 
-/** Straight pieces round a plug's circle, on paper and where its foam is checked. */
-const ROUND = 24;
-
-/** The mouth of a box in plan, round once: a slot's four corners, or a plug's circle. */
+/**
+ * A figure of a box in plan as a closed run of straight pieces, `chord` cm off its arcs at most: of the box itself, or
+ * `along` cm in front of its middle. With `step`, no two places next to each other are further apart than that.
+ */
 export function boxOutline(
-  { shape, x, y, length, width }: BoxPlan,
+  figure: Figure,
+  box: Pick<BoxPlan, 'x' | 'y'>,
   { back, front }: Pick<FinPlan, 'back' | 'front'>,
+  { along = 0, chord = BOX_OUTLINE.drawn as number, step = Infinity } = {},
 ): [number, number][] {
   const size = Math.hypot(front[0] - back[0], front[1] - back[1]);
   const [dx, dy] = [(front[0] - back[0]) / size, (front[1] - back[1]) / size];
-  const at = (along: number, out: number): [number, number] => [
-    x + along * dx - out * dy,
-    y + along * dy + out * dx,
+  const at = (a: number, out: number): [number, number] => [
+    box.x + (along + a) * dx - out * dy,
+    box.y + (along + a) * dy + out * dx,
   ];
-  if (shape === 'plug')
-    return Array.from({ length: ROUND }, (_, i) => {
-      const a = (2 * Math.PI * i) / ROUND;
-      return at((length / 2) * Math.cos(a), (width / 2) * Math.sin(a));
+  return figurePieces(figure).flatMap((p) => {
+    const line = !('r' in p);
+    const turn = line ? 0 : p.to - p.from;
+    const run = line ? Math.hypot(p.to[0] - p.from[0], p.to[1] - p.from[1]) : p.r * Math.abs(turn);
+    const bent = line ? 1 : Math.abs(turn) / (2 * Math.acos(Math.max(-1, 1 - chord / p.r)));
+    const n = Math.max(1, Math.ceil(bent), Math.ceil(run / step));
+    return Array.from({ length: n }, (_, i) => {
+      const t = i / n;
+      if (!('r' in p))
+        return at(p.from[0] + t * (p.to[0] - p.from[0]), p.from[1] + t * (p.to[1] - p.from[1]));
+      const a = p.from + t * turn;
+      return at(p.centre[0] + p.r * Math.cos(a), p.centre[1] + p.r * Math.sin(a));
     });
-  const [l, w] = [length / 2, width / 2];
-  return [at(-l, -w), at(l, -w), at(l, w), at(-l, w)];
+  });
 }

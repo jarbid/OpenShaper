@@ -212,8 +212,22 @@ const board = object<CurvesBoard>({
   },
   fins: {
     optional: object<FinSet>({
-      system: word({ 'glass-on': true, 'fcs-ii': true, 'fcs-x2': true, futures: true }),
+      system: word({
+        'glass-on': true,
+        'fcs-ii': true,
+        'fcs-fusion': true,
+        'fcs-x2': true,
+        futures: true,
+      }),
       fins: list(fin, BOARD_FILE_LIMITS.fins),
+      longBox: {
+        optional: word({
+          'us-8.5': true,
+          'fcs-10': true,
+          'futures-10.75': true,
+          'futures-8': true,
+        }),
+      },
     }),
   },
   right: {

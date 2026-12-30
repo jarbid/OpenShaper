@@ -31,11 +31,19 @@ it.each(STARTERS)(
               .map((w) => `${tail.id} ${set}: ${w.text}`),
           );
       }
-    // one is known and kept: on a round tail the Groveler's eight run straight back under its rear boxes
+    // known since the boxes have their real widths, and waiting to be decided: eight narrow channels run under the
+    // Groveler's rear boxes, and under the Shortboard's side boxes where the tail comes to a point or a round
+    const crossed = (tails: readonly string[], who: string): string[] =>
+      tails.map((t) => `${t} eight: The ${who}: their boxes lie across the edge of a channel.`);
     expect(warned).toEqual(
       name === 'Groveler'
-        ? ['round eight: The rear fins: their boxes lie across the edge of a channel.']
-        : [],
+        ? crossed(
+            TAIL_CHOICES.map((t) => t.id).filter((t) => t !== 'diamond'),
+            'rear fins',
+          )
+        : name === 'Shortboard'
+          ? crossed(['round', 'rounded-pin', 'pin'], 'side fins')
+          : [],
     );
     expect(refused).toEqual([]);
   },

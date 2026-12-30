@@ -103,8 +103,8 @@ describe('standFins', () => {
     expect(closed(left.body).volume).toBeCloseTo(closed(right.body).volume, 3);
     expect(middle.pockets[0]!.name).toBe('Centre fin box');
     // Futures: the front box is deep, the centre one shallow
-    expect(left.pockets[0]!.depth).toBeCloseTo(1.905, 10);
-    expect(middle.pockets[0]!.depth).toBeCloseTo(1.27, 10);
+    expect(left.pockets[0]!.layers.map((l) => l.depth)).toEqual([0.2, 1.9]);
+    expect(middle.pockets[0]!.layers.map((l) => l.depth)).toEqual([0.2, 1.27]);
   });
 
   it('stands on the bottom as it is, along the whole base, on a built board and on a draft', () => {
@@ -123,6 +123,49 @@ describe('standFins', () => {
         }
       }
     }
+  });
+
+  it('shows each box as a flat face on the bottom, facing out of it, and its slots on that', () => {
+    const c = drawn({ ...shortboard, fins: { ...thruster, system: 'fcs-ii' } });
+    for (const { mouths, slots } of standFins(c).fins) {
+      /** The area in plan of its triangles, plus where they face down. */
+      const area = ({ positions: p, indices }: FinBody): number => {
+        let sum = 0;
+        for (let t = 0; t < indices.length; t += 3) {
+          const [a, b, d] = [0, 1, 2].map((k) => 3 * indices[t + k]!) as [number, number, number];
+          sum -=
+            ((p[b]! - p[a]!) * (p[d + 1]! - p[a + 1]!) -
+              (p[d]! - p[a]!) * (p[b + 1]! - p[a + 1]!)) /
+            2;
+        }
+        return sum;
+      };
+      // the FCS II plug is 110 by 37.5 mm and narrower in the middle; its two slots are 6.5 wide
+      expect(area(mouths)).toBeGreaterThan(11 * 2.65);
+      expect(area(mouths)).toBeLessThan(11 * 3.75);
+      expect(area(slots)).toBeCloseTo((4.55 + 3.4) * 0.65 - (4 - Math.PI) * 2 * 0.325 ** 2, 1);
+      const p = mouths.positions;
+      for (let i = 0; i < p.length; i += 9)
+        expect(
+          Math.abs(p[i + 2]! + 0.01 - heightAt(c, p[i]!, Math.abs(p[i + 1]!) + 1e-9)),
+        ).toBeLessThan(0.02);
+    }
+    const bare = standFins(drawn({ ...shortboard, fins: { ...thruster, system: 'glass-on' } }));
+    expect(bare.fins.map((f) => f.mouths.indices.length)).toEqual([0, 0, 0]);
+  });
+
+  it('ends the face of a box where the bottom does, on a fin moved past the tail', () => {
+    const at0: FinSet = {
+      system: 'futures',
+      fins: thruster.fins.map((f) => (f.where === 'pair' ? { ...f, at: 0, inset: 3 } : f)),
+    };
+    const c = drawn({ ...shortboard, fins: at0 });
+    const [left] = standFins(c).fins;
+    const highest = (p: Float32Array): number => Math.max(...p.filter((_, i) => i % 3 === 2));
+    // the flange starts behind the tail: what is left of its face lies no higher than the bottom at the very end
+    expect(Math.min(...left!.mouths.positions.filter((_, i) => i % 3 === 0))).toBeGreaterThan(0);
+    expect(left!.mouths.indices.length).toBeGreaterThan(30);
+    expect(highest(left!.mouths.positions)).toBeLessThan(heightAt(c, 0.01, 4));
   });
 
   it('hangs a fin straight down by its depth under a flat bottom', () => {
@@ -203,7 +246,7 @@ describe('standFins', () => {
     const rear = side(16 / shortboard.length, 0.2, { where: 'right' });
     const { fins, warnings } = standFins(drawn({ ...shortboard, fins: set(pair, rear) }));
     expect(fins.map((f) => f.name)).toEqual(['side left fin', 'front right fin', 'rear right fin']);
-    expect(fins.map((f) => f.pockets[0]!.depth < 1.5)).toEqual([false, false, true]);
+    expect(fins.map((f) => f.pockets[0]!.layers[1]!.depth < 1.5)).toEqual([false, false, true]);
     expect(warnings).toEqual([
       { fin: 1, text: 'The rear right fin: its base hangs over the rail.' },
     ]);
@@ -258,24 +301,30 @@ describe('standFins', () => {
       standFins(drawn({ ...halfSwallow, fins: set(side(cm / halfSwallow.length)) })).warnings;
     const right = { fin: 0, text: 'The side right fin: its base hangs over the end of the board.' };
     // the left tail tip reaches 4 cm further back than the right half does
-    expect(said(2)).toEqual([right]);
+    // there the left fin's base is on the board, and the flange of its box reaches back over the notch
+    expect(said(2)).toEqual([
+      { fin: 0, text: 'The side left fin: its box hangs over the notch of the tail.' },
+      right,
+    ]);
     const left = 'The side left fin: its base hangs over the notch of the tail.';
     expect(said(1)).toEqual([{ fin: 0, text: left }, right]);
   });
 
   describe('on a flat plank 40 wide and 3 thick with two flat grooves on each side, 5 mm deep', () => {
     /** The lines of the set, from the stringer out: a groove's inner lip, its floor from there to there, its outer lip. */
-    const wide = 8 / 2.5;
-    const [first, second] = [1, 1 + 1.5 * wide].map((lip) =>
-      [0, 0.2, 0.8, 1].map((t) => lip + t * wide),
+    // wide enough that a box, 3.2 across, has room on each floor and on the flat between
+    const [wide, land, wall] = [4.5, 0.8, 0.1];
+    const [first, second] = [1, 1 + (1 + land) * wide].map((lip) =>
+      [0, wall, 1 - wall, 1].map((t) => lip + t * wide),
     ) as [number[], number[]];
+    const outer = second[3]! / 20;
     const grooved = (...fins: Fin[]): CurvesBoard => ({
       ...plank({ length: 100, outline: box(20, 4), thick: 3, band: 1.5, tuck: 0.3 }),
       edges: [{ seam: 'bottom', hard: 1, places: [0, 0, 0.2, 0.3] }],
       contours: [
         {
-          ...{ kind: 'channels', each: 2, profile: 'flat', wall: 0.2, land: 0.5, depth: all(0.5) },
-          ...{ front: [0.05, 0.45], back: [0.05, 0.45], places: [0, 0, 0.6, 0.8] },
+          ...{ kind: 'channels', each: 2, profile: 'flat', wall, land, depth: all(0.5) },
+          ...{ front: [0.05, outer], back: [0.05, outer], places: [0, 0, 0.6, 0.8] },
         },
       ],
       fins: set(...fins),
@@ -291,7 +340,7 @@ describe('standFins', () => {
         [(first[1]! + first[2]!) / 2, 0.5],
         [(first[3]! + second[0]!) / 2, 0],
         [(second[1]! + second[2]!) / 2, 0.5],
-        [12, 0],
+        [second[3]! + 2, 0],
       ] as const) {
         const { fins, warnings } = standFins(drawn(grooved(out(y))));
         expect(warnings).toEqual([]);
@@ -302,10 +351,11 @@ describe('standFins', () => {
             z - 11.4,
             1,
           );
-          const { at, inward, depth } = pockets[0]!;
+          const { at, inward, layers } = pockets[0]!;
+          const { depth } = layers.at(-1)!;
           expect(at[2]).toBeCloseTo(z, 3);
           expect(inward[2]).toBeCloseTo(1, 5);
-          expect(at[2] + depth * inward[2]).toBeCloseTo(z + 1.905, 3);
+          expect(at[2] + depth * inward[2]).toBeCloseTo(z + 1.9, 3);
         }
       }
     });
@@ -316,7 +366,7 @@ describe('standFins', () => {
         deck: all(2.3),
       });
       // 2.3 takes a box 1.9 deep, and 1.8 does not
-      expect(said(thin(12))).toEqual([]);
+      expect(said(thin(second[3]! + 2))).toEqual([]);
       expect(said(thin((first[1]! + first[2]!) / 2))).toEqual([
         'The side fins: their boxes are deeper than the board is thick there.',
       ]);
@@ -344,8 +394,8 @@ describe('standFins', () => {
       const narrow = grooved(centre(0.2, { blade: 'single' }));
       const near = narrow.contours!.map((c) => ({
         ...c,
-        front: [0.016, 0.45],
-        back: [0.016, 0.45],
+        front: [0.016, outer],
+        back: [0.016, outer],
       }));
       expect(said({ ...narrow, contours: near as CurvesBoard['contours'] })).toEqual([
         'The centre fin: its box lies across the edge of a channel.',

@@ -15,14 +15,22 @@ import {
 } from 'three';
 import { createTapTracker } from './tap';
 
-/** A closed body in board coordinates, cm, and what a tap on it is told as. */
+/**
+ * A closed body in board coordinates, cm, and what a tap on it is told as; or, with a `part`, a flat face on the bottom: a
+ * fin box's plug or a slot in it.
+ */
 export interface FinShape {
   readonly fin: number;
+  readonly part?: 'plug' | 'slot';
   readonly positions: Float32Array;
   readonly indices: Uint32Array;
 }
 
 const COLOR = '#94A3B8';
+/** A plug as moulded, a grey that reads against foam and timber, and the dark in its slots. */
+const PARTS = { plug: '#8A94A6', slot: '#111418' } as const;
+/** How far each is brought to the front of the board's own face, so that it is not lost in it. */
+const FRONT = { plug: -2, slot: -4 } as const;
 
 function Body({ shape, color }: { shape: FinShape; color: string }) {
   const geometry = useMemo(() => {
@@ -32,9 +40,17 @@ function Body({ shape, color }: { shape: FinShape; color: string }) {
     return g;
   }, [shape]);
   useEffect(() => () => geometry.dispose(), [geometry]);
+  const { part } = shape;
   return (
-    <mesh geometry={geometry} userData={{ fin: shape.fin }} castShadow>
-      <meshStandardMaterial color={color} roughness={0.45} flatShading />
+    <mesh geometry={geometry} userData={{ fin: shape.fin }} castShadow={!part}>
+      <meshStandardMaterial
+        color={part ? PARTS[part] : color}
+        roughness={0.45}
+        flatShading
+        polygonOffset={!!part}
+        polygonOffsetFactor={part ? FRONT[part] : 0}
+        polygonOffsetUnits={part ? FRONT[part] : 0}
+      />
     </mesh>
   );
 }
