@@ -42,6 +42,8 @@ id = "30a059a9a9344057ab6ced2316ce2319"
 [vars]
 SUPPORT_CURRENCY = "AUD"
 # Email updates sign-up (worker/newsletter.ts, docs/design/newsletter.md). Every
-# sign-up form stays hidden until these and the NEWSLETTER_API_KEY secret are set.
-# NEWSLETTER_PROVIDER = "kit"
-# NEWSLETTER_FORM_ID = ""
+# sign-up form stays hidden until the NEWSLETTER_API_KEY secret is set on the
+# Worker too. The form id is Kit's "OpenShaper updates (site sign-ups)" form, whose
+# double opt-in confirmation email new subscribers get.
+NEWSLETTER_PROVIDER = "kit"
+NEWSLETTER_FORM_ID = "10408325"
