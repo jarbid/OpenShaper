@@ -49,6 +49,7 @@ export {
 } from './outline-numbers';
 export { railBends, SOFT_BUMP } from './rail-bends';
 export {
+  addWing,
   chooseWings,
   readWingChoice,
   readWings,
