@@ -74,9 +74,10 @@ test('the drawing’s hint and the thin foam warning are whole', async ({ page }
     for (const width of [1440, 1100]) {
       await page.setViewportSize({ width, height: 900 });
       const head = page.getByRole('heading', { name, exact: true }).first().locator('..');
-      const sizes = await head.evaluate((e) => [e.scrollWidth - e.clientWidth, e.clientHeight]);
-      expect(sizes[0], `${name} at ${width}`).toBeLessThanOrEqual(0);
-      expect(sizes[1], `${name} at ${width}`).toBeLessThan(60);
+      // the layout follows the width a render later
+      const fits = () =>
+        head.evaluate((e) => e.scrollWidth <= e.clientWidth && e.clientHeight < 60);
+      await expect.poll(fits, { message: `${name} at ${width}` }).toBe(true);
     }
   }
   await page.setViewportSize({ width: 1440, height: 900 });
