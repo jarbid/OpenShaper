@@ -4,7 +4,7 @@
  * at x = 0. Each kind of original has a small reader that gives this, and nothing else of it is ever looked at.
  */
 import type { PanelName } from '../core/heights';
-import type { Contour, FinSet, HardEdge, RailCurves } from '../core/types';
+import type { Contour, FinSet, HardEdge, NotchEdge, RailCurves } from '../core/types';
 import type { Half } from './apart';
 
 export type XY = readonly [x: number, y: number];
@@ -37,8 +37,12 @@ export interface OldBoard {
   readonly contours: readonly Contour[];
   readonly edges: readonly Pick<HardEdge, 'seam' | 'places'>[];
   readonly fins?: FinSet;
+  /** The edge of the cut into its tail, if that is not to be a rail like the others. */
+  readonly notch?: NotchEdge;
   /** What of it the new engine has no place for, in a shaper's words: "2 channels". */
   readonly leftOut: readonly string[];
   /** Its own surface, without what is left out. */
   surface(): Half;
+  /** The board without the cut through its tail, for a cut that the new engine has no room for. */
+  uncut?(): OldBoard;
 }

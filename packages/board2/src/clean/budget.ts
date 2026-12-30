@@ -397,6 +397,12 @@ export const CONVERSION = {
   inside: 0.02,
   narrow: 0.1,
   /**
+   * The wall of a cut through a tail leans by at most this, cm, and gets the edge that is nearest to an upright one: any wider
+   * or rounder takes off more than a board may move.
+   */
+  lean: 0.1,
+  notch: { reach: [0.3, 0.3], hardness: 0.9, line: 0, upright: 0.9 },
+  /**
    * The vees and hollows that were drawn into an old bottom (convert/bottom.ts). A shape is taken for one if it is `kept` deep
    * somewhere, cm, and the bottom beside it is then that near, with `spare` to choose its depth in where it is not.
    */

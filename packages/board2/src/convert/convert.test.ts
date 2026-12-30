@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { crossSection, knot, splineFromKnots, vec2 } from '@openshaper/kernel';
 import { expect, it } from 'vitest';
+import type { Layer } from '../classic/layers';
 import { readKernel } from '../classic/old-board';
-import { CONVERSION_BUDGET } from '../clean/budget';
+import { CONVERSION, CONVERSION_BUDGET } from '../clean/budget';
 import { studyBoard } from '../study/test-support/boards';
 import { classicNotched, GOLDENS } from '../test-support/classic-samples';
 import { swallowBoard } from '../testing';
@@ -115,6 +116,34 @@ it('keeps the notch of a swallow tail, and says how far a cut that was square is
   expect(report.typical).toBeLessThan(CONVERSION_BUDGET.typicalDeviation);
   expect(report.most.x).toBeLessThan(crotch!.at * board.length);
   expect(report.flagged).toEqual(['board']);
+});
+
+it('makes a swallow tail of a cut through the tail that a Shape3D file has beside its outline', () => {
+  const shortboard = GOLDENS[0]!.load();
+  const [middle, , ...side] = shortboard.outline.knots;
+  const corner = 8;
+  const tail = knot(vec2(0, corner), vec2(0, corner), vec2(20, 15), false, false);
+  const golden = { ...shortboard, outline: splineFromKnots([middle!, tail, ...side]) };
+  const line = (...points: readonly (readonly [number, number])[]) =>
+    splineFromKnots(points.map(([x, y]) => vec2(x, y)).map((p) => knot(p, p, p, false, false)));
+  const cut = (wide: number): Layer => ({
+    face: 'deck',
+    sides: 'both',
+    outer: line([0, wide], [3, 4], [9, 0]),
+    middle: line([0, -5], [9, -5]),
+    slices: [crossSection(3, line([0, -5], [4, -5], [4, 9]))],
+  });
+  const { board, report } = made(readKernel(golden, [cut(corner)]));
+  expect(board.outline.points[0]).toMatchObject({ out: 0 });
+  expect(board.outline.points[0]!.at * board.length).toBeCloseTo(9, 1);
+  expect(board.outline.points.find((p) => p.at === 0)!.out).toBeCloseTo(corner, 1);
+  expect(board.notch).toEqual(CONVERSION.notch);
+  expect(report.found).toContain('notch');
+  expect(report.leftOut).toEqual([]);
+  // with a stump of the tail beside it that no corner has room on, the cut stays a layer
+  const stump = made(readKernel(golden, [cut(corner - 0.3)]));
+  expect(stump.board.outline.points[0]).toMatchObject({ at: 0 });
+  expect(stump.report.leftOut).toEqual(['a cut through the tail']);
 });
 
 it('converts the left side of a board with two sides, and says what it left out', () => {

@@ -1175,6 +1175,8 @@ export interface S3dLayer {
   readonly inner?: Spline;
   /** Its height on the stringer, if it goes in to it. */
   readonly middle?: Spline;
+  /** Its own surface across the board, heights over the rocker: from its inner edge or the stringer to its outer edge. */
+  readonly slices: readonly CrossSection[];
 }
 
 /**
@@ -1196,6 +1198,11 @@ export const readS3dLayers = (text: string): S3dLayer[] =>
       };
       const [outer, inner] = [curve('OtlExt', PLANE_XY), curve('OtlInt', PLANE_XY)];
       const middle = curve('Side', PLANE_XZ);
+      const slices: CrossSection[] = [];
+      for (let i = 0; getChildElement(xml, `Couples_${i}`) !== null; i++) {
+        const [across, along] = [PLANE_YZ, PLANE_XY].map((plane) => curve(`Couples_${i}`, plane));
+        if (across && along) slices.push(crossSection(along.knots[0]!.end.x, across));
+      }
       const [left, right] = ['LeftSide', 'RightSide'].map((tag) => num(xml, tag) !== 0);
       return {
         face: num(xml, 'DeckBot') === DECK_FACE ? 'deck' : 'bottom',
@@ -1203,6 +1210,7 @@ export const readS3dLayers = (text: string): S3dLayer[] =>
         ...(outer && { outer }),
         ...(inner && { inner }),
         ...(middle && { middle }),
+        slices,
       };
     });
 
