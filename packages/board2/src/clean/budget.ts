@@ -213,6 +213,8 @@ export const DISPLAY = {
   sag: Infinity,
   /** Steps across each half of the deck and the bottom, stringer to rail, besides the ends' own. */
   acrossHalf: 24,
+  /** At least so many steps across each strip of a bottom with channels in it. */
+  strip: 8,
   /** Rows of the rail from the deck's band edge to the apex, and from the apex to the tuck's edge. */
   bandRows: 12,
   tuckRows: 10,
@@ -226,7 +228,7 @@ export const DISPLAY = {
 
 /** How finely a board is drawn. */
 export type Detail = Readonly<
-  Record<'step' | 'turn' | 'sag' | 'acrossHalf' | 'bandRows' | 'tuckRows', number>
+  Record<'step' | 'turn' | 'sag' | 'acrossHalf' | 'strip' | 'bandRows' | 'tuckRows', number>
 > & { readonly curvature: boolean };
 
 /**
@@ -238,6 +240,7 @@ export const DRAG_DISPLAY: Detail = {
   turn: 0.35,
   sag: 0.02,
   acrossHalf: 8,
+  strip: 4,
   bandRows: 6,
   tuckRows: 5,
   curvature: false,

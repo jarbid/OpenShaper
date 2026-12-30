@@ -3,7 +3,7 @@
 import { createScratch, surfaceEvalInto } from '@openshaper/geom';
 import type { NurbsSurface } from '@openshaper/geom';
 import { CLEAN_BUDGET } from './budget';
-import type { PanelOnRing } from './finish';
+import type { ChannelledBottom, ChannelStrip, PanelOnRing } from './finish';
 
 /**
  * Where the ring's s lands on a panel's edge: (u, w), with w from 0 on the left side to 1 on the right one. On equal sides
@@ -23,6 +23,26 @@ export function footOf(
   if (s > sT) return [F.sT, across(tail, (s - sT) / (1 - sT))];
   const u = right && F.right ? F.sN + ((s - sN) / (sT - sN)) * (F.sT - F.sN) : s;
   return [u, right ? 1 : 0];
+}
+
+const shareOf = ([from, to]: readonly [number, number], t: number): number =>
+  (t - from) / (to - from);
+
+/** Where a w on the bottom in front of the channels, or on the one behind them, lands on an end of a strip. */
+export const cutOnStrip = (
+  strip: Pick<ChannelStrip, 'front' | 'end'>,
+  end: 'front' | 'end',
+  w: number,
+): readonly [number, number] => [end === 'front' ? 0 : 1, shareOf(strip[end], w)];
+
+/** Where the ring's s lands on strip `i`: on its other end, or on the side that the last one has along the ring. */
+export function ringOnStrip(
+  { front, strips, corner }: Pick<ChannelledBottom, 'front' | 'strips' | 'corner'>,
+  i: number,
+  s: number,
+): readonly [number, number] {
+  if (i === strips.length - 1 && s <= corner) return [shareOf([front.sT, corner], s), 0];
+  return [1, shareOf(strips[i]!.end, s)];
 }
 
 /** Samples per span of the ring's knots at which a seam's angle is read: between the collocation points as well as on them. */

@@ -12,7 +12,7 @@ import { DISPLAY, GUARD } from './budget';
 import type { Detail } from './budget';
 import type { BoardSurface, DrawnSurface, HalfOfRing, PanelOnRing } from './finish';
 import { measureClean } from './measure';
-import { halfNet } from './mesh';
+import { halfNet, undersideOf } from './mesh';
 
 /**
  * Lengths in cm; places along the board from the tail, x = 0, which the rounded tips of a swallow stop a few mm short of:
@@ -245,9 +245,9 @@ export function shapeNumbers(c: DrawnSurface): ShapeNumbers {
 
 /** The lowest point of the underside's rails and panel, as closely as a drawing of `detail` is sampled. */
 function lowestOf(c: BoardSurface, detail: Detail): number {
-  const { ring, right, bottom } = halfNet(c, detail);
+  const net = halfNet(c, detail);
   let least = Infinity;
-  for (const { pos } of [ring, ...(right ? [right.ring] : []), bottom])
+  for (const { pos } of [net.ring, ...(net.right ? [net.right] : []), ...undersideOf(net)])
     for (let i = 2; i < pos.length; i += 3) least = Math.min(least, pos[i]!);
   return least;
 }
