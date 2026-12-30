@@ -4,10 +4,10 @@
  * surface goes through, for a drawing that takes hold of them.
  */
 import type { CurvesDraft, SideShape } from './build';
-import { alongBoard, readerOf } from './curve';
+import { alongBoard, mix, readerOf } from './curve';
 import type { PanelName } from './heights';
 import { ACROSS } from './section';
-import { mix, otherAt, sideOf } from './sides';
+import { otherAt, sideOf } from './sides';
 import type { CurvesBoard, NotchEdge, Side } from './types';
 
 /** The rail at one place of the outline. */
