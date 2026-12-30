@@ -7,6 +7,7 @@ import { alongBoard, readerOf } from '../core/curve';
 import { contoursOf, heightsOf, liftOf } from '../core/heights';
 import type { PanelName } from '../core/heights';
 import { lineWidthOf } from '../core/line-width';
+import { isCut } from '../core/notch';
 import { planOf } from '../core/outline';
 import { Refused } from '../core/refuse';
 import { narrowed } from '../core/room';
@@ -67,7 +68,7 @@ function boardFrom(old: OldBoard, along: Along): CurvesBoard {
     ...(contours.length > 0 && { contours }),
     rail: railCurvesOf({ ...along, sections: beside }, edges),
     edges,
-    ...(old.notch && { notch: old.notch }),
+    ...(old.notch && isCut(outline, length) && { notch: old.notch }),
     ...(old.fins && { fins: old.fins }),
   };
 }
@@ -177,7 +178,7 @@ function asIs(old: OldBoard): Converted {
       found: [
         ...new Set(drawn.map((c) => c.kind)),
         ...(board.edges.length > old.edges.length ? (['edge'] as const) : []),
-        ...(old.notch ? (['notch'] as const) : []),
+        ...(board.notch ? (['notch'] as const) : []),
       ],
       leftOut: old.leftOut,
       flagged: [

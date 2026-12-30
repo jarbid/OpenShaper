@@ -77,9 +77,12 @@ const railOut = (board: CurvesBoard, x: number, side: 1 | -1): number =>
 export const onSide = (point: BoardPoint | null): SidePoint | null =>
   point?.curve === 'rocker' || point?.curve === 'deck' ? point : null;
 
-/** A point is known by its number, so it is the same one only while its curve has as many. */
+/** A point is known by its number, so it is the same one only while its curve, or its part on a cut, has as many. */
 export function countOf(board: CurvesBoard, point: BoardPoint): number {
-  if (point.curve === 'cut') return 1;
+  if (point.curve === 'cut')
+    return point.of.part === 'rail'
+      ? 1
+      : board[point.of.part === 'deck' ? 'deckLines' : 'bottomLines'].length;
   if (point.curve === 'notch') return board.notch ? 1 : 0;
   if (point.curve === 'railNumber') return board.rail[point.name].length;
   if (point.curve === 'fin') return finsOf(board).length;

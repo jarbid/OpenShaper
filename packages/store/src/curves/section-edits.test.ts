@@ -229,6 +229,19 @@ describe('the hard edge under the tail', () => {
   });
 });
 
+it('a deck with one more line reads as its choice by the lines that the choices have', () => {
+  for (const id of deckIds) {
+    const usual = setDeck(board, id);
+    const near = {
+      share: 0.25,
+      points: usual.deckLines[0]!.points.map(([at]) => [at, 0] as const),
+    };
+    const more = { ...usual, deckLines: [near, ...usual.deckLines] };
+    expect(readDeck(more, reader)).toEqual({ id, usual: false });
+    expect(setDeck(more, id)).toEqual(usual);
+  }
+});
+
 it('a shape of the shaper’s own reads as the nearest choice, and as not that one', () => {
   const more = setSectionValue(board, outer, 0.5, DECK_FALL.domed[2], reader);
   expect(readDeck(more, reader)).toEqual({ id: 'medium', usual: false });

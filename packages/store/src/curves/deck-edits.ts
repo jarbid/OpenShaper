@@ -43,11 +43,13 @@ export interface DeckRead {
 }
 
 export function readDeck(board: CurvesBoard, r: CurveReader): DeckRead {
-  const falls = board.deckLines.map((_, line) =>
-    sectionValue(board, { part: 'deck', line }, 0.5, r),
-  );
+  // a line is known by its share: a board may have one that no choice has
+  const falls = board.deckLines.flatMap(({ share }, line) => {
+    const k = SHARES.findIndex((s) => s === share);
+    return k < 0 ? [] : [{ k, fall: sectionValue(board, { part: 'deck', line }, 0.5, r) }];
+  });
   const far = (id: DeckPresetId): number =>
-    falls.reduce((sum, v, k) => sum + Math.abs(v - (DECK_FALL[id][k] ?? v)), 0);
+    falls.reduce((sum, { k, fall }) => sum + Math.abs(fall - DECK_FALL[id][k]!), 0);
   const id = DECK_CHOICES.map((c) => c.id).reduce((a, b) => (far(b) < far(a) ? b : a));
   return { id, usual: sameLines(board.deckLines, id, SAME_FALL) };
 }

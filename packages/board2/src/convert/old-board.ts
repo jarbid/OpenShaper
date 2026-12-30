@@ -37,7 +37,7 @@ export interface OldBoard {
   readonly contours: readonly Contour[];
   readonly edges: readonly Pick<HardEdge, 'seam' | 'places'>[];
   readonly fins?: FinSet;
-  /** The edge of the cut into its tail, if that is not to be a rail like the others. */
+  /** The edge of a cut into its tail, if it cuts them otherwise than with a rail like the others. */
   readonly notch?: NotchEdge;
   /** What of it the new engine has no place for, in a shaper's words: "2 channels". */
   readonly leftOut: readonly string[];
