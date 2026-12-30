@@ -15,7 +15,7 @@ import {
   stlOf,
   type BandsAsk,
 } from '@openshaper/board2/clean';
-import { boxOutline, buildCurves, planFins, standFins } from '@openshaper/board2/core';
+import { boxOutline, buildCurves, planFins, sideOf, standFins } from '@openshaper/board2/core';
 import { readOutline } from '@openshaper/board2/core/outline-reader';
 import type { CurvesBoard, CurvesSurface } from '@openshaper/board2/core';
 import {
@@ -28,7 +28,7 @@ import {
   type SheetPaper,
 } from '@openshaper/export/sheets';
 import { bandsOf, type BandsLook } from './nurbs-curves-bands';
-import { specOf, type SpecWords } from './nurbs-curves-spec';
+import { sidesText, specOf, type SpecWords } from './nurbs-curves-spec';
 import { fmtLen, fmtVol, lengthUnitByKey, type LengthUnitKey } from '../lengths';
 
 export type ExportKind = 'pdf' | 'dxf' | 'bands' | 'spec' | 'step' | 'stl';
@@ -59,10 +59,14 @@ export type ExportResult =
     }
   | { readonly ok: false; readonly message: string };
 
-function finsOf({ fins, outline, length }: CurvesBoard): SheetBoard['fins'] {
+function finsOf(board: CurvesBoard): SheetBoard['fins'] {
+  const { fins, length } = board;
   if (!fins) return [];
-  const read = readOutline(outline, length);
-  return planFins(fins, length, (share) => read.outAt(share)).map((plan) => ({
+  const left = readOutline(sideOf(board, 'left').outline, length);
+  const right = readOutline(sideOf(board, 'right').outline, length);
+  return planFins(fins, length, (share, side) =>
+    (side === 'right' ? right : left).outAt(share),
+  ).map((plan) => ({
     side: plan.side,
     base: [...plan.back, ...plan.front],
     boxes: plan.boxes.map((box) => boxOutline(box, plan).flat()),
@@ -73,7 +77,7 @@ function finsOf({ fins, outline, length }: CurvesBoard): SheetBoard['fins'] {
 export function sheetOf(c: CurvesSurface, { board, name, units, every }: ExportJob): SheetBoard {
   const unit = lengthUnitByKey(units);
   const len = (cm: number): string => fmtLen(cm, unit);
-  const { outline, deck, bottom, rocker, cuts, missed } = drawBoard(c, every);
+  const { outline, right, deck, bottom, rocker, cuts, missed } = drawBoard(c, every);
   const read = numbersAt(
     c,
     cuts.map((cut) => cut.x),
@@ -85,34 +89,24 @@ export function sheetOf(c: CurvesSurface, { board, name, units, every }: ExportJ
   // the headline numbers are the screen's own, so that paper and screen say the same
   const sizes = shapeNumbers(c);
   const measured = measuredNumbers(c);
-  const length = outline[outline.length - 2]!;
+  // where the sides differ a tip may lie further on than the outline's end on the stringer
+  const length = right ? sizes.length : outline[outline.length - 2]!;
   const inches = unit.key === 'in' || unit.key === 'ftin';
   const [step, said] = inches ? [12 * 2.54, 12] : [25, 25];
-  return {
-    name,
-    fins: finsOf(board),
-    facts: [
-      `Length ${len(sizes.length)}    Width ${len(sizes.width)}    Thickness ${len(sizes.middleThickness)}    Volume ${fmtVol(measured.volume)}`,
-      `Rocker: nose ${len(measured.noseRocker)}, tail ${len(measured.tailRocker)}    Widest ${len(sizes.widestAt)} from the tail`,
-      ...(missed.length
-        ? [
-            `Not drawn, the board is in pieces across there: ${missed.map((m) => len(m.x)).join(', ')}`,
-          ]
-        : []),
-    ],
-    outline,
-    deck,
-    rocker,
-    ...(planed && { bottom }),
-    stations: cuts.map((cut, i) => {
+  // each side has a template of its own where its shape is not the mirror of the other's, or a fin is on one side only
+  const two = !!right || !!board.fins?.fins.some((f) => f.where === 'left' || f.where === 'right');
+  const stationsOf = (which: 'line' | 'right') =>
+    cuts.map((cut, i) => {
       const at = cut.name || len(cut.x);
       const { thickness, rocker: rise } = read[i]!;
-      const wide = halfWidth(cut.line);
+      const half = (which === 'right' && cut.right) || cut.line;
+      const wide = half.length ? halfWidth(half) : 0;
+      const of = right ? (which === 'right' ? 'right' : 'left') : 'half';
       return {
         x: cut.x,
         half: wide,
         top: heightAt(deck, cut.x),
-        outline: [at, `${len(wide)} half`],
+        outline: half.length ? [at, `${len(wide)} ${of}`] : [],
         // behind a notch there is no board on the stringer, and just ahead of it only its rounded end
         side: cut.tip
           ? []
@@ -122,7 +116,27 @@ export function sheetOf(c: CurvesSurface, { board, name, units, every }: ExportJ
               ...(thickness === undefined ? [] : [`thick ${len(thickness)}`]),
             ],
       };
-    }),
+    });
+  return {
+    name,
+    fins: finsOf(board),
+    facts: [
+      `Length ${len(sizes.length)}    ${
+        right ? sidesText(sizes, { outline, right }, len) : `Width ${len(sizes.width)}`
+      }    Thickness ${len(sizes.middleThickness)}    Volume ${fmtVol(measured.volume)}`,
+      `Rocker: nose ${len(measured.noseRocker)}, tail ${len(measured.tailRocker)}    Widest ${len(sizes.widestAt)} from the tail`,
+      ...(missed.length
+        ? [
+            `Not drawn, the board is in pieces across there: ${missed.map((m) => len(m.x)).join(', ')}`,
+          ]
+        : []),
+    ],
+    outline,
+    ...(two && { right: { outline: right ?? outline, stations: stationsOf('right') } }),
+    deck,
+    rocker,
+    ...(planed && { bottom }),
+    stations: stationsOf('line'),
     marks: Array.from({ length: Math.floor(length / step) }, (_, i) => ({
       x: (i + 1) * step,
       label: `${(i + 1) * said} ${inches ? 'in' : 'cm'}`,
@@ -131,11 +145,19 @@ export function sheetOf(c: CurvesSurface, { board, name, units, every }: ExportJ
       label: [
         ...(cut.name ? [cut.name] : []),
         `${len(cut.x)} from the tail`,
-        `${len(halfWidth(cut.line))} half width`,
+        ...(cut.right
+          ? (
+              [
+                ['left', cut.line],
+                ['right', cut.right],
+              ] as const
+            ).flatMap(([of, half]) => (half.length ? [`${len(halfWidth(half))} ${of}`] : []))
+          : [`${len(halfWidth(cut.line))} half width`]),
         ...(cut.tip ? ['one tip of the tail'] : []),
       ],
       base: cut.base,
       line: cut.line,
+      ...(cut.right && { right: cut.right }),
     })),
   };
 }
@@ -162,7 +184,12 @@ const WRITERS: Readonly<Record<ExportKind, (c: CurvesSurface, job: ExportJob) =>
   bands: (c, job) => ({
     ends: '-rail-bands.pdf',
     mime: 'application/pdf',
-    data: bandsPdf(bandsOf(c, job.name, job.units, job.bands!).set, job.paper),
+    data: bandsPdf(
+      (c.parts.right ? (['Left', 'Right'] as const) : [undefined]).map(
+        (side) => bandsOf(c, job.name, job.units, job.bands!, side).set,
+      ),
+      job.paper,
+    ),
   }),
   spec: (c, job) => ({
     ends: '-spec.pdf',
@@ -216,16 +243,24 @@ export interface LookJob {
   readonly name: string;
   readonly units: LengthUnitKey;
   readonly bands: BandsAsk;
+  /** The side to show, of a board whose sides differ. */
+  readonly side: 'Left' | 'Right';
 }
 export type LookResult =
-  | ({ readonly ok: true } & Pick<BandsLook, 'widest'>)
+  | ({
+      readonly ok: true;
+      /** The sides differ: there is a side to choose. */
+      readonly sides: boolean;
+    } & Pick<BandsLook, 'widest'>)
   | { readonly ok: false; readonly message: string };
 
-export function lookAtBands({ board, name, units, bands }: LookJob): LookResult {
+export function lookAtBands({ board, name, units, bands, side }: LookJob): LookResult {
   try {
     const built = build(board);
     if (!built.ok) return { ok: false, message: built.message };
-    return { ok: true, widest: bandsOf(built.value, name, units, bands).widest };
+    const sides = !!built.value.parts.right;
+    const { widest } = bandsOf(built.value, name, units, bands, sides ? side : undefined);
+    return { ok: true, sides, widest };
   } catch (e) {
     return { ok: false, message: e instanceof Error ? e.message : String(e) };
   }
