@@ -307,7 +307,7 @@ const EDITORS: Readonly<Record<EditorId, Editor>> = {
   },
   bottom: {
     title: 'Bottom',
-    hint: 'Pull a band’s two handles on the small outline to make it longer or shorter.',
+    hint: 'Pull the handles on the small outline to make a band longer or shorter, or to move a channel’s line.',
     way: NOSE_UP,
     part: 'bottom',
     side: 'bottom',
