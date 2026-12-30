@@ -4,7 +4,9 @@ import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
 import { Head } from 'vite-react-ssg';
 import { trackCta } from '../analytics';
 import { Brandmark, WaveLines } from '../components/marks';
+import { NewsletterForm } from '../components/NewsletterForm';
 import { CoffeeIcon } from '../components/Support';
+import { useNewsletterEnabled } from '../newsletter';
 import {
   CONTACT_EMAIL,
   CONTACT_MAILTO,
@@ -65,6 +67,7 @@ function Brand() {
 
 export function MarketingLayout() {
   const { pathname } = useLocation();
+  const listOn = useNewsletterEnabled();
 
   // Scroll to top on route change (and honour in-page #anchors).
   useEffect(() => {
@@ -201,6 +204,13 @@ export function MarketingLayout() {
                 </span>
               </span>
             </a>
+            {/* The changelog page has its own, bigger sign-up; one per page is enough. */}
+            {listOn && pathname !== '/changelog' && (
+              <div className="mt-6 max-w-sm">
+                <h3 className="label-tech mb-2">Monthly updates</h3>
+                <NewsletterForm source="footer" />
+              </div>
+            )}
           </div>
 
           <div>
@@ -280,6 +290,11 @@ export function MarketingLayout() {
                   className="text-muted-foreground hover:text-foreground"
                 >
                   Open the design app
+                </Link>
+              </li>
+              <li>
+                <Link to="/changelog" className="text-muted-foreground hover:text-foreground">
+                  What&apos;s new
                 </Link>
               </li>
               <li>

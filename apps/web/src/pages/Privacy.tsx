@@ -98,6 +98,23 @@ export default function Privacy() {
             the same public number for everyone.
           </p>
 
+          <h2>Email updates, only if you sign up</h2>
+          <p>
+            You can sign up for an email about what&apos;s new in OpenShaper, about once a month,
+            from the footer, the What&apos;s new page or the editor. Nothing is sent until you click
+            the link in the confirmation email, and every email has an unsubscribe link. Your
+            address goes from the form to our email provider, Kit, and is used for these updates
+            only: it is never sold or shared, and it is never sent to our analytics, which only
+            counts that a sign-up form was shown or sent. After a sign-up, this browser remembers in
+            localStorage that you signed up, so it stops asking. To be removed, use the unsubscribe
+            link or write to <a href={CONTACT_MAILTO}>{CONTACT_EMAIL}</a>.
+          </p>
+          <p>
+            The editor may sometimes offer the updates instead of the support ask after an export.
+            The two take turns and share the same limit, so you won&apos;t see both, or either one
+            more than once every couple of weeks.
+          </p>
+
           <h2>Full tracking, only if you accept</h2>
           <p>
             If you accept via the banner (or the button below), your browser gets a persistent id (a

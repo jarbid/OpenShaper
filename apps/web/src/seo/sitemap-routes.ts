@@ -30,6 +30,7 @@ export const CONTENT_ROUTES: SitemapRoute[] = [
   { path: '/surfboard-construction-methods', priority: '0.8', changefreq: 'monthly' },
   { path: '/build-a-hollow-wooden-surfboard', priority: '0.7', changefreq: 'monthly' },
   { path: '/about', priority: '0.6', changefreq: 'monthly' },
+  { path: '/changelog', priority: '0.5', changefreq: 'weekly' },
   { path: '/privacy', priority: '0.3', changefreq: 'yearly' },
 ];
 
