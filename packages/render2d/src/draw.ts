@@ -3,6 +3,8 @@ import {
   curvatureCombRuns,
   curvatureCombSide,
   curvatureInflections,
+  curvatureSteps,
+  NEAR_STRAIGHT_CURVATURE,
   value,
   type CombSample,
   type Knot,
@@ -418,6 +420,8 @@ export interface EditorOverlays {
   scrubProbe?: number;
   /** Curvature comb on the edited spline(s). */
   curvatureComb?: boolean;
+  /** Comb quill length as a multiple of the default (the comb size control). Default 1. */
+  combScale?: number;
   /** Tunni line + point on every segment of the edited spline(s), draggable. */
   tunni?: boolean;
   /** Vertical reference lines (e.g. center of mass). */
@@ -620,49 +624,75 @@ export const hitSectionMarker = (
 };
 
 /**
- * Pick a uniform per-segment sample count adaptive to the curve's on-screen
- * length: roughly one sample per `PX_PER_SAMPLE` screen pixels, clamped, and
- * capped so the total quill count stays bounded for perf.
+ * Per-segment sample counts that space quills evenly on screen: one about every
+ * `COMB_PX_PER_QUILL` pixels of each segment's on-screen length (so a short tail segment
+ * no longer gets as many quills as a long rail), clamped per segment, and scaled down
+ * together so a pane never draws more than `MAX_TOTAL` for perf.
  */
-const adaptiveCombSamples = (spline: Spline, vp: Viewport): number => {
-  const PX_PER_SAMPLE = 8;
-  const MIN = 12;
+const adaptiveCombSamples = (spline: Spline, vp: Viewport): number[] => {
+  const MIN = 4;
   const MAX = 40;
   const MAX_TOTAL = 400;
-  const segCount = spline.coeffs.length;
-  let screenLen = 0;
-  for (const k of spline.coeffs) {
-    const a = value(k, 0);
-    const b = value(k, 1);
-    screenLen += Math.hypot(b.x - a.x, b.y - a.y) * vp.scale;
-  }
-  const perSeg = Math.round(screenLen / PX_PER_SAMPLE / Math.max(1, segCount));
-  const capped = Math.floor(MAX_TOTAL / Math.max(1, segCount));
-  return Math.max(MIN, Math.min(MAX, capped, perSeg));
+  const lengths = spline.coeffs.map((k) => {
+    // A short polyline, not the chord: a full segment bends too much for its chord.
+    let len = 0;
+    let prev = value(k, 0);
+    for (let i = 1; i <= 8; i++) {
+      const p = value(k, i / 8);
+      len += Math.hypot(p.x - prev.x, p.y - prev.y);
+      prev = p;
+    }
+    return len * vp.scale;
+  });
+  const wanted = lengths.map((l) =>
+    Math.max(MIN, Math.min(MAX, Math.round(l / COMB_PX_PER_QUILL))),
+  );
+  const total = wanted.reduce((a, b) => a + b, 0);
+  const f = total > MAX_TOTAL ? MAX_TOTAL / total : 1;
+  return wanted.map((n) => Math.max(2, Math.floor(n * f)));
 };
 
+/** On-screen spacing (px) the comb aims for between quills. */
+const COMB_PX_PER_QUILL = 7;
 /** World length of a quill at the reference curvature, as a fraction of the pane's extent. */
 const COMB_LENGTH = 0.06;
 /** Quills are capped at this multiple of the reference length (a flat-topped envelope). */
 const COMB_CAP = 3;
+/**
+ * Curvature steps at a point smaller than this fraction of the larger side are not
+ * marked (nor any between two near-straight bends, `NEAR_STRAIGHT_CURVATURE`).
+ */
+export const COMB_STEP_RELATIVE = 0.1;
+/** Colour of a curvature-step mark: amber, apart from the comb and every curve colour. */
+export const COMB_STEP_COLOR = '#F59E0B';
+/** The comb size control's range, as a multiple of the default quill length. */
+export const COMB_SCALE_MIN = 0.25;
+export const COMB_SCALE_MAX = 4;
 
 /**
  * Draw curvature combs ("porcupines") for every spline a pane edits: at samples along
  * each segment, a quill normal to the curve whose length is the curvature, with the
- * quill tips joined into an envelope. The classic fairing aid:
+ * quill tips joined into an envelope and the area between curve and envelope lightly
+ * filled, so the comb reads as one shape — a flat spot is a pinch in it, a bump a swell.
  *
  * - **Outside the board.** Each curve's comb stays on the side facing away from the
  *   pane's other curves (or, alone, from its own middle) — deck quills up, bottom quills
  *   down, outline quills away from the stringer — and never cuts through the foam. Where the curve turns from
  *   convex to concave (a nose kick, a concave into the rail) a small ring marks the
  *   inflection instead of the comb crossing over.
- * - **Continuity.** A smooth envelope means curvature-continuous (G2); a step in it at a
- *   knot is a curvature jump; a quill dropping to the curve is a flat spot.
+ * - **Continuity.** A smooth envelope means curvature-continuous (G2); a quill dropping
+ *   to the curve is a flat spot. Where the envelope steps at a smooth point (the curve
+ *   is tangent there but its curvature jumps), an amber bar spans the step, so the
+ *   breaks worth fairing stand out from the comb's ordinary rise and fall. Real corners
+ *   are not marked: they are meant.
  * - **One scale per pane.** All splines share it, so deck and bottom quills in the rocker
  *   compare directly. A quill at the 95th-percentile curvature is `COMB_LENGTH` of the
- *   pane's extent; tighter spots are capped at `COMB_CAP` times that.
+ *   pane's extent times `scale` (the comb size control); tighter spots are capped at
+ *   `COMB_CAP` times that.
+ * - **Even spacing.** Quills come about every `COMB_PX_PER_QUILL` screen pixels, segment
+ *   by segment.
  *
- * `samplesPerSegment` defaults to an on-screen-length-adaptive count.
+ * `samplesPerSegment` defaults to the on-screen-length-adaptive counts.
  */
 export const drawCurvatureComb = (
   ctx: CanvasRenderingContext2D,
@@ -670,10 +700,12 @@ export const drawCurvatureComb = (
   vp: Viewport,
   color = '#38BDF8',
   samplesPerSegment?: number,
+  scale = 1,
 ): void => {
-  const combs = splines
-    .filter((s) => s.coeffs.length > 0)
-    .map((s) => curvatureCombRuns(s, samplesPerSegment ?? adaptiveCombSamples(s, vp)));
+  const drawn = splines.filter((s) => s.coeffs.length > 0);
+  const combs = drawn.map((s) =>
+    curvatureCombRuns(s, samplesPerSegment ?? adaptiveCombSamples(s, vp)),
+  );
   const ref = curvatureCombReference(combs.flat());
   if (!(ref > 1e-9)) return;
   const b = boundsOf(combs.flat(2).map((c) => c.p));
@@ -691,19 +723,25 @@ export const drawCurvatureComb = (
     );
     return others.length ? others : [centre];
   };
-  const length = (Math.hypot(b.maxX - b.minX, b.maxY - b.minY) || 1) * COMB_LENGTH;
+  const clampedScale = Math.min(COMB_SCALE_MAX, Math.max(COMB_SCALE_MIN, scale || 1));
+  const length = (Math.hypot(b.maxX - b.minX, b.maxY - b.minY) || 1) * COMB_LENGTH * clampedScale;
+  const quillOf = (k: number): number => Math.min(COMB_CAP, Math.abs(k) / ref) * length;
 
   ctx.save();
   ctx.strokeStyle = color;
+  ctx.fillStyle = color;
   ctx.lineWidth = 1;
+  ctx.lineJoin = 'round';
   combs.forEach((runs, i) => {
     const side = curvatureCombSide(runs, insideOf(i));
     const tipOf = (c: CombSample): Vec2 => {
-      const d = side * Math.min(COMB_CAP, Math.abs(c.k) / ref) * length;
+      const d = side * quillOf(c.k);
       return { x: c.p.x + c.normal.x * d, y: c.p.y + c.normal.y * d };
     };
-    // Quills.
-    ctx.globalAlpha = 0.5;
+    // Quills: light, so the envelope and the shape it closes carry the reading.
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 1;
+    ctx.globalAlpha = 0.35;
     ctx.beginPath();
     for (const c of runs.flat()) {
       const a = worldToScreen(vp, c.p);
@@ -712,25 +750,71 @@ export const drawCurvatureComb = (
       ctx.lineTo(tip.x, tip.y);
     }
     ctx.stroke();
+    // The comb's area: along the curve, back along the tips.
+    ctx.globalAlpha = 0.12;
+    for (const run of runs) {
+      if (run.length < 2) continue;
+      ctx.beginPath();
+      run.forEach((c, n) => {
+        const s = worldToScreen(vp, c.p);
+        if (n === 0) ctx.moveTo(s.x, s.y);
+        else ctx.lineTo(s.x, s.y);
+      });
+      for (let n = run.length - 1; n >= 0; n--) {
+        const tip = worldToScreen(vp, tipOf(run[n]!));
+        ctx.lineTo(tip.x, tip.y);
+      }
+      ctx.closePath();
+      ctx.fill();
+    }
     // Envelope joining the tips, broken where a degenerate segment left no samples.
-    ctx.globalAlpha = 0.9;
+    ctx.globalAlpha = 1;
+    ctx.lineWidth = 1.5;
     ctx.beginPath();
     for (const run of runs) {
-      run.forEach((c, i) => {
+      run.forEach((c, n) => {
         const tip = worldToScreen(vp, tipOf(c));
-        if (i === 0) ctx.moveTo(tip.x, tip.y);
+        if (n === 0) ctx.moveTo(tip.x, tip.y);
         else ctx.lineTo(tip.x, tip.y);
       });
     }
     ctx.stroke();
     // Inflections: rings on the curve where the curvature changes sign.
-    ctx.globalAlpha = 1;
+    ctx.lineWidth = 1;
     for (const p of curvatureInflections(runs, ref * 1e-3)) {
       const s = worldToScreen(vp, p);
       ctx.beginPath();
       ctx.arc(s.x, s.y, 3.5, 0, Math.PI * 2);
       ctx.stroke();
     }
+    // Curvature steps at smooth points: an amber bar along the knot's normal across the
+    // envelope's step. It keeps `CLEAR` px off the curve so the control point drawn on top
+    // does not hide it, and is at least `MIN_BAR` px long so a step between two short (or
+    // two capped) quills still shows.
+    const CLEAR = 6;
+    const MIN_BAR = 7;
+    ctx.strokeStyle = COMB_STEP_COLOR;
+    ctx.lineWidth = 3;
+    ctx.lineCap = 'round';
+    for (const step of curvatureSteps(drawn[i]!, COMB_STEP_RELATIVE, NEAR_STRAIGHT_CURVATURE)) {
+      const base = worldToScreen(vp, step.p);
+      const out = worldToScreen(vp, {
+        x: step.p.x + step.normal.x * side,
+        y: step.p.y + step.normal.y * side,
+      });
+      const ol = Math.hypot(out.x - base.x, out.y - base.y) || 1;
+      const ux = (out.x - base.x) / ol,
+        uy = (out.y - base.y) / ol;
+      const a = quillOf(step.before) * vp.scale;
+      const z = quillOf(step.after) * vp.scale;
+      const from = Math.max(Math.min(a, z), CLEAR);
+      const to = Math.max(Math.max(a, z), from + MIN_BAR);
+      ctx.beginPath();
+      ctx.moveTo(base.x + ux * from, base.y + uy * from);
+      ctx.lineTo(base.x + ux * to, base.y + uy * to);
+      ctx.stroke();
+    }
+    ctx.lineCap = 'butt';
   });
   ctx.restore();
 };

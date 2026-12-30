@@ -57,18 +57,18 @@ export default function HollowWoodenSurfboard() {
   return (
     <>
       <Seo
-        title="How to Build a Hollow Wooden Surfboard: From CAD File to Water"
+        title="How to Build a Hollow Wooden Surfboard: CAD File to Water"
         path="/build-a-hollow-wooden-surfboard"
         type="article"
         image="/images/guides/og-hollow-wooden-surfboard.jpg"
-        description="A step-by-step guide to building a hollow wooden (skin-on-frame) surfboard — design the shape in CAD, cut rib and rail templates from DXF or PDF, skin it in Paulownia, and seal it right."
+        description="Build a hollow wooden surfboard step by step: design it in CAD, cut the rib and rail templates from DXF or PDF, skin it in Paulownia and seal it."
       />
       <JsonLd
         data={[
           {
             '@context': 'https://schema.org',
             '@type': 'Article',
-            headline: 'How to Build a Hollow Wooden Surfboard: From CAD File to Water',
+            headline: 'How to Build a Hollow Wooden Surfboard: CAD File to Water',
             description:
               'A step-by-step guide to skin-on-frame hollow wooden surfboard construction, from CAD design and templates to frame, skins, rails and finishing.',
             image: absUrl('/images/guides/og-hollow-wooden-surfboard.jpg'),

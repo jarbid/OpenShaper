@@ -58,7 +58,7 @@ export default function SurfboardDesignGuide() {
   return (
     <>
       <Seo
-        title="Surfboard Design Explained: Outline, Rocker, Rails & Volume"
+        title="Surfboard Design Guide: Outline, Rocker, Rails & Volume"
         path="/surfboard-design-guide"
         type="article"
         description="A clear guide to surfboard design — outline, rocker, rails, foil, volume, bottom contours and fin setups, and how each one changes the way a board rides."
@@ -68,14 +68,14 @@ export default function SurfboardDesignGuide() {
           {
             '@context': 'https://schema.org',
             '@type': 'Article',
-            headline: 'Surfboard Design Explained: Outline, Rocker, Rails & Volume',
+            headline: 'Surfboard Design Guide: Outline, Rocker, Rails & Volume',
             description:
               'A guide to the fundamentals of surfboard design and how each design element affects performance.',
             image: absUrl(OG_IMAGE),
             author: { '@type': 'Person', name: AUTHOR_NAME, url: absUrl('/about') },
             publisher: { '@type': 'Organization', name: SITE_NAME },
             datePublished: '2026-06-02',
-            dateModified: '2026-07-09',
+            dateModified: '2026-12-27',
             mainEntityOfPage: absUrl('/surfboard-design-guide'),
           },
           {
@@ -137,6 +137,11 @@ export default function SurfboardDesignGuide() {
               The nose matters too: a fuller, rounder nose adds paddle power and float up front,
               while a pulled-in nose fits steeper wave faces. Move the wide point forward for an
               easy, drivey feel; move it back for a board that pivots off the tail.
+            </p>
+            <p>
+              To shape one by hand you need the outline at full size: the{' '}
+              <Link to="/surfboard-templates">surfboard templates guide</Link> shows how to print
+              one to your own dimensions.
             </p>
 
             <h2 id="tail">Tail shapes</h2>
@@ -337,6 +342,10 @@ export default function SurfboardDesignGuide() {
                 mid-lengths.
               </li>
             </ul>
+            <p>
+              <Link to="/surfboard-fin-setups">Fin setups explained</Link> compares each layout side
+              by side, with what it suits and how it feels.
+            </p>
             <p>
               Fin choice interacts with everything above: a looser tail outline pairs naturally with
               a thruster or quad, while a drawn-out pin and single fin reward a smoother, more

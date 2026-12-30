@@ -145,4 +145,16 @@ describe('canonical origin', () => {
     await call('https://openshaper.workers.dev/app');
     expect(assetsFetch).toHaveBeenCalledOnce();
   });
+
+  // A crawlable preview copy competes with the real site in search results.
+  it('marks preview deploys noindex', async () => {
+    const res = await call('https://openshaper.workers.dev/surfboard-design-guide');
+    expect(res.headers.get('X-Robots-Tag')).toBe('noindex');
+    expect(await res.text()).toBe('static site');
+  });
+
+  it('never marks the production site noindex', async () => {
+    const res = await call('https://openshaper.com/surfboard-design-guide', scheme('https'));
+    expect(res.headers.get('X-Robots-Tag')).toBeNull();
+  });
 });

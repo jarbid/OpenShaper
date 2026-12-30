@@ -1,0 +1,44 @@
+# OpenShaper
+
+> OpenShaper is free, open-source surfboard design software (surfboard CAD) that runs in the browser. You draw a board's outline, rocker and cross-sections, see volume, area and weight update live, place fins, and export STEP, STL, DXF and 1:1 printable PDF templates. It opens Shape3d (.s3dx, .s3d) and BoardCAD (.brd) files, works offline once installed, needs no account, and uploads nothing. Licensed GPL-3.0-or-later; it began as a modern rebuild of BoardCAD-LE.
+
+Key facts:
+
+- Price: free, with no paid tier, no account and no watermark.
+- Platforms: any modern browser on desktop, tablet or phone; installs as an app for offline use.
+- Exports: STEP (true B-spline surfaces for CAD/CAM), STL, DXF (polylines or splines), 1:1 PDF templates tiled across A4 or Letter paper, rail-band shaping sheets, and hollow wooden surfboard frame templates.
+- Fins: single, twin, thruster, quad, 2+1 and five-fin, with glass-on, FCS II, FCS X2 and Futures systems.
+- Not supported yet: writing Shape3d or AKU files, and machine G-code (use the STEP or DXF in your CAM software).
+
+## App
+
+- [OpenShaper design app](https://openshaper.com/app): the editor itself.
+- [Home](https://openshaper.com): overview of what the app does.
+
+## Guides and tools
+
+- [Surfboard volume calculator](https://openshaper.com/surfboard-volume-calculator): litres for your weight and ability, and volume estimated from length, width and thickness, with measured shape factors.
+- [Surfboard design guide](https://openshaper.com/surfboard-design-guide): outline, tail shapes, rocker, rails, foil, bottom contours, dimensions and fins.
+- [Surfboard templates](https://openshaper.com/surfboard-templates): how to make and print a free full-size surfboard template to your own dimensions.
+- [Surfboard fin setups](https://openshaper.com/surfboard-fin-setups): thruster, quad, twin, 2+1, single and five-fin compared.
+- [Surfboard design software compared](https://openshaper.com/surfboard-design-software): OpenShaper, Shape3d X, AkuShaper and BoardCAD side by side.
+- [Surfboard construction methods](https://openshaper.com/surfboard-construction-methods): PU, EPS/epoxy, soft-top, hollow wood, chambered wood, compsand and 3D-printed cores.
+- [Build a hollow wooden surfboard](https://openshaper.com/build-a-hollow-wooden-surfboard): skin-on-frame build from CAD file to water.
+
+## Documentation
+
+- [Documentation overview](https://openshaper.com/docs)
+- [Editing a board](https://openshaper.com/docs/editing)
+- [Specs and measurements](https://openshaper.com/docs/specs)
+- [Fins](https://openshaper.com/docs/fins)
+- [Construction templates](https://openshaper.com/docs/construction)
+- [Exporting](https://openshaper.com/docs/export)
+- [Files and templates](https://openshaper.com/docs/files)
+- [Offline and installing](https://openshaper.com/docs/offline)
+- [Keyboard shortcuts](https://openshaper.com/docs/shortcuts)
+
+## Optional
+
+- [About OpenShaper](https://openshaper.com/about): who builds it and why.
+- [Privacy and analytics](https://openshaper.com/privacy)
+- [Source code on GitHub](https://github.com/jarbid/openshaper)
