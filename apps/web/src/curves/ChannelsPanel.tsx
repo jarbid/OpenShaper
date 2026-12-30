@@ -25,11 +25,8 @@ import { CHANNEL_PICTURES } from './channel-pictures';
 import { READER } from './engine';
 import { Length, Named, Share, Slider } from './panel-parts';
 
-/**
- * Whether the list of sets is shown in the Bottom step. Not until the engine builds a board with channels; one that is
- * opened from a file has its card either way.
- */
-export const CHANNELS_IN_LIST = false;
+/** Whether the list of sets is shown in the Bottom step. A board that has a set has its card either way. */
+export const CHANNELS_IN_LIST = true;
 
 /** The deepest the slider goes, cm: half an inch, the deepest that is made. */
 const DEEPEST = 1.27;
@@ -188,9 +185,13 @@ export function ChannelShape({
         />
       )}
       {widths && <SpecRow label="Each channel" value={fmtLen(widths.wide, units)} />}
-      <p className="text-xs text-muted-foreground">
-        A wedge has its steep wall on the rail’s side. Walls are shares of a channel’s width.
-      </p>
+      {set.profile !== 'round' && (
+        <p className="text-xs text-muted-foreground">
+          {set.profile === 'wedge' && 'A wedge has its steep wall on the rail’s side. '}
+          {set.profile === 'wedge' ? 'The wall is a share' : 'Each wall is a share'} of a channel’s
+          width.
+        </p>
+      )}
     </>
   );
 }

@@ -2,8 +2,6 @@
 import { expect, test } from '@playwright/test';
 
 test('a set of channels is put in, made deeper and undone', async ({ page }) => {
-  // the list is kept out of the panel until the engine builds such a board (CHANNELS_IN_LIST)
-  test.fixme(true, 'The engine does not build channels yet.');
   test.setTimeout(120_000);
   await page.goto('/app?engine=curves');
   await expect(page.getByTestId('curves-3d')).toHaveAttribute('data-drawn', 'true', {

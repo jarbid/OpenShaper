@@ -140,7 +140,7 @@ function pullsOf(board: CurvesBoard, part: CutPart, contour: number): readonly P
         }));
   const tail: Pull = {
     id: 'contour-tail',
-    name: `Where the ${name} begins`,
+    name: `Where the ${name} begin${c.kind === 'channels' ? '' : 's'}`,
     at: start,
     full: full === 0,
     put: (s, x) => s.moveContourEnd(contour, 'tail', x),
@@ -152,7 +152,7 @@ function pullsOf(board: CurvesBoard, part: CutPart, contour: number): readonly P
     ...(c.kind === 'channels' && full === 0 ? [] : [tail]),
     {
       id: 'contour-nose',
-      name: `Where the ${name} ends`,
+      name: `Where the ${name} end${c.kind === 'channels' ? '' : 's'}`,
       at: end,
       full: false,
       put: (s, x) => s.moveContourEnd(contour, 'nose', x),

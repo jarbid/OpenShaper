@@ -197,4 +197,9 @@ it('channels are refused where the two sides of a board differ', () => {
     right: { rail: { ...shortboard.rail, tuck: all(1) } },
   };
   expect(buildCurves(board)).toMatchObject({ ok: false, code: 'contours' });
+  // and in those words where the sets would not fit the narrower side either
+  const narrow = { ...cut(plank({ outline: box(24, 14) })), right: { outline: box(17, 2) } };
+  expect(buildCurves(narrow)).toMatchObject({
+    message: expect.stringContaining('two sides differ'),
+  });
 });

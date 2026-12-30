@@ -105,6 +105,11 @@ export function WingNumbers({ store, units }: { store: CurvesStore; units: Lengt
           {oneSide ? 'Add a wing on this side' : 'Add a pair of wings'}
         </Button>
       )}
+      {wings.length > 1 && (
+        <Button size="sm" variant="secondary" onClick={() => store.getState().removeWing()}>
+          {oneSide ? 'Take the front wing off' : 'Take the front pair off'}
+        </Button>
+      )}
     </>
   );
 }

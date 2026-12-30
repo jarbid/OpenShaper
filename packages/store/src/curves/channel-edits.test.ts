@@ -5,7 +5,7 @@ import { lineWidthOf } from '@openshaper/board2/core/line-width';
 import { planOf } from '@openshaper/board2/core/outline';
 import { STARTERS } from '@openshaper/board2/starters';
 import { describe, expect, it } from 'vitest';
-import { contourName, moveContourEnd, readBottom, setBottom } from './bottom-edits';
+import { contourName, moveContourEnd, readBottom, setBottom, setRunsOff } from './bottom-edits';
 import {
   channelPoints,
   channelsIn,
@@ -128,6 +128,13 @@ describe('a set under a hand', () => {
     const thin = { ...set(four), front: [0.02, 0.03] as const };
     expect(readSet(four, thin, reader).refused).toMatch(/channel/i);
     expect(channelPoints({ ...four, contours: [thin] }, 0, reader)).toEqual([]);
+  });
+
+  it('that fades out ends in front of a notch', () => {
+    const fish = STARTERS.find((s) => s.name === 'Fish')!.board;
+    const on = setChannels(fish, 'four', reader);
+    const faded = setRunsOff(on, at(on), false);
+    expect(set(faded).places[0]).toBeGreaterThan(fish.outline.points[0]!.at);
   });
 
   it('takes its ends as every contour does', () => {
