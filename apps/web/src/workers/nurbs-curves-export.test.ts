@@ -260,6 +260,8 @@ describe('a board whose two sides differ: half a swallow beside half a round tai
   if (!built.ok) throw new Error(built.message);
   const sheet = sheetOf(built.value, half('pdf'));
   const widest = (line: readonly number[]) => Math.max(...line.filter((_, i) => i % 2 === 1));
+  /** Cuts so close together that some lie behind the crotch, where only one side reaches. */
+  const CLOSE = { every: 1.5 };
 
   it('has an outline template for each side, and words for both', () => {
     expect(sheet.right!.outline).not.toEqual(sheet.outline);
@@ -319,11 +321,12 @@ describe('a board whose two sides differ: half a swallow beside half a round tai
   });
 
   it('draws the one tip there is behind the crotch, and nothing of the side that does not reach', () => {
-    const every = { every: 1.5 };
-    const { cuts } = sheetOf(built.value, half('pdf', every));
+    const { cuts } = sheetOf(built.value, half('pdf', CLOSE));
     expect(cuts.some((c) => c.line.length === 0 || c.right!.length === 0)).toBe(true);
-    for (const kind of ['pdf', 'dxf'] as const)
-      expect(made(half(kind, every)).text).not.toMatch(/NaN|Infinity/);
+  });
+
+  it.each(['pdf', 'dxf'] as const)('writes no place without a number into the %s', (kind) => {
+    expect(made(half(kind, CLOSE)).text).not.toMatch(/NaN|Infinity/);
   });
 
   it('gives a fin of one side alone to that side’s template', () => {

@@ -43,7 +43,7 @@ const SHAPE3D = new TextDecoder().decode(
   bytesOf('packages/io/src/__fixtures__/synthetic-clean-6x22x2-75.s3dx'),
 );
 
-it('opens Shape3D files, new and old, and says what of them it leaves out', async () => {
+it('opens a Shape3D file, and says what of it it leaves out', async () => {
   const more =
     '<Calque3D><DeckBot>512</DeckBot><Actif>1</Actif></Calque3D>' +
     '<Nb_Boxes>1</Nb_Boxes><Box_0><Box><Name>Plug 0</Name><Style>4</Style></Box></Box_0>';
@@ -54,14 +54,20 @@ it('opens Shape3D files, new and old, and says what of them it leaves out', asyn
     'the leash plug',
     'the names and notes in it',
   ]);
+});
 
-  const older = SHAPE3D.replaceAll('curveDefTop2', 'Outline')
-    .replaceAll('curveDefSide0', 'Bottom')
-    .replaceAll('curveDefSide4', 'Deck');
-  expect((await opened('a.s3d', older)).board.length).toBeCloseTo(182.88);
-  expect((await opened('a.s3d', older.replaceAll('Deck>', 'Top>'))).report.leftOut).toContain(
-    'the deck (the file has none, so this one is made up)',
-  );
+// each opens one file: converting a board is the slow part, and a slow machine has to do it within the time limit
+const OLDER_SHAPE3D = SHAPE3D.replaceAll('curveDefTop2', 'Outline')
+  .replaceAll('curveDefSide0', 'Bottom')
+  .replaceAll('curveDefSide4', 'Deck');
+
+it('opens a Shape3D file of the older kind', async () => {
+  expect((await opened('a.s3d', OLDER_SHAPE3D)).board.length).toBeCloseTo(182.88);
+});
+
+it('says so when an older Shape3D file has no deck', async () => {
+  const { report } = await opened('a.s3d', OLDER_SHAPE3D.replaceAll('Deck>', 'Top>'));
+  expect(report.leftOut).toContain('the deck (the file has none, so this one is made up)');
 });
 
 type XY = readonly [x: number, y: number];
