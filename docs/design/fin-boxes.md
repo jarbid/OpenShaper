@@ -82,6 +82,11 @@ What it means:
 - A router with a template rides on the bottom and follows these curves; a CNC machine cutting this body does not.
   Floors that follow the bottom would cure it. That is not done: it is to be decided with a box in the hand.
 
+## The boxes in 3D
+
+A flat face in the mouth's outline lies on the finished bottom, a tenth of a millimetre proud so that it shows, with the
+slots dark on it. It is for the eye only (`core/fin-marks.ts`): no export reads it.
+
 ## Channels under the boxes
 
 Tried on 30 December 2026: the six starting boards with their own tails, every fin setup, every system, with no, four,

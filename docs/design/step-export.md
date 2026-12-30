@@ -29,11 +29,12 @@ an STL file, for printers and mesh programs. The code is in `packages/board2/src
   Corner fillet, Notch wall and Crotch fillet. Left and right are those of someone on the board who looks to the nose. Two
   corners on a side are numbered from the nose. 4 faces on a mid length, 16 on a squash with wings. Channels add faces of
   their own, named too (`core-channels.md` 10): 31 on a shortboard with four wedges.
-- **A plain body beside it for each fin box**, or two where a box is cut as two: slots with square ends, or round plugs.
-  They are the fins' own (`standFins`, `core/fins.ts`), named after them: "Side left fin box, front". No maker publishes
-  the sizes, so check them with a box in the hand before you cut (`feature-presets.md`, 5). The board itself is whole. A
-  body stands 5 mm out of the bottom (`POCKET_OUT`), and its floor is where the box's is. With the mouth on the bottom
-  itself, OpenCascade cut the boxes out of three boards of five wrongly.
+- **A plain body beside it for each fin box**, or two for an FCS X-2 fin (its two round plugs). Each is the hole of the
+  real box (`fin-boxes.md`): its outline is straight lines and true arcs, and a box with a flange has a second, narrower
+  step under a flat ledge. They are the fins' own (`standFins`, `core/fins.ts`), named after them: "Side left fin box".
+  Some sizes are scaled off drawings and photos, so check them with a box in the hand before you cut. The board itself is
+  whole. A body stands 5 mm out of the bottom (`POCKET_OUT`), and each floor is where the box's is. With the mouth on the
+  bottom itself, OpenCascade cut the boxes out of three boards of five wrongly.
 - In the header the board's name, the date it was given and "OpenShaper"; no person.
 
 The file of a starting board, with its fin boxes, is 0.5 to 1.1 MB. It takes 0.2 to 0.4 s, its check included.
