@@ -2,6 +2,7 @@
 /** The wings in the panel of the outline: the usual choices, and under Fine tune the numbers of each pair. */
 import type { CurvesBoard } from '@openshaper/board2/core';
 import {
+  addWing,
   readWingChoice,
   readWings,
   setWings,
@@ -9,7 +10,9 @@ import {
   WING_CHOICES,
   type CurvesStore,
 } from '@openshaper/store/curves';
+import { Button } from '@openshaper/ui';
 import { useMemo } from 'react';
+import { useStore } from 'zustand';
 import { PickList } from '../components/pick-list';
 import type { LengthUnit } from '../lengths';
 import { READER } from './engine';
@@ -47,14 +50,21 @@ export function WingList({ store, board }: { store: CurvesStore; board: CurvesBo
 }
 
 /** What each pair is called, the one nearest the tail first. */
-const NAMES: readonly (readonly string[])[] = [[], ['Wing'], ['Rear wing', 'Front wing']];
+const NAMES: readonly (readonly string[])[] = [
+  [],
+  ['Wing'],
+  ['Rear wing', 'Front wing'],
+  ['Rear wing', 'Middle wing', 'Front wing'],
+];
 
 export function WingNumbers({ store, units }: { store: CurvesStore; units: LengthUnit }) {
   const board = useHalf(store);
+  const oneSide = useStore(store, (s) => s.side !== 'both');
   const edit = useEditGroup(store);
   const { setWing } = store.getState();
   const wings = readWings(board);
-  return wings.map((w, i) => {
+  const full = useMemo(() => addWing(board, READER) === board, [board]);
+  const numbers = wings.map((w, i) => {
     const name = NAMES[wings.length]?.[i] ?? `Wing ${i + 1}`;
     return (
       <section key={i} aria-label={name} className="flex flex-col gap-2">
@@ -82,4 +92,19 @@ export function WingNumbers({ store, units }: { store: CurvesStore; units: Lengt
       </section>
     );
   });
+  return (
+    <>
+      {numbers}
+      {wings.length > 0 && (
+        <Button
+          size="sm"
+          variant="secondary"
+          disabled={full}
+          onClick={() => store.getState().addWing()}
+        >
+          {oneSide ? 'Add a wing on this side' : 'Add a pair of wings'}
+        </Button>
+      )}
+    </>
+  );
 }

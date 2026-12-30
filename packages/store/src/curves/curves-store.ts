@@ -104,7 +104,7 @@ import {
   type SectionPart,
 } from './section-edits';
 import { setTail } from './tail-edits';
-import { chooseWings, setWing, type Wing } from './wing-edits';
+import { addWing, chooseWings, setWing, type Wing } from './wing-edits';
 import { WING_CHOICES, type WingPresetId } from './wing-numbers';
 import { ROCKER_CHOICES, usualRocker, type RockerPresetId } from './rocker-list';
 import {
@@ -120,6 +120,7 @@ import {
 import {
   addOutlinePoint,
   boardWidth,
+  totalWidth,
   moveOutlinePoint,
   removeOutlinePoint,
   setCorner,
@@ -176,6 +177,8 @@ export interface CurvesState extends HistoryFields<CurvesHistoryEntry> {
   chooseWings(id: WingPresetId): void;
   /** Wing `i`'s place (cm from the tail), depth or roundness; the one nearest the tail is 0. */
   setWing(i: number, to: Partial<Wing>): void;
+  /** One pair of wings more, ahead of the others. */
+  addWing(): void;
   chooseDeck(id: DeckPresetId): void;
   chooseBottom(id: BottomPresetId): void;
   chooseRails(id: RailPresetId): void;
@@ -358,13 +361,9 @@ export function createCurvesStore(
       resize: (by) => whole((b) => resizeBoard(b, by, reader), 'Resize'),
       setWidth: (width) => {
         const { board } = get();
-        const [left, right] = (['left', 'right'] as const).map((side) =>
-          boardWidth(reader.sideOf(board, side), reader),
-        );
-        const by = (2 * width) / (left! + right!);
-        // by the board's own width where the two are one, to the last digit
-        const to = (b: CurvesBoard): number =>
-          left === right ? width : boardWidth(b, reader) * by;
+        // two outlines are each made as much wider as the number that is shown
+        const by = board.right?.outline && width / totalWidth(board, reader).width;
+        const to = (b: CurvesBoard): number => (by ? boardWidth(b, reader) * by : width);
         whole((b) => setWidth(b, to(b), reader), 'Width');
       },
       setEndWidth: (end, share) => sided((b) => setEndWidth(b, end, share, reader), WIDTHS[end]),
@@ -381,6 +380,7 @@ export function createCurvesStore(
         sided((b) => chooseWings(b, id, reader), `Wings: ${label}`);
       },
       setWing: (i, to) => sided((b) => setWing(b, i, to, reader), 'Change wing'),
+      addWing: () => sided((b) => addWing(b, reader), 'Add wings'),
       chooseDeck: (id) => {
         const { label } = DECK_CHOICES.find((c) => c.id === id)!;
         edit((b) => setDeck(b, id), `Deck: ${label}`);

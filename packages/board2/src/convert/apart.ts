@@ -68,26 +68,34 @@ export function volumeOf({ positions: p, indices }: Half): number {
 }
 
 /** How far one is from the other. */
-type Apart = Pick<ConversionReport, 'most' | 'typical'>;
+interface Apart extends Pick<ConversionReport, 'most' | 'typical'> {
+  /** What 95% of the deck is within. */
+  readonly deck: number;
+}
+
+/** What 95% of some places is within, the nearest place first. */
+function within(read: readonly { readonly cm: number; readonly area: number }[]): number {
+  const all = read.reduce((sum, { area }) => sum + area, 0);
+  let sum = 0;
+  return read.find(({ area }) => (sum += area) >= 0.95 * all)?.cm ?? 0;
+}
 
 function from(a: Half, b: Half): Apart {
   const { cell, reach, places } = CONVERSION.measure;
   const index = triangleIndex(b.positions, b.indices, cell);
   // an odd step, so that it does not stay on one row of a grid
   const every = Math.floor(a.part.length / places) | 1;
-  const read: { cm: number; at: number }[] = [];
+  const read: { cm: number; at: number; area: number }[] = [];
   for (let i = 0; i < a.part.length; i += every) {
     const [x, y, z] = [a.positions[3 * i]!, a.positions[3 * i + 1]!, a.positions[3 * i + 2]!];
-    if (y >= 0) read.push({ cm: index.distance(x, y, z, reach), at: i });
+    if (y >= 0) read.push({ cm: index.distance(x, y, z, reach), at: i, area: a.area[i]! });
   }
   read.sort((p, q) => p.cm - q.cm);
-  const all = read.reduce((sum, { at }) => sum + a.area[at]!, 0);
-  let sum = 0;
-  const typical = read.find(({ at }) => (sum += a.area[at]!) >= 0.95 * all)!;
   const far = read.at(-1)!;
   return {
     most: { cm: far.cm, x: a.positions[3 * far.at]!, part: a.part[far.at]! },
-    typical: typical.cm,
+    typical: within(read),
+    deck: within(read.filter(({ at }) => a.part[at] === 'deck')),
   };
 }
 
@@ -97,5 +105,6 @@ export function apart(a: Half, b: Half): Apart {
   return {
     most: there.most.cm >= back.most.cm ? there.most : back.most,
     typical: Math.max(there.typical, back.typical),
+    deck: Math.max(there.deck, back.deck),
   };
 }

@@ -8,6 +8,7 @@ import type { CurvesBoard } from '@openshaper/board2/core';
 import type { OutlineSpot } from '@openshaper/board2/core/outline-reader';
 import {
   boardWidth,
+  totalWidth,
   canRemoveOutlinePoint,
   END_WIDTH,
   endWidth,
@@ -33,7 +34,7 @@ import { SpecRow } from '../components/spec-row';
 import { fmtLen, fmtVol, NO_VALUE, type LengthUnit } from '../lengths';
 import { slopeWidth, type BoardPoint } from './board-points';
 import { outlineOf, READER } from './engine';
-import { halfOf, useHalf, useHalfOf } from './half';
+import { useHalf, useHalfOf } from './half';
 import { SideSwitch } from './SideSwitch';
 import { TAIL_PICTURES, WIDTH_PICTURES } from './outline-pictures';
 import { cramped, SLOPES } from './outline-view';
@@ -235,11 +236,8 @@ export function OutlinePanel({
   const edit = useEditGroup(store);
   const { length, outline } = board;
   const { setLength, setWidth, setEndWidth, moveOutline, setCorner } = store.getState();
-  // across the board: the two halves together
-  const [left, right] = (['left', 'right'] as const).map(
-    (side) => boardWidth(halfOf(stored, side), READER) / 2,
-  );
-  const width = left! + right!;
+  // across the board, both sides where they are widest together
+  const { width, left, right } = useMemo(() => totalWidth(stored, READER), [stored]);
   // with an outline of its own on each side, a width is said as far as the side in hand reaches
   const oneOfTwo = stored.right?.outline !== undefined;
   const times = oneOfTwo ? 0.5 : 1;
@@ -260,7 +258,7 @@ export function OutlinePanel({
       <Length name="Width" value={width} units={units} edit={edit} onSet={setWidth} />
       {left !== right && (
         <p className="text-xs text-muted-foreground" data-testid="curves-halves">
-          Left {fmtLen(left!, units)}, right {fmtLen(right!, units)}
+          Left {fmtLen(left, units)}, right {fmtLen(right, units)}
         </p>
       )}
       <div

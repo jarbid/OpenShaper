@@ -7,6 +7,7 @@ import { alongBoard, readerOf } from '../core/curve';
 import { contoursOf, heightsOf, liftOf } from '../core/heights';
 import type { PanelName } from '../core/heights';
 import { lineWidthOf } from '../core/line-width';
+import { isCut } from '../core/notch';
 import { planOf } from '../core/outline';
 import { Refused } from '../core/refuse';
 import { narrowed } from '../core/room';
@@ -22,7 +23,8 @@ import { outlineOf } from './plan';
 import { railCurvesOf } from './rail';
 import type { ConversionReport, Part } from './report';
 
-function boardFrom(old: OldBoard, along: Along): CurvesBoard {
+/** `more`: the panels that get one more line than usual. */
+function boardFrom(old: OldBoard, along: Along, more: readonly PanelName[]): CurvesBoard {
   const { length, sections, at } = along;
   const outline = outlineOf(old);
   const read = lineWidthOf(planOf(outline, length).rails);
@@ -52,6 +54,7 @@ function boardFrom(old: OldBoard, along: Along): CurvesBoard {
       'deck',
       width,
       sections.map((_, i) => ({ centre: topNow![i]!, scale: lowNow![i]! - topNow![i]! })),
+      { more: more.includes('deck') },
     ),
     bottomLines: linesFor(
       along,
@@ -62,12 +65,12 @@ function boardFrom(old: OldBoard, along: Along): CurvesBoard {
         scale: 1,
         besides: (g) => (cut(at[i]! * length, g, c), [c[0]!, c[2]!]),
       })),
-      CONVERSION.bottom.lines,
+      { kept: CONVERSION.bottom.lines },
     ),
     ...(contours.length > 0 && { contours }),
     rail: railCurvesOf({ ...along, sections: beside }, edges),
     edges,
-    ...(old.notch && { notch: old.notch }),
+    ...(old.notch && isCut(outline, length) && { notch: old.notch }),
     ...(old.fins && { fins: old.fins }),
   };
 }
@@ -134,11 +137,10 @@ export function convert(old: OldBoard): Converted {
   return !made.ok && old.uncut ? convert(old.uncut()) : made;
 }
 
-function asIs(old: OldBoard): Converted {
-  const along = readAlong(old);
+function asIs(old: OldBoard, along = readAlong(old), more: readonly PanelName[] = []): Converted {
   let board: CurvesBoard;
   try {
-    board = boardFrom(old, along);
+    board = boardFrom(old, along, more);
   } catch (e) {
     if (e instanceof Refused) return { ok: false, message: e.message };
     throw e;
@@ -158,9 +160,13 @@ function asIs(old: OldBoard): Converted {
         ? 'bottom'
         : 'rail';
   const was = old.surface();
-  const { most, typical } = apart(leftHalf(mesh, part), was);
-  const { bottom, thickness } = shapesOf(along, board);
+  const { most, typical, deck } = apart(leftHalf(mesh, part), was);
   const { maxDeviation, typicalDeviation } = CONVERSION_BUDGET;
+  if (deck > typicalDeviation && !more.includes('deck')) {
+    const again = asIs(old, along, [...more, 'deck']);
+    if (again.ok) return again;
+  }
+  const { bottom, thickness } = shapesOf(along, board);
   const drawn = (board.contours ?? []).slice(
     0,
     (board.contours?.length ?? 0) - old.contours.length,
@@ -177,7 +183,7 @@ function asIs(old: OldBoard): Converted {
       found: [
         ...new Set(drawn.map((c) => c.kind)),
         ...(board.edges.length > old.edges.length ? (['edge'] as const) : []),
-        ...(old.notch ? (['notch'] as const) : []),
+        ...(board.notch ? (['notch'] as const) : []),
       ],
       leftOut: old.leftOut,
       flagged: [

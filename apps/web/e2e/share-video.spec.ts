@@ -20,6 +20,26 @@ async function openDialog(page: Page): Promise<void> {
   await expect(page.getByRole('dialog', { name: 'Share video' })).toBeVisible();
 }
 
+/** Waits for the board in the preview. */
+async function boardSeen(page: Page): Promise<void> {
+  const preview = page.getByRole('img', { name: 'Video preview' });
+  await expect
+    .poll(
+      () =>
+        preview.evaluate((c: HTMLCanvasElement) => {
+          // Light, board-coloured pixels in the board column — the navy background has none.
+          const d = c
+            .getContext('2d')!
+            .getImageData(Math.round(c.width * 0.2), Math.round(c.height * 0.45), 40, 60).data;
+          let bright = 0;
+          for (let i = 0; i < d.length; i += 4) if (d[i]! > 120 && d[i + 1]! > 120) bright++;
+          return bright;
+        }),
+      { timeout: 60_000 },
+    )
+    .toBeGreaterThan(50);
+}
+
 test('the dialog previews the board and writes the name back to Board Info', async ({ page }) => {
   await openDialog(page);
   const preview = page.getByRole('img', { name: 'Video preview' });
@@ -110,22 +130,36 @@ test.describe('on a phone', () => {
     const errors: string[] = [];
     page.on('pageerror', (e) => errors.push(e.message));
     await openDialog(page);
-    const preview = page.getByRole('img', { name: 'Video preview' });
-    await expect
-      .poll(
-        () =>
-          preview.evaluate((c: HTMLCanvasElement) => {
-            // Light, board-coloured pixels in the board column — the navy background has none.
-            const d = c
-              .getContext('2d')!
-              .getImageData(Math.round(c.width * 0.2), Math.round(c.height * 0.45), 40, 60).data;
-            let bright = 0;
-            for (let i = 0; i < d.length; i += 4) if (d[i]! > 120 && d[i + 1]! > 120) bright++;
-            return bright;
-          }),
-        { timeout: 60_000 },
-      )
-      .toBeGreaterThan(50);
+    await boardSeen(page);
+    expect(errors).toEqual([]);
+  });
+
+  test('the preview’s 3D scene is taken down in order, however late React gets to it', async ({
+    page,
+  }) => {
+    const errors: string[] = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+    // React works through its tasks by messages to itself: each of them comes late once the scene's picture is taken
+    await page.addInitScript(() => {
+      let late = false;
+      const draw = CanvasRenderingContext2D.prototype.drawImage;
+      CanvasRenderingContext2D.prototype.drawImage = function (...args: unknown[]) {
+        late ||= args[0] instanceof HTMLCanvasElement;
+        return (draw as (...a: unknown[]) => void).apply(this, args);
+      };
+      const { set } = Object.getOwnPropertyDescriptor(MessagePort.prototype, 'onmessage')!;
+      Object.defineProperty(MessagePort.prototype, 'onmessage', {
+        configurable: true,
+        set(this: MessagePort, task: (e: MessageEvent) => void) {
+          set!.call(this, (e: MessageEvent) =>
+            late ? setTimeout(() => task.call(this, e), 150) : task.call(this, e),
+          );
+        },
+      });
+    });
+    await openDialog(page);
+    await boardSeen(page);
+    await page.waitForTimeout(1500);
     expect(errors).toEqual([]);
   });
 });

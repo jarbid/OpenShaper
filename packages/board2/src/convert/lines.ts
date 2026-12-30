@@ -18,36 +18,52 @@ export interface Panel {
   readonly besides?: (g: number) => readonly [cm: number, slope: number];
 }
 
-const { lines, meets } = CONVERSION;
-/** The curves across a panel that its three lines give (core-design.md, 2.1, rule 5). */
-const across = curvesThrough([0, ...lines], ['level', 'free'], CURVES.reach);
-const curveOf = (points: Float64Array): Reader =>
-  readerOf(makeCurve({ dim: 1, basis: across.basis, points }));
-/** What each line adds across the board for a value of 1. */
-const shapes = lines.map((_, k) =>
-  curveOf(across.solve([0, ...lines.map((_, j) => (j === k ? 1 : 0))])),
-);
-/** The one of these curves that is level at the stringer and goes through a value at each of the places it meets the old one. */
-const through = prepareInterpolation(across.basis, [
-  { t: 0, order: 0 },
-  { t: 0, order: 1 },
-  ...meets.map((t) => ({ t, order: 0 as const })),
-]);
+/** The curves across a panel that lines at the shares `lines` give (core-design.md, 2.1, rule 5). */
+interface Across {
+  readonly lines: readonly number[];
+  /** The shares of the half width where the panel meets the old one, one for each line. */
+  readonly meets: readonly number[];
+  /** What each line adds across the board for a value of 1. */
+  readonly shapes: readonly Reader[];
+  /** The one that is level at the stringer and goes through a value at each of the places it meets the old one. */
+  through(values: readonly number[]): Reader;
+}
+
+function acrossAt(lines: readonly number[], meets: readonly number[]): Across {
+  const { basis, solve } = curvesThrough([0, ...lines], ['level', 'free'], CURVES.reach);
+  const curveOf = (points: Float64Array): Reader => readerOf(makeCurve({ dim: 1, basis, points }));
+  const met = prepareInterpolation(basis, [
+    { t: 0, order: 0 },
+    { t: 0, order: 1 },
+    ...meets.map((t) => ({ t, order: 0 as const })),
+  ]);
+  return {
+    lines,
+    meets,
+    shapes: lines.map((_, k) => curveOf(solve([0, ...lines.map((_, j) => (j === k ? 1 : 0))]))),
+    through: (values) => curveOf(met.solve([0, 0, ...values])),
+  };
+}
+
+const { lines: LINES, meets: MEETS, more: MORE } = CONVERSION;
+const USUAL = acrossAt(LINES, MEETS);
+const ONE_MORE = acrossAt([MORE, ...LINES], [MORE, ...MEETS]);
 
 /** In how many places from the stringer to its edge a panel is compared. */
 const COMPARED = 10;
 
 /**
  * `kept`: how near the whole panel has to be, cm, where its lines can do that at all. Without it, and where they cannot, it
- * is as near as any part of the surface.
+ * is as near as any part of the surface. `more`: with one more line than usual.
  */
 export function linesFor(
   along: Along,
   which: PanelName,
   width: ArrayLike<number>,
   panel: readonly Panel[],
-  kept = Infinity,
+  { kept = Infinity, more = false }: { readonly kept?: number; readonly more?: boolean } = {},
 ): CrossLine[] {
+  const { lines, meets, shapes, through } = more ? ONE_MORE : USUAL;
   const { sections, length, at: places, share } = along;
   const d = new Float64Array(3);
   // the half width stands for the line width here: near a tip the two part, and the panel's shape goes with its own width
@@ -56,7 +72,7 @@ export function linesFor(
     const says = meets.map(
       (g) => (height(which, g * half) - centre - (besides?.(g)[0] ?? 0)) / scale,
     );
-    const curve = curveOf(through.solve([0, 0, ...says]));
+    const curve = through(says);
     return lines.map((g) => (curve(g, d), d[0]!));
   });
   // nearer to an end than two points can be to each other, a panel is narrower than any curve can follow

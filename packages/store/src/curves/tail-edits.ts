@@ -375,8 +375,10 @@ export function keepCut(was: CurvesBoard, next: CurvesBoard): CurvesBoard {
 /** The usual tails this board's rail cannot have, or only with a hollow or a lump in it. */
 export function spoiltTails(winged: CurvesBoard, r: CurveReader): readonly TailPresetId[] {
   const board = withoutWings(winged);
+  // as for the widths: a choice is greyed for what it spoils, not for what the outline has already
+  const even = evenRail(board, r);
   return TAIL_CHOICES.map(({ id }) => id).filter((id) => {
     const next = withTail(board, id, r);
-    return !next || !evenRail(next, r);
+    return !next || (even && !evenRail(next, r));
   });
 }
