@@ -2,12 +2,12 @@
 /** The old outline as the new board's: a curve through the fewest points for each of its smooth pieces. */
 import { CONVERSION, CURVES_LIMITS } from '../clean/budget';
 import { planThrough, readerOf } from '../core/curve';
-import { planOf } from '../core/outline';
+import { planOf, plansOf } from '../core/outline';
 import { Refused } from '../core/refuse';
 import type { OutlineCurve, OutlinePart, OutlinePoint } from '../core/types';
 import { TRIM } from '../params';
-import { comesIn, setsOut, turnOf } from './chain-pieces';
-import type { OldBoard, XY } from './old-board';
+import { comesIn, isSquare, setsOut, turnOf, turnsOver } from './chain-pieces';
+import type { OldBoard, OldSide, XY } from './old-board';
 import { fewest } from './places';
 
 /** Places on a new piece that are compared with the old one. */
@@ -113,44 +113,37 @@ function partsOf(pieces: readonly (readonly XY[])[]): OutlinePart[] {
   return rail.map((_, i) => (i < first ? 'tail' : i > last ? 'nose' : 'rail'));
 }
 
-/** The outline with each radius that has no room made smaller until it has, as the older engine does. */
-function withRoom(outline: OutlineCurve, length: number): OutlineCurve {
-  try {
-    planOf(outline, length);
-    return outline;
-  } catch (e) {
-    const far = ({ at }: OutlinePoint): number => Math.abs(at * length - (e as Refused).at!);
-    const { least } = CONVERSION.corner;
-    const large = outline.points.filter((p) => (p.corner ?? 0) > least);
-    if (!(e instanceof Refused) || e.at === undefined || large.length === 0) throw e;
-    const it = large.reduce((a, b) => (far(b) < far(a) ? b : a));
-    const smaller = { ...it, corner: Math.max(least, it.corner! * TRIM.cornerShrink) };
-    return withRoom(
-      { ...outline, points: outline.points.map((p) => (p === it ? smaller : p)) },
-      length,
-    );
-  }
-}
+type Outline = Pick<OldBoard, 'pieces' | 'corners'>;
 
-/** The radii of the corners, none too small to be built: where one hardly turns, a larger radius looks the same. */
-function radiiOf({ pieces, corners }: OldBoard): (number | null)[] {
+/** What an outline turns by at each of its corners beside the stringer, radians. */
+const turnsOf = (pieces: Outline['pieces']): number[] =>
+  pieces.slice(1).map((p, k) => turnOf(comesIn(pieces[k]!), setsOut(p)));
+
+/**
+ * The radii of the corners, none too small to be built: where one hardly turns, a larger radius looks the same. `other`: the
+ * pieces it goes on into over the stringer.
+ */
+function radiiOf({ pieces, corners }: Outline, other: Outline['pieces']): (number | null)[] {
   const { least, arc } = CONVERSION.corner;
-  const ways = pieces.map((p) => [setsOut(p), comesIn(p)] as const);
-  return corners.map((radius, k) => {
-    if (radius === null) return null;
-    const turn = turnOf(ways[k - 1]?.[1] ?? [0, 1], ways[k]?.[0] ?? [0, -1]);
-    return Math.max(radius, least, arc / turn);
+  const [tail, nose] = turnsOver(pieces, other);
+  return [tail, ...turnsOf(pieces), nose].map((turn, k) => {
+    const radius = corners[k]!;
+    return radius === null ? null : Math.max(radius, least, arc / turn);
   });
 }
 
-export function outlineOf(old: OldBoard): OutlineCurve {
-  const { pieces, length } = old;
-  const corners = radiiOf(old);
+/** A curve through each of the pieces. `other`: those of the other side, or the same ones again. */
+function curveOf(
+  { pieces, corners: radii }: Outline,
+  other: Outline['pieces'],
+  length: number,
+): OutlineCurve {
+  const corners = radiiOf({ pieces, corners: radii }, other);
   const points: OutlinePoint[] = [];
   pieces.forEach((piece, k) => {
     const square = [
-      k === 0 && corners[0] === null,
-      k === pieces.length - 1 && corners.at(-1) === null,
+      k === 0 && corners[0] === null && isSquare(setsOut(piece)),
+      k === pieces.length - 1 && corners.at(-1) === null && isSquare(comesIn(piece)),
     ] as const;
     pointsOn(piece, square, length).forEach(([x, out], i, all) => {
       // a corner is the end of one piece and the start of the next
@@ -159,5 +152,68 @@ export function outlineOf(old: OldBoard): OutlineCurve {
       points.push({ at: Number((x / length).toFixed(4)), out, ...(corner && { corner }) });
     });
   });
-  return withRoom({ points, parts: partsOf(pieces) }, length);
+  return { points, parts: partsOf(pieces) };
+}
+
+/** The left outline, and the right one if that is another. */
+type Outlines = readonly [OutlineCurve, OutlineCurve?];
+
+/** The outlines with each radius that has no room made smaller until it has, as the older engine does. */
+function withRoom(outlines: Outlines, length: number): Outlines {
+  const [left, right] = outlines;
+  const both = right ? [left, right] : [left];
+  try {
+    if (right) plansOf([left, right], length);
+    else planOf(left, length);
+    return outlines;
+  } catch (e) {
+    const far = ({ at }: OutlinePoint): number => Math.abs(at * length - (e as Refused).at!);
+    const { least } = CONVERSION.corner;
+    const large = both.flatMap((o) => o.points.filter((p) => (p.corner ?? 0) > least));
+    if (!(e instanceof Refused) || e.at === undefined || large.length === 0) throw e;
+    const it = large.reduce((a, b) => (far(b) < far(a) ? b : a));
+    const corner = Math.max(least, it.corner! * TRIM.cornerShrink);
+    // on the stringer the two sides have one corner
+    const isIt = (p: OutlinePoint): boolean =>
+      p === it || (p.out === 0 && it.out === 0 && p.at === it.at);
+    const [first, second] = both.map((o) => ({
+      ...o,
+      points: o.points.map((p) => (isIt(p) ? { ...p, corner } : p)),
+    }));
+    return withRoom([first!, second], length);
+  }
+}
+
+/** Whether somewhere one outline is farther from another than a new one may be from its old one. */
+const leaves = (one: OldSide['pieces'], other: OldSide['pieces']): boolean =>
+  one.flat().some(
+    (p) =>
+    other.every((piece) => piece.slice(1).every((q, i) => fromLine(p, piece[i]!, q) > CONVERSION.kept)), // prettier-ignore
+  );
+
+/** How far each corner beside the stringer is rounded off, cm. */
+function cutsOf(outline: Outline): number[] {
+  const radii = radiiOf(outline, outline.pieces);
+  return turnsOf(outline.pieces).map((turn, k) => radii[k + 1]! * (1 / Math.cos(turn / 2) - 1));
+}
+
+/** Whether the corners of two outlines that lie on each other are not the same. */
+function roundsOther(one: Outline, other: Outline): boolean {
+  const [a, b] = [cutsOf(one), cutsOf(other)];
+  return a.length !== b.length || a.some((cut, k) => Math.abs(cut - b[k]!) > CONVERSION.kept);
+}
+
+/** The outline, and the right side's own if that is another. */
+export function outlinesOf({
+  right,
+  length,
+  ...left
+}: Outline & { readonly length: number; readonly right?: Outline }): Outlines {
+  const other = right?.pieces ?? left.pieces;
+  const own =
+    right && (leaves(other, left.pieces) || leaves(left.pieces, other) || roundsOther(left, right));
+  return withRoom(
+    [curveOf(left, other, length), own ? curveOf(right, left.pieces, length) : undefined],
+    length,
+  );
 }

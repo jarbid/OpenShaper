@@ -109,3 +109,21 @@ export function toStringer(drawn: readonly XY[]): (readonly XY[])[] {
 
 /** Whether an outline that goes this way at the stringer crosses it squarely. */
 export const isSquare = ([x, y]: XY): boolean => Math.abs(x) <= CONVERSION.square * Math.abs(y);
+
+/**
+ * Half of what an outline turns by at the tail and at the nose, where it goes over the stringer from one side into the other,
+ * whose pieces a mirror shows. Two sides that are the same turn by twice what one is off square.
+ */
+export function turnsOver(
+  one: readonly (readonly XY[])[],
+  other: readonly (readonly XY[])[],
+): readonly [tail: number, nose: number] {
+  const lean = ([x, y]: XY): number => Math.atan2(x, y);
+  const [tail, nose] = [one, other]
+    .map((pieces) => {
+      const [x, y] = comesIn(pieces.at(-1)!);
+      return [lean(setsOut(pieces[0]!)), lean([x, -y])] as const;
+    })
+    .reduce(([a, b], [c, d]) => [a + c, b + d] as const);
+  return [Math.abs(tail) / 2, Math.abs(nose) / 2];
+}

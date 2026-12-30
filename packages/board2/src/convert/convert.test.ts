@@ -3,15 +3,18 @@ import { crossSection, knot, splineFromKnots, vec2 } from '@openshaper/kernel';
 import { expect, it } from 'vitest';
 import type { Layer } from '../classic/layers';
 import { readKernel } from '../classic/old-board';
+import { meshClean } from '../clean';
 import { CONVERSION, CONVERSION_BUDGET } from '../clean/budget';
+import { buildCurves } from '../core/build';
 import { lineWidthOf } from '../core/line-width';
 import { planOf } from '../core/outline';
 import { studyBoard } from '../study/test-support/boards';
 import { classicNotched, GOLDENS } from '../test-support/classic-samples';
 import { swallowBoard } from '../testing';
 import type { RailsBoard } from '../trim/board';
+import { buildRails, meshRails } from '../trim/native';
 import { halfWidthOf } from '../trim/outline';
-import type { ChannelsFeature } from '../types';
+import type { ChannelsFeature, Pair } from '../types';
 import { convert } from './convert';
 import type { OldBoard } from './old-board';
 import type { OldFin } from './old-fins';
@@ -179,10 +182,11 @@ it('makes a swallow tail of a cut through the tail that a Shape3D file has besid
   expect(stump.report.leftOut).toEqual(['a cut through the tail']);
 });
 
+const set = (numbers: Partial<ChannelsFeature>, keys: readonly (readonly [number, number])[]): ChannelsFeature =>
+  ({ id: 'c', enabled: true, kind: 'channels', count: 2, width: 3, pitch: 4, railInset: 4, ...numbers, depth: { keys: keys.map(([s, value]) => ({ s, value })) } }); // prettier-ignore
+
 it('brings the channels of the older editor over with their own numbers, straight from where they ended to where they started', () => {
   const plain = studyBoard('shortboard');
-  const set = (numbers: Partial<ChannelsFeature>, keys: readonly (readonly [number, number])[]): ChannelsFeature =>
-    ({ id: 'c', enabled: true, kind: 'channels', count: 2, width: 3, pitch: 4, railInset: 4, ...numbers, depth: { keys: keys.map(([s, value]) => ({ s, value })) } }); // prettier-ignore
   const cut = set({}, [[20, 0], [32, 0.2], [48, 0.2], [62, 0]]); // prettier-ignore
   const { board, report } = made(readRails({ ...plain, features: [cut] }));
   const channels = board.contours!.find((c) => c.kind === 'channels')!;
@@ -213,9 +217,75 @@ it('brings the channels of the older editor over with their own numbers, straigh
   expect(narrow.report.leftOut).toEqual(['4 channels']);
 });
 
-it('converts the left side of a board with two sides, and says what it left out', () => {
-  const { report } = convert(readRails(studyBoard('asymmetric'))) as Extract<ReturnType<typeof convert>, { ok: true }>; // prettier-ignore
+it('keeps both sides of a board that differ, each on its own side', () => {
+  // the sample with its sides changed over: now the left is the wider one
+  const { outline, corners, rails, stations, ...rest } = studyBoard('asymmetric');
+  const old: RailsBoard = {
+    ...rest,
+    outline: { plus: outline.minus!, minus: outline.plus },
+    corners: { ...corners, plus: corners.minus!, minus: corners.plus },
+    rails: { plus: rails.minus!, minus: rails.plus },
+    stations: stations.map((s) => ({ ...s, plus: s.minus!, minus: s.plus })),
+  };
+  /** How far a mesh goes to the left, where y is plus, and to the right. */
+  const reach = ({ positions }: { readonly positions: Float32Array }) => {
+    const y = positions.filter((_, i) => i % 3 === 1);
+    return [y.reduce((a, b) => Math.max(a, b)), -y.reduce((a, b) => Math.min(a, b))] as const;
+  };
+  const drawn = buildRails(old);
+  if (!drawn.ok) throw new Error(drawn.issues[0]!.message);
+  const was = reach(meshRails(drawn.value));
+  expect(was[0] - was[1]).toBeGreaterThan(1);
+
+  const { board, report } = made(readRails(old));
+  const built = buildCurves(board);
+  if (!built.ok) throw new Error(built.message);
+  const now = reach(meshClean(built.value, {}));
+  was.forEach((cm, i) => expect(Math.abs(now[i]! - cm)).toBeLessThan(0.1));
+  // its rails differ too, and what differs is written down for the right side alone
+  expect(Object.keys(board.right!)).toEqual(['outline', 'rail']);
+  // channels on such a board are not built yet
+  expect(report.leftOut).toEqual(['4 channels']);
+});
+
+/** A sample with a right side that is so many times as wide, and the same otherwise. */
+function widerRight(plain: RailsBoard, times: number): RailsBoard {
+  const { plus } = plain.outline;
+  const wide = ([x, y]: Pair): Pair => [x, times * y];
+  const minus = { knots: plus.knots.map((k) => ({ ...k, p: wide(k.p), in: wide(k.in), out: wide(k.out) })) }; // prettier-ignore
+  return {
+    ...plain,
+    symmetry: 'asymmetric',
+    outline: { plus, minus },
+    corners: { ...plain.corners, minus: plain.corners.plus },
+    rails: { plus: plain.rails.plus, minus: plain.rails.plus },
+    stations: plain.stations.map((s) => ({ ...s, minus: s.plus })),
+  };
+}
+
+it('opens a board with its left side on both where none can be made with the right one', () => {
+  // so thin at its tail that the deck and the bottom, half way between two widths, meet
+  const { board, report } = made(readRails(widerRight(studyBoard('swallow'), 1.06)));
+  expect(board.right).toBeUndefined();
   expect(report.leftOut).toEqual(['the right side’s own shape']);
+});
+
+it('gives the right side only what it has of its own', () => {
+  const plain = studyBoard('shortboard');
+  // half a millimetre wider is the same side, and there is room for channels
+  const cut = set({}, [[20, 0], [32, 0.2], [48, 0.2], [62, 0]]); // prettier-ignore
+  const one = made(readRails({ ...widerRight(plain, 1.002), features: [cut] }));
+  expect(one.board.right).toBeUndefined();
+  expect(one.board.contours!.map((c) => c.kind)).toContain('channels');
+  expect(one.report.leftOut).toEqual([]);
+
+  const hard = plain.rails.plus.map((k) => ({ ...k, rail: { ...k.rail, tuck: 0.3, bottomEdge: k.x < 40 ? 35 : 0 } })); // prettier-ignore
+  const { board } = made(readRails({ ...plain, rails: { ...plain.rails, minus: hard } }));
+  expect(Object.keys(board.right!)).toEqual(['rail']);
+  expect(board.edges.map((e) => [e.side, e.hard < 1])).toEqual([
+    ['left', false],
+    ['right', true],
+  ]);
 });
 
 it("keeps the older editor's edge, records and fins, and the edge follows the fins if it did", () => {

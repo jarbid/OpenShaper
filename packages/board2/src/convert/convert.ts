@@ -6,30 +6,91 @@ import { buildCurves } from '../core/build';
 import { alongBoard, readerOf } from '../core/curve';
 import { contoursOf, heightsOf, liftOf } from '../core/heights';
 import type { PanelName } from '../core/heights';
-import { lineWidthOf } from '../core/line-width';
+import { lineWidthOf, widthOfTwo } from '../core/line-width';
+import type { LineWidth } from '../core/line-width';
 import { isCut } from '../core/notch';
-import { planOf } from '../core/outline';
+import { planOf, plansOf } from '../core/outline';
 import { Refused } from '../core/refuse';
 import { narrowed } from '../core/room';
-import type { CurvesBoard } from '../core/types';
-import { pointsFor, readAlong, readAt } from './along';
+import type { CurvesBoard, HardEdge, RailCurves, Side } from '../core/types';
+import { between, pointsFor, readAlong, readAt } from './along';
 import type { Along } from './along';
-import { apart, leftHalf, volumeOf } from './apart';
+import { apart, farther, leftHalf, mirrored, volumeOf } from './apart';
 import { contoursIn } from './bottom';
 import { edgesOf } from './edges';
 import { linesFor } from './lines';
 import type { OldBoard } from './old-board';
-import { outlineOf } from './plan';
+import { outlinesOf } from './plan';
 import { railCurvesOf } from './rail';
 import type { ConversionReport, Part } from './report';
 
+/** The line width of a board, whose right side may have an outline of its own. */
+function widthOf({
+  outline,
+  right,
+  length,
+}: Pick<CurvesBoard, 'outline' | 'right' | 'length'>): LineWidth {
+  if (!right?.outline) return lineWidthOf(planOf(outline, length).rails);
+  const [left, other] = plansOf([outline, right.outline], length);
+  return widthOfTwo(lineWidthOf(left.rails), lineWidthOf(other.rails));
+}
+
+const same = (a: unknown, b: unknown): boolean => JSON.stringify(a) === JSON.stringify(b);
+
+/** The hard edges of two sides: one that both have is one record. */
+function onSides(left: readonly HardEdge[], right: readonly HardEdge[]): HardEdge[] {
+  const alone = (side: Side, own: readonly HardEdge[], other: readonly HardEdge[]) =>
+    own.filter((e) => !other.some((q) => same(e, q))).map((e) => ({ ...e, side }));
+  return [
+    ...left.filter((e) => right.some((q) => same(e, q))),
+    ...alone('left', left, right),
+    ...alone('right', right, left),
+  ];
+}
+
+/** A board read along its length: its sides, and the deck and the bottom they share, which on equal sides are the left one's. */
+interface Read {
+  readonly left: Along;
+  readonly right?: Along;
+  readonly shared: Along;
+}
+
+function readBoth(old: OldBoard): Read {
+  const left = readAlong(old);
+  if (!old.right) return { left, shared: left };
+  const right = readAlong({ length: old.length, at: old.right.at });
+  return { left, right, shared: between(left, right) };
+}
+
+/** The rails and the hard edges, and what the right side has of its own. */
+function railsOf(
+  old: OldBoard,
+  { left, right }: Read,
+): Pick<CurvesBoard, 'rail' | 'edges'> & { readonly own?: RailCurves } {
+  const { edges, sections } = edgesOf(old, left);
+  const rail = railCurvesOf({ ...left, sections }, edges);
+  if (!old.right || !right) return { rail, edges };
+  const there = edgesOf({ ...old, ...old.right }, right);
+  const own = railCurvesOf({ ...right, sections: there.sections }, there.edges, rail);
+  return { rail, edges: onSides(edges, there.edges), ...(!same(own, rail) && { own }) };
+}
+
 /** `more`: the panels that get one more line than usual. */
-function boardFrom(old: OldBoard, along: Along, more: readonly PanelName[]): CurvesBoard {
+function boardFrom(old: OldBoard, read: Read, more: readonly PanelName[]): CurvesBoard {
+  const along = read.shared;
   const { length, sections, at } = along;
-  const outline = outlineOf(old);
-  const read = lineWidthOf(planOf(outline, length).rails);
+  const [outline, other] = outlinesOf(old);
+  const { rail, edges, own } = railsOf(old, read);
+  const right = (other || own) && {
+    ...(other && { outline: other }),
+    ...(own && { rail: own }),
+  };
+  // the engine would say so too, but only once all the rest is worked out
+  if (old.channels && (right || edges.some((e) => e.side)))
+    throw new Refused('contours', 'Channels on a board whose two sides differ cannot be built.');
+  const lineWidth = widthOf({ outline, ...(right && { right }), length });
   const w = new Float64Array(2);
-  const width = Array.from(at, (t) => (read(t * length, w), w[0]!));
+  const width = Array.from(at, (t) => (lineWidth(t * length, w), w[0]!));
   // those that were drawn into its sections, and then its records
   const contours = [...contoursIn(along, width, old.contours), ...old.contours];
   const lift = liftOf({ contours, length });
@@ -42,8 +103,7 @@ function boardFrom(old: OldBoard, along: Along, more: readonly PanelName[]): Cur
   const [lowNow, topNow] = [rocker, deck].map((points) => readAt(at, alongBoard(points!, 1)));
   const cut = contoursOf(contours, length);
   const c = new Float64Array(3);
-  const { edges, sections: beside } = edgesOf(old, along);
-  const channels = old.channels?.on((x) => (read(x, w), w[0]!));
+  const channels = old.channels?.on((x) => (lineWidth(x, w), w[0]!));
   const all = [...contours, ...(channels ? [channels] : [])];
   return {
     model: 'curves',
@@ -70,8 +130,9 @@ function boardFrom(old: OldBoard, along: Along, more: readonly PanelName[]): Cur
       { kept: CONVERSION.bottom.lines, more: more.includes('bottom') },
     ),
     ...(all.length > 0 && { contours: all }),
-    rail: railCurvesOf({ ...along, sections: beside }, edges),
+    rail,
     edges,
+    ...(right && { right }),
     ...(old.notch && isCut(outline, length) && { notch: old.notch }),
     ...(old.fins && { fins: old.fins }),
   };
@@ -87,10 +148,11 @@ const ACROSS = 50;
 function shapesOf(
   { at, sections, length }: Along,
   board: CurvesBoard,
+  { tuck }: Pick<RailCurves, 'tuck'> = board.rail,
 ): Pick<ConversionReport, 'bottom' | 'thickness'> {
-  const width = lineWidthOf(planOf(board.outline, length).rails);
+  const width = widthOf(board);
   const heights = heightsOf(board, width);
-  const tuck = readerOf(alongBoard(board.rail.tuck, length));
+  const under = readerOf(alongBoard(tuck, length));
   const d = new Float64Array(3);
   const now = (which: PanelName, x: number, y: number): number => (heights[which](x, y, d), d[0]!);
   let [bottom, before, after] = [{ cm: 0, x: 0 }, 0, 0];
@@ -103,7 +165,7 @@ function shapesOf(
     // a tip this narrow has no bottom to speak of
     if (half < CONVERSION.room) return;
     const wide = (width(x, d), d[0]!);
-    const rail = narrowed((tuck(x, d), d[0]!), wide);
+    const rail = narrowed((under(x, d), d[0]!), wide);
     const out = Math.min(edge.bottom, wide - rail);
     for (let k = 1; k <= ACROSS; k++) {
       const y = (k / ACROSS) * out;
@@ -121,13 +183,16 @@ const pointsOf = ({
   deckLines,
   bottomLines,
   rail,
+  right,
   contours,
 }: CurvesBoard): number =>
   outline.points.length +
+  (right?.outline?.points.length ?? 0) +
   rocker.length +
   deckLines[0]!.points.length +
   bottomLines[0]!.points.length +
   rail.band.length +
+  (right?.rail?.band.length ?? 0) +
   (contours ?? []).reduce((sum, c) => sum + c.depth.length, 0);
 
 export type Converted =
@@ -139,7 +204,7 @@ export function convert(old: OldBoard): Converted {
   return !made.ok && old.less ? convert(old.less()) : made;
 }
 
-function asIs(old: OldBoard, along = readAlong(old), more: readonly PanelName[] = []): Converted {
+function asIs(old: OldBoard, along = readBoth(old), more: readonly PanelName[] = []): Converted {
   /** The board with one more line on this panel, unless it has it, or no board can be made with it. */
   const withOneMore = (which: PanelName) => {
     const again = more.includes(which) ? undefined : asIs(old, along, [...more, which]);
@@ -152,9 +217,9 @@ function asIs(old: OldBoard, along = readAlong(old), more: readonly PanelName[] 
     if (e instanceof Refused) return { ok: false, message: e.message };
     throw e;
   }
-  const { bottom, thickness } = shapesOf(along, board);
-  const fitted = bottom.cm > CONVERSION_BUDGET.bottom && withOneMore('bottom');
-  if (fitted && fitted.report.bottom.cm < bottom.cm) return fitted;
+  const shapes = shapesOf(along.shared, board);
+  const fitted = shapes.bottom.cm > CONVERSION_BUDGET.bottom && withOneMore('bottom');
+  if (fitted && shapesOf(along.shared, fitted.board).bottom.cm < shapes.bottom.cm) return fitted;
   const built = buildCurves(board);
   if (!built.ok) {
     if (built.code !== 'fins') return { ok: false, message: built.message };
@@ -169,11 +234,22 @@ function asIs(old: OldBoard, along = readAlong(old), more: readonly PanelName[] 
       : mesh.face[p] === CLEAN_FACE.bottom
         ? 'bottom'
         : 'rail';
-  const was = old.surface();
-  const { most, typical, deck } = apart(leftHalf(mesh, part), was);
+  const was = [old.surface()];
+  const left = apart(leftHalf(mesh, part), was[0]!);
   const { maxDeviation, typicalDeviation } = CONVERSION_BUDGET;
-  const nearer = deck > typicalDeviation && withOneMore('deck');
+  // where two sides share a deck it is off by what they differ, and no line helps
+  const nearer = !board.right && left.deck > typicalDeviation && withOneMore('deck');
   if (nearer) return nearer;
+  let { most, typical } = left;
+  let { bottom } = shapes;
+  if (old.right && along.right) {
+    was.push(old.right.surface());
+    ({ most, typical } = farther(left, apart(leftHalf(mirrored(mesh), part), was[1]!)));
+    const both = [shapesOf(along.left, board), shapesOf(along.right, board, board.right?.rail)];
+    ({ bottom } = both.reduce((a, b) => (b.bottom.cm > a.bottom.cm ? b : a)));
+  }
+  const hasMore = (side: Side, { edges }: Pick<OldBoard, 'edges'>): boolean =>
+    board.edges.filter((e) => (e.side ?? side) === side).length > edges.length;
   const records = old.contours.length + (old.channels ? 1 : 0);
   const drawn = (board.contours ?? []).slice(0, (board.contours?.length ?? 0) - records);
   return {
@@ -183,11 +259,16 @@ function asIs(old: OldBoard, along = readAlong(old), more: readonly PanelName[] 
       most,
       typical,
       bottom,
-      thickness,
-      litres: { before: volumeOf(was) / 1000, after: measureClean(built.value).volume / 1000 },
+      thickness: shapes.thickness,
+      litres: {
+        before: was.reduce((sum, half) => sum + volumeOf(half), 0) / was.length / 1000,
+        after: measureClean(built.value).volume / 1000,
+      },
       found: [
         ...new Set(drawn.map((c) => c.kind)),
-        ...(board.edges.length > old.edges.length ? (['edge'] as const) : []),
+        ...(hasMore('left', old) || (old.right && hasMore('right', old.right))
+          ? (['edge'] as const)
+          : []),
         ...(board.notch ? (['notch'] as const) : []),
       ],
       ...(old.channels && { channels: old.channels.aside }),

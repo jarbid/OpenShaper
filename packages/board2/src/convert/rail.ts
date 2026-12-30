@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 /** The old rail as the new board's five curves. */
 import { CONVERSION } from '../clean/budget';
-import { rangeOf } from '../core/curve';
+import { alongBoard, rangeOf } from '../core/curve';
 import { edgeRuns, hardAt } from '../core/edges';
 import type { PanelName } from '../core/heights';
 import { narrowed } from '../core/room';
@@ -9,7 +9,7 @@ import { hardened } from '../core/section';
 import type { Quarter } from '../core/section';
 import type { HardEdge, RailCurves } from '../core/types';
 import { RAIL_LIMITS } from '../defaults';
-import { pointsFor, usedUp } from './along';
+import { pointsFor, readAt, usedUp } from './along';
 import type { Along, Miss } from './along';
 import type { OldSection, XY } from './old-board';
 
@@ -63,7 +63,12 @@ function farFrom({ width, edge, corner, widest, rho }: Quarter, [x, z]: XY): num
   return Math.abs(c * c - w * w * a * b) / Math.hypot(byX, byZ);
 }
 
-export function railCurvesOf(along: Along, edges: readonly HardEdge[]): RailCurves {
+/** `other`: the other side's, which this side has as well if they are near enough here. */
+export function railCurvesOf(
+  along: Along,
+  edges: readonly HardEdge[],
+  other?: RailCurves,
+): RailCurves {
   const wanted = NAMES.map((name) => {
     // kept just clear of what a rail can be, or its curve would run past that between two points
     const [low, high] = RAIL_LIMITS[name];
@@ -112,6 +117,10 @@ export function railCurvesOf(along: Along, edges: readonly HardEdge[]): RailCurv
     });
     return usedUp(off, area);
   };
+  if (other) {
+    const curves = NAMES.map((name) => alongBoard(other[name], 1));
+    if (miss(curves.map((c) => readAt(along.at, c)), curves) <= 1) return other; // prettier-ignore
+  }
   const [band, hardness, tuck, tuckShape, apex] = pointsFor(along, wanted, miss, 1);
   return { band: band!, hardness: hardness!, tuck: tuck!, tuckShape: tuckShape!, apex: apex! };
 }

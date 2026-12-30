@@ -65,9 +65,7 @@ test.describe('older boards', () => {
     await name(page).fill('Mine');
     await name(page).press('Enter');
     await openFile(page, TWO_SIDES);
-    await expect(report(page)).toContainText('Left out: the right side’s own shape.', {
-      timeout: 60_000,
-    });
+    await expect(report(page)).toContainText('Left out: 4 channels.', { timeout: 60_000 });
     await button(page, 'Close').click();
     await expect(report(page)).toHaveCount(0);
     await expect(name(page)).toHaveValue('Mine');
@@ -89,7 +87,7 @@ test.describe('older boards', () => {
     await visit(page);
     await page.getByRole('button', { name: 'File' }).click();
     await page.getByRole('menuitem', { name: /Two sides.*from the normal editor/ }).click();
-    await expect(report(page)).toContainText('the right side’s own shape', { timeout: 60_000 });
+    await expect(report(page)).toContainText('Left out: 4 channels.', { timeout: 60_000 });
     expect(await page.evaluate(() => localStorage.getItem('bs.recent'))).toBe(kept);
     expect(await page.evaluate(() => indexedDB.databases())).not.toContainEqual(
       expect.objectContaining({ name: 'bs.session' }),

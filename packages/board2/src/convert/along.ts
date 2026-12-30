@@ -17,7 +17,7 @@ export interface Along {
   readonly share: Float64Array;
 }
 
-export function readAlong(old: OldBoard): Along {
+export function readAlong(old: Pick<OldBoard, 'length' | 'at'>): Along {
   const n = CONVERSION.places;
   const at = Float64Array.from(
     { length: n + 1 },
@@ -29,6 +29,29 @@ export function readAlong(old: OldBoard): Along {
     sections: Array.from(at, (t) => old.at(t * old.length)),
     share: at.map((_, i) => ((at[i + 1] ?? 1) - (at[i - 1] ?? 0)) / 2),
   };
+}
+
+/**
+ * The deck and the bottom of a board with two sides, which share them: half way between the one's and the other's at every
+ * distance from the stringer, so that neither is off by more than the other. Past the edge of the narrower side they go on as
+ * the wider one's do.
+ */
+export function between(left: Along, right: Along): Along {
+  const mean = (a: number, b: number): number => (a + b) / 2;
+  const sections = left.sections.map((p, i): OldSection => {
+    const q = right.sections[i]!;
+    return {
+      ...p,
+      half: mean(p.half, q.half),
+      edge: { deck: mean(p.edge.deck, q.edge.deck), bottom: mean(p.edge.bottom, q.edge.bottom) },
+      height(which, y) {
+        const [narrow, wide] = p.edge[which] < q.edge[which] ? [p, q] : [q, p];
+        const both = Math.min(y, narrow.edge[which]);
+        return wide.height(which, y) + (narrow.height(which, both) - wide.height(which, both)) / 2;
+      },
+    };
+  });
+  return { ...left, sections };
 }
 
 const round = (v: number): number => Number(v.toFixed(3));

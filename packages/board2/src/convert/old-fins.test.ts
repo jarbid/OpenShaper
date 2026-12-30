@@ -42,3 +42,12 @@ it('stands every fin where the older editor drew it, on its own side', () => {
     places(old.map(({ baseLine: { aft, fore } }) => [aft.x, aft.y, fore.x, fore.y])),
   );
 });
+
+it('reads a fin on the right by the outline of the right side', () => {
+  const old = { system: 'futures' as const, fins: [fin(-1, 12)] };
+  // the left one runs straight on, the right one gets wider
+  const right = (x: number): number => 10 + x / 2;
+  expect(finsFrom(old, 180, (x, side) => (side === 'right' ? right(x) : 20))).toEqual(
+    finsFrom(old, 180, right),
+  );
+});

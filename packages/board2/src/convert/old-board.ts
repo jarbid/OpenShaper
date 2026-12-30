@@ -27,8 +27,13 @@ export interface OldSection {
   readonly corner: Readonly<Record<PanelName, number>>;
 }
 
+/** What the right side of a board has of its own, seen in a mirror: as if it were the left. */
+export type OldSide = Pick<OldBoard, 'pieces' | 'corners' | 'at' | 'edges' | 'surface'>;
+
 export interface OldBoard {
   readonly length: number;
+  /** The right side, if it may differ from the left. All else here is of the left one. */
+  readonly right?: OldSide;
   /** The outline's smooth pieces from the stringer at the tail to the stringer at the nose, each closely spaced points. */
   readonly pieces: readonly (readonly XY[])[];
   /** The radii of its corners: at the tail, between one piece and the next, at the nose. Null: it crosses the stringer squarely. */
@@ -46,8 +51,8 @@ export interface OldBoard {
   /** Its own surface, without what is left out. */
   surface(): Half;
   /**
-   * The board without what a new one may have no room for: the cut through its tail, its channels. It says so among what is
-   * left out.
+   * The board without what a new one may have no room for: the cut through its tail, its channels, its other right side. It
+   * says so among what is left out.
    */
   less?(): OldBoard;
 }
