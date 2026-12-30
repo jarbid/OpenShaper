@@ -77,11 +77,13 @@ function leastOff(spots: readonly Spot[]): readonly number[] | null {
   return r.ok ? [...r.value.x] : null;
 }
 
-/**
- * In how many places from the stringer to its edge a panel is compared. The least greatest error grows between two places, and
- * an old bottom may curl up in the last of them, so there are twice as many for that.
- */
-const [COMPARED, CLOSER] = [10, 20];
+/** The places from the stringer to its edge at which a panel is compared, as shares of that way, even. */
+const EVEN = Array.from({ length: 10 }, (_, k) => (k + 1) / 10);
+/** And closer together towards the edge: an old bottom may curl up just before it, and what is least off grows between two. */
+const CLOSER = Array.from({ length: 20 }, (_, k) => Math.sin(((k + 1) / 20) * (Math.PI / 2)));
+/** How much of the way each place stands for: half of the way to the one on either side. */
+const spanOf = (places: readonly number[], k: number): number =>
+  ((places[k + 1] ?? 1) - (places[k - 1] ?? 0)) / 2;
 
 /**
  * `kept`: how near the whole panel has to be, cm, where its lines can do that at all. Without it, and where they cannot, it
@@ -102,7 +104,7 @@ export function linesFor(
   const first = places.findIndex((t) => t >= inside);
   const last = places.length - 1 - first;
   const fits = which === 'bottom' && more;
-  const compared = fits ? CLOSER : COMPARED;
+  const compared = fits ? CLOSER : EVEN;
   const { cm, share: thin } = CONVERSION.bottom.outline;
   const cuts = sections.slice(first, last + 1).map(({ half, edge, height }, n): Spot[] => {
     const i = first + n;
@@ -123,9 +125,7 @@ export function linesFor(
     const e = edge[which];
     const rail = height('deck', half) - height('bottom', half);
     return [
-      ...Array.from({ length: compared }, (_, k) =>
-        spot(((k + 1) / compared) * e, 0, kept, 1, (k + 1 < compared ? 1 : 0.5) * (e / compared)),
-      ),
+      ...compared.map((q, k) => spot(q * e, 0, kept, 1, spanOf(compared, k) * e)),
       // where the rail turns: half of what this is off is what the middle of the rail is off
       spot(e, half - e, fits ? Math.min(cm, thin * rail) : Infinity, 0.5, half - e),
     ];
@@ -145,18 +145,21 @@ export function linesFor(
 
   const seen = cuts.flat();
   const area = seen.map((p) => p.area);
-  const missWith =
-    (strict: boolean): Miss =>
+  /** `most`: how many times its limit a place may be off. */
+  const missBy =
+    (most: number): Miss =>
     (now) => {
       const off = seen.map(({ i, adds, says }) =>
         Math.abs(adds.reduce((sum, a, k) => sum + a * now[k]![i]!, 0) - says),
       );
-      const near = strict ? Math.max(...off.map((o, k) => o / seen[k]!.limit)) : 0;
+      const near = Math.max(...off.map((o, k) => o / seen[k]!.limit)) / most;
       const moved = off.map((o, k) => o * seen[k]!.counts);
       return Math.max(usedUp(moved, area), near);
     };
   const exact = wanted.map((w) => Float64Array.from(w));
-  const miss = missWith(fits || missWith(true)(exact, []) <= 1);
+  const reached = missBy(1)(exact, []);
+  const most = fits ? Math.max(1, CONVERSION.best.over * reached) : reached <= 1 ? 1 : Infinity;
+  const miss = missBy(most);
   const flat = exact.map((w) => w.map(() => 0));
   const points =
     miss(flat, []) <= 1
