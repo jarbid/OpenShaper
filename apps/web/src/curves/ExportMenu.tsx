@@ -5,7 +5,6 @@
  */
 import { Button, Panel, PanelBody, PanelHeader, PanelTitle, Select } from '@openshaper/ui';
 import { lazy, Suspense, useImperativeHandle, useState, type Ref } from 'react';
-import { useStore } from 'zustand';
 import type { SheetPaper } from '@openshaper/export/sheets';
 import { Modal } from '../components/modal';
 import { localizeLengths, type LengthUnit } from '../lengths';
@@ -76,15 +75,6 @@ export function ExportMenu({
   offer?: Ref<() => Command[]>;
 }) {
   const { store } = desk;
-  const channels = useStore(store, (s) => !!s.board.contours?.some((c) => c.kind === 'channels'));
-  /** Why a file cannot be made of this board, or nothing. */
-  const unready = (kind: ExportKind) =>
-    kind === 'step' && channels
-      ? {
-          short: 'channels',
-          reason: 'STEP of channels is being built. Take the mesh (STL) for now.',
-        }
-      : undefined;
   // the board as it was when the video was asked for
   const [filmed, setFilmed] = useState<FilmedBoard | null>(null);
   const [asking, setAsking] = useState<ExportKind | null>(null);
@@ -116,7 +106,7 @@ export function ExportMenu({
   useImperativeHandle(offer, () => () => [
     ...ENTRIES.map((entry) => ({
       ...menuCommand('Export', entry.label, () => choose(entry)),
-      disabled: busy || !!unready(entry.kind),
+      disabled: busy,
     })),
     { ...menuCommand('Export', SHARE_VIDEO, () => setFilmed(video)), disabled: !video },
   ]);
@@ -134,9 +124,7 @@ export function ExportMenu({
             role="menuitem"
             key={entry.kind}
             onSelect={() => choose(entry)}
-            blocked={
-              busy ? { short: 'busy', reason: 'A file is being made.' } : unready(entry.kind)
-            }
+            blocked={busy ? { short: 'busy', reason: 'A file is being made.' } : undefined}
           >
             {entry.label}
           </MenuItemRow>
