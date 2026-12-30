@@ -231,8 +231,18 @@ would load a survey earlier breaks that guarantee.
   run (i.e. a key being configured), never on consent.
 
 All of the above are no-ops if `VITE_POSTHOG_KEY` isn't set at build time — so
-a fresh clone, a fork, or a PR preview build never loads the PostHog script at
-all.
+a fresh clone or a fork never loads the PostHog script at all.
+
+PR preview deploys (`<branch>-openshaper.jarbid101.workers.dev`) _are_ built
+with the production key, so a key check alone is not enough: in the 30 days to
+2026-12-30 they sent about 1,450 events across 65 sessions (roughly 3% of all
+sessions), none tagged internal. `initAnalytics()` therefore also checks the
+host (`shouldSendAnalytics`): only `openshaper.com` sends. Any other host —
+previews, `localhost`, the Tauri desktop shell — stays silent unless that
+browser has opted in with `?analytics=1` (stored under `bs.analytics-debug`;
+`?analytics=0` clears it), for debugging the analytics themselves. Everything
+sent through that opt-in is registered with `internal_traffic: true`, so it is
+inspectable but never reaches a dashboard.
 
 ## Project-level settings (verified 2026-07-28)
 
@@ -477,7 +487,9 @@ source:
 `resolveInternalTraffic()` in `analytics.ts` stores one boolean under
 `bs.internal` when the page is loaded with `?internal=1` (`?internal=0` clears
 it), and registers `internal_traffic: true` as a super property. The project's
-test-account filter excludes it.
+test-account filter excludes it. To mark a browser, open
+`https://openshaper.com/app?internal=1` once in it; do this in every browser
+(and every private window) used for post-merge checks on the live site.
 
 That single key is the deliberate exception to the no-persistent-storage rule:
 one boolean, in my own browser, carrying no visitor data. A super property is

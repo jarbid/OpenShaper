@@ -4,7 +4,9 @@ import {
   captureError,
   resolveApiHost,
   resolveDisplayMode,
+  resolveAnalyticsDebug,
   resolveInternalTraffic,
+  shouldSendAnalytics,
 } from './analytics';
 
 vi.mock('posthog-js', () => ({
@@ -71,6 +73,82 @@ describe('resolveInternalTraffic', () => {
 });
 
 /**
+ * Preview deploys are built with production's PostHog key, so without a host
+ * gate every preview visit lands in the dashboards as a real, untagged visitor.
+ * That is what happened before this gate (about 3% of sessions), so pin it.
+ */
+describe('shouldSendAnalytics', () => {
+  it('sends from production', () => {
+    expect(shouldSendAnalytics('openshaper.com', false)).toBe(true);
+  });
+
+  it('stays silent on preview deploys and local builds', () => {
+    expect(shouldSendAnalytics('feat-x-openshaper.jarbid101.workers.dev', false)).toBe(false);
+    expect(shouldSendAnalytics('localhost', false)).toBe(false);
+    expect(shouldSendAnalytics('www.openshaper.com', false)).toBe(false);
+    expect(shouldSendAnalytics('openshaper.com.evil.example', false)).toBe(false);
+  });
+
+  it('sends from anywhere once the debug opt-in is set', () => {
+    expect(shouldSendAnalytics('localhost', true)).toBe(true);
+  });
+});
+
+describe('resolveAnalyticsDebug', () => {
+  beforeEach(() => {
+    localStorage.clear();
+    window.history.replaceState({}, '', '/');
+  });
+
+  it('is off by default', () => {
+    expect(resolveAnalyticsDebug()).toBe(false);
+  });
+
+  it('?analytics=1 turns it on and persists it; ?analytics=0 clears it', () => {
+    window.history.replaceState({}, '', '/app?analytics=1');
+    expect(resolveAnalyticsDebug()).toBe(true);
+    window.history.replaceState({}, '', '/app');
+    expect(resolveAnalyticsDebug()).toBe(true);
+    window.history.replaceState({}, '', '/app?analytics=0');
+    expect(resolveAnalyticsDebug()).toBe(false);
+    expect(localStorage.getItem('bs.analytics-debug')).toBeNull();
+  });
+});
+
+describe('initAnalytics host gate', () => {
+  beforeEach(() => {
+    vi.resetModules();
+    localStorage.clear();
+    window.history.replaceState({}, '', '/');
+    vi.stubEnv('VITEST', '');
+    vi.stubEnv('VITE_POSTHOG_KEY', 'phc_test');
+  });
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.clearAllMocks();
+  });
+
+  it('never starts PostHog off production without the opt-in', async () => {
+    const posthog = (await import('posthog-js')).default;
+    const { initAnalytics, track } = await import('./analytics');
+    initAnalytics();
+    track('board_exported');
+    expect(posthog.init).not.toHaveBeenCalled();
+    expect(posthog.capture).not.toHaveBeenCalled();
+  });
+
+  it('tags opted-in off-production traffic as internal', async () => {
+    window.history.replaceState({}, '', '/app?analytics=1');
+    const posthog = (await import('posthog-js')).default;
+    const { initAnalytics } = await import('./analytics');
+    initAnalytics();
+    expect(posthog.init).toHaveBeenCalled();
+    expect(posthog.register).toHaveBeenCalledWith({ internal_traffic: true });
+  });
+});
+
+/**
  * `display_mode` is the only thing separating installed-PWA usage from an
  * ordinary browser tab — nothing else in the payload differs. If it silently
  * started reporting 'browser' for everyone, the offline/install work would look
@@ -126,6 +204,8 @@ describe('initAnalytics consent gating', () => {
   beforeEach(async () => {
     vi.resetModules();
     localStorage.clear();
+    // jsdom runs on localhost, which only sends with the debug opt-in.
+    localStorage.setItem('bs.analytics-debug', '1');
     window.history.replaceState({}, '', '/');
     vi.stubEnv('VITEST', '');
     vi.stubEnv('VITE_POSTHOG_KEY', 'phc_test');
@@ -278,6 +358,8 @@ describe('landing → editor funnel events', () => {
   beforeEach(() => {
     vi.resetModules();
     localStorage.clear();
+    // jsdom runs on localhost, which only sends with the debug opt-in.
+    localStorage.setItem('bs.analytics-debug', '1');
     window.history.replaceState({}, '', '/');
     vi.stubEnv('VITEST', '');
     vi.stubEnv('VITE_POSTHOG_KEY', 'phc_test');
