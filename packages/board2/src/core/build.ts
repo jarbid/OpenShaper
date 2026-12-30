@@ -402,12 +402,8 @@ function channelled(
   held: ChannelKnots | undefined,
   stage: Stage,
 ): Built {
-  if (!channels && !right?.channels) return { parts, knots, miss };
-  if (!channels || right)
-    throw new Refused(
-      'contours',
-      'This version cannot build channels on a board whose two sides differ yet.',
-    );
+  // a board whose sides differ and that has channels is refused before its shape is read
+  if (!channels || right) return { parts, knots, miss };
   const { ring, bottom } = parts;
   const { band, smooth = band } = ring;
   const uncut = {
@@ -446,6 +442,12 @@ function drafted(
   stage: Stage,
 ): { readonly draft: CurvesDraft } & Pick<CurvesReport, 'miss'> {
   stage('checks', () => checkBoard(board));
+  // said before anything is measured: the widths of the sets would otherwise be what is found wrong
+  if (differs(board) && board.contours?.some((c) => c.kind === 'channels'))
+    throw new Refused(
+      'contours',
+      'This version cannot build channels on a board whose two sides differ yet.',
+    );
   const shape = shapeOf(board, last, stage);
   const { right } = shape;
   const uncut =
