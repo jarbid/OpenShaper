@@ -159,6 +159,8 @@ export function Slider({
   spoken = said,
   edit,
   onSet,
+  disabled,
+  describedBy,
 }: {
   name: string;
   value: number;
@@ -169,6 +171,9 @@ export function Slider({
   spoken?: string;
   edit: EditGroup;
   onSet: (value: number) => void;
+  disabled?: boolean;
+  /** The line under it that says more, by its id. */
+  describedBy?: string | undefined;
 }) {
   return (
     <label className="flex flex-col gap-1 text-sm">
@@ -179,6 +184,8 @@ export function Slider({
       <input
         type="range"
         aria-label={name}
+        disabled={disabled}
+        aria-describedby={describedBy}
         aria-valuetext={spoken}
         min={0}
         max={max}

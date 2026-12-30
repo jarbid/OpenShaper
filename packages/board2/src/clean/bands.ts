@@ -292,24 +292,26 @@ function wrong({ bands, by, tuck }: BandsAsk): string | null {
     : 'The mark on the rail is on the rail: 1 to 99 per cent.';
 }
 
-/** The blank and its finished section at x; a sentence where there is no one section round the rail. */
-function blankAt(c: BoardSurface, x: number): Blank | string {
+/** The blank and its finished section at x, on one side; a sentence where there is no one section round the rail. */
+function blankAt(c: BoardSurface, x: number, right: boolean): Blank | string {
   let line: number[];
   try {
-    line = traceClean(c, x, BANDS.chord);
+    line = traceClean(c, x, BANDS.chord, right);
   } catch {
     return 'the board is in more than one piece across there';
   }
+  if (line.length === 0) return 'this side of the board does not reach there';
   return line[0]! > DRAWING.chord
     ? 'behind the notch, where each tip has two rails'
     : blankOf(line);
 }
 
-export function planBands(c: BoardSurface, ask: BandsAsk): BandPlan {
+/** The flats of the left rail and of its mirror, or where the two sides differ of the one that is asked for. */
+export function planBands(c: BoardSurface, ask: BandsAsk, right = false): BandPlan {
   const refusal = wrong(ask);
   if (refusal) throw new Error(refusal);
   const { widestAt } = shapeNumbers(c);
-  const reference = blankAt(c, widestAt);
+  const reference = blankAt(c, widestAt, right);
   const thickness = typeof reference === 'string' ? 0 : reference.top - reference.bottom;
   const { by, bands } = ask;
   /** Marks by hand that would cross the stringer at a place. */
@@ -334,7 +336,7 @@ export function planBands(c: BoardSurface, ask: BandsAsk): BandPlan {
   const skipped: { x: number; name: string; why: string }[] = [];
   for (const { x, name } of placesOf(c.length, widestAt, ask.every)) {
     if (x < ask.ends || x > c.length - ask.ends) continue;
-    const blank = blankAt(c, x);
+    const blank = blankAt(c, x, right);
     const why = typeof blank === 'string' ? blank : past(blank);
     if (typeof blank === 'string' || why) skipped.push({ x, name, why: why! });
     else places.push(placed(x, name, blank));

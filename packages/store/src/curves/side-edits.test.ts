@@ -136,6 +136,11 @@ describe('making the sides one again', () => {
     checkBoard(board);
     expect(differs(board)).toBe(false);
     expect(board.outline.points[0]!.at).toBe(0);
+    // cut off beside the swallow and run out again, it is the tail it was
+    expect(board.outline.points[0]!.corner).toBeUndefined();
+    expect(board.outline.points[1]!.at).toBeCloseTo(shortboard.outline.points[1]!.at, 10);
+    const built = buildCurves(board);
+    expect(built.ok ? '' : built.message).toBe('');
     expect(readTail(board, reader).id).toBe('squash');
     expect(board.notch).toBeUndefined();
   });

@@ -4,7 +4,7 @@
  * `s` runs from the nose to the tail and `y` points outward, whichever side it is. On the stringer the two are one.
  */
 import { CURVES } from '../clean/budget';
-import { ease } from './curve';
+import { ease, mix } from './curve';
 import type { HeightAt } from './heights';
 import { isCut } from './notch';
 import type { SectionAt } from './ring';
@@ -62,23 +62,28 @@ export const goesOver = (length: number): readonly [nose: number, tail: number] 
   return [share, 1 - share];
 };
 
-const mix = (a: number, b: number, t: number): number => (1 - t) * a + t * b;
+/**
+ * How much the other side's rail has to say at the share `s` of an outline `length` cm long, of 1 in all, and the share of
+ * the other's own, `other` cm long, that is as far from the stringer: that is what the edge of a cut goes by.
+ */
+export function otherAt(s: number, length: number, other: number): { t: number; there: number } {
+  const { over } = CURVES.sides;
+  const nose = s < 0.5;
+  const from = (nose ? s : 1 - s) * length;
+  const there = from / other;
+  return { t: ease((over - from) / (2 * over)), there: nose ? there : 1 - there };
+}
 
 /**
  * One side's rail, going over to the other's round the nose and the tail. On the stringer it is the mean of the two, and
- * so the same on both sides to the last bit. The other side is read as far from the stringer as this one, along its own
- * outline: that is what the edge of its cut goes by.
+ * so the same on both sides to the last bit.
  */
 export function goingOver(own: OwnRail, other: OwnRail): OwnRail['asked'] {
-  const { over } = CURVES.sides;
   return (s, x) => {
-    const nose = s < 0.5;
-    const from = (nose ? s : 1 - s) * own.length;
-    const t = ease((over - from) / (2 * over));
+    const { t, there } = otherAt(s, own.length, other.length);
     const a = own.asked(s, x);
     if (t === 0) return a;
-    const there = from / other.length;
-    const b = other.asked(nose ? there : 1 - there, x);
+    const b = other.asked(there, x);
     return {
       band: mix(a.band, b.band, t),
       hardness: mix(a.hardness, b.hardness, t),

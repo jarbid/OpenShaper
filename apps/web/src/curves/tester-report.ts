@@ -3,6 +3,8 @@
  * What a tester is asked to try, what they have said of it, and the report they copy. All of it is kept in this browser
  * and none of it is sent anywhere.
  */
+import { CHANNELS_IN_LIST } from './ChannelsPanel';
+import { SIDES_ON_SCREEN } from './SideSwitch';
 import { readStored, writeStored } from '../persisted';
 
 /** The version of the app that is running: the commit it was built from (`vite.config.ts`). */
@@ -17,16 +19,30 @@ export const TASKS = [
   },
   { id: 'outline', text: 'Change the outline: drag a point, and pick another tail.' },
   { id: 'rocker', text: 'Change the rocker, and the thickness along the board.' },
-  { id: 'rails', text: 'Pick a deck and a rail, and look at the cross-section.' },
-  { id: 'bottom', text: 'Put a concave or a vee into the bottom.' },
+  { id: 'rails', text: 'Pick a deck and a rail, and add a hard line under More hard lines.' },
+  {
+    id: 'bottom',
+    text: `Put ${CHANNELS_IN_LIST ? 'a concave, a vee or channels' : 'a concave or a vee'} into the bottom. Does the cross-section show what you expect?`,
+  },
   { id: 'fins', text: 'Pick fins and move one.' },
+  ...(SIDES_ON_SCREEN
+    ? [
+        {
+          id: 'sides',
+          text: 'Make the two sides different: another tail or rail on one side.',
+        } as const,
+      ]
+    : []),
   { id: 'look', text: 'Turn the board in 3D and look at it in another finish.' },
   { id: 'file', text: 'Save it to a file, and open that file again.' },
   {
     id: 'export',
     text: 'Make the file or paper you would use in the shaping room (PDF, DXF, STEP, STL). Is it right?',
   },
-  { id: 'old', text: 'Open one of your old boards (.brd, .s3dx, .srf …) and read the report.' },
+  {
+    id: 'old',
+    text: 'Open one of your old boards (.brd, .s3dx, .srf …). Does it look like your board, and is the report clear?',
+  },
 ] as const;
 
 export const QUESTIONS = [

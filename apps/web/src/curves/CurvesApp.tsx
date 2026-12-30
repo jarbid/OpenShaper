@@ -47,7 +47,7 @@ import {
   NO_VALUE,
   type LengthUnit,
 } from '../lengths';
-import { LOOK_GROUPS, type LookAvailability } from '../look';
+import { LEVELS_LOOK, LOOK_GROUPS, type LookAvailability } from '../look';
 import { BOARD_COLOR, type LookSettings } from '../look-settings';
 import { LookMenu } from '../LookMenu';
 import { PatchKey } from '../PatchKey';
@@ -92,6 +92,7 @@ import {
 } from './foam-limits';
 import { notchPoints } from './outline-view';
 import { OutlinePanel } from './OutlinePanel';
+import { halfOf } from './half';
 import { OutlineView } from './OutlineView';
 import { lookStore } from './paper';
 import { PaneHeader, ToolPanel } from './parts';
@@ -109,7 +110,13 @@ import { COMPARE_WITH, useCompare, useGhost, type Compare, type Ghost } from './
 const SurfaceView = lazy(() => import('@openshaper/render3d/surface-view'));
 
 /** Every look this surface has; there is no other board here to measure it against. */
-const LOOKS = LOOK_GROUPS.map((g) => ({ ...g, looks: g.looks.filter((l) => l.needs !== 'ghost') }));
+const LOOKS = LOOK_GROUPS.map((g) => ({
+  ...g,
+  looks: [
+    ...g.looks.filter((l) => l.needs !== 'ghost'),
+    ...(g.id === LEVELS_LOOK.group ? [LEVELS_LOOK] : []),
+  ],
+}));
 const ALL: LookAvailability = { exact: null, ghost: null, patches: true };
 /** The looks that paint by the surface's own curvature. */
 const BY_CURVATURE: ReadonlySet<LookSettings['analysis']> = new Set<ExactAnalysisMode>([
@@ -196,6 +203,7 @@ const Board = memo(function Board({
           material={settings.material}
           color={settings.color}
           analysis={analysis}
+          levels={levelsIn(units)}
           onPatchPick={onPick}
           mark={mark}
           fins={view.fins?.bodies ?? null}
@@ -231,12 +239,23 @@ const Board = memo(function Board({
       />
       {analysis === 'patches' ? (
         <PatchKey zones={ONE_RAIL} shares />
+      ) : analysis === 'levels' ? (
+        <p className="pointer-events-none absolute bottom-2 left-2 rounded-md border border-border bg-card/90 px-2 py-1 text-xs">
+          {levelsKey(units)}
+        </p>
       ) : (
         <AnalysisLegend status={surfaceStatus(analysis, view.surface)} units={units} />
       )}
     </div>
   );
 });
+
+/** The level lines' step, and every how many is stronger: a millimetre and five, or a 32nd of an inch and four. */
+const inInches = (units: LengthUnit): boolean => units.key === 'in' || units.key === 'ftin';
+const levelsIn = (units: LengthUnit) =>
+  inInches(units) ? { step: 2.54 / 32, every: 4 } : { step: 0.1, every: 5 };
+const levelsKey = (units: LengthUnit): string =>
+  `${inInches(units) ? 'A line every 1/32″ of height, a stronger one every 1/8″' : 'A line every 1 mm of height, a stronger one every 5 mm'}, from the centre line.`;
 
 /** The steps here: the older editor's, but that the tail is part of the outline. */
 const HERE = STEPS.filter((s) => s.id !== 'tail').map((s) =>
@@ -436,7 +455,7 @@ export function CurvesApp({ spawn = spawnCurvesWorker }: CurvesAppProps) {
   const [comb, setComb] = useState(false);
   // a point is known by its number, so it is chosen only while the curves have as many as when it was
   const [pick, setPick] = useState<{ point: BoardPoint; of: number } | null>(null);
-  const count = useStore(store, (s) => pick && countOf(s.board, pick.point));
+  const count = useStore(store, (s) => pick && countOf(halfOf(s.board, s.side), pick.point));
   // where the board is cut, 0 to 1: the same for every step that cuts it
   const [cutAt, setCutAt] = useState(MIDDLE);
   const { part = null, side = null } = EDITORS[step];
@@ -490,6 +509,7 @@ export function CurvesApp({ spawn = spawnCurvesWorker }: CurvesAppProps) {
     limits,
     spawn,
     along && step === 'outline',
+    settings.analysis === 'levels',
   );
   const { cut, slope } = view;
   const compare = useCompare();
@@ -510,7 +530,12 @@ export function CurvesApp({ spawn = spawnCurvesWorker }: CurvesAppProps) {
   }, [known, cut, part, held, slope, fine, drawn]);
   const choose = useCallback(
     (point: BoardPoint | null) =>
-      setPick(point && { point, of: countOf(store.getState().board, point) }),
+      setPick(
+        point && {
+          point,
+          of: countOf(halfOf(store.getState().board, store.getState().side), point),
+        },
+      ),
     [store],
   );
   const add = useCallback(
@@ -532,7 +557,7 @@ export function CurvesApp({ spawn = spawnCurvesWorker }: CurvesAppProps) {
   );
   const remove = useCallback(() => {
     const s = store.getState();
-    if (!chosen || s.editing || !canRemove(s.board, chosen)) return;
+    if (!chosen || s.editing || !canRemove(halfOf(s.board, s.side), chosen)) return;
     removePoint(s, chosen);
     setPick(null);
   }, [store, chosen]);

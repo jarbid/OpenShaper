@@ -9,11 +9,12 @@ import {
   RAIL_NUMBERS,
   readRails,
   sectionValue,
+  setEdgeHard as withEdgeHard,
   type CurvesStore,
   type RailNumber,
 } from '@openshaper/store/curves';
 import { Button, Checkbox, cn, Select } from '@openshaper/ui';
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { useStore } from 'zustand';
 import { FineTune } from '../components/fine-tune';
 import { NumField, type EditGroup } from '../components/num-field';
@@ -28,6 +29,8 @@ import { Length, Named, Share, shareStep, Slider, useEditGroup } from './panel-p
 import { isWidth } from './rail-curve-view';
 import { RAIL_PICTURES } from './section-pictures';
 import { apexText, FITS, RAIL_WORDS } from './section-view';
+import { useHalf } from './half';
+import { SideSwitch } from './SideSwitch';
 import type { CurvesView } from './use-curves-surface';
 
 /** "60/40" as the share of the way up that the rail is widest at; "60" alone is the same. */
@@ -93,7 +96,7 @@ function ChosenPoint({
   edit: EditGroup;
   onRemove: () => void;
 }) {
-  const board = useStore(store, (s) => s.board);
+  const board = useHalf(store);
   const point = board.rail[name][i];
   if (!point) return null;
   const [at, value] = point;
@@ -195,7 +198,7 @@ export function RailsPanel({
   onFine: (open: boolean) => void;
   onRemove: () => void;
 }) {
-  const board = useStore(store, (s) => s.board);
+  const board = useHalf(store);
   const editing = useStore(store, (s) => s.editing);
   const edit = useEditGroup(store);
   const { chooseRails, setSection, setEdgeHard, moveEdge } = store.getState();
@@ -204,6 +207,9 @@ export function RailsPanel({
   const { hard, places } = edgeOr(board);
   const [, , fade, end] = places;
   const corner = view.cut?.rail?.angle.bottom ?? null;
+  // a line under the rail that starts at the tail leaves the edge there no room
+  const taken = hard === 0 && withEdgeHard(board, 1) === board;
+  const takenNote = useId();
   const value = (name: RailNumber): number =>
     sectionValue(board, { part: 'rail', name }, at, READER);
   const set = (name: RailNumber) => (to: number) => setSection({ part: 'rail', name }, at, to);
@@ -214,6 +220,7 @@ export function RailsPanel({
   );
   return (
     <>
+      <SideSwitch store={store} part="rail" />
       <PickList
         label="Rails"
         testId="curves-rails"
@@ -235,7 +242,15 @@ export function RailsPanel({
         spoken={hard === 0 ? 'None' : `${Math.round(100 * hard)} per cent`}
         edit={edit}
         onSet={(percent) => setEdgeHard(percent / 100)}
+        disabled={taken}
+        describedBy={taken ? takenNote : undefined}
       />
+      {taken && (
+        <p id={takenNote} className="text-xs text-muted-foreground">
+          The line under the rail starts at the tail and takes this edge’s place. Let it begin
+          further forward to have both.
+        </p>
+      )}
       {hard > 0 && (
         <>
           <Length

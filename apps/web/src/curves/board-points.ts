@@ -14,6 +14,7 @@ import {
   type SectionCurve,
 } from '@openshaper/store/curves';
 import type { LengthUnit } from '../lengths';
+import { halfOf } from './half';
 import { outlineOf, READER } from './engine';
 import { nudgeStep, shareStep } from './panel-parts';
 import { isWidth, stretchOf } from './rail-curve-view';
@@ -158,8 +159,10 @@ export function nudgePoint(
 ): void {
   const by = nudgeStep(units, big);
   if (point.curve !== 'railNumber') {
-    const { x, y } = placeOf(s.board, point);
-    movePoint(s, point, x + along * by, y + up * by);
+    const { x, y } = placeOf(point.curve === 'outline' ? halfOf(s.board, s.side) : s.board, point);
+    // the right side is drawn under the stringer: up is in towards it
+    const way = point.curve === 'outline' && s.side === 'right' ? -1 : 1;
+    movePoint(s, point, x + along * by, y + way * up * by);
     return;
   }
   const [at, value] = s.board.rail[point.name][point.i]!;

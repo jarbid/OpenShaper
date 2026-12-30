@@ -4,7 +4,7 @@ import { CURVES } from '../clean/budget';
 import { chooseRings } from './ring';
 import type { RailAsked } from './section';
 import { shapeOf } from './build';
-import { ringsWithEdges, ringWithEdges } from './edges';
+import { ringsWithEdges } from './edges';
 import { chooseRing } from './ring';
 import { differs, goingOver, sideOf } from './sides';
 import type { OwnRail } from './sides';
@@ -177,11 +177,11 @@ describe('the rail of two sides that are the same', () => {
     const one = chooseRing(shape.plan, shape.section);
     const asked = { ...shape, notch: false };
     const two = chooseRings(asked, asked);
-    const edged = ringWithEdges(one.band, shape.edges, shape);
+    const [edged] = ringsWithEdges([{ ...shape, smooth: one.band }]);
     const both = ringsWithEdges(two.map(({ band }) => ({ ...shape, smooth: band })));
     for (const [want, got] of [
       [one.band, two.map((q) => q.band)],
-      [edged.band, both.map((q) => q.band)],
+      [edged!.band, both.map((q) => q.band)],
     ] as const)
       for (const band of got) {
         expect(band.cw.length).toBe(want.cw.length);

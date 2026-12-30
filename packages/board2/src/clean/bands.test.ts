@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { describe, expect, it } from 'vitest';
-import { buildCurves } from '../core/build';
+import { box, halfSwallow, plank } from '../core/test-support/boards';
 import { STARTERS } from '../starters';
 import {
   blankOf,
@@ -13,6 +13,7 @@ import {
 } from './bands';
 import { BANDS } from './budget';
 import { traceClean } from './section';
+import { built } from './test-support/boards';
 
 const RADIANS = Math.PI / 180;
 const ask: BandsAsk = { bands: 3, by: 'least', tuck: 30, ends: 30 };
@@ -89,11 +90,7 @@ const flatsOf = (p: BandPlace): [Flat, boolean][] => [
   ...(p.tuck ? [[p.tuck, true] as [Flat, boolean]] : []),
 ];
 
-const boards = STARTERS.map(({ name, board }) => {
-  const built = buildCurves(board);
-  if (!built.ok) throw new Error(`${name}: ${built.message}`);
-  return { name, c: built.value };
-});
+const boards = STARTERS.map(({ name, board }) => ({ name, c: built(board) }));
 
 describe.each(boards)('the rail bands of the $name', ({ c }) => {
   const plan = planBands(c, { ...ask, bands: 4 });
@@ -118,6 +115,34 @@ describe.each(boards)('the rail bands of the $name', ({ c }) => {
         if (i > 0) expect(flat.along).toBeGreaterThan(0);
       });
     }
+  });
+});
+
+describe('the rail bands of a board whose sides differ', () => {
+  it('are each side’s own', () => {
+    const ladder: BandsAsk = { ...ask, by: 'ladder' };
+    const [left, right] = [box(24, 14), box(17, 9)];
+    const both = built({ ...plank({ outline: left }), right: { outline: right } });
+    const marks = (p: BandPlace): number[] => [
+      p.x,
+      p.side,
+      ...flatsOf(p).flatMap(([flat]) => [flat.angle, flat.in]),
+    ];
+    [left, right].forEach((outline, side) => {
+      const own = planBands(built(plank({ outline })), ladder).places.map(marks);
+      const { places } = planBands(both, ladder, side === 1);
+      expect(own.length).toBeGreaterThan(4);
+      expect(places.map(marks)).toEqual(own.map((row) => row.map((v) => expect.closeTo(v, 2))));
+    });
+  });
+
+  it('are not set out where a side does not reach', () => {
+    const c = built(halfSwallow);
+    const near = { ...ask, ends: 1, every: 2 };
+    const [left, right] = [false, true].map((side) => planBands(c, near, side).skipped[0]!);
+    expect([left!.x, right!.x]).toEqual([2, 2]);
+    expect(left!.why).toContain('behind the notch');
+    expect(right!.why).toBe('this side of the board does not reach there');
   });
 });
 

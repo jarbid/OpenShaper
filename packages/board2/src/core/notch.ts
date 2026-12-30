@@ -7,7 +7,7 @@
 import { DEFAULT_TOLERANCES } from '@openshaper/geom';
 import { CURVES, CURVES_LIMITS } from '../clean/budget';
 import { RAIL_LIMITS } from '../defaults';
-import { ease } from './curve';
+import { ease, mix } from './curve';
 import type { PanelName } from './heights';
 import { planPoint } from './outline';
 import type { Plan } from './outline';
@@ -133,8 +133,6 @@ export interface Notch {
   /** What the rail is asked to be at the share s of the half outline, with the cut's edge taken into it. */
   readonly on: (s: number, rail: RailAsked) => RailAsked;
 }
-
-const mix = (a: number, b: number, t: number): number => (1 - t) * a + t * b;
 
 export function notchOn(
   edge: NotchEdge,
