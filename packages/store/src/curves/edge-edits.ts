@@ -13,15 +13,16 @@ import { EDGE_FADE, usualEdgeEnd } from './rail-numbers';
 /** The shortest fade a hand can make, cm. The engine takes half of that. */
 const LEAST_FADE = 2;
 
-/** The hard edge under the rail that starts at the tail, if there is a record of one. */
-export const tailEdge = ({ edges }: CurvesBoard): HardEdge | undefined =>
-  edges.find((e) => e.seam === 'bottom' && e.places[0] === 0 && e.places[1] === 0);
+/** A line under the rail that starts at the tail is a tail edge: no other goes there. */
+const atTail = (e: HardEdge): boolean =>
+  e.seam === 'bottom' && e.places[0] === 0 && e.places[1] === 0;
 
-/** The hard lines besides the tail edge. */
-export function moreEdges(board: CurvesBoard): readonly HardEdge[] {
-  const tail = tailEdge(board);
-  return board.edges.filter((e) => e !== tail);
-}
+/** The hard edge under the rail that starts at the tail, if there is a record of one. */
+export const tailEdge = ({ edges }: CurvesBoard): HardEdge | undefined => edges.find(atTail);
+
+/** The hard lines besides the tail edge, or the two sides' tail edges. */
+export const moreEdges = ({ edges }: CurvesBoard): readonly HardEdge[] =>
+  edges.filter((e) => !atTail(e));
 
 /** Whether two lines can meet: one without a side is on both. */
 const sharing = (a: Pick<HardEdge, 'seam' | 'side'>, b: Pick<HardEdge, 'seam' | 'side'>): boolean =>

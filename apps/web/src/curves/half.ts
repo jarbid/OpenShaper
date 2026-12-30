@@ -2,6 +2,7 @@
 /** The side in hand of a board whose two differ, as the panels and the drawings read it. */
 import type { CurvesBoard, Side } from '@openshaper/board2/core';
 import type { CurvesStore, Sided } from '@openshaper/store/curves';
+import type { CutView } from './use-curves-surface';
 import { useMemo } from 'react';
 import { useStore } from 'zustand';
 import { differs, READER } from './engine';
@@ -27,3 +28,21 @@ export const useHalf = (store: CurvesStore): CurvesBoard =>
     store,
     useStore(store, (s) => s.board),
   );
+
+/**
+ * A cut of a board whose sides differ, as the side in hand has it: its half, with its board, and the other half across
+ * the stringer. The cut itself where the sides are one.
+ */
+export function cutFor(cut: CutView, side: Sided): CutView {
+  if (!differs(cut.board)) return cut;
+  const view = (of: Side): CutView => {
+    // its contours too: a double concave may be on one side only
+    const { contours } = READER.sideOf(cut.board, of);
+    const board = { ...halfOf(cut.board, of), ...(contours && { contours }) };
+    const { right, ...left } = cut;
+    return { ...left, ...(of === 'right' && right), board };
+  };
+  const hand = shownSide(side);
+  const across = view(hand === 'left' ? 'right' : 'left');
+  return { ...view(hand), across, mirrored: hand === 'right' };
+}

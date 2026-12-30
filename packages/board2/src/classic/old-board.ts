@@ -25,25 +25,16 @@ import {
 } from '../convert/chain-pieces';
 import type { OldBoard, OldSection, XY } from '../convert/old-board';
 import { finsFrom } from '../convert/old-fins';
+import { cutAway, roundCut } from '../convert/tail-cut';
 import { TRIM } from '../params';
-import type { Chain } from '../types';
 import { panelCurve, sectionRail } from '../trim/station';
-import { namesOf } from './layers';
+import { chainOf, namesOf, tailCutIn } from './layers';
 import type { Layer } from './layers';
 
 /** Points on half a section. */
 const SAMPLES = 1200;
 /** Half the stretch its outline's direction is read over, cm. */
 const BESIDE = 0.05;
-
-const outlineOf = ({ outline: { knots } }: BezierBoard): Chain => ({
-  knots: knots.map(({ end, tangentToPrev, tangentToNext, continuous }) => ({
-    p: [end.x, end.y],
-    in: [tangentToPrev.x, tangentToPrev.y],
-    out: [tangentToNext.x, tangentToNext.y],
-    smooth: continuous,
-  })),
-});
 
 /** The radius of a corner that turns this much: the usual one, or less where that cuts off too much of it. */
 const radiusOf = (turn: number, usual: number): number =>
@@ -57,15 +48,24 @@ const withShape = (board: BezierBoard): BezierBoard => ({
   ),
 });
 
-/** `layers`: the 3D layers of a Shape3D board, which its own curves know nothing of. */
-export function readKernel(from: BezierBoard, layers: readonly Layer[] = []): OldBoard {
+/**
+ * `layers`: the 3D layers of a Shape3D board, which its own curves know nothing of. `cut`: the one of them that is a cut
+ * through its tail.
+ */
+export function readKernel(
+  from: BezierBoard,
+  layers: readonly Layer[] = [],
+  cut = tailCutIn(from, layers),
+): OldBoard {
   const board = withShape(from);
   const length = getLength(board);
   // both of its ends on the stringer
   const back = (p: readonly XY[]): readonly XY[] => [...p].reverse();
-  const [first, ...rest] = piecesOf(onceEach(outlineOf(board)));
+  const [first, ...rest] = piecesOf(onceEach(chainOf(board.outline)));
   const started = [...toStringer(back(first!)).map(back).reverse(), ...rest];
-  const pieces = [...started.slice(0, -1), ...toStringer(started.at(-1)!)];
+  const whole = [...started.slice(0, -1), ...toStringer(started.at(-1)!)];
+  const round = cut && roundCut(cut.edge, whole);
+  const pieces = round ?? whole;
   const [start, end] = [setsOut(pieces[0]!), comesIn(pieces.at(-1)!)];
   const half = (x: number): number => getWidthAtPos(board, x) / 2;
   const fins = finsFrom(board.fins, length, half);
@@ -116,13 +116,18 @@ export function readKernel(from: BezierBoard, layers: readonly Layer[] = []): Ol
     contours: [],
     edges: [],
     ...(fins.set && { fins: fins.set }),
-    leftOut: [...namesOf(board, layers), ...fins.leftOut],
+    leftOut: [
+      ...namesOf(board, round ? layers.filter((l) => l !== cut!.layer) : layers),
+      ...fins.leftOut,
+    ],
+    ...(round && { notch: CONVERSION.notch, uncut: () => readKernel(from, layers, null) }),
     surface() {
       const mesh = tessellateBoard(board, { targetFaceSize: CONVERSION.measure.face });
       const up = (p: number): number => mesh.normals[3 * p + 2]!;
       const part = (p: number) =>
         up(p) > Math.SQRT1_2 ? 'deck' : up(p) < -Math.SQRT1_2 ? 'bottom' : 'rail';
-      return leftHalf(mesh, part);
+      const half = leftHalf(mesh, part);
+      return round ? cutAway(half, cut!.edge) : half;
     },
   };
 }

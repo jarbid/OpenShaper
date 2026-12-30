@@ -59,8 +59,9 @@ describe('parseS3dx element choice (synthetic)', () => {
     const layer = (on: 0 | 1, face: 256 | 512, right: 0 | 1, curves: string) =>
       `<Calque3D><DeckBot>${face}</DeckBot><LeftSide>1</LeftSide><RightSide>${right}</RightSide><Actif>${on}</Actif>${curves}</Calque3D>`;
     const outer = curve('OtlExt', [0, 12, 0], [10, 0, 0]);
+    const slice = curve('Couples_0', [4, 0, -1], [4, 7, 3]);
     const layers =
-      layer(1, 512, 1, outer + curve('Side', [0, 0, 3], [10, 0, 5])) +
+      layer(1, 512, 1, outer + curve('Side', [0, 0, 3], [10, 0, 5]) + slice) +
       layer(0, 512, 1, outer) +
       layer(1, 256, 0, outer + '<OtlInt><Bezier3d>?</Bezier3d></OtlInt>');
     const file = clean.replace('</Board>', `${layers}</Board>`);
@@ -69,7 +70,8 @@ describe('parseS3dx element choice (synthetic)', () => {
     expect(cut).toMatchObject({ face: 'deck', sides: 'both' });
     expect(valueAt(cut!.outer!, 5)).toBeCloseTo(6);
     expect(valueAt(cut!.middle!, 5)).toBeCloseTo(4);
-    expect(other).toEqual({ face: 'bottom', sides: 'left', outer: cut!.outer });
+    expect(cut!.slices.map((s) => [s.position, valueAt(s.spline, 3.5)])).toEqual([[4, 1]]);
+    expect(other).toEqual({ face: 'bottom', sides: 'left', outer: cut!.outer, slices: [] });
     expect(parseS3dx(file)).toEqual(parseS3dx(clean));
     expect(readS3dLayers(clean)).toEqual([]);
   });
