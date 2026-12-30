@@ -115,6 +115,10 @@ function outlinePiece(board: SheetBoard, side?: Side): Piece {
     p.line(fin.base, 'cut');
     for (const box of fin.boxes) p.line([...box, box[0]!, box[1]!], 'help');
   }
+  const { lips = [] } = board;
+  for (const lip of lips) p.line(turned(lip), 'help');
+  const outermost = lips.at(-1);
+  if (outermost) words(outermost[2]! + 0.3, outermost[3]!, 'Edges of the channels', 7);
   return { width: length + 2 * x0, height: top + y0 + 0.8, ops: p.ops };
 }
 

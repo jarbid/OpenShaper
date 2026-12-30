@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { alongBoard, readerOf } from '../core/curve';
 import { liftOf } from '../core/heights';
 import { box, halfSwallow, plank, plankAtSlant } from '../core/test-support/boards';
+import type { CurvesBoard } from '../core/types';
 import { STARTERS } from '../starters';
 import { CURVES_BUDGET, DRAWING } from './budget';
 import { drawBoard, heightAt } from './drawing';
@@ -165,6 +166,46 @@ it('has a concave in the stringer’s line and in the cuts', () => {
     for (const height of [heightAt(bottom, x), base, line[1]!])
       expect(Math.abs(height - z[0]! - depth)).toBeLessThan(DRAWING.chord + CURVES_BUDGET.panel);
   }
+});
+
+it('has a line for each edge of a channel, from where it begins to where it leaves the board', () => {
+  const board: CurvesBoard = {
+    ...plank({ length: 100, outline: box(20, 4), thick: 3, band: 1.5, tuck: 0.3 }),
+    edges: [{ seam: 'bottom', hard: 1, places: [0, 0, 0.2, 0.3] }],
+    contours: [
+      {
+        ...{ kind: 'channels', each: 2, profile: 'flat', wall: 0.2, land: 0.5 },
+        ...{ front: [0.05, 0.45], back: [0.05, 0.25], places: [0, 0, 0.2, 0.6] },
+        depth: [
+          [0, 0.5],
+          [1, 0.5],
+        ],
+      },
+    ],
+  };
+  const c = built(board);
+  const { lips, cuts } = drawBoard(c, 10);
+  // two channels and a flat half as wide between them, over 0.4 of the 20 in front and 0.2 of it behind
+  const at = [0, 1, 1.5, 2.5].map((share) => share / 2.5);
+  expect(lips).toHaveLength(4);
+  lips!.forEach(([x, y, frontX, frontY], i) => {
+    const line = (s: number): number => 1 + at[i]! * (4 + (4 * s) / 60);
+    expect([frontX, frontY]).toEqual([60, expect.closeTo(line(60), 2)]);
+    // it ends in the tail's own edge, under the tuck
+    expect(x).toBeGreaterThan(0);
+    expect(x).toBeLessThan(0.3 + CURVES_BUDGET.panel);
+    expect(y).toBeCloseTo(line(x!), 2);
+    // on the board cut across, the flat turns into the wall there
+    for (const cut of cuts.filter((q) => q.x < 30)) {
+      const beside = cut.line.findIndex((v, k) => k % 2 === 0 && v > 15);
+      const [flat, wall] = [-0.02, 0.02]
+        .map((d) => heightAt(cut.line.slice(0, beside), line(cut.x) + (i % 2 ? -d : d)))
+        .map(Math.abs);
+      expect(flat).toBeLessThan(CURVES_BUDGET.panel);
+      expect(wall).toBeGreaterThan(0.01);
+    }
+  });
+  expect('lips' in drawBoard(built(plank()))).toBe(false);
 });
 
 it('cuts evenly where a distance is chosen', () => {

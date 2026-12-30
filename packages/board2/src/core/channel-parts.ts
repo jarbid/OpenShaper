@@ -3,11 +3,11 @@
  * A board's surface with its channels cut in (docs/design/core-channels.md, 4): the strips of the bottom, and the rail
  * over the channels that run off the tail. They share their edges, so they are made together.
  */
-import { boundaryCurve, splitSurface } from '@openshaper/geom';
+import { boundaryCurve, splitSurface, surfacePoint } from '@openshaper/geom';
 import type { ClampedCurve } from '@openshaper/geom';
 import type { NamedFace } from '../clean/faces';
 import type { ChannelledBottom } from '../clean/finish';
-import { madeUp } from './channels';
+import { madeUp, outAt } from './channels';
 import type { ChannelFace, Channels } from './channels';
 import type { ChannelKnots } from './knots';
 import { chooseMouths, joinsOf as joinsOver, piecesOver, planMouths } from './mouth';
@@ -78,6 +78,12 @@ export function channelParts(
       strips: strips.map(({ surface }, i) => {
         const [first, end] = plan.strips[i]!.ends;
         return { name: nameAt(i), surface, front: first.on, end: end.on };
+      }),
+      lips: channels.lines.flatMap((line, i) => {
+        if (!line.lip) return [];
+        const { start, end } = channels;
+        const last = end ?? surfacePoint(strips[i]!.surface, 1, 0).x;
+        return [[last, outAt(line, last), start, outAt(line, start)] as const];
       }),
       corner: plan.corner,
       joins: [...joinsOf(plan, strips), ...pieces.flatMap((q) => joinsOver(q, band))],

@@ -42,6 +42,8 @@ export interface SheetBoard {
     /** The mouth of each box, `[x, y, …]`, round once. */
     readonly boxes: readonly (readonly number[])[];
   }[];
+  /** The edges of the channels on the left half in plan, `[x, y, x, y]`, tail to nose. The right half has their mirrors. */
+  readonly lips?: readonly (readonly number[])[];
   /**
    * Cuts across: half of each, `[y, z, …]` y outward, with the height of the bottom on the stringer there. Where the
    * sides differ a cut is drawn whole, from `line`, the left half, and `right`.

@@ -78,7 +78,9 @@ export interface ChannelledBottom {
   readonly back: PanelOnRing | null;
   /** From the one over the stringer to the one beside the rail. On the right side are the mirrors of all but the first. */
   readonly strips: readonly ChannelStrip[];
-  /** The last one lies along the ring from the front of the set as far as this s. */
+  /** The edges of the channels on the left from above, each a straight line from its end at the tail to its front. */
+  readonly lips: readonly (readonly [x: number, y: number, frontX: number, frontY: number])[];
+  /** The last strip lies along the ring from the front of the set as far as this s. */
   readonly corner: number;
   /** Where all of these, the ring and the rail over the channels meet each other smoothly. */
   readonly joins: readonly Join[];

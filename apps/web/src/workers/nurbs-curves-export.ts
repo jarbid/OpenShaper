@@ -77,7 +77,7 @@ function finsOf(board: CurvesBoard): SheetBoard['fins'] {
 export function sheetOf(c: CurvesSurface, { board, name, units, every }: ExportJob): SheetBoard {
   const unit = lengthUnitByKey(units);
   const len = (cm: number): string => fmtLen(cm, unit);
-  const { outline, right, deck, bottom, rocker, cuts, missed } = drawBoard(c, every);
+  const { outline, right, lips, deck, bottom, rocker, cuts, missed } = drawBoard(c, every);
   const read = numbersAt(
     c,
     cuts.map((cut) => cut.x),
@@ -133,6 +133,7 @@ export function sheetOf(c: CurvesSurface, { board, name, units, every }: ExportJ
     ],
     outline,
     ...(two && { right: { outline: right ?? outline, stations: stationsOf('right') } }),
+    ...(lips && { lips }),
     deck,
     rocker,
     ...(planed && { bottom }),
