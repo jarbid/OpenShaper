@@ -25,6 +25,9 @@ folds the surface beside it, so the piece runs a little along the board. The sur
 
 Corner radius 3 mm (ours).
 
+More pairs are added one at a time under Fine tune. A new one stands between the foremost pair and the wide point as
+that pair stands between the one behind it (or the tail) and the wide point, and is cut as it is (ours).
+
 ## Bat tail
 
 Three points level with each other and a shallow notch each side of the middle one, with straight sides to the notches.
@@ -45,6 +48,6 @@ toward the nose were refused, with 2 cm few are (three starting boards, 35 place
 and 6 now). Its tips stay at the end of the board: a tip that ran along the outline would change the
 length a shaper has typed. All three have a swallow's edge on the cut (`notch-numbers.ts`).
 
-## Not built
+## One side only
 
-One side only (comes with two different sides).
+With one side in hand (`core-two-sides.md`) a choice, and one wing more, are of that side.
