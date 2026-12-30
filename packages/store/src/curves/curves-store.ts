@@ -120,6 +120,7 @@ import {
 import {
   addOutlinePoint,
   boardWidth,
+  totalWidth,
   moveOutlinePoint,
   removeOutlinePoint,
   setCorner,
@@ -358,13 +359,9 @@ export function createCurvesStore(
       resize: (by) => whole((b) => resizeBoard(b, by, reader), 'Resize'),
       setWidth: (width) => {
         const { board } = get();
-        const [left, right] = (['left', 'right'] as const).map((side) =>
-          boardWidth(reader.sideOf(board, side), reader),
-        );
-        const by = (2 * width) / (left! + right!);
-        // by the board's own width where the two are one, to the last digit
-        const to = (b: CurvesBoard): number =>
-          left === right ? width : boardWidth(b, reader) * by;
+        // two outlines are each made as much wider as the number that is shown
+        const by = board.right?.outline && width / totalWidth(board, reader).width;
+        const to = (b: CurvesBoard): number => (by ? boardWidth(b, reader) * by : width);
         whole((b) => setWidth(b, to(b), reader), 'Width');
       },
       setEndWidth: (end, share) => sided((b) => setEndWidth(b, end, share, reader), WIDTHS[end]),

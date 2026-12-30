@@ -102,6 +102,34 @@ export function moveOutlinePoint(
 export const boardWidth = ({ outline, length }: CurvesBoard, r: CurveReader): number =>
   2 * r.outline(outline, length).widest[1];
 
+/** A greatest width of two outlines is looked for in so many places, then as many times over between those beside it. */
+const LOOKS = 200;
+const CLOSER = 3;
+
+/**
+ * The board's width, both sides together, where it is greatest, and each side's part of it there. The two widest places
+ * need not be across from each other.
+ */
+export function totalWidth(
+  board: CurvesBoard,
+  r: CurveReader,
+): { readonly width: number; readonly left: number; readonly right: number } {
+  const other = board.right?.outline;
+  if (!other) {
+    const width = boardWidth(board, r);
+    return { width, left: width / 2, right: width / 2 };
+  }
+  const [left, right] = [board.outline, other].map((o) => r.outline(o, board.length));
+  const wide = (at: number): number => left!.outAt(at) + right!.outAt(at);
+  let [from, to, best] = [0, 1, 0.5];
+  for (let pass = 0; pass < CLOSER; pass++) {
+    const step = (to - from) / LOOKS;
+    for (let i = 0; i <= LOOKS; i++) if (wide(from + i * step) > wide(best)) best = from + i * step;
+    [from, to] = [Math.max(0, best - step), Math.min(1, best + step)];
+  }
+  return { width: wide(best), left: left!.outAt(best), right: right!.outAt(best) };
+}
+
 const scaled = (board: CurvesBoard, by: number): CurvesBoard =>
   withPoints(
     board,
@@ -252,11 +280,13 @@ export function spoiltWidths(
   end: BoardEnd,
   r: CurveReader,
 ): readonly WidthPresetId[] {
+  // an outline that is uneven already, as one half beside another's cut can be, is not made so by a choice
+  const even = evenRail(board, r);
   return WIDTH_CHOICES[end]
     .map(({ id }) => id)
     .filter((id) => {
       const next = setEndWidth(board, end, END_WIDTH[id], r);
       if (Math.abs(endWidth(next, end, r) - END_WIDTH[id]) > SAME_WIDTH) return true;
-      return !evenRail(next, r);
+      return even && !evenRail(next, r);
     });
 }

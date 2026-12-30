@@ -27,6 +27,7 @@ export {
 export {
   addOutlinePoint,
   boardWidth,
+  totalWidth,
   canRemoveOutlinePoint,
   endWidth,
   moveOutlinePoint,
