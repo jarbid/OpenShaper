@@ -11,6 +11,9 @@ import { useStore } from 'zustand';
 import { differs } from './engine';
 import { shownSide } from './half';
 
+/** The switch is shown once the cross-section, the rail's drawings and the paper go by each side of its own. */
+export const SIDES_ON_SCREEN: boolean = false;
+
 const SIDES = [
   ['left', 'Left'],
   ['both', 'Both'],
@@ -41,6 +44,7 @@ export function SideSwitch({ store, part }: { store: CurvesStore; part: SidedPar
     setAsking(false);
   };
   const from = shownSide(side);
+  if (!SIDES_ON_SCREEN) return null;
   return (
     <section aria-label="Sides" className="flex flex-col items-start gap-1.5">
       <label className="flex items-center gap-2 text-sm pointer-coarse:min-h-11">

@@ -3,7 +3,8 @@ import { expect, test } from '@playwright/test';
 import { trackErrors } from './workspace-helpers';
 
 /** Two different sides on the new engine: the switch, a tail on one side, and the two made one again. */
-test('two sides: a swallow on the left only, the right untouched, and both as the right', async ({
+// until the switch is shown (SIDES_ON_SCREEN in SideSwitch.tsx)
+test.fixme('two sides: a swallow on the left only, the right untouched, and both as the right', async ({
   page,
 }) => {
   test.setTimeout(150_000);

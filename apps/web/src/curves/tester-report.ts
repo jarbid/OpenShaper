@@ -4,15 +4,13 @@
  * and none of it is sent anywhere.
  */
 import { CHANNELS_IN_LIST } from './ChannelsPanel';
+import { SIDES_ON_SCREEN } from './SideSwitch';
 import { readStored, writeStored } from '../persisted';
 
 /** The version of the app that is running: the commit it was built from (`vite.config.ts`). */
 declare const __BUILD_COMMIT__: string | undefined;
 export const VERSION: string =
   typeof __BUILD_COMMIT__ === 'string' && __BUILD_COMMIT__ ? __BUILD_COMMIT__ : 'unknown';
-
-/** The task of the two sides is asked once the screen can make them different. */
-const SIDES_IN_GUIDE: boolean = false;
 
 export const TASKS = [
   {
@@ -27,7 +25,7 @@ export const TASKS = [
     text: `Put ${CHANNELS_IN_LIST ? 'a concave, a vee or channels' : 'a concave or a vee'} into the bottom. Does the cross-section show what you expect?`,
   },
   { id: 'fins', text: 'Pick fins and move one.' },
-  ...(SIDES_IN_GUIDE
+  ...(SIDES_ON_SCREEN
     ? [
         {
           id: 'sides',
