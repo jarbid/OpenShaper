@@ -27,7 +27,10 @@ export const TASKS = [
     id: 'bottom',
     text: `Put ${CHANNELS_IN_LIST ? 'a concave, a vee or channels' : 'a concave or a vee'} into the bottom. Does the cross-section show what you expect?`,
   },
-  { id: 'fins', text: 'Pick fins and move one.' },
+  {
+    id: 'fins',
+    text: 'Pick fins and the fin system you use, and move a fin. If you have such a box at hand: are the size of the hole and its place under the fin right?',
+  },
   ...(SIDES_ON_SCREEN
     ? [
         {
