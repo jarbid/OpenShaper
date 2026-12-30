@@ -65,7 +65,7 @@ function boardFrom(old: OldBoard, along: Along, more: readonly PanelName[]): Cur
         scale: 1,
         besides: (g) => (cut(at[i]! * length, g, c), [c[0]!, c[2]!]),
       })),
-      { kept: CONVERSION.bottom.lines },
+      { kept: CONVERSION.bottom.lines, more: more.includes('bottom') },
     ),
     ...(contours.length > 0 && { contours }),
     rail: railCurvesOf({ ...along, sections: beside }, edges),
@@ -138,6 +138,11 @@ export function convert(old: OldBoard): Converted {
 }
 
 function asIs(old: OldBoard, along = readAlong(old), more: readonly PanelName[] = []): Converted {
+  /** The board with one more line on this panel, unless it has it, or no board can be made with it. */
+  const withOneMore = (which: PanelName) => {
+    const again = more.includes(which) ? undefined : asIs(old, along, [...more, which]);
+    return again?.ok ? again : undefined;
+  };
   let board: CurvesBoard;
   try {
     board = boardFrom(old, along, more);
@@ -145,6 +150,9 @@ function asIs(old: OldBoard, along = readAlong(old), more: readonly PanelName[] 
     if (e instanceof Refused) return { ok: false, message: e.message };
     throw e;
   }
+  const { bottom, thickness } = shapesOf(along, board);
+  const fitted = bottom.cm > CONVERSION_BUDGET.bottom && withOneMore('bottom');
+  if (fitted && fitted.report.bottom.cm < bottom.cm) return fitted;
   const built = buildCurves(board);
   if (!built.ok) {
     if (built.code !== 'fins') return { ok: false, message: built.message };
@@ -162,11 +170,8 @@ function asIs(old: OldBoard, along = readAlong(old), more: readonly PanelName[] 
   const was = old.surface();
   const { most, typical, deck } = apart(leftHalf(mesh, part), was);
   const { maxDeviation, typicalDeviation } = CONVERSION_BUDGET;
-  if (deck > typicalDeviation && !more.includes('deck')) {
-    const again = asIs(old, along, [...more, 'deck']);
-    if (again.ok) return again;
-  }
-  const { bottom, thickness } = shapesOf(along, board);
+  const nearer = deck > typicalDeviation && withOneMore('deck');
+  if (nearer) return nearer;
   const drawn = (board.contours ?? []).slice(
     0,
     (board.contours?.length ?? 0) - old.contours.length,

@@ -154,6 +154,7 @@ const PUBLIC_VALUES: readonly string[] = [
   'makeTrimmedSurface',
   'massProperties',
   'mergeNearKnots',
+  'minimaxFit',
   'naturalBoundaryLoop',
   'normalCurvature',
   'normalizeDomain',

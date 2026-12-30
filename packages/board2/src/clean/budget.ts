@@ -387,8 +387,10 @@ export const CONVERSION = {
    */
   lines: [0.5, 0.75, 0.9],
   meets: [0.55, 0.8, 0.95],
-  /** Where one more line is, inside of these, on a deck that is off with them. It meets the old deck there. */
-  more: 0.25,
+  /** Where one more line is, inside of these, on a deck or a bottom that is off with them. A deck meets the old one there. */
+  more: { deck: 0.25, bottom: 0.15 },
+  /** The four lines of a bottom are found within `near` of the best there are, as a share of their limits, in at most this many passes. */
+  best: { near: 0.02, passes: 100 },
   /**
    * An outline that turns by more than `turn` at one point, radians, has a corner there. One without a radius of its own
    * gets the usual one, or less where that cuts more than `cut` off it, cm, but not under the `least` that can be built;
@@ -416,6 +418,12 @@ export const CONVERSION = {
     spare: 0.015,
     /** The lines keep it this near where they can, cm: a little inside {@link CONVERSION_BUDGET}, since they are chosen at few places. */
     lines: 0.045,
+    /**
+     * With four lines, how near it is kept where it is read straight on to the outline, cm. The rail hangs on it there, and may
+     * be 2 mm off by itself (`surface`): together that stays under the 3 mm of a board. Where the rail is thin, this share of
+     * its height at the outline, or the bottom could meet the deck there.
+     */
+    outline: { cm: 0.08, share: 0.25 },
     /** The widths they may have, as shares of the line width: a vee's keel, a concave, a double. */
     keels: [0.05, 0.15, 0.3, 0.6, 0.9],
     outs: [0.8, 0.95, 1.1, 1.25, 1.4],

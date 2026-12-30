@@ -1,6 +1,6 @@
 # Channels (formulation, 2026-12-24)
 
-Status: a design, nothing is built. **The two shapes that could have proved it wrong are tried in throwaway scripts and hold** (12). Tags as in `core-design.md`: **M** measured, **S** from a source, **A** argued, **O** our own choice of number, **P** proposal. Lengths in cm unless stated.
+Status: **built** (2026-12-30), from the record to the screen and the files; 9 says what is not. The shapes that could have proved it wrong were tried in throwaway scripts first and hold (12). Tags as in `core-design.md`: **M** measured, **S** from a source, **A** argued, **O** our own choice of number, **P** proposal. Lengths in cm unless stated.
 
 ## 1. In plain words
 
@@ -226,7 +226,7 @@ What assumption 3 allows, from the rails measured at the six starting boards' ta
 - **Thin slivers.** Lines that come together at a pin make strips of a few millimetres. A channel has a least width at both ends.
 - **Knots.** Every mouth asks for its own stations, a deep arc for the most (12). The front of a set with a short fade asks for more.
 - **A fin over a lip.** A fin stands on what is under it: the floor of a channel, a flat, a wall, or the bottom in front of the set (`core/fins.ts`). Its box goes in from there, and the foam for it counts from there. A box across a lip or the foot of a wall has nothing flat to lie on, and gets a warning: "The side fins: their boxes lie across the edge of a channel." A fin whose base only crosses an edge gets none. The blade stands on the straight line between the two ends of its base, so over a deep channel the middle of its root can hang free or sink in.
-- **What is drawn for paper and for a cutter** (`clean/drawing.ts`) reads the board cut across and its outline. The cut now has corners at the lips, and the lips belong on the paper too.
+- **What is drawn for paper and for a cutter** (`clean/drawing.ts`). A cut across has a corner at each lip. On the outline each lip is a line, from where the set starts to where the lip ends at the board's edge: dashed on the paper templates, and on a layer `CHANNELS` in the DXF. A board without channels has the files it had, without that layer.
 
 ## 8. What is refused, and in which words
 
@@ -253,29 +253,50 @@ Nothing is moved, shrunk or left out to make a set fit. As everywhere, the last 
 
 The least foam of 3 mm and the warning from 12 mm down are the owner's numbers for every contour (`core-design.md` 8), and a shaper can change both. The warning leaves out the rails and the last 3 at both ends, and over a channel the last 3 before it runs off the board (O): a tail is 14 to 18 mm thick there, so it would show on every board. The 8, 3 and 2 mm are ours (O).
 
-## 9. What changes in the code
+**Tried by hand** (2026-12-30), on the Shortboard and the Fish with the tails, wings, notch edges and sets of the app's own lists:
 
-| File                                  | Change                                                                                                                                                                                                                   |
-| ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `core/types.ts`, `core/board-file.ts` | The record of 3 and its line in the table                                                                                                                                                                                |
-| `core/validate.ts`                    | `checkContours`: the lines, the widths and the count of 8. `CURVES_LIMITS.channels` in `clean/budget.ts` holds the numbers                                                                                               |
-| `core/channels.ts`, new               | Rule 11, 3.1: the lines of a set as straight lines in plan, and the floor over one channel with its two slopes. A pure closed form, like `contoursOf`                                                                    |
-| `core/heights.ts`                     | `contoursOf` leaves the channels out, so `heights.bottom` stays the bottom the rail stands on                                                                                                                            |
-| `core/strips.ts`, new                 | 4.2 and 4.3: the cut, the lines as shared curves, the strips, the outer band                                                                                                                                             |
-| `core/mouth.ts`, new                  | 4.4: the root at a station, the piece of the rail over a channel, its knots                                                                                                                                              |
-| `core/panel.ts`                       | `panelOn`'s two halves, "a plan between two sides" and "heights through the crossings with given edges", become functions of their own, used by the panel, the strips and the band. Its numbers must not change by a bit |
-| `core/channel-parts.ts`, new          | Puts the strips and the rail over the channels together, on held knots or on their own                                                                                                                                   |
-| `core/build.ts`                       | `chosen` and `solved` make them after the ring and its hard edges. Dragging a channel leaves the ring, the deck and the bottom alone                                                                                     |
-| `core/foam.ts`                        | Reads the floor, and the rail over the mouths                                                                                                                                                                            |
-| `clean/finish.ts`                     | `RingAndPanels` keeps the whole bottom, and gets the cut one beside it (`ChannelledBottom`); the ring gets the rail over the channels (`over`). `facesOf`, `readSeams` and `checkParts` go through them                  |
-| `clean/faces.ts`                      | `ringFaces` cuts the ring at the lips' stations too, and leaves out what lies over a mouth                                                                                                                               |
-| `clean/mesh.ts`                       | The rail over a channel takes the ring's place in its columns, and every strip is a panel. Where two parts meet, the later one has the earlier one's points, and says which (`Panel.shares`)                             |
-| `clean/section.ts`                    | A cut across walks over those shared points from part to part. Its widest place, over a channel, is where the rail is furthest out                                                                                       |
-| `clean/drawing.ts`                    | The paper templates get the lips                                                                                                                                                                                         |
-| `clean/measure.ts`, `clean/folds.ts`  | Go through the list of faces                                                                                                                                                                                             |
-| `core/fins.ts`                        | Finds the bottom under a fin through the strips, and warns of a box across a lip                                                                                                                                         |
-| `store/curves/channel-edits.ts`, new  | Put in a set, take it out, move one of the four points, the count. The depth, the two ends and "runs off the tail" are there for any contour (`bottom-edits.ts`)                                                         |
-| `apps/web/src/curves/`                | In the Bottom step: the pick list, the four points on the small outline beside the cut, the dots on the section                                                                                                          |
+- **The usual four, six and eight** build on all eleven tails, with one and two wings, and beside a rolled and a wide notch edge. Six and eight straight back build too, the outermost out through the rail in front of a squash's corner. OpenCascade read 30 of these files, among them a round tail, a pin, wings and notch edges, each as one valid solid with as many faces and edges as were written.
+- **Refused, and a shaper would expect it to work:**
+
+  | What                                                                       | Words                                                                      | What helps                                                                                          |
+  | -------------------------------------------------------------------------- | -------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
+  | Six or eight beside a bevelled notch edge, on the Shortboard's narrow tail | "The rail changes too suddenly over a channel 0.3 cm from the tail. ..."   | Turning the lines in, by a tenth on a swallow and a third on a fish. Making them shallower does not |
+  | A channel out through a wing, or close behind it                           | The same, "21.9 cm from the tail"                                          | Another place for the line. Few work                                                                |
+  | Half an inch deep off the tail, on some tails                              | "A channel takes all of the rail away 0.7 cm from the tail. ..."           | Less depth at the tail. It goes on a wide tail; else four go to 10 or 11 mm and six to 8 to 10      |
+  | Flat floors 5 mm deep on a pin, with the usual wall                        | "The side of a channel is as steep as the rail's edge where it leaves ..." | A wall of 0.25 of the channel in place of 0.2                                                       |
+
+- **Why the first two are refused:** the rail over a channel starts at the deck's edge with the slope of the exact section, and the finished rail beside it is up to 0.18 degrees off that there, by its own fit. The limit is 0.05, and more knots do not bring the two together. If the piece took its first slope from the finished rail, as a trial did, most of these would build. That moves every board with channels a little, so it is not done yet.
+
+## 9. What is built, and where
+
+All of the table is built. **Not built:**
+
+- **Channels on a board whose two sides differ**, or a set on one side alone. The record holds them, and the engine refuses: "This version cannot build channels on a board whose two sides differ yet."
+- **A channel out through a wing**, as on some of the boards in 13. It is refused in most places (8, "Tried by hand").
+- The small outline on the spec sheet does not draw the channels. Its words name them.
+
+| File                                  | What it does                                                                                                                                                                                                         |
+| ------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `core/types.ts`, `core/board-file.ts` | The record of 3 and its line in the table                                                                                                                                                                            |
+| `core/validate.ts`                    | `checkContours`: the lines, the widths and the count of 8. `CURVES_LIMITS.channels` in `clean/budget.ts` holds the numbers                                                                                           |
+| `core/channels.ts`                    | Rule 11, 3.1: the lines of a set as straight lines in plan, and the floor over one channel with its two slopes. A pure closed form, like `contoursOf`                                                                |
+| `core/heights.ts`                     | `contoursOf` leaves the channels out, so `heights.bottom` stays the bottom the rail stands on                                                                                                                        |
+| `core/strips.ts`                      | 4.2 and 4.3: the cut, the lines as shared curves, the strips, the outer band                                                                                                                                         |
+| `core/mouth.ts`                       | 4.4: the root at a station, the piece of the rail over a channel, its knots                                                                                                                                          |
+| `core/panel.ts`                       | `panelOn`'s two halves, "a plan between two sides" and "heights through the crossings with given edges", are functions of their own, used by the panel, the strips and the band. Its numbers did not change by a bit |
+| `core/channel-parts.ts`               | Puts the strips and the rail over the channels together, on held knots or on their own                                                                                                                               |
+| `core/build.ts`                       | `chosen` and `solved` make them after the ring and its hard edges. Dragging a channel leaves the ring, the deck and the bottom alone                                                                                 |
+| `core/foam.ts`                        | Reads the floor, and the rail over the mouths                                                                                                                                                                        |
+| `clean/finish.ts`                     | `RingAndPanels` keeps the whole bottom, and has the cut one beside it (`ChannelledBottom`); the ring has the rail over the channels (`over`). `facesOf`, `readSeams` and `checkParts` go through them                |
+| `clean/faces.ts`                      | `ringFaces` cuts the ring at the lips' stations too, and leaves out what lies over a mouth                                                                                                                           |
+| `clean/mesh.ts`                       | The rail over a channel takes the ring's place in its columns, and every strip is a panel. Where two parts meet, the later one has the earlier one's points, and says which (`Panel.shares`)                         |
+| `clean/section.ts`                    | A cut across walks over those shared points from part to part. Its widest place, over a channel, is where the rail is furthest out                                                                                   |
+| `clean/drawing.ts`                    | The edges of the channels on the outline, for the paper templates and the DXF (`export/sheets`)                                                                                                                      |
+| `clean/measure.ts`, `clean/folds.ts`  | Go through the list of faces                                                                                                                                                                                         |
+| `clean/solid.ts`, `clean/places.ts`   | The solid for STEP has the strips and the rail over the channels as faces of their own, and a twisting wall gets enough rows of triangles                                                                            |
+| `core/fins.ts`                        | Finds the bottom under a fin through the strips, and warns of a box across an edge of a channel (7)                                                                                                                  |
+| `store/curves/channel-edits.ts`       | Put in a set, take it out, move one of the four points, the count. The depth, the two ends and "runs off the tail" are there for any contour (`bottom-edits.ts`)                                                     |
+| `apps/web/src/curves/`                | In the Bottom step: the pick list, the four points on the small outline beside the cut, the dots on the section                                                                                                      |
 
 **On screen.** Three steps, over the one record. First a list: _none, four, six, eight_. Then the set on the small outline: four points to pull, one slider for the depth, and where the set starts and is fully deep. Under Fine tune: the shape across, how wide a wall is, the flat between two channels, and the depth as a curve.
 

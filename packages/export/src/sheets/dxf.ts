@@ -17,6 +17,7 @@ const LAYERS = {
   SECTIONS: 3,
   LABELS: 8,
   FINS: 6,
+  CHANNELS: 30,
 } as const;
 type Layer = keyof typeof LAYERS;
 
@@ -70,8 +71,10 @@ export function templatesDxf(board: SheetBoard): string {
     '40',
     '0.0',
   );
-  out.push('0', 'ENDTAB', '0', 'TABLE', '2', 'LAYER', '70', `${Object.keys(LAYERS).length}`);
-  for (const [name, color] of Object.entries(LAYERS))
+  const { lips = [] } = board;
+  const layers = Object.entries(LAYERS).filter(([name]) => name !== 'CHANNELS' || lips.length > 0);
+  out.push('0', 'ENDTAB', '0', 'TABLE', '2', 'LAYER', '70', `${layers.length}`);
+  for (const [name, color] of layers)
     out.push('0', 'LAYER', '2', name, '70', '0', '62', `${color}`, '6', 'CONTINUOUS');
   out.push('0', 'ENDTAB', '0', 'ENDSEC', '0', 'SECTION', '2', 'ENTITIES');
 
@@ -85,6 +88,12 @@ export function templatesDxf(board: SheetBoard): string {
     polyline(fin.base, 'FINS');
     for (const box of fin.boxes) polyline(box, 'FINS', 0, 0, true);
   }
+  for (const lip of lips)
+    for (const side of [1, -1])
+      polyline(
+        lip.map((v, i) => (i % 2 ? side * v : v)),
+        'CHANNELS',
+      );
   line(10 * outline[0]!, 0, 10 * outline[outline.length - 2]!, 0);
   const widest = (points: readonly number[], at: 0 | 1): number =>
     Math.max(0, ...points.filter((_, i) => i % 2 === at).map((v) => 10 * v));

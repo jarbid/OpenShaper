@@ -47,6 +47,8 @@ export interface BoardDrawing {
   readonly outline: readonly number[];
   /** The right side's, where it differs, y outward too. */
   readonly right?: readonly number[];
+  /** The edges of the channels on the left half from above, `[x, y, x, y]` cm. The right half has their mirrors. */
+  readonly lips?: readonly (readonly number[])[];
   /** The stringer from the side, `[x, z, …]` cm, tail to nose: the deck's line and the bottom's. */
   readonly deck: readonly number[];
   readonly bottom: readonly number[];
@@ -207,7 +209,7 @@ function sideLine({ ring, right, ...panels }: RingAndPanels, which: 'deck' | 'bo
 
 /** The drawing of `c`; `every`: cuts that far apart, cm, in place of the usual ones. */
 export function drawBoard(c: BoardSurface, every?: number): BoardDrawing {
-  const { ring, right } = c.parts;
+  const { ring, right, channels } = c.parts;
   /** One side's widest line from above, the ring's row 2: its s runs from the nose to the tail. */
   const roundOf = ({ band }: HalfOfRing) => {
     const apex = isoCurve(band, 'v', 2);
@@ -242,6 +244,7 @@ export function drawBoard(c: BoardSurface, every?: number): BoardDrawing {
   return {
     outline: left.outline,
     ...(right && { right: roundOf(right).outline }),
+    ...(channels && { lips: channels.lips }),
     ...sides,
     rocker: [...ends[0], ...rocker, ...ends[1]],
     widest,
