@@ -98,6 +98,14 @@ the last step; the gap is the double opt-in drop-off.
 4. Check `https://openshaper.com/api/newsletter/status` says `"enabled": true`, sign
    up from the footer with your own address, and confirm the email arrives.
 
+### Pausing
+
+`NEWSLETTER_PAUSED = "true"` in `[vars]` hides every form while the rest of the
+setup stays in place, for when the provider can't send yet. Kit holds all email
+from a new account until its team has reviewed it, so the list was paused on
+Dec 31, 2026 until that review is done. To switch back on, set it to `"false"` (or
+delete the line) and deploy; the status answer is cached for five minutes.
+
 Buttondown works the same way with `NEWSLETTER_PROVIDER = "buttondown"` and its API
 key; it needs no form id, and sign-ups are tagged with their `source`.
 

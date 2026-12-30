@@ -33,6 +33,11 @@ export interface NewsletterEnv {
   NEWSLETTER_API_KEY?: string;
   /** Kit only: the id of the form whose confirmation email new subscribers get. */
   NEWSLETTER_FORM_ID?: string;
+  /**
+   * `"true"` hides every sign-up form while keeping the rest of the setup, for
+   * when the provider can't send yet (a new account still in review, say).
+   */
+  NEWSLETTER_PAUSED?: string;
 }
 
 /** Where a sign-up came from. A fixed set, so it stays tidy in the provider and in analytics. */
@@ -56,6 +61,7 @@ export function isNewsletterPath(pathname: string): boolean {
 /** The configured provider, or null while the list is off. */
 export function configuredProvider(env: NewsletterEnv): NewsletterProvider | null {
   if (!env.NEWSLETTER_API_KEY) return null;
+  if (env.NEWSLETTER_PAUSED === 'true') return null;
   if (env.NEWSLETTER_PROVIDER === 'kit') return env.NEWSLETTER_FORM_ID ? 'kit' : null;
   if (env.NEWSLETTER_PROVIDER === 'buttondown') return 'buttondown';
   return null;
