@@ -54,6 +54,12 @@ export function leftHalf(
   return { positions, indices: triangles, part: points.map(partOf), area };
 }
 
+/** A mesh as a mirror shows it, its right side on the left. */
+export const mirrored = <T extends { readonly positions: Float32Array }>(mesh: T): T => ({
+  ...mesh,
+  positions: mesh.positions.map((v, i) => (i % 3 === 1 ? -v : v)),
+});
+
 /** The volume of the whole board, cm³: twice what lies between each triangle and the stringer. */
 export function volumeOf({ positions: p, indices }: Half): number {
   let sum = 0;
@@ -99,12 +105,12 @@ function from(a: Half, b: Half): Apart {
   };
 }
 
-/** How far two boards are apart, both ways: the larger of each number. */
-export function apart(a: Half, b: Half): Apart {
-  const [there, back] = [from(a, b), from(b, a)];
-  return {
-    most: there.most.cm >= back.most.cm ? there.most : back.most,
-    typical: Math.max(there.typical, back.typical),
-    deck: Math.max(there.deck, back.deck),
-  };
-}
+/** The larger of each number. */
+export const farther = (a: Apart, b: Apart): Apart => ({
+  most: a.most.cm >= b.most.cm ? a.most : b.most,
+  typical: Math.max(a.typical, b.typical),
+  deck: Math.max(a.deck, b.deck),
+});
+
+/** How far two boards are apart, both ways. */
+export const apart = (a: Half, b: Half): Apart => farther(from(a, b), from(b, a));

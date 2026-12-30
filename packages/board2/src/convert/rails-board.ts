@@ -10,32 +10,35 @@ import { narrowed } from '../core/room';
 import type { Places } from '../core/types';
 import { RAIL_LIMITS } from '../defaults';
 import { TRIM } from '../params';
-import type { RailKey, RailsBoard } from '../trim/board';
+import type { RailKey, RailsBoard, StationCurves } from '../trim/board';
 import { railsAlong } from '../trim/keys';
 import { buildRails, meshRails } from '../trim/native';
 import { FACE } from '../trim/solid';
 import type { ChannelsFeature } from '../types';
-import { leftHalf } from './apart';
-import { comesIn, cornersOf, isSquare, piecesOf, setsOut } from './chain-pieces';
-import type { OldBoard } from './old-board';
+import { leftHalf, mirrored } from './apart';
+import type { Half } from './apart';
+import { cornersOf, isSquare, piecesOf, turnsOver } from './chain-pieces';
+import type { OldBoard, OldSide } from './old-board';
 import { channelsFrom } from './old-channels';
 import { finsFrom } from './old-fins';
 import type { OldFinSet } from './old-fins';
 import { contourOf, isRecord, reliefOf } from './records';
 import type { Relief } from './records';
-import type { Part } from './report';
 
-/** The left side of a board with this set of channels, mirrored: what is converted, and what it is measured against. */
-function leftOf(board: RailsBoard, channels: ChannelsFeature | null): RailsBoard {
+type RailsMesh = ReturnType<typeof meshRails>;
+
+/** One side of a board on both of its sides, with the bottom's records alone. */
+function mirrorOf(board: RailsBoard, side: 'plus' | 'minus'): RailsBoard {
   const { outline, corners, rails, stations, features } = board;
+  const own = <T>(both: { readonly plus: T; readonly minus?: T }): T => both[side] ?? both.plus;
   return {
     ...board,
     symmetry: 'mirror',
-    outline: { plus: outline.plus },
-    corners: { nose: corners.nose, tail: corners.tail, plus: corners.plus },
-    rails: { plus: rails.plus },
-    stations: stations.map(({ id, x, plus }) => ({ id, x, plus })),
-    features: features.filter((f) => isRecord(f) || f === channels),
+    outline: { plus: own(outline) },
+    corners: { nose: corners.nose, tail: corners.tail, plus: own<readonly number[]>(corners) },
+    rails: { plus: own<readonly RailKey[]>(rails) },
+    stations: stations.map((s) => ({ id: s.id, x: s.x, plus: own<StationCurves>(s) })),
+    features: features.filter(isRecord),
   };
 }
 
@@ -69,33 +72,24 @@ const setsOf = ({ features }: RailsBoard): ChannelsFeature[] =>
       f.kind === 'channels' && f.enabled && f.depth.keys.some((k) => k.value > 0),
   );
 
-/** `channels`: the set it is read with. A new board has one. */
-export function readRails(
-  board: RailsBoard,
-  channels: ChannelsFeature | null = setsOf(board)[0] ?? null,
-): OldBoard {
-  const left = leftOf(board, channels);
-  const { corners, features, rails } = left;
-  const outline = left.outline.plus;
-  const length = Math.max(...outline.knots.map((k) => k.p[0]));
-  const section = sectionOf(left, 0, length, 'ignore');
+/** Whether its right side may differ from its left. */
+const isTwoSided = ({ symmetry, rails }: RailsBoard): boolean =>
+  symmetry === 'asymmetric' || rails.minus !== undefined;
+
+/** Half the width of a mirror board x cm from the tail, and what else the conversion reads of its one side. */
+function readSide(board: RailsBoard, length: number) {
+  const { corners, features, rails } = board;
+  const outline = board.outline.plus;
+  const section = sectionOf(board, 0, length, 'ignore');
   const along = railsAlong(rails.plus);
-  const pieces = piecesOf(outline);
   // there is a radius for each knot that is said to be a corner
   const said = outline.knots.flatMap((k, i) => (k.smooth || i === 0 ? [] : [i]));
-  const fins = board.fins && finsFrom(board.fins as unknown as OldFinSet, length, section.width);
+  const lifted = reliefOf(features.filter(isRecord));
   const d = new Float64Array(3);
-  const records = features.filter(isRecord);
-  const lifted = reliefOf(records);
-  const without = setsOf(board).reduce((sum, f) => sum + (f === channels ? 0 : 2 * f.count), 0);
-  return {
-    length,
-    pieces,
-    corners: [
-      isSquare(setsOut(pieces[0]!)) ? null : corners.tail,
-      ...cornersOf(outline).map((i) => corners.plus[said.indexOf(i)] ?? TRIM.radiusTail),
-      isSquare(comesIn(pieces.at(-1)!)) ? null : corners.nose,
-    ],
+  const side: Omit<OldSide, 'surface'> = {
+    pieces: piecesOf(outline),
+    corners: cornersOf(outline).map((i) => corners.plus[said.indexOf(i)] ?? TRIM.radiusTail),
+    edges: edgesOf(rails.plus, length),
     at(x) {
       const half = section.width(x);
       const rail = {
@@ -142,24 +136,81 @@ export function readRails(
         },
       };
     },
-    contours: records.flatMap((f) => contourOf(f, length)),
+  };
+  return { side, half: section.width };
+}
+
+/** What a board is read with. The first try is with all it has. */
+interface Kept {
+  /** Its right side, if that may differ from the left. */
+  readonly right: boolean;
+  /** Of its channels one set: a new board has no more. */
+  readonly channels: ChannelsFeature | null;
+}
+
+export function readRails(
+  board: RailsBoard,
+  kept: Kept = {
+    right: isTwoSided(board),
+    channels: setsOf(board)[0] ?? null,
+  },
+): OldBoard {
+  const { right, channels } = kept;
+  const left = mirrorOf(board, 'plus');
+  const outline = left.outline.plus;
+  const length = Math.max(...outline.knots.map((k) => k.p[0]));
+  const one = readSide(left, length);
+  const other = right ? readSide(mirrorOf(board, 'minus'), length) : one;
+  // the two run into each other over the stringer, or meet in a corner there
+  const turns = turnsOver(one.side.pieces, other.side.pieces);
+  const [tail, nose] = [board.corners.tail, board.corners.nose].map((radius, i) =>
+    isSquare([Math.sin(turns[i]!), Math.cos(turns[i]!)]) ? null : radius,
+  );
+
+  // built once for both sides
+  let mesh: RailsMesh | undefined;
+  const surfaceAs = (seen: (its: RailsMesh) => RailsMesh) => (): Half => {
+    if (!mesh) {
+      const features = board.features.filter((f) => isRecord(f) || f === channels);
+      const built = buildRails({ ...(right ? board : left), features });
+      if (!built.ok) throw new Error(built.issues.map((i) => i.message).join(' '));
+      mesh = meshRails(built.value);
+    }
+    const { face } = mesh;
+    return leftHalf(seen(mesh), (p) =>
+      face[p] === FACE.deck ? 'deck' : face[p] === FACE.bottom ? 'bottom' : 'rail',
+    );
+  };
+  const whole = ({ side }: typeof one, seen: (its: RailsMesh) => RailsMesh): OldSide => ({
+    ...side,
+    corners: [tail!, ...side.corners, nose!],
+    surface: surfaceAs(seen),
+  });
+
+  const fins =
+    board.fins &&
+    finsFrom(board.fins as unknown as OldFinSet, length, (x, side) =>
+      (side === 'right' ? other : one).half(x),
+    );
+  const sets = setsOf(board);
+  const without = sets.reduce((sum, f) => sum + (f === channels ? 0 : 2 * f.count), 0);
+  // first without its channels, then with them and without its right side, then without both
+  const less = channels
+    ? { right, channels: null }
+    : right && { right: false, channels: sets[0] ?? null };
+  return {
+    length,
+    ...whole(one, (its) => its),
+    ...(right && { right: whole(other, mirrored) }),
+    contours: left.features.filter(isRecord).flatMap((f) => contourOf(f, length)),
     ...(channels && {
-      channels: channelsFrom(channels, length, outline.knots[0]!.p[0], section.width),
-      less: () => readRails(board, null),
+      channels: channelsFrom(channels, length, outline.knots[0]!.p[0], one.half),
     }),
-    edges: edgesOf(rails.plus, length),
     ...(fins && { fins }),
     leftOut: [
       ...(without > 0 ? [`${without} channels`] : []),
-      ...(board.symmetry === 'mirror' ? [] : ['the right side’s own shape']),
+      ...(isTwoSided(board) && !right ? ['the right side’s own shape'] : []),
     ],
-    surface() {
-      const built = buildRails(left);
-      if (!built.ok) throw new Error(built.issues.map((i) => i.message).join(' '));
-      const mesh = meshRails(built.value);
-      const part = (p: number): Part =>
-        mesh.face[p] === FACE.deck ? 'deck' : mesh.face[p] === FACE.bottom ? 'bottom' : 'rail';
-      return leftHalf(mesh, part);
-    },
+    ...(less && { less: () => readRails(board, less) }),
   };
 }

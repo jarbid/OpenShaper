@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 /** The older editor's fins as records of the new board: a pair is one record, and its place is the back of its base. */
 import { CONVERSION } from '../clean/budget';
-import type { Fin, FinSet } from '../core/types';
+import type { Fin, FinSet, Side } from '../core/types';
 
 /** A fin as the older editor stores it, lengths in cm and angles in degrees. */
 export interface OldFin {
@@ -42,12 +42,12 @@ const areAlike = (a: OldFin, b: OldFin): boolean =>
 
 /**
  * The fins of a board of this length. A pair is as its fin on the left is, and one with none like it on the other side stands
- * alone. `half`: half the board's width, x cm from the tail.
+ * alone. `half`: how wide that side is, x cm from the tail.
  */
 export function finsFrom(
   old: OldFinSet,
   length: number,
-  half: (x: number) => number,
+  half: (x: number, side: Side) => number,
 ): FinSet | undefined {
   const blade = (f: OldFin) =>
     ({
@@ -62,11 +62,12 @@ export function finsFrom(
     const middle = f.trailingFromTail + f.base / 2;
     const toe = (f.toe * Math.PI) / 180;
     const x = middle - (f.base / 2) * Math.cos(toe);
-    const out = half(middle) - f.insetFromRail + (f.base / 2) * Math.sin(toe);
+    const wide = (at: number): number => half(at, where === 'right' ? 'right' : 'left');
+    const out = wide(middle) - f.insetFromRail + (f.base / 2) * Math.sin(toe);
     return {
       where,
       at: x / length,
-      inset: Math.max(0, half(x) - out),
+      inset: Math.max(0, wide(x) - out),
       toe: f.toe,
       cant: f.cant,
       ...blade(f),
