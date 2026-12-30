@@ -21,8 +21,8 @@ export interface ConversionReport {
   /** The finished thickness where it is greatest on the stringer. */
   readonly thickness: BeforeAfter;
   readonly litres: BeforeAfter;
-  /** What was drawn into the old board's sections and is a shape of its own now. */
-  readonly found: readonly (Contour['kind'] | 'edge')[];
+  /** What was drawn into the old board's sections, or cut out of it, and is a shape of its own now. */
+  readonly found: readonly (Contour['kind'] | 'edge' | 'notch')[];
   /** What the new board does without, in a shaper's words: "2 channels". */
   readonly leftOut: readonly string[];
   /** Past what a conversion may be off: the whole of it, or the bottom's shape. */

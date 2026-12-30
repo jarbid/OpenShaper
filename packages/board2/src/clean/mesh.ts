@@ -36,7 +36,7 @@ import type {
   HalfOfRing,
   PanelOnRing,
 } from './finish';
-import { placesOn } from './places';
+import { placesOn, rowsForTwist } from './places';
 import { footOf, ringOnStrip } from './seam';
 
 /** The parts' ids: the 3D view's Patches table reads them. A tuck's is its rail blend's plus `tuck`. */
@@ -441,6 +441,13 @@ function placesNear(c: DrawnSurface, { near, crowd, apart }: typeof STL_DETAIL):
   const strips = channels?.strips ?? [];
   /** The ring's s beside a strip's u. */
   const alongRing = (u: number): number => beside![0] + u * (beside![1] - beside![0]);
+  /** Those of the ring's places that a strip lies beside, by its u. */
+  const alongStrip = (s: readonly number[]): number[] =>
+    beside
+      ? s
+          .filter((q) => q >= beside[0] && q <= beside[1])
+          .map((q) => (q - beside[0]) / (beside[1] - beside[0]))
+      : [];
   /** Each half's joints, its own knots, and what of the panels there is on it. */
   const spans = halves.map(({ ring, stretches }, i) =>
     inOrder([
@@ -485,11 +492,8 @@ function placesNear(c: DrawnSurface, { near, crowd, apart }: typeof STL_DETAIL):
       Array.from(surface.v.knots).filter((t) => t < upTo),
       apart / (b - a),
     );
-    const lines = quarters[0]!
-      .filter((q) => q > beside![0] && q < beside![1])
-      .map((q) => isoCurve(surface, 'u', (q - beside![0]) / (beside![1] - beside![0])));
-    const own = placesOn(cuts, lines, near);
-    return i === 0 ? both(own) : own;
+    const lines = alongStrip(quarters[0]!).map((u) => isoCurve(surface, 'u', u));
+    return placesOn(cuts, lines, near);
   });
   const s = halves.map(({ ring }, i) => {
     const along = [
@@ -509,7 +513,15 @@ function placesNear(c: DrawnSurface, { near, crowd, apart }: typeof STL_DETAIL):
       ...fromTip(all.slice(stops.at(-1)).reverse()),
     ]);
   });
-  return { s, v, w, strips: stripRows };
+  const columns = alongStrip(s[0]!);
+  return {
+    ...{ s, v, w },
+    strips: strips.map(({ surface }, i) => {
+      const own = rowsForTwist(surface, columns, stripRows[i]!, near);
+      // the one over the stringer is even
+      return i === 0 ? both(own) : own;
+    }),
+  };
 }
 
 type AnyDetail = Detail | typeof STL_DETAIL;
