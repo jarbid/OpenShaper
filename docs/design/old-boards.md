@@ -79,8 +79,11 @@ some boards (below): a point has the old board's own value at its place, and wha
   curvature on both sides of the widest line, stands square to the outline and narrows smoothly where the outline turns,
   and that is most of what a board moves by. The widest line stays at its height where a vee lifts the bottom.
 - **A right side of its own** (`core-two-sides.md`) gets its outline if that is anywhere more than 0.8 mm beside the left one,
-  its rail if the left one is not as near there as a rail has to be, and its hard edges. If nothing is left of it, the board
-  has two equal sides. Where the two meet in a corner on the stringer it has one radius.
+  or a corner rounded off by that much more or less, its rail if the left one is not as near there as a rail has to be, and its
+  hard edges. If nothing is left of it, the board has two equal sides.
+  - _On the stringer_ it is the turn from the one side into the other that makes a corner, not each side's own direction: a
+    tail cut straight at a slant goes over smoothly, and a square side beside a slanted one meets it in a corner, which has
+    one radius.
   - _Deck and bottom_ are one for both sides, at the same distance from the stringer equally high. The older editor stretches
     them over each side's own width, so on two widths they were not. The new ones are half way between the two, so that
     neither side is off by more than the other; past the narrower side's edge they go on as the wider one's do. With the

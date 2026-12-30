@@ -248,29 +248,33 @@ it('keeps both sides of a board that differ, each on its own side', () => {
   expect(report.leftOut).toEqual(['4 channels']);
 });
 
-it('gives the right side only what it has of its own', () => {
-  const plain = studyBoard('shortboard');
+/** A sample with a right side that is so many times as wide, and the same otherwise. */
+function widerRight(plain: RailsBoard, times: number): RailsBoard {
   const { plus } = plain.outline;
-  const hair = ([x, y]: Pair): Pair => [x, 1.002 * y];
-  const minus = { knots: plus.knots.map((k) => ({ ...k, p: hair(k.p), in: hair(k.in), out: hair(k.out) })) }; // prettier-ignore
-  // half a millimetre wider is the same side, and there is room for channels
-  const alike: RailsBoard = {
+  const wide = ([x, y]: Pair): Pair => [x, times * y];
+  const minus = { knots: plus.knots.map((k) => ({ ...k, p: wide(k.p), in: wide(k.in), out: wide(k.out) })) }; // prettier-ignore
+  return {
     ...plain,
     symmetry: 'asymmetric',
-    features: [
-      set({}, [
-        [20, 0],
-        [32, 0.2],
-        [48, 0.2],
-        [62, 0],
-      ]),
-    ],
     outline: { plus, minus },
     corners: { ...plain.corners, minus: plain.corners.plus },
     rails: { plus: plain.rails.plus, minus: plain.rails.plus },
     stations: plain.stations.map((s) => ({ ...s, minus: s.plus })),
   };
-  const one = made(readRails(alike));
+}
+
+it('opens a board with its left side on both where none can be made with the right one', () => {
+  // so thin at its tail that the deck and the bottom, half way between two widths, meet
+  const { board, report } = made(readRails(widerRight(studyBoard('swallow'), 1.06)));
+  expect(board.right).toBeUndefined();
+  expect(report.leftOut).toEqual(['the right side’s own shape']);
+});
+
+it('gives the right side only what it has of its own', () => {
+  const plain = studyBoard('shortboard');
+  // half a millimetre wider is the same side, and there is room for channels
+  const cut = set({}, [[20, 0], [32, 0.2], [48, 0.2], [62, 0]]); // prettier-ignore
+  const one = made(readRails({ ...widerRight(plain, 1.002), features: [cut] }));
   expect(one.board.right).toBeUndefined();
   expect(one.board.contours!.map((c) => c.kind)).toContain('channels');
   expect(one.report.leftOut).toEqual([]);

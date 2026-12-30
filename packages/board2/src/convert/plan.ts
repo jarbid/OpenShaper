@@ -115,6 +115,10 @@ function partsOf(pieces: readonly (readonly XY[])[]): OutlinePart[] {
 
 type Outline = Pick<OldBoard, 'pieces' | 'corners'>;
 
+/** What an outline turns by at each of its corners beside the stringer, radians. */
+const turnsOf = (pieces: Outline['pieces']): number[] =>
+  pieces.slice(1).map((p, k) => turnOf(comesIn(pieces[k]!), setsOut(p)));
+
 /**
  * The radii of the corners, none too small to be built: where one hardly turns, a larger radius looks the same. `other`: the
  * pieces it goes on into over the stringer.
@@ -122,8 +126,7 @@ type Outline = Pick<OldBoard, 'pieces' | 'corners'>;
 function radiiOf({ pieces, corners }: Outline, other: Outline['pieces']): (number | null)[] {
   const { least, arc } = CONVERSION.corner;
   const [tail, nose] = turnsOver(pieces, other);
-  const inner = pieces.slice(1).map((p, k) => turnOf(comesIn(pieces[k]!), setsOut(p)));
-  return [tail, ...inner, nose].map((turn, k) => {
+  return [tail, ...turnsOf(pieces), nose].map((turn, k) => {
     const radius = corners[k]!;
     return radius === null ? null : Math.max(radius, least, arc / turn);
   });
@@ -188,6 +191,18 @@ const leaves = (one: OldSide['pieces'], other: OldSide['pieces']): boolean =>
     other.every((piece) => piece.slice(1).every((q, i) => fromLine(p, piece[i]!, q) > CONVERSION.kept)), // prettier-ignore
   );
 
+/** How far each corner beside the stringer is rounded off, cm. */
+function cutsOf(outline: Outline): number[] {
+  const radii = radiiOf(outline, outline.pieces);
+  return turnsOf(outline.pieces).map((turn, k) => radii[k + 1]! * (1 / Math.cos(turn / 2) - 1));
+}
+
+/** Whether the corners of two outlines that lie on each other are not the same. */
+function roundsOther(one: Outline, other: Outline): boolean {
+  const [a, b] = [cutsOf(one), cutsOf(other)];
+  return a.length !== b.length || a.some((cut, k) => Math.abs(cut - b[k]!) > CONVERSION.kept);
+}
+
 /** The outline, and the right side's own if that is another. */
 export function outlinesOf({
   right,
@@ -195,7 +210,8 @@ export function outlinesOf({
   ...left
 }: Outline & { readonly length: number; readonly right?: Outline }): Outlines {
   const other = right?.pieces ?? left.pieces;
-  const own = right && (leaves(other, left.pieces) || leaves(left.pieces, other));
+  const own =
+    right && (leaves(other, left.pieces) || leaves(left.pieces, other) || roundsOther(left, right));
   return withRoom(
     [curveOf(left, other, length), own ? curveOf(right, left.pieces, length) : undefined],
     length,

@@ -65,3 +65,13 @@ it('gives two sides one corner where they meet on the stringer, though one of th
   expect(one.points[0]!.corner).toBeLessThan(1);
   expect(() => plansOf([one, other!], LENGTH)).not.toThrow();
 });
+
+it('gives the right side an outline of its own for a rounder corner alone', () => {
+  const pieces: XY[][] = [[[0, 0], [0, 8]], [[0, 8], [LENGTH, 0]]]; // prettier-ignore
+  const twoOf = (radius: number) =>
+    outlinesOf({ length: LENGTH, pieces, corners: [null, 0.6, 0.8], right: { pieces, corners: [null, radius, 0.8] } }); // prettier-ignore
+  const [left, right] = twoOf(2.5);
+  expect([left, right!].map((o) => o.points[1]!.corner)).toEqual([0.6, 2.5]);
+  // a millimetre more is not to be seen
+  expect(twoOf(0.7)[1]).toBeUndefined();
+});
