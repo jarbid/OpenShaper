@@ -1029,9 +1029,10 @@ export function CurvesApp({ spawn = spawnCurvesWorker }: CurvesAppProps) {
                   />
                   <p className="text-xs text-muted-foreground">
                     The drawing is the board cut across at the orange line, in its true shape. What
-                    the concaves and vees change is filled in, and measured where it is most. The
-                    blue band on the small outline is the one you are on: pull its two handles to
-                    move its ends, or one of them off the tail.
+                    the concaves and vees change is filled in, and measured where it is most; how
+                    deep channels are is on their card. The blue band on the small outline is the
+                    one you are on: pull its two handles to move its ends, or one of them off the
+                    tail.
                   </p>
                 </>
               ) : step === 'rails' ? (
