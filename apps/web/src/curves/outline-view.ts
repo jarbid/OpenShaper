@@ -12,7 +12,7 @@ import {
   type ScreenPoint,
   type Viewport,
 } from '@openshaper/render2d/viewport';
-import { FROM_END, type NotchEnd } from '@openshaper/store/curves';
+import { FROM_END, type NotchEnd, type Sided } from '@openshaper/store/curves';
 import { fmtLen, type LengthUnit } from '../lengths';
 import { placeOf, samePoint, slopeWidth, type BoardPoint, type NotchPoint } from './board-points';
 import type { VolumeLine } from '../workers/nurbs-curves';
@@ -32,7 +32,8 @@ import {
 import { FITS } from './section-view';
 
 export function outlineBounds(board: CurvesBoard): Bounds {
-  const out = Math.max(...board.outline.points.map((p) => p.out));
+  const points = [...board.outline.points, ...(board.right?.outline?.points ?? [])];
+  const out = Math.max(...points.map((p) => p.out));
   return { minX: 0, maxX: board.length, minY: -out, maxY: out };
 }
 
@@ -90,6 +91,10 @@ export interface OutlineScene {
   readonly units: LengthUnit;
   /** The points are drawn: the board can be edited here. */
   readonly editable: boolean;
+  /** The side in hand, whose half `board` is: drawn strong, the right one under the stringer. */
+  readonly side?: Sided | undefined;
+  /** The other half, drawn thin across the stringer. The board itself where the two are one. */
+  readonly other?: CurvesBoard | undefined;
   /** The curvature is drawn as a comb beside the line. */
   readonly comb: boolean;
   /** The slope into the notch of the board that was drawn last. */
@@ -210,8 +215,13 @@ export function drawOutlineView(ctx: CanvasRenderingContext2D, s: OutlineScene):
   }
   const read = outlineOf(board);
   const line = read.line(EVERY / vp.scale);
-  const side = line.map((p) => worldToScreen(vp, p));
-  const mirror = line.map(({ x, y }) => worldToScreen(vp, { x, y: -y }));
+  // +1 where the half in hand is above the stringer, -1 where it is under it
+  const up = s.side === 'right' ? -1 : 1;
+  const across = s.other && s.other !== board ? outlineOf(s.other) : read;
+  const side = line.map(({ x, y }) => worldToScreen(vp, { x, y: up * y }));
+  const mirror = (across === read ? line : across.line(EVERY / vp.scale)).map(({ x, y }) =>
+    worldToScreen(vp, { x, y: -up * y }),
+  );
   ctx.beginPath();
   trace(ctx, [...side, ...mirror.reverse()]);
   ctx.closePath();
@@ -221,10 +231,9 @@ export function drawOutlineView(ctx: CanvasRenderingContext2D, s: OutlineScene):
   // where shapers measure: a foot from each end, and the widest place
   ctx.beginPath();
   for (const at of [FROM_END / length, read.widest[0], 1 - FROM_END / length]) {
-    const y = read.outAt(at);
     trace(ctx, [
-      worldToScreen(vp, { x: at * length, y }),
-      worldToScreen(vp, { x: at * length, y: -y }),
+      worldToScreen(vp, { x: at * length, y: up * read.outAt(at) }),
+      worldToScreen(vp, { x: at * length, y: -up * across.outAt(at) }),
     ]);
   }
   ctx.setLineDash([4, 4]);
@@ -233,17 +242,34 @@ export function drawOutlineView(ctx: CanvasRenderingContext2D, s: OutlineScene):
   ctx.stroke();
   ctx.setLineDash([]);
 
-  if (comb) for (const piece of outlineTeeth(board, vp)) drawComb(ctx, piece);
-  ctx.lineWidth = 2;
-  for (const [points, colour] of [
-    [mirror, INK.second],
-    [side, INK.line],
+  const stringer = worldToScreen(vp, { x: 0, y: 0 }).y;
+  const inHand = ({ x, y }: ScreenPoint): ScreenPoint => ({ x, y: up > 0 ? y : 2 * stringer - y });
+  if (comb)
+    for (const piece of outlineTeeth(board, vp))
+      drawComb(
+        ctx,
+        piece.map(([a, b]) => [inHand(a), inHand(b)] as const),
+      );
+  // with one side in hand the other is thin
+  const one = s.side === 'left' || s.side === 'right';
+  for (const [points, colour, thick] of [
+    [mirror, INK.second, one ? 1 : 2],
+    [side, INK.line, 2],
   ] as const) {
     ctx.beginPath();
     trace(ctx, points);
+    ctx.lineWidth = thick;
     ctx.strokeStyle = colour;
     ctx.stroke();
   }
+  if (one || across !== read)
+    for (const [name, sign] of [
+      ['Left', 1],
+      ['Right', -1],
+    ] as const) {
+      const at = worldToScreen(vp, { x: length / 2, y: (sign * read.widest[1]) / 2 });
+      drawNote(ctx, name, at, width, INK.second);
+    }
   if (slope && board.notch) drawSlope(ctx, s, slope);
   if (along) {
     ctx.globalAlpha = s.stale ? 0.4 : 1;
@@ -255,7 +281,7 @@ export function drawOutlineView(ctx: CanvasRenderingContext2D, s: OutlineScene):
   board.outline.points.forEach(({ out }, i) => {
     const point: BoardPoint = { curve: 'outline', i };
     const on = chosen?.curve === 'outline' && chosen.i === i;
-    const p = worldToScreen(vp, placeOf(board, point));
+    const p = inHand(worldToScreen(vp, placeOf(board, point)));
     drawHandle(ctx, p, on ? INK.chosen : INK.line, on);
     if (on && out > 0)
       drawNote(ctx, `Width ${fmtLen(2 * out, units)}`, { x: p.x, y: p.y - 13 }, width);
@@ -263,7 +289,7 @@ export function drawOutlineView(ctx: CanvasRenderingContext2D, s: OutlineScene):
   if (!slope || !board.notch || !s.sloped) return;
   notchPoints(slope).forEach((point, i) => {
     const on = samePoint(point, chosen);
-    const p = worldToScreen(vp, placeOf(board, point));
+    const p = inHand(worldToScreen(vp, placeOf(board, point)));
     drawHandle(ctx, p, on ? INK.chosen : INK.second, on);
     const said = `${SLOPES[i]![1]} ${fmtLen(slopeWidth(board, point.end), units)}`;
     if (on) drawNote(ctx, said, { x: p.x, y: p.y - 13 }, width);

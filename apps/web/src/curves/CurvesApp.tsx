@@ -92,6 +92,7 @@ import {
 } from './foam-limits';
 import { notchPoints } from './outline-view';
 import { OutlinePanel } from './OutlinePanel';
+import { halfOf } from './half';
 import { OutlineView } from './OutlineView';
 import { lookStore } from './paper';
 import { PaneHeader, ToolPanel } from './parts';
@@ -454,7 +455,7 @@ export function CurvesApp({ spawn = spawnCurvesWorker }: CurvesAppProps) {
   const [comb, setComb] = useState(false);
   // a point is known by its number, so it is chosen only while the curves have as many as when it was
   const [pick, setPick] = useState<{ point: BoardPoint; of: number } | null>(null);
-  const count = useStore(store, (s) => pick && countOf(s.board, pick.point));
+  const count = useStore(store, (s) => pick && countOf(halfOf(s.board, s.side), pick.point));
   // where the board is cut, 0 to 1: the same for every step that cuts it
   const [cutAt, setCutAt] = useState(MIDDLE);
   const { part = null, side = null } = EDITORS[step];
@@ -529,7 +530,12 @@ export function CurvesApp({ spawn = spawnCurvesWorker }: CurvesAppProps) {
   }, [known, cut, part, held, slope, fine, drawn]);
   const choose = useCallback(
     (point: BoardPoint | null) =>
-      setPick(point && { point, of: countOf(store.getState().board, point) }),
+      setPick(
+        point && {
+          point,
+          of: countOf(halfOf(store.getState().board, store.getState().side), point),
+        },
+      ),
     [store],
   );
   const add = useCallback(
@@ -551,7 +557,7 @@ export function CurvesApp({ spawn = spawnCurvesWorker }: CurvesAppProps) {
   );
   const remove = useCallback(() => {
     const s = store.getState();
-    if (!chosen || s.editing || !canRemove(s.board, chosen)) return;
+    if (!chosen || s.editing || !canRemove(halfOf(s.board, s.side), chosen)) return;
     removePoint(s, chosen);
     setPick(null);
   }, [store, chosen]);

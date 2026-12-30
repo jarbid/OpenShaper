@@ -33,6 +33,8 @@ import { SpecRow } from '../components/spec-row';
 import { fmtLen, fmtVol, NO_VALUE, type LengthUnit } from '../lengths';
 import { slopeWidth, type BoardPoint } from './board-points';
 import { outlineOf, READER } from './engine';
+import { halfOf, useHalf, useHalfOf } from './half';
+import { SideSwitch } from './SideSwitch';
 import { TAIL_PICTURES, WIDTH_PICTURES } from './outline-pictures';
 import { cramped, SLOPES } from './outline-view';
 import { CombSwitch, Length, Share, useEditGroup } from './panel-parts';
@@ -49,7 +51,7 @@ function useSettled(store: CurvesStore): CurvesBoard {
   const editing = useStore(store, (s) => s.editing);
   const [settled, setSettled] = useState(board);
   if (!editing && settled !== board) setSettled(board);
-  return settled;
+  return useHalfOf(store, settled);
 }
 
 function TailList({ store }: { store: CurvesStore }) {
@@ -162,7 +164,7 @@ function NotchNumbers({
 }
 
 function WidthList({ store, end }: { store: CurvesStore; end: BoardEnd }) {
-  const board = useStore(store, (s) => s.board);
+  const board = useHalf(store);
   const settled = useSettled(store);
   const spoilt = useMemo(() => spoiltWidths(settled, end, READER), [settled, end]);
   const share = endWidth(board, end, READER);
@@ -226,18 +228,25 @@ export function OutlinePanel({
   picture?: ReactNode;
   pictureFine?: ReactNode;
 }) {
-  const board = useStore(store, (s) => s.board);
+  const stored = useStore(store, (s) => s.board);
+  const board = useHalf(store);
   const settled = useSettled(store);
   const editing = useStore(store, (s) => s.editing);
   const edit = useEditGroup(store);
   const { length, outline } = board;
   const { setLength, setWidth, setEndWidth, moveOutline, setCorner } = store.getState();
-  const width = boardWidth(board, READER);
+  // across the board: the two halves together
+  const [left, right] = (['left', 'right'] as const).map(
+    (side) => boardWidth(halfOf(stored, side), READER) / 2,
+  );
+  const width = left! + right!;
+  const half = boardWidth(board, READER);
   const i = chosen?.curve === 'outline' ? chosen.i : null;
   const reveal = i !== null ? `outline ${i}` : chosen?.curve === 'notch' ? chosen.end : null;
   const point = i === null ? null : outline.points[i]!;
   return (
     <>
+      <SideSwitch store={store} part="outline" />
       {ENDS.map((end) => (
         <WidthList key={end} store={store} end={end} />
       ))}
@@ -246,6 +255,11 @@ export function OutlinePanel({
       <WingList store={store} board={settled} />
       <Length name="Length" value={length} units={units} edit={edit} onSet={setLength} />
       <Length name="Width" value={width} units={units} edit={edit} onSet={setWidth} />
+      {left !== right && (
+        <p className="text-xs text-muted-foreground" data-testid="curves-halves">
+          Left {fmtLen(left!, units)}, right {fmtLen(right!, units)}
+        </p>
+      )}
       <div
         className={cn('flex flex-col gap-1 text-sm', editing && 'opacity-50')}
         data-testid="curves-numbers"
@@ -277,10 +291,10 @@ export function OutlinePanel({
             <Length
               key={end}
               name={`Width at the ${end}`}
-              value={endWidth(board, end, READER) * width}
+              value={endWidth(board, end, READER) * half}
               units={units}
               edit={edit}
-              onSet={(w) => setEndWidth(end, w / width)}
+              onSet={(w) => setEndWidth(end, w / half)}
             />
           ))}
           <WingNumbers store={store} units={units} />
