@@ -3,9 +3,11 @@
  * How long a step of a drag takes on the engine of the stored curves (docs/design/core-design.md, 3.4), in
  * Chromium: the gallery's five boards with a hard tail, six things dragged on each, a move a frame.
  *
- *   node tools/perf/curves-drag.mjs [--slow 4] [--moves 60] [--boards shortboard,longboard] [--channels] [--json out.json]
+ *   node tools/perf/curves-drag.mjs [--slow 4] [--moves 60] [--boards shortboard,longboard] [--channels | --sides]
+ *     [--json out.json]
  *
  * `--channels`: with four wedges that run off the tail, whose depth is dragged too (docs/design/core-channels.md, 11).
+ * `--sides`: with a right side 4% wider and a rail of its own, so that each step works out two sides (core-two-sides.md).
  * It bundles the page in curves-drag/ by itself, so it needs no build. `--slow` slows the page's thread through
  * the browser, which does not reach a worker: the engine then runs on the page's thread, and the copying to and
  * from a worker is left out. The time a graphics card takes to draw is not in the numbers.
@@ -28,6 +30,7 @@ const MOVES = Number(arg('--moves', '60'));
 const BOARDS = arg('--boards', 'shortboard,funboard,longboard,swallow-shortboard,fish').split(',');
 const JSON_OUT = arg('--json', null);
 const CHANNELS = process.argv.includes('--channels');
+const SIDES = process.argv.includes('--sides');
 
 const WEDGES = {
   ...{ kind: 'channels', each: 2, profile: 'wedge', wall: 0.2, land: 0.25 },
@@ -37,6 +40,12 @@ const WEDGES = {
     [1, 0.5],
   ],
 };
+
+/** The right side of a board whose two sides differ. */
+const rightOf = ({ outline, rail }) => ({
+  outline: { ...outline, points: outline.points.map((p) => ({ ...p, out: 1.04 * p.out })) },
+  rail: { ...rail, hardness: rail.hardness.map(([at, v]) => [at, 0.9 * v]) },
+});
 
 /** The gallery's boards as stored curves, without concaves and with a hard tail. */
 async function storedBoards() {
@@ -60,7 +69,11 @@ async function storedBoards() {
         const c = curvesFrom({ ...b, features: [], rails: { plus } });
         const places = [0, 0, 30 / c.length, 45 / c.length];
         const edges = [{ seam: 'bottom', hard: 1, places }];
-        return [name, { ...c, edges, ...(CHANNELS && { contours: [WEDGES] }) }];
+        const more = {
+          ...(CHANNELS && { contours: [WEDGES] }),
+          ...(SIDES && { right: rightOf(c) }),
+        };
+        return [name, { ...c, edges, ...more }];
       }),
     );
   } finally {
