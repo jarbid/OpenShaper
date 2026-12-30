@@ -32,30 +32,21 @@ export function addMark(
   zAt: (x: number, y: number) => number | undefined,
   lift: number,
 ): void {
-  // the outline on its own, along x: it is the same on both sides of that
+  // its two sides are the same: the places along one, from its front end to its back one, and how wide it is there
   const own = boxOutline(figure, { x: 0, y: 0 }, { back: [0, 0], front: [1, 0] }, BOX_MARK);
-  /** Half the width there. */
-  const half = (a: number): number =>
-    own.reduce((most, [x0, y0], i) => {
-      const [x1, y1] = own[(i + 1) % own.length]!;
-      if ((x0 - a) * (x1 - a) > 0) return most;
-      const y =
-        x1 === x0 ? Math.max(Math.abs(y0), Math.abs(y1)) : y0 + ((a - x0) / (x1 - x0)) * (y1 - y0);
-      return Math.max(most, Math.abs(y));
-    }, 0);
-  const stations = [...new Set(own.map(([x]) => x))].sort((a, b) => a - b);
+  const h = figure.length / 2;
+  const stations = [[-h, 0], ...own.filter(([, y]) => y > 0).reverse(), [h, 0]] as const;
   const size = Math.hypot(plan.front[0] - plan.back[0], plan.front[1] - plan.back[1]);
   const [dx, dy] = [(plan.front[0] - plan.back[0]) / size, (plan.front[1] - plan.back[1]) / size];
   /** Every vertex of the strip, `ACROSS` to a station: none where there is no bottom. */
-  const at = stations.flatMap((a) => {
-    const w = half(a);
-    return ACROSS.map((side): Vec3 | undefined => {
+  const at = stations.flatMap(([a, w]) =>
+    ACROSS.map((side): Vec3 | undefined => {
       const x = box.x + (along + a) * dx - side * w * dy;
       const y = box.y + (along + a) * dy + side * w * dx;
       const z = zAt(x, y);
       return z === undefined ? undefined : [x, y, z - lift];
-    });
-  });
+    }),
+  );
   const made = new Map<number, number>();
   const put = (k: number): number => {
     const known = made.get(k);
