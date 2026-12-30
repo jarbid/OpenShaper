@@ -39,6 +39,7 @@ const files = readdirSync(CLEAN)
  */
 const AUTHORED: Readonly<Record<string, string>> = {
   'chain.ts': 'evaluates a typed curve',
+  'core/fin-boxes.ts': "a fin box's figures as lines and arcs, which its pocket is cut to",
   'defaults.ts': 'the default build settings params.ts reads, no geometry',
   'frame.ts': "a curve point's tangent frame, for the outline",
   'params.ts': 'named parameters, no geometry',

@@ -34,11 +34,13 @@ it('has the board and each pocket as a part and a solid with its name, no two th
 });
 
 it('has a name on every face', () => {
-  const slot = ['Mouth', 'Floor', 'Wall', 'Wall', 'Wall', 'Wall'];
+  // two sides and two quarters at each end; the round one is four quarters
+  const slot = ['Mouth', 'Floor', ...Array<string>(6).fill('Wall')];
+  const round = ['Mouth', 'Floor', ...Array<string>(4).fill('Wall')];
   expect(namesOn('ADVANCED_FACE')).toEqual([
     ...['Deck', 'Bottom', 'Nose fillet', 'Rail left', 'Rail right'],
     ...['Corner fillet left', 'Corner fillet right', 'Tail edge'],
-    ...[...slot, ...slot, 'Mouth', 'Floor', 'Wall'],
+    ...[...slot, ...slot, ...round],
   ]);
 });
 
