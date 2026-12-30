@@ -9,7 +9,7 @@
 import type { Channels } from '@openshaper/board2/core/channels';
 import type { Contour, CurvesBoard } from '@openshaper/board2/core';
 import { CHANNEL_SETS, evenDepth, USUAL_CHANNELS, type ChannelPresetId } from './bottom-numbers';
-import { contoursIn, sameContour, setRunsOff } from './bottom-edits';
+import { contoursIn, sameContour } from './bottom-edits';
 import { hold, type CurveReader } from './edits';
 
 export type ChannelSet = Extract<Contour, { readonly kind: 'channels' }>;
@@ -29,7 +29,7 @@ export const CHANNEL_CHOICES: readonly ChannelChoice[] = [
   {
     id: 'four',
     label: 'Four',
-    note: 'Two straight grooves each side, down the tail. Drive and hold.',
+    note: 'Two straight grooves each side, out through the tail. Drive and hold.',
   },
   { id: 'six', label: 'Six', note: 'Three narrower grooves each side.' },
   { id: 'eight', label: 'Eight', note: 'Four grooves each side, over most of a wide tail.' },
@@ -60,10 +60,7 @@ function leastSpan(each: number, land: number, LEAST: Limits): number {
   return roomOf(each, land) * Math.max(LEAST.wide, flat);
 }
 
-/**
- * The usual set of so many, its lines turned in to leave inside the tail's corners. A round tail or a pin has no block
- * for them to leave through, and the rail closing there is too short for them: there they fade out in front of its end.
- */
+/** The usual set of so many, its lines turned in to leave inside the tail's corners. */
 function usualSet(
   board: CurvesBoard,
   id: Exclude<ChannelPresetId, 'none'>,
@@ -76,7 +73,7 @@ function usualSet(
   const corners = r.outline(outline, length).outAt(cornersAt / length);
   const turn = hold((corners - inside) / outer, { min: narrow / wide, max: 1 });
   const W = r.width(outline, length)(places[3] * length);
-  const set: ChannelSet = {
+  return {
     kind: 'channels',
     each,
     front: [inner / W, outer / W],
@@ -87,9 +84,6 @@ function usualSet(
     places,
     depth: evenDepth(depth),
   };
-  // such a tail is the rail itself, with nothing cut across it
-  if (outline.parts[0] !== 'rail') return set;
-  return contoursIn(setRunsOff({ ...board, contours: [set] }, 0, false))[0] as ChannelSet;
 }
 
 export interface ChannelRead {
