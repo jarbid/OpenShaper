@@ -279,6 +279,12 @@ export const POCKET_OUT = 0.5;
 export const BOX_OUTLINE = { drawn: 0.005, checked: 0.02, step: 1 } as const;
 
 /**
+ * The faces that show the boxes on the bottom in 3D, cm: their outline as near to its arcs as `chord` with a vertex every
+ * `step` at least, the mouth `proud` of the bottom so that it is not lost in it, and the slots that much out of the mouth.
+ */
+export const BOX_MARK = { chord: 0.02, step: 2, proud: 0.01 } as const;
+
+/**
  * How many points a section drawn to be edited has for each cell it goes through, by the part it is on: the rail, the deck
  * and the bottom (section.ts), whose hollows are drawn ten times too deep. The cells are a drag's; the points between are
  * the surface's own.

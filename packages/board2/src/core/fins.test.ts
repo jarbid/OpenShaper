@@ -125,6 +125,35 @@ describe('standFins', () => {
     }
   });
 
+  it('shows each box as a flat face on the bottom, facing out of it, and its slots on that', () => {
+    const c = drawn({ ...shortboard, fins: { ...thruster, system: 'fcs-ii' } });
+    for (const { mouths, slots } of standFins(c).fins) {
+      /** The area in plan of its triangles, plus where they face down. */
+      const area = ({ positions: p, indices }: FinBody): number => {
+        let sum = 0;
+        for (let t = 0; t < indices.length; t += 3) {
+          const [a, b, d] = [0, 1, 2].map((k) => 3 * indices[t + k]!) as [number, number, number];
+          sum -=
+            ((p[b]! - p[a]!) * (p[d + 1]! - p[a + 1]!) -
+              (p[d]! - p[a]!) * (p[b + 1]! - p[a + 1]!)) /
+            2;
+        }
+        return sum;
+      };
+      // the FCS II plug is 110 by 37.5 mm and narrower in the middle; its two slots are 6.5 wide
+      expect(area(mouths)).toBeGreaterThan(11 * 2.65);
+      expect(area(mouths)).toBeLessThan(11 * 3.75);
+      expect(area(slots)).toBeCloseTo((4.55 + 3.4) * 0.65 - (4 - Math.PI) * 2 * 0.325 ** 2, 1);
+      const p = mouths.positions;
+      for (let i = 0; i < p.length; i += 9)
+        expect(
+          Math.abs(p[i + 2]! + 0.01 - heightAt(c, p[i]!, Math.abs(p[i + 1]!) + 1e-9)),
+        ).toBeLessThan(0.02);
+    }
+    const bare = standFins(drawn({ ...shortboard, fins: { ...thruster, system: 'glass-on' } }));
+    expect(bare.fins.map((f) => f.mouths.indices.length)).toEqual([0, 0, 0]);
+  });
+
   it('hangs a fin straight down by its depth under a flat bottom', () => {
     const flat: CurvesBoard = {
       ...shortboard,

@@ -107,7 +107,8 @@ export interface CurvesMesh {
 
 /** The fins standing on the board that was drawn: one body each, and what to say of those that do not fit. */
 export interface CurvesFins {
-  readonly bodies: readonly (FinBody & { readonly fin: number })[];
+  /** The fins' blades, and the faces of their boxes on the bottom. */
+  readonly bodies: readonly (FinBody & { readonly fin: number; readonly part?: 'plug' | 'slot' })[];
   readonly warnings: readonly FinWarning[];
 }
 
@@ -157,7 +158,16 @@ const alongOf = (c: Checked): VolumeLine => ({
 
 function finsOn(c: CurvesDraft): CurvesFins {
   const { fins, warnings } = standFins(c);
-  return { bodies: fins.map(({ fin, body }) => ({ ...body, fin })), warnings };
+  const bodies = fins.flatMap(({ fin, body, mouths, slots }) => [
+    { ...body, fin },
+    ...(mouths.indices.length
+      ? ([
+          { ...mouths, fin, part: 'plug' },
+          { ...slots, fin, part: 'slot' },
+        ] as const)
+      : []),
+  ]);
+  return { bodies, warnings };
 }
 
 /** One half of a section, and the rail on it. */

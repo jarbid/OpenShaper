@@ -129,11 +129,7 @@ it('writes the board as a solid of its name, dated now, with a body for each fin
   const step = made(job('Mini Simmons', { kind: 'step' }));
   expect(step.file).toBe('mini-simmons.step');
   const solids = [...step.text.matchAll(/=MANIFOLD_SOLID_BREP\('([^']*)'/g)].map((m) => m[1]);
-  expect(solids).toEqual([
-    'Mini Simmons',
-    'Side left fin box',
-    'Side right fin box',
-  ]);
+  expect(solids).toEqual(['Mini Simmons', 'Side left fin box', 'Side right fin box']);
   const date = /FILE_NAME\('[^']*','([^']*)'/.exec(step.text)![1]!;
   expect(date).toMatch(/^[\d-]{10}T[\d:]{8}$/);
   expect(Math.abs(Date.parse(`${date}Z`) - Date.now())).toBeLessThan(60_000);
