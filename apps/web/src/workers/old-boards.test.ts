@@ -36,7 +36,7 @@ it('opens a file of the older editor’s second engine', async () => {
   const path = 'packages/store/src/rails/test-support/fixtures/asymmetric.board';
   const { name, report } = await opened('two sides.board', bytesOf(path));
   expect(name).toBe('asymmetric');
-  expect(report.leftOut).toEqual(['4 channels', 'the right side’s own shape']);
+  expect(report.leftOut).toEqual(['the right side’s own shape']);
 });
 
 const SHAPE3D = new TextDecoder().decode(

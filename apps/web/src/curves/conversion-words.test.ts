@@ -46,12 +46,14 @@ it('says first what does not match and what is left out', () => {
     ...report,
     most: { cm: 0.62, x: 0.4, part: 'deck' },
     bottom: { cm: 0.126, x: 18.5 },
-    leftOut: ['4 channels', 'the right side’s own shape', 'the guide points'],
+    channels: 1.24,
+    leftOut: ['2 channels', 'the right side’s own shape', 'the guide points'],
     flagged: ['board', 'bottom'],
   };
   expect(said(far, 'mm').short).toEqual([
     'It does not match the old board everywhere: most of it is within 0.63 mm, but it is 6.2 mm off on the deck at the tail. Look at it there.',
     'The shape of its bottom is up to 1.3 mm off, 190 mm from the tail. Look at it there.',
-    'Left out: 4 channels, the right side’s own shape and the guide points.',
+    'Its channels are straight now. They lie up to 12 mm beside the old ones, which followed the outline.',
+    'Left out: 2 channels, the right side’s own shape and the guide points.',
   ]);
 });

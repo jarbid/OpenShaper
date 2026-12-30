@@ -52,11 +52,11 @@ function drawnIn({ at, sections, length }: Along, free: number): OldBoard['edges
   });
 }
 
-/** Where a tail edge that follows the fins fades and ends, as the editor has it, or null where there is no pair of them. */
+/** Where a tail edge that follows the fins fades and ends, as the editor has it, or null where none stands beside the stringer. */
 function behindFins({ fins, length }: OldBoard): readonly [fade: number, end: number] | null {
-  const pairs = fins?.fins.filter((f) => f.where === 'pair') ?? [];
-  if (pairs.length === 0) return null;
-  const front = Math.max(...pairs.map((f) => f.at * length + f.base)) / length;
+  const beside = fins?.fins.filter((f) => f.where !== 'centre') ?? [];
+  if (beside.length === 0) return null;
+  const front = Math.max(...beside.map((f) => f.at * length + f.base)) / length;
   return [front, Math.min(1, front + fade / length)];
 }
 

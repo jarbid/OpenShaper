@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 /** The older editor's fins as records of the new board: a pair is one record, and its place is the back of its base. */
+import { CONVERSION } from '../clean/budget';
 import type { Fin, FinSet } from '../core/types';
 
 /** A fin as the older editor stores it, lengths in cm and angles in degrees. */
 export interface OldFin {
-  /** 0 on the stringer, 1 or -1 beside it. */
+  /** 0 on the stringer, 1 on the left and -1 on the right. */
   readonly side: -1 | 0 | 1;
   /** The back of its base from the tail, as if the fin had no toe. */
   readonly trailingFromTail: number;
@@ -31,17 +32,23 @@ const BLADE: Readonly<Record<NonNullable<OldFin['profile']>, Fin['blade']>> = {
   keel: 'keel',
 };
 
+const NUMBERS = ['trailingFromTail', 'insetFromRail', 'base', 'depth', 'sweep', 'toe', 'cant'] as const; // prettier-ignore
+
+/** Whether a fin on the left and one on the right are a pair. */
+const areAlike = (a: OldFin, b: OldFin): boolean =>
+  a.foil === b.foil &&
+  a.profile === b.profile &&
+  NUMBERS.every((n) => Math.abs(a[n] - b[n]) <= CONVERSION.pair);
+
 /**
- * The fins of a board of this length, and what of them is left out. A pair is as its fin on the left is. `half`: half the
- * board's width, x cm from the tail.
+ * The fins of a board of this length. A pair is as its fin on the left is, and one with none like it on the other side stands
+ * alone. `half`: half the board's width, x cm from the tail.
  */
 export function finsFrom(
   old: OldFinSet,
   length: number,
   half: (x: number) => number,
-): { readonly set?: FinSet; readonly leftOut: readonly string[] } {
-  const on = (side: OldFin['side']): readonly OldFin[] => old.fins.filter((f) => f.side === side);
-  const [left, right] = [on(1), on(-1)];
+): FinSet | undefined {
   const blade = (f: OldFin) =>
     ({
       base: f.base,
@@ -50,36 +57,36 @@ export function finsFrom(
       blade: BLADE[f.profile ?? 'thruster'],
       foil: f.foil,
     }) as const;
+  const beside = (where: Fin['where'], f: OldFin): Fin => {
+    // it was turned about the middle of its base
+    const middle = f.trailingFromTail + f.base / 2;
+    const toe = (f.toe * Math.PI) / 180;
+    const x = middle - (f.base / 2) * Math.cos(toe);
+    const out = half(middle) - f.insetFromRail + (f.base / 2) * Math.sin(toe);
+    return {
+      where,
+      at: x / length,
+      inset: Math.max(0, half(x) - out),
+      toe: f.toe,
+      cant: f.cant,
+      ...blade(f),
+    };
+  };
+  const right = old.fins.filter((f) => f.side === -1);
+  const onLeft = old.fins.flatMap((f): Fin[] => {
+    if (f.side !== 1) return [];
+    const k = right.findIndex((q) => areAlike(f, q));
+    if (k >= 0) right.splice(k, 1);
+    return [beside(k >= 0 ? 'pair' : 'left', f)];
+  });
   const fins: Fin[] = [
-    ...left.slice(0, right.length).map((f): Fin => {
-      // it was turned about the middle of its base
-      const middle = f.trailingFromTail + f.base / 2;
-      const toe = (f.toe * Math.PI) / 180;
-      const x = middle - (f.base / 2) * Math.cos(toe);
-      const out = half(middle) - f.insetFromRail + (f.base / 2) * Math.sin(toe);
-      return {
-        where: 'pair',
-        at: x / length,
-        inset: Math.max(0, half(x) - out),
-        toe: f.toe,
-        cant: f.cant,
-        ...blade(f),
-      };
-    }),
-    ...on(0).map(
-      (f): Fin => ({
-        where: 'centre',
-        at: f.trailingFromTail / length,
-        inset: 0,
-        toe: 0,
-        cant: 0,
-        ...blade(f),
-      }),
+    ...onLeft,
+    ...right.map((f) => beside('right', f)),
+    ...old.fins.flatMap((f): Fin[] =>
+      f.side === 0
+        ? [{ where: 'centre', at: f.trailingFromTail / length, inset: 0, toe: 0, cant: 0, ...blade(f) }] // prettier-ignore
+        : [],
     ),
   ];
-  const odd = Math.abs(left.length - right.length);
-  return {
-    ...(fins.length > 0 && { set: { system: old.system, fins } }),
-    leftOut: odd === 0 ? [] : [`${odd} ${odd === 1 ? 'fin' : 'fins'} with none on the other side`],
-  };
+  return fins.length > 0 ? { system: old.system, fins } : undefined;
 }

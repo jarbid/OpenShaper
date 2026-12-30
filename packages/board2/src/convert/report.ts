@@ -23,6 +23,8 @@ export interface ConversionReport {
   readonly litres: BeforeAfter;
   /** What was drawn into the old board's sections, or cut out of it, and is a shape of its own now. */
   readonly found: readonly (Contour['kind'] | 'edge' | 'notch')[];
+  /** The most its channels, which are straight now, lie beside the old ones. */
+  readonly channels?: number;
   /** What the new board does without, in a shaper's words: "2 channels". */
   readonly leftOut: readonly string[];
   /** Past what a conversion may be off: the whole of it, or the bottom's shape. */

@@ -65,10 +65,9 @@ test.describe('older boards', () => {
     await name(page).fill('Mine');
     await name(page).press('Enter');
     await openFile(page, TWO_SIDES);
-    await expect(report(page)).toContainText(
-      'Left out: 4 channels and the right side’s own shape.',
-      { timeout: 60_000 },
-    );
+    await expect(report(page)).toContainText('Left out: the right side’s own shape.', {
+      timeout: 60_000,
+    });
     await button(page, 'Close').click();
     await expect(report(page)).toHaveCount(0);
     await expect(name(page)).toHaveValue('Mine');
