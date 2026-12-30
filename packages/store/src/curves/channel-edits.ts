@@ -91,7 +91,11 @@ function usualSet(board: CurvesBoard, id: Exclude<ChannelPresetId, 'none'>, r: U
     kind: 'channels',
     each,
     front: [inner / W, outer / W],
-    back: [first / W, (off + turn * span) / W],
+    // a tail with no corners has nothing to turn in to: its lines run straight back and out through its curve
+    back:
+      board.outline.parts[0] === 'rail'
+        ? [inner / W, outer / W]
+        : [first / W, (off + turn * span) / W],
     land: flat / wide,
     profile,
     wall,
@@ -173,29 +177,59 @@ export function readSet(
   }
 }
 
-/** The four points in plan of the set that is contour `i`, cm: its two lines at both ends. */
+/** How close to where a line leaves the board its handle is put, cm. */
+const LEAVES = 1e-3;
+
+/**
+ * The four points in plan of the set that is contour `i`, cm: its two lines at both ends. A line that leaves the board
+ * before the tail's end has its point there, where it is seen to; `stored` is what `moveChannelPoint` then takes to
+ * bring the line `out` cm there.
+ */
 export function channelPoints(
   board: CurvesBoard,
   i: number,
-  r: Pick<CurveReader, 'channels' | 'outAt'>,
+  r: Pick<CurveReader, 'channels' | 'outAt' | 'outline'>,
 ): readonly {
   readonly end: ChannelEnd;
   readonly side: ChannelSide;
   readonly x: number;
   readonly out: number;
+  readonly stored: (out: number) => number;
 }[] {
   const set = contoursIn(board)[i];
   if (!isSet(set)) return [];
   const { lines } = readSet(board, set, r);
   if (!lines) return [];
+  const own = (set.side === 'right' && board.right?.outline) || board.outline;
+  const outline = r.outline(own, board.length);
   const x = { front: lines.start, back: lines.end ?? 0 };
   return (['front', 'back'] as const).flatMap((end) =>
-    (['inner', 'outer'] as const).map((side) => ({
-      end,
-      side,
-      x: x[end],
-      out: r.outAt(lines.lines.at(side === 'inner' ? 0 : -1)!, x[end]),
-    })),
+    (['inner', 'outer'] as const).map((side) => {
+      const line = lines.lines.at(side === 'inner' ? 0 : -1)!;
+      let at = x[end];
+      if (end === 'back' && at === 0) {
+        const off = (p: number): boolean => r.outAt(line, p) > outline.outAt(p / board.length);
+        if (off(0)) {
+          let [out, on] = [0, x.front];
+          while (on - out > LEAVES) {
+            const mid = (out + on) / 2;
+            if (off(mid)) out = mid;
+            else on = mid;
+          }
+          at = on;
+        }
+      }
+      // the line is straight from its front point: what is asked for at `at` is carried on to the stored place
+      const front = r.outAt(line, x.front);
+      const further = at === x[end] ? 1 : (x.front - x[end]) / (x.front - at);
+      return {
+        end,
+        side,
+        x: at,
+        out: r.outAt(line, at),
+        stored: (out: number) => front + (out - front) * further,
+      };
+    }),
   );
 }
 

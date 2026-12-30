@@ -31,7 +31,12 @@ it.each(STARTERS)(
               .map((w) => `${tail.id} ${set}: ${w.text}`),
           );
       }
-    expect(warned).toEqual([]);
+    // one is known and kept: on a round tail the Groveler's eight run straight back under its rear boxes
+    expect(warned).toEqual(
+      name === 'Groveler'
+        ? ['round eight: The rear fins: their boxes lie across the edge of a channel.']
+        : [],
+    );
     expect(refused).toEqual([]);
   },
   60_000,

@@ -128,15 +128,16 @@ function pullsOf(board: CurvesBoard, part: CutPart, contour: number): readonly P
   const across: Pull[] =
     c.kind !== 'channels'
       ? []
-      : channelPoints(board, contour, READER).map(({ end: at, side, x, out }) => ({
+      : channelPoints(board, contour, READER).map(({ end: at, side, x, out, stored }) => ({
           id: `channel-${at}-${side}`,
-          name: `The channels’ ${side} line ${at === 'front' ? 'where it starts' : x === 0 ? 'at the tail' : 'where it ends'}`,
+          name: `The channels’ ${side} line ${at === 'front' ? 'where it starts' : full === 0 ? 'at the tail' : 'where it ends'}`,
           at: x / board.length,
           // a set of the right side alone has its points there
           out: c.side === 'right' ? -out : out,
           across: true,
           full: false,
-          put: (s, _, y) => s.moveChannelPoint(contour, at, side, c.side === 'right' ? -y : y),
+          put: (s, _, y) =>
+            s.moveChannelPoint(contour, at, side, stored(c.side === 'right' ? -y : y)),
         }));
   const tail: Pull = {
     id: 'contour-tail',
