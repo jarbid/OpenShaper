@@ -358,6 +358,8 @@ describe('landing → editor funnel events', () => {
   beforeEach(() => {
     vi.resetModules();
     localStorage.clear();
+    // jsdom runs on localhost, which only sends with the debug opt-in.
+    localStorage.setItem('bs.analytics-debug', '1');
     window.history.replaceState({}, '', '/');
     vi.stubEnv('VITEST', '');
     vi.stubEnv('VITE_POSTHOG_KEY', 'phc_test');
