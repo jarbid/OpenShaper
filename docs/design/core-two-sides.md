@@ -1,6 +1,6 @@
 # Two different sides (formulation 2026-12-24, built 2026-12-26)
 
-Status: **the engine is built** (`packages/board2/src/core/` and `clean/`): the surface with its checks and refusals, triangles, cuts, numbers, the drawing, rail bands, readings, fins, STEP and STL. The store's edits and the switch are there too (`side-edits.ts`, `SideSwitch.tsx`), hidden until every drawing and paper goes by both sides. Open: the paper (7), the cut across on the screen, and channels on such a board, which are refused. Tags as in `core-design.md`: **M** measured, **S** from a source, **A** argued, **O** our own choice of number. Lengths in cm unless stated.
+Status: **the engine is built** (`packages/board2/src/core/` and `clean/`): the surface with its checks and refusals, triangles, cuts, numbers, the drawing, rail bands, readings, fins, STEP and STL. So are the paper and the DXF (`curves-exports.md`), the store's edits and the switch (`side-edits.ts`, `SideSwitch.tsx`). The switch is hidden until every drawing on the screen goes by both sides. Open: the cut across on the screen (7), and channels on such a board, which are refused. Tags as in `core-design.md`: **M** measured, **S** from a source, **A** argued, **O** our own choice of number. Lengths in cm unless stated.
 
 ## 1. In plain words
 
@@ -193,7 +193,7 @@ The fins ask for the outline of their own side, and are looked for over the whol
 
 **The cut across on the screen** (`workers/nurbs-curves.ts`, `cutOf`) still reads the left half. It needs the same once more with `right`, the rail of each, and `notchSlope(c, true)` where the right side is the one that is cut.
 
-**The paper.** The engine hands over each half with its y outward, and the two always meet: both outlines have the same first and last point on the stringer, and so have both halves of a cut (M: to the last bit on 95 cuts of half a swallow beside half a round pin).
+**The paper** (built, `packages/export/src/sheets/`). The engine hands over each half with its y outward, and the two always meet: both outlines have the same first and last point on the stringer, and so have both halves of a cut (M: to the last bit on 95 cuts of half a swallow beside half a round pin).
 
 - **What to read.** `drawBoard(c)`: `outline` and `right`, and in each cut `line` and `right`. `right` is only there where the sides differ. `planBands(c, ask, right)` gives one side's flats. `planFins` asks for the outline of a side.
 - **Two outline templates, LEFT and RIGHT,** each as it lies on the deck with the nose to the right: the left one above its stringer line, the right one below, and on both "This side up". A template that is turned over is the other side's shape, which is wrong here. Each has its own half widths and the fins of its side, and both the centre fin.
@@ -202,7 +202,6 @@ The fins ask for the outline of their own side, and are looked for over the whol
 - **Cuts whole:** the left line up and the right one back, one closed line, seen from the tail with left on the left. Where only one side reaches a place, behind a crotch, the other's line is empty, and what is drawn is the loop round that tip.
 - **DXF:** the outline out along `outline` and back along `right` with its y turned over, the two shared points once. The cuts as above.
 - **Rail bands a side at a time,** a sheet for each, marked. The places along the board are the same for both. `skipped` says where a side does not reach.
-- **What reads only the left half until then:** `nurbs-curves-export.ts` (`sheetOf`, and `finsOf`, which leaves out the side it is asked for), `nurbs-curves-spec.ts` (the spec sheet's outline and its cuts), `nurbs-curves-bands.ts` (the plan over the table needs the outline of its own side), and what they fill in `packages/export/src/sheets/`. `curves-exports.md` still says that the two sides never differ.
 - **Words:** "52.1 wide, left 26.4, right 25.7". A board whose sides are equal keeps the paper it has.
 
 ## 8. What is refused, and in which words
