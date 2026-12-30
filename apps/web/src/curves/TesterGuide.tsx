@@ -3,10 +3,11 @@
  * "Try this version": a sheet beside the board with things to try, a place to say how they went, and a report to copy.
  * It is not a dialog: the board stays in use beside it.
  */
-import { Button, cn, Textarea } from '@openshaper/ui';
+import { Button, cn, Input, Textarea } from '@openshaper/ui';
 import { X } from 'lucide-react';
-import { useEffect, useState, useSyncExternalStore } from 'react';
+import { useEffect, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { useStore } from 'zustand';
+import { useViewOnlyLayout } from '../useMediaQuery';
 import type { Desk } from './board-desk';
 import { download } from './file-access';
 import { ToolPanel } from './parts';
@@ -27,18 +28,77 @@ import {
 
 const NOTE = 'min-h-9 text-xs';
 
-export function TesterGuide({
-  desk,
-  lastDrag,
-  units,
-  onClose,
-}: {
+interface GuideProps {
   desk: Desk;
   lastDrag: DragTimes | null;
   /** What lengths are shown in. */
   units: string;
   onClose: () => void;
-}) {
+}
+
+/** The guide; on a phone, where a board is only looked at, where to go for it. */
+export function TesterGuide(props: GuideProps) {
+  return useViewOnlyLayout() ? <PhoneGuide onClose={props.onClose} /> : <Tasks {...props} />;
+}
+
+/** The sheet beside the board. */
+function Sheet({ onClose, children }: { onClose: () => void; children: ReactNode }) {
+  return (
+    // what is typed here is the tester's own: kept out of analytics
+    <aside
+      aria-label="Try this version"
+      data-testid="tester-guide"
+      className="ph-no-capture flex min-h-0 w-72 shrink-0 xl:w-80 flex-col max-lg:fixed max-lg:inset-y-0 max-lg:right-0 max-lg:z-30 max-lg:w-[min(20rem,92vw)] max-lg:p-2"
+    >
+      <ToolPanel
+        title="Try this version"
+        action={
+          <Button size="sm" variant="ghost" aria-label="Close the guide" onClick={onClose}>
+            <X aria-hidden className="size-4" />
+          </Button>
+        }
+      >
+        {children}
+      </ToolPanel>
+    </aside>
+  );
+}
+
+function PhoneGuide({ onClose }: { onClose: () => void }) {
+  const [said, setSaid] = useState('');
+  const address = `${window.location.origin}${window.location.pathname}?engine=curves&try=1`;
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(address);
+      setSaid('Copied.');
+    } catch {
+      setSaid('This browser would not copy it: copy the address above.');
+    }
+  };
+  return (
+    <Sheet onClose={onClose}>
+      <p className="text-sm">
+        On a phone you can look at a board, not change it. Open this page on a computer for the
+        tasks.
+      </p>
+      <Input
+        aria-label="This page’s address"
+        readOnly
+        className="text-xs"
+        value={address}
+        onFocus={(e) => e.target.select()}
+      />
+      <Button size="sm" className="min-h-11" onClick={() => void copy()}>
+        Copy the address
+      </Button>
+      <p role="status" className={cn('text-sm', !said && 'sr-only')}>
+        {said}
+      </p>
+    </Sheet>
+  );
+}
+
+function Tasks({ desk, lastDrag, units, onClose }: GuideProps) {
   const [answers, setAnswers] = useState(readAnswers);
   const [said, setSaid] = useState('');
   /** The report, shown to be copied by hand where the browser would not. */
@@ -101,109 +161,95 @@ export function TesterGuide({
   };
 
   return (
-    // what is typed here is the tester's own: kept out of analytics
-    <aside
-      aria-label="Try this version"
-      data-testid="tester-guide"
-      className="ph-no-capture flex min-h-0 w-72 shrink-0 xl:w-80 flex-col max-lg:fixed max-lg:inset-y-0 max-lg:right-0 max-lg:z-30 max-lg:w-[min(20rem,92vw)] max-lg:p-2"
-    >
-      <ToolPanel
-        title="Try this version"
-        action={
-          <Button size="sm" variant="ghost" aria-label="Close the guide" onClick={onClose}>
-            <X aria-hidden className="size-4" />
-          </Button>
-        }
-      >
-        <p className="text-sm">
-          This is an early version. Try what you like of these. Tick what worked, write what didn’t.
-          Nothing is sent: at the end you copy the report and send it to whoever invited you.
-        </p>
-        <ol className="flex flex-col gap-3">
-          {TASKS.map((task, i) => (
-            <li key={task.id} className="flex flex-col gap-1.5 border-t border-border pt-2">
-              <p className="text-sm">
-                {i + 1}. {task.text}
-              </p>
-              <div role="group" aria-label={`Task ${i + 1}`} className="flex gap-1.5">
-                {(
-                  [
-                    ['worked', 'Worked'],
-                    ['failed', 'Didn’t work'],
-                  ] as const
-                ).map(([value, label]) => (
-                  <Button
-                    key={value}
-                    size="sm"
-                    variant={answers.marks[task.id] === value ? 'default' : 'outline'}
-                    aria-pressed={answers.marks[task.id] === value}
-                    onClick={() => mark(task.id, value)}
-                  >
-                    {label}
-                  </Button>
-                ))}
-              </div>
-              <Textarea
-                aria-label={`Note on task ${i + 1}`}
-                placeholder="A note"
-                rows={1}
-                className={NOTE}
-                value={answers.notes[task.id] ?? ''}
-                onChange={(e) => note(task.id, e.target.value)}
-              />
-            </li>
-          ))}
-        </ol>
-        {QUESTIONS.map((q) => (
-          <label key={q.id} className="flex flex-col gap-1.5 text-sm">
-            {q.text}
+    <Sheet onClose={onClose}>
+      <p className="text-sm">
+        This is an early version. Try what you like of these. Tick what worked, write what didn’t.
+        Nothing is sent: at the end you copy the report and send it to whoever invited you.
+      </p>
+      <ol className="flex flex-col gap-3">
+        {TASKS.map((task, i) => (
+          <li key={task.id} className="flex flex-col gap-1.5 border-t border-border pt-2">
+            <p className="text-sm">
+              {i + 1}. {task.text}
+            </p>
+            <div role="group" aria-label={`Task ${i + 1}`} className="flex gap-1.5">
+              {(
+                [
+                  ['worked', 'Worked'],
+                  ['failed', 'Didn’t work'],
+                ] as const
+              ).map(([value, label]) => (
+                <Button
+                  key={value}
+                  size="sm"
+                  variant={answers.marks[task.id] === value ? 'default' : 'outline'}
+                  aria-pressed={answers.marks[task.id] === value}
+                  onClick={() => mark(task.id, value)}
+                >
+                  {label}
+                </Button>
+              ))}
+            </div>
             <Textarea
-              rows={3}
-              className="text-xs"
-              value={answers.notes[q.id] ?? ''}
-              onChange={(e) => note(q.id, e.target.value)}
+              aria-label={`Note on task ${i + 1}`}
+              placeholder="A note"
+              rows={1}
+              className={NOTE}
+              value={answers.notes[task.id] ?? ''}
+              onChange={(e) => note(task.id, e.target.value)}
             />
-          </label>
+          </li>
         ))}
-        {canShare() && (
-          <label className="flex items-center gap-2 text-sm pointer-coarse:min-h-11">
-            <input
-              type="checkbox"
-              checked={answers.board}
-              onChange={(e) => put({ ...answers, board: e.target.checked })}
-              className="accent-[var(--primary)]"
-            />
-            Put this board in: the board’s shape goes into the report
-          </label>
-        )}
-        <Button size="sm" onClick={() => void copy()}>
-          Copy the report
-        </Button>
-        <Button
-          size="sm"
-          variant="secondary"
-          onClick={() => download(report(), 'openshaper-report.txt', 'text/plain')}
-        >
-          Save it as a text file
-        </Button>
-        <p role="status" className={cn('text-sm', !said && 'sr-only')}>
-          {said}
-        </p>
-        {byHand !== null && (
+      </ol>
+      {QUESTIONS.map((q) => (
+        <label key={q.id} className="flex flex-col gap-1.5 text-sm">
+          {q.text}
           <Textarea
-            aria-label="The report"
-            readOnly
-            rows={8}
+            rows={3}
             className="text-xs"
-            value={byHand}
-            onFocus={(e) => e.target.select()}
+            value={answers.notes[q.id] ?? ''}
+            onChange={(e) => note(q.id, e.target.value)}
           />
-        )}
-        <Button size="sm" variant="ghost" onClick={() => put(NO_ANSWERS)}>
-          Start again
-        </Button>
-        <p className="text-xs text-muted-foreground">Version {VERSION}</p>
-      </ToolPanel>
-    </aside>
+        </label>
+      ))}
+      {canShare() && (
+        <label className="flex items-center gap-2 text-sm pointer-coarse:min-h-11">
+          <input
+            type="checkbox"
+            checked={answers.board}
+            onChange={(e) => put({ ...answers, board: e.target.checked })}
+            className="accent-[var(--primary)]"
+          />
+          Put this board in: the board’s shape goes into the report
+        </label>
+      )}
+      <Button size="sm" onClick={() => void copy()}>
+        Copy the report
+      </Button>
+      <Button
+        size="sm"
+        variant="secondary"
+        onClick={() => download(report(), 'openshaper-report.txt', 'text/plain')}
+      >
+        Save it as a text file
+      </Button>
+      <p role="status" className={cn('text-sm', !said && 'sr-only')}>
+        {said}
+      </p>
+      {byHand !== null && (
+        <Textarea
+          aria-label="The report"
+          readOnly
+          rows={8}
+          className="text-xs"
+          value={byHand}
+          onFocus={(e) => e.target.select()}
+        />
+      )}
+      <Button size="sm" variant="ghost" onClick={() => put(NO_ANSWERS)}>
+        Start again
+      </Button>
+      <p className="text-xs text-muted-foreground">Version {VERSION}</p>
+    </Sheet>
   );
 }
