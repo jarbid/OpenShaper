@@ -4,11 +4,11 @@ Status: a plan. The new editor is at `/app?engine=curves`; `/app` still opens to
 
 ## 1. What today's editor does and the new one does not yet
 
-| Feature                    | What it needs on the new engine                                                                                                                                                                                                                                             |
-| -------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Channels                   | The surface with its exits through the tail is built (`core-channels.md`), and so is the control in the Bottom step. Left: drawing them in 3D and in the cuts, STEP, and faster drags. Until then the control is hidden                                                     |
-| A different left and right | The surface, its cuts, numbers, STEP and fins are built (`core-two-sides.md`), and the switch _Both sides the same_ with _Left · Both · Right_. Left: the cross-section and the rail's drawings on the screen, and the paper for each side. Until then the switch is hidden |
-| Shape3D's cut layers       | A fish notch or a channel that was cut out of a board there. Until then the report on such a board says that it was left out                                                                                                                                                |
+| Feature                    | What it needs on the new engine                                                                                                                                                                                                                                                        |
+| -------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Channels                   | The surface with its exits through the tail is built (`core-channels.md`), and so is the control in the Bottom step. They are drawn in 3D, in a drag and in the cuts. Left: STEP, faster drags, and a look at every place that shows them. Until then the control is hidden            |
+| A different left and right | The surface, its cuts, numbers, STEP and fins are built (`core-two-sides.md`), and the switch _Both sides the same_ with _Left · Both · Right_. The paper and the files show each side. Left: the cross-section and the rail's drawings on the screen. Until then the switch is hidden |
+| Shape3D's cut layers       | A fish notch or a channel that was cut out of a board there. Until then the report on such a board says that it was left out                                                                                                                                                           |
 
 Built since this list was made: opening older files and the boards that the browser still keeps, with a report (`old-boards.md`); a board as a link; resizing; life size on the screen; the colours and the grid; finding a command; the share video; tracing over a picture; rail bands; the spec sheet; comparing with a file; the volume along the board; level lines; hard lines anywhere on the rail; and the studio 3D view of `main` with its light, shadows and finishes.
 
@@ -20,7 +20,7 @@ Built since this list was made: opening older files and the boards that the brow
 
 1. Section 1, and steps 4 to 6 of `engine-requirements.md`.
 2. Testing: the owner, then two or three invited shapers with a task list.
-3. `/app` opens the new editor, and today's stays at `/classic` (4). The counted events keep their names, the offline cache holds the new editor's files, and the desktop app is built from the same page.
+3. `/app` opens the new editor, and today's stays at `/classic` (4). What `main` got in December comes with it: the support panel after an export, the event that says the editor is ready (its count from the front page to the editor needs it), and the size of the curvature comb. The counted events keep their names, the offline cache holds the new editor's files, and the desktop app is built from the same page.
 4. The old engine and the old editor are taken out (3).
 5. The docs pages, `apps/web/src/docs/registry.ts`, the site's texts and its pictures are written for the new editor. `README.md`, `ARCHITECTURE.md` and the project guide with them.
 
