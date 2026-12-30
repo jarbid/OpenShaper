@@ -64,6 +64,7 @@ import {
   line2,
   makeCurve,
   mergeNearKnots,
+  minimaxFit,
   paramAtLength,
   periodicBasis,
   periodicCircle,
@@ -1062,6 +1063,12 @@ function cases(seed: number): Case[] {
       inputs: [fitScattered, fitUV, fitBu, fitBv],
       run: () => approximateSurface(fitScattered, { uv: fitUV }, { u: fitBu, v: fitBv }),
       frozen: (r) => [(r as { ok: true; value: unknown }).value],
+    },
+    {
+      name: 'minimaxFit',
+      inputs: [fitPts, fitParams],
+      run: () => minimaxFit(fitPts, fitParams, { tolerance: 0, maxPasses: 3 }),
+      frozen: (r) => [r, (r as { ok: true; value: unknown }).value],
     },
     {
       name: 'skinCurves',

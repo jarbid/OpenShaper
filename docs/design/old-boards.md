@@ -31,8 +31,8 @@ bottom are read straight on.
 ## 2. Each curve
 
 Every curve is the stored kind: a cubic spline with continuous curvature through its points (`core-design.md` 2.1, rule
-1). So whatever is read, the new board is as smooth as any board of the new engine. **Nothing is fitted:** a point has
-the old board's own value at its place, and what is chosen is only where the points are.
+1). So whatever is read, the new board is as smooth as any board of the new engine. **Nothing is fitted** but the bottom of
+some boards (below): a point has the old board's own value at its place, and what is chosen is only where the points are.
 
 - **Outline.** One curve for each smooth piece, through points on the old outline, ends and corners among them, and one
   at the widest place, which a shaper takes hold of first. An end that crosses the stringer squarely (within 6 degrees)
@@ -50,6 +50,24 @@ the old board's own value at its place, and what is chosen is only where the poi
   points at the same places. They are read so that the new panel goes through the old one at 0.55, 0.8 and 0.95 of the half
   width, which starts the rail at the right height. In the last 2 cm of an end a line keeps its value. A deck that is more
   than 1 mm off typically with these gets one more line, at 1/4, and goes through the old one there too.
+- **One more line on the bottom,** at 0.15, where the finished bottom is more than 0.5 mm off with these and gets nearer with
+  it. Old bottoms often rise straight from the stringer or curl up late, which three lines cannot follow. Then the panel does
+  not go through the old one at fixed places, but is as near to it as four lines can be:
+  - _Solved_ at each place along the board: the four values with which the greatest of `|new - old| / limit` is least. The
+    panel is the sum of four fixed curves across, one for each line; the shapes of the contours are taken off the old one. It
+    is compared at 20 even places from the stringer to where the old rail starts, limit 0.45 mm, and once read straight on to
+    the outline, limit 0.8 mm, or a quarter of the rail's height there where that is less.
+  - _Why the outline too:_ the rail hangs on the panel there, and may be 2 mm off by itself. By plain least squares the inside
+    gets nearer at the rail's cost: one board's rail was then 3.8 mm off instead of 2.7.
+  - _How:_ `minimaxFit` of the geometry package, least squares by Householder QR over and over, a place counting more the
+    farther it is off. It also gives a bound that no four values can get under, and stops within 1/50 of the limit of that.
+  - _Continuity_ is that of any lines: curvature across and along, level at the stringer. The values of neighbouring places are
+    not tied to each other. They are only what is aimed at: the lines go through the fewest of them that keep the panel within
+    the limits at every place, or the best 14 if none do. In the last 2 cm of an end they keep their value.
+  - _Assumed:_ the compared places tell the four curves apart. On the real boards the condition number is 1.6 to 95, mostly 2,
+    and it takes 1 to 28 passes. Where QR finds them dependent, or the engine refuses the board, the bottom keeps its three
+    lines and its flag.
+  - _How it fails:_ where a vee, a concave and a double change over at once 14 points cannot follow; and in the last 2 cm.
 - **Rail.** The five numbers at places they share. They mean nearly the same in both engines: the older rail is a conic
   from the panel to the widest line, the new one a cubic that at 1/2 is that conic. The new one also has the same
   curvature on both sides of the widest line, stands square to the outline and narrows smoothly where the outline turns,
@@ -118,33 +136,36 @@ board is over 4 cm wide. Thickness is the finished one, over a hollow.
 Points: outline, rocker and deck, deck lines, bottom lines, rail, and all with those of the contours. Most/typical and bottom
 in mm, _over the limit_ in italics. `N-`: the older editor's new boards, with its usual rail, bottom and fins.
 
-| Board                              | Points                  | All      | Most/typical                  | Bottom         | Litres                         | Found, mm                                                                | s          |
-| ---------------------------------- | ----------------------- | -------- | ----------------------------- | -------------- | ------------------------------ | ------------------------------------------------------------------------ | ---------- |
-| asymmetric                         | 11 6 5 3 3              | 28       | 1.59/0.64                     | _0.97_         | 26.92 → 26.82                  | left out: 4 channels, the right side                                     | 2.3        |
-| fish                               | 15 6 5 3 3              | 34       | 1.98/0.66                     | _0.87_         | 28.46 → 28.40                  | concave 3.5                                                              | 2.1        |
-| fish-shortboard                    | 12 8 5 2 3              | 33       | 1.87/0.54                     | 0.40           | 28.02 → 27.99                  | concave 2.6                                                              | 1.5        |
-| funboard                           | 11 8 7 2 3              | 38       | 2.24/0.78                     | _0.68_         | 47.46 → 47.48                  | vee 2.9, double 1.3, edge                                                | 2.3        |
-| longboard                          | 14 9 8 3 4              | 41       | 1.98/0.67                     | _1.08_         | 66.32 → 66.16                  | vee 3.6, edge                                                            | 1.7        |
-| shortboard, mirror                 | 11 8 5 3 3              | 33       | 2.11/0.62                     | 0.36           | 27.38 → 27.28                  | concave 2.6, edge                                                        | 1.5        |
-| swallow                            | 16 6 5 3 3              | 37       | 2.15/0.70                     | _1.28_         | 28.86 → 28.76                  | vee 2.0, double 3.0                                                      | 1.4        |
-| swallow-shortboard                 | 10 8 5 2 3              | 31       | 1.96/0.51                     | 0.39           | 27.68 → 27.64                  | concave 2.6                                                              | 1.1        |
-| N-fish-shortboard                  | 12 6 5 3 6              | 38       | 2.51/0.70                     | 0.45           | 28.76 → 28.78                  | concave 2.4, vee 5.0, edge, twins                                        | 1.5        |
-| N-funboard                         | 11 9 5 2 8              | 46       | 2.40/0.66                     | _0.77_         | 48.34 → 48.22                  | vee 2.7, double 1.4, concave 3.0, vee 5.0, edge, 2+1                     | 2.8        |
-| N-longboard                        | 15 8 5 2 10             | 52       | 1.96/0.77                     | _0.73_         | 67.49 → 67.36                  | vee 3.9, concave 3.0, vee 5.0, edge, 2+1                                 | 2.8        |
-| N-shortboard                       | 10 8 5 3 8              | 42       | 2.18/0.50                     | 0.36           | 27.82 → 27.80                  | concaves 2.6 and 3.0, double 3.0, edge, thruster                         | 1.6        |
-| N-swallow-shortboard               | 10 7 4 3 8              | 39       | 2.04/0.53                     | 0.44           | 27.66 → 27.66                  | concaves 2.6 and 3.0, double 3.0, edge, thruster                         | 1.9        |
-| funboard.brd                       | 11 8 7 2 4              | 39       | 2.06/0.80                     | _0.64_         | 47.51 → 47.54                  | vee 2.8, double 1.3, edge                                                | 3.1        |
-| longboard.brd                      | 14 9 5 2 4              | 39       | 2.34/0.75                     | _0.55_         | 66.38 → 66.22                  | vee 3.4, edge                                                            | 2.1        |
-| shortboard.brd                     | 11 8 5 3 4              | 34       | 1.85/0.60                     | 0.39           | 27.46 → 27.33                  | concave 2.5, edge                                                        | 1.7        |
-| seven made-up `.s3dx`              | 3-7 5-14 4-14 2-3 2     | 26 to 44 | _6.16 to 7.94_/0.60 to 0.97   | 0.50 to _1.27_ | 15.63 → 15.75 to 26.33 → 26.38 | vee 4.9 to 9.2, edge                                                     | 1.0 to 2.7 |
-| three `.brd` made fish and swallow | 16 8-9 4-6 2-6 3-4      | 38 to 42 | 2.20 to _3.96_/0.60 to 0.94   | 0.40 to _0.98_ | 28.92 → 28.81 to 58.50 → 58.34 | concaves 2.5, vees 2.8 to 3.4, doubles 1.3, edge, notch                  | 3.2 to 5.0 |
-| one real BoardCAD board            | 11 8 5 14 3             | 41       | 2.88/0.84                     | _1.21_         | 47.95 → 48.04                  | edge at the tail, and one from there to the nose                         | 4.8        |
-| eight real Shape3D boards          | 9-13 8-11 5-14 2-14 3-7 | 43 to 71 | 1.82 to _3.16_/0.68 to _1.06_ | _0.74 to 1.28_ | 29.66 → 29.64 to 80.29 → 80.00 | vees 0.4 to 5.3, concaves 2.6 to 5.2, doubles 1.0 to 2.2, edges, a notch | 3.5 to 5.6 |
+| Board                              | Points                  | All      | Most/typical                | Bottom         | Litres                         | Found, mm                                                                | s           |
+| ---------------------------------- | ----------------------- | -------- | --------------------------- | -------------- | ------------------------------ | ------------------------------------------------------------------------ | ----------- |
+| asymmetric                         | 11 6 5 13 3             | 38       | 1.59/0.58                   | 0.45           | 26.92 → 26.89                  | left out: 4 channels, the right side                                     | 3.8         |
+| fish                               | 15 6 5 13 3             | 44       | 2.11/0.62                   | 0.44           | 28.46 → 28.50                  | concave 3.5                                                              | 4.0         |
+| fish-shortboard                    | 12 8 5 2 3              | 33       | 1.87/0.54                   | 0.40           | 28.02 → 27.99                  | concave 2.6                                                              | 1.5         |
+| funboard                           | 11 8 7 7 3              | 43       | 2.26/0.71                   | 0.44           | 47.46 → 47.54                  | vee 2.9, double 1.3, edge                                                | 3.1         |
+| longboard                          | 14 9 8 7 4              | 45       | 1.98/0.60                   | 0.48           | 66.32 → 66.31                  | vee 3.6, edge                                                            | 2.5         |
+| shortboard, mirror                 | 11 8 5 3 3              | 33       | 2.11/0.62                   | 0.36           | 27.38 → 27.28                  | concave 2.6, edge                                                        | 1.5         |
+| swallow                            | 16 6 5 12 3             | 46       | 2.40/0.65                   | 0.47           | 28.86 → 28.88                  | vee 2.0, double 3.0                                                      | 3.6         |
+| swallow-shortboard                 | 10 8 5 2 3              | 31       | 1.96/0.51                   | 0.39           | 27.68 → 27.64                  | concave 2.6                                                              | 1.1         |
+| N-fish-shortboard                  | 12 6 5 3 6              | 38       | 2.51/0.70                   | 0.45           | 28.76 → 28.78                  | concave 2.4, vee 5.0, edge, twins                                        | 1.5         |
+| N-funboard                         | 11 9 5 8 8              | 52       | 2.18/0.62                   | 0.44           | 48.34 → 48.24                  | vee 2.7, double 1.4, concave 3.0, vee 5.0, edge, 2+1                     | 3.8         |
+| N-longboard                        | 15 8 5 14 10            | 64       | 2.00/0.67                   | _0.63_         | 67.49 → 67.45                  | vee 3.9, concave 3.0, vee 5.0, edge, 2+1                                 | 5.8         |
+| N-shortboard                       | 10 8 5 3 8              | 42       | 2.18/0.50                   | 0.36           | 27.82 → 27.80                  | concaves 2.6 and 3.0, double 3.0, edge, thruster                         | 1.6         |
+| N-swallow-shortboard               | 10 7 4 3 8              | 39       | 2.04/0.53                   | 0.44           | 27.66 → 27.66                  | concaves 2.6 and 3.0, double 3.0, edge, thruster                         | 1.9         |
+| funboard.brd                       | 11 8 7 8 4              | 45       | 2.06/0.79                   | 0.44           | 47.51 → 47.61                  | vee 2.8, double 1.3, edge                                                | 3.7         |
+| longboard.brd                      | 14 9 5 6 4              | 43       | 2.13/0.63                   | 0.45           | 66.38 → 66.28                  | vee 3.4, edge                                                            | 2.3         |
+| shortboard.brd                     | 11 8 5 3 4              | 34       | 1.85/0.60                   | 0.39           | 27.46 → 27.33                  | concave 2.5, edge                                                        | 1.7         |
+| seven made-up `.s3dx`              | 3-7 5-14 4-14 2-3 2     | 26 to 44 | _6.16 to 7.94_/0.60 to 0.97 | 0.50 to _1.27_ | 15.63 → 15.75 to 26.33 → 26.38 | vee 4.9 to 9.2, edge                                                     | 0.9 to 7.0  |
+| three `.brd` made fish and swallow | 16 8-9 4-6 3-8 3-4      | 39 to 48 | 2.20 to _3.96_/0.60 to 0.83 | 0.40 to 0.48   | 28.92 → 28.81 to 58.50 → 58.44 | concaves 2.5, vees 2.8 to 3.4, doubles 1.3, edge, notch                  | 2.2 to 5.8  |
+| one real BoardCAD board            | 11 8 5 11 3             | 38       | 2.55/0.76                   | 0.45           | 47.95 → 47.92                  | edge at the tail, and one from there to the nose                         | 5.4         |
+| eight real Shape3D boards          | 9-13 8-11 5-14 5-14 3-7 | 47 to 71 | 1.82 to _3.12_/0.58 to 0.95 | 0.45 to _0.88_ | 29.66 → 29.63 to 80.29 → 80.10 | vees 0.4 to 5.3, concaves 2.6 to 5.2, doubles 1.0 to 2.2, edges, a notch | 3.9 to 10.2 |
 
-A flagged bottom is one that three lines and these shapes cannot follow, because it rises straight from the stringer (the
-longer boards) or rolls up late to the rail (fish, swallow, asymmetric). **All nine real boards are flagged, most for the
-first:** rule 5 rounds that line on the stringer, and a quarter of the way out they are up to 1.3 mm off. One of them has a deck
-that is raised in its middle and gets one more line: 1.32 mm typical was too much, now it is 0.75. The made-up files have needle-sharp ends, which lose 6 to 8 mm to the corner's radius.
+With three lines all nine real boards were flagged for their bottom, up to 1.3 mm off a quarter of the way out, and 9 of the 16
+at the top. With four these are left: two real boards that 14 points cannot follow (0.51 and 0.88), one that is 0.71 off only
+2 mm from its tail, N-longboard, and the made-up files, which a fourth line does not help. It costs between 6 points fewer and
+12 more, and 1 to 5 seconds. The lines stay about as calm along the board as four that go through the old bottom at fixed
+places: on the nine real boards the greatest second difference over 2 cm is the same or up to 0.04 mm more, and its sign
+changes 63 times instead of 49. One real board has a deck that is raised in its middle and gets one more line there: 1.32 mm typical was too
+much, now it is 0.74. The made-up files have needle-sharp ends, which lose 6 to 8 mm to the corner's radius.
 
 150 boards changed as people change them (size, rail numbers, sharper corners, one more vee or hollow): all but one opened,
 142 of them inside the limits. That one's deck and bottom already met at its rail.

@@ -53,6 +53,7 @@ const ADD: Readonly<Record<ContourKind, string>> = {
   vee: 'Vee',
 };
 const OUT: Readonly<Record<number, string>> = {
+  0.15: 'Near the middle',
   0.5: 'Half way out',
   0.75: 'Three quarters out',
   0.9: 'Beside the rail',
