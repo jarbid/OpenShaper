@@ -35,6 +35,7 @@ export const RailCurveView = memo(function RailCurveView({
 }) {
   const side = useStore(store, (s) => s.side);
   const held = useCallback((board: CurvesBoard) => halfOf(board, side), [side]);
+  const bounds = useCallback((board: CurvesBoard) => railBounds(held(board)), [held]);
   const own = chosen?.curve === 'railNumber' && chosen.name === name ? chosen.i : null;
   // the cut goes where the chosen point is, when it is chosen and when it moves; a hand may slide it away after
   const place = useStore(store, (s) =>
@@ -66,7 +67,7 @@ export const RailCurveView = memo(function RailCurveView({
       testId="rail-curve"
       editable={editable}
       held={held}
-      bounds={(board) => railBounds(held(board))}
+      bounds={bounds}
       draw={draw}
       pointAt={(board, vp, where, reach) => {
         const i = railPointAt(board, name, vp, where, reach);

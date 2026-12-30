@@ -160,12 +160,12 @@ export function nudgePoint(
   const by = nudgeStep(units, big);
   const half = halfOf(s.board, s.side);
   if (point.curve !== 'railNumber') {
-    const { x, y } = placeOf(point.curve === 'outline' ? half : s.board, point);
+    const { x, y } = placeOf(half, point);
     // the right side is drawn mirrored: under the stringer from above, right of it in a cut
     const right = s.side === 'right';
     const [wayX, wayY] = [
       right && point.curve === 'cut' ? -1 : 1,
-      right && point.curve === 'outline' ? -1 : 1,
+      right && point.curve !== 'cut' ? -1 : 1,
     ];
     movePoint(s, point, x + wayX * along * by, y + wayY * up * by);
     return;

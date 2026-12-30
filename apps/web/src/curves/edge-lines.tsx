@@ -19,7 +19,7 @@ export function EdgeLines({
   board,
   halves,
   hand,
-  rail,
+  rails,
   paper,
   chosen,
 }: {
@@ -27,31 +27,34 @@ export function EdgeLines({
   /** Each side's own board, the left first, and the one in hand. */
   halves: readonly [CurvesBoard, CurvesBoard];
   hand: CurvesBoard;
-  rail: RailLine;
+  rails: readonly [RailLine, RailLine];
   paper: Paper;
   chosen: number;
 }) {
   return moreEdges(board).map((edge, i) => {
-    const of = edge.side ? halves[edge.side === 'left' ? 0 : 1] : hand;
-    const inset = insetOf(of, edge.seam);
     const [start, full, fade, end] = edge.places;
-    // one that goes round the tail runs across it, as far in as beside it
-    const across = inset(0) / board.length;
-    const spot = (at: number, out: number, side: 1 | -1) =>
-      paper
-        .at(at * board.length, side * Math.max(0, out - inset(at)))
-        .map((v) => v.toFixed(1))
-        .join(' ');
     const sides = ([1, -1] as const).filter(
       (s) => !edge.side || s === (edge.side === 'left' ? 1 : -1),
     );
+    // each side goes by its own outline and rail
+    const half = (side: 1 | -1) => (side === 1 ? 0 : 1);
+    const insets = [insetOf(halves[0], edge.seam), insetOf(halves[1], edge.seam)] as const;
+    // one that goes round the tail runs across it, as far in as beside it
+    const across = insetOf(hand, edge.seam)(0) / board.length;
+    const spot = (at: number, out: number, side: 1 | -1) =>
+      paper
+        .at(at * board.length, side * Math.max(0, out - insets[half(side)](at)))
+        .map((v) => v.toFixed(1))
+        .join(' ');
     const path = (from: number, to: number): string => {
       const a = full === 0 ? Math.max(from, across) : from;
       if (!(to > a)) return '';
-      const along = stretchOf(rail, a, to);
-      const runs = sides.map((s) => `M${along.map(([at, out]) => spot(at, out, s)).join('L')}`);
+      const along = sides.map((s) => stretchOf(rails[half(s)], a, to));
+      const runs = sides.map(
+        (s, k) => `M${along[k]!.map(([at, out]) => spot(at, out, s)).join('L')}`,
+      );
       if (full === 0 && from === 0 && sides.length === 2)
-        runs.push(`M${sides.map((s) => spot(a, along[0]![1], s)).join('L')}`);
+        runs.push(`M${sides.map((s, k) => spot(a, along[k]![0]![1], s)).join('L')}`);
       return runs.join('');
     };
     const wide = i === chosen ? 3 : 1.75;

@@ -269,8 +269,9 @@ function kindOf(board: CurvesBoard, r: CurveReader): TailPresetId | null {
   const { points, parts } = outline;
   const first = points[0]!;
   if (parts[0] === 'rail') {
-    // a pin's point is at the tail: an arc further forward is the one a cut on the other side has there
-    if (first.corner !== undefined && first.at === 0) return 'pin';
+    // a pin's point is at the tail: an arc further forward may be the one a cut on the other side has there
+    const beside = first.at > 0;
+    if (first.corner !== undefined && !beside) return 'pin';
     // round, or nearer to a pin: by the width halfway to the foot
     const half = (b: CurvesBoard): number =>
       r.outline(b.outline, length).outAt(FROM_END / 2 / length);
@@ -278,7 +279,8 @@ function kindOf(board: CurvesBoard, r: CurveReader): TailPresetId | null {
       const usual = withTail(board, id, r);
       return usual ? Math.abs(half(usual) - half(board)) : Infinity;
     };
-    return far('rounded-pin') < far('round') ? 'rounded-pin' : 'round';
+    const like: TailPresetId[] = ['round', 'rounded-pin', ...(beside ? (['pin'] as const) : [])];
+    return like.reduce((best, id) => (far(id) < far(best) ? id : best));
   }
   const tip = points[railStart(board)]!;
   if (parts[0] === 'tail' && parts[1] === 'tail' && parts[2] === 'rail') {
