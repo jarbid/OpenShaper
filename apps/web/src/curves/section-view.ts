@@ -22,7 +22,7 @@ import {
 } from '@openshaper/store/curves';
 import { fmtLen, type LengthUnit } from '../lengths';
 import { placeOf, samePoint, type BoardPoint, type CutPoint } from './board-points';
-import { readContours, readCurve, READER } from './engine';
+import { readChannelDepth, readContours, readCurve, READER } from './engine';
 import { INK, drawGhost, drawHandle, drawNote, drawPaper, trace } from './paper';
 import { deckOverRocker } from './side-view';
 import type { CutView } from './use-curves-surface';
@@ -172,22 +172,33 @@ export const cutFrame = (cut: CutView, part: CutPart): number => (part === 'rail
 /** Less than this between the bottom's own shape and its contours is none, cm. */
 const SEEN = 0.005;
 
-/** What the contours change at the cut: the bottom's own shape there, out to the rail, and where they are furthest from it. */
-export function hollowAt({ board, at, line, width, rail }: CutView): {
+/**
+ * What the card in hand does to the bottom at the cut, out to the rail. `contour`: its number where the card is one of
+ * channels, and then it is what they cut; else it is the concaves and vees, all together. `own` is the bottom without
+ * them there, and `most` where they are furthest from it.
+ */
+export function hollowAt(
+  { board, at, line, width, rail }: CutView,
+  contour?: number,
+): {
   readonly own: readonly (readonly [out: number, up: number])[];
   /** Its point of the cut, and how deep it is there, cm. */
   readonly most: readonly [i: number, depth: number];
 } | null {
   if (!rail || !board.contours) return null;
+  const x = at * board.length;
+  const set = contour === undefined ? undefined : board.contours[contour];
+  const channels = set?.kind === 'channels' ? readChannelDepth(board, set) : null;
   const added = readContours(board);
   const depths = Array.from({ length: rail.bottomEdge + 1 }, (_, i) =>
-    added(at * board.length, line[2 * i]! / width),
+    channels ? channels.at(x, line[2 * i]!) : added(x, line[2 * i]! / width),
   );
   const i = depths.reduce((best, d, k) => (Math.abs(d) > Math.abs(depths[best]!) ? k : best), 0);
   if (Math.abs(depths[i]!) < SEEN) return null;
   return {
     own: depths.map((d, k) => [line[2 * k]!, line[2 * k + 1]! - d] as const),
-    most: [i, Math.abs(depths[i]!)],
+    // a channel's own depth, which no point of the drawing need be on
+    most: [i, channels ? channels.deepest(x) : Math.abs(depths[i]!)],
   };
 }
 
@@ -202,9 +213,14 @@ export interface CutScene {
   readonly units: LengthUnit;
   /** The points are drawn: the board can be edited here. */
   readonly editable: boolean;
+  /** The chosen contour of the bottom, by its number in the board's list. */
+  readonly contour?: number | undefined;
   /** Another board cut as far from its tail, to compare with. */
   readonly ghost?: CutView | null | undefined;
 }
+
+/** The room at the foot of the drawing for the line under it, px. */
+const CAPTION = 34;
 
 /** Where the depth of a hollow is written: under both of its lines. */
 const under = (a: ScreenPoint, b: ScreenPoint): ScreenPoint => ({
@@ -213,7 +229,7 @@ const under = (a: ScreenPoint, b: ScreenPoint): ScreenPoint => ({
 });
 
 export function drawCut(ctx: CanvasRenderingContext2D, s: CutScene): void {
-  const { cut, part, points, vp, width, height, chosen, units, editable, ghost } = s;
+  const { cut, part, points, vp, width, height, chosen, units, editable, ghost, contour } = s;
   const { board, rail } = cut;
   drawPaper(ctx, vp, width, height);
   // the half in hand is on the left (1) or the right (-1) of the drawing
@@ -256,7 +272,7 @@ export function drawCut(ctx: CanvasRenderingContext2D, s: CutScene): void {
       [cut, hand, side],
       [cut.across ?? cut, -hand, mirror],
     ] as const) {
-      const hollow = hollowAt(of);
+      const hollow = hollowAt(of, contour);
       if (!hollow) continue;
       const { own, most } = hollow;
       const flat = own.map(([y, z]) => on(footOf(of), sign, y, z));
@@ -268,13 +284,10 @@ export function drawCut(ctx: CanvasRenderingContext2D, s: CutScene): void {
       // its depth is said once, on the side in hand
       if (of !== cut) continue;
       const [i, depth] = most;
-      drawNote(
-        ctx,
-        fmtLen(depth, units),
-        under(on(footOf(of), sign, ...own[i]!), half[i]!),
-        width,
-        INK.line,
-      );
+      const note = under(on(footOf(of), sign, ...own[i]!), half[i]!);
+      // at life size the hollow may be at the foot of the drawing, where the line that says where the cut is stands
+      const low = { x: note.x, y: Math.min(note.y, height - CAPTION) };
+      drawNote(ctx, fmtLen(depth, units), low, width, INK.line);
     }
   // with one side in hand the other is thin
   stroke(mirror, INK.second, cut.across ? 1 : 2);
@@ -287,7 +300,11 @@ export function drawCut(ctx: CanvasRenderingContext2D, s: CutScene): void {
       bottom: [0, rail.bottomEdge] as const,
     }[part];
     // thinner where it runs beside another line, a few mm off
-    stroke(side.slice(from, to + 1), INK.line, part === 'bottom' && hollowAt(cut) ? 1.5 : 3);
+    stroke(
+      side.slice(from, to + 1),
+      INK.line,
+      part === 'bottom' && hollowAt(cut, contour) ? 1.5 : 3,
+    );
   }
   if (!editable) return;
   for (const point of points) {

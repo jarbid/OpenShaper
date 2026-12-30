@@ -59,6 +59,7 @@ import { NOTCH_CHOICES, type NotchPresetId } from './notch-numbers';
 import { addRailPoint, moveRailPoint, removeRailPoint } from './rail-curve-edits';
 import {
   CHANNEL_CHOICES,
+  followTail,
   moveChannelPoint,
   setChannelCount,
   setChannelFlat,
@@ -375,7 +376,7 @@ export function createCurvesStore(
       },
       chooseTail: (id) => {
         const { label } = TAIL_CHOICES.find((c) => c.id === id)!;
-        sided((b) => setTail(b, id, reader), `Tail: ${label}`);
+        sided((b) => followTail(b, setTail(b, id, reader), reader), `Tail: ${label}`);
       },
       chooseWings: (id) => {
         const { label } = WING_CHOICES.find((c) => c.id === id)!;

@@ -6,7 +6,7 @@
  */
 import { alongBoard, rangeOf, readerOf } from '@openshaper/board2/core/curve';
 import { CURVES_LIMITS } from '@openshaper/board2/clean/budget';
-import { channelsOf, outAt } from '@openshaper/board2/core/channels';
+import { channelsOf, depthOf, outAt } from '@openshaper/board2/core/channels';
 import { contoursOf, liftOf } from '@openshaper/board2/core/heights';
 import { lineWidthOf } from '@openshaper/board2/core/line-width';
 import { planOf } from '@openshaper/board2/core/outline';
@@ -88,6 +88,20 @@ export const READER: CurveReader = {
     )!,
   sideOf,
 };
+
+/** How deep a set of channels is at (x, y) cm, and at its deepest channel x cm from the tail: nothing where it has not started. */
+export function readChannelDepth(
+  board: CurvesBoard,
+  set: Parameters<CurveReader['channels']>[0],
+): { readonly at: (x: number, y: number) => number; readonly deepest: (x: number) => number } {
+  const channels = READER.channels(set, board.outline, board.length);
+  const depth = depthOf(channels);
+  const out = new Float64Array(3);
+  return {
+    at: (x, y) => (depth(x, y, out), out[0]!),
+    deepest: (x) => (channels.deepest(x, 0, out), Math.abs(out[0]!)),
+  };
+}
 
 /** The lowest height of a stored curve, wherever along the board it is. */
 export const lowestOf = (points: CurvePoints, length: number): number =>
