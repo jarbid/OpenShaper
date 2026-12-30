@@ -2,6 +2,7 @@
 import { getLength, getWidthAtPos, resolveFins } from '@openshaper/kernel';
 import type { FinSpec } from '@openshaper/kernel';
 import { expect, it } from 'vitest';
+import { boxesOf } from '../core/fin-boxes';
 import { planFins } from '../core/fin-plan';
 import { GOLDENS } from '../test-support/classic-samples';
 import { finsFrom } from './old-fins';
@@ -50,4 +51,19 @@ it('reads a fin on the right by the outline of the right side', () => {
   expect(finsFrom(old, 180, (x, side) => (side === 'right' ? right(x) : 20))).toEqual(
     finsFrom(old, 180, right),
   );
+});
+
+it('keeps the fin system of an old board, and its single fin takes the usual long box', () => {
+  const single = { ...fin(0, 10), profile: 'single' as const };
+  for (const system of ['fcs-ii', 'fcs-x2', 'futures', 'glass-on'] as const) {
+    const set = finsFrom({ system, fins: [fin(1, 28), fin(-1, 28), single] }, 180, () => 20)!;
+    expect(set.system).toBe(system);
+    const [pair, centre] = set.fins.map((f) => boxesOf(set, f, false));
+    if (system === 'glass-on') expect([pair, centre]).toEqual([[], []]);
+    else {
+      // two round plugs for the first FCS; the US box is 10.5 in long
+      expect(pair).toHaveLength(system === 'fcs-x2' ? 2 : 1);
+      expect(centre![0]!.layers[0]!.figure.length).toBeCloseTo(26.67, 2);
+    }
+  }
 });
