@@ -288,7 +288,15 @@ export function createCurvesStore(
     let origin: CurvesBoard | null = null;
     const edit = (change: (from: CurvesBoard) => CurvesBoard, label: string): void => {
       const { board, editing } = get();
-      const next = keepNotch(change((editing ? origin : null) ?? board));
+      let next: CurvesBoard;
+      try {
+        next = keepNotch(change((editing ? origin : null) ?? board));
+      } catch (e) {
+        // what follows the outline, a usual set of channels, cannot be laid on one that the engine refuses
+        if (!(e instanceof Error && e.name === 'Refused')) throw e;
+        set({ refusal: e.message });
+        return;
+      }
       if (next !== board) history.commit({ board: next, refusal: null, edited: next }, label);
     };
     /** `change`, with a usual set of channels kept the usual one for the board that comes of it. */

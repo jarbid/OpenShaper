@@ -433,7 +433,8 @@ export function standFins(c: CurvesDraft): Standing {
       }
       // the first step of a hole is its widest, and says whether it hangs over; each has its own depth to fit
       for (const [x, y] of mouths.flat()) check('box', x, y);
-      for (const [k, box] of left.boxes.entries())
+      // beside the board there is no deck over it to measure to
+      for (const [k, box] of said ? [] : left.boxes.entries())
         for (const [n, { figure, depth }] of box.layers.entries())
           for (const [x, y] of n === 0 ? mouths[k]! : traced(figure, box))
             if (!(foam(x, y) > depth))

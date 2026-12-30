@@ -212,8 +212,24 @@ function cutOf(c: CurvesDraft, at: number): CurvesCut {
   }
 }
 
-/** One worker's drawing: each step is drawn from the one before it. */
+/**
+ * One worker's drawing: each step is drawn from the one before it. Every step has an answer, which the page waits for:
+ * whatever goes wrong with a board refuses that one, and the next starts afresh.
+ */
 export function createDraw(): (step: CurvesStep) => CurvesDrawn {
+  let draw = drawInOrder();
+  return (step) => {
+    try {
+      return draw(step);
+    } catch (e) {
+      draw = drawInOrder();
+      const refused = e instanceof Error ? e.message : String(e);
+      return { ...NONE, refused, cut: null, solveMs: 0, meshMs: 0 };
+    }
+  };
+}
+
+function drawInOrder(): (step: CurvesStep) => CurvesDrawn {
   let last: CurvesDraft | undefined;
   /** The board of `last` was let go of, and drawn in full. */
   let whole = false;

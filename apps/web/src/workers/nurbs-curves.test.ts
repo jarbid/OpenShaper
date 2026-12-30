@@ -55,6 +55,38 @@ it('cuts the board under the hand, not the one before', () => {
   expect(wide(board, true)).toBe(was);
 });
 
+/** The board with the outline by its side fins pulled in to `out` cm: narrower than the fins stand. */
+const waisted = (out: number): CurvesBoard => {
+  const points = board.outline.points.map((p) =>
+    Math.abs(p.at - 0.19) < 0.01 ? { ...p, out } : p,
+  );
+  expect(points).not.toEqual(board.outline.points);
+  return { ...board, outline: { ...board.outline, points } };
+};
+
+it('answers every step of a pull that ends in a board that cannot be', () => {
+  const draw = createDraw();
+  draw({ board, done: true });
+  // the boxes of the fins are beside the board here, where it has no deck to measure their foam to
+  const narrow = draw({ board: waisted(2.5), done: false });
+  expect(narrow.refused).toBeNull();
+  expect(narrow.fins!.warnings.map((w) => w.text)).toContain(
+    'The side fins: their bases hang over the rail.',
+  );
+  expect(draw({ board: waisted(1), done: false }).refused).toMatch(/crosses the stringer/);
+  expect(draw({ board, done: false }).refused).toBeNull();
+});
+
+it('answers a step that goes wrong after the board is built, and draws the next afresh', () => {
+  const draw = createDraw();
+  const whole = draw({ board, done: true }).mesh!.indices.length;
+  const broken = { ...board, fins: { ...board.fins!, system: 'none such' as 'futures' } };
+  const step = draw({ board: broken, done: true, cut: 0.5 });
+  expect([step.mesh, step.cut, step.fins]).toEqual([null, null, null]);
+  expect(step.refused).not.toBeNull();
+  expect(draw({ board: copy(board), done: true }).mesh!.indices.length).toBe(whole);
+});
+
 it('hands every buffer over once, the cut’s too', () => {
   const draw = createDraw();
   const whole = draw({ board, done: true, cut: 0.5 });

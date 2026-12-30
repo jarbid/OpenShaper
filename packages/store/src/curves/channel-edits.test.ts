@@ -206,3 +206,19 @@ describe('a set under a hand', () => {
     expect(set(later).places[1]).toBe(0);
   });
 });
+
+it('says why a tail cannot be had where the channels cannot follow it, and leaves the board', () => {
+  const why = 'The corner 5.4 cm from the tail is all but straight.';
+  // the engine has no width to lay channels by on an outline it refuses
+  const width: typeof reader.width = (outline, length) => {
+    if (outline !== board.outline) throw Object.assign(new Error(why), { name: 'Refused' });
+    return reader.width(outline, length);
+  };
+  const s = createCurvesStore({ name: 'Test', board }, { ...reader, width });
+  s.getState().chooseChannels('four');
+  const was = s.getState().board;
+  s.getState().chooseTail('round');
+  expect([s.getState().refusal, s.getState().board]).toEqual([why, was]);
+  s.getState().undo();
+  expect(s.getState().board).toBe(board);
+});
