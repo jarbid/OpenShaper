@@ -52,6 +52,7 @@ export function isUpdatesPreview(): boolean {
 
 let enabled = false;
 let loading: Promise<boolean> | null = null;
+let waitingForOnline = false;
 const listeners = new Set<() => void>();
 
 /** Ask the Worker once per page load whether the list is set up. */
@@ -59,6 +60,22 @@ export function loadNewsletterStatus(path = NEWSLETTER_STATUS_PATH): Promise<boo
   if (isUpdatesPreview()) {
     setEnabled(true);
     return Promise.resolve(true);
+  }
+  // The editor works offline; a request it knows will fail only adds a console
+  // error. Ask once the connection is back instead.
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+    if (!waitingForOnline && typeof window !== 'undefined') {
+      waitingForOnline = true;
+      window.addEventListener(
+        'online',
+        () => {
+          waitingForOnline = false;
+          void loadNewsletterStatus(path);
+        },
+        { once: true },
+      );
+    }
+    return Promise.resolve(false);
   }
   loading ??= fetchStatus(path).then((on) => {
     setEnabled(on);
