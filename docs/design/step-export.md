@@ -68,8 +68,10 @@ of its own. A program that keeps parts apart shows the file as an assembly of th
 - With the real holes (30 December 2026), by hand again: the six starting boards, each with the boxes of FCS II, FCS
   Fusion, FCS X-2 and Futures as a quad, FCS II and Futures as a thruster, and the five long boxes. All 66 cuts give one
   valid solid. What each box shares with the board is within 0.5 % of its depth over the bottom added up column by column.
-  What the cut takes off is that within 3 cm³, which is how well OpenCascade knows the volume of a whole board (1 part
-  in 10,000 of the Fish). `step.occt.test.ts` keeps one such cut, on a board with a flat bottom, where the share is
+  The volume of the whole board before the cut, less that after it, differs from the share by up to 3 cm³. That is not
+  foam left behind: on the Fish, where it is largest, what the cut board still shares with each hole is 0 (US 10½ in,
+  1-Shot 8 in, FCS 10 in and a Futures thruster).
+  `step.occt.test.ts` keeps one such cut, on a board with a flat bottom, where the share is
   known from the boxes alone.
 
 - Three boards with channels have joined these tests since: wedges that run off a squash tail, round grooves off a swallow's
