@@ -43,6 +43,8 @@ function boardFrom(old: OldBoard, along: Along, more: readonly PanelName[]): Cur
   const cut = contoursOf(contours, length);
   const c = new Float64Array(3);
   const { edges, sections: beside } = edgesOf(old, along);
+  const channels = old.channels?.on((x) => (read(x, w), w[0]!));
+  const all = [...contours, ...(channels ? [channels] : [])];
   return {
     model: 'curves',
     length,
@@ -67,7 +69,7 @@ function boardFrom(old: OldBoard, along: Along, more: readonly PanelName[]): Cur
       })),
       { kept: CONVERSION.bottom.lines, more: more.includes('bottom') },
     ),
-    ...(contours.length > 0 && { contours }),
+    ...(all.length > 0 && { contours: all }),
     rail: railCurvesOf({ ...along, sections: beside }, edges),
     edges,
     ...(old.notch && isCut(outline, length) && { notch: old.notch }),
@@ -134,7 +136,7 @@ export type Converted =
 
 export function convert(old: OldBoard): Converted {
   const made = asIs(old);
-  return !made.ok && old.uncut ? convert(old.uncut()) : made;
+  return !made.ok && old.less ? convert(old.less()) : made;
 }
 
 function asIs(old: OldBoard, along = readAlong(old), more: readonly PanelName[] = []): Converted {
@@ -172,10 +174,8 @@ function asIs(old: OldBoard, along = readAlong(old), more: readonly PanelName[] 
   const { maxDeviation, typicalDeviation } = CONVERSION_BUDGET;
   const nearer = deck > typicalDeviation && withOneMore('deck');
   if (nearer) return nearer;
-  const drawn = (board.contours ?? []).slice(
-    0,
-    (board.contours?.length ?? 0) - old.contours.length,
-  );
+  const records = old.contours.length + (old.channels ? 1 : 0);
+  const drawn = (board.contours ?? []).slice(0, (board.contours?.length ?? 0) - records);
   return {
     ok: true,
     board,
@@ -190,6 +190,7 @@ function asIs(old: OldBoard, along = readAlong(old), more: readonly PanelName[] 
         ...(board.edges.length > old.edges.length ? (['edge'] as const) : []),
         ...(board.notch ? (['notch'] as const) : []),
       ],
+      ...(old.channels && { channels: old.channels.aside }),
       leftOut: old.leftOut,
       flagged: [
         ...(most.cm > maxDeviation || typical > typicalDeviation ? ['board' as const] : []),

@@ -42,7 +42,7 @@ Small choices in the new editor that nobody decided yet: the ones below were mad
 - They start at 35% of the length from the tail and are at full depth from 20% back.
 - They run out through the tail on every tail, round tails and pins too, and turn in so that the outermost leaves inside a tail's corners. "Fades out" is one click away.
 - The first edge stays 3 mm off the box of a centre fin, or 4 mm off the stringer where there is none.
-- A set from the list is laid anew when the tail, the fins or the size is changed. One that was changed by hand stays as it is, and the board warns where a box lies across an edge.
+- A set from the list is laid anew when the tail, the fins or the size is changed. One that was changed by hand stays as it is, and the board warns where a box lies across an edge. With six or eight channels and four or five fins the rear boxes can lie across an edge (28 of 1,728 sets of board, tail, fins and system that were tried): the board says so, and the channels are not made narrower for it.
 - They cannot be put on a board with two different sides yet, and the screen says so.
 
 ## Two different sides
@@ -108,4 +108,5 @@ Small choices in the new editor that nobody decided yet: the ones below were mad
 - A bottom that three lines miss by more than 0.5 mm gets a fourth too, kept only where the bottom comes nearer with it. The rail may move up to 0.3 mm more for it.
 - A board that is further off than the limits opens all the same, and its report says where.
 - Hollows and channels that were cut out of a board with a cut layer are left out, and the report names them.
+- Channels of a board from today's editor become straight, from where they started to where they ended, with a round bottom. Between the two they lie beside the old ones, which followed the outline, and the report says by how much.
 - A dome taken from an old board follows the rule above, so some old boards need a few more points than they would otherwise. They stay within the limits that were agreed.

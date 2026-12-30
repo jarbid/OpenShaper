@@ -6,6 +6,7 @@
 import type { PanelName } from '../core/heights';
 import type { Contour, FinSet, HardEdge, NotchEdge, RailCurves } from '../core/types';
 import type { Half } from './apart';
+import type { OldChannels } from './old-channels';
 
 export type XY = readonly [x: number, y: number];
 
@@ -35,6 +36,7 @@ export interface OldBoard {
   at(x: number): OldSection;
   /** What it has as records: the shapes cut into its bottom, its edges and its fins. */
   readonly contours: readonly Contour[];
+  readonly channels?: OldChannels;
   readonly edges: readonly Pick<HardEdge, 'seam' | 'places'>[];
   readonly fins?: FinSet;
   /** The edge of a cut into its tail, if it cuts them otherwise than with a rail like the others. */
@@ -43,6 +45,9 @@ export interface OldBoard {
   readonly leftOut: readonly string[];
   /** Its own surface, without what is left out. */
   surface(): Half;
-  /** The board without the cut through its tail, for a cut that the new engine has no room for. */
-  uncut?(): OldBoard;
+  /**
+   * The board without what a new one may have no room for: the cut through its tail, its channels. It says so among what is
+   * left out.
+   */
+  less?(): OldBoard;
 }

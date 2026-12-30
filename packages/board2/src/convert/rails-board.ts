@@ -14,17 +14,19 @@ import type { RailKey, RailsBoard } from '../trim/board';
 import { railsAlong } from '../trim/keys';
 import { buildRails, meshRails } from '../trim/native';
 import { FACE } from '../trim/solid';
+import type { ChannelsFeature } from '../types';
 import { leftHalf } from './apart';
 import { comesIn, cornersOf, isSquare, piecesOf, setsOut } from './chain-pieces';
 import type { OldBoard } from './old-board';
+import { channelsFrom } from './old-channels';
 import { finsFrom } from './old-fins';
 import type { OldFinSet } from './old-fins';
 import { contourOf, isRecord, reliefOf } from './records';
 import type { Relief } from './records';
 import type { Part } from './report';
 
-/** The left side of a board without its channels, mirrored: what is converted, and what it is measured against. */
-function leftOf(board: RailsBoard): RailsBoard {
+/** The left side of a board with this set of channels, mirrored: what is converted, and what it is measured against. */
+function leftOf(board: RailsBoard, channels: ChannelsFeature | null): RailsBoard {
   const { outline, corners, rails, stations, features } = board;
   return {
     ...board,
@@ -33,7 +35,7 @@ function leftOf(board: RailsBoard): RailsBoard {
     corners: { nose: corners.nose, tail: corners.tail, plus: corners.plus },
     rails: { plus: rails.plus },
     stations: stations.map(({ id, x, plus }) => ({ id, x, plus })),
-    features: features.filter(isRecord),
+    features: features.filter((f) => isRecord(f) || f === channels),
   };
 }
 
@@ -61,20 +63,18 @@ function edgesOf(keys: readonly RailKey[], length: number): OldBoard['edges'][nu
   });
 }
 
-/** What of a board the new engine has no place for. */
-function leftOutOf({ symmetry, features }: RailsBoard): string[] {
-  const channels = features.reduce(
-    (sum, f) => sum + (f.enabled && f.kind === 'channels' ? 2 * f.count : 0),
-    0,
+const setsOf = ({ features }: RailsBoard): ChannelsFeature[] =>
+  features.filter(
+    (f): f is ChannelsFeature =>
+      f.kind === 'channels' && f.enabled && f.depth.keys.some((k) => k.value > 0),
   );
-  return [
-    ...(channels > 0 ? [`${channels} channels`] : []),
-    ...(symmetry === 'mirror' ? [] : ['the right side’s own shape']),
-  ];
-}
 
-export function readRails(board: RailsBoard): OldBoard {
-  const left = leftOf(board);
+/** `channels`: the set it is read with. A new board has one. */
+export function readRails(
+  board: RailsBoard,
+  channels: ChannelsFeature | null = setsOf(board)[0] ?? null,
+): OldBoard {
+  const left = leftOf(board, channels);
   const { corners, features, rails } = left;
   const outline = left.outline.plus;
   const length = Math.max(...outline.knots.map((k) => k.p[0]));
@@ -83,12 +83,11 @@ export function readRails(board: RailsBoard): OldBoard {
   const pieces = piecesOf(outline);
   // there is a radius for each knot that is said to be a corner
   const said = outline.knots.flatMap((k, i) => (k.smooth || i === 0 ? [] : [i]));
-  const fins = board.fins
-    ? finsFrom(board.fins as unknown as OldFinSet, length, section.width)
-    : { leftOut: [] };
+  const fins = board.fins && finsFrom(board.fins as unknown as OldFinSet, length, section.width);
   const d = new Float64Array(3);
   const records = features.filter(isRecord);
   const lifted = reliefOf(records);
+  const without = setsOf(board).reduce((sum, f) => sum + (f === channels ? 0 : 2 * f.count), 0);
   return {
     length,
     pieces,
@@ -144,9 +143,16 @@ export function readRails(board: RailsBoard): OldBoard {
       };
     },
     contours: records.flatMap((f) => contourOf(f, length)),
+    ...(channels && {
+      channels: channelsFrom(channels, length, outline.knots[0]!.p[0], section.width),
+      less: () => readRails(board, null),
+    }),
     edges: edgesOf(rails.plus, length),
-    ...(fins.set && { fins: fins.set }),
-    leftOut: [...leftOutOf(board), ...fins.leftOut],
+    ...(fins && { fins }),
+    leftOut: [
+      ...(without > 0 ? [`${without} channels`] : []),
+      ...(board.symmetry === 'mirror' ? [] : ['the right side’s own shape']),
+    ],
     surface() {
       const built = buildRails(left);
       if (!built.ok) throw new Error(built.issues.map((i) => i.message).join(' '));
