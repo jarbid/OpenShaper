@@ -521,9 +521,25 @@ Three rules govern every event:
 | `trace_image_loaded`      | `target`                                                                                                                 | Distinctive feature, zero prior visibility                                 |
 | `consent_banner`          | `action` (`shown` \| `accepted` \| `rejected`)                                                                           | Distinguishes bad copy from a banner nobody sees                           |
 | `landscape_hint`          | `action` (`shown` \| `dismissed`)                                                                                        | Whether the cheapest phone win is one anybody takes                        |
+| `cta_clicked`             | `cta` (`hero` \| `header` \| `cta_band` \| `footer`), `page`                                                             | Which "open the app" link moves people from the site into the editor       |
+| `editor_ready`            | `via_cta`, `ms_since_cta`, `ms_since_load`                                                                               | The editor actually loaded; a tap with none after it gave up waiting       |
 | `pwa_installed`           | —                                                                                                                        | The install conversion; fires online, so unlike offline usage it sends     |
 | `first_edit`              | —                                                                                                                        | Sent at the first edit, so it survives a closed tab; see below             |
+| `support_prompt`          | `action` (`shown` \| `clicked` \| `not_now` \| `supporter` \| `timed_out`), `exports`                                    | Whether the post-export ask earns support or just gets closed              |
 | `session_summary`         | `edits`, `views_used`, `view_count`, `exported`, `saved`, `imported`, `template_used`, `duration_s`                      | Session depth without a per-action stream                                  |
+
+### The landing → editor step is measured directly
+
+`cta_clicked` (`trackCta` in `analytics.ts`, called from the hero, header, CTA band
+and footer links) and `editor_ready` (`trackEditorReady`, on the editor's first
+mount) exist because the step between them was the biggest drop on phones and had no
+direct measure. A `/app` pageview fires on the route change, before the editor chunk
+loads, and `landscape_hint` only fires for a portrait phone that has never dismissed
+it. Over the 60 days to 27 Dec 2026, 31% of phone sessions that entered on `/`
+reached `/app`, against 55% on desktop; that is the baseline to compare against.
+
+`page` is the pathname only. `ms_since_cta` is null when the editor was opened
+directly rather than from a link on the site.
 
 ### Share links carry nothing but the fact that one happened
 

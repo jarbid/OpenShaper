@@ -56,6 +56,16 @@ const HOW: Readonly<Record<'least' | 'ladder', string>> = {
   ladder: 'each angle half the one before',
 };
 
+/** The flats of a side; what is refused of it says which it is. */
+function planned(c: CurvesSurface, ask: BandsAsk, side: 'Left' | 'Right' | undefined) {
+  try {
+    return planBands(c, ask, side === 'Right');
+  } catch (e) {
+    if (!side || !(e instanceof Error)) throw e;
+    throw new Error(`${side} side: ${e.message}`, { cause: e });
+  }
+}
+
 export interface BandsLook {
   /** The set, for the PDF. */
   readonly set: SheetBands;
@@ -68,10 +78,13 @@ export function bandsOf(
   name: string,
   units: LengthUnitKey,
   ask: BandsAsk,
+  /** Of a board whose sides differ. */
+  side?: 'Left' | 'Right',
 ): BandsLook {
   const unit = lengthUnitByKey(units);
   const len = (cm: number): string => fmtLen(cm, unit);
-  const plan = planBands(c, ask);
+  const drawn = drawBoard(c);
+  const plan = planned(c, ask, side);
   const { by, bands, tuck } = ask;
   const cutting = plan.places.flatMap((p) =>
     [...p.flats, ...(p.tuck ? [p.tuck] : [])].some((f) => f.into !== undefined)
@@ -81,6 +94,7 @@ export function bandsOf(
   return {
     set: {
       name,
+      ...(side && { side }),
       facts: [
         typeof by === 'string'
           ? `${bands} bands on the deck side, ${HOW[by]}. The tuck at ${degrees(tuck)}.`
@@ -97,7 +111,7 @@ export function bandsOf(
             `These marks cut into the finished rail at: ${cutting.join(', ')}. See those places’ pages.`,
           ]
         : [],
-      outline: drawBoard(c).outline,
+      outline: (side === 'Right' && drawn.right) || drawn.outline,
       places: plan.places.map((p) => placeOf(p, ask, len)),
     },
     widest: plan.widest && placeOf(plan.widest, ask, len),

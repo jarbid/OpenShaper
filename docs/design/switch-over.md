@@ -4,13 +4,13 @@ Status: a plan. The new editor is at `/app?engine=curves`; `/app` still opens to
 
 ## 1. What today's editor does and the new one does not yet
 
-| Feature                    | What it needs on the new engine                                                                                                                                                      |
-| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Channels                   | Their faces and their exits through the tail (`core-channels.md`), under way. The control is in the Bottom step's list                                                               |
-| A different left and right | The surface, its drawing and its cuts are built (`core-two-sides.md`). Left: files, numbers and paper for each side, and the switch _Both sides the same_ with _Left · Both · Right_ |
-| Shape3D's cut layers       | A fish notch or a channel that was cut out of a board there. Until then the report on such a board says that it was left out                                                         |
+| Feature                    | What it needs on the new engine                                                                                                                                                                                                                                             |
+| -------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Channels                   | The surface with its exits through the tail is built (`core-channels.md`), and so is the control in the Bottom step. Left: drawing them in 3D and in the cuts, STEP, and faster drags. Until then the control is hidden                                                     |
+| A different left and right | The surface, its cuts, numbers, STEP and fins are built (`core-two-sides.md`), and the switch _Both sides the same_ with _Left · Both · Right_. Left: the cross-section and the rail's drawings on the screen, and the paper for each side. Until then the switch is hidden |
+| Shape3D's cut layers       | A fish notch or a channel that was cut out of a board there. Until then the report on such a board says that it was left out                                                                                                                                                |
 
-Built since this list was made: opening older files and the boards that the browser still keeps, with a report (`old-boards.md`); a board as a link; resizing; life size on the screen; the colours and the grid; finding a command; the share video; tracing over a picture; rail bands; the spec sheet; comparing with a file; the volume along the board; and the studio 3D view of `main` with its light, shadows and finishes.
+Built since this list was made: opening older files and the boards that the browser still keeps, with a report (`old-boards.md`); a board as a link; resizing; life size on the screen; the colours and the grid; finding a command; the share video; tracing over a picture; rail bands; the spec sheet; comparing with a file; the volume along the board; level lines; hard lines anywhere on the rail; and the studio 3D view of `main` with its light, shadows and finishes.
 
 **Put off: the hollow wood templates.** They need a complete overhaul (owner, 2026-12-24), in a session and a branch of their own once the editor has settled. `packages/export/src/construction/` is not ported to the new engine, and nothing new is built on it.
 

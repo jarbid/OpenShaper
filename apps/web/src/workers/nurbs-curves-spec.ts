@@ -3,7 +3,13 @@
  * The spec sheet of a board of curves in words and lines (docs/design/curves-exports.md). The numbers and their words
  * are the card's own (`curves/number-rows.ts`), so that paper and screen cannot differ.
  */
-import { drawBoard, measuredNumbers, numbersAt, shapeNumbers } from '@openshaper/board2/clean';
+import {
+  drawBoard,
+  heightAt,
+  measuredNumbers,
+  numbersAt,
+  shapeNumbers,
+} from '@openshaper/board2/clean';
 import type { CurvesBoard, CurvesSurface } from '@openshaper/board2/core';
 import type { SheetSpec } from '@openshaper/export/sheets';
 import {
@@ -64,12 +70,24 @@ function bottomWords(board: CurvesBoard, len: (cm: number) => string): string[] 
   } as const;
   return [
     ...(id && contours.length ? [`${BOTTOM_CHOICES.find((q) => q.id === id)!.label}.`] : []),
-    ...contours.map(({ kind, deepest, places }) => {
+    ...contours.map((contour) => {
+      const { kind, deepest, places } = contour;
+      const side = 'side' in contour && contour.side ? ` on the ${contour.side} side` : '';
       const [start, end] = [places[0] * board.length, places[3] * board.length];
-      return `${kinds[kind]}, ${len(deepest)} deep, from ${len(start)} to ${len(end)} from the tail.`;
+      return `${kinds[kind]}${side}, ${len(deepest)} deep, from ${len(start)} to ${len(end)} from the tail.`;
     }),
     ...(shaped ? ['The bottom also has a shape of its own across.'] : []),
   ];
+}
+
+/** "521.0 wide, left 264.0, right 257.0", at the widest place. */
+export function sidesText(
+  { width, widestAt }: Pick<Numbers, 'width' | 'widestAt'>,
+  { outline, right }: { outline: readonly number[]; right: readonly number[] },
+  len: (cm: number) => string,
+): string {
+  const [left, other] = [outline, right].map((line) => len(heightAt(line, widestAt!)));
+  return `${len(width!)} wide, left ${left}, right ${other}`;
 }
 
 function finWords(board: CurvesBoard, len: (cm: number) => string): string[] {
@@ -123,7 +141,7 @@ export function specOf(
   const unit = lengthUnitByKey(units);
   const len = (cm: number): string => fmtLen(cm, unit);
   const numbers: Numbers = { ...shapeNumbers(c), ...measuredNumbers(c) };
-  const { outline, deck, bottom, cuts, missed } = drawBoard(c);
+  const { outline, right, deck, bottom, cuts, missed } = drawBoard(c);
   return {
     name,
     headline: `${sizeText(numbers, unit)}  -  ${fmtVol(numbers.volume!)}`,
@@ -134,12 +152,15 @@ export function specOf(
       words.note,
     ].flatMap(wrapped),
     outline,
+    ...(right && { right }),
     deck,
     bottom,
     fins,
     cuts: DRAWN_CUTS.flatMap((wanted) => {
       const cut = cuts.find((q) => q.name.split(', ').includes(wanted));
-      return cut && !cut.tip ? [{ label: [wanted], base: cut.base, line: cut.line }] : [];
+      if (!cut || cut.tip) return [];
+      const other = cut.right && { right: cut.right };
+      return [{ label: [wanted], base: cut.base, line: cut.line, ...other }];
     }),
     numbers: GROUPS.map(({ title, rows }) => ({
       title,
@@ -151,6 +172,7 @@ export function specOf(
     words: [
       { title: 'Bottom', lines: bottomWords(board, len) },
       { title: 'Fins', lines: finWords(board, len) },
+      ...(right ? [{ title: 'Width', lines: [sidesText(numbers, { outline, right }, len)] }] : []),
       ...(missed.length
         ? [
             {

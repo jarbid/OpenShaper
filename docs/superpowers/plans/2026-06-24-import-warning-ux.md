@@ -412,7 +412,7 @@ describe('<ImportWarningsDialog />', () => {
   it('lists dropped and info messages', () => {
     render(
       <ImportWarningsDialog
-        fileName="Go fish.s3dx"
+        fileName="Board E.s3dx"
         dropped={dropped}
         info={info}
         onImportAnyway={() => {}}
@@ -421,7 +421,7 @@ describe('<ImportWarningsDialog />', () => {
     );
     expect(screen.getByText(/removed a flat section/)).toBeTruthy();
     expect(screen.getByText(/fell back to Top1/)).toBeTruthy();
-    expect(screen.getByText(/Go fish\.s3dx/)).toBeTruthy();
+    expect(screen.getByText(/Board E\.s3dx/)).toBeTruthy();
   });
 
   it('wires both buttons', () => {
@@ -661,9 +661,9 @@ Expected: PASS (App smoke test still loads the bundled sample silently — no wa
 
 Run: `pnpm dev`, then File → Open…:
 
-- `Go fish.s3dx` → confirmation modal listing the removed mid-board section; **Cancel** leaves the current board untouched; reopening and **Import anyway** loads it and shows the "Imported with changes" notice.
-- `5.10 … MLC ….s3dx` → no modal; loads with the "Imported with changes" notice (outline fallback).
-- `MASTER TRUSTHER ….s3dx` → loads silently, no modal, no notice.
+- `Board E.s3dx` → confirmation modal listing the removed mid-board section; **Cancel** leaves the current board untouched; reopening and **Import anyway** loads it and shows the "Imported with changes" notice.
+- `Board A ….s3dx` → no modal; loads with the "Imported with changes" notice (outline fallback).
+- `Board C ….s3dx` → loads silently, no modal, no notice.
 
 - [ ] **Step 8: Commit**
 

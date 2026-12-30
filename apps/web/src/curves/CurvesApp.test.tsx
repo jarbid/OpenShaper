@@ -520,7 +520,7 @@ it('puts a usual bottom on, and shapes each concave and vee by its own depth, ta
   const card = (i: number) => within(screen.getByTestId(`curves-contour-${i}`));
   const depth = (i: number) => Number(card(i).getByLabelText<HTMLInputElement>('Depth').value);
   expect([on('single-double'), usual(), depth(0), depth(1)]).toEqual([true, true, 3, 3]);
-  await waitFor(() => expect(numbers()).toBe('Volume30.2LThinnest foam15.9 mm'));
+  await waitFor(() => expect(numbers()).toBe('Volume30.2LThinnest foam18.7 mm'));
   expect(cutSize()).toBe('901.7 mm from the tail: 489.0 mm wide, 61.9 mm thick');
   fireEvent.click(screen.getByTestId('curves-bottom-flat'));
   expect([on('flat'), usual(), screen.queryByTestId('curves-contour-0')]).toEqual([
@@ -620,14 +620,15 @@ it('warns of thin foam and shows where, stops an edit that leaves too little, an
   const refusal = () => screen.getByTestId('curves-refusal').textContent;
   const warning = () => screen.queryByTestId('thin-foam');
   fireEvent.click(screen.getByTestId('curves-bottom-single'));
-  await waitFor(() => expect(numbers()).toContain('Thinnest foam16.7 mm'));
+  await waitFor(() => expect(numbers()).toContain('Thinnest foam19.7 mm'));
   expect(warning()).toBeNull();
-  type('Depth', '8');
+  type('Depth', '11');
   await waitFor(() => expect(warning()?.textContent).toBe('Thin foam, 11.7 mm: show where'));
   goTo('Outline and tail');
   fireEvent.click(warning()!);
   expect(screen.getByRole('button', { name: 'Bottom' }).getAttribute('aria-current')).toBe('step');
-  await waitFor(() => expect(cutFromTail()).toBe(1));
+  // the tips are thin whatever the bottom is: the warning is about the board between them, the stop about all of it
+  await waitFor(() => expect(cutFromTail()).toBe(3));
 
   type('Depth', '18');
   await waitFor(() =>
@@ -635,24 +636,24 @@ it('warns of thin foam and shows where, stops an edit that leaves too little, an
       'Your last change was taken back. Too thin: 1.7 mm of foam would be left 2 mm from the tail, and the least is 3 mm.',
     ),
   );
-  expect(field('Depth')).toBe(8);
+  expect(field('Depth')).toBe(11);
 
   // with a lower limit it stays, and at the old one it is opened again by undo and redo, and made no thinner
   fineTune();
   type('Stop at', '1');
   type('Depth', '18');
-  await waitFor(() => expect(numbers()).toContain('Thinnest foam1.7 mm'));
+  await waitFor(() => expect(numbers()).toContain('Thinnest foam4.7 mm'));
   type('Stop at', '3');
   expect([field('Stop at'), field('Warn under')]).toEqual([3, 12]);
   undo();
   await waitFor(() => expect(numbers()).toContain('Thinnest foam11.7 mm'));
   fireEvent.click(screen.getByRole('button', { name: 'Redo' }));
-  await waitFor(() => expect(numbers()).toContain('Thinnest foam1.7 mm'));
+  await waitFor(() => expect(numbers()).toContain('Thinnest foam4.7 mm'));
   expect([refusal(), field('Depth')]).toEqual(['', 18]);
   type('Depth', '18.5');
   await waitFor(() => expect(refusal()).toContain('Too thin'));
   type('Depth', '17.5');
-  await waitFor(() => expect(numbers()).toContain('Thinnest foam2.2 mm'));
+  await waitFor(() => expect(numbers()).toContain('Thinnest foam5.2 mm'));
   expect(refusal()).toBe('');
 });
 

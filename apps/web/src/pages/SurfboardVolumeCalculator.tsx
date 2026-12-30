@@ -4,9 +4,11 @@ import { ArticleHero, Container, CtaBand, Faq, Sources, Toc } from '../component
 import { JsonLd } from '../seo/JsonLd';
 import { Seo } from '../seo/Seo';
 import { absUrl, AUTHOR_NAME, OG_IMAGE, SITE_NAME } from '../seo/site';
+import { BOARD_TYPES, estimateLitres } from '../volume-estimate';
 
 const TOC = [
-  { id: 'calculator', label: 'The calculator' },
+  { id: 'calculator', label: 'Volume for your weight' },
+  { id: 'dimensions', label: 'Volume from dimensions' },
   { id: 'chart', label: 'Volume chart' },
   { id: 'method', label: 'How it works' },
   { id: 'beyond', label: 'Beyond litres' },
@@ -176,9 +178,216 @@ function VolumeCalculator() {
   );
 }
 
+const CM_PER_IN = 2.54;
+
+/**
+ * Length × width × thickness → litres, for a board you are looking at rather
+ * than one you are sizing for. Inputs are in either inches (length as feet +
+ * inches, the way boards are labelled) or centimetres; output is litres.
+ */
+function DimensionsCalculator() {
+  const [unit, setUnit] = useState<'in' | 'cm'>('in');
+  const [feet, setFeet] = useState('6');
+  const [inches, setInches] = useState('2');
+  const [lengthCm, setLengthCm] = useState('188');
+  const [width, setWidth] = useState('19.5');
+  const [thick, setThick] = useState('2.5');
+  const [typeKey, setTypeKey] = useState('shortboard');
+
+  const type = BOARD_TYPES.find((t) => t.key === typeKey) ?? BOARD_TYPES[0]!;
+  const num = (t: string) => Number.parseFloat(t);
+  const lenCm = unit === 'in' ? (num(feet) * 12 + (num(inches) || 0)) * CM_PER_IN : num(lengthCm);
+  const widthCm = unit === 'in' ? num(width) * CM_PER_IN : num(width);
+  const thickCm = unit === 'in' ? num(thick) * CM_PER_IN : num(thick);
+  const valid =
+    [lenCm, widthCm, thickCm].every((v) => Number.isFinite(v) && v > 0) &&
+    lenCm >= 90 &&
+    lenCm <= 400;
+  const litres = valid ? estimateLitres(lenCm, widthCm, thickCm, type.factor) : 0;
+
+  const switchUnit = (next: 'in' | 'cm') => {
+    if (next === unit) return;
+    // Carry the numbers across so switching units never loses what was typed.
+    if (valid) {
+      if (next === 'cm') {
+        setLengthCm(String(Math.round(lenCm)));
+        setWidth(widthCm.toFixed(1));
+        setThick(thickCm.toFixed(1));
+      } else {
+        const totalIn = lenCm / CM_PER_IN;
+        setFeet(String(Math.floor(totalIn / 12)));
+        setInches(String(Math.round(totalIn % 12)));
+        setWidth((widthCm / CM_PER_IN).toFixed(2));
+        setThick((thickCm / CM_PER_IN).toFixed(2));
+      }
+    }
+    setUnit(next);
+  };
+
+  const field = 'rounded-md border border-border bg-background px-3 py-1.5 text-foreground';
+  const toggleClass = (active: boolean) =>
+    `rounded-md border px-3 py-1.5 text-sm transition-colors ${
+      active
+        ? 'border-primary bg-primary/10 text-foreground'
+        : 'border-border text-muted-foreground hover:text-foreground'
+    }`;
+  const suffix = unit === 'in' ? 'in' : 'cm';
+
+  return (
+    <div className="not-prose rounded-2xl border border-border bg-card p-6 sm:p-8">
+      <div className="flex flex-wrap items-center gap-2">
+        <p className="label-tech mr-2">Units</p>
+        {(['in', 'cm'] as const).map((u) => (
+          <button
+            key={u}
+            type="button"
+            aria-pressed={unit === u}
+            onClick={() => switchUnit(u)}
+            className={toggleClass(unit === u)}
+          >
+            {u === 'in' ? 'feet & inches' : 'centimetres'}
+          </button>
+        ))}
+      </div>
+
+      <div className="mt-6 grid gap-6 sm:grid-cols-3">
+        <div>
+          <label
+            htmlFor={unit === 'in' ? 'dc-feet' : 'dc-length'}
+            className="label-tech mb-2 block"
+          >
+            Length
+          </label>
+          {unit === 'in' ? (
+            <div className="flex items-center gap-2">
+              <input
+                id="dc-feet"
+                aria-label="Length, feet"
+                type="number"
+                inputMode="numeric"
+                min={3}
+                value={feet}
+                onChange={(e) => setFeet(e.target.value)}
+                className={`w-16 ${field}`}
+              />
+              <span className="text-muted-foreground">ft</span>
+              <input
+                aria-label="Length, inches"
+                type="number"
+                inputMode="numeric"
+                min={0}
+                max={11}
+                value={inches}
+                onChange={(e) => setInches(e.target.value)}
+                className={`w-16 ${field}`}
+              />
+              <span className="text-muted-foreground">in</span>
+            </div>
+          ) : (
+            <div className="flex items-center gap-2">
+              <input
+                id="dc-length"
+                type="number"
+                inputMode="decimal"
+                min={0}
+                value={lengthCm}
+                onChange={(e) => setLengthCm(e.target.value)}
+                className={`w-24 ${field}`}
+              />
+              <span className="text-muted-foreground">cm</span>
+            </div>
+          )}
+        </div>
+        <div>
+          <label htmlFor="dc-width" className="label-tech mb-2 block">
+            Width (widest point)
+          </label>
+          <div className="flex items-center gap-2">
+            <input
+              id="dc-width"
+              type="number"
+              inputMode="decimal"
+              min={0}
+              step="0.125"
+              value={width}
+              onChange={(e) => setWidth(e.target.value)}
+              className={`w-24 ${field}`}
+            />
+            <span className="text-muted-foreground">{suffix}</span>
+          </div>
+        </div>
+        <div>
+          <label htmlFor="dc-thick" className="label-tech mb-2 block">
+            Thickness (thickest point)
+          </label>
+          <div className="flex items-center gap-2">
+            <input
+              id="dc-thick"
+              type="number"
+              inputMode="decimal"
+              min={0}
+              step="0.125"
+              value={thick}
+              onChange={(e) => setThick(e.target.value)}
+              className={`w-24 ${field}`}
+            />
+            <span className="text-muted-foreground">{suffix}</span>
+          </div>
+        </div>
+      </div>
+
+      <div className="mt-6">
+        <p className="label-tech mb-2">Board type</p>
+        <div className="flex flex-wrap gap-2" role="group" aria-label="Board type">
+          {BOARD_TYPES.map((t) => (
+            <button
+              key={t.key}
+              type="button"
+              aria-pressed={typeKey === t.key}
+              onClick={() => setTypeKey(t.key)}
+              className={toggleClass(typeKey === t.key)}
+            >
+              {t.label}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <div className="mt-7 border-t border-border pt-6 text-center" aria-live="polite">
+        {valid ? (
+          <>
+            <p className="label-tech">Estimated volume</p>
+            <p className="font-display mt-1 text-4xl sm:text-5xl">≈ {litres.toFixed(1)} L</p>
+            <p className="mx-auto mt-2 max-w-md text-sm text-muted-foreground">
+              Shape factor {type.factor.toFixed(2)} — {type.basis}. Thin rails, a pulled nose or
+              heavy foil can move the real figure by a few litres either way.
+            </p>
+          </>
+        ) : (
+          <p className="text-muted-foreground">
+            Enter the board&apos;s length, width and thickness.
+          </p>
+        )}
+      </div>
+    </div>
+  );
+}
+
 const CHART_WEIGHTS_KG = [50, 55, 60, 65, 70, 75, 80, 85, 90, 95, 100];
 
 const FAQ = [
+  {
+    q: 'How do I calculate surfboard volume from its dimensions?',
+    a: (
+      <>
+        Multiply length × width × thickness and then by a shape factor of about 0.52 (shortboard) to
+        0.56 (fish), because the board fills only about half its bounding box. In inches, multiply
+        the result by 0.0164 to get litres: a 6&apos;2&quot; × 19½&quot; × 2½&quot; shortboard comes
+        out at about 30.7&nbsp;L.
+      </>
+    ),
+    text: 'Multiply length × width × thickness, then by a shape factor of about 0.52 for a shortboard up to about 0.56 for a fish. In inches, multiply by 0.0164 to convert cubic inches to litres. A 6\'2" × 19.5" × 2.5" shortboard comes out at about 30.7 litres.',
+  },
   {
     q: 'How accurate is a surfboard volume calculator?',
     a: (
@@ -221,25 +430,41 @@ export default function SurfboardVolumeCalculator() {
   return (
     <>
       <Seo
-        title="Surfboard Volume Calculator: How Many Litres Do You Need?"
+        title="Surfboard Volume Calculator: Litres by Weight & Size"
         path="/surfboard-volume-calculator"
         type="article"
-        description="Free surfboard volume calculator — enter your weight and ability for a litre range, plus a volume chart and how wave type, fitness and EPS construction shift the number."
+        description="Free surfboard volume calculator: get the litres you need from your weight and ability, or estimate any board's volume from its length, width and thickness."
       />
       <JsonLd
         data={[
           {
             '@context': 'https://schema.org',
             '@type': 'Article',
-            headline: 'Surfboard Volume Calculator: How Many Litres Do You Need?',
+            headline: 'Surfboard Volume Calculator: Litres by Weight & Size',
             description:
-              'An interactive surfboard volume calculator and chart, with the reasoning behind the litres-per-kilogram guidelines.',
+              'Two interactive surfboard volume calculators — litres for your weight and ability, and litres from a board’s dimensions — with a volume chart and the reasoning behind both.',
             image: absUrl(OG_IMAGE),
             author: { '@type': 'Person', name: AUTHOR_NAME, url: absUrl('/about') },
             publisher: { '@type': 'Organization', name: SITE_NAME },
             datePublished: '2026-07-09',
-            dateModified: '2026-07-09',
+            dateModified: '2026-12-27',
             mainEntityOfPage: absUrl('/surfboard-volume-calculator'),
+          },
+          {
+            '@context': 'https://schema.org',
+            '@type': 'WebApplication',
+            name: 'Surfboard volume calculator',
+            url: absUrl('/surfboard-volume-calculator'),
+            applicationCategory: 'SportsApplication',
+            operatingSystem: 'Web',
+            isAccessibleForFree: true,
+            offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
+            featureList: [
+              'Recommended volume in litres from body weight and ability',
+              'Estimated volume from length, width and thickness',
+              'Adjustments for small waves, fitness and EPS construction',
+            ],
+            publisher: { '@type': 'Organization', name: SITE_NAME, url: absUrl('/') },
           },
           {
             '@context': 'https://schema.org',
@@ -260,7 +485,7 @@ export default function SurfboardVolumeCalculator() {
       <ArticleHero
         eyebrow="Tool"
         title="Surfboard volume calculator."
-        lede="Volume — litres of foam — is the single best number for matching a board to a surfer. Enter your weight and ability for a starting range, then see what shifts it."
+        lede="Most surfers need between a third of their body weight in litres (advanced) and their full body weight (beginner). Enter your weight and ability for your range, or a board's dimensions to estimate its volume."
       />
 
       <Container className="py-14">
@@ -272,12 +497,36 @@ export default function SurfboardVolumeCalculator() {
           </aside>
 
           <article className="prose-shaper">
-            <h2 id="calculator">The calculator</h2>
+            <h2 id="calculator">What volume surfboard do I need?</h2>
             <VolumeCalculator />
             <p>
               The range comes from the widely used <strong>Guild Factor</strong> method — body
               weight in kilograms multiplied by an ability factor — with adjustments for weak waves,
               fitness and construction explained <a href="#method">below</a>.
+            </p>
+
+            <h2 id="dimensions">How to calculate surfboard volume from dimensions</h2>
+            <p>
+              Multiply length × width × thickness, then multiply by a <strong>shape factor</strong>{' '}
+              of about 0.52 to 0.56, because a surfboard fills only around half of the box its
+              maximum dimensions describe. In inches, litres ≈ L × W × T × factor × 0.0164; in
+              centimetres, litres ≈ L × W × T × factor ÷ 1000.
+            </p>
+            <DimensionsCalculator />
+            <p>
+              <strong>Worked example:</strong> a 6&apos;2&quot; × 19½&quot; × 2½&quot; shortboard is
+              74 × 19.5 × 2.5 = 3,608 cubic inches of box. At a 0.52 factor that is 1,876 cubic
+              inches, or about <strong>30.7 litres</strong>.
+            </p>
+            <p>
+              The shortboard, mid-length and longboard factors are not rules of thumb: they are
+              measured. Each is the exact volume of one of OpenShaper&apos;s three starter boards,
+              integrated from its real outline, rocker and cross-sections, divided by its box. The
+              factors climb from shortboard (0.520) to funboard (0.543) to longboard (0.551) as
+              outlines get fuller and rails boxier. The fish figure is an estimate for wide-tailed
+              outlines. For an exact number, draw the board in the{' '}
+              <Link to="/app">OpenShaper editor</Link>, which integrates the real shape rather than
+              its box.
             </p>
 
             <h2 id="chart">Surfboard volume chart</h2>

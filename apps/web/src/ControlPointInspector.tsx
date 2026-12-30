@@ -1,4 +1,7 @@
 import {
+  curvatureSteps,
+  knotCurvature,
+  NEAR_STRAIGHT_CURVATURE,
   tangentToNextLength,
   tangentToPrevLength,
   type Knot,
@@ -20,7 +23,12 @@ import {
   whyKnotIsKept,
   type SplineTarget,
 } from '@openshaper/store';
-import { handleSideName, visualSideForHandleKind } from '@openshaper/render2d';
+import {
+  COMB_STEP_COLOR,
+  COMB_STEP_RELATIVE,
+  handleSideName,
+  visualSideForHandleKind,
+} from '@openshaper/render2d';
 import { Button, Input } from '@openshaper/ui';
 import { Lock, LockOpen } from 'lucide-react';
 import { NumericInput } from './components/numeric-input';
@@ -717,6 +725,72 @@ function HandleFields({
   );
 }
 
+/** Below this the two sides match: curvature-continuous (G2) for any practical purpose. */
+const STEP_MATCHED = 0.01;
+/** A bend radius past this (cm, 1 km) reads as straight. */
+const STRAIGHT_RADIUS = 1e5;
+
+/**
+ * How the curve bends either side of the selected point: the bend radius arriving (←)
+ * and leaving (→), and, where the point is smooth, how much the curvature steps there —
+ * the number behind the comb's amber bar. Drag a handle's length while watching it fall
+ * to match the two sides.
+ */
+function CurvatureReadout({
+  spline,
+  index,
+  units,
+}: {
+  spline: Spline;
+  index: number;
+  units: LengthUnit;
+}) {
+  const { before, after } = knotCurvature(spline, index);
+  if (before === undefined && after === undefined) return null;
+  const radius = (k: number | undefined): string => {
+    if (k === undefined) return '—';
+    const r = 1 / Math.abs(k);
+    return r > STRAIGHT_RADIUS ? 'straight' : fmtLen(r, units);
+  };
+  const interior = index > 0 && index < spline.knots.length - 1;
+  // Measured from the curve's own tangents, as the comb is, whatever the smooth flag says.
+  const step =
+    interior && before !== undefined && after !== undefined
+      ? (curvatureSteps(spline, 0).find((s) => s.index === index) ?? null)
+      : null;
+  // Amber exactly where the comb draws its bar.
+  const flagged =
+    step !== null &&
+    step.jump >= COMB_STEP_RELATIVE &&
+    Math.max(Math.abs(step.before), Math.abs(step.after)) >= NEAR_STRAIGHT_CURVATURE;
+  let status: ReactNode = null;
+  if (interior && before !== undefined && after !== undefined) {
+    if (!step) status = <span>Corner</span>;
+    else if (step.jump < STEP_MATCHED) status = <span>Matched (G2)</span>;
+    else
+      status = (
+        <span style={flagged ? { color: COMB_STEP_COLOR } : undefined}>
+          Curvature step {Math.round(step.jump * 100)}%
+        </span>
+      );
+  }
+  return (
+    <div className="space-y-0.5 text-xs text-muted-foreground" aria-label="Curvature at this point">
+      <div className="font-medium">Bend radius</div>
+      <div className="tabular-nums">
+        {interior ? (
+          <>
+            ← {radius(before)} · → {radius(after)}
+          </>
+        ) : (
+          radius(before ?? after)
+        )}
+      </div>
+      {status && <div className="tabular-nums">{status}</div>}
+    </div>
+  );
+}
+
 /**
  * Numeric editor for the selected control point — port of the legacy
  * `ControlPointInfo`. Edits the on-curve endpoint (X/Y), numeric tangent-handle
@@ -804,6 +878,8 @@ export function ControlPointInspector({
         which="next"
         units={units}
       />
+
+      <CurvatureReadout spline={spline} index={index} units={units} />
 
       {/* Controls row */}
       <div className="flex items-center gap-2 pt-1">

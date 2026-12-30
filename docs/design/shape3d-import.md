@@ -31,10 +31,10 @@ Tail at x = 0, nose at +x, as in the rest of OpenShaper. A `Bezier3d` has three 
    with a warning. The element matcher was also loosened: `<Otl>` matched `<OtlExt>`; a tag name
    now ends at whitespace or `>`.
 2. **Layer slices in the board.** `getChildElement` takes the first match anywhere, so the first
-   `Couples_N` could be a `<Calque3D>` layer's. Go fish imported the "canaleta fish" layer's 2-point
-   slice at 113.9 cm, the long classico a layer slice at 256.7 cm. Layers are now removed from
+   `Couples_N` could be a `<Calque3D>` layer's. Board E imported the layer's 2-point
+   slice at 113.9 cm, Board H a layer slice at 256.7 cm. Layers are now removed from
    `<Board>` before anything is read.
-3. **Deck.** In 9.1.1.0 files (`gremilin56`, `hyptocrypto`) the first curve of `curveDefSide4` is the
+3. **Deck.** In 9.1.1.0 files (`Board F`, `Board G`) the first curve of `curveDefSide4` is the
    **thickness above the bottom**, with its own handles and a longer x range. The same element
    carries further curves, and the last, "Stringer Top", is the absolute deck; the top-level
    `<StrDeck>` always holds that absolute deck, in every writer version. The old reader guessed
@@ -56,7 +56,7 @@ Tail at x = 0, nose at +x, as in the rest of OpenShaper. A `Bezier3d` has three 
 | `PointCenter.x` - `Length` / 2                      | `trailingFromTail` (`Ref. point` is the tail end of the box)                                                                                |
 | `Length`                                            | `base`                                                                                                                                      |
 | rail half-width at `PointCenter.x` - `              | PointCenter.y                                                                                                                               | `              | `insetFromRail` (clamped to 0, with a note when the box sits outside the rail) |
-| `AngleOz` (rad) x 180 / pi                          | `toe`, positive toe-in toward the nose (checked: on `hyptocrypto` the side box's centre is 0.48 cm nearer the stringer than its tail end)   |
+| `AngleOz` (rad) x 180 / pi                          | `toe`, positive toe-in toward the nose (checked: on `Board G` the side box's centre is 0.48 cm nearer the stringer than its tail end)       |
 | `Style` 5 / 6                                       | `system` futures / fcs-ii; any other style keeps the FCS II default                                                                         |
 | count and roles                                     | `setup`: 1 = single, 2 = twin, pair + centre = thruster (2+1 if the centre box is over 20 cm), two pairs = quad, two pairs + centre = 5-fin |
 
@@ -72,10 +72,10 @@ model also does not hold: `SYSTEM_BOX` only knows four fixed systems. `FixedTail
 (what the position is anchored to), `PtConvergence` (where the fin lines meet; it does not
 reproduce `AngleOz`) and `Color` are not read.
 
-On the eight boards: Trusther 5 (centre + pair, 1 leash plug skipped), diamond twin (pair, leash
-skipped), Go fish (pair, plug skipped), gremilin (centre + 2 pairs, leash skipped), hyptocrypto
-(centre + 2 pairs, plug skipped), long classico (one Futures 10 3/4" single, leash plug skipped).
-The MLC and the Master Trusther have no boxes. The diamond twin's boxes sit 12 cm outside its rail
+On the eight boards: Board B (centre + pair, 1 leash plug skipped), Board D (pair, leash
+skipped), Board E (pair, plug skipped), Board F (centre + 2 pairs, leash skipped), Board G
+(centre + 2 pairs, plug skipped), Board H (one Futures 10 3/4" single, leash plug skipped).
+Board A and Board C have no boxes. Board D's boxes sit 12 cm outside its rail
 in the file (stale after a plan edit); they are placed on the rail and a note says so. Resolved
 fin centres reproduce `PointCenter` to 0.01 cm.
 
@@ -89,7 +89,7 @@ Fixes 1-3 cleared nothing by themselves; the refusals were real converter limits
   1.1 cm. It now **splits** the segment (de Casteljau, exact) so each piece has a polygon above
   the stringer. A curve that really goes below the stringer is still lifted and, if that is large,
   still refused.
-- `gremilin56`, "slice at x = 0.2 has no width": Shape3D keeps a slice at the very tip (x = 0), a
+- `Board F`, "slice at x = 0.2 has no width": Shape3D keeps a slice at the very tip (x = 0), a
   vertical line where the outline closes. It carries a thickness and no shape. The converter now
   leaves a no-width **first or last** slice out, with a `convert-adjusted` warning; a no-width slice
   anywhere else is still refused.
@@ -104,28 +104,28 @@ slice or line and the distance in the message.
 Length, width and thickness from the kernel's `getLength`, `getMaxWidth`, `getThickness`; volume from
 `getVolume(board, { sectionSplits: 100 })` (the default `VOLUME_X_SPLITS` = 10 reads 0.1-0.3% low).
 
-| Board              | Length          | Width          | Thickness    | Volume (L, ours / Shape3D) | Volume error |
-| ------------------ | --------------- | -------------- | ------------ | -------------------------- | ------------ |
-| MLC 5'10"          | 177.80 / 177.80 | 50.17 / 50.165 | 6.51 / 6.514 | 31.71 / 31.74              | -0.09%       |
-| Trusther 5 fin     | 172.72 / 172.72 | 50.80 / 50.80  | 6.62 / 6.676 | 33.50 / 33.50              | 0.00%        |
-| Master Trusther 3  | 182.88 / 182.88 | 55.88 / 55.88  | 6.98 / 6.985 | 39.28 / 39.69              | -1.03%       |
-| Diamond twin       | 210.82 / 210.82 | 54.00 / 54.00  | 6.98 / 7.001 | 41.61 / 44.26              | -5.99%       |
-| Go fish            | 175.26 / 175.26 | 53.34 / 53.34  | 7.43 / 7.049 | 41.28 / 38.50              | +7.21%       |
-| gremilin 5'6"      | 165.85 / 165.85 | 50.16 / 50.165 | 6.19 / 6.203 | 29.70 / 29.75              | -0.16%       |
-| hyptocrypto        | 176.23 / 176.23 | 52.70 / 52.705 | 6.84 / 6.843 | 35.10 / 35.02              | +0.21%       |
-| long classico 9'6" | 288.33 / 288.33 | 59.69 / 59.69  | 7.61 / 7.638 | 80.36 / 78.69              | +2.11%       |
+| Board   | Length          | Width          | Thickness    | Volume (L, ours / Shape3D) | Volume error |
+| ------- | --------------- | -------------- | ------------ | -------------------------- | ------------ |
+| Board A | 177.80 / 177.80 | 50.17 / 50.165 | 6.51 / 6.514 | 31.71 / 31.74              | -0.09%       |
+| Board B | 172.72 / 172.72 | 50.80 / 50.80  | 6.62 / 6.676 | 33.50 / 33.50              | 0.00%        |
+| Board C | 182.88 / 182.88 | 55.88 / 55.88  | 6.98 / 6.985 | 39.28 / 39.69              | -1.03%       |
+| Board D | 210.82 / 210.82 | 54.00 / 54.00  | 6.98 / 7.001 | 41.61 / 44.26              | -5.99%       |
+| Board E | 175.26 / 175.26 | 53.34 / 53.34  | 7.43 / 7.049 | 41.28 / 38.50              | +7.21%       |
+| Board F | 165.85 / 165.85 | 50.16 / 50.165 | 6.19 / 6.203 | 29.70 / 29.75              | -0.16%       |
+| Board G | 176.23 / 176.23 | 52.70 / 52.705 | 6.84 / 6.843 | 35.10 / 35.02              | +0.21%       |
+| Board H | 288.33 / 288.33 | 59.69 / 59.69  | 7.61 / 7.638 | 80.36 / 78.69              | +2.11%       |
 
-Length, width and thickness are within 1% on all eight, except the Go fish thickness. Volume is
-within 1% on four boards (MLC, Trusther 5, gremilin, hyptocrypto) and 1.03% on a fifth. Three are
+Length, width and thickness are within 1% on all eight, except Board E's thickness. Volume is
+within 1% on four boards (Board A, Board B, Board F, Board G) and 1.03% on a fifth. Three are
 **not**, and the reasons are not import bugs:
 
-- **Go fish**: Shape3D's thickness (7.049) and volume include the 'canaleta fish' bottom-channel 3D
+- **Board E**: Shape3D's thickness (7.049) and volume include its bottom channels, a 3D
   layer (1.32 cm deep, tail to 113.9 cm). The bare board is 7.43 cm thick at the stringer, exactly
   the stored deck minus bottom. Matching needs 3D layers.
-- **Diamond twin** (-6.0%) and **long classico** (+2.1%): not explained. Both have only five slices,
-  94 to 140 cm apart, and the diamond twin's gap is almost all in the nose half (-11% there, against
-  -2% in the tail half); the Trusther 5 has four and matches, so the gap alone is not the cause. The
-  files also carry rail and apex guide curves that pass through the slices (the diamond twin's `Apex`
+- **Board D** (-6.0%) and **Board H** (+2.1%): not explained. Both have only five slices,
+  94 to 140 cm apart, and Board D's gap is almost all in the nose half (-11% there, against
+  -2% in the tail half); Board B has four and matches, so the gap alone is not the cause. The
+  files also carry rail and apex guide curves that pass through the slices (Board D's `Apex`
   and `Rail` curves hit the slice points), and Shape3D most likely follows them between slices where
   OpenShaper blends the slices by the outline. That is a guess, not tested: using the guides would
   be a new loft, not an import fix, so these two stay open. Their tests pin today's error

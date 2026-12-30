@@ -79,15 +79,15 @@ stations only, the worst vertical gap inboard of the band edge:
 |                                        | Fixed u (chosen) | Fixed share of the band edge | Arc length to the band edge |
 | -------------------------------------- | ---------------- | ---------------------------- | --------------------------- |
 | Worst over all boards (mm)             | 4.62             | 7.04                         | 4.55                        |
-| Diamond Twin deck, inboard / near edge | 3.0 / 4.6        | 4.6 / 7.0                    | 2.7 / 4.6                   |
-| MLC bottom, inboard / near edge        | 0.3 / 2.9        | 0.3 / 2.9                    | 0.3 / 2.9                   |
+| Board D deck, inboard / near edge      | 3.0 / 4.6        | 4.6 / 7.0                    | 2.7 / 4.6                   |
+| Board A bottom, inboard / near edge    | 0.3 / 2.9        | 0.3 / 2.9                    | 0.3 / 2.9                   |
 | Shortboard, longboard, the made boards | 0.4 or less      | worse                        | about the same              |
 
 No way of running the curves reproduces today's surface from the stored stations alone. A
 conversion that held the new surface to the old between stations would have to add a station
 where the loft misses. To a loft bar of 0.4 mm, checked every 2.5 cm, that is ten stations a
-side on the Diamond Twin's deck (4.59 mm to 0.24 mm), eight on the hyptocrypto's, three on the
-MLC's bottom, and none to three on most boards; 14 to 270 ms a board. The converter does not
+side on Board D's deck (4.59 mm to 0.24 mm), eight on Board G's, three on the
+Board A's bottom, and none to three on most boards; 14 to 270 ms a board. The converter does not
 add them (see "Decided by the project owner"). Tip stations are kept and read in normalised
 coordinates: dropping them made the swallow's deck 1.37 mm worse.
 
@@ -117,7 +117,7 @@ the band edge no longer moves the rail.
 
 ## Cost
 
-|                                            | MLC            | Shortboard |
+|                                            | Board A        | Shortboard |
 | ------------------------------------------ | -------------- | ---------- |
 | Today: `buildBoard`, warm                  | 1.0 ms         | 0.3 ms     |
 | Today: `meshBoard`, tolerance 0.05, fresh  | 13 to 14 ms    | 7 to 8 ms  |
@@ -257,22 +257,22 @@ sections are measured against today's engine on the same board with its notch fi
 because a rails board reads its stations as plane sections and today's notched engine fans
 them inside its notch zone; its volume is compared with the real notched board's.
 
-| Board                               | Own stations measured | Worst gap (mm) | Median gap (mm) | Even stations measured | Worst gap (mm) | Median gap (mm) | Volume difference (%) | Open edges |
-| ----------------------------------- | --------------------- | -------------- | --------------- | ---------------------- | -------------- | --------------- | --------------------- | ---------- |
-| 5.10 × 19.8 × 2.6 MLC               | 5                     | 0.39           | 0.13            | 41                     | 3.49           | 0.29            | 0.22                  | 0          |
-| 5.8 × 20 × 2.6 Trusther White Tiger | 2                     | 0.10           | 0.10            | 39                     | 2.05           | 1.09            | 0.12                  | 0          |
-| 6.0 × 22 × 2.75 Master Trusther 3   | 5                     | 0.19           | 0.10            | 41                     | 0.84           | 0.23            | 0.19                  | 0          |
-| 6.11 × 21.3 × 2.8 Diamond Twin      | 2                     | 0.19           | 0.19            | 38                     | 2.63           | 1.51            | 0.30                  | 0          |
-| Go fish                             | 5                     | 0.26           | 0.09            | 40                     | 1.70           | 0.50            | 0.13                  | 0          |
-| gremilin56                          | 3                     | 0.09           | 0.05            | 39                     | 0.74           | 0.53            | 0.17                  | 0          |
-| hyptocrypto                         | 3                     | 0.22           | 0.04            | 41                     | 1.17           | 0.30            | 0.15                  | 0          |
-| long classico 9'6"                  | 3                     | 0.11           | 0.07            | 39                     | 1.82           | 0.40            | 0.27                  | 0          |
-| shortboard                          | 3                     | 0.19           | 0.14            | 40                     | 0.77           | 0.22            | 0.20                  | 0          |
-| funboard                            | 3                     | 0.10           | 0.10            | 39                     | 0.72           | 0.22            | 0.18                  | 0          |
-| longboard                           | 3                     | 0.07           | 0.07            | 39                     | 0.88           | 0.24            | 0.20                  | 0          |
-| swallow                             | 6                     | 0.17           | 0.16            | 40                     | 1.02           | 0.17            | 0.44                  | 0          |
-| fish                                | 6                     | 0.83           | 0.16            | 40                     | 1.61           | 0.17            | 0.35                  | 0          |
-| asymmetric                          | 10                    | 0.25           | 0.12            | 41                     | 0.25           | 0.17            | 0.20                  | 0          |
+| Board      | Own stations measured | Worst gap (mm) | Median gap (mm) | Even stations measured | Worst gap (mm) | Median gap (mm) | Volume difference (%) | Open edges |
+| ---------- | --------------------- | -------------- | --------------- | ---------------------- | -------------- | --------------- | --------------------- | ---------- |
+| Board A    | 5                     | 0.39           | 0.13            | 41                     | 3.49           | 0.29            | 0.22                  | 0          |
+| Board B    | 2                     | 0.10           | 0.10            | 39                     | 2.05           | 1.09            | 0.12                  | 0          |
+| Board C    | 5                     | 0.19           | 0.10            | 41                     | 0.84           | 0.23            | 0.19                  | 0          |
+| Board D    | 2                     | 0.19           | 0.19            | 38                     | 2.63           | 1.51            | 0.30                  | 0          |
+| Board E    | 5                     | 0.26           | 0.09            | 40                     | 1.70           | 0.50            | 0.13                  | 0          |
+| Board F    | 3                     | 0.09           | 0.05            | 39                     | 0.74           | 0.53            | 0.17                  | 0          |
+| Board G    | 3                     | 0.22           | 0.04            | 41                     | 1.17           | 0.30            | 0.15                  | 0          |
+| Board H    | 3                     | 0.11           | 0.07            | 39                     | 1.82           | 0.40            | 0.27                  | 0          |
+| shortboard | 3                     | 0.19           | 0.14            | 40                     | 0.77           | 0.22            | 0.20                  | 0          |
+| funboard   | 3                     | 0.10           | 0.10            | 39                     | 0.72           | 0.22            | 0.18                  | 0          |
+| longboard  | 3                     | 0.07           | 0.07            | 39                     | 0.88           | 0.24            | 0.20                  | 0          |
+| swallow    | 6                     | 0.17           | 0.16            | 40                     | 1.02           | 0.17            | 0.44                  | 0          |
+| fish       | 6                     | 0.83           | 0.16            | 40                     | 1.61           | 0.17            | 0.35                  | 0          |
+| asymmetric | 10                    | 0.25           | 0.12            | 41                     | 0.25           | 0.17            | 0.20                  | 0          |
 
 At the boards' own stations: 59 stations, worst 0.83 mm, median 0.10 mm; 98.3% are within
 0.5 mm and 100.0% within 1 mm. At the 41 even stations: 557 stations, worst 3.49 mm, median
@@ -281,25 +281,25 @@ engine's own by decision, so the second figure is a description, not a miss.
 
 **Cost.**
 
-| Board                               | Vertices (view) | Convert (ms) | Build (ms) | Build again (ms) | Mesh, view (ms) | Mesh, draft (ms) |
-| ----------------------------------- | --------------- | ------------ | ---------- | ---------------- | --------------- | ---------------- |
-| 5.10 × 19.8 × 2.6 MLC               | 44409           | 10.0         | 41.2       | 7.4              | 34.0            | 11.3             |
-| 5.8 × 20 × 2.6 Trusther White Tiger | 43841           | 15.0         | 18.5       | 2.6              | 22.4            | 12.0             |
-| 6.0 × 22 × 2.75 Master Trusther 3   | 49009           | 23.5         | 23.1       | 4.3              | 22.8            | 12.6             |
-| 6.11 × 21.3 × 2.8 Diamond Twin      | 55299           | 17.4         | 28.4       | 3.5              | 28.1            | 15.1             |
-| Go fish                             | 47553           | 17.6         | 22.5       | 3.8              | 22.1            | 11.5             |
-| gremilin56                          | 42212           | 13.1         | 18.9       | 3.3              | 25.2            | 10.7             |
-| hyptocrypto                         | 45357           | 10.4         | 20.0       | 3.3              | 20.8            | 11.7             |
-| long classico 9'6"                  | 85811           | 8.1          | 45.8       | 4.4              | 47.9            | 22.2             |
-| shortboard                          | 44510           | 5.5          | 21.4       | 3.1              | 20.0            | 11.7             |
-| funboard                            | 60296           | 6.7          | 24.9       | 3.6              | 27.9            | 15.8             |
-| longboard                           | 75030           | 6.6          | 40.0       | 4.1              | 35.9            | 19.2             |
-| swallow                             | 47310           | 8.8          | 25.7       | 4.5              | 25.0            | 11.6             |
-| fish                                | 45119           | 9.5          | 21.8       | 4.1              | 20.9            | 12.1             |
-| asymmetric                          | 44046           | 13.1         | 21.3       | 5.7              | 20.5            | 11.8             |
+| Board      | Vertices (view) | Convert (ms) | Build (ms) | Build again (ms) | Mesh, view (ms) | Mesh, draft (ms) |
+| ---------- | --------------- | ------------ | ---------- | ---------------- | --------------- | ---------------- |
+| Board A    | 44409           | 10.0         | 41.2       | 7.4              | 34.0            | 11.3             |
+| Board B    | 43841           | 15.0         | 18.5       | 2.6              | 22.4            | 12.0             |
+| Board C    | 49009           | 23.5         | 23.1       | 4.3              | 22.8            | 12.6             |
+| Board D    | 55299           | 17.4         | 28.4       | 3.5              | 28.1            | 15.1             |
+| Board E    | 47553           | 17.6         | 22.5       | 3.8              | 22.1            | 11.5             |
+| Board F    | 42212           | 13.1         | 18.9       | 3.3              | 25.2            | 10.7             |
+| Board G    | 45357           | 10.4         | 20.0       | 3.3              | 20.8            | 11.7             |
+| Board H    | 85811           | 8.1          | 45.8       | 4.4              | 47.9            | 22.2             |
+| shortboard | 44510           | 5.5          | 21.4       | 3.1              | 20.0            | 11.7             |
+| funboard   | 60296           | 6.7          | 24.9       | 3.6              | 27.9            | 15.8             |
+| longboard  | 75030           | 6.6          | 40.0       | 4.1              | 35.9            | 19.2             |
+| swallow    | 47310           | 8.8          | 25.7       | 4.5              | 25.0            | 11.6             |
+| fish       | 45119           | 9.5          | 21.8       | 4.1              | 20.9            | 12.1             |
+| asymmetric | 44046           | 13.1         | 21.3       | 5.7              | 20.5            | 11.8             |
 
 These times were taken before the stitch was flipped; meshing with and without the flips, alternated in one process, differs by less than this machine's noise ("Time" below). The budget is 30 ms to build again and mesh at view quality, and 20 ms in draft. Build again
-plus mesh at view quality is over 30 ms on 5 boards: 5.10 × 19.8 × 2.6 MLC (41.4 ms), 6.11 × 21.3 × 2.8 Diamond Twin (31.5 ms), long classico 9'6" (52.3 ms), funboard (31.5 ms), longboard (40.0 ms). Build again plus mesh in draft is over 20 ms on 2 boards: long classico 9'6" (26.6 ms), longboard (23.3 ms).
+plus mesh at view quality is over 30 ms on 5 boards: Board A (41.4 ms), Board D (31.5 ms), Board H (52.3 ms), funboard (31.5 ms), longboard (40.0 ms). Build again plus mesh in draft is over 20 ms on 2 boards: Board H (26.6 ms), longboard (23.3 ms).
 
 **The panel mesh.** Each panel (the deck, and the bottom with its relief) is a height field
 cut on a square grid of `grid` cm, with nodes nudged by `gridJitter` so that no three stitch
@@ -342,7 +342,7 @@ set by the stitch, whose triangles span the gap where the panel rolls fastest. S
 stay at 0.7 cm for view quality (the finest of those, 0.14 to 0.19 mm at the 99th
 percentile, under 0.75 mm at worst) and 1 cm while dragging (the coarsest within 0.5 mm at the
 99th percentile). The 14 sample boards are closed at view, draft and STL faces 0.5 and 0.3,
-within 0.22 mm at the 99th percentile at view quality; the Diamond Twin's worst is 5.8 mm at
+within 0.22 mm at the 99th percentile at view quality; Board D's worst is 5.8 mm at
 every grid, so a feature of its panel is narrower than any of them.
 
 **The volume** is the closed mesh's own plus `panelGap`: the volume between the flat panel
@@ -425,7 +425,7 @@ measurement files, were skipped unless `TRIM_STUDY=1`. (A count recorded at the 
 - The section probe is first order. An exact probe slices the blends near the station.
 - A rails build has no issue codes of its own: a side with no rail key reports `too-few-sections`, rail keys out of order `station-order`, an outline no loop can be built from `geom`.
 - `meshRails` accepts `tolerance` and it changes nothing.
-- The Diamond Twin's tail-tip station has stored curves that are not functions of u (two halves flagged); they are kept as drawn. Its thinnest rail wall is 1.0 mm, at the kernel's floor.
+- Board D's tail-tip station has stored curves that are not functions of u (two halves flagged); they are kept as drawn. Its thinnest rail wall is 1.0 mm, at the kernel's floor.
 - Station curves are stored with the designer's own knots; the editor that will keep them functions of u is step 6.
 
 **Not done in this step:** nothing in the app uses the engine; STEP for a rails board (step 4); the document model and the swap (step 5).

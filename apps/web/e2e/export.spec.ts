@@ -52,6 +52,27 @@ test.describe('Export', () => {
     expect(download.suggestedFilename()).toMatch(/-1to1\.pdf$/);
   });
 
+  // The support panel must never cost a download: it shows only once the second
+  // export's file is already on its way, and never covers the menus that make one.
+  test('asks for support only after a second export has downloaded', async ({ page }) => {
+    // A visitor who has answered the consent bar; the panel waits while it is up.
+    await page.addInitScript(() => localStorage.setItem('bs.consent', 'rejected'));
+    await openEditor(page);
+    const panel = page.getByRole('complementary', { name: 'Support OpenShaper' });
+    for (const round of [1, 2]) {
+      await menu(page, 'Export').click();
+      const [download] = await Promise.all([
+        page.waitForEvent('download'),
+        page.getByRole('menuitem', { name: 'STL', exact: true }).click(),
+      ]);
+      expect(download.suggestedFilename()).toMatch(/\.stl$/);
+      if (round === 1) await expect(panel).toHaveCount(0);
+    }
+    await expect(panel).toBeInViewport();
+    await panel.getByRole('button', { name: 'Not now' }).click();
+    await expect(panel).toHaveCount(0);
+  });
+
   test('saves the native board document', async ({ page }) => {
     await openEditor(page);
     await menu(page, 'File').click();

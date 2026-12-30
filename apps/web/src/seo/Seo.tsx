@@ -1,8 +1,25 @@
 import { Head } from 'vite-react-ssg';
 import { absUrl, DEFAULT_DESCRIPTION, OG_IMAGE, SITE_NAME } from './site';
 
+/** Google truncates titles at roughly 600 px, which is about 60 characters. */
+export const TITLE_BUDGET = 60;
+const TITLE_SUFFIX = ` · ${SITE_NAME}`;
+
+/**
+ * The document title: the page title plus the site-name suffix, unless the page
+ * title already names the site or the suffix would push it past the length
+ * Google shows. Dropping the brand beats losing the keyword words at the end.
+ */
+export const fullTitleFor = (title: string): string =>
+  title.includes(SITE_NAME) || title.length + TITLE_SUFFIX.length > TITLE_BUDGET
+    ? title
+    : `${title}${TITLE_SUFFIX}`;
+
 export interface SeoProps {
-  /** Page title. The site name is appended automatically unless already present. */
+  /**
+   * Page title. The site name is appended when it fits within TITLE_BUDGET and
+   * is not already present.
+   */
   title: string;
   description?: string;
   /** Site-root path for this page, e.g. `/about`. Drives canonical + og:url. */
@@ -27,7 +44,7 @@ export function Seo({
 }: SeoProps) {
   const url = absUrl(path);
   const img = absUrl(image);
-  const fullTitle = title.includes(SITE_NAME) ? title : `${title} · ${SITE_NAME}`;
+  const fullTitle = fullTitleFor(title);
 
   return (
     <Head>

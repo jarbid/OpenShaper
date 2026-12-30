@@ -144,15 +144,19 @@ export function RailBandsDialog({
   onMake: (made: { paper: SheetPaper; bands: BandsAsk }) => void;
 }) {
   const [sheets, setSheets] = useState(paper);
+  const [side, setSide] = useState<LookJob['side']>('Left');
   const ask = useMemo(() => askOf(choice, units), [choice, units]);
   const job = useMemo<LookJob>(
-    () => ({ kind: 'bands-look', board, name, units: units.key, bands: ask }),
-    [board, name, units, ask],
+    () => ({ kind: 'bands-look', board, name, units: units.key, bands: ask, side }),
+    [board, name, units, ask, side],
   );
   const look = useLook(job);
   // the last good picture stays while something asked for is refused
   const [shown, setShown] = useState<SheetBandPlace | null>(null);
   if (look?.ok && look.widest !== shown) setShown(look.widest);
+  // stays while a choice is refused, so that the other side can still be looked at
+  const [sides, setSides] = useState(false);
+  if (look?.ok && look.sides !== sides) setSides(look.sides);
 
   const set = (more: Partial<BandsChoice>) => onChoice({ ...choice, ...more });
   const setMarks = (more: Partial<HandMarks>) => set({ marks: { ...choice.marks!, ...more } });
@@ -186,7 +190,21 @@ export function RailBandsDialog({
               The flats to plane into the squared blank before the rail is blended round: a table,
               and each place’s cross-section at full size.
             </p>
+            {sides && (
+              <label className="flex items-center justify-between gap-3">
+                Side shown
+                <Select value={side} onChange={(e) => setSide(e.target.value as LookJob['side'])}>
+                  <option value="Left">Left</option>
+                  <option value="Right">Right</option>
+                </Select>
+              </label>
+            )}
             {shown ? <Picture place={shown} /> : <p role="status">Laying the flats…</p>}
+            {sides && (
+              <p className="text-muted-foreground">
+                The two sides differ: the paper has the Left side first, then the Right.
+              </p>
+            )}
             {look && !look.ok && (
               <p role="alert" className="text-destructive">
                 {localizeLengths(look.message, units)}

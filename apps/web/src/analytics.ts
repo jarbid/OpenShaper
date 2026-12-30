@@ -297,6 +297,49 @@ export function track(event: string, props?: Record<string, unknown>): void {
   posthog.capture(event, props);
 }
 
+/** Where an "open the app" link sits. A fixed set, so the property stays low-cardinality. */
+export type CtaPlacement = 'hero' | 'header' | 'cta_band' | 'footer';
+
+/** `performance.now()` at the last CTA tap in this page load, or null if none. */
+let ctaTappedAt: number | null = null;
+
+/**
+ * Record a tap on a marketing "open the app" link.
+ *
+ * Exists to measure the landing → editor step directly. Before this the only signals
+ * were a `/app` pageview (which fires on the route change, before the editor chunk has
+ * loaded) and `landscape_hint` (which only fires for a portrait phone that has never
+ * dismissed it, so it misses returning visitors and anyone holding the phone sideways).
+ * Neither says which link was used, or whether the visitor waited for the editor.
+ *
+ * `page` is the pathname only, never the full URL, so nothing beyond what the pageview
+ * already carries is sent.
+ */
+export function trackCta(cta: CtaPlacement): void {
+  ctaTappedAt = typeof performance === 'undefined' ? null : performance.now();
+  track('cta_clicked', { cta, page: window.location.pathname });
+}
+
+/**
+ * Record that the editor has mounted, once per page load.
+ *
+ * Paired with `cta_clicked`: the gap between them is the wait a visitor sits through
+ * after tapping, and a tap with no `editor_ready` after it is someone who gave up while
+ * the editor chunk loaded. `via_cta` splits arrivals from the marketing pages from
+ * people who open `/app` directly (bookmarks, the installed app, search).
+ */
+let editorReadySent = false;
+export function trackEditorReady(): void {
+  if (editorReadySent) return;
+  editorReadySent = true;
+  const now = typeof performance === 'undefined' ? 0 : performance.now();
+  track('editor_ready', {
+    via_cta: ctaTappedAt !== null,
+    ms_since_cta: ctaTappedAt === null ? null : Math.round(now - ctaTappedAt),
+    ms_since_load: Math.round(now),
+  });
+}
+
 /**
  * Report an error the app caught and handled — a degraded state, not a crash.
  *

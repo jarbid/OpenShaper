@@ -29,8 +29,11 @@ the surface at its quarters and middle is that near.
 ## The PDF
 
 - Page 1: name, numbers, a 100 mm and a 4 in ruler, and a map of the pages.
-- Outline: the half from the stringer (the two sides never differ on this engine), the stringer line, a tick every
+- Outline: the half from the stringer, the stringer line, a tick every
   25 cm or 12 in from the tail, the half width at each place, and each fin's base and boxes.
+  Where the two sides differ there are two, LEFT above its stringer and RIGHT below, and the cuts, the DXF, the spec
+  sheet and the rail bands show both (`core-two-sides.md`, "The paper"). A board with equal sides has the paper it
+  had.
 - Rocker and deck along the stringer over a level line, with rocker and thickness at each place; the finished bottom
   dashed where a concave lifts it.
 - Cross-sections: half of each, with its stringer and the height of the bottom there.

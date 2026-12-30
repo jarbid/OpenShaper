@@ -7,7 +7,9 @@ import { defineConfig } from 'vite';
 import { VitePWA } from 'vite-plugin-pwa';
 import { assertNoNurbsCodeOutsideWorker } from './tools/nurbs-bundle-guard';
 import { assertNoNurbsPreloads, stripNurbsPreloads } from './tools/nurbs-preload';
+import { SITEMAP_ROUTES } from './src/seo/sitemap-routes';
 import { assertEditorPrecache, rewriteAppShellUrl } from './tools/precache-guard';
+import { assertSeo } from './tools/seo-guard';
 
 const SITE_URL = (process.env.VITE_SITE_URL ?? 'https://openshaper.com').replace(/\/+$/, '');
 
@@ -32,18 +34,6 @@ function buildCommit(): string {
 // Kept in sync with SITE_TAGLINE in src/seo/site.ts by hand: that module reads
 // import.meta.env, which isn't available in the config's Node context.
 const SITE_TAGLINE = 'Free, open-source surfboard design software';
-
-// Routes worth advertising to crawlers (the editor /app shell is intentionally
-// excluded — it's a noindex hydration shell, not content).
-const SITEMAP_ROUTES: { path: string; priority: string; changefreq: string }[] = [
-  { path: '/', priority: '1.0', changefreq: 'weekly' },
-  { path: '/surfboard-design-guide', priority: '0.8', changefreq: 'monthly' },
-  { path: '/surfboard-construction-methods', priority: '0.8', changefreq: 'monthly' },
-  { path: '/surfboard-volume-calculator', priority: '0.7', changefreq: 'monthly' },
-  { path: '/build-a-hollow-wooden-surfboard', priority: '0.7', changefreq: 'monthly' },
-  { path: '/about', priority: '0.6', changefreq: 'monthly' },
-  { path: '/privacy', priority: '0.3', changefreq: 'yearly' },
-];
 
 function writeSitemap(outDir: string) {
   const today = new Date().toISOString().slice(0, 10);
@@ -178,6 +168,16 @@ export default defineConfig({
         readdirSync(assets)
           .filter((file) => file.endsWith('.js'))
           .map((file) => ({ file, text: readFileSync(join(assets, file), 'utf8') })),
+      );
+      // Fails the build if any sitemap page lost its title, description, single
+      // <h1>, self-canonical or structured data. See tools/seo-guard.ts.
+      assertSeo(
+        SITEMAP_ROUTES.map((r) => r.path),
+        SITE_URL,
+        (path) => {
+          const file = join(outDir, path === '/' ? 'index.html' : `${path.slice(1)}/index.html`);
+          return existsSync(file) ? readFileSync(file, 'utf8') : null;
+        },
       );
     },
   },
