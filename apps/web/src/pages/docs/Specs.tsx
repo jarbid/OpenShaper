@@ -135,16 +135,26 @@ export default function DocsSpecs() {
           <Term name="Grid & guides">Scale reference and station lines.</Term>
           <Term name="Curvature comb">
             Quills drawn normal to every edited curve in the outline, rocker and cross-section
-            views, longer where the curve bends tighter. This is the fastest way to find a flat spot
-            in a rail that looks fine to the eye. How to read it: a smooth envelope along the quill
-            tips means the curvature flows smoothly; a step in the envelope at a control point is a
-            sudden change in curvature there; quills shrinking to the curve are a flat spot. Each
-            comb stays outside the board — deck quills above the deck, bottom quills below the
-            bottom, outline quills away from the stringer — so it never cuts through the foam. Where
-            a curve turns from convex to concave (a deck flowing into a kicked nose, a concave
-            running into the rail) a small ring on the curve marks the inflection. Curves in one
-            view share a scale (deck and bottom quills compare directly); the tightest spots, such
-            as a pinched nose tip, are capped so they do not shrink the rest of the comb.
+            views, longer where the curve bends tighter, with the line through their tips (the
+            envelope) drawn solid and the area under it lightly shaded, so the comb reads as one
+            shape. This is the fastest way to find a flat spot in a rail that looks fine to the eye.
+            How to read it: a smooth envelope means the curvature flows smoothly; a dip in the shape
+            is a flat spot, a swell is a bump. Where the envelope steps at a smooth control point,
+            the curve keeps its direction there but its curvature jumps, which you feel as a hard or
+            flat spot under a sanding block; an <strong>amber bar</strong> marks every such step of
+            more than 10%, and the Control point section of the sidebar gives its size for the
+            selected point (see{' '}
+            <Link to="/docs/editing#curvature-at-a-point">curvature at a point</Link>). Corner
+            points are not marked, because the break there is meant. Each comb stays outside the
+            board — deck quills above the deck, bottom quills below the bottom, outline quills away
+            from the stringer — so it never cuts through the foam. Where a curve turns from convex
+            to concave (a deck flowing into a kicked nose, a concave running into the rail) a small
+            ring on the curve marks the inflection. Curves in one view share a scale (deck and
+            bottom quills compare directly); the tightest spots, such as a pinched nose tip, are
+            capped so they do not shrink the rest of the comb. With the comb on, the{' '}
+            <strong>Comb size</strong> slider under its checkbox in the sidebar makes the quills
+            longer for a gentle curve or shorter for a tight one, from a quarter to four times the
+            default; double-click it to reset. The setting is remembered.
           </Term>
           <Term name="Center of mass">
             A marker in the outline and rocker views at the point the board&apos;s volume balances

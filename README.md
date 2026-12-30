@@ -120,6 +120,10 @@ to you and you'd like to chip in toward its development, you can
 [buy me a coffee](https://www.buymeacoffee.com/jaredg). It's entirely optional and supports
 a solo passion project. 🙏
 
+The app asks for support once in a while after an export, and can show a monthly
+support bar fed by Buy Me a Coffee webhooks. How both work, and how to turn the bar
+on, is in [`docs/design/donations.md`](./docs/design/donations.md).
+
 ## License
 
 OpenShaper is licensed under the **GNU General Public License v3.0 or later**

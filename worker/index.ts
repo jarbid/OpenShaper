@@ -13,7 +13,12 @@
  * site's behaviour (including 404s for unknown paths) is unchanged.
  *
  * See docs/design/analytics.md.
+ *
+ * It also serves the two small `/api/support/*` routes behind the in-app support
+ * bar (see support.ts and docs/design/donations.md).
  */
+import { handleSupport, isSupportPath } from './support';
+import type { SupportEnv } from './support';
 
 /** PostHog US cloud: ingestion API. */
 const API_HOST = 'us.i.posthog.com';
@@ -40,7 +45,7 @@ const PROXY_PREFIX = '/edge';
  */
 const CANONICAL_HOST = 'openshaper.com';
 
-interface Env {
+interface Env extends SupportEnv {
   /** Static-assets binding — the prerendered site in apps/web/dist. */
   ASSETS: { fetch: (request: Request) => Promise<Response> };
 }
@@ -58,9 +63,24 @@ export default {
     const canonical = canonicalRedirect(request, url);
     if (canonical) return canonical;
     const isProxied = url.pathname === PROXY_PREFIX || url.pathname.startsWith(`${PROXY_PREFIX}/`);
-    return isProxied ? proxy(request, url, ctx) : env.ASSETS.fetch(request);
+    if (isProxied) return proxy(request, url, ctx);
+    if (isSupportPath(url.pathname)) return handleSupport(request, url, env);
+    const page = await env.ASSETS.fetch(request);
+    return url.hostname === CANONICAL_HOST ? page : withNoindex(page);
   },
 };
+
+/**
+ * Preview deploys (`*.workers.dev` and any other host) serve a full copy of the
+ * site. Canonical tags already point at openshaper.com, but a crawler that finds
+ * a preview link can still index the copy, so non-production hosts say noindex
+ * at the HTTP level too. Production responses pass through untouched.
+ */
+function withNoindex(res: Response): Response {
+  const out = new Response(res.body, res);
+  out.headers.set('X-Robots-Tag', 'noindex');
+  return out;
+}
 
 /**
  * 301 to the canonical origin, or null if the request is already on it.

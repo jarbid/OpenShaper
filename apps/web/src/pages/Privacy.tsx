@@ -1,7 +1,9 @@
 import { useSyncExternalStore } from 'react';
 import { Button } from '@openshaper/ui';
 import { ArticleHero, Container, CtaBand } from '../components/content';
+import { JsonLd } from '../seo/JsonLd';
 import { Seo } from '../seo/Seo';
+import { absUrl } from '../seo/site';
 import { getConsent, setConsent, subscribeConsent } from '../consent';
 import { downgradeFromFullTracking, upgradeToFullTracking } from '../analytics';
 
@@ -53,6 +55,16 @@ export default function Privacy() {
         path="/privacy"
         description="What OpenShaper tracks, why, and how to change your choice — anonymous by default, full tracking only with your consent."
       />
+      <JsonLd
+        data={{
+          '@context': 'https://schema.org',
+          '@type': 'BreadcrumbList',
+          itemListElement: [
+            { '@type': 'ListItem', position: 1, name: 'Home', item: absUrl('/') },
+            { '@type': 'ListItem', position: 2, name: 'Privacy', item: absUrl('/privacy') },
+          ],
+        }}
+      />
 
       <ArticleHero
         eyebrow="Privacy"
@@ -77,6 +89,13 @@ export default function Privacy() {
             failed to load — so it can be fixed; that report is the error message and the line of
             our own code it came from, never anything from a board you opened. It never leaves this
             anonymous mode on its own.
+          </p>
+          <p>
+            After a few exports the editor may ask, once in a while, whether you&apos;d like to
+            support the project. To know when to ask, it keeps a count of your exports and your
+            answer in this browser&apos;s localStorage, which stays on your device. We only count
+            that the ask was shown and what was pressed. The monthly support total it may show is
+            the same public number for everyone.
           </p>
 
           <h2>Full tracking, only if you accept</h2>

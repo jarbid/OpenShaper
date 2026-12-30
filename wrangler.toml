@@ -32,3 +32,12 @@ directory = "apps/web/dist"
 # analytics into two pages for what's really one route. drop-trailing-slash
 # flips the redirect direction to match the canonical form used everywhere else.
 html_handling = "drop-trailing-slash"
+
+# Monthly support bar (worker/support.ts, docs/design/donations.md). The webhook
+# answers 503 until the BMC_WEBHOOK_SECRET secret is set on the Worker.
+[[kv_namespaces]]
+binding = "SUPPORT_KV"
+id = "30a059a9a9344057ab6ced2316ce2319"
+
+[vars]
+SUPPORT_CURRENCY = "AUD"

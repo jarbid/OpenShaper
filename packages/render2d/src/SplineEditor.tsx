@@ -857,6 +857,9 @@ export function SplineEditor({
         ctx,
         targets.map((t) => viewSpline(board, t, axis)),
         vp,
+        undefined,
+        undefined,
+        overlays.combScale,
       );
     }
     targets.forEach((t, i) => {

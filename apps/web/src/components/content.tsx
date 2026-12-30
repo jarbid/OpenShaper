@@ -1,6 +1,7 @@
 import { buttonVariants, cn } from '@openshaper/ui';
 import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
+import { trackCta } from '../analytics';
 import { JsonLd } from '../seo/JsonLd';
 import { WaveLines } from './marks';
 
@@ -175,7 +176,11 @@ export function CtaBand({
           <h2 className="font-display text-3xl sm:text-4xl">{heading}</h2>
           <p className="mx-auto mt-3 max-w-xl text-muted-foreground">{body}</p>
           <div className="mt-7 flex flex-wrap items-center justify-center gap-3">
-            <Link to="/app" className={cn(buttonVariants({ size: 'lg' }), 'shadow-sm')}>
+            <Link
+              to="/app"
+              onClick={() => trackCta('cta_band')}
+              className={cn(buttonVariants({ size: 'lg' }), 'shadow-sm')}
+            >
               Open the design app
             </Link>
             <Link

@@ -17,6 +17,7 @@
  * and a fixed set of view names.
  */
 import { track } from './analytics';
+import { noteExport } from './support-prompt';
 
 let startedAt = 0;
 let installed = false;
@@ -32,8 +33,13 @@ export function markView(view: string): void {
   viewsUsed.add(view);
 }
 
+/**
+ * Every export path calls this right after its download has started, which also
+ * makes it the one place the post-export support panel hears about exports.
+ */
 export function markExport(): void {
   exported = true;
+  noteExport();
 }
 
 export function markSave(): void {

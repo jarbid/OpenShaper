@@ -73,7 +73,7 @@ import {
   type ExportFormat,
   toBoardMeta,
 } from './file-io';
-import { captureError, track } from './analytics';
+import { captureError, track, trackEditorReady } from './analytics';
 import { exportStageText, useNurbsExport } from './use-nurbs-export';
 import { engineQuickJob, stepUnitOf } from './engine-export-job';
 import { CLEAN_NO_EXPORT, type ExportJob, type NurbsEngine } from './workers/nurbs-protocol';
@@ -161,6 +161,7 @@ import {
 } from './use-section-engine';
 import { localizeLengths, refusalHint } from './nurbs-text';
 import { SUPPORT_URL } from './support';
+import { SupportPrompt } from './SupportPrompt';
 import { BOARD_TEMPLATES, NURBS_TEMPLATES } from './templates';
 import { clampSectionIndex } from './section-index';
 import { VIEW_KEYS } from './shortcuts';
@@ -866,6 +867,9 @@ function AppShell() {
   // nothing is added to the drag path. See session-metrics.ts for why this is
   // an aggregate rather than a per-action stream.
   useEffect(() => installSessionSummary(() => activeStore.getState().past.length), []);
+  // `editor_ready` closes the landing → editor funnel that `cta_clicked` opens; see
+  // trackEditorReady in analytics.ts. Once per page load, guarded there.
+  useEffect(() => trackEditorReady(), []);
   // `first_edit` leaves at the moment of the first edit rather than on pagehide, so it
   // survives the tab closing; see watchFirstEdit in session-metrics.ts.
   useEffect(
@@ -969,6 +973,14 @@ function AppShell() {
     saveSettings(s);
     setSettings(s);
   };
+  // The sidebar's comb size slider: stable for the memo'd Sidebar, saved as it moves.
+  const setCombScale = useCallback((combScale: number) => {
+    setSettings((prev) => {
+      const next = { ...prev, combScale };
+      saveSettings(next);
+      return next;
+    });
+  }, []);
   // Mirror the persisted "resize cross-sections to rocker/deck" preference into the store
   // (legacy JC-4-y): when off, a curve edit no longer reshapes the cross-sections.
   useEffect(() => {
@@ -1250,6 +1262,7 @@ function AppShell() {
     return {
       grid: overlayToggles.grid,
       curvatureComb: overlayToggles.comb,
+      combScale: settings.combScale,
       tunni: overlayToggles.tunni,
       verticalMarkers: verticalMarkers.length ? verticalMarkers : undefined,
       // Cross-pane "sliding location": the hovered board-x as a solid-inside / dashed
@@ -2565,6 +2578,8 @@ function AppShell() {
       onLoadTrace={openTracePicker}
       overlayToggles={overlayToggles}
       setOverlay={setOverlay}
+      combScale={settings.combScale}
+      setCombScale={setCombScale}
       ghost={!!ghost}
       ghostSpecs={ghostSpecs}
       sidebar={sidebar}
@@ -2969,6 +2984,7 @@ function AppShell() {
         </Toast>
       )}
       {toast && <Toast onClick={() => setToast(null)}>{toast}</Toast>}
+      <SupportPrompt />
 
       {pendingImport && (
         <ImportWarningsDialog
