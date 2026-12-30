@@ -392,7 +392,7 @@ Three things in this note were not safe by an argument. All were tried first, in
 - Edges run from "very soft" to "very sharp and steep" ([a reader](https://www.swellnet.com/comment/899748), excerpt).
 - Nobody gives a width or a spacing. Ours: 2.4 wide and 0.8 apart for four, 2 and 0.8 for six (O, from `feature-presets.md` 6).
 
-**The pick list (P).** Wedge, the steep wall on the rail's side (O: the sources say wedge, and only the tape points to a side), wall 0.2, 5 mm deep, starting at 0.35 of the length and fully deep from 0.2 back, off the tail at full depth; lines turned in so that the outermost leaves inside the tail's corners.
+**The pick list (P).** Wedge, the steep wall on the rail's side (O: the sources say wedge, and only the tape points to a side), wall 0.2, 5 mm deep, starting at 0.35 of the length and fully deep from 0.2 back, off the tail at full depth; lines turned in so that the outermost leaves inside the tail's corners. Where the centre fin has a box, the first line stays half its width and 3 mm out, so the box is never cut across; a usual set is laid anew when the tail, the fins or the size change.
 
 ## 14. What was weighed
 

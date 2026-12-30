@@ -75,8 +75,8 @@ function boardFrom(old: OldBoard, along: Along, more: readonly PanelName[]): Cur
   };
 }
 
-/** Places across the bottom at which its shape is compared. */
-const ACROSS = 20;
+/** Places across the bottom at which its shape is compared: closer than those its lines were found at, and not the same. */
+const ACROSS = 50;
 
 /**
  * The most the bottom's own shape is off, as far out as neither of the two has its rail, and how thick they are, over their

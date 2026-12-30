@@ -59,6 +59,7 @@ import { NOTCH_CHOICES, type NotchPresetId } from './notch-numbers';
 import { addRailPoint, moveRailPoint, removeRailPoint } from './rail-curve-edits';
 import {
   CHANNEL_CHOICES,
+  followBoard,
   moveChannelPoint,
   setChannelCount,
   setChannelFlat,
@@ -286,6 +287,11 @@ export function createCurvesStore(
       const next = keepNotch(change((editing ? origin : null) ?? board));
       if (next !== board) history.commit({ board: next, refusal: null, edited: next }, label);
     };
+    /** `change`, with a usual set of channels kept the usual one for the board that comes of it. */
+    const follow =
+      (change: (from: CurvesBoard) => CurvesBoard) =>
+      (from: CurvesBoard): CurvesBoard =>
+        followBoard(from, change(from), reader);
     /** An edit of the outline, the rail or the edges, for the side in hand. */
     const sided = (change: (from: CurvesBoard) => CurvesBoard, label: string): void => {
       let differ = false;
@@ -360,22 +366,39 @@ export function createCurvesStore(
           // the fins keep their shares along the board, and an edge that follows them goes too
           return next === b ? b : followFins(next);
         }, 'Length'),
-      resize: (by) => whole((b) => resizeBoard(b, by, reader), 'Resize'),
+      resize: (by) =>
+        edit(
+          follow((b) => bothSides(b, (side) => resizeBoard(side, by, reader), reader)),
+          'Resize',
+        ),
       setWidth: (width) => {
         const { board } = get();
         // two outlines are each made as much wider as the number that is shown
         const by = board.right?.outline && width / totalWidth(board, reader).width;
         const to = (b: CurvesBoard): number => (by ? boardWidth(b, reader) * by : width);
-        whole((b) => setWidth(b, to(b), reader), 'Width');
+        edit(
+          follow((b) => bothSides(b, (side) => setWidth(side, to(side), reader), reader)),
+          'Width',
+        );
       },
-      setEndWidth: (end, share) => sided((b) => setEndWidth(b, end, share, reader), WIDTHS[end]),
+      setEndWidth: (end, share) =>
+        sided(
+          follow((b) => setEndWidth(b, end, share, reader)),
+          WIDTHS[end],
+        ),
       chooseWidth: (end, id) => {
         const { label } = WIDTH_CHOICES[end].find((c) => c.id === id)!;
-        sided((b) => setEndWidth(b, end, END_WIDTH[id], reader), `${WIDTHS[end]}: ${label}`);
+        sided(
+          follow((b) => setEndWidth(b, end, END_WIDTH[id], reader)),
+          `${WIDTHS[end]}: ${label}`,
+        );
       },
       chooseTail: (id) => {
         const { label } = TAIL_CHOICES.find((c) => c.id === id)!;
-        sided((b) => setTail(b, id, reader), `Tail: ${label}`);
+        sided(
+          follow((b) => setTail(b, id, reader)),
+          `Tail: ${label}`,
+        );
       },
       chooseWings: (id) => {
         const { label } = WING_CHOICES.find((c) => c.id === id)!;
@@ -433,14 +456,41 @@ export function createCurvesStore(
       roundEnd: (i, end, on) => edit((b) => roundEnd(b, i, end, on), 'Hard line length'),
       chooseFins: (id) => {
         const { label } = FIN_CHOICES.find((c) => c.id === id)!;
-        edit((b) => setFins(b, id), `Fins: ${label}`);
+        edit(
+          follow((b) => setFins(b, id)),
+          `Fins: ${label}`,
+        );
       },
-      chooseFinSystem: (system) => edit((b) => setFinSystem(b, system), 'Fin system'),
-      setFin: (i, name, value) => edit((b) => setFinNumber(b, i, name, value, reader), 'Fin'),
-      setFinBlade: (i, to) => edit((b) => setFinBlade(b, i, to, reader), 'Fin blade'),
-      moveFin: (i, x, inset) => edit((b) => moveFin(b, i, x, inset, reader), 'Move fin'),
-      splitFin: (i) => edit((b) => splitFin(b, i), 'Fins: one on each side'),
-      joinFin: (i, keep) => edit((b) => joinFin(b, i, keep), `Fins: a pair, as on the ${keep}`),
+      chooseFinSystem: (system) =>
+        edit(
+          follow((b) => setFinSystem(b, system)),
+          'Fin system',
+        ),
+      setFin: (i, name, value) =>
+        edit(
+          follow((b) => setFinNumber(b, i, name, value, reader)),
+          'Fin',
+        ),
+      setFinBlade: (i, to) =>
+        edit(
+          follow((b) => setFinBlade(b, i, to, reader)),
+          'Fin blade',
+        ),
+      moveFin: (i, x, inset) =>
+        edit(
+          follow((b) => moveFin(b, i, x, inset, reader)),
+          'Move fin',
+        ),
+      splitFin: (i) =>
+        edit(
+          follow((b) => splitFin(b, i)),
+          'Fins: one on each side',
+        ),
+      joinFin: (i, keep) =>
+        edit(
+          follow((b) => joinFin(b, i, keep)),
+          `Fins: a pair, as on the ${keep}`,
+        ),
       copyRail: (at) => {
         const { name, board } = get();
         const from = reader.sideOf(board, get().side === 'right' ? 'right' : 'left');

@@ -93,9 +93,12 @@ export const SectionView = memo(function SectionView({
   const draw = useCallback<CurveCanvasProps['draw']>(
     (ctx, vp, width, height) => {
       if (cut)
-        drawCut(ctx, { cut, part, points, vp, width, height, chosen, units, editable, ghost });
+        drawCut(ctx, {
+          ...{ cut, part, points, vp, width, height },
+          ...{ chosen, units, editable, ghost, contour },
+        });
     },
-    [cut, part, points, chosen, units, editable, ghost],
+    [cut, part, points, chosen, units, editable, ghost, contour],
   );
   const pane = useRef<HTMLDivElement>(null);
   const { width, height } = useElementSize(pane, { width: 600, height: 200 });

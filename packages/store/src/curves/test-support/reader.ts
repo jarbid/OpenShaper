@@ -4,6 +4,7 @@ import { alongBoard, rangeOf, readerOf } from '@openshaper/board2/core/curve';
 import { liftOf } from '@openshaper/board2/core/heights';
 import { CURVES_LIMITS } from '@openshaper/board2/clean/budget';
 import { channelsOf, outAt } from '@openshaper/board2/core/channels';
+import { planFins } from '@openshaper/board2/core/fin-plan';
 import { lineWidthOf } from '@openshaper/board2/core/line-width';
 import { planOf } from '@openshaper/board2/core/outline';
 import { readOutline } from '@openshaper/board2/core/outline-reader';
@@ -25,6 +26,7 @@ export const reader: CurveReader = {
   sideOf,
   outAt,
   channelLimits: CURVES_LIMITS.channels,
+  planFins,
   channels: (set, outline, length) =>
     channelsOf({ contours: [set], length }, lineWidthOf(planOf(outline, length).rails))!,
   width: (outline, length) => {

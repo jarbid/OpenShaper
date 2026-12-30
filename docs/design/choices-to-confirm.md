@@ -36,6 +36,15 @@ Small choices in the new editor that nobody decided yet: the ones below were mad
 - A half moon is a round scoop 3% of the length deep, a crescent one of 2.2%. "Your own cut" starts as a straight cut 2% deep with a round bottom of 2 cm, and one point on each side to pull. No source gives numbers for these either.
 - Pulled by hand, the tips of a cut stay at the end of the board. The length changes only where you type it or resize.
 
+## Channels
+
+- The list has none, four, six and eight: 5 mm deep, wedges with the steep side toward the rail. Four are 24 mm wide, six and eight 20 mm, with 8 mm of flat between them. No source gives a width or a spacing, so these are ours.
+- They start at 35% of the length from the tail and are at full depth from 20% back.
+- They run out through the tail on every tail, round tails and pins too, and turn in so that the outermost leaves inside a tail's corners. "Fades out" is one click away.
+- The first edge stays 3 mm off the box of a centre fin, or 4 mm off the stringer where there is none.
+- A set from the list is laid anew when the tail, the fins or the size is changed. One that was changed by hand stays as it is, and the board warns where a box lies across an edge.
+- They cannot be put on a board with two different sides yet, and the screen says so.
+
 ## Two different sides
 
 - The width of the board is left plus right, and the widest place is where that sum is greatest.
@@ -96,5 +105,7 @@ Small choices in the new editor that nobody decided yet: the ones below were mad
 
 - A tail that was cut into the board with a cut layer in Shape3D, and the swallow of a BoardCAD board, keep a square cut. The usual rolled edge is one click away.
 - A deck that is higher off the stringer than three lines can follow gets a fourth. It is called "Near the middle".
+- A bottom that three lines miss by more than 0.5 mm gets a fourth too, kept only where the bottom comes nearer with it. The rail may move up to 0.3 mm more for it.
+- A board that is further off than the limits opens all the same, and its report says where.
 - Hollows and channels that were cut out of a board with a cut layer are left out, and the report names them.
 - A dome taken from an old board follows the rule above, so some old boards need a few more points than they would otherwise. They stay within the limits that were agreed.

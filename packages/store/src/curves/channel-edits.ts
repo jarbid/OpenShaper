@@ -53,6 +53,16 @@ const widthOf = (board: CurvesBoard, set: ChannelSet, r: Pick<CurveReader, 'widt
 const roomOf = (each: number, land: number): number => each + (each - 1) * land;
 
 type Limits = CurveReader['channelLimits'];
+/** What a usual set is made from, beside the board. */
+type Usual = Pick<CurveReader, 'width' | 'outline' | 'channelLimits' | 'planFins'>;
+
+/** How far out a usual set begins to clear the boxes of the centre fin, cm: nothing where there is none. */
+function offBoxes({ fins, length }: CurvesBoard, r: Usual): number {
+  if (!fins) return 0;
+  // the centre fin stands on the stringer, whatever the outline
+  const boxes = r.planFins(fins, length, () => 0).flatMap((f) => (f.side === 0 ? f.boxes : []));
+  return Math.max(0, ...boxes.map((b) => b.width / 2 + USUAL_CHANNELS.box));
+}
 
 /** How far apart the two lines are at least, cm: every channel and flat wide enough between them. */
 function leastSpan(each: number, land: number, LEAST: Limits): number {
@@ -60,24 +70,28 @@ function leastSpan(each: number, land: number, LEAST: Limits): number {
   return roomOf(each, land) * Math.max(LEAST.wide, flat);
 }
 
-/** The usual set of so many, its lines turned in to leave inside the tail's corners. */
-function usualSet(
-  board: CurvesBoard,
-  id: Exclude<ChannelPresetId, 'none'>,
-  r: Pick<CurveReader, 'width' | 'outline' | 'channelLimits'>,
-): ChannelSet {
+/**
+ * The usual set of so many, its lines turned in to leave inside the tail's corners, and all of them far enough out to
+ * leave the box of a centre fin whole.
+ */
+function usualSet(board: CurvesBoard, id: Exclude<ChannelPresetId, 'none'>, r: Usual): ChannelSet {
   const { each, wide } = CHANNEL_SETS[id];
-  const { flat, inner, depth, places, profile, wall, inside, cornersAt, narrow } = USUAL_CHANNELS;
+  const { flat, depth, places, profile, wall, inside, cornersAt, narrow } = USUAL_CHANNELS;
   const { length, outline } = board;
+  const off = offBoxes(board, r);
+  const inner = Math.max(USUAL_CHANNELS.inner, off);
   const outer = inner + each * wide + (each - 1) * flat;
   const corners = r.outline(outline, length).outAt(cornersAt / length);
-  const turn = hold((corners - inside) / outer, { min: narrow / wide, max: 1 });
+  // off a box, the first line stays where it is all the way and the rest turns in toward it
+  const span = outer - off;
+  const turn = hold((corners - inside - off) / span, { min: narrow / wide, max: 1 });
   const W = r.width(outline, length)(places[3] * length);
+  const first = off > 0 ? inner : Math.max(r.channelLimits.stringer, turn * inner);
   return {
     kind: 'channels',
     each,
     front: [inner / W, outer / W],
-    back: [Math.max(r.channelLimits.stringer, turn * inner) / W, (turn * outer) / W],
+    back: [first / W, (off + turn * span) / W],
     land: flat / wide,
     profile,
     wall,
@@ -96,10 +110,7 @@ export interface ChannelRead {
 /** A tenth of a millimetre of depth, and a thousandth of the length or the width. */
 const SAME = { depth: 0.01, share: 0.001 } as const;
 
-export function readChannels(
-  board: CurvesBoard,
-  r: Pick<CurveReader, 'width' | 'outline' | 'channelLimits'>,
-): ChannelRead {
+export function readChannels(board: CurvesBoard, r: Usual): ChannelRead {
   const found = channelsIn(board);
   if (!found) return { id: 'none', usual: true };
   const choice = (['four', 'six', 'eight'] as const).find(
@@ -110,11 +121,7 @@ export function readChannels(
 }
 
 /** The board with a usual set in the place of each it has, which keeps its side, or with none. */
-export function setChannels(
-  board: CurvesBoard,
-  id: ChannelPresetId,
-  r: Pick<CurveReader, 'width' | 'outline' | 'channelLimits'>,
-): CurvesBoard {
+export function setChannels(board: CurvesBoard, id: ChannelPresetId, r: Usual): CurvesBoard {
   const all = contoursIn(board);
   if (id === 'none') {
     if (!all.some(isSet)) return board;
@@ -131,6 +138,15 @@ export function setChannels(
     return sameContour(c, next, { depth: 0, share: 0 }) ? c : next;
   });
   return contours.every((c, k) => c === all[k]) ? board : { ...board, contours };
+}
+
+/**
+ * `next`, which is `was` with another tail, other fins or another size, with a usual set laid anew as that board has it.
+ * A set that was changed by hand stays as it is.
+ */
+export function followBoard(was: CurvesBoard, next: CurvesBoard, r: Usual): CurvesBoard {
+  const { id, usual } = readChannels(was, r);
+  return next === was || !usual || !id || id === 'none' ? next : setChannels(next, id, r);
 }
 
 /** The board with the set that is contour `i` as `make` gives it. */
