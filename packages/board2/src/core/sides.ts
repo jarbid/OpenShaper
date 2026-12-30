@@ -4,7 +4,7 @@
  * `s` runs from the nose to the tail and `y` points outward, whichever side it is. On the stringer the two are one.
  */
 import { CURVES } from '../clean/budget';
-import { ease } from './curve';
+import { ease, mix } from './curve';
 import type { HeightAt } from './heights';
 import { isCut } from './notch';
 import type { SectionAt } from './ring';
@@ -61,8 +61,6 @@ export const goesOver = (length: number): readonly [nose: number, tail: number] 
   const share = CURVES.sides.over / length;
   return [share, 1 - share];
 };
-
-export const mix = (a: number, b: number, t: number): number => (1 - t) * a + t * b;
 
 /**
  * How much the other side's rail has to say at the share `s` of an outline `length` cm long, of 1 in all, and the share of

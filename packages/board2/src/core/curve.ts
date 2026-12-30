@@ -155,6 +155,9 @@ export const ease = (t: number): number =>
   t <= 0 ? 0 : t >= 1 ? 1 : t * t * t * (10 - 15 * t + 6 * t * t);
 export const easeSlope = (t: number): number => (t <= 0 || t >= 1 ? 0 : 30 * (t * (1 - t)) ** 2);
 
+/** Between two numbers: the one at t = 0, the other at 1. */
+export const mix = (a: number, b: number, t: number): number => (1 - t) * a + t * b;
+
 /** The distinct knots of a basis: where its pieces meet. */
 export const breaksOf = (b: ClampedBasis): number[] => [...new Set(b.knots)];
 

@@ -505,11 +505,3 @@ export function ringsWithEdges(
   }
   return bands.map((band, i) => ({ band, knots: knots[i]!, miss: miss && miss[i]! }));
 }
-
-/** The same on the one ring of a board with equal sides. */
-export const ringWithEdges = (
-  smooth: NurbsSurface,
-  edges: EdgeRuns,
-  shape: Omit<EdgeHalf, 'smooth' | 'edges'>,
-  held?: Readonly<Record<PanelName, EdgeKnots>>,
-): EdgedRing => ringsWithEdges([{ ...shape, smooth, edges }], held && [held])[0]!;
