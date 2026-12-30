@@ -678,10 +678,14 @@ export function Board3DView({
           right: GIZMO_MARGIN - FLIP_BUTTON_SIZE / 2,
           bottom: GIZMO_MARGIN + FLIP_BUTTON_SIZE,
           zIndex: 1,
+          // Same footprint as the old icon-only button, so it still clears the
+          // 44px touch floor and sits where people learned to find it.
           width: FLIP_BUTTON_SIZE,
+          height: FLIP_BUTTON_SIZE,
           display: 'flex',
           flexDirection: 'column',
           alignItems: 'center',
+          justifyContent: 'center',
           gap: 3,
           border: 0,
           padding: 0,
