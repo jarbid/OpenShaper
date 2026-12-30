@@ -109,4 +109,6 @@ Small choices in the new editor that nobody decided yet: the ones below were mad
 - A board that is further off than the limits opens all the same, and its report says where.
 - Hollows and channels that were cut out of a board with a cut layer are left out, and the report names them.
 - Channels of a board from today's editor become straight, from where they started to where they ended, with a round bottom. Between the two they lie beside the old ones, which followed the outline, and the report says by how much.
+- An old board with two different sides keeps its right side's own outline, rails and hard edges. Both sides share one deck and one bottom, half way between the two old ones, so neither side is off by more than the other. With one side 6% wider than the other that costs up to 3 mm, and the report says so.
+- Channels on such a board are left out, because the engine does not build them there yet. Where no board can be made with the right side, it opens with its left side on both, and the report says so.
 - A dome taken from an old board follows the rule above, so some old boards need a few more points than they would otherwise. They stay within the limits that were agreed.
