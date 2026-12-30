@@ -17,7 +17,7 @@ its yardstick. Frame as everywhere: cm, **tail at x = 0**, nose toward +x.
 - **Conversion.** With the deck and bottom fitted as smooth height fields and the rails
   taken per station, **94.9%** of stations assemble to within 0.5 mm of the original, median
   0.15 mm. Twelve of fourteen boards have every station within 1 mm (worst 0.62 mm). Two do
-  not: the 5.10 MLC (three stations, 1.72 mm) and the synthetic asymmetric board (eighteen
+  not: Board A (three stations, 1.72 mm) and the synthetic asymmetric board (eighteen
   stations, 2.35 mm). Every one of those misses is in the fitted bottom panel.
 
 Two decisions taken after these numbers change what the misses mean; see
@@ -50,19 +50,19 @@ only, and with an edge allowed. An edge is only kept where it beats the tangent 
 | Forward, tangent only                | 2                            | 0.32 mm     | 0.05 mm     | 100% of the rest |
 | **Forward, edge allowed**            | **0**                        | **0.26 mm** | **0.05 mm** | **100%**         |
 
-An edge was kept on 45 bottom halves and 9 deck halves, the deck ones all on the Diamond
-Twin. Worst station per board with an edge allowed, in mm: MLC 0.26, 5.8 Trusther 0.12,
-Master Trusther 0.12, Diamond Twin 0.24, Go fish 0.18, gremilin56 0.10, hyptocrypto 0.17,
-long classico 0.11, shortboard 0.09, funboard 0.15, longboard 0.13, swallow 0.16, fish 0.11,
+An edge was kept on 45 bottom halves and 9 deck halves, the deck ones all on the Board D
+. Worst station per board with an edge allowed, in mm: Board A 0.26, Board B 0.12,
+Board C 0.12, Board D 0.24, Board E 0.18, Board F 0.10, Board G 0.17,
+Board H 0.11, shortboard 0.09, funboard 0.15, longboard 0.13, swallow 0.16, fish 0.11,
 asymmetric 0.10.
 
 ### What the 23 missing stations were
 
-| Board        | Stations             | What they are                                                                                                                                                     | Now                    |
-| ------------ | -------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------- |
-| 5.8 Trusther | 18, x/L 0.11 to 0.32 | **Tucked-under edges.** At x/L 0.21 the bottom runs flat to a corner 2.5 mm inside the outline, and the rail leaves it at 33 degrees and climbs 11 mm to the apex | 0.12 mm worst          |
-| Go fish      | 3, x/L 0.10 to 0.14  | Ordinary tucks. A tangent blend exists once the panel's direction is read properly                                                                                | 0.18 mm                |
-| 5.10 MLC     | 2, x/L 0.05 to 0.07  | Hard edge at the apex: no tuck at all                                                                                                                             | Exact, by construction |
+| Board   | Stations             | What they are                                                                                                                                                     | Now                    |
+| ------- | -------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------- |
+| Board B | 18, x/L 0.11 to 0.32 | **Tucked-under edges.** At x/L 0.21 the bottom runs flat to a corner 2.5 mm inside the outline, and the rail leaves it at 33 degrees and climbs 11 mm to the apex | 0.12 mm worst          |
+| Board E | 3, x/L 0.10 to 0.14  | Ordinary tucks. A tangent blend exists once the panel's direction is read properly                                                                                | 0.18 mm                |
+| Board A | 2, x/L 0.05 to 0.07  | Hard edge at the apex: no tuck at all                                                                                                                             | Exact, by construction |
 
 The rail-law study called these "outside the model". They were outside its _measurement_.
 At a crease the sampled section doubles back on itself by about 0.1 mm, and a tangent read
@@ -71,7 +71,7 @@ about its own method and wrong about the rail.
 
 ### Two things I got wrong on the way
 
-- **I predicted the Trusther's hard edge sat at the apex**, with nothing to fit. It sits
+- **I predicted Board B's hard edge sat at the apex**, with nothing to fit. It sits
   2.5 mm inboard with an 11 mm rail above it. I only saw it by printing the section.
 - **My first forward fit made the same mistake as the study**: it read the panel's direction
   from the same kink and offered only a straight bevel, which missed by 2.45 mm. The fix is
@@ -110,7 +110,7 @@ deck's is a choice.
 The rail-law study's `nearest` scans every eighth segment and then refines. It is pinned
 against the exact scan only for curves sampled evenly by arc length. An assembled section is
 coarse on the panel and fine on the rail, and on it the fast scan over-reads by up to ten
-times: on the Trusther it reported 1.19 mm where the exact scan gives 0.13 mm. It can only
+times: on Board B it reported 1.19 mm where the exact scan gives 0.13 mm. It can only
 over-read, so the rail-law study's numbers, and stage 1's, stand as upper bounds. Stage 2
 uses the exact scan (`exactDeviation` in `panel.ts`).
 
@@ -121,9 +121,9 @@ Boards with any station over 0.5 mm, bottom widest and deck narrowest, 16 x 8:
 | Board                  | Stations over | Worst   |
 | ---------------------- | ------------- | ------- |
 | asymmetric (synthetic) | 18            | 2.35 mm |
-| 6.11 Diamond Twin      | 5             | 0.53 mm |
-| 5.10 MLC               | 3             | 1.72 mm |
-| hyptocrypto            | 2             | 0.62 mm |
+| Board D                | 5             | 0.53 mm |
+| Board A                | 3             | 1.72 mm |
+| Board G                | 2             | 0.62 mm |
 | funboard               | 1             | 0.51 mm |
 
 All of it is the fitted bottom panel. On the asymmetric board the miss sits 4.6 cm inside

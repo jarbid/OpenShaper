@@ -201,22 +201,22 @@ The mesh is cut with 28 and 20 rows across the blends.
 
 **The gate.**
 
-| Board                               | Tail     | Stored stations | Keys placed | Worst gap (mm) | Median gap (mm) | Stations measured | Volume difference (%) | Open edges |
-| ----------------------------------- | -------- | --------------- | ----------- | -------------- | --------------- | ----------------- | --------------------- | ---------- |
-| 5.10 × 19.8 × 2.6 MLC               | standard | 5               | 8           | 0.54           | 0.15            | 41                | 0                     | 0          |
-| 5.8 × 20 × 2.6 Trusther White Tiger | standard | 3               | 4           | 0.57           | 0.33            | 39                | 0.03                  | 0          |
-| 6.0 × 22 × 2.75 Master Trusther 3   | standard | 5               | 5           | 0.48           | 0.22            | 41                | 0.01                  | 0          |
-| 6.11 × 21.3 × 2.8 Diamond Twin      | standard | 3               | 4           | 0.61           | 0.46            | 38                | 0.03                  | 0          |
-| Go fish                             | standard | 6               | 10          | 0.57           | 0.19            | 40                | -0.02                 | 0          |
-| gremilin56                          | standard | 4               | 5           | 0.57           | 0.24            | 39                | 0                     | 0          |
-| hyptocrypto                         | standard | 3               | 7           | 0.52           | 0.14            | 41                | 0                     | 0          |
-| long classico 9'6"                  | standard | 5               | 9           | 0.53           | 0.16            | 39                | 0.03                  | 0          |
-| shortboard                          | standard | 4               | 4           | 0.64           | 0.25            | 40                | 0.02                  | 0          |
-| funboard                            | standard | 5               | 6           | 0.70           | 0.11            | 39                | 0.04                  | 0          |
-| longboard                           | standard | 5               | 5           | 0.65           | 0.21            | 39                | 0.04                  | 0          |
-| swallow                             | notched  | 7               | 7           | 0.18           | 0.16            | 33                | 0.27                  | 0          |
-| fish                                | notched  | 7               | 7           | 0.20           | 0.17            | 35                | 0.17                  | 0          |
-| asymmetric                          | standard | 5               | 5           | 0.28           | 0.17            | 41                | -0.02                 | 0          |
+| Board      | Tail     | Stored stations | Keys placed | Worst gap (mm) | Median gap (mm) | Stations measured | Volume difference (%) | Open edges |
+| ---------- | -------- | --------------- | ----------- | -------------- | --------------- | ----------------- | --------------------- | ---------- |
+| Board A    | standard | 5               | 8           | 0.54           | 0.15            | 41                | 0                     | 0          |
+| Board B    | standard | 3               | 4           | 0.57           | 0.33            | 39                | 0.03                  | 0          |
+| Board C    | standard | 5               | 5           | 0.48           | 0.22            | 41                | 0.01                  | 0          |
+| Board D    | standard | 3               | 4           | 0.61           | 0.46            | 38                | 0.03                  | 0          |
+| Board E    | standard | 6               | 10          | 0.57           | 0.19            | 40                | -0.02                 | 0          |
+| Board F    | standard | 4               | 5           | 0.57           | 0.24            | 39                | 0                     | 0          |
+| Board G    | standard | 3               | 7           | 0.52           | 0.14            | 41                | 0                     | 0          |
+| Board H    | standard | 5               | 9           | 0.53           | 0.16            | 39                | 0.03                  | 0          |
+| shortboard | standard | 4               | 4           | 0.64           | 0.25            | 40                | 0.02                  | 0          |
+| funboard   | standard | 5               | 6           | 0.70           | 0.11            | 39                | 0.04                  | 0          |
+| longboard  | standard | 5               | 5           | 0.65           | 0.21            | 39                | 0.04                  | 0          |
+| swallow    | notched  | 7               | 7           | 0.18           | 0.16            | 33                | 0.27                  | 0          |
+| fish       | notched  | 7               | 7           | 0.20           | 0.17            | 35                | 0.17                  | 0          |
+| asymmetric | standard | 5               | 5           | 0.28           | 0.17            | 41                | -0.02                 | 0          |
 
 The 545 stations measured have a worst gap of 0.70 mm and a median of 0.18 mm; 91.7% are
 within 0.5 mm and 100% within 1 mm. The gate has three conditions: every board closed, 1 mm
