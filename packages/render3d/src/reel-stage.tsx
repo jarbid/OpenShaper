@@ -9,7 +9,7 @@
  * rig averages about 25% darker on the deck). Lights stay fixed in the world, so the reflections
  * slide over the hull as it turns, exactly as they would for a board on a rack.
  */
-import { createRoot, extend } from '@react-three/fiber';
+import { createRoot, extend, unmountComponentAtNode } from '@react-three/fiber';
 import type { ReactNode } from 'react';
 import * as THREE from 'three';
 import { ACESFilmicToneMapping, Vector3 } from 'three';
@@ -125,16 +125,12 @@ export async function createReelStage(options: ReelStageOptions): Promise<ReelRe
     </>,
   );
   const state = () => store.getState();
-  const teardown = async () => {
-    // React tears the scene down on a later task (drei's Environment disposes its cube
-    // target there), so the GL context must outlive that: dispose it only afterwards.
-    root.unmount();
-    const { gl } = state();
-    await new Promise<void>((r) => setTimeout(r, 50));
-    gl.dispose();
-    // Previews make a context each time; browsers cap how many may be live.
-    gl.forceContextLoss();
-  };
+  // The scene uses the renderer until its last clean-up (drei's Environment lets go of its cube
+  // target there), so R3F releases the renderer and its GL context after that, and says when: a
+  // browser caps how many contexts may be live, and each preview makes one.
+  let gone: Promise<void> | undefined;
+  const teardown = () =>
+    (gone ??= new Promise((resolve) => unmountComponentAtNode(canvas, () => resolve())));
 
   let timer: ReturnType<typeof setTimeout> | undefined;
   try {
