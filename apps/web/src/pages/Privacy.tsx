@@ -3,7 +3,7 @@ import { Button } from '@openshaper/ui';
 import { ArticleHero, Container, CtaBand } from '../components/content';
 import { JsonLd } from '../seo/JsonLd';
 import { Seo } from '../seo/Seo';
-import { absUrl } from '../seo/site';
+import { CONTACT_EMAIL, CONTACT_MAILTO, absUrl } from '../seo/site';
 import { getConsent, setConsent, subscribeConsent } from '../consent';
 import { downgradeFromFullTracking, upgradeToFullTracking } from '../analytics';
 
@@ -112,6 +112,15 @@ export default function Privacy() {
             short in-app survey, like what you&apos;re building or what&apos;s missing. There are no
             accounts, so an in-app survey is the only way to ask. Answers are yours to give: every
             survey can be dismissed, and dismissing one doesn&apos;t bring it back.
+          </p>
+          <p>
+            A survey may end with an optional question asking for your email, in case you&apos;d
+            like to try new features early or have a quick chat. Leave it blank and nothing in your
+            answers identifies you. If you fill it in, it is kept with your survey answers in our
+            analytics provider and used only to get back to you about OpenShaper. It is never added
+            to a mailing list or shared. The same survey is sometimes posted as a link, for example
+            on surfing forums, and answers given there are kept the same way. To have an email you
+            left removed, write to <a href={CONTACT_MAILTO}>{CONTACT_EMAIL}</a>.
           </p>
 
           <h2>Rejecting is a real choice</h2>
