@@ -226,6 +226,12 @@ export function addWing(board: CurvesBoard, r: CurveReader): CurvesBoard {
   return setWings(board, [...wings, { at, depth: last.depth, radius: last.radius }], r) ?? board;
 }
 
+/** The board without its foremost pair. The board itself where it has none. */
+export function removeWing(board: CurvesBoard, r: CurveReader): CurvesBoard {
+  const wings = readWings(board);
+  return wings.length ? (setWings(board, wings.slice(0, -1), r) ?? board) : board;
+}
+
 const held = (v: number, { min, max }: { min: number; max: number }): number =>
   Math.min(max, Math.max(min, v));
 
