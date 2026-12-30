@@ -108,4 +108,5 @@ Small choices in the new editor that nobody decided yet: the ones below were mad
 - A bottom that three lines miss by more than 0.5 mm gets a fourth too, kept only where the bottom comes nearer with it. The rail may move up to 0.3 mm more for it.
 - A board that is further off than the limits opens all the same, and its report says where.
 - Hollows and channels that were cut out of a board with a cut layer are left out, and the report names them.
+- Channels of a board from today's editor become straight, from where they started to where they ended, with a round bottom. Between the two they lie beside the old ones, which followed the outline, and the report says by how much.
 - A dome taken from an old board follows the rule above, so some old boards need a few more points than they would otherwise. They stay within the limits that were agreed.
