@@ -77,9 +77,12 @@ const railOut = (board: CurvesBoard, x: number, side: 1 | -1): number =>
 export const onSide = (point: BoardPoint | null): SidePoint | null =>
   point?.curve === 'rocker' || point?.curve === 'deck' ? point : null;
 
-/** A point is known by its number, so it is the same one only while its curve has as many. */
+/** A point is known by its number, so it is the same one only while its curve, or its part on a cut, has as many. */
 export function countOf(board: CurvesBoard, point: BoardPoint): number {
-  if (point.curve === 'cut') return 1;
+  if (point.curve === 'cut')
+    return point.of.part === 'rail'
+      ? 1
+      : board[point.of.part === 'deck' ? 'deckLines' : 'bottomLines'].length;
   if (point.curve === 'notch') return board.notch ? 1 : 0;
   if (point.curve === 'railNumber') return board.rail[point.name].length;
   if (point.curve === 'fin') return finsOf(board).length;
@@ -158,14 +161,19 @@ export function nudgePoint(
   big: boolean,
 ): void {
   const by = nudgeStep(units, big);
+  const half = halfOf(s.board, s.side);
   if (point.curve !== 'railNumber') {
-    const { x, y } = placeOf(point.curve === 'outline' ? halfOf(s.board, s.side) : s.board, point);
-    // the right side is drawn under the stringer: up is in towards it
-    const way = point.curve === 'outline' && s.side === 'right' ? -1 : 1;
-    movePoint(s, point, x + along * by, y + way * up * by);
+    const { x, y } = placeOf(half, point);
+    // the right side is drawn mirrored: under the stringer from above, right of it in a cut
+    const right = s.side === 'right';
+    const [wayX, wayY] = [
+      right && point.curve === 'cut' ? -1 : 1,
+      right && point.curve !== 'cut' ? -1 : 1,
+    ];
+    movePoint(s, point, x + wayX * along * by, y + wayY * up * by);
     return;
   }
-  const [at, value] = s.board.rail[point.name][point.i]!;
+  const [at, value] = half.rail[point.name][point.i]!;
   const step = isWidth(point.name) ? by : shareStep(1, big);
   s.moveRailPoint(point.name, point.i, [at + (along * by) / s.board.length, value + up * step]);
 }

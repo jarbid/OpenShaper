@@ -37,7 +37,7 @@ describe('the tester’s report', () => {
         `The board: ${facts.link}`,
       ]),
     );
-    expect(lines.filter((l) => /^\d+\. \[/.test(l))).toHaveLength(10);
+    expect(lines.filter((l) => /^\d+\. \[/.test(l))).toHaveLength(11);
     expect(reportText(answers, { ...facts, link: null })).not.toContain('The board:');
   });
 

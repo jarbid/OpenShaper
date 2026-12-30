@@ -6,7 +6,7 @@
  * bottom it shows the contours, with a handle at either end of the chosen one, and for the rails the more hard lines too.
  * With channels chosen it draws the tail half of the board, larger, and their two lines have a handle at both ends each.
  */
-import type { CurvesBoard } from '@openshaper/board2/core';
+import type { CurvesBoard, Side } from '@openshaper/board2/core';
 import {
   channelPoints,
   contourName,
@@ -25,7 +25,8 @@ import { fmtLen, type LengthUnit } from '../lengths';
 import { NUDGE } from '../shortcut-keys';
 import { ContourBands, railLine } from './ContourBands';
 import { EdgeLines, insetOf } from './edge-lines';
-import { outlineOf, READER } from './engine';
+import { differs, outlineOf, READER } from './engine';
+import { halfOf, shownSide } from './half';
 import { nudgeStep, useEditGroup } from './panel-parts';
 import { INK } from './paper';
 import { holdCut, slideCut, type CutPart } from './section-view';
@@ -63,13 +64,16 @@ interface Pull {
 }
 
 /** The two ends of the chosen one of the more hard lines. */
-function linePulls(board: CurvesBoard, i: number): readonly Pull[] {
+function linePulls(board: CurvesBoard, i: number, hand: Side): readonly Pull[] {
   const line = moreEdges(board)[i];
   if (!line) return [];
-  const inset = insetOf(board, line.seam);
+  // a line of one side is pulled there, one of both on the side in hand
+  const on = line.side ?? (differs(board) ? hand : 'left');
+  const side = on === 'right' ? -1 : 1;
+  const of = halfOf(board, on);
+  const inset = insetOf(of, line.seam);
   const [start, full, fade, end] = line.places;
-  const read = outlineOf(board);
-  const side = line.side === 'right' ? -1 : 1;
+  const read = outlineOf(of);
   const out = (at: number): number => side * Math.max(0, read.outAt(at) - inset(at));
   const from = full === 0 ? inset(0) / board.length : start;
   const name = line.seam === 'deck' ? 'the line on the deck' : 'the line under the rail';
@@ -244,9 +248,14 @@ export const CutPlan = memo(function CutPlan({
     readonly offOut: number;
   } | null>(null);
   const clip = useId();
-  const { outline, length } = board;
-  const read = outlineOf(board);
-  const half = read.widest[1];
+  const side = useStore(store, (s) => s.side);
+  // each side's own board, the left one first, and the one in hand
+  const halves = useMemo(() => [halfOf(board, 'left'), halfOf(board, 'right')] as const, [board]);
+  const hand = halves[side === 'right' ? 1 : 0];
+  const split = halves[0] !== halves[1];
+  const { length } = board;
+  const read = outlineOf(hand);
+  const half = Math.max(...halves.map((h) => outlineOf(h).widest[1]));
   // what is shown stays as it is while something is pulled: a drawing that changed its size would move under the hand
   const editing = useStore(store, (s) => s.editing);
   const shown = useRef(1);
@@ -258,21 +267,27 @@ export const CutPlan = memo(function CutPlan({
     scale,
     at: (x, y) => [width / 2 - y * scale, height / 2 + (span / 2 - x) * scale],
   };
+  const outlines = [halves[0].outline, halves[1].outline] as const;
   const sides = useMemo(
-    () => [sidePath(board, paper, 1), sidePath(board, paper, -1)],
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- the paths follow the outline and its size alone
-    [outline, length, height, scale, span],
+    () => [sidePath(halves[0], paper, 1), sidePath(halves[1], paper, -1)],
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the paths follow the outlines and their size alone
+    [...outlines, length, height, scale, span],
   );
-  const rail = useMemo(
-    () => (part === 'deck' ? [] : railLine(board, EVERY / scale)),
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- so does the rail
-    [part, outline, length, scale],
+  const rails = useMemo(
+    () => {
+      const of = (h: CurvesBoard) => (part === 'deck' ? [] : railLine(h, EVERY / scale));
+      return [of(halves[0]), of(halves[1])] as const;
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- so do the rails
+    [part, ...outlines, length, scale],
   );
-  const edgePulls = pullsOf(board, part, contour);
-  const pulls = part === 'rail' ? [...edgePulls, ...linePulls(board, chosenLine)] : edgePulls;
+  const edgePulls = pullsOf(part === 'rail' ? hand : board, part, contour);
+  const pulls =
+    part === 'rail' ? [...edgePulls, ...linePulls(board, chosenLine, shownSide(side))] : edgePulls;
   const [middle, line] = paper.at(at * length, 0);
   /** Where a handle is: on the left rail, or on its own line. */
-  const handle = (p: Pull) => paper.at(p.at * length, p.out ?? read.outAt(p.at));
+  const handle = (p: Pull) =>
+    paper.at(p.at * length, p.out ?? (hand === halves[1] && split ? -1 : 1) * read.outAt(p.at));
 
   const put = (what: Pull['id'] | null, to: number, out = 0): void => {
     if (what === null) onCut(slideCut(board, part, to));
@@ -385,20 +400,31 @@ export const CutPlan = memo(function CutPlan({
               <path d={silhouette(sides)} />
             </clipPath>
             <g clipPath={`url(#${clip})`}>
-              <ContourBands board={board} rail={rail} paper={paper} chosen={contour} id={clip} />
+              <ContourBands
+                board={board}
+                halves={halves}
+                rails={rails}
+                paper={paper}
+                chosen={contour}
+                id={clip}
+              />
             </g>
           </>
         )}
         <g className="text-muted-foreground" stroke="currentColor">
           {path(sides.join(''), 1.5)}
         </g>
-        {part === 'rail' && edgePulls.length > 0 && (
+        {part === 'rail' && (
           <g className="text-primary" stroke="currentColor">
-            {([1, -1] as const).map((side) => (
-              <g key={side}>
-                {[...edgePulls].reverse().map((p) => (
+            {halves.map((of, k) => (
+              <g key={k}>
+                {[...pullsOf(of, part, contour)].reverse().map((p) => (
                   <g key={p.id}>
-                    {path(sidePath(board, paper, side, p.at), p.full ? 4 : 2.5, p.full ? 1 : 0.5)}
+                    {path(
+                      sidePath(of, paper, k === 0 ? 1 : -1, p.at),
+                      p.full ? 4 : 2.5,
+                      p.full ? 1 : 0.5,
+                    )}
                   </g>
                 ))}
               </g>
@@ -406,7 +432,14 @@ export const CutPlan = memo(function CutPlan({
           </g>
         )}
         {part === 'rail' && (
-          <EdgeLines board={board} rail={rail} paper={paper} chosen={chosenLine} />
+          <EdgeLines
+            board={board}
+            halves={halves}
+            hand={hand}
+            rails={rails}
+            paper={paper}
+            chosen={chosenLine}
+          />
         )}
         <g className="text-muted-foreground" fill="currentColor">
           {[0, ...placesOf(board, part), 1].map((p) => (

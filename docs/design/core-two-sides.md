@@ -191,7 +191,7 @@ Left is y > 0 in every drawing: on the left seen from the tail, and up when the 
 
 The fins ask for the outline of their own side, and are looked for over the whole bottom. The surface does not know of them.
 
-**The cut across on the screen** (`workers/nurbs-curves.ts`, `cutOf`) still reads the left half. It needs the same once more with `right`, the rail of each, and `notchSlope(c, true)` where the right side is the one that is cut.
+**The cut across on the screen** (`workers/nurbs-curves.ts`, `cutOf`) sends both halves, each with its rail, and each side's slope into a notch. The page draws both and takes its points, handles and numbers from the side in hand (`curves/half.ts`).
 
 **The paper** (built, `packages/export/src/sheets/`). The engine hands over each half with its y outward, and the two always meet: both outlines have the same first and last point on the stringer, and so have both halves of a cut (M: to the last bit on 95 cuts of half a swallow beside half a round pin).
 

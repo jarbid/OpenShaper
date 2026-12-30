@@ -8,6 +8,7 @@ import type { CurvesBoard } from '@openshaper/board2/core';
 import type { OutlineSpot } from '@openshaper/board2/core/outline-reader';
 import {
   boardWidth,
+  totalWidth,
   canRemoveOutlinePoint,
   END_WIDTH,
   endWidth,
@@ -33,7 +34,7 @@ import { SpecRow } from '../components/spec-row';
 import { fmtLen, fmtVol, NO_VALUE, type LengthUnit } from '../lengths';
 import { slopeWidth, type BoardPoint } from './board-points';
 import { outlineOf, READER } from './engine';
-import { halfOf, useHalf, useHalfOf } from './half';
+import { useHalf, useHalfOf } from './half';
 import { SideSwitch } from './SideSwitch';
 import { TAIL_PICTURES, WIDTH_PICTURES } from './outline-pictures';
 import { cramped, SLOPES } from './outline-view';
@@ -235,11 +236,11 @@ export function OutlinePanel({
   const edit = useEditGroup(store);
   const { length, outline } = board;
   const { setLength, setWidth, setEndWidth, moveOutline, setCorner } = store.getState();
-  // across the board: the two halves together
-  const [left, right] = (['left', 'right'] as const).map(
-    (side) => boardWidth(halfOf(stored, side), READER) / 2,
-  );
-  const width = left! + right!;
+  // across the board, both sides where they are widest together
+  const { width, left, right } = useMemo(() => totalWidth(stored, READER), [stored]);
+  // with an outline of its own on each side, a width is said as far as the side in hand reaches
+  const oneOfTwo = stored.right?.outline !== undefined;
+  const times = oneOfTwo ? 0.5 : 1;
   const half = boardWidth(board, READER);
   const i = chosen?.curve === 'outline' ? chosen.i : null;
   const reveal = i !== null ? `outline ${i}` : chosen?.curve === 'notch' ? chosen.end : null;
@@ -257,7 +258,7 @@ export function OutlinePanel({
       <Length name="Width" value={width} units={units} edit={edit} onSet={setWidth} />
       {left !== right && (
         <p className="text-xs text-muted-foreground" data-testid="curves-halves">
-          Left {fmtLen(left!, units)}, right {fmtLen(right!, units)}
+          Left {fmtLen(left, units)}, right {fmtLen(right, units)}
         </p>
       )}
       <div
@@ -290,11 +291,11 @@ export function OutlinePanel({
           {ENDS.map((end) => (
             <Length
               key={end}
-              name={`Width at the ${end}`}
-              value={endWidth(board, end, READER) * half}
+              name={oneOfTwo ? `Out at the ${end}, this side` : `Width at the ${end}`}
+              value={times * endWidth(board, end, READER) * half}
               units={units}
               edit={edit}
-              onSet={(w) => setEndWidth(end, w / half)}
+              onSet={(w) => setEndWidth(end, w / times / half)}
             />
           ))}
           <WingNumbers store={store} units={units} />
@@ -310,11 +311,11 @@ export function OutlinePanel({
             >
               {point.out > 0 && (
                 <Length
-                  name="Width here"
-                  value={2 * point.out}
+                  name={oneOfTwo ? 'From the stringer' : 'Width here'}
+                  value={2 * times * point.out}
                   units={units}
                   edit={edit}
-                  onSet={(w) => moveOutline(i, [point.at, w / 2])}
+                  onSet={(w) => moveOutline(i, [point.at, w / times / 2])}
                 />
               )}
               <Length

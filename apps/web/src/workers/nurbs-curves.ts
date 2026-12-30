@@ -64,18 +64,23 @@ export interface CutRail extends RailThere {
   readonly deckEnd: number;
 }
 
-/** The board cut across. */
-export interface CurvesCut {
-  readonly at: number;
+/** One half of a section, its points out from the stringer whichever side it is. */
+export interface HalfSection {
   /**
    * Half of the section, `[y0, z0, y1, z1, …]` in board cm: from the bottom's centre round the rail to the deck's, or once
    * round a tip of the tail behind a notch. Empty where the board cannot be cut in one piece.
    */
   readonly line: Float64Array;
-  /** The width that the lines of the deck and the bottom are shares of there, cm. */
-  readonly width: number;
   /** Null at the very ends, where the cut is all rail. */
   readonly rail: CutRail | null;
+}
+
+/** The board cut across: the left half, and the right one where the sides differ. */
+export interface CurvesCut extends HalfSection {
+  readonly at: number;
+  /** The width that the lines of the deck and the bottom are shares of there, cm. */
+  readonly width: number;
+  readonly right?: HalfSection;
 }
 
 /** A board as it was checked. */
@@ -114,6 +119,8 @@ export interface CurvesDrawn {
   readonly fins: CurvesFins | null;
   /** The slope into its notch; null where that has no edge of its own, and where there is no mesh. */
   readonly slope: NotchSlope | null;
+  /** The right side's, where it is shaped by itself; `slope` is then the left one's. */
+  readonly slopeRight?: NotchSlope | null | undefined;
   /** cm³; null while the board is dragged. */
   readonly volume: number | null;
   /** The board's quick numbers, of every step that is drawn. */
@@ -153,29 +160,42 @@ function finsOn(c: CurvesDraft): CurvesFins {
   return { bodies: fins.map(({ fin, body }) => ({ ...body, fin })), warnings };
 }
 
+/** One half of a section, and the rail on it. */
+function halfOfCut(
+  c: CurvesDraft,
+  { line, marks }: ReturnType<typeof cutClean>,
+  right: boolean,
+): HalfSection {
+  // round a tip there are two of each, and the rail is the outer one
+  const mark = (row: number) =>
+    marks
+      .filter((m) => m.row === row)
+      .sort((a, b) => line[2 * b.i]! - line[2 * a.i]!)
+      .at(0);
+  const [deckEdge, widest, bottomEdge] = [mark(1), mark(2), mark(3)];
+  if (!deckEdge || !widest || !bottomEdge) return { line: Float64Array.from(line), rail: null };
+  const wall = marks.find((m) => m.row === 1 && m.i > deckEdge.i);
+  const rail = {
+    ...railAt(c, widest.s, right),
+    deckEdge: deckEdge.i,
+    widest: widest.i,
+    bottomEdge: bottomEdge.i,
+    deckEnd: wall?.i ?? line.length / 2 - 1,
+  };
+  return { line: Float64Array.from(line), rail };
+}
+
 function cutOf(c: CurvesDraft, at: number): CurvesCut {
   const x = at * c.board.length;
   const width = lineWidthAt(c, x);
   try {
-    const { line, marks } = cutClean(c, x);
-    // round a tip there are two of each, and the rail is the outer one
-    const mark = (row: number) =>
-      marks
-        .filter((m) => m.row === row)
-        .sort((a, b) => line[2 * b.i]! - line[2 * a.i]!)
-        .at(0);
-    const [deckEdge, widest, bottomEdge] = [mark(1), mark(2), mark(3)];
-    if (!deckEdge || !widest || !bottomEdge)
-      return { at, line: Float64Array.from(line), width, rail: null };
-    const wall = marks.find((m) => m.row === 1 && m.i > deckEdge.i);
-    const rail = {
-      ...railAt(c, widest.s),
-      deckEdge: deckEdge.i,
-      widest: widest.i,
-      bottomEdge: bottomEdge.i,
-      deckEnd: wall?.i ?? line.length / 2 - 1,
+    const cut = cutClean(c, x);
+    return {
+      at,
+      width,
+      ...halfOfCut(c, cut, false),
+      ...(cut.right && { right: halfOfCut(c, cut.right, true) }),
     };
-    return { at, line: Float64Array.from(line), width, rail };
   } catch {
     // in more than one piece
     return { at, line: new Float64Array(0), width, rail: null };
@@ -239,12 +259,15 @@ export function createDraw(): (step: CurvesStep) => CurvesDrawn {
     const along = asked && checked ? alongOf(checked) : null;
     const fins = finsOn(c);
     const slope = notchSlope(c);
+    // the right side's, where it is shaped by itself: null where it is not cut
+    const slopeRight = c.right && notchSlope(c, true);
     const meshMs = performance.now() - t1;
     const refused = null;
     return {
       mesh,
       fins,
       slope,
+      slopeRight,
       refused,
       volume,
       shape,
