@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import type { CurvesSurface } from '../core/build';
 import { DRAWING, STL_DETAIL, STL_STEP } from './budget';
 import { measureClean } from './measure';
-import { halfNet, panelTriangles, trianglesOf } from './mesh';
+import { halfNet, panelTriangles, trianglesOf, undersideOf } from './mesh';
 import { stlOf } from './stl';
 import { BOARDS, built } from './test-support/boards';
 
@@ -46,21 +46,20 @@ function skinOf({ same, places }: ReturnType<typeof read>): { bad: number; euler
 
 /** How far the surface is from the planes of the triangles at their middles and at their sides' middles, cm. */
 function furthest(c: CurvesSurface): number {
-  const { ring, right, deck, bottom } = halfNet(c, STL_DETAIL);
+  const net = halfNet(c, STL_DETAIL);
   const sc = createScratch({ maxDegree: 3, maxDerivs: 1 });
   const p = new Float64Array(3);
   let most = 0;
-  for (const [net, triangles] of [
-    ...[ring, ...(right ? [right.ring] : [])].map(
+  for (const [own, triangles] of [
+    ...[net.ring, ...(net.right ? [net.right] : [])].map(
       (half) => [half, trianglesOf(half, true)] as const,
     ),
-    [deck, panelTriangles(deck, true)],
-    [bottom, panelTriangles(bottom, true)],
-  ] as const)
+    ...[net.deck, ...undersideOf(net)].map((own) => [own, panelTriangles(own, true)] as const),
+  ])
     // every seventh: a step that goes with no row or column
     for (let t = 0; t < triangles.length; t += 21) {
       const v = triangles.subarray(t, t + 3);
-      const [a, b, d] = Array.from(v, (i) => net.pos.subarray(3 * i, 3 * i + 3));
+      const [a, b, d] = Array.from(v, (i) => own.pos.subarray(3 * i, 3 * i + 3));
       const [u, w] = [b!, d!].map((q) => [0, 1, 2].map((k) => q[k]! - a![k]!));
       const n = [
         u![1]! * w![2]! - u![2]! * w![1]!,
@@ -77,9 +76,12 @@ function furthest(c: CurvesSurface): number {
         [0.5, 0, 0.5],
       ]) {
         const [s, r] = [0, 1].map((k) =>
-          share.reduce((sum, q, i) => sum + q * net.par[2 * v[i]! + k]!, 0),
+          share.reduce((sum, q, i) => sum + q * own.par[2 * v[i]! + k]!, 0),
         );
-        surfaceEvalInto(net.surface, s!, r!, 0, p, 0, sc);
+        // the rail over a channel takes the ring's place
+        const over = own === net.ring ? c.parts.ring.over : undefined;
+        const there = over?.find(({ surface: { u } }) => s! >= u.domain[0] && s! <= u.domain[1]);
+        surfaceEvalInto((there ?? own).surface, s!, r!, 0, p, 0, sc);
         const off = n.reduce((sum, q, k) => sum + (q / long) * (p[k]! - a![k]!), 0);
         most = Math.max(most, Math.abs(off));
       }

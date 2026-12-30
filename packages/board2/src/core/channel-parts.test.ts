@@ -1,18 +1,26 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-import { createScratch, curveEvalInto, gaussLegendre, makeCurve } from '@openshaper/geom';
+import {
+  createScratch,
+  curveEvalInto,
+  gaussLegendre,
+  makeCurve,
+  surfacePoint,
+} from '@openshaper/geom';
 import { describe, expect, it } from 'vitest';
-import { CLEAN_BUDGET, CURVES_BUDGET } from '../clean/budget';
+import { CLEAN_BUDGET, CURVES_BUDGET, DISPLAY, DRAG_DISPLAY, DRAWING } from '../clean/budget';
 import { measureClean } from '../clean/measure';
+import { cutClean, traceClean } from '../clean/section';
 import { STARTERS } from '../starters';
 import { buildCurves, draftCurves } from './build';
 import type { CurvesSurface } from './build';
-import { outAt } from './channels';
+import { depthOf, outAt } from './channels';
 import type { ChannelSet } from './channels';
 import type { CurvesKnots } from './knots';
 import { rootOf } from './root';
 import { ACROSS } from './section';
-import { box, plank, shortboard } from './test-support/boards';
-import type { CurvePoints, CurvesBoard } from './types';
+import { box, plank, shortboard, swallow } from './test-support/boards';
+import { skinOf } from './test-support/read';
+import type { CurvePoints, CurvesBoard, HardEdge } from './types';
 
 const all = (value: number): CurvePoints => [
   [0, value],
@@ -31,6 +39,8 @@ const four: ChannelSet = {
   depth: all(0.5),
   places: [0, 0, 0.2, 0.35],
 };
+/** The rail that they need where they run off: hard from the tail to 16 % of the board, gone at 24 %. */
+const hard: HardEdge = { seam: 'bottom', hard: 1, places: [0, 0, 0.16, 0.24] };
 const cut = (board: CurvesBoard, set: Partial<ChannelSet> = {}): CurvesBoard => ({
   ...board,
   contours: [{ ...four, ...set }],
@@ -98,11 +108,53 @@ describe('a board with channels that run off it', () => {
   );
 });
 
-describe('channels on held knots', () => {
-  const board = cut({
-    ...shortboard,
-    edges: [{ seam: 'bottom', hard: 1, places: [0, 0, 0.16, 0.24] }],
+describe('a board with channels as it is drawn', () => {
+  const inside = {
+    front: [0.05, 0.35],
+    back: [0.05, 0.3],
+    places: [0.12, 0.17, 0.3, 0.4],
+  } as const;
+  it.each([
+    ['off the tail', cut({ ...shortboard, edges: [hard] })],
+    ['off the walls of a notch', cut({ ...swallow, edges: [hard] }, { profile: 'round' })],
+    ['ended before the tail', cut(shortboard, inside)],
+  ])('is one closed skin of triangles, on screen and in a drag: %s', (_, board) => {
+    const c = built(board);
+    expect(skinOf(c, DISPLAY)).toEqual({ open: 0, euler: 2 });
+    expect(skinOf(c, DRAG_DISPLAY)).toEqual({ open: 0, euler: 2 });
   });
+
+  it.each(['wedge', 'round', 'flat'] as const)('is cut through its grooves: %s', (profile) => {
+    const board = cut(plank(), { profile, places: [0.2, 0.3, 0.6, 0.7] });
+    const c = built(board);
+    const depth = depthOf(c.shape.channels!);
+    const d = new Float64Array(3);
+    for (const x of [45, 90, 120]) {
+      const line = traceClean(c, x, DRAWING.chord);
+      // the grooves are the closed form's from the stringer to beside the rail
+      for (let i = 0; line[i]! < 15; i += 2) {
+        depth(x, line[i]!, d);
+        expect(Math.abs(line[i + 1]! - d[0]!)).toBeLessThan(CURVES_BUDGET.panel);
+      }
+    }
+  });
+
+  it('has its widest place marked where the rail is furthest out, over a channel too', () => {
+    const c = built(cut({ ...shortboard, edges: [hard] }));
+    const over = c.parts.ring.over!.find((q) => q.name.endsWith('floor'));
+    const [from, to] = over!.surface.u.domain;
+    const x = surfacePoint(over!.surface, (from + to) / 2, 1).x;
+    const { line, marks } = cutClean(c, x);
+    const [edge, widest, deck] = [3, 2, 1].map((row) => marks.find((m) => m.row === row)!);
+    const out = line.filter((_, i) => i % 2 === 0);
+    expect(edge!.i).toBeLessThanOrEqual(widest!.i);
+    expect(widest!.i).toBeLessThan(deck!.i);
+    expect(out[widest!.i]).toBe(Math.max(...out));
+  });
+});
+
+describe('channels on held knots', () => {
+  const board = cut({ ...shortboard, edges: [hard] });
   const c = built(board);
   const facesOf = (q: Pick<CurvesSurface, 'faces'>) => q.faces.map(({ surface }) => surface.cw);
 
