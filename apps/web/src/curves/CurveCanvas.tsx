@@ -64,8 +64,8 @@ export interface CurveCanvasProps {
   onTap?: ((place: { x: number; y: number }, vp: Viewport) => void) | undefined;
   /** The board whose points are drawn, where that is not the store's own: one side of it. */
   held?: ((board: CurvesBoard) => CurvesBoard) | undefined;
-  /** They are drawn under the stringer, mirrored. */
-  flip?: boolean | undefined;
+  /** They are drawn mirrored: under the stringer of a board from above (`y`), or right of it in a cut (`x`). */
+  flip?: 'x' | 'y' | undefined;
   /** A tap that is on no point, on a drawing whose points are taken hold of. The place is in the drawing's cm. */
   onEmptyTap?: ((place: { x: number; y: number }) => void) | undefined;
 }
@@ -84,7 +84,7 @@ export function CurveCanvas({
   onChoose,
   onTap,
   held = (board) => board,
-  flip = false,
+  flip,
   onEmptyTap,
 }: CurveCanvasProps) {
   const box = useRef<HTMLDivElement>(null);
@@ -183,6 +183,12 @@ export function CurveCanvas({
     return () => el?.removeEventListener('wheel', on);
   }, []);
 
+  /** A place of the drawing across from itself, where its points are drawn mirrored. */
+  const mirror = ({ x, y }: { x: number; y: number }) => ({
+    x: flip === 'x' ? -x : x,
+    y: flip === 'y' ? -y : y,
+  });
+
   const down = (e: PointerEvent<HTMLCanvasElement>) => {
     if (e.button !== 0 || !e.isPrimary || gesture.current) return;
     const at = place(e);
@@ -193,8 +199,7 @@ export function CurveCanvas({
     onChoose(point);
     let off = { x: 0, y: 0 };
     if (point) {
-      const place = placeOf(board, point);
-      const p = flip ? { x: place.x, y: -place.y } : place;
+      const p = mirror(placeOf(board, point));
       const w = screenToWorld(viewport(), at);
       off = { x: p.x - w.x, y: p.y - w.y };
       beginEdit();
@@ -222,8 +227,8 @@ export function CurveCanvas({
     if (at.x === g.at.x && at.y === g.at.y) return;
     g.at = at;
     const w = screenToWorld(viewport(), at);
-    const y = w.y + g.off.y;
-    movePoint(store.getState(), pointNow(g.point), w.x + g.off.x, flip ? -y : y);
+    const to = mirror({ x: w.x + g.off.x, y: w.y + g.off.y });
+    movePoint(store.getState(), pointNow(g.point), to.x, to.y);
   };
   const add = (e: MouseEvent<HTMLCanvasElement>) => {
     const board = held(store.getState().board);

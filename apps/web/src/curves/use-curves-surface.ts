@@ -17,6 +17,10 @@ import { timesOf, type DragTimes } from './timed-drag';
 /** A board cut across, and the board it is of. */
 export interface CutView extends CurvesCut {
   readonly board: CurvesBoard;
+  /** Of a board whose sides differ, seen for the side in hand (`cutFor`): the half across the stringer from it, and */
+  readonly across?: CutView;
+  /** that this one, the right, is drawn mirrored. */
+  readonly mirrored?: boolean;
 }
 
 export interface CurvesView {
@@ -26,6 +30,7 @@ export interface CurvesView {
   readonly fins: CurvesFins | null;
   /** The slope into its notch, where that has an edge of its own. */
   readonly slope: NotchSlope | null;
+  readonly slopeRight?: NotchSlope | null | undefined;
   /** It cut across, where that was asked for. */
   readonly cut: CutView | null;
   /** How much foam is where on the last board let go of, where that was asked for. */
@@ -101,9 +106,13 @@ export function surfaceFrom(mesh: CurvesMesh, centre: Centre): BoardSurface {
 }
 
 const widthOf = ({ positions }: CurvesMesh): number => {
-  let most = 0;
-  for (let i = 1; i < positions.length; i += 3) most = Math.max(most, positions[i]!);
-  return 2 * most;
+  // each side's own greatest, as the width that is set
+  let [most, least] = [0, 0];
+  for (let i = 1; i < positions.length; i += 3) {
+    most = Math.max(most, positions[i]!);
+    least = Math.min(least, positions[i]!);
+  }
+  return most - least;
 };
 
 export function useCurvesSurface(
@@ -157,6 +166,7 @@ export function useCurvesSurface(
           mesh,
           fins,
           slope,
+          slopeRight,
           refused,
           volume,
           shape,
@@ -184,7 +194,7 @@ export function useCurvesSurface(
             show({
               refused: refused === null ? thin : `This cannot be built. ${refused}`,
               ...seen,
-              ...(surface && { surface, fins, slope }),
+              ...(surface && { surface, fins, slope, slopeRight }),
               ...(volume !== null && { volume, foam }),
             });
             if (surface && !step.check)
@@ -197,7 +207,7 @@ export function useCurvesSurface(
           show({
             refused: null,
             ...seen,
-            ...(mesh && { surface, fins, slope, volume, foam, width: widthOf(mesh) }),
+            ...(mesh && { surface, fins, slope, slopeRight, volume, foam, width: widthOf(mesh) }),
             ...(times && { times }),
           });
           if (refused !== null) store.getState().refuse(step.board, refused);

@@ -71,13 +71,16 @@ export function channelLines(
 
 export function ContourBands({
   board,
-  rail,
+  halves,
+  rails,
   paper,
   chosen,
   id,
 }: {
   board: CurvesBoard;
-  rail: RailLine;
+  /** Each side's own board and its rail, the left one first. */
+  halves: readonly [CurvesBoard, CurvesBoard];
+  rails: readonly [RailLine, RailLine];
   paper: Paper;
   /** The number of the chosen one. It lies over the others. */
   chosen: number;
@@ -87,9 +90,10 @@ export function ContourBands({
   const y = (at: number): number => paper.at(at * board.length, 0)[1];
   const band = (c: Contour, i: number) => {
     const [start, full, fade, end] = c.places;
-    const along = stretchOf(rail, start, end);
+    const only = 'side' in c && c.side ? (c.side === 'left' ? 1 : -1) : 0;
+    // a share of the half width goes by the outline of the side it is on
     const edge = (share: number): string[] =>
-      along.map(([at, out]) =>
+      stretchOf(rails[share < 0 ? 1 : 0], start, end).map(([at, out]) =>
         paper
           .at(at * board.length, share * out)
           .map((v) => v.toFixed(1))
@@ -123,21 +127,29 @@ export function ContourBands({
           ))}
         </linearGradient>
         {c.kind === 'channels' &&
-          channelLines(board, c).map((line, k) => (
+          ([1, -1] as const)
+            .flatMap((side) =>
+              channelLines(halves[side === 1 ? 0 : 1], c).filter(
+                (line) => Math.sign(line.at(-1)![1]) === side,
+              ),
+            )
+            .map((line, k) => (
+              <path
+                key={k}
+                d={`M${line.map(([x, out]) => paper.at(x, out).join(' ')).join('L')}`}
+                stroke={`url(#${id}-${i})`}
+                strokeWidth={i === chosen ? 1.5 : 1}
+              />
+            ))}
+        {bandsOf(c)
+          .filter(([a, b]) => only * (a + b) >= 0)
+          .map(([a, b]) => (
             <path
-              key={k}
-              d={`M${line.map(([x, out]) => paper.at(x, out).join(' ')).join('L')}`}
-              stroke={`url(#${id}-${i})`}
-              strokeWidth={i === chosen ? 1.5 : 1}
+              key={a}
+              d={`M${[...edge(a), ...edge(b).reverse()].join('L')}Z`}
+              fill={`url(#${id}-${i})`}
             />
           ))}
-        {bandsOf(c).map(([a, b]) => (
-          <path
-            key={a}
-            d={`M${[...edge(a), ...edge(b).reverse()].join('L')}Z`}
-            fill={`url(#${id}-${i})`}
-          />
-        ))}
         {c.kind === 'vee' && (
           <path
             d={`M${edge(0).join('L')}`}

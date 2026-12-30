@@ -92,7 +92,7 @@ import {
 } from './foam-limits';
 import { notchPoints } from './outline-view';
 import { OutlinePanel } from './OutlinePanel';
-import { halfOf } from './half';
+import { cutFor, halfOf } from './half';
 import { OutlineView } from './OutlineView';
 import { lookStore } from './paper';
 import { PaneHeader, ToolPanel } from './parts';
@@ -171,19 +171,32 @@ const Board = memo(function Board({
   const box = useMemo(() => {
     const { board } = store.getState();
     const { maxY } = sideBounds(board);
-    const y = 2 * Math.max(...board.outline.points.map((p) => p.out));
+    const points = [...board.outline.points, ...(board.right?.outline?.points ?? [])];
+    const y = 2 * Math.max(...points.map((p) => p.out));
     return { name, x: board.length, y, z: maxY };
   }, [store, name]);
   const mark = useMemo(() => view.cut && tapeOf(view.cut), [view.cut]);
   const editing = useStore(store, (s) => s.editing);
   // only a step that has handles hears of every move of a drag
-  const board = useStore(store, (s) => (part ? s.board : null));
+  const stored = useStore(store, (s) => (part ? s.board : null));
+  const inHand = useStore(store, (s) => s.side);
+  // the handles are on the side in hand
+  const board = useMemo(() => stored && halfOf(stored, inHand), [stored, inHand]);
   const handles = useMemo(
     () =>
       part && board && view.surface
-        ? boardHandles(view.surface, board, view.cut, part, contour, line)
+        ? boardHandles(
+            view.surface,
+            board,
+            view.cut,
+            part,
+            contour,
+            line,
+            stored !== board ? (inHand === 'right' ? -1 : 1) : undefined,
+            stored!,
+          )
         : undefined,
-    [view.surface, view.cut, board, part, contour, line],
+    [view.surface, view.cut, board, stored, inHand, part, contour, line],
   );
   const grab = useCallback(
     (id: string) => grabHandle(store, id, part!, contour, onCut, line),
@@ -502,7 +515,7 @@ export function CurvesApp({ spawn = spawnCurvesWorker }: CurvesAppProps) {
   const listed = isDesktop && (wide || !trying);
   const curvature = BY_CURVATURE.has(settings.analysis);
   const [along, setAlong] = useState(false);
-  const view = useCurvesSurface(
+  const cutOfBoth = useCurvesSurface(
     store,
     curvature,
     part && cutAt,
@@ -511,11 +524,23 @@ export function CurvesApp({ spawn = spawnCurvesWorker }: CurvesAppProps) {
     along && step === 'outline',
     settings.analysis === 'levels',
   );
+  const inHand = useStore(store, (s) => s.side);
+  // the cut is drawn, pulled and measured on the side in hand
+  const view = useMemo(() => {
+    const { cut, slope, slopeRight } = cutOfBoth;
+    const right = inHand === 'right' && slopeRight !== undefined;
+    return {
+      ...cutOfBoth,
+      ...(cut && { cut: cutFor(cut, inHand) }),
+      ...(right && { slope: slopeRight, slopeRight: slope }),
+    };
+  }, [cutOfBoth, inHand]);
   const { cut, slope } = view;
   const compare = useCompare();
   const asOpened = useSyncExternalStore(desk.subscribe, () => desk.view().opened);
   const openedNumbers = useOpenedNumbers(asOpened, view.numbers, view.numbersOf);
   const ghost = useGhost(store, compare, asOpened, part && cutAt, spawn);
+  const ghostCut = useMemo(() => ghost?.cut && cutFor(ghost.cut, inHand), [ghost?.cut, inHand]);
   const known = pick && pick.of === count ? pick.point : null;
   // a point of a cut goes where the cut goes, one of a notch's slope where the notch goes, and one of a rail's number is
   // there while that number is drawn
@@ -760,7 +785,7 @@ export function CurvesApp({ spawn = spawnCurvesWorker }: CurvesAppProps) {
                 cut={cut}
                 at={cutAt}
                 chosen={chosen}
-                ghost={ghost?.cut}
+                ghost={ghostCut}
                 onCut={setCutAt}
                 onChoose={choose}
               />
@@ -803,6 +828,7 @@ export function CurvesApp({ spawn = spawnCurvesWorker }: CurvesAppProps) {
                 picture={viewOnly ? undefined : picture}
                 along={view.along}
                 slope={view.slope}
+                slopeAcross={view.slopeRight}
                 sloped={fine}
                 onChoose={choose}
                 onAdd={addSpot}

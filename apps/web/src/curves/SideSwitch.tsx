@@ -12,7 +12,7 @@ import { differs } from './engine';
 import { shownSide } from './half';
 
 /** The switch is shown once the cross-section, the rail's drawings and the paper go by each side of its own. */
-export const SIDES_ON_SCREEN: boolean = false;
+export const SIDES_ON_SCREEN: boolean = true;
 
 const SIDES = [
   ['left', 'Left'],

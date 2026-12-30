@@ -5,6 +5,7 @@ import { STARTERS } from '@openshaper/board2/starters';
 import { describe, expect, it } from 'vitest';
 import { createCurvesStore, type CurvesStore } from './curves-store';
 import { boardWidth } from './outline-edits';
+import { moreEdges, tailEdge } from './edge-edits';
 import { reader } from './test-support/reader';
 import { readTail } from './tail-edits';
 
@@ -154,5 +155,42 @@ describe('making the sides one again', () => {
     expect(half(s, 'left').contours!.some((c) => c.kind === 'double')).toBe(false);
     s.getState().makeSame('right');
     expect(s.getState().board.contours![i]).not.toHaveProperty('side');
+  });
+});
+
+describe('a tail beside a swallow', () => {
+  it.each(['pin', 'rounded-pin', 'round'] as const)('reads as the %s that was chosen', (id) => {
+    const s = swallowLeft();
+    s.getState().setSide('right');
+    s.getState().chooseTail(id);
+    checkBoard(s.getState().board);
+    expect(tail(s, 'right')).toBe(id);
+  });
+});
+
+describe('hard lines of a board with two rails', () => {
+  const twoRails = (): CurvesStore => {
+    const s = open();
+    s.getState().setSide('right');
+    s.getState().chooseRails('boxy-hard');
+    s.getState().setEdgeHard(0.5);
+    return s;
+  };
+
+  it('counts neither side’s tail edge as one of the more lines', () => {
+    const { board } = twoRails().getState();
+    expect(board.edges.filter((e) => e.side)).not.toHaveLength(0);
+    expect(tailEdge(board)).toBeDefined();
+    expect(moreEdges(board)).toHaveLength(0);
+  });
+
+  it('adds a line for both sides when both are in hand', () => {
+    const s = twoRails();
+    s.getState().setSide('both');
+    s.getState().addEdge('deck');
+    const lines = moreEdges(s.getState().board);
+    expect(lines).toHaveLength(1);
+    expect(lines[0]!.side).toBeUndefined();
+    checkBoard(s.getState().board);
   });
 });
