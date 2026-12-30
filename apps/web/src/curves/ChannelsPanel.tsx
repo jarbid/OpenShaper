@@ -185,9 +185,13 @@ export function ChannelShape({
         />
       )}
       {widths && <SpecRow label="Each channel" value={fmtLen(widths.wide, units)} />}
-      <p className="text-xs text-muted-foreground">
-        A wedge has its steep wall on the rail’s side. Walls are shares of a channel’s width.
-      </p>
+      {set.profile !== 'round' && (
+        <p className="text-xs text-muted-foreground">
+          {set.profile === 'wedge' && 'A wedge has its steep wall on the rail’s side. '}
+          {set.profile === 'wedge' ? 'The wall is a share' : 'Each wall is a share'} of a channel’s
+          width.
+        </p>
+      )}
     </>
   );
 }

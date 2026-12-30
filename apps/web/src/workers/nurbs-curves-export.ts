@@ -172,6 +172,9 @@ interface Written {
   readonly data: Uint8Array | string;
 }
 
+const NO_CHANNEL_STEP =
+  'STEP of a board with channels is not ready yet. Take the mesh (STL) for now.';
+
 const WRITERS: Readonly<Record<ExportKind, (c: CurvesSurface, job: ExportJob) => Written>> = {
   pdf: (c, job) => ({
     ends: '-templates.pdf',
@@ -199,15 +202,19 @@ const WRITERS: Readonly<Record<ExportKind, (c: CurvesSurface, job: ExportJob) =>
       job.paper,
     ),
   }),
-  step: (c, { name }) => ({
-    ends: '.step',
-    mime: 'model/step',
-    data: stepOf(c, {
-      name,
-      date: new Date().toISOString().slice(0, 19),
-      pockets: standFins(c).fins.flatMap((fin) => fin.pockets),
-    }),
-  }),
+  step: (c, { name, board }) => {
+    // no file is better than a wrong one
+    if (board.contours?.some((c) => c.kind === 'channels')) throw new Error(NO_CHANNEL_STEP);
+    return {
+      ends: '.step',
+      mime: 'model/step',
+      data: stepOf(c, {
+        name,
+        date: new Date().toISOString().slice(0, 19),
+        pockets: standFins(c).fins.flatMap((fin) => fin.pockets),
+      }),
+    };
+  },
   stl: (c) => ({ ends: '.stl', mime: 'model/stl', data: stlOf(c) }),
 };
 

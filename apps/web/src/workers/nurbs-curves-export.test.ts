@@ -4,7 +4,7 @@ import { shapeNumbers } from '@openshaper/board2/clean';
 import { buildCurves } from '@openshaper/board2/core';
 import { box, halfSwallow, plank } from '../../../../packages/board2/src/core/test-support/boards';
 import { STARTERS } from '@openshaper/board2/starters';
-import { rockerRise } from '@openshaper/store/curves';
+import { createCurvesStore, rockerRise } from '@openshaper/store/curves';
 import { describe, expect, it } from 'vitest';
 import { READER } from '../curves/engine';
 import { fmtLen, lengthUnitByKey } from '../lengths';
@@ -66,6 +66,17 @@ it('draws each fin’s base and box: both sides in the DXF on a layer of their o
   expect(sheetOf(built.value, fitted).fins.map((f) => f.side)).toEqual([1, -1, 0]);
   const paper = (j: ExportJob): string => made({ ...j, kind: 'pdf', onePage: true }).text;
   expect(paper(fitted).length).toBeGreaterThan(paper(plain).length);
+});
+
+it('writes a board with channels as triangles, and no STEP file of it', () => {
+  const store = createCurvesStore({ name: 'Shortboard', board: job('Shortboard').board }, READER);
+  store.getState().chooseChannels('four');
+  const { board } = store.getState();
+  expect(made(job('Shortboard', { kind: 'stl', board })).file).toBe('shortboard.stl');
+  expect(makeExport(job('Shortboard', { kind: 'step', board }))).toEqual({
+    ok: false,
+    message: expect.stringContaining('STEP of a board with channels is not ready yet'),
+  });
 });
 
 const names = STARTERS.map((s) => s.name);
