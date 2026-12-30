@@ -55,9 +55,9 @@ it('draws each fin’s base and box: both sides in the DXF on a layer of their o
   const { fins: _fins, ...bare } = fitted.board;
   const plain = { ...fitted, board: bare };
   const found = polylines(made(fitted).text).filter((p) => p.layer === 'FINS');
-  // three fins in FCS II: each a base line and two closed slots
-  expect(found.map((p) => p.closed)).toEqual(Array(3).fill([false, true, true]).flat());
-  const [left, right, middle] = [found[0]!, found[3]!, found[6]!];
+  // three fins in FCS II: each a base line and the closed outline of its box
+  expect(found.map((p) => p.closed)).toEqual(Array(3).fill([false, true]).flat());
+  const [left, right, middle] = [found[0]!, found[2]!, found[4]!];
   expect(right.points.map(([x, y]) => [x, -y])).toEqual(left.points);
   expect(middle.points.map(([, y]) => y)).toEqual([0, 0]);
   // the front fin is 10.9 in from the tail on a 5'11
@@ -131,9 +131,8 @@ it('writes the board as a solid of its name, dated now, with a body for each fin
   const solids = [...step.text.matchAll(/=MANIFOLD_SOLID_BREP\('([^']*)'/g)].map((m) => m[1]);
   expect(solids).toEqual([
     'Mini Simmons',
-    ...['left', 'right'].flatMap((side) =>
-      ['front', 'back'].map((end) => `Side ${side} fin box, ${end}`),
-    ),
+    'Side left fin box',
+    'Side right fin box',
   ]);
   const date = /FILE_NAME\('[^']*','([^']*)'/.exec(step.text)![1]!;
   expect(date).toMatch(/^[\d-]{10}T[\d:]{8}$/);
