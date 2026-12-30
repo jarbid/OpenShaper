@@ -40,5 +40,6 @@ Key facts:
 ## Optional
 
 - [About OpenShaper](https://openshaper.com/about): who builds it and why.
+- [What's new](https://openshaper.com/changelog): new features and fixes, newest first.
 - [Privacy and analytics](https://openshaper.com/privacy)
 - [Source code on GitHub](https://github.com/jarbid/openshaper)

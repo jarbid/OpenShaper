@@ -41,3 +41,7 @@ id = "30a059a9a9344057ab6ced2316ce2319"
 
 [vars]
 SUPPORT_CURRENCY = "AUD"
+# Email updates sign-up (worker/newsletter.ts, docs/design/newsletter.md). Every
+# sign-up form stays hidden until these and the NEWSLETTER_API_KEY secret are set.
+# NEWSLETTER_PROVIDER = "kit"
+# NEWSLETTER_FORM_ID = ""

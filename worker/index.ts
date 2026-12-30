@@ -15,8 +15,12 @@
  * See docs/design/analytics.md.
  *
  * It also serves the two small `/api/support/*` routes behind the in-app support
- * bar (see support.ts and docs/design/donations.md).
+ * bar (see support.ts and docs/design/donations.md), and the `/api/newsletter/*`
+ * routes behind the email updates sign-up (see newsletter.ts and
+ * docs/design/newsletter.md).
  */
+import { handleNewsletter, isNewsletterPath } from './newsletter';
+import type { NewsletterEnv } from './newsletter';
 import { handleSupport, isSupportPath } from './support';
 import type { SupportEnv } from './support';
 
@@ -45,7 +49,7 @@ const PROXY_PREFIX = '/edge';
  */
 const CANONICAL_HOST = 'openshaper.com';
 
-interface Env extends SupportEnv {
+interface Env extends SupportEnv, NewsletterEnv {
   /** Static-assets binding — the prerendered site in apps/web/dist. */
   ASSETS: { fetch: (request: Request) => Promise<Response> };
 }
@@ -65,6 +69,7 @@ export default {
     const isProxied = url.pathname === PROXY_PREFIX || url.pathname.startsWith(`${PROXY_PREFIX}/`);
     if (isProxied) return proxy(request, url, ctx);
     if (isSupportPath(url.pathname)) return handleSupport(request, url, env);
+    if (isNewsletterPath(url.pathname)) return handleNewsletter(request, url, env);
     const page = await env.ASSETS.fetch(request);
     return url.hostname === CANONICAL_HOST ? page : withNoindex(page);
   },

@@ -17,5 +17,12 @@
     "skipLibCheck": true,
     "noEmit": true
   },
-  "include": ["index.ts", "index.test.ts", "support.ts", "support.test.ts"]
+  "include": [
+    "index.ts",
+    "index.test.ts",
+    "newsletter.ts",
+    "newsletter.test.ts",
+    "support.ts",
+    "support.test.ts"
+  ]
 }
