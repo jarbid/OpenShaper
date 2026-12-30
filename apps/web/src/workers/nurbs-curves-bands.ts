@@ -62,7 +62,7 @@ function planned(c: CurvesSurface, ask: BandsAsk, side: 'Left' | 'Right' | undef
     return planBands(c, ask, side === 'Right');
   } catch (e) {
     if (!side || !(e instanceof Error)) throw e;
-    throw new Error(`${side} side: ${e.message}`);
+    throw new Error(`${side} side: ${e.message}`, { cause: e });
   }
 }
 
