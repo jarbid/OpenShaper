@@ -279,8 +279,8 @@ export function BottomPanel({
           <section aria-label="Thin foam" className="flex flex-col gap-2">
             <h4 className="text-sm font-medium">Thin foam</h4>
             <p className="text-xs text-muted-foreground">
-              What is left between the deck and a concave or vee. The warning leaves out the rails,
-              where every board is thin.
+              What is left between the deck and a concave or vee. The warning leaves out the rails
+              and the two ends, where every board is thin.
             </p>
             <Length
               name="Warn under"
