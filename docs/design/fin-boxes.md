@@ -53,6 +53,35 @@ They are inside the box, so nothing is cut to them.
 | Futures              | 115.6 x 6.8, its back end 12 in front of the back of the flange                                                 |
 | US, FCS long, 1-Shot | 9 wide, as long as the box less 13; the 1-Shot's is 273 (203)                                                   |
 
+## The mouth is flat and the bottom is not
+
+The app cuts every hole from a flat mouth: it lies on the bottom at the middle of the box, square to it there. The floor
+of each step is flat too. Away from the middle, rocker, vee and concave take the bottom off that flat, so the depth
+there is not the printed one.
+
+Measured on 30 December 2026 on the six starting boards, round the outline of every step, with their usual fins (thruster,
+quad, single and 2+1; FCS II and Futures; the US, FCS and 10 3/4 in long boxes). The most of any board and fin, mm:
+
+| Hole and step                 | Depth of the step | Less depth, at most | More depth, at most |
+| ----------------------------- | ----------------- | ------------------- | ------------------- |
+| Futures flange (149.2 long)   | 2                 | 2.1                 | 1.5                 |
+| Futures body, 1/2 in          | 12.7              | 1.1                 | 1.1                 |
+| Futures body, 3/4 in          | 19                | 1.6                 | 0                   |
+| FCS II                        | 17                | 1.6                 | 1.0                 |
+| 1-Shot 10 3/4 in flange (301) | 2                 | 2.0                 | 0                   |
+| 1-Shot 10 3/4 in body         | 23                | 1.8                 | 0                   |
+| US 10 1/2 in box              | 25.4              | 1.6                 | 0                   |
+| FCS 10 in box                 | 27                | 1.6                 | 0                   |
+
+What it means:
+
+- **A flange can run out at the ends of the box.** It does on the Shortboard, by under 0.1 mm: the quad's rear Futures
+  boxes and the 10 3/4 in 1-Shot lose 2.1 and 2.0 mm of a 2 mm step. Over vee or concave it is up to 1.5 mm deeper than
+  printed instead. Cut as drawn, the box's lip would sit proud or low there by as much, and is sanded or filled.
+- **The bodies lose or gain up to 1.8 mm**, which leaves room enough: the box sits where its flange or its top puts it.
+- A router with a template rides on the bottom and follows these curves; a CNC machine cutting this body does not.
+  Floors that follow the bottom would cure it. That is not done: it is to be decided with a box in the hand.
+
 ## Where a box lies along its fin
 
 The shaper's dot is the back of the fin's base. FCS draws its fins with their tabs and that dot at true size [15], and says
