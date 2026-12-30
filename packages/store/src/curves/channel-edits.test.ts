@@ -23,6 +23,7 @@ import { createCurvesStore } from './curves-store';
 import { reader } from './test-support/reader';
 
 const board = STARTERS.find((s) => s.name === 'Shortboard')!.board;
+const mid = STARTERS.find((s) => s.name === 'Mid length')!.board;
 /** The engine's own reading of the set, which refuses one it cannot cut. */
 const engine = (b: CurvesBoard) => {
   checkChannels(set(b), b.length);
@@ -71,6 +72,30 @@ describe('the usual sets', () => {
     expect([inner!.out, outer!.out, back!.out]).toEqual(
       [off, off + 5.6, off].map((cm) => expect.closeTo(cm, 9)),
     );
+  });
+
+  it('run straight back on a tail without corners, their points where the lines leave it', () => {
+    const store = createCurvesStore({ name: 'Mid length', board: mid }, reader);
+    store.getState().chooseTail('round');
+    store.getState().chooseChannels('four');
+    const made = store.getState().board;
+    const [start, stop] = [set(made).front, set(made).back];
+    expect(stop).toEqual(start);
+    const outline = reader.outline(made.outline, made.length);
+    const [, front, , outer] = channelPoints(made, at(made), reader);
+    expect(outer!.x).toBeGreaterThan(0);
+    expect(outer!.out).toBeCloseTo(outline.outAt(outer!.x / made.length), 2);
+    // pulled there, the line passes through where the point was put, and the record has its place at the tail
+    const pulled = moveChannelPoint(
+      made,
+      at(made),
+      'back',
+      'outer',
+      outer!.stored(outer!.out - 0.5),
+      reader,
+    );
+    const line = readSet(pulled, set(pulled), reader).lines!.lines.at(-1)!;
+    expect(reader.outAt(line, outer!.x)).toBeCloseTo(front!.out - 0.5, 9);
   });
 
   it('follow the fins and the width in the same step, unless changed by hand', () => {
