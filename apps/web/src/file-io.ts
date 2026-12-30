@@ -71,6 +71,9 @@ function download(data: BlobPart, filename: string, type: string): void {
   const a = document.createElement('a');
   a.href = url;
   a.download = filename;
+  // Kept out of autocapture: a multi-file export clicks several of these anchors at
+  // the same spot within a second, which PostHog logged as rage clicks by the user.
+  a.className = 'ph-no-capture';
   // Attached for the click: older Firefox ignores clicks on a detached anchor.
   document.body.appendChild(a);
   a.click();
@@ -452,7 +455,7 @@ export function downloadPdf1to1(
   meta?: BoardMeta,
   units?: LengthUnit,
   refPoints?: RefPoints,
-): void {
+): number {
   const pdfUnit: 'cm' | 'in' = units?.unit === Unit.INCHES ? 'in' : 'cm';
   const pdfMeta = {
     designer: meta?.designer,
@@ -497,4 +500,5 @@ export function downloadPdf1to1(
     if (i === 0) save();
     else setTimeout(save, i * MULTI_DOWNLOAD_GAP_MS);
   });
+  return files.length;
 }

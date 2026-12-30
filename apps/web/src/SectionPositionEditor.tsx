@@ -1,6 +1,7 @@
 import { ChevronDown, ChevronUp } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { NumericInput } from './components/numeric-input';
+import { useHoldRepeat } from './use-hold-repeat';
 import {
   cmToUnitNumber,
   lengthEditStep,
@@ -9,6 +10,9 @@ import {
   unitSuffix,
   type LengthUnit,
 } from './format';
+
+/** Shift multiplies a stepper press by this. */
+const BIG_STEP = 10;
 
 export function SectionPositionEditor({
   valueCm,
@@ -53,10 +57,13 @@ export function SectionPositionEditor({
     else updateText(shown);
   };
 
-  const step = (direction: -1 | 1) => {
+  const hold = useHoldRepeat();
+  /** One step, or ten with Shift held: crossing a board one 0.5 in step at a time is slow. */
+  const step = (direction: -1 | 1, big = false) => {
     const typedCm = parseLen(textRef.current, units);
     const baseCm = Number.isFinite(typedCm) ? typedCm : valueCm;
-    const next = (cmToUnitNumber(baseCm, units) + direction * stepAmount).toFixed(decimals);
+    const amount = big ? stepAmount * BIG_STEP : stepAmount;
+    const next = (cmToUnitNumber(baseCm, units) + direction * amount).toFixed(decimals);
     updateText(next);
     dirty.current = false;
     onCommit(parseLen(next, units));
@@ -94,18 +101,18 @@ export function SectionPositionEditor({
           <button
             type="button"
             aria-label="Increase slice position"
-            title={'Increase by ' + stepLabel}
-            className="flex min-h-0 flex-1 items-center justify-center border-b border-input hover:bg-accent hover:text-accent-foreground"
-            onClick={() => step(1)}
+            title={'Increase by ' + stepLabel + ' (hold to repeat, Shift for ×' + BIG_STEP + ')'}
+            className="flex min-h-0 flex-1 touch-none items-center justify-center border-b border-input hover:bg-accent hover:text-accent-foreground"
+            {...hold((shift) => step(1, shift))}
           >
             <ChevronUp className="size-3 pointer-coarse:size-4" />
           </button>
           <button
             type="button"
             aria-label="Decrease slice position"
-            title={'Decrease by ' + stepLabel}
-            className="flex min-h-0 flex-1 items-center justify-center hover:bg-accent hover:text-accent-foreground"
-            onClick={() => step(-1)}
+            title={'Decrease by ' + stepLabel + ' (hold to repeat, Shift for ×' + BIG_STEP + ')'}
+            className="flex min-h-0 flex-1 touch-none items-center justify-center hover:bg-accent hover:text-accent-foreground"
+            {...hold((shift) => step(-1, shift))}
           >
             <ChevronDown className="size-3 pointer-coarse:size-4" />
           </button>

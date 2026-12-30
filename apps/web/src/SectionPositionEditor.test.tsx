@@ -3,7 +3,8 @@
  * instead of a fixed 2, with 2 as the floor so mm still shows sub-millimetre positions.
  */
 import { fireEvent, render, screen } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
+import { act } from 'react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { LENGTH_UNITS } from './format';
 import { SectionPositionEditor } from './SectionPositionEditor';
 
@@ -26,5 +27,46 @@ describe('<SectionPositionEditor /> precision (P14)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Increase slice position' }));
     expect(field().value).toBe('1510.00');
     expect(onCommit).toHaveBeenCalledWith(151);
+  });
+});
+
+describe('<SectionPositionEditor /> steppers', () => {
+  afterEach(() => vi.useRealTimers());
+  const up = () => screen.getByRole('button', { name: 'Increase slice position' });
+
+  it('steps ten times as far with Shift held', () => {
+    const onCommit = vi.fn();
+    render(<SectionPositionEditor valueCm={150} units={byKey('mm')} onCommit={onCommit} />);
+    fireEvent.pointerDown(up(), { button: 0, shiftKey: true });
+    fireEvent.pointerUp(up());
+    expect(field().value).toBe('1600.00');
+    expect(onCommit).toHaveBeenCalledWith(160);
+  });
+
+  it('keeps stepping while held, and stops on release', () => {
+    vi.useFakeTimers();
+    const onCommit = vi.fn();
+    render(<SectionPositionEditor valueCm={150} units={byKey('mm')} onCommit={onCommit} />);
+    fireEvent.pointerDown(up(), { button: 0 });
+    expect(onCommit).toHaveBeenCalledTimes(1);
+    act(() => {
+      vi.advanceTimersByTime(400 + 70 * 3);
+    });
+    expect(onCommit).toHaveBeenCalledTimes(4);
+    fireEvent.pointerUp(up());
+    act(() => {
+      vi.advanceTimersByTime(1000);
+    });
+    expect(onCommit).toHaveBeenCalledTimes(4);
+    expect(field().value).toBe('1540.00');
+  });
+
+  it('does not step twice for one mouse click', () => {
+    const onCommit = vi.fn();
+    render(<SectionPositionEditor valueCm={150} units={byKey('mm')} onCommit={onCommit} />);
+    fireEvent.pointerDown(up(), { button: 0 });
+    fireEvent.pointerUp(up());
+    fireEvent.click(up(), { detail: 1 });
+    expect(onCommit).toHaveBeenCalledTimes(1);
   });
 });

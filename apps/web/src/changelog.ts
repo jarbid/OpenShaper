@@ -24,6 +24,12 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    id: '2026-12-31-clearer-controls',
+    date: '2026-12-31',
+    title: 'Clearer feedback from the editor',
+    body: 'Analysis overlays now say which views they show in, exports confirm the download has started, and the 3D Flip button has a label. Hold the slice position arrows to keep moving (Shift moves ten times as far), and the editor no longer breaks when your browser translates the page.',
+  },
+  {
     id: '2026-12-29-curvature-comb',
     date: '2026-12-29',
     title: 'A curvature comb you can fair by',

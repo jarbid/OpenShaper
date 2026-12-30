@@ -53,6 +53,34 @@ describe('static site passthrough', () => {
   });
 });
 
+describe('stale route data after a deploy', () => {
+  const missing = () => new Response('', { status: 404 });
+
+  it.each([
+    'https://openshaper.com/static-loader-data-manifest-old123.json',
+    'https://openshaper.com/static-loader-data/surfboard-design-guide.old123.json',
+    'https://openshaper.com/static-loader-data/docs/editing.old123.json',
+  ])('answers a missing %s with empty JSON instead of an empty 404', async (url) => {
+    assetsFetch.mockImplementationOnce(async () => missing());
+    const res = await call(url);
+    expect(res.status).toBe(200);
+    expect(res.headers.get('cache-control')).toBe('no-store');
+    expect(await res.json()).toEqual({});
+  });
+
+  it('serves the real file when it exists', async () => {
+    assetsFetch.mockImplementationOnce(async () => new Response('{"0":null}'));
+    const res = await call('https://openshaper.com/static-loader-data/about.abc.json');
+    expect(await res.text()).toBe('{"0":null}');
+  });
+
+  it('keeps real 404s for every other path', async () => {
+    assetsFetch.mockImplementationOnce(async () => missing());
+    const res = await call('https://openshaper.com/no-such-page');
+    expect(res.status).toBe(404);
+  });
+});
+
 describe('PostHog proxying', () => {
   it('forwards ingestion to the API host, preserving path and query', async () => {
     await call('https://openshaper.com/edge/e/?ip=1', { method: 'POST', body: '{}' });
