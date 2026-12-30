@@ -7,7 +7,7 @@ import type { CurvesDraft } from './build';
 import { planFins } from './fin-plan';
 import { standFins, type FinBody, type StandingFin } from './fins';
 import { readOutline } from './outline-reader';
-import { halfSwallow } from './test-support/boards';
+import { box, halfSwallow, plank } from './test-support/boards';
 import type { CurvePoints, CurvesBoard, Fin, FinSet } from './types';
 
 const starter = (name: string): CurvesBoard => STARTERS.find((s) => s.name === name)!.board;
@@ -261,6 +261,99 @@ describe('standFins', () => {
     expect(said(2)).toEqual([right]);
     const left = 'The side left fin: its base hangs over the notch of the tail.';
     expect(said(1)).toEqual([{ fin: 0, text: left }, right]);
+  });
+
+  describe('on a flat plank 40 wide and 3 thick with two flat grooves on each side, 5 mm deep', () => {
+    /** The lines of the set, from the stringer out: a groove's inner lip, its floor from there to there, its outer lip. */
+    const wide = 8 / 2.5;
+    const [first, second] = [1, 1 + 1.5 * wide].map((lip) =>
+      [0, 0.2, 0.8, 1].map((t) => lip + t * wide),
+    ) as [number[], number[]];
+    const grooved = (...fins: Fin[]): CurvesBoard => ({
+      ...plank({ length: 100, outline: box(20, 4), thick: 3, band: 1.5, tuck: 0.3 }),
+      edges: [{ seam: 'bottom', hard: 1, places: [0, 0, 0.2, 0.3] }],
+      contours: [
+        {
+          ...{ kind: 'channels', each: 2, profile: 'flat', wall: 0.2, land: 0.5, depth: all(0.5) },
+          ...{ front: [0.05, 0.45], back: [0.05, 0.45], places: [0, 0, 0.6, 0.8] },
+        },
+      ],
+      fins: set(...fins),
+    });
+    /** A pair whose bases run straight along the board, so far out from the stringer. */
+    const out = (y: number, over: Partial<Fin> = {}): Fin =>
+      side(0.2, 20 - y, { toe: 0, cant: 0, ...over });
+    const said = (board: CurvesBoard): string[] =>
+      standFins(drawn(board)).warnings.map((w) => w.text);
+
+    it('stands on the floor of a groove and on the flat between two, with its box as deep from there', () => {
+      for (const [y, z] of [
+        [(first[1]! + first[2]!) / 2, 0.5],
+        [(first[3]! + second[0]!) / 2, 0],
+        [(second[1]! + second[2]!) / 2, 0.5],
+        [12, 0],
+      ] as const) {
+        const { fins, warnings } = standFins(drawn(grooved(out(y))));
+        expect(warnings).toEqual([]);
+        expect(fins).toHaveLength(2);
+        for (const { body, pockets } of fins) {
+          for (let i = 0; i < 24; i++) expect(body.positions[3 * i + 2]).toBeCloseTo(z, 3);
+          expect(Math.min(...body.positions.filter((_, i) => i % 3 === 2))).toBeCloseTo(
+            z - 11.4,
+            1,
+          );
+          const { at, inward, depth } = pockets[0]!;
+          expect(at[2]).toBeCloseTo(z, 3);
+          expect(inward[2]).toBeCloseTo(1, 5);
+          expect(at[2] + depth * inward[2]).toBeCloseTo(z + 1.905, 3);
+        }
+      }
+    });
+
+    it('has the foam over the floor for a box in a groove', () => {
+      const thin = (y: number): CurvesBoard => ({
+        ...grooved(out(y)),
+        deck: all(2.3),
+      });
+      // 2.3 takes a box 1.9 deep, and 1.8 does not
+      expect(said(thin(12))).toEqual([]);
+      expect(said(thin((first[1]! + first[2]!) / 2))).toEqual([
+        'The side fins: their boxes are deeper than the board is thick there.',
+      ]);
+    });
+
+    it('says so where a box lies across an edge of a channel, after a box that hangs over the board', () => {
+      const lies = 'The side fins: their boxes lie across the edge of a channel.';
+      for (const y of [first[0]!, first[2]!, second[3]!])
+        expect(said(grooved(out(y)))).toEqual([lies]);
+      const { fins } = standFins(drawn(grooved(out(first[3]!))));
+      // the foil stands on both sides of the lip
+      const roots = Array.from({ length: 24 }, (_, i) => fins[0]!.body.positions[3 * i + 2]!);
+      expect(Math.min(...roots)).toBeCloseTo(0, 3);
+      expect(Math.max(...roots)).toBeGreaterThan(0.05);
+      expect(closed(fins[0]!.body).open).toBe(0);
+      // a base that only crosses one
+      const glassed = {
+        ...grooved(),
+        fins: { ...set(out(first[3]!, { toe: 10 })), system: 'glass-on' },
+      } as const;
+      expect(said(glassed)).toEqual([]);
+      // the channels are gone at 80 % of the board
+      expect(said(grooved(out(first[0]!, { at: 0.85 })))).toEqual([]);
+      // a centre fin's box over the two inner lips
+      const narrow = grooved(centre(0.2, { blade: 'single' }));
+      const near = narrow.contours!.map((c) => ({
+        ...c,
+        front: [0.016, 0.45],
+        back: [0.016, 0.45],
+      }));
+      expect(said({ ...narrow, contours: near as CurvesBoard['contours'] })).toEqual([
+        'The centre fin: its box lies across the edge of a channel.',
+      ]);
+      expect(said(grooved(out(first[0]!, { at: 0.01, base: 8 })))).toEqual([
+        'The side fins: their boxes hang over the end of the board.',
+      ]);
+    });
   });
 
   it('has no fins where the board has none', () => {

@@ -1,16 +1,19 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 /**
  * The fins as they stand on a board: each pair as two, with the height of the bottom under it read off the board's own
- * bottom surface, its blade as a thin closed body, the pockets of its box, and what to say of a fin that does not fit. It
- * reads a board that is only drafted too, so the fins follow a drag.
+ * finished bottom, its channels cut in, its blade as a thin closed body, the pockets of its box, and what to say of a fin
+ * that does not fit. It reads a board that is only drafted too, so the fins follow a drag.
  *
  * The blade stands on the straight line between the two ends of its base, square to it, leant out by its cant; the row at
  * its root is then taken down or up onto the bottom, so it sits on a vee or a concave as it is.
  */
 import { createScratch, DEFAULT_TOLERANCES, surfaceEvalInto } from '@openshaper/geom';
 import type { NurbsSurface } from '@openshaper/geom';
+import type { PanelOnRing } from '../clean/finish';
 import type { Pocket } from '../clean/pocket';
 import type { CurvesDraft } from './build';
+import { depthOf, outAt } from './channels';
+import type { Channels } from './channels';
 import { bladeAt, FOIL, THICK } from './fin-blades';
 import { boxOutline, planFins, type BoxPlan, type FinPlan } from './fin-plan';
 import { readOutline } from './outline-reader';
@@ -56,43 +59,25 @@ interface Under {
   readonly on: boolean;
 }
 
-const looked = new WeakMap<NurbsSurface, Float64Array>();
+/** The same as a surface gives it, and where on that surface it is. */
+interface Found extends Under {
+  readonly u: number;
+  readonly w: number;
+}
 
-/** Reads the half of the bottom at y >= 0 (w up to a half), or all of it if its sides differ, found by where a place is in plan. */
-function underBoard({ parts }: CurvesDraft): (x: number, y: number) => Under {
-  const { surface: S, right } = parts.bottom;
+/** Goes over a surface from a place on it (u, w) to the one that lies at (x, y) in plan, no further than its borders. */
+type Search = (x: number, y: number, u: number, w: number) => Found;
+
+function searchOn(
+  { surface: S }: Pick<PanelOnRing, 'surface'>,
+  [w0, w1]: readonly [number, number],
+): Search {
   const [u0, u1] = S.u.domain;
-  const [w0, w1] = [S.v.domain[0], right ? S.v.domain[1] : (S.v.domain[0] + S.v.domain[1]) / 2];
   const sc = createScratch({ maxDegree: 3, maxDerivs: 1 });
   const d = new Float64Array(9);
   const read = (u: number, w: number): void => surfaceEvalInto(S, u, w, 1, d, 0, sc);
-  const [nu, nw] = [LOOKS[0], right ? 2 * LOOKS[1] : LOOKS[1]];
-  const uOf = (i: number): number => u0 + ((u1 - u0) * i) / nu;
-  const wOf = (j: number): number => w0 + ((w1 - w0) * j) / nw;
-  let looks = looked.get(S);
-  if (!looks) {
-    looked.set(S, (looks = new Float64Array(2 * (nu + 1) * (nw + 1))));
-    for (let i = 0; i <= nu; i++)
-      for (let j = 0; j <= nw; j++) {
-        read(uOf(i), wOf(j));
-        looks.set([d[0]!, d[1]!], 2 * (i * (nw + 1) + j));
-      }
-  }
   const held = (v: number, a: number, b: number): number => Math.min(b, Math.max(a, v));
-  // one place asked for is mostly beside the last: the search starts there, and over the looks only when far off
-  let last: { x: number; y: number; u: number; w: number } | undefined;
-  return (x, y) => {
-    let [best, u, w] = [Infinity, u0, w0];
-    if (last && Math.hypot(x - last.x, y - last.y) <= NEAR) [u, w] = [last.u, last.w];
-    else
-      for (let i = 0; i <= nu; i++)
-        for (let j = 0; j <= nw; j++) {
-          const o = 2 * (i * (nw + 1) + j);
-          // over the notch of a swallow the other side is as near
-          if (right && looks[o + 1]! * y < 0) continue;
-          const off = (looks[o]! - x) ** 2 + (looks[o + 1]! - y) ** 2;
-          if (off < best) [best, u, w] = [off, uOf(i), wOf(j)];
-        }
+  return (x, y, u, w) => {
     let off = Infinity;
     for (let n = 0; n < newtonMaxIter; n++) {
       read(u, w);
@@ -115,9 +100,75 @@ function underBoard({ parts }: CurvesDraft): (x: number, y: number) => Under {
       d[5]! * d[6]! - d[3]! * d[8]!,
       d[3]! * d[7]! - d[4]! * d[6]!,
     ];
-    last = off <= fit ? { x, y, u, w } : undefined;
     const size = (n[2] < 0 ? -1 : 1) * Math.hypot(...n);
-    return { z: d[2]!, up: [n[0] / size, n[1] / size, n[2] / size], on: off <= fit };
+    return { z: d[2]!, up: [n[0] / size, n[1] / size, n[2] / size], on: off <= fit, u, w };
+  };
+}
+
+const looked = new WeakMap<NurbsSurface, Float64Array>();
+
+/**
+ * Reads the half of the bottom without its channels at y >= 0 (w up to a half), or all of it if its sides differ, found
+ * by where a place is in plan.
+ */
+function onUncut({ parts }: CurvesDraft): (x: number, y: number) => Found {
+  const { surface: S, right } = parts.bottom;
+  const [u0, u1] = S.u.domain;
+  const [w0, w1] = [S.v.domain[0], right ? S.v.domain[1] : (S.v.domain[0] + S.v.domain[1]) / 2];
+  const search = searchOn(parts.bottom, [w0, w1]);
+  const [nu, nw] = [LOOKS[0], right ? 2 * LOOKS[1] : LOOKS[1]];
+  const uOf = (i: number): number => u0 + ((u1 - u0) * i) / nu;
+  const wOf = (j: number): number => w0 + ((w1 - w0) * j) / nw;
+  let looks = looked.get(S);
+  if (!looks) {
+    looked.set(S, (looks = new Float64Array(2 * (nu + 1) * (nw + 1))));
+    const p = new Float64Array(3);
+    const sc = createScratch({ maxDegree: 3, maxDerivs: 0 });
+    for (let i = 0; i <= nu; i++)
+      for (let j = 0; j <= nw; j++) {
+        surfaceEvalInto(S, uOf(i), wOf(j), 0, p, 0, sc);
+        looks.set([p[0]!, p[1]!], 2 * (i * (nw + 1) + j));
+      }
+  }
+  // one place asked for is mostly beside the last: the search starts there, and over the looks only when far off
+  let last: { x: number; y: number; u: number; w: number } | undefined;
+  return (x, y) => {
+    let [best, u, w] = [Infinity, u0, w0];
+    if (last && Math.hypot(x - last.x, y - last.y) <= NEAR) [u, w] = [last.u, last.w];
+    else
+      for (let i = 0; i <= nu; i++)
+        for (let j = 0; j <= nw; j++) {
+          const o = 2 * (i * (nw + 1) + j);
+          // over the notch of a swallow the other side is as near
+          if (right && looks[o + 1]! * y < 0) continue;
+          const off = (looks[o]! - x) ** 2 + (looks[o + 1]! - y) ** 2;
+          if (off < best) [best, u, w] = [off, uOf(i), wOf(j)];
+        }
+    const found = search(x, y, u, w);
+    last = found.on ? { x, y, u: found.u, w: found.w } : undefined;
+    return found;
+  };
+}
+
+/**
+ * Reads the finished bottom at a place in plan (y >= 0 on equal sides). Behind the front of a set of channels that is the
+ * strip between the two of its lines that the place is between.
+ */
+function underBoard(c: CurvesDraft): (x: number, y: number) => Under {
+  const uncut = onUncut(c);
+  const { channels: cut } = c.parts;
+  const { channels } = c.shape;
+  if (!cut || !channels) return uncut;
+  const { front, back } = cut;
+  const { lines } = channels;
+  // the one over the stringer is searched as far as that
+  const searches = cut.strips.map((strip, i) => searchOn(strip, [0, i === 0 ? 0.5 : 1]));
+  return (x, y) => {
+    const there = uncut(x, y);
+    if (there.u <= front.sT || (back && there.u >= back.sN)) return there;
+    const past = lines.findIndex((line) => y < outAt(line, x));
+    const i = past < 0 ? lines.length : past;
+    return searches[i]!(x, y, 0.5, i === 0 ? 0.25 : 0.5);
   };
 }
 
@@ -249,14 +300,15 @@ interface Ground {
 function groundOf(c: CurvesDraft, side: Side, under: Ground['under']): Ground {
   const { outline, length } = sideOf(c.board, side);
   const { outAt } = readOutline(outline, length);
-  const { right, heights } = c.shape;
+  const { right, heights, channels } = c.shape;
+  const depth = channels && depthOf(channels);
   /** The board's own y: on equal sides all is read on the left one. */
   const own = right ? (y: number) => (side === 'right' ? -y : y) : Math.abs;
   const start = Math.min(...((side === 'right' && right) || c.shape).samples.x);
   // a swallow's notch: in from the tail tips to where the stringer ends
   const notch = outline.points[0]!.at * length;
   const tip = outline.points[1]!.out;
-  const [top, foot] = [new Float64Array(3), new Float64Array(3)];
+  const [top, foot, floor] = [new Float64Array(3), new Float64Array(3), new Float64Array(3)];
   return {
     outAt,
     under: (x, y) => {
@@ -266,7 +318,8 @@ function groundOf(c: CurvesDraft, side: Side, under: Ground['under']): Ground {
     foam: (x, y) => {
       heights.deck(x, own(y), top);
       heights.bottom(x, own(y), foot);
-      return top[0]! - foot[0]!;
+      depth?.(x, own(y), floor);
+      return top[0]! - foot[0]! - floor[0]!;
     },
     where: (x, y) => {
       // nearer an end than the rail
@@ -279,6 +332,27 @@ function groundOf(c: CurvesDraft, side: Side, under: Ground['under']): Ground {
     },
     bodies: new Map(),
   };
+}
+
+/** Whether a box goes over an edge of a channel, or over the foot of its wall. */
+function acrossLine(
+  { lines, deepest }: Channels,
+  box: readonly (readonly [x: number, y: number])[],
+): boolean {
+  const depth = new Float64Array(3);
+  return lines.some((line) =>
+    // of the other side of the stringer too, for the box of a centre fin
+    [1, -1].some((side) => {
+      const out = box.map(([x, y]) => side * y - outAt(line, x));
+      return out.some((a, k) => {
+        const next = (k + 1) % box.length;
+        const b = out[next]!;
+        if (a > 0 === b > 0) return false;
+        deepest(box[k]![0] + (a / (a - b)) * (box[next]![0] - box[k]![0]), 0, depth);
+        return depth[0]! > 0;
+      });
+    }),
+  );
 }
 
 /** The fins of the board of a draft, standing on it. */
@@ -323,8 +397,14 @@ export function standFins(c: CurvesDraft): Standing {
     if (!mirror || one) {
       const [[bx, by], [fx, fy]] = [left.back, left.front];
       for (const s of [0, 0.5, 1]) check('base', bx + s * (fx - bx), by + s * (fy - by));
-      for (const box of left.boxes)
-        for (const [x, y] of boxOutline(box, left)) {
+      const { channels } = c.shape;
+      const mouths = left.boxes.map((box) => boxOutline(box, left));
+      if (channels && mouths.some((mouth) => acrossLine(channels, mouth))) {
+        for (const [x, y] of mouths.flat()) check('box', x, y);
+        warn(`${one ? 'box lies' : 'boxes lie'} across the edge of a channel`);
+      }
+      for (const [k, box] of left.boxes.entries())
+        for (const [x, y] of mouths[k]!) {
           check('box', x, y);
           if (!(foam(x, y) > box.depth))
             warn(`${one ? 'box is' : 'boxes are'} deeper than the board is thick there`);
