@@ -75,6 +75,7 @@ The old engine goes only after the new one does everything the app does today.
     - colours for slope and for concave depth, a mesh check, and the shaping lines (widest line, deck edge, tuck) in 3D and on the drawings;
     - the graphics designer: colours for deck, bottom and rails, stripes, borders, pinlines, logos and pictures in a stack of layers, kept in the board's file (`docs/design/graphics-designer.md` there);
     - kept versions of a board to compare with, and which layers a drawing shows.
+11. **After the owner's test: one check of the finished rail** in place of two (`core-design.md`, "Where the ring's limit is not kept"). It also lets the 11 sets of channels build that are refused beside a bevelled notch (`core-channels.md` 8).
 
 ## 3. Still open
 
