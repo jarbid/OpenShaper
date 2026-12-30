@@ -223,6 +223,17 @@ describe('the underside', () => {
       expect(hollowAt(cut)).toBeNull();
   });
 
+  it('says how deep its channels are on their card, and nothing where the cut has none', () => {
+    const store = createCurvesStore({ name: '', board: hollow }, READER);
+    store.getState().chooseChannels('four');
+    const { board } = store.getState();
+    const set = board.contours!.findIndex((c) => c.kind === 'channels');
+    expect(hollowAt(cutOf(board, 0.1), set)!.most[1]).toBeCloseTo(0.5, 9);
+    expect(hollowAt(cutOf(board, 0.5), set)).toBeNull();
+    // on the concave's card it is the concave still
+    expect(hollowAt(cutOf(board, 0.1), 0)!.most[1]).not.toBeCloseTo(0.5, 2);
+  });
+
   it('is drawn whole and in true proportion, with its own shape behind the contours', () => {
     const drawn: { colour: string; path: { x: number; y: number }[] }[] = [];
     let path: { x: number; y: number }[] = [];

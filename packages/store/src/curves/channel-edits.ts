@@ -133,6 +133,16 @@ export function setChannels(
   return contours.every((c, k) => c === all[k]) ? board : { ...board, contours };
 }
 
+/** `next`, which is `was` with another tail, with a usual set laid anew as that tail has it. */
+export function followTail(
+  was: CurvesBoard,
+  next: CurvesBoard,
+  r: Pick<CurveReader, 'width' | 'outline' | 'channelLimits'>,
+): CurvesBoard {
+  const { id, usual } = readChannels(was, r);
+  return next === was || !usual || !id || id === 'none' ? next : setChannels(next, id, r);
+}
+
 /** The board with the set that is contour `i` as `make` gives it. */
 function change(board: CurvesBoard, i: number, make: (set: ChannelSet) => ChannelSet): CurvesBoard {
   const set = contoursIn(board)[i];
