@@ -69,7 +69,9 @@ function finsOf(board: CurvesBoard): SheetBoard['fins'] {
   ).map((plan) => ({
     side: plan.side,
     base: [...plan.back, ...plan.front],
-    boxes: plan.boxes.map((box) => boxOutline(box, plan).flat()),
+    boxes: plan.boxes.flatMap((box) =>
+      box.layers.map(({ figure }) => boxOutline(figure, box, plan).flat()),
+    ),
   }));
 }
 

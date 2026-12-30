@@ -34,4 +34,6 @@ export { differs, sideOf } from './sides';
 export type { FinPlan } from './fin-plan';
 export { standFins } from './fins';
 export type { FinBody, FinWarning } from './fins';
+export type { Figure, Layer, Piece } from './fin-boxes';
+export { figurePieces } from './fin-boxes';
 export { boxOutline, planFins } from './fin-plan';

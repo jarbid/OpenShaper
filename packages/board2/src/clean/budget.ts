@@ -273,6 +273,12 @@ export const STL_STEP = 2 ** -12;
 export const POCKET_OUT = 0.5;
 
 /**
+ * How far the straight pieces along a fin box's arcs may lie off them, cm: `drawn` on paper and in DXF, `checked` where
+ * what fits under a box is read, and `step` the furthest there between two places looked at along a straight side.
+ */
+export const BOX_OUTLINE = { drawn: 0.005, checked: 0.02, step: 1 } as const;
+
+/**
  * How many points a section drawn to be edited has for each cell it goes through, by the part it is on: the rail, the deck
  * and the bottom (section.ts), whose hollows are drawn ten times too deep. The cells are a drag's; the points between are
  * the surface's own.

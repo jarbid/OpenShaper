@@ -9,12 +9,14 @@
  */
 import { createScratch, DEFAULT_TOLERANCES, surfaceEvalInto } from '@openshaper/geom';
 import type { NurbsSurface } from '@openshaper/geom';
+import { BOX_OUTLINE } from '../clean/budget';
 import type { PanelOnRing } from '../clean/finish';
 import type { Pocket } from '../clean/pocket';
 import type { CurvesDraft } from './build';
 import { depthOf, outAt } from './channels';
 import type { Channels } from './channels';
 import { bladeAt, FOIL, THICK } from './fin-blades';
+import type { Figure } from './fin-boxes';
 import { boxOutline, planFins, type BoxPlan, type FinPlan } from './fin-plan';
 import { readOutline } from './outline-reader';
 import { sideOf } from './sides';
@@ -277,10 +279,7 @@ function pocketOf(name: string, box: BoxPlan, plan: FinPlan, under: Under): Pock
     at: [box.x, box.y, under.z],
     along: squareTo([fx - bx, fy - by, 0], under.up),
     inward: under.up,
-    shape: box.shape,
-    length: box.length,
-    width: box.width,
-    depth: box.depth,
+    layers: box.layers,
   };
 }
 
@@ -398,17 +397,20 @@ export function standFins(c: CurvesDraft): Standing {
       const [[bx, by], [fx, fy]] = [left.back, left.front];
       for (const s of [0, 0.5, 1]) check('base', bx + s * (fx - bx), by + s * (fy - by));
       const { channels } = c.shape;
-      const mouths = left.boxes.map((box) => boxOutline(box, left));
+      const traced = (figure: Figure, box: BoxPlan) =>
+        boxOutline(figure, box, left, { chord: BOX_OUTLINE.checked, step: BOX_OUTLINE.step });
+      const mouths = left.boxes.map((box) => traced(box.layers[0]!.figure, box));
       if (channels && mouths.some((mouth) => acrossLine(channels, mouth))) {
         for (const [x, y] of mouths.flat()) check('box', x, y);
         warn(`${one ? 'box lies' : 'boxes lie'} across the edge of a channel`);
       }
+      // the first step of a hole is its widest, and says whether it hangs over; each has its own depth to fit
+      for (const [x, y] of mouths.flat()) check('box', x, y);
       for (const [k, box] of left.boxes.entries())
-        for (const [x, y] of mouths[k]!) {
-          check('box', x, y);
-          if (!(foam(x, y) > box.depth))
-            warn(`${one ? 'box is' : 'boxes are'} deeper than the board is thick there`);
-        }
+        for (const [n, { figure, depth }] of box.layers.entries())
+          for (const [x, y] of n === 0 ? mouths[k]! : traced(figure, box))
+            if (!(foam(x, y) > depth))
+              warn(`${one ? 'box is' : 'boxes are'} deeper than the board is thick there`);
     }
     let body = bodies.get(plan.fin);
     if (!body) bodies.set(plan.fin, (body = bodyOf(f, left, under)));

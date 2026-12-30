@@ -3,6 +3,7 @@
  * OpenCascade reads the board's STEP file as it was meant: a valid closed solid for the board and one for each pocket,
  * with their names and volumes, every face and edge as it was written, and no gap that it had to close.
  */
+import { massProperties } from '@openshaper/geom';
 import {
   maxShapeTolerance,
   meshVolume,
@@ -12,7 +13,6 @@ import {
 import type { ShapeHandle } from '@openshaper/geom/testing/occt';
 import { beforeAll, expect, it } from 'vitest';
 import { STARTERS } from '../starters';
-import { POCKET_OUT } from './budget';
 import { measureClean } from './measure';
 import type { Pocket } from './pocket';
 import { pocketSolid } from './pocket-solid';
@@ -25,11 +25,25 @@ beforeAll(async () => {
   kernel = await OcctKernel.init();
 });
 
+/** A box in two steps with round ends, and a waisted one. */
 const slot: Pocket = {
-  ...{ name: 'Boîtier d’aileron', shape: 'slot', length: 17, width: 1.3, depth: 2 },
+  name: 'Boîtier d’aileron',
   ...{ at: [20, 0, 1], along: [1, 0, 0], inward: [0, 0, 1] },
+  layers: [
+    { figure: { length: 17, width: 3, corner: 1.5 }, depth: 0.2 },
+    { figure: { length: 15, width: 1.3, corner: 0.65 }, depth: 2 },
+  ],
 };
-const plug: Pocket = { ...slot, name: 'Leash plug', shape: 'plug', length: 3, width: 3 };
+const plug: Pocket = {
+  ...slot,
+  name: 'Plug',
+  layers: [{ figure: { length: 11, width: 3.75, waist: 2.65, shoulder: 4.575 }, depth: 1.7 }],
+};
+/** cm³ and cm² of a body, by its own exact surfaces. */
+const sizesOf = (p: Pocket): [number, number] => {
+  const m = massProperties(pocketSolid(p));
+  return [m.volume.value, m.area.value];
+};
 
 /** mm. */
 const DEFLECTION = 0.25;
@@ -66,12 +80,7 @@ it.each(BOARDS.slice(STARTERS.length))('%s', (_, board) => {
   expect(parts.map((part) => part.name)).toEqual([name, slot.name, plug.name]);
   // cm and mm: its own triangles are within `DEFLECTION` of the surface, so their volume is within that times the area
   const { volume, surfaceArea } = measureClean(surface);
-  const high = 2 + POCKET_OUT;
-  const sizes = [
-    [volume, surfaceArea],
-    [17 * 1.3 * high, 2 * (17 * 1.3 + 17 * high + 1.3 * high)],
-    [Math.PI * 1.5 ** 2 * high, 2 * Math.PI * 1.5 * (1.5 + high)],
-  ] as const;
+  const sizes = [[volume, surfaceArea], sizesOf(slot), sizesOf(plug)] as const;
   sizes.forEach(([cm3, cm2], i) => {
     const mesh = kernel.tessellate(parts[i]!.shapeHandle as ShapeHandle, {
       linearDeflection: DEFLECTION,

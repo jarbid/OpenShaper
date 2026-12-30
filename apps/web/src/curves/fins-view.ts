@@ -14,7 +14,7 @@ import { contoursIn } from '@openshaper/store/curves';
 import { fmtLen, type LengthUnit } from '../lengths';
 import type { BoardPoint, FinPoint } from './board-points';
 import { channelEdges } from './ContourBands';
-import { outlineOf, planFins } from './engine';
+import { boxOutline, outlineOf, planFins } from './engine';
 import { halfOf } from './half';
 import { drawNote, drawPaper, INK, trace } from './paper';
 
@@ -67,6 +67,8 @@ export interface FinsScene {
 
 /** The spacing of the places the outline is drawn through, px. */
 const EVERY = 3;
+/** How far the drawn edge of a box may lie off its arcs, px. */
+const EDGE_OFF = 0.25;
 /** A base is drawn about as thick as a blade, cm. */
 const BLADE = 0.7;
 
@@ -118,23 +120,22 @@ export function drawFinsView(ctx: CanvasRenderingContext2D, s: FinsScene): void 
     ctx.lineCap = 'butt';
 
     // the boxes over the bases, so that both are seen
-    const turn = Math.atan2(front.y - back.y, front.x - back.x);
     ctx.lineWidth = 1;
     ctx.strokeStyle = '#FFFFFF';
+    const chord = EDGE_OFF / vp.scale;
     for (const box of plan.boxes) {
-      const c = onScreen(vp, [box.x, box.y]);
-      const [w, h] = [box.length * vp.scale, box.width * vp.scale];
-      ctx.beginPath();
-      if (box.shape === 'plug') ctx.arc(c.x, c.y, w / 2, 0, 2 * Math.PI);
-      else {
-        const [cos, sin] = [Math.cos(turn), Math.sin(turn)];
-        const corner = (a: number, b: number): ScreenPoint => ({
-          x: c.x + (a * w * cos - b * h * sin) / 2,
-          y: c.y + (a * w * sin + b * h * cos) / 2,
-        });
-        trace(ctx, [corner(-1, -1), corner(1, -1), corner(1, 1), corner(-1, 1), corner(-1, -1)]);
+      const hole = boxOutline(box.layers[0]!.figure, box, plan, { chord });
+      const slots = box.slots.map((s) =>
+        boxOutline(s.figure, box, plan, { along: s.along, chord }),
+      );
+      for (const outline of [hole, ...slots]) {
+        ctx.beginPath();
+        trace(
+          ctx,
+          [...outline, outline[0]!].map((p) => onScreen(vp, p)),
+        );
+        ctx.stroke();
       }
-      ctx.stroke();
     }
 
     const held = chosen?.curve === 'fin' && on && (plan.side === chosen.side || plan.side === 0);
