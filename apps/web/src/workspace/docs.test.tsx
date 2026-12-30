@@ -24,6 +24,7 @@ import { QUALITY_3D } from '../view3d-settings';
 
 // the page head needs the static-site generator's provider
 vi.mock('../seo/Seo', () => ({ Seo: () => null }));
+vi.mock('../seo/JsonLd', () => ({ JsonLd: () => null }));
 
 const page = (ui: React.ReactElement) => render(<MemoryRouter>{ui}</MemoryRouter>);
 
