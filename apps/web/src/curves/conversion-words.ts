@@ -18,10 +18,11 @@ const listed = (words: readonly string[]): string => new Intl.ListFormat('en-GB'
 
 /** `board` as it was converted. The first sentences are all that most will want to know. */
 export function conversionWords(
-  { most, typical, bottom, thickness, litres, found, leftOut, flagged, points }: ConversionReport,
+  report: ConversionReport,
   { length, fins, edges }: CurvesBoard,
   units: LengthUnit,
 ): { readonly short: readonly string[]; readonly details: readonly string[] } {
+  const { most, typical, bottom, thickness, litres, found, channels, leftOut, flagged, points } = report; // prettier-ignore
   // a number and its unit stay on one line
   const whole = (text: string): string => text.replaceAll(' ', '\u00A0');
   const small = (cm: number): string => whole(fmtSmallLen(cm, units));
@@ -43,6 +44,11 @@ export function conversionWords(
             `The shape of its bottom is up to ${small(bottom.cm)} off, ${place(bottom.x)}. Look at it there.`,
           ]
         : []),
+      ...(channels === undefined
+        ? []
+        : [
+            `Its channels are straight now. They lie up to ${small(channels)} beside the old ones, which followed the outline.`,
+          ]),
       ...(leftOut.length > 0 ? [`Left out: ${listed(leftOut)}.`] : []),
     ],
     details: [

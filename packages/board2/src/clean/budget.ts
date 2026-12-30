@@ -367,6 +367,11 @@ export const CURVES_LIMITS = {
 export const CONVERSION = {
   /** How near the outline, the rocker and the deck's centre line are kept to the old board's, cm. */
   kept: 0.08,
+  /**
+   * Channels that start within `runsOff` of the tail run off it, cm: nearer the older editor cannot have them, and it says so
+   * there. A round one has no wall: `wall` is what it gets if a hand makes it another shape, as the usual ones have it.
+   */
+  channels: { runsOff: 0.5, wall: 0.2 },
   /** A fin on the left and one on the right are a pair where their numbers are this near, cm or degrees: as the fins' panel has it. */
   pair: 0.05,
   /** How far off the deck, the bottom and the rail may be: anywhere, and over 95% of them, cm. */

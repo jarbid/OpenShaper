@@ -78,6 +78,18 @@ some boards (below): a point has the old board's own value at its place, and wha
   and that is most of what a board moves by. The widest line stays at its height where a vee lifts the bottom.
 - **Vees and hollows on record** become contours of their kind with their widths, as near as the new formulas are to the
   older ones. One depth that comes in and goes stays that; any other is followed along the board.
+- **Channels** become the new set by their own numbers, with nothing fitted: the count, the width, the flat between two, the
+  depth at each of its points, and the four places along the board, but for a fade under 5 cm, which gets 5. The older editor
+  cannot start them nearer to the tail than 5 mm and says that they run off it there: so they do.
+  - _Shape across:_ round, a parabola. The old one is that parabola squared, so the new is up to a quarter of the depth deeper
+    on its flanks, and has an edge where the old one ran out level. The other two shapes are farther off.
+  - _In plan:_ the old ones keep their distance from the outline and the new ones are straight. They agree where the set starts
+    and where it ends. Between those the outline bends away: by 12 mm on 42 cm of the sample shortboard, by 24 on 64. The report
+    says how far. Lines through where they are fully deep would be nearer there, but on that second set they start outside the
+    bottom, and the engine refuses it.
+  - _On the stringer_ there are none. _At the ends_ see the set's own note (`core-channels.md`).
+  - _How it fails:_ what the engine has no room for, such as a channel under 8 mm wide, and every set after the first, is left out
+    and said, and the board opens without.
 - **Vees and hollows that were drawn into the sections** (all kernel boards, and the older editor's own templates) are looked
   for beside those on record: a vee where the bottom rises to the rail, a concave where it falls to it, and a double in
   either. The widths are the ones of a short list that leave least. The depth at each place is the middle of all those that
@@ -89,7 +101,8 @@ some boards (below): a point has the old board's own value at its place, and wha
   was drawn into the sections, if it turns by 10 degrees or more over more than 15 cm of the board. An edge at the tail
   follows the fins where it fades within 1 cm of where the editor would have it.
 - **Fins.** The back of the base, the inset there and the sizes, from the old record, which has the inset at the middle of
-  the base and turns the fin about it. A pair is as its left one.
+  the base and turns the fin about it. A fin on the left and one on the right with the same numbers are a pair; any other
+  stands alone. In both engines the left is where y is plus, looking to the nose, whatever today's fin panel calls it.
 
 ## 3. The ends, the stringer and the widest line
 
@@ -121,16 +134,17 @@ Below 0.8 the engines themselves differ by 1 to 2 mm, so more points buy nothing
 ## 5. How far it moved
 
 The new half and the old one, each as triangles. From the points of the new surface to the old triangles, and from the old
-points to the new ones, over the whole half, so that neither can hide what the other lacks. The most is the largest of all;
+points to the new ones, over the whole half and with the channels, so that neither can hide what the other lacks. That is
+the way to the nearest place of the other: channels that lie beside the old ones are off by no more than their depth. The most is the largest of all;
 typical is the larger of the two 95th percentiles by area. The points measured from are the meshes' own, not the places the
-curves were read at. Channels and a right side of its own are taken off the old board first, as the report says. The
+curves were read at. What is left out is taken off the old board first, as the report says. The
 bottom's own shape is its height over the stringer, compared at 50 places out to where the rail starts on either board, wherever
 the board is over 4 cm wide; they are not the places its lines were found at, and 97 of them find at most 0.02 mm more. Thickness is the finished one, over a hollow.
 
 ## 6. Left out, flagged, refused
 
-- Left out and said: channels; a right side that differs from the left (the left is taken); the 3D layers of a Shape3D
-  board, by what each is, but for such a cut through the tail; a side fin without its pair, and fins that the new board cannot have.
+- Left out and said: channels that the new board has no room for; a right side that differs from the left (the left is taken);
+  the 3D layers of a Shape3D board, by what each is, but for such a cut through the tail; fins that the new board cannot have.
 - Flagged, and opened all the same: a board that moved more than the limits, and a bottom more than 0.5 mm off.
 - Refused: a file that cannot be read, and a board that the new engine does not build, with the engine's own sentence, or
   that the normal editor can still open it.

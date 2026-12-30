@@ -119,7 +119,7 @@ export function readKernel(
     leftOut: [...namesOf(board, round ? layers.filter((l) => l !== cut!.layer) : layers)],
     // these boards are cut square there
     notch: CONVERSION.notch,
-    ...(round && { uncut: () => readKernel(from, layers, null) }),
+    ...(round && { less: () => readKernel(from, layers, null) }),
     surface() {
       const mesh = tessellateBoard(board, { targetFaceSize: CONVERSION.measure.face });
       const up = (p: number): number => mesh.normals[3 * p + 2]!;

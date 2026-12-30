@@ -4,10 +4,14 @@ import { expect, it } from 'vitest';
 import type { Layer } from '../classic/layers';
 import { readKernel } from '../classic/old-board';
 import { CONVERSION, CONVERSION_BUDGET } from '../clean/budget';
+import { lineWidthOf } from '../core/line-width';
+import { planOf } from '../core/outline';
 import { studyBoard } from '../study/test-support/boards';
 import { classicNotched, GOLDENS } from '../test-support/classic-samples';
 import { swallowBoard } from '../testing';
 import type { RailsBoard } from '../trim/board';
+import { halfWidthOf } from '../trim/outline';
+import type { ChannelsFeature } from '../types';
 import { convert } from './convert';
 import type { OldBoard } from './old-board';
 import type { OldFin } from './old-fins';
@@ -175,9 +179,43 @@ it('makes a swallow tail of a cut through the tail that a Shape3D file has besid
   expect(stump.report.leftOut).toEqual(['a cut through the tail']);
 });
 
+it('brings the channels of the older editor over with their own numbers, straight from where they ended to where they started', () => {
+  const plain = studyBoard('shortboard');
+  const set = (numbers: Partial<ChannelsFeature>, keys: readonly (readonly [number, number])[]): ChannelsFeature =>
+    ({ id: 'c', enabled: true, kind: 'channels', count: 2, width: 3, pitch: 4, railInset: 4, ...numbers, depth: { keys: keys.map(([s, value]) => ({ s, value })) } }); // prettier-ignore
+  const cut = set({}, [[20, 0], [32, 0.2], [48, 0.2], [62, 0]]); // prettier-ignore
+  const { board, report } = made(readRails({ ...plain, features: [cut] }));
+  const channels = board.contours!.find((c) => c.kind === 'channels')!;
+  expect(channels).toMatchObject({ each: 2, profile: 'round', depth: [[0, 0.2], [1, 0.2]] }); // prettier-ignore
+  expect(channels.places.map((p) => p * board.length)).toEqual([20, 32, 48, 62].map((x) => expect.closeTo(x, 9) as number)); // prettier-ignore
+  expect(channels.land * cut.width).toBeCloseTo(cut.pitch - cut.width, 9);
+  // where they start and where they end their lines are as far from the outline as they were
+  const w = new Float64Array(2);
+  lineWidthOf(planOf(board.outline, board.length).rails)(62, w);
+  const half = halfWidthOf(plain.outline);
+  for (const [lines, x] of [[channels.front, 62], [channels.back, 20]] as const) // prettier-ignore
+    expect(lines.map((share) => half(x) - share * w[0]!)).toEqual([11, 4].map((cm) => expect.closeTo(cm, 6) as number)); // prettier-ignore
+  // between them the outline bends away
+  expect(report.channels).toBeGreaterThan(0.5);
+  expect(report.channels).toBeLessThan(2);
+  expect(report.leftOut).toEqual([]);
+
+  // as near to the tail as the older editor has them they run off it. Of two sets the first one comes over
+  const off = set({ count: 1, width: 2, railInset: 2 }, [[0.5, 0], [12, 0.2], [25, 0.2], [40, 0]]); // prettier-ignore
+  const two = made(readRails({ ...plain, features: [off, cut] }));
+  expect(two.board.contours!.find((c) => c.kind === 'channels')!.places.slice(0, 2)).toEqual([0, 0]); // prettier-ignore
+  expect(two.report.leftOut).toEqual(['4 channels']);
+
+  // narrower than the new engine can have them
+  const narrow = made(readRails({ ...plain, features: [set({ width: 0.6 }, [[20, 0], [32, 0.2], [48, 0.2], [62, 0]])] })); // prettier-ignore
+  expect(narrow.board.contours?.some((c) => c.kind === 'channels')).toBe(false);
+  expect(narrow.report.channels).toBeUndefined();
+  expect(narrow.report.leftOut).toEqual(['4 channels']);
+});
+
 it('converts the left side of a board with two sides, and says what it left out', () => {
-  const { report } = made(readRails(studyBoard('asymmetric')));
-  expect(report.leftOut).toEqual(['4 channels', 'the right side’s own shape']);
+  const { report } = convert(readRails(studyBoard('asymmetric'))) as Extract<ReturnType<typeof convert>, { ok: true }>; // prettier-ignore
+  expect(report.leftOut).toEqual(['the right side’s own shape']);
 });
 
 it("keeps the older editor's edge, records and fins, and the edge follows the fins if it did", () => {
