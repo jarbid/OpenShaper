@@ -162,9 +162,11 @@ export function setRunsOff(board: CurvesBoard, i: number, off: boolean): CurvesB
     if (off === runsOff(c)) return c;
     const [, , fade, end] = c.places;
     if (off) return moved(c, [0, 0, fade, end]);
-    const full = FADED_FROM + USUAL_FADE;
+    // channels cannot be cut across a notch: theirs end in front of where the outline meets the stringer
+    const begin = FADED_FROM + (c.kind === 'channels' ? board.outline.points[0]!.at : 0);
+    const full = begin + USUAL_FADE;
     const from = Math.max(full, fade);
-    return moved(c, [FADED_FROM, full, from, fade === 1 ? 1 : Math.max(end, from + least)]);
+    return moved(c, [begin, full, from, fade === 1 ? 1 : Math.max(end, from + least)]);
   });
 }
 

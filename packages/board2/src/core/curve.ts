@@ -164,14 +164,19 @@ export const breaksOf = (b: ClampedBasis): number[] => [...new Set(b.knots)];
 /**
  * Where coordinate `axis` of `c` is stationary inside its pieces, ascending: a cubic piece's slope is a
  * parabola, so its places are exact. Between two of them (and the pieces' ends) the coordinate only rises or
- * only falls.
+ * only falls. `from`, `to`: only those between these two.
  */
-export function turnsOf(c: ClampedCurve<1 | 2>, axis = 0): number[] {
+export function turnsOf(
+  c: ClampedCurve<1 | 2>,
+  axis = 0,
+  [from, to]: readonly [number, number] = [-Infinity, Infinity],
+): number[] {
   const sc = createScratch({ maxDegree: 3, maxDerivs: 3 });
   const d = new Float64Array(4 * c.dim);
   const ks = breaksOf(c.basis);
   const out: number[] = [];
   for (let i = 0; i + 1 < ks.length; i++) {
+    if (ks[i + 1]! <= from || ks[i]! >= to) continue;
     const h = ks[i + 1]! - ks[i]!;
     curveEvalInto(c, ks[i]!, 3, d, 0, sc);
     const [p, q, r] = [d[c.dim + axis]!, d[2 * c.dim + axis]!, d[3 * c.dim + axis]! / 2];
@@ -182,7 +187,7 @@ export function turnsOf(c: ClampedCurve<1 | 2>, axis = 0): number[] {
     const at = [m / r, p / m].filter((t) => t > 0 && t < h).sort((u, v) => u - v);
     out.push(...at.map((t) => ks[i]! + t));
   }
-  return out;
+  return out.filter((t) => t > from && t < to);
 }
 
 /** The least and the greatest value of `c`, and where. */

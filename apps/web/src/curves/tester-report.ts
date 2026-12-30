@@ -15,11 +15,14 @@ export const VERSION: string =
 export const TASKS = [
   {
     id: 'start',
-    text: 'Start from the board nearest to one you know (File, starting boards) and give it your length, width and thickness. Are the litres what you would expect?',
+    text: 'Start from the board nearest to one you know (File, under New board) and give it your length, width and thickness. Are the litres what you would expect?',
   },
   { id: 'outline', text: 'Change the outline: drag a point, and pick another tail.' },
   { id: 'rocker', text: 'Change the rocker, and the thickness along the board.' },
-  { id: 'rails', text: 'Pick a deck and a rail, and add a hard line under More hard lines.' },
+  {
+    id: 'rails',
+    text: 'Pick a deck and a rail, and add a hard line: under Fine tune, More hard lines.',
+  },
   {
     id: 'bottom',
     text: `Put ${CHANNELS_IN_LIST ? 'a concave, a vee or channels' : 'a concave or a vee'} into the bottom. Does the cross-section show what you expect?`,
@@ -29,11 +32,11 @@ export const TASKS = [
     ? [
         {
           id: 'sides',
-          text: 'Make the two sides different: another tail or rail on one side.',
+          text: 'Make the two sides different: untick Both sides the same, then give one side another tail or rail.',
         } as const,
       ]
     : []),
-  { id: 'look', text: 'Turn the board in 3D and look at it in another finish.' },
+  { id: 'look', text: 'Turn the board in 3D, and pick another Look for it.' },
   { id: 'file', text: 'Save it to a file, and open that file again.' },
   {
     id: 'export',

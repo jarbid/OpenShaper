@@ -104,7 +104,7 @@ import {
   type SectionPart,
 } from './section-edits';
 import { setTail } from './tail-edits';
-import { chooseWings, setWing, type Wing } from './wing-edits';
+import { addWing, chooseWings, removeWing, setWing, type Wing } from './wing-edits';
 import { WING_CHOICES, type WingPresetId } from './wing-numbers';
 import { ROCKER_CHOICES, usualRocker, type RockerPresetId } from './rocker-list';
 import {
@@ -177,6 +177,10 @@ export interface CurvesState extends HistoryFields<CurvesHistoryEntry> {
   chooseWings(id: WingPresetId): void;
   /** Wing `i`'s place (cm from the tail), depth or roundness; the one nearest the tail is 0. */
   setWing(i: number, to: Partial<Wing>): void;
+  /** One pair of wings more, ahead of the others. */
+  addWing(): void;
+  /** The foremost pair off. */
+  removeWing(): void;
   chooseDeck(id: DeckPresetId): void;
   chooseBottom(id: BottomPresetId): void;
   chooseRails(id: RailPresetId): void;
@@ -378,6 +382,8 @@ export function createCurvesStore(
         sided((b) => chooseWings(b, id, reader), `Wings: ${label}`);
       },
       setWing: (i, to) => sided((b) => setWing(b, i, to, reader), 'Change wing'),
+      addWing: () => sided((b) => addWing(b, reader), 'Add wings'),
+      removeWing: () => sided((b) => removeWing(b, reader), 'Take wings off'),
       chooseDeck: (id) => {
         const { label } = DECK_CHOICES.find((c) => c.id === id)!;
         edit((b) => setDeck(b, id), `Deck: ${label}`);

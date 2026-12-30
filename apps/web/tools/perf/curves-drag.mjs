@@ -3,8 +3,9 @@
  * How long a step of a drag takes on the engine of the stored curves (docs/design/core-design.md, 3.4), in
  * Chromium: the gallery's five boards with a hard tail, six things dragged on each, a move a frame.
  *
- *   node tools/perf/curves-drag.mjs [--slow 4] [--moves 60] [--boards shortboard,longboard] [--json out.json]
+ *   node tools/perf/curves-drag.mjs [--slow 4] [--moves 60] [--boards shortboard,longboard] [--channels] [--json out.json]
  *
+ * `--channels`: with four wedges that run off the tail, whose depth is dragged too (docs/design/core-channels.md, 11).
  * It bundles the page in curves-drag/ by itself, so it needs no build. `--slow` slows the page's thread through
  * the browser, which does not reach a worker: the engine then runs on the page's thread, and the copying to and
  * from a worker is left out. The time a graphics card takes to draw is not in the numbers.
@@ -26,6 +27,16 @@ const SLOW = Number(arg('--slow', '1'));
 const MOVES = Number(arg('--moves', '60'));
 const BOARDS = arg('--boards', 'shortboard,funboard,longboard,swallow-shortboard,fish').split(',');
 const JSON_OUT = arg('--json', null);
+const CHANNELS = process.argv.includes('--channels');
+
+const WEDGES = {
+  ...{ kind: 'channels', each: 2, profile: 'wedge', wall: 0.2, land: 0.25 },
+  ...{ front: [0.05, 0.6], back: [0.05, 0.5], places: [0, 0, 0.2, 0.35] },
+  depth: [
+    [0, 0.5],
+    [1, 0.5],
+  ],
+};
 
 /** The gallery's boards as stored curves, without concaves and with a hard tail. */
 async function storedBoards() {
@@ -48,7 +59,8 @@ async function storedBoards() {
         }));
         const c = curvesFrom({ ...b, features: [], rails: { plus } });
         const places = [0, 0, 30 / c.length, 45 / c.length];
-        return [name, { ...c, edges: [{ seam: 'bottom', hard: 1, places }] }];
+        const edges = [{ seam: 'bottom', hard: 1, places }];
+        return [name, { ...c, edges, ...(CHANNELS && { contours: [WEDGES] }) }];
       }),
     );
   } finally {
@@ -123,7 +135,8 @@ try {
   const say = (q) => `half ${q[0]}, 95% ${q[1]}, 99% ${q[2]}, worst ${q[3]} ms`;
   console.log(`A fixed piece of work once a frame on the ${where}: ${say(even)}`);
   if (slowed) console.log(`The same, slowed ${SLOW} times: ${say(slowed)}`);
-  const edits = await page.evaluate(() => window.curvesDrag.edits);
+  const all = await page.evaluate(() => window.curvesDrag.edits);
+  const edits = all.filter((e) => CHANNELS || e !== 'the depth of the channels');
   const results = [];
   for (const [name, board] of Object.entries(boards))
     for (const edit of edits) {

@@ -4,12 +4,14 @@ import { readOutline } from '@openshaper/board2/core/outline-reader';
 import { STARTERS } from '@openshaper/board2/starters';
 import { describe, expect, it } from 'vitest';
 import {
+  addWing,
   chooseWings,
   createCurvesStore,
   moveOutlinePoint,
   readTail,
   readWingChoice,
   readWings,
+  removeWing,
   setLength,
   setTail,
   setWing,
@@ -102,4 +104,36 @@ it('is a step of the store that undoes, and a choice over a choice is the last a
   expectSame(store.getState().board, board);
   store.getState().undo();
   expect(readWings(store.getState().board)).toHaveLength(1);
+});
+
+describe('a pair more', () => {
+  it('goes on from two, ahead of them, and builds', () => {
+    const two = chooseWings(board, 'two', reader);
+    const three = addWing(two, reader);
+    const wings = readWings(three);
+    expect(wings).toHaveLength(3);
+    const [a, b, c] = wings;
+    expect(c!.at).toBeGreaterThan(b!.at);
+    expect(c!.depth).toBeCloseTo(b!.depth, 6);
+    // the gap to the wide point shrinks as it did the time before
+    const wide = reader.outline(board.outline, board.length).widest[0] * board.length;
+    expect((wide - c!.at) / (wide - b!.at)).toBeCloseTo((wide - b!.at) / (wide - a!.at), 6);
+    expect(buildCurves(three).ok).toBe(true);
+    expectSame(withoutWings(three), board);
+    expect(readWingChoice(three, reader).id).toBeNull();
+  });
+
+  it('comes off again, the others as they were', () => {
+    const two = chooseWings(board, 'two', reader);
+    expectSame(removeWing(addWing(two, reader), reader), two);
+    expect(removeWing(board, reader)).toBe(board);
+  });
+
+  it('is the usual one on a board that has none, and stops where there is no room', () => {
+    expect(addWing(board, reader)).toEqual(chooseWings(board, 'one', reader));
+    let full = board;
+    for (let i = 0; i < 12; i++) full = addWing(full, reader);
+    expect(addWing(full, reader)).toBe(full);
+    expect(buildCurves(full).ok).toBe(true);
+  });
 });

@@ -30,7 +30,8 @@ the surface at its quarters and middle is that near.
 
 - Page 1: name, numbers, a 100 mm and a 4 in ruler, and a map of the pages.
 - Outline: the half from the stringer, the stringer line, a tick every
-  25 cm or 12 in from the tail, the half width at each place, and each fin's base and boxes.
+  25 cm or 12 in from the tail, the half width at each place, and each fin's base and boxes. The edges of channels are
+  dashed lines, from where the set starts to where each edge ends.
   Where the two sides differ there are two, LEFT above its stringer and RIGHT below, and the cuts, the DXF, the spec
   sheet and the rail bands show both (`core-two-sides.md`, "The paper"). A board with equal sides has the paper it
   had.
@@ -45,7 +46,7 @@ the surface at its quarters and middle is that near.
 
 R12, mm. Layers: `OUTLINE` (the whole outline, closed), `STRINGER`, `ROCKER` (what a blank's bottom is cut to), `BOTTOM` (the
 finished one, only where a concave lifts it), `DECK`, `SECTIONS` (half cuts, in a row), `FINS` (each fin's base, and its
-boxes), `LABELS` (their names; leave out when cutting).
+boxes), `CHANNELS` (their edges on the bottom, both sides; the layer is there only with channels), `LABELS` (their names; leave out when cutting).
 
 ## Rail bands
 

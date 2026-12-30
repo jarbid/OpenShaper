@@ -68,13 +68,18 @@ function bottomWords(board: CurvesBoard, len: (cm: number) => string): string[] 
     vee: 'Vee',
     channels: 'Channels',
   } as const;
+  const shapes = { wedge: 'wedges', round: 'round', flat: 'with flat floors' } as const;
   return [
     ...(id && contours.length ? [`${BOTTOM_CHOICES.find((q) => q.id === id)!.label}.`] : []),
     ...contours.map((contour) => {
       const { kind, deepest, places } = contour;
       const side = 'side' in contour && contour.side ? ` on the ${contour.side} side` : '';
       const [start, end] = [places[0] * board.length, places[3] * board.length];
-      return `${kinds[kind]}${side}, ${len(deepest)} deep, from ${len(start)} to ${len(end)} from the tail.`;
+      const named =
+        contour.kind === 'channels'
+          ? `${kinds[kind]}${side || ' on each side'}: ${contour.each}, ${shapes[contour.profile]}`
+          : `${kinds[kind]}${side}`;
+      return `${named}, ${len(deepest)} deep, from ${len(start)} to ${len(end)} from the tail.`;
     }),
     ...(shaped ? ['The bottom also has a shape of its own across.'] : []),
   ];

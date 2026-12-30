@@ -59,3 +59,43 @@ test('wings: a usual pair, its numbers, a drag of its corner, and two pairs', as
   await page.screenshot({ path: test.info().outputPath('wings.png') });
   expect(errors).toEqual([]);
 });
+
+test('wings: a pair more, and a wing on one side only', async ({ page }) => {
+  test.setTimeout(150_000);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.goto('/app?engine=curves');
+  await expect(page.getByTestId('curves-3d')).toHaveAttribute('data-drawn', 'true', {
+    timeout: 90_000,
+  });
+  await page
+    .getByRole('button', { name: 'Reject' })
+    .click()
+    .catch(() => {});
+
+  await page.getByTestId('curves-wings-two').click();
+  await page.getByRole('button', { name: 'Fine tune' }).click();
+  await page.getByRole('button', { name: 'Add a pair of wings' }).click();
+  await expect(page.getByLabel('Middle wing depth')).toBeVisible();
+  await expect(page.getByTestId('curves-refusal')).toHaveText('');
+  await page.getByRole('button', { name: 'Take the front pair off' }).click();
+  await expect(page.getByLabel('Middle wing depth')).toHaveCount(0);
+  await expect(page.getByTestId('curves-wings-two')).toHaveAttribute('aria-pressed', 'true');
+
+  // one side only: the left gets a wing of its own, the right keeps its one
+  await page.getByTestId('curves-wings-one').click();
+  await page.getByLabel('Both sides the same').click();
+  await page.getByRole('button', { name: 'Add a wing on this side' }).click();
+  await expect(page.getByLabel('Front wing depth')).toBeVisible();
+  await expect(page.getByTestId('curves-refusal')).toHaveText('');
+  await page.waitForTimeout(2500);
+  await page.screenshot({ path: test.info().outputPath('wing-one-side.png') });
+  await page.getByRole('button', { name: 'Take the front wing off' }).click();
+  await expect(page.getByLabel('Front wing depth')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Add a wing on this side' }).click();
+  await page.getByRole('button', { name: 'Right', exact: true }).click();
+  await expect(page.getByLabel('Wing depth', { exact: true })).toBeVisible();
+  await expect(page.getByLabel('Front wing depth')).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
