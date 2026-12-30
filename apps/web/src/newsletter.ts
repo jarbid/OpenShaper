@@ -25,7 +25,12 @@ export type SubscribeError = 'invalid' | 'not_configured' | 'provider' | 'networ
 export type SubscribeResult = { ok: true } | { ok: false; error: SubscribeError };
 
 export type NewsletterAction =
-  'shown' | 'submitted' | 'subscribed' | 'failed' | 'not_now' | 'timed_out';
+  | 'shown'
+  | 'submitted'
+  | 'subscribed'
+  | 'failed'
+  | 'not_now'
+  | 'timed_out';
 
 const KEY = 'bs.newsletter';
 const TIMEOUT_MS = 8000;
