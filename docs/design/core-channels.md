@@ -304,17 +304,25 @@ The walls of a channel twist from its ends to its middle while hardly bending, s
 
 ## 11. What a step of a drag costs
 
-Estimated from `core-design.md` 3.4 (A). Four wedges, one half worked out, the other mirrored.
+Four wedges, one half worked out, the other mirrored, against the same board without channels.
 
-| Work                       | From                                                                                                               | ms         |
-| -------------------------- | ------------------------------------------------------------------------------------------------------------------ | ---------- |
-| The strips' heights        | About as many exact heights as today's bottom, which takes up to 3                                                 | 1 to 3     |
-| The rail over the channels | 4 pieces a side with 4 to 10 stations (M, 12), a section and a root each. The ring's 60 to 85 sections take 1 to 2 | 1 to 2     |
-| The triangles              | About 25 small faces beside three large ones, whose triangles take 2 to 4                                          | 1 to 2     |
-| **More on a step**         |                                                                                                                    | **3 to 7** |
+**Measured** (2026-12-30, a server processor with other work beside it; ms, the solve and the triangles, without the browser). Before and after ran in turn, three times 210 steps each; of the three the lowest is given, so these are nearest to what a quiet machine does.
 
-- **Dragging a channel** leaves the ring, the deck and the front of the bottom as they were, so such a step is about 6 to 12 at the median: like a rail's or a line's today.
-- **Dragging the outline** does all of today's work and this on top. That drag misses the owner's mark today (33 to 39 at the 99th percentile, the mark is 30) and will miss it by more. The way to win it back is the waiting described in 3.4 there, not a coarser channel.
+| Board, what is dragged              | Fastest tenth, before | Fastest tenth | Half       |
+| ----------------------------------- | --------------------- | ------------- | ---------- |
+| Shortboard, the rocker, no channels | 5.9 + 2.4             | 5.4 + 2.5     | 6.5 + 2.8  |
+| Shortboard, the rocker              | 12.8 + 3.3            | 11.9 + 3.3    | 13.1 + 3.9 |
+| Shortboard, a channel's depth       | 8.0 + 3.3             | 6.9 + 3.3     | 8.0 + 3.7  |
+| Fish, the rocker, no channels       | 8.2 + 3.3             | 7.4 + 3.4     | 8.0 + 3.8  |
+| Fish, the rocker                    | 16.5 + 4.2            | 14.6 + 4.2    | 15.8 + 4.8 |
+| Fish, a channel's depth             | 9.3 + 4.2             | 8.4 + 4.3     | 9.2 + 4.9  |
+
+- Before and after differ by two pieces of needless work, and by no bit in 936 digests of boards with and without channels: how a solve copies its values (`prepareInterpolation`, every board gains), and turns of a curve looked for where nobody asked (`turnsOf`).
+- So channels add about 7 to 8 to a step that moves the whole board. It was estimated at 3 to 7. The strips take about 4 parts in 10 of the time the channels do, the rail over them another 3 to 4, finding where the lines leave the board 1, and the cut in front half of that (M, a profile of the Shortboard). No single piece is large.
+- **In a browser, not measured on a quiet machine yet.** With other work beside it, four boards (`curves-drag.mjs --channels`): half of the steps within 15 for a channel's depth, 21 to 28 for the rail, an edge or a line, 29 to 30 for the rocker and the outline, and 1 in 100 over 70. Without channels, a minute later, half within 7 to 12 and 1 in 100 over 19 to 38.
+- **Against the owner's mark** (at most 30 at the 99th percentile), expected on a quiet machine, an estimate: a channel's depth is inside it, at 13 to 15 for half of the steps. The rocker and the outline take 18 to 22 for half of them. That is longer than a frame, so a step often waits for the one before it, and the slowest 1 in 100 will be over 30. The rail and the deck are near the mark and may fall on either side of it.
+
+The way to win it back is the waiting described in `core-design.md` 3.4, not a coarser channel.
 
 ## 12. The first test: can it be wrong?
 
