@@ -88,6 +88,21 @@ it('opens what other programs write: a point twice, a tail a hair beside the str
   expect(report.flagged).toEqual([]);
 });
 
+it('opens a board whose drawn nose turns out again just before its end', () => {
+  const golden = GOLDENS[0]!.load();
+  // without its last knot the outline ends beside the stringer, and it comes there from beyond it
+  const knots = golden.outline.knots.slice(0, -1);
+  const last = knots.pop()!;
+  const { end } = last;
+  const outline = splineFromKnots([...knots, { ...last, tangentToPrev: vec2(end.x - 1, -1) }]);
+  const { board } = made(readKernel({ ...golden, outline }));
+  const [nose, tip] = board.outline.points.slice(-2);
+  expect(nose!.at).toBe(1);
+  expect(end.y - nose!.out).toBeGreaterThan(0.02);
+  expect(end.y - nose!.out).toBeLessThan(0.1);
+  expect(tip!.out).toBe(0);
+});
+
 it('keeps the notch of a swallow tail, and says how far a cut that was square is off with a rail', () => {
   const r = convert(readKernel(classicNotched(GOLDENS[0]!.load(), swallowBoard())));
   if (!r.ok) throw new Error(r.message);
