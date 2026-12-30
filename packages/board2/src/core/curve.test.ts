@@ -187,6 +187,10 @@ describe("a curve's turns and range", () => {
     expect(turns).toHaveLength(2);
     expect(Math.abs(turns[0]! - 1)).toBeLessThanOrEqual(ROUND);
     expect(Math.abs(turns[1]! - 3)).toBeLessThanOrEqual(ROUND);
+    // on a stretch, the same numbers: its own two ends are not among them
+    expect(turnsOf(c, 0, [0.7, 3.4])).toEqual(turns);
+    expect(turnsOf(c, 0, [turns[0]!, 4])).toEqual([turns[1]]);
+    expect(turnsOf(c, 0, [1.2, turns[1]!])).toEqual([]);
     const { least, most } = rangeOf(c);
     expect(least[1]).toBeCloseTo(0, 12);
     // 4/3 both at the turn at 1 and at the end

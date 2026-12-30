@@ -210,6 +210,22 @@ export function chooseWings(board: CurvesBoard, id: WingPresetId, r: CurveReader
   return setWings(board, usualWings(board, id, r), r) ?? board;
 }
 
+/**
+ * The board with one pair more, ahead of the others: it stands between the foremost and the wide point as that one
+ * stands between the pair behind it, or the tail, and the wide point, and is cut as it is. The first is the usual one.
+ * The board itself where there is no room.
+ */
+export function addWing(board: CurvesBoard, r: CurveReader): CurvesBoard {
+  const wings = readWings(board);
+  const last = wings.at(-1);
+  if (!last) return chooseWings(board, 'one', r);
+  const bare = withoutWings(board);
+  const wide = r.outline(bare.outline, bare.length).widest[0] * bare.length;
+  const behind = wings.at(-2)?.at ?? 0;
+  const at = wide - (wide - last.at) ** 2 / (wide - behind);
+  return setWings(board, [...wings, { at, depth: last.depth, radius: last.radius }], r) ?? board;
+}
+
 const held = (v: number, { min, max }: { min: number; max: number }): number =>
   Math.min(max, Math.max(min, v));
 

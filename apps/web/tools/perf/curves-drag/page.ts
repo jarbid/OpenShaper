@@ -38,6 +38,12 @@ const EDITS: Record<string, (b: CurvesBoard, t: number) => CurvesBoard> = {
     }),
   }),
   'the outline': (b, t) => widened(b, 2 * t),
+  'the depth of the channels': (b, t) => ({
+    ...b,
+    contours: b.contours?.map((c) =>
+      c.kind === 'channels' ? { ...c, depth: c.depth.map(([x, z]) => [x, z - 0.2 * t]) } : c,
+    ),
+  }),
 };
 
 /** These are made with the board cut across on screen, which each step then cuts too: here in the middle. */

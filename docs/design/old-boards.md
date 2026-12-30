@@ -48,7 +48,8 @@ the old board's own value at its place, and what is chosen is only where the poi
   stored rocker is the bottom's line less what the contours lift at the stringer (a concave adds its full depth there).
 - **Lines beside the centre,** at 1/2, 3/4 and 9/10 of the line width as on the starting boards, the three of a panel with
   points at the same places. They are read so that the new panel goes through the old one at 0.55, 0.8 and 0.95 of the half
-  width, which starts the rail at the right height. In the last 2 cm of an end a line keeps its value.
+  width, which starts the rail at the right height. In the last 2 cm of an end a line keeps its value. A deck that is more
+  than 1 mm off typically with these gets one more line, at 1/4, and goes through the old one there too.
 - **Rail.** The five numbers at places they share. They mean nearly the same in both engines: the older rail is a conic
   from the panel to the widest line, the new one a cubic that at 1/2 is that conic. The new one also has the same
   curvature on both sides of the widest line, stands square to the outline and narrows smoothly where the outline turns,
@@ -138,12 +139,12 @@ in mm, _over the limit_ in italics. `N-`: the older editor's new boards, with it
 | seven made-up `.s3dx`              | 3-7 5-14 4-14 2-3 2     | 26 to 44 | _6.16 to 7.94_/0.60 to 0.97   | 0.50 to _1.27_ | 15.63 → 15.75 to 26.33 → 26.38 | vee 4.9 to 9.2, edge                                                     | 1.0 to 2.7 |
 | three `.brd` made fish and swallow | 16 8-9 4-6 2-6 3-4      | 38 to 42 | 2.20 to _3.96_/0.60 to 0.94   | 0.40 to _0.98_ | 28.92 → 28.81 to 58.50 → 58.34 | concaves 2.5, vees 2.8 to 3.4, doubles 1.3, edge, notch                  | 3.2 to 5.0 |
 | one real BoardCAD board            | 11 8 5 14 3             | 41       | 2.88/0.84                     | _1.21_         | 47.95 → 48.04                  | edge at the tail, and one from there to the nose                         | 4.8        |
-| eight real Shape3D boards          | 9-13 8-11 5-14 2-14 3-7 | 43 to 71 | 1.82 to _3.63_/0.68 to _1.32_ | _0.74 to 1.28_ | 29.66 → 29.64 to 80.29 → 80.00 | vees 0.4 to 5.3, concaves 2.6 to 5.2, doubles 1.0 to 2.2, edges, a notch | 3.5 to 5.6 |
+| eight real Shape3D boards          | 9-13 8-11 5-14 2-14 3-7 | 43 to 71 | 1.82 to _3.16_/0.68 to _1.06_ | _0.74 to 1.28_ | 29.66 → 29.64 to 80.29 → 80.00 | vees 0.4 to 5.3, concaves 2.6 to 5.2, doubles 1.0 to 2.2, edges, a notch | 3.5 to 5.6 |
 
 A flagged bottom is one that three lines and these shapes cannot follow, because it rises straight from the stringer (the
 longer boards) or rolls up late to the rail (fish, swallow, asymmetric). **All nine real boards are flagged, most for the
-first:** rule 5 rounds that line on the stringer, and a quarter of the way out they are up to 1.3 mm off; a deck raised in its
-middle is up to 3.6 mm off. The made-up files have needle-sharp ends, which lose 6 to 8 mm to the corner's radius.
+first:** rule 5 rounds that line on the stringer, and a quarter of the way out they are up to 1.3 mm off. One of them has a deck
+that is raised in its middle and gets one more line: 1.32 mm typical was too much, now it is 0.75. The made-up files have needle-sharp ends, which lose 6 to 8 mm to the corner's radius.
 
 150 boards changed as people change them (size, rail numbers, sharper corners, one more vee or hollow): all but one opened,
 142 of them inside the limits. That one's deck and bottom already met at its rail.

@@ -225,7 +225,8 @@ export function prepareInterpolation(
       hi = Math.max(hi, values[k]!);
     }
     const centre = lo <= hi ? 0.5 * (lo + hi) : 0;
-    const x = Float64Array.from(isValue, (value, k) => values[k]! - (value ? centre : 0));
+    const x = new Float64Array(n);
+    for (let k = 0; k < n; k++) x[k] = values[k]! - (isValue[k] ? centre : 0);
     solveSquare(square, x, 0, 1);
     for (let k = 0; k < n; k++) x[k] = x[k]! + centre;
     return x;
