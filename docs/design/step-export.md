@@ -65,6 +65,12 @@ of its own. A program that keeps parts apart shows the file as an assembly of th
   engine takes them it finds one valid solid too, with every face and that tolerance.
 - By hand too, the fin boxes cut out of the board in OpenCascade: the starting boards with their own, and 26 more pairs of
   a board and a set-up. Always one valid solid, less just what the boxes have inside the board.
+- With the real holes (30 December 2026), by hand again: the six starting boards, each with the boxes of FCS II, FCS
+  Fusion, FCS X-2 and Futures as a quad, FCS II and Futures as a thruster, and the five long boxes. All 66 cuts give one
+  valid solid. What each box shares with the board is within 0.5 % of its depth over the bottom added up column by column.
+  What the cut takes off is that within 3 cm³, which is how well OpenCascade knows the volume of a whole board (1 part
+  in 10,000 of the Fish). `step.occt.test.ts` keeps one such cut, on a board with a flat bottom, where the share is
+  known from the boxes alone.
 
 - Three boards with channels have joined these tests since: wedges that run off a squash tail, round grooves off a swallow's
   walls, and flat floors that end before the tail.

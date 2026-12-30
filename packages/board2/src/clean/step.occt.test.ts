@@ -12,13 +12,17 @@ import {
 } from '@openshaper/geom/testing/occt';
 import type { ShapeHandle } from '@openshaper/geom/testing/occt';
 import { beforeAll, expect, it } from 'vitest';
+import { boxesOf } from '../core/fin-boxes';
+import type { Fin, FinSet } from '../core/types';
 import { STARTERS } from '../starters';
+import { POCKET_OUT } from './budget';
 import { measureClean } from './measure';
 import type { Pocket } from './pocket';
 import { pocketSolid } from './pocket-solid';
 import { solidOf } from './solid';
 import { stepOf } from './step';
 import { BOARDS, built } from './test-support/boards';
+import { plank } from '../core/test-support/boards';
 
 let kernel: OcctKernel;
 beforeAll(async () => {
@@ -91,3 +95,45 @@ it.each(BOARDS.slice(STARTERS.length))('%s', (_, board) => {
   });
   doc.close();
 });
+
+/** A fin of each kind of box, as far as the box goes: where its middle lies along the plank, cm. */
+const HOLES = [
+  ['fcs-ii', 'side', undefined, 20],
+  ['fcs-fusion', 'side', undefined, 35],
+  ['fcs-x2', 'side', undefined, 50],
+  ['futures', 'side', undefined, 70],
+  ['futures', 'single', undefined, 100],
+  ['futures', 'single', 'futures-10.75', 140],
+] as const;
+
+it('cuts the boxes of every system out of a board with a flat bottom, and takes just what they hold inside it', () => {
+  const pockets = HOLES.flatMap(([system, blade, longBox, x]) => {
+    const set = { system, ...(longBox && { longBox }) } as FinSet;
+    return boxesOf(set, { blade, base: 11 } as Fin, false).map(
+      (box, i): Pocket => ({
+        name: `${system} ${longBox ?? blade} ${i}`,
+        ...{ at: [x + box.along, 0, 0], along: [1, 0, 0], inward: [0, 0, 1] },
+        layers: box.layers,
+      }),
+    );
+  });
+  // cm³: each body less its mouth, which stands out of the bottom
+  const held = pockets.reduce((sum, p) => {
+    const [mouth] = p.layers;
+    const one = sizesOf({ ...p, layers: [mouth!] })[0];
+    return sum + sizesOf(p)[0] - (one * POCKET_OUT) / (mouth!.depth + POCKET_OUT);
+  }, 0);
+  const text = stepOf(built(plank()), { name: 'Plank', date: '2026-01-01T00:00:00', pockets });
+  withCheckpoint(kernel, () => {
+    const [hull, ...holes] = kernel.getSubShapes(kernel.importStep(text), 'solid');
+    const cut = kernel.cutAll(hull!, holes);
+    expect(kernel.isValid(cut)).toBe(true);
+    expect(kernel.getSubShapes(cut, 'solid')).toHaveLength(1);
+    // mm³; and cut out, the board is that much less: a volume of the whole board is good to some 2 in 100,000
+    const taken = kernel.getVolume(hull!) - kernel.getVolume(cut);
+    // cm³: what each box and the board share is just what the box holds under its mouth
+    const shared = holes.reduce((sum, h) => sum + kernel.getVolume(kernel.common(hull!, h)), 0);
+    expect(shared / 1000).toBeCloseTo(held, 6);
+    expect(Math.abs(taken / 1000 - held)).toBeLessThan(5e-5 * measureClean(built(plank())).volume);
+  });
+}, 60_000);
