@@ -3,7 +3,7 @@ import { Button } from '@openshaper/ui';
 import { ArticleHero, Container, CtaBand } from '../components/content';
 import { JsonLd } from '../seo/JsonLd';
 import { Seo } from '../seo/Seo';
-import { CONTACT_EMAIL, CONTACT_MAILTO, absUrl } from '../seo/site';
+import { CONTACT_EMAIL, CONTACT_MAILTO, SITE_NAME, SITE_URL, absUrl } from '../seo/site';
 import { getConsent, setConsent, subscribeConsent } from '../consent';
 import { downgradeFromFullTracking, upgradeToFullTracking } from '../analytics';
 
@@ -56,14 +56,26 @@ export default function Privacy() {
         description="What OpenShaper tracks, why, and how to change your choice — anonymous by default, full tracking only with your consent."
       />
       <JsonLd
-        data={{
-          '@context': 'https://schema.org',
-          '@type': 'BreadcrumbList',
-          itemListElement: [
-            { '@type': 'ListItem', position: 1, name: 'Home', item: absUrl('/') },
-            { '@type': 'ListItem', position: 2, name: 'Privacy', item: absUrl('/privacy') },
-          ],
-        }}
+        data={[
+          {
+            '@context': 'https://schema.org',
+            '@type': 'WebPage',
+            name: 'Privacy & analytics',
+            description:
+              'What OpenShaper tracks, why, and how to change your choice: anonymous by default, full tracking only with your consent.',
+            url: absUrl('/privacy'),
+            inLanguage: 'en',
+            isPartOf: { '@type': 'WebSite', name: SITE_NAME, url: SITE_URL },
+          },
+          {
+            '@context': 'https://schema.org',
+            '@type': 'BreadcrumbList',
+            itemListElement: [
+              { '@type': 'ListItem', position: 1, name: 'Home', item: absUrl('/') },
+              { '@type': 'ListItem', position: 2, name: 'Privacy', item: absUrl('/privacy') },
+            ],
+          },
+        ]}
       />
 
       <ArticleHero

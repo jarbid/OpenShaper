@@ -4,7 +4,7 @@ import { ArticleHero, Container, CtaBand } from '../components/content';
 import { NewsletterForm } from '../components/NewsletterForm';
 import { JsonLd } from '../seo/JsonLd';
 import { Seo } from '../seo/Seo';
-import { GITHUB_URL, absUrl } from '../seo/site';
+import { GITHUB_URL, SITE_NAME, SITE_URL, absUrl } from '../seo/site';
 import { useNewsletterEnabled } from '../newsletter';
 
 /**
@@ -22,14 +22,26 @@ export default function Changelog() {
         description="Every new feature and fix in OpenShaper, the free surfboard design app, newest first. Sign up to get the updates by email about once a month."
       />
       <JsonLd
-        data={{
-          '@context': 'https://schema.org',
-          '@type': 'BreadcrumbList',
-          itemListElement: [
-            { '@type': 'ListItem', position: 1, name: 'Home', item: absUrl('/') },
-            { '@type': 'ListItem', position: 2, name: 'What’s new', item: absUrl('/changelog') },
-          ],
-        }}
+        data={[
+          {
+            '@context': 'https://schema.org',
+            '@type': 'CollectionPage',
+            name: 'What’s new in OpenShaper',
+            description: 'Every new feature and fix in OpenShaper, newest first.',
+            url: absUrl('/changelog'),
+            inLanguage: 'en',
+            isPartOf: { '@type': 'WebSite', name: SITE_NAME, url: SITE_URL },
+            ...(CHANGELOG[0] && { dateModified: CHANGELOG[0].date }),
+          },
+          {
+            '@context': 'https://schema.org',
+            '@type': 'BreadcrumbList',
+            itemListElement: [
+              { '@type': 'ListItem', position: 1, name: 'Home', item: absUrl('/') },
+              { '@type': 'ListItem', position: 2, name: 'What’s new', item: absUrl('/changelog') },
+            ],
+          },
+        ]}
       />
 
       <ArticleHero

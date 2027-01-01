@@ -38,7 +38,7 @@ export default function About() {
   return (
     <>
       <Seo
-        title="About"
+        title="About OpenShaper: free, open-source surfboard design"
         path="/about"
         type="article"
         description="The story behind OpenShaper — a free, open-source surfboard design app built by a technical designer, maker and surfer who builds his own hollow timber boards."

@@ -10,6 +10,7 @@ export default function DocsEditing() {
       route="/docs/editing"
       title="Editing a board"
       lede="Control points, tangent handles, the views, and how cross-sections interpolate."
+      description="How to shape a surfboard in OpenShaper: drag control points and tangent handles in the outline, rocker and cross-section views, lock angles and set the rails."
       toc={[
         { id: 'views', label: 'The views' },
         { id: 'guides', label: 'Guides in 3D' },

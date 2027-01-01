@@ -8,6 +8,7 @@ export default function DocsOffline() {
       route="/docs/offline"
       title="Offline & installing"
       lede="The editor works without a connection, and can be installed like an app. What that covers, and what it doesn't."
+      description="OpenShaper’s surfboard editor works with no connection and can be installed like an app. What works offline, how to install it, and how new versions arrive."
       toc={[
         { id: 'offline', label: 'Working offline' },
         { id: 'install', label: 'Installing' },
