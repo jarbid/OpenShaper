@@ -8,6 +8,7 @@ export default function DocsConstruction() {
       route="/docs/construction"
       title="Construction templates"
       lede="Hollow wood strip templates: rail bands, frames, cutting lists and sheet nesting, ready for a laser or a router."
+      description="Hollow wooden surfboard templates from your design: the frame, rail bands and cutting lists, with kerf compensation and sheet nesting for a laser or CNC router."
       toc={[
         { id: 'what', label: 'What it produces' },
         { id: 'params', label: 'Parameters' },

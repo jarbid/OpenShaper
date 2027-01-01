@@ -8,6 +8,7 @@ export default function DocsOverview() {
       route="/docs"
       title="OpenShaper documentation"
       lede="What each part of the editor does, and how to get from an idea to a file you can cut."
+      description="How to use OpenShaper, the free surfboard design app: the editor’s views and panels, how a board is described, and how to go from an idea to a file you can cut."
       toc={[
         { id: 'start', label: 'Getting started' },
         { id: 'layout', label: 'How the editor is laid out' },

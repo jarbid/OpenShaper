@@ -8,6 +8,7 @@ export default function DocsSpecs() {
       route="/docs/specs"
       title="Specs & measurements"
       lede="Volume, dimensions, weight and the analysis overlays — what each number means and how it is worked out."
+      description="What every number in OpenShaper means: volume, length, width, thickness and weight, how each is worked out from the board’s surface, and the analysis overlays."
       toc={[
         { id: 'readout', label: 'The spec readout' },
         { id: 'volume', label: 'Volume' },

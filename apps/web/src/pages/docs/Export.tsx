@@ -13,6 +13,7 @@ export default function DocsExport() {
       route="/docs/export"
       title="Exporting"
       lede="Every format the editor writes, what each is for, and how 1:1 printing works."
+      description="Every file OpenShaper exports: STEP and STL for 3D, DXF for CNC and laser cutting, and 1:1 PDF templates and rail bands that print at true scale on plain paper."
       toc={[
         { id: 'formats', label: 'Formats' },
         { id: 'pdf', label: '1:1 PDF printing' },

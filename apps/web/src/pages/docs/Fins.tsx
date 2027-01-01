@@ -12,6 +12,7 @@ export default function DocsFins() {
     <DocsPage
       route="/docs/fins"
       title="Fins"
+      seoTitle="Fins: setups, fin systems and blade profiles"
       lede="Setups, mounting systems and blade profiles — and why fin placement follows the board rather than sitting at fixed coordinates."
       toc={[
         { id: 'parametric', label: 'How placement works' },

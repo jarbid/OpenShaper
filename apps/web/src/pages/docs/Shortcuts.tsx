@@ -15,6 +15,7 @@ export default function DocsShortcuts() {
       route="/docs/shortcuts"
       title="Keyboard shortcuts"
       lede="Every key binding in the editor, generated from the same table the app itself uses."
+      description="Every keyboard shortcut in OpenShaper’s surfboard editor, for files, editing, views and cross-sections, taken from the same table that the app itself uses."
       toc={GROUPS.map((g) => ({ id: g.toLowerCase().replace(/\s+/g, '-'), label: g }))}
     >
       <p className="text-muted-foreground">
