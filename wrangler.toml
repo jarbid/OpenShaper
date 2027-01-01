@@ -47,6 +47,5 @@ SUPPORT_CURRENCY = "AUD"
 # double opt-in confirmation email new subscribers get.
 NEWSLETTER_PROVIDER = "kit"
 NEWSLETTER_FORM_ID = "10408325"
-# Paused while Kit reviews the new account and holds its emails. Set to "false"
-# (or delete the line) once Kit is sending, and the forms come back within minutes.
-NEWSLETTER_PAUSED = "true"
+# "true" hides every sign-up form (see docs/design/newsletter.md, "Pausing").
+NEWSLETTER_PAUSED = "false"

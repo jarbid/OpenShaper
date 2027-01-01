@@ -103,7 +103,8 @@ the last step; the gap is the double opt-in drop-off.
 `NEWSLETTER_PAUSED = "true"` in `[vars]` hides every form while the rest of the
 setup stays in place, for when the provider can't send yet. Kit holds all email
 from a new account until its team has reviewed it, so the list was paused on
-Dec 31, 2026 until that review is done. To switch back on, set it to `"false"` (or
+Dec 31, 2026 and switched back on on Jan 1, 2027 once Kit approved the account
+and openshaper.com was verified as its sending domain. To switch back on, set it to `"false"` (or
 delete the line) and deploy; the status answer is cached for five minutes.
 
 Buttondown works the same way with `NEWSLETTER_PROVIDER = "buttondown"` and its API
