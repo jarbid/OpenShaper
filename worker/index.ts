@@ -70,10 +70,34 @@ export default {
     if (isProxied) return proxy(request, url, ctx);
     if (isSupportPath(url.pathname)) return handleSupport(request, url, env);
     if (isNewsletterPath(url.pathname)) return handleNewsletter(request, url, env);
-    const page = await env.ASSETS.fetch(request);
+    const asset = await env.ASSETS.fetch(request);
+    const page =
+      asset.status === 404 && STALE_LOADER_DATA.test(url.pathname) ? emptyLoaderData() : asset;
     return url.hostname === CANONICAL_HOST ? page : withNoindex(page);
   },
 };
+
+/**
+ * vite-react-ssg's per-build route data: the manifest and one JSON file per page, both
+ * named with the build hash. Every deploy replaces them, so a page whose HTML or
+ * scripts come from an older build (a browser cache, a tab left open) asks for files
+ * that are gone. The 404 has an empty body, `.json()` throws "Unexpected end of JSON
+ * input", and the visitor gets "Something didn't load" — on Reload too, because the
+ * stale copy is what reloads. Seen on the design guide and the editor in Dec 2026.
+ */
+const STALE_LOADER_DATA = /^\/static-loader-data(?:-manifest-[a-z0-9]+\.json|\/[\w/.-]+\.json)$/;
+
+/**
+ * No route on this site has a loader, so every one of those files holds only nulls
+ * (`{"0":null}`). An empty object reads the same way to vite-react-ssg: no data for
+ * the page, which then renders. Never cached, so the next build's real file wins.
+ */
+function emptyLoaderData(): Response {
+  return new Response('{}', {
+    status: 200,
+    headers: { 'content-type': 'application/json', 'cache-control': 'no-store' },
+  });
+}
 
 /**
  * Preview deploys (`*.workers.dev` and any other host) serve a full copy of the

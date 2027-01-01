@@ -188,11 +188,27 @@ export function SplitPaneSelect({
 // --- small atoms -----------------------------------------------------------
 
 /** A label/value row used throughout the spec + weight panels. */
-export function SpecRow({ label, value }: { label: string; value: string }) {
+/**
+ * Hover text on a read-only measurement. Recordings showed people clicking these values
+ * expecting to type a new one; the hover now says where the number comes from.
+ */
+export const SPEC_VALUE_HINT =
+  'Measured from the board. To change it, use Shape › Resize or drag points in the views.';
+
+export function SpecRow({
+  label,
+  value,
+  hint = SPEC_VALUE_HINT,
+}: {
+  label: string;
+  value: string;
+  /** Hover text saying where the value comes from and how to change it. */
+  hint?: string;
+}) {
   return (
-    <div className="flex justify-between gap-4">
+    <div className="flex justify-between gap-4" title={hint}>
       <span className="text-muted-foreground">{label}</span>
-      <span className="tabular-nums">{value}</span>
+      <span className="cursor-default tabular-nums">{value}</span>
     </div>
   );
 }

@@ -64,7 +64,7 @@ describe('cross-section station controls', () => {
 
     const increase = screen.getAllByRole('button', { name: 'Increase slice position' })[0]!;
     const decrease = screen.getAllByRole('button', { name: 'Decrease slice position' })[0]!;
-    expect(increase.title).toBe('Increase by 10 mm');
+    expect(increase.title).toMatch(/^Increase by 10 mm \(hold to repeat/);
 
     fireEvent.click(increase);
     expect(boardStore.getState().board!.crossSections[1]!.position).toBeCloseTo(1.953);
@@ -92,15 +92,15 @@ describe('cross-section station controls', () => {
     expect(dragLabel()).toBe('127.0 mm');
 
     fireEvent.change(unitSelector, { target: { value: 'cm' } });
-    expect(increase.title).toBe('Increase by 1 cm');
+    expect(increase.title).toMatch(/^Increase by 1 cm \(hold to repeat/);
     expect(dragLabel()).toBe('12.70 cm');
 
     fireEvent.change(unitSelector, { target: { value: 'in' } });
-    expect(increase.title).toBe('Increase by 0.5 in');
+    expect(increase.title).toMatch(/^Increase by 0.5 in \(hold to repeat/);
     expect(dragLabel()).toBe('5"');
 
     fireEvent.change(unitSelector, { target: { value: 'ftin' } });
-    expect(increase.title).toBe('Increase by 0.5 in');
+    expect(increase.title).toMatch(/^Increase by 0.5 in \(hold to repeat/);
   });
 
   it('suppresses the scrub overlay while a marker is focused, and releases it on Escape', async () => {

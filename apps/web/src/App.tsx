@@ -102,6 +102,13 @@ import { CrossSectionControls } from './CrossSectionControls';
 import { LandscapeHint } from './LandscapeHint';
 import { CoffeeIcon } from './components/Support';
 import { Sidebar, type OverlayToggles, type ResizeFields } from './Sidebar';
+import {
+  OVERLAY_PANES,
+  overlayOffscreenMessage,
+  overlayShowsIn,
+  panesOnScreen,
+  type OverlayKey,
+} from './overlay-reach';
 import { applyViewChange, DEFAULT_SIDEBAR_STATE, type SidebarState } from './sidebar-sections';
 import sampleBrd from './sample-board.brd?raw';
 import { boardStore } from './store';
@@ -292,11 +299,19 @@ function AppShell() {
   // difference between investing in them and retiring them.
   // One path for the View menu and the sidebar checkboxes. Stable, so the memo'd
   // Sidebar can take it as a prop.
+  // The panes on screen and the toast, kept current by effects further down (both are
+  // declared after this point), so the stable setter below can say where an overlay
+  // shows when it is switched on in a layout that cannot draw it.
+  const overlayPanesRef = useRef<readonly SplitPaneKind[]>([]);
+  const overlayToastRef = useRef<(message: string) => void>(() => {});
   const setOverlay = useCallback((key: keyof OverlayToggles, enabled: boolean) => {
     // Reported outside the updater: StrictMode double-invokes updaters in dev,
     // which would double-count the event.
     track('overlay_toggled', { overlay: key, enabled });
     setOverlayToggles((s) => ({ ...s, [key]: enabled }));
+    if (enabled && !overlayShowsIn(key, overlayPanesRef.current)) {
+      overlayToastRef.current(overlayOffscreenMessage(key));
+    }
   }, []);
   const toggleOverlay = (key: keyof OverlayToggles) => setOverlay(key, !overlayToggles[key]);
   const setTunniOverlay = useCallback((on: boolean) => setOverlay('tunni', on), [setOverlay]);
@@ -424,6 +439,15 @@ function AppShell() {
   // `applyViewChange` returns the same object when nothing moves, so the first
   // render does not re-persist what it just restored.
   const sidebarViews: View | readonly View[] = view === 'split' ? [split.top, split.bottom] : view;
+  const panes = useMemo(() => panesOnScreen(view, split), [view, split]);
+  useEffect(() => {
+    overlayPanesRef.current = panes;
+  }, [panes]);
+  // Stable per pane set, so the memoised Sidebar only re-renders when it changes.
+  const offscreenOverlays = useMemo(
+    () => (Object.keys(OVERLAY_PANES) as OverlayKey[]).filter((k) => !overlayShowsIn(k, panes)),
+    [panes],
+  );
   useEffect(() => {
     setSidebar((s) => applyViewChange(s, sidebarViews));
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -861,6 +885,15 @@ function AppShell() {
     window.clearTimeout(toastTimer.current);
     toastTimer.current = window.setTimeout(() => setToast(null), 6000);
   };
+  useEffect(() => {
+    overlayToastRef.current = showToast;
+  });
+  /**
+   * Say an export is on its way. A browser download shows up only in a corner icon,
+   * if at all, so people pressed Export again and again and got duplicate files.
+   */
+  const announceDownload = (what: string) =>
+    showToast(`Downloading ${what}. Look in your browser's downloads.`);
 
   /**
    * Download the board as a native `.board` document. Shared by File > Save and
@@ -1194,6 +1227,7 @@ function AppShell() {
       onSelect: () => {
         if (!board) return;
         exportBoard(board, f, meta, units, ghost ?? undefined);
+        announceDownload(`the ${label} file`);
         track('export_board', { format: f });
         markExport();
       },
@@ -1337,7 +1371,17 @@ function AppShell() {
             kind: 'checkbox' as const,
             label: 'Unlock reference points',
             checked: refPointsUnlocked,
-            onSelect: () => setRefPointsUnlocked((on) => !on),
+            // Unlocking changes nothing on screen until a point is dragged, so people
+            // toggled it repeatedly looking for an effect. Say what changed.
+            onSelect: () => {
+              const next = !refPointsUnlocked;
+              setRefPointsUnlocked(next);
+              showToast(
+                next
+                  ? 'Reference points unlocked. Drag a point to move it.'
+                  : 'Reference points locked. Dragging no longer moves them.',
+              );
+            },
           },
         ]
       : []),
@@ -1550,6 +1594,7 @@ function AppShell() {
       onLoadTrace={openTracePicker}
       overlayToggles={overlayToggles}
       setOverlay={setOverlay}
+      offscreenOverlays={offscreenOverlays}
       combScale={settings.combScale}
       setCombScale={setCombScale}
       ghost={!!ghost}
@@ -1947,6 +1992,7 @@ function AppShell() {
             saveStep(s);
             setStepSettings(s);
             downloadStep(board, s, meta, units);
+            announceDownload('the STEP file');
             track('export_board', { format: 'step' });
             markExport();
           }}
@@ -1963,6 +2009,7 @@ function AppShell() {
             saveRailBands(s);
             setRailBandsSettings(s);
             downloadRailBands(board, s, meta, units);
+            announceDownload('the rail bands PDF');
             track('export_board', { format: 'rail-bands' });
             markExport();
           }}
@@ -1978,7 +2025,8 @@ function AppShell() {
           onExport={(s) => {
             savePdf1to1(s);
             setPdf1to1(s);
-            downloadPdf1to1(board, s, meta, units, refPoints);
+            const count = downloadPdf1to1(board, s, meta, units, refPoints);
+            announceDownload(count > 1 ? `${count} PDF files` : 'the PDF');
             track('export_board', { format: 'pdf-1to1-custom' });
             markExport();
           }}

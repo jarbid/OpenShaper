@@ -78,6 +78,7 @@ import {
 } from './sidebar-sections';
 import { boardStore } from './store';
 import { ReferencePointsPanel } from './ReferencePointsPanel';
+import { overlayWhere, type OverlayKey } from './overlay-reach';
 import { MeasurementAxisSelect, OverlayToggle, Sel, SpecRow, UnitSelect } from './view-toolkit';
 import type { Longitudinal, MeasurementAxis } from './longitudinal';
 import {
@@ -175,6 +176,12 @@ export interface SidebarProps {
   overlayToggles: OverlayToggles;
   /** Turn one overlay on or off (reported as `overlay_toggled`). */
   setOverlay: (key: keyof OverlayToggles, enabled: boolean) => void;
+  /**
+   * Overlays that no pane on screen draws (e.g. Center of mass while only 3D shows).
+   * Each gets a line saying where it does show, so a tick that changes nothing visible
+   * explains itself. Memoised by the caller so the panel stays memo-stable.
+   */
+  offscreenOverlays?: readonly OverlayKey[];
   /** Curvature comb quill length, as a multiple of the default. */
   combScale: number;
   setCombScale: (scale: number) => void;
@@ -230,6 +237,7 @@ export const Sidebar = memo(function Sidebar({
   onLoadTrace,
   overlayToggles,
   setOverlay,
+  offscreenOverlays,
   combScale,
   setCombScale,
   ghost,
@@ -284,6 +292,7 @@ export const Sidebar = memo(function Sidebar({
       <AnalysisSection
         overlayToggles={overlayToggles}
         setOverlay={setOverlay}
+        offscreen={offscreenOverlays}
         combScale={combScale}
         setCombScale={setCombScale}
       />
@@ -1047,12 +1056,12 @@ function WeightSection({
       </div>
       {weight ? (
         <>
-          <SpecRow label="Foam" value={fmtWeight(weight.foam)} />
-          <SpecRow label="Glass" value={fmtWeight(weight.cloth)} />
-          <SpecRow label="Resin" value={fmtWeight(weight.resin)} />
-          <SpecRow label="Hardware" value={fmtWeight(weight.hardware)} />
+          <SpecRow label="Foam" value={fmtWeight(weight.foam)} hint={WEIGHT_HINT} />
+          <SpecRow label="Glass" value={fmtWeight(weight.cloth)} hint={WEIGHT_HINT} />
+          <SpecRow label="Resin" value={fmtWeight(weight.resin)} hint={WEIGHT_HINT} />
+          <SpecRow label="Hardware" value={fmtWeight(weight.hardware)} hint={WEIGHT_HINT} />
           <div className="border-t border-border pt-1 font-semibold">
-            <SpecRow label="Total" value={fmtWeight(weight.total)} />
+            <SpecRow label="Total" value={fmtWeight(weight.total)} hint={WEIGHT_HINT} />
           </div>
         </>
       ) : (
@@ -1061,6 +1070,9 @@ function WeightSection({
     </div>
   );
 }
+
+/** Hover text on the weight estimate's read-only rows. */
+const WEIGHT_HINT = 'Estimated from the board and the foam and glass picked above.';
 
 const OVERLAYS: readonly { key: keyof OverlayToggles; label: string }[] = [
   { key: 'grid', label: 'Grid & guides' },
@@ -1079,11 +1091,13 @@ const fmtCombScale = (scale: number): string => `${Number(scale.toFixed(2))}×`;
 function AnalysisSection({
   overlayToggles,
   setOverlay,
+  offscreen = [],
   combScale,
   setCombScale,
 }: {
   overlayToggles: OverlayToggles;
   setOverlay: (key: keyof OverlayToggles, enabled: boolean) => void;
+  offscreen?: readonly OverlayKey[];
   combScale: number;
   setCombScale: (scale: number) => void;
 }) {
@@ -1096,6 +1110,9 @@ function AnalysisSection({
             checked={overlayToggles[key]}
             onChange={(v) => setOverlay(key, v)}
           />
+          {offscreen.includes(key) && (
+            <p className="pl-6 text-xs text-muted-foreground">Shows in {overlayWhere(key)}.</p>
+          )}
           {key === 'comb' && overlayToggles.comb && (
             <label className="flex items-center gap-2 pl-6 pointer-coarse:min-h-11">
               <span className="w-16 text-xs text-muted-foreground">Comb size</span>

@@ -113,6 +113,8 @@ const COARSE_POINTER = typeof matchMedia !== 'undefined' && matchMedia('(pointer
 /** Gizmo placement, shared by the view cube and the flip button stacked above it. */
 const GIZMO_MARGIN = 56;
 const FLIP_BUTTON_SIZE = 60;
+/** The glyph inside the flip button; the rest of the button is its "Flip" label. */
+const FLIP_ICON_SIZE = 28;
 /**
  * How far from the right and bottom edges a press counts as on the view cube. The
  * 60 px cube is centred `GIZMO_MARGIN` in from each edge, and its silhouette at any
@@ -676,6 +678,15 @@ export function Board3DView({
           right: GIZMO_MARGIN - FLIP_BUTTON_SIZE / 2,
           bottom: GIZMO_MARGIN + FLIP_BUTTON_SIZE,
           zIndex: 1,
+          // Same footprint as the old icon-only button, so it still clears the
+          // 44px touch floor and sits where people learned to find it.
+          width: FLIP_BUTTON_SIZE,
+          height: FLIP_BUTTON_SIZE,
+          display: 'flex',
+          flexDirection: 'column',
+          alignItems: 'center',
+          justifyContent: 'center',
+          gap: 3,
           border: 0,
           padding: 0,
           background: 'transparent',
@@ -686,24 +697,29 @@ export function Board3DView({
           cursor: 'pointer',
         }}
         aria-label="Flip view"
-        title="Flip the view 180° around the board length axis"
+        title="Flip the board over: turn the view 180° around its length"
       >
+        {/* A mirror-over-an-axis glyph plus a word. The old icon was two circular
+            arrows, which read as "refresh": recordings showed people pressing it a
+            dozen times or more to re-render the board, flipping it each time. */}
         <svg
-          width={FLIP_BUTTON_SIZE}
-          height={FLIP_BUTTON_SIZE}
+          width={FLIP_ICON_SIZE}
+          height={FLIP_ICON_SIZE}
           viewBox="0 0 16 16"
           aria-hidden="true"
           focusable="false"
         >
+          <path fill="currentColor" d="M3 6.5 8 1.5l5 5z" />
           <path
-            fill="currentColor"
-            d="M2.6 5.6c.9-2.1 3-3.6 5.4-3.6 3 0 5.4 2.2 5.9 5h2C15.4 3.1 12.1 0 8 0 5 0 2.4 1.6 1.1 4.1L0 3v4h4L2.6 5.6z"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.2"
+            strokeLinejoin="round"
+            d="M3 9.5 8 14.5l5-5z"
           />
-          <path
-            fill="currentColor"
-            d="M16 9h-4.1l1.5 1.4c-.9 2.1-3 3.6-5.5 3.6C5 14 2.5 11.8 2 9H0c.5 3.9 3.9 7 7.9 7 3 0 5.6-1.7 7-4.1L16 13V9z"
-          />
+          <path stroke="currentColor" strokeWidth="1" strokeDasharray="1.5 1.5" d="M1 8h14" />
         </svg>
+        <span style={{ fontSize: 11, lineHeight: 1, fontWeight: 600 }}>Flip</span>
       </button>
     </div>
   );
